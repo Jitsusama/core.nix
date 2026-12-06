@@ -23,14 +23,18 @@
 //!   told.
 //!
 //! A machine's name keeps only a host name's letters, digits, dots, dashes
-//! and underscores, opening with a letter or digit, so no record steers or
-//! hides itself in the terminal or the day it's named in, sets the priority
-//! of a journal line it opens, or reads as two machines, or none, in a list
-//! of them; this machine's own name is held to the same before it's
-//! matched, so its own record is still known for its own, and at
-//! most [`MACHINES_AT_MOST`] machines are kept, so no answer names as many
-//! as it likes; a call past them still counts, and a machine past them on
-//! no call is passed over unremarked.
+//! and underscores, and one that then doesn't open with a letter or digit
+//! is no name, so no record steers or hides itself in the terminal or the
+//! day it's named in, sets the priority of a journal line it opens, reads
+//! as two machines, or none, in a list of them, or takes another's name by
+//! its opening. A record under no name still counts when it says a call is
+//! on, heard as [`NAMELESS`], since no switch may cut a call for want of a
+//! name to say it under; it says nothing else, there being no name to say
+//! it under. This machine's own record is known by its name as written, or
+//! as held when that holds to one. At most [`MACHINES_AT_MOST`] machines
+//! are kept, so no answer names as many as it likes; a call past them
+//! still counts, and a machine past them on no call is passed over
+//! unremarked.
 //!
 //! Untold, unseen and undated machines, and a node here that won't answer, are
 //! named rather than waited on: whatever asks counts can't tell as busy
@@ -118,12 +122,16 @@ const NAMED_IN: usize = 64;
 /// handful, so more says something lists what isn't theirs.
 pub const MACHINES_AT_MOST: usize = 64;
 
+/// What a call under a name holding to none is heard as: parentheses are
+/// no host name's letters, so no machine's name is it.
+const NAMELESS: &str = "(nameless)";
+
 /// What the nodes' answers to a `Machines` request say of every machine
 /// but `here`, `now` in seconds since the epoch. An answer that isn't a
 /// node's list of machines says nothing; the caller counts a node that
 /// couldn't answer.
 pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
-    let here = host_name(here);
+    let held_here = host_name(here);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
@@ -134,15 +142,25 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
         .flatten();
     for record in records {
-        let Some(name) = record["name"]
-            .as_str()
-            .map(host_name)
-            .filter(|name| !name.is_empty() && *name != here)
-        else {
+        let written = record["name"].as_str().unwrap_or_default();
+        let name = host_name(written);
+        // Its own record, by the name as written or by the one it holds
+        // to; two names that are none are no match.
+        if (!written.is_empty() && written == here) || (!name.is_empty() && name == held_here) {
             continue;
-        };
+        }
         let Some(said) = said(record, now) else {
             continue;
+        };
+        // Read before its name is refused, so a call under none still
+        // holds a switch back.
+        let name = if name.is_empty() {
+            if said != Said::Call {
+                continue;
+            }
+            NAMELESS.to_owned()
+        } else {
+            name
         };
         if said != Said::Call && machines.len() >= MACHINES_AT_MOST && !machines.contains_key(&name)
         {
@@ -176,16 +194,23 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     heard
 }
 
-/// `name` held to a host name's letters: no control, bidi or zero-width
-/// character from a peer reaches a line or the day, nor a `<` opening a
-/// journal line's priority or a `,` a list's next name, nor a name of dots
-/// and dashes alone that reads as names left out.
+/// `name` held to a host name's letters, or none when what's left doesn't
+/// open with a letter or digit: no control, bidi or zero-width character
+/// from a peer reaches a line or the day, nor a `<` opening a journal
+/// line's priority or a `,` a list's next name, nor a name of dots, dashes
+/// or underscores alone that reads as names left out, nor one that reads
+/// as another's once its opening is dropped, as `-cistern` would.
 fn host_name(name: &str) -> String {
-    name.chars()
+    let held: String = name
+        .chars()
         .filter(|&c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
-        .skip_while(|c| !c.is_ascii_alphanumeric())
         .take(NAMED_IN)
-        .collect()
+        .collect();
+    if held.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+        held
+    } else {
+        String::new()
+    }
 }
 
 /// What one machine's record says, or nothing when it's gone stale.
@@ -387,6 +412,74 @@ mod tests {
             Heard::default(),
             "its own record, under a name a host name can't hold, was heard as a peer's"
         );
+        let heard = judge(
+            &[answer(&[record("-box", NOW, true, &json!({"call": true}))])],
+            "-box",
+            AT,
+        );
+        assert_eq!(
+            heard,
+            Heard::default(),
+            "its own record, under a name that holds to none, was heard as a peer's"
+        );
+    }
+
+    #[test]
+    fn a_peer_named_as_this_machine_but_for_its_opening_is_a_peer() {
+        let heard = judge(
+            &[answer(&[
+                record("-cistern", NOW, true, &json!({"call": true})),
+                record("_cistern", NOW, false, &json!({})),
+            ])],
+            HERE,
+            AT,
+        );
+        assert_eq!(
+            heard,
+            Heard {
+                calls: vec![NAMELESS.to_owned()],
+                ..Heard::default()
+            },
+            "a peer named this machine's name behind a dash or an underscore was taken for it"
+        );
+    }
+
+    #[test]
+    fn a_call_under_a_name_that_holds_to_none_still_counts() {
+        let nameless = json!({"measured_at": NOW, "declared": {"probes": {"call": {}}},
+                              "reached": {"call": true}});
+        let yes = |name| record(name, NOW, true, &json!({"call": true}));
+        for (said, under) in [
+            (yes("...--"), "dots and dashes"),
+            (yes("_"), "an underscore"),
+            (yes("\u{1b}\u{7}"), "no host name's letter"),
+            (yes(""), "an empty name"),
+            (nameless, "no name at all"),
+        ] {
+            let heard = judge(&[answer(&[said])], HERE, AT);
+            assert_eq!(
+                heard.calls,
+                [NAMELESS],
+                "a call under {under} went unheard, so a switch would cut it: {heard:?}"
+            );
+        }
+        // Nothing else is said under no name, there being none to say it
+        // under.
+        let heard = judge(
+            &[answer(&[
+                record("_", NOW, false, &json!({})),
+                record("-.", NOW, true, &json!({"call": false})),
+                record("--", NOW, true, &json!({})),
+                record("..", "2099-01-01T00:00:00Z", true, &json!({})),
+            ])],
+            HERE,
+            AT,
+        );
+        assert_eq!(
+            heard,
+            Heard::default(),
+            "a record under no name said something other than a call"
+        );
     }
 
     #[test]
@@ -523,6 +616,7 @@ mod tests {
                 record("sk\u{456}ff\u{5d0}\u{ff11}", NOW, false, &json!({})),
                 record("...--", NOW, false, &json!({})),
                 record("-.yawl", NOW, false, &json!({})),
+                record("_ketch", NOW, false, &json!({})),
             ])],
             HERE,
             AT,
@@ -534,11 +628,10 @@ mod tests {
                 "punt",
                 "sk52caGkiff",
                 "skff",
-                "v2s-gcp.node_1",
-                "yawl"
+                "v2s-gcp.node_1"
             ],
             "a name kept what a host name holds none of, lost what it holds, \
-             or one of nothing but such was named"
+             or one not opening with a letter or digit was named"
         );
     }
 
