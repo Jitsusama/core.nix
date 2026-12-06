@@ -2,7 +2,7 @@
 //! dropped whole, and what a tick that read no presence at all leaves
 //! as it found it.
 
-use super::super::told::{MISSED_AT_MOST, ONE_STRETCH};
+use super::super::told::{ANSWERS_WITHIN, MISSED_AT_MOST, ONE_STRETCH};
 use super::since::hearing;
 use super::*;
 
@@ -153,10 +153,43 @@ fn one_tick_unread_a_day_after_a_tick_that_couldnt_look_forgets_nobody() {
         "one tick unread, a day after a tick that couldn't look, dropped a session, or \
          didn't count it unread"
     );
+    // A tick on that one's heels is no second look, the same presence
+    // still being written: it took the day's end all the same.
+    seen(&mut told, &[other()], back + ANSWERS_WITHIN - 1);
+    assert_eq!(
+        (told.woken.len(), told.heard.len(), told.unread.get("s-1")),
+        (1, 1, Some(&back)),
+        "a tick on the first tick back's heels dropped a session, or counted itself a look"
+    );
     // Unread at the next tick too, it is gone, as ever.
     seen(&mut told, &[other()], back + 300);
     assert!(
         emptied(&told),
         "unread at the tick after as well, it is kept still: {told:?}"
+    );
+}
+
+#[test]
+fn two_looks_a_stretch_apart_a_day_after_a_tick_that_couldnt_look_end_its_day() {
+    // Missed by the first tick back and by one too long after it to be
+    // the second running: two looks of their own, its day long ended.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    ticks(&mut told, &[], &[from]);
+    let back = from + MISSED_AT_MOST + 300;
+    seen(&mut told, &[other()], back);
+    seen(&mut told, &[other()], back + ONE_STRETCH + 1);
+    assert!(
+        emptied(&told),
+        "unread at two looks a stretch apart, its day ended, it is kept still: {told:?}"
+    );
+    assert_eq!(
+        told.notes.last().map(String::as_str),
+        Some(
+            "cadence: what VP50PC heard of session s-1 sitting idle is forgotten: no \
+             presence of it was read for a day."
+        ),
+        "the journal isn't told its day unread is why it was forgotten"
     );
 }
