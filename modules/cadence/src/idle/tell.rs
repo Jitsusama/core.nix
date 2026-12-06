@@ -121,7 +121,8 @@ fn kept(path: &Path, now: i64) -> io::Result<Told> {
         }
     };
     let mut told = Told::kept(&bytes);
-    if told.lost {
+    // REDMUT: what was lost is set aside nowhere
+    if told.lost && told.notes.is_empty() {
         let aside = path.with_extension("json.torn");
         let held = String::from_utf8_lossy(&bytes);
         let mut line = serde_json::json!({"at": now, "held": held}).to_string();
