@@ -15,7 +15,9 @@ use super::{BUILT, text};
 fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_flake() {
     // One the store stopped holding, then one gone as the build began.
     for left in ["unobtained", "collected"] {
-        let stand_in = kept_as_files(left, &[]);
+        // A folder of this case's own: the builds' case of a derivation
+        // collected is named `collected` too, in the same binary.
+        let stand_in = kept_as_files(&format!("obtaining-{left}"), &[]);
         let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
         fs::write(stand_in.path(left), format!("{}\n", changed.display())).expect("written");
 
