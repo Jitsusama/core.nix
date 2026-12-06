@@ -162,6 +162,13 @@ const SHORT_SAID_EACH: Duration = Duration::from_secs(60);
 /// Numbers each staged write of this process, so no two share a file.
 static STAGED: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(test)]
+thread_local! {
+    /// How long before now a store this thread opens is taken to have
+    /// opened, as a test asks.
+    static OPENED_AGO: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
+}
+
 /// The harness mesh's folders on this machine.
 #[derive(Debug, Clone)]
 pub struct Folders {
@@ -7238,5 +7245,321 @@ mod tests {
         (store.put_own_presence("s-f", &json!({"session": "s-f"}))).expect("its first word");
         (store.put_own_leases("s-f", change)).expect("and its leases after");
         assert!(dir.path().join("mesh/leases/s-f.json").exists(), "kept");
+    }
+
+    /// A store whose presence and leases folders its group may write
+    /// in, as a worker machine's are, with its leases folder and the
+    /// one of the account's own that keeps a copy of each holding it
+    /// writes there.
+    fn room() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mesh = dir.path().join("mesh");
+        for name in ["presence", "leases"] {
+            fs::create_dir_all(mesh.join(name)).expect("the folder");
+            fs::set_permissions(mesh.join(name), fs::Permissions::from_mode(0o770))
+                .expect("shared");
+        }
+        let claims = dir.path().join("claims");
+        fs::create_dir_all(&claims).expect("the claims");
+        fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
+        let folders = Folders::open(&mesh, &claims).expect("the folders open");
+        (dir, folders, mesh.join("leases"), claims.join("leases-own"))
+    }
+
+    /// A room's store ([`room`]) opened `ago`.
+    fn room_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+        OPENED_AGO.set(ago);
+        let room = room();
+        OPENED_AGO.set(Duration::ZERO);
+        room
+    }
+
+    /// Whether `holdings` say `session` waits on a background command
+    /// not lapsed, as the node reads them before it tells a lane idle
+    /// or lets an orphan's end pass.
+    fn at_work(holdings: &[Value], session: &str) -> bool {
+        let now = jiff::Timestamp::now();
+        let waits = |lease: &Value| {
+            let background = lease["subject"]
+                .as_str()
+                .is_some_and(|subject| subject.starts_with("background "));
+            let stands = lease["until"]
+                .as_str()
+                .and_then(|until| until.parse::<jiff::Timestamp>().ok())
+                .is_some_and(|until| until > now);
+            lease["kind"] == "heavy" && background && stands
+        };
+        holdings.iter().any(|holding| {
+            holding["session"] == session
+                && holding["leases"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(waits)
+        })
+    }
+
+    /// What `store` reads as held, in the order of its sessions.
+    fn held(store: &Folders) -> Vec<Value> {
+        let mut held = store.holdings();
+        held.sort_by_key(|holding| holding["session"].as_str().map(str::to_owned));
+        held
+    }
+
+    const TEN_MINUTES: Duration = Duration::from_secs(600);
+
+    // The security desk's row of 5 December 2026, for holdings: a
+    // worker's account may write in a room's leases folder, so a file
+    // there says by its name and words nothing of who put it there,
+    // and the node took each at its word: one laid marked a session
+    // at work for good and crossed every link as this machine's. The
+    // owner's rulings of 6 December 2026: the node keeps a copy of
+    // each holding it writes in a folder of its account's alone, and
+    // where it keeps one the copy alone is read, whatever stands
+    // under the name: renamed, written over or taken away, it reads
+    // as written, by this store and by one opened after, until the
+    // node lets it go.
+    #[test]
+    fn a_holding_in_a_shared_folder_is_read_from_the_nodes_own_copy() {
+        let (dir, store, leases, own) = room_opened(TEN_MINUTES);
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
+        (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
+        (store.put_leases("s-far", "osprey", std::slice::from_ref(&change))).expect("carried");
+        let kept = [
+            json!({"session": "s-far", "leases": [change], "machine": "osprey"}),
+            json!({"session": "s-own", "leases": [change]}),
+        ];
+        assert_eq!(held(&store), kept, "what the node wrote is read");
+        let copy = |session: &str| own.join(format!("{session}.json")).exists();
+        assert!(copy("s-own") && copy("s-far"), "each with a copy");
+        let public = |session: &str| leases.join(format!("{session}.json")).exists();
+        assert!(
+            public("s-own") && public("s-far"),
+            "and its file, of one name"
+        );
+
+        // Another account's file, ten minutes after the store opened,
+        // and one of the node's account's that is a hand's: neither
+        // is a holding.
+        let until = "2999-01-01T00:00:00Z";
+        let heavy = json!({"kind": "heavy", "subject": "background sleep 1", "until": until});
+        let other = json!({"kind": "change", "subject": "core.nix:laid.nix"});
+        let laid = json!({"session": "s-laid", "leases": [heavy, other]});
+        lay(&leases, "s-laid", &laid, true);
+        let hand = json!({"session": "s-hand", "handOf": "s-own", "leases": [other]});
+        lay(&leases, "s-hand", &hand, false);
+        assert_eq!(held(&store), kept, "a laid file is no holding");
+        let crossing = store.carried_leases();
+        assert_eq!(crossing.get("s-own"), Some(&vec![change.clone()]));
+        assert_eq!(
+            crossing.len(),
+            1,
+            "and nothing of one crosses: {crossing:?}"
+        );
+        assert_eq!(
+            lines_saying("s-laid.json"),
+            1,
+            "it is said by its file, once"
+        );
+        assert_eq!(lines_saying("s-hand.json"), 1, "as each is");
+
+        fs::rename(leases.join("s-own.json"), leases.join("s-far.json")).expect("renamed");
+        assert_eq!(held(&store), kept, "renamed, each reads as written");
+        let over = json!({"session": "s-own", "leases": [heavy]});
+        lay(&leases, "s-own", &over, true);
+        fs::remove_file(leases.join("s-far.json")).expect("taken away");
+        assert_eq!(held(&store), kept, "written over or gone, as written");
+        assert_eq!(held(&store), kept, "at each reading");
+        assert_eq!(
+            lines_saying("s-own.json") + lines_saying("s-far.json"),
+            0,
+            "and nothing is said of a name the node keeps a copy of"
+        );
+        OPENED_AGO.set(TEN_MINUTES);
+        let again = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+            .expect("the folders open again");
+        OPENED_AGO.set(Duration::ZERO);
+        assert_eq!(held(&again), kept, "and by a store opened after");
+
+        (store.put_own_leases("s-own", &[])).expect("it holds nothing");
+        store.put_leases("s-far", "osprey", &[]).expect("nor it");
+        assert_eq!(held(&store), [json!(null); 0], "let go, each is gone");
+        assert!(!copy("s-own") && !copy("s-far"), "with its copy");
+        assert!(!public("s-own"), "and what stood under its name");
+    }
+
+    // What crosses a link is read once and kept while nothing moves
+    // it. A holding read from its copy may be let go while its name
+    // holds nothing, which changes no file a watch sees: it is moved
+    // all the same, so a lease let go crosses no more.
+    #[tokio::test]
+    async fn a_holding_let_go_while_its_name_holds_nothing_crosses_no_more() {
+        let (_dir, store, leases, _own) = room();
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
+        (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
+        fs::remove_file(leases.join("s-own.json")).expect("taken away");
+        let _watch = store.changes().expect("the store tells its changes");
+        assert_eq!(
+            store.carried_leases().get("s-own"),
+            Some(&vec![change]),
+            "its name gone, what the node wrote crosses"
+        );
+        (store.put_own_leases("s-own", &[])).expect("it holds nothing");
+        let crossing = store.carried_leases();
+        assert!(crossing.is_empty(), "let go, it crosses no more");
+    }
+
+    // A file another account laid under a session's name stands for
+    // nothing, so it refuses the node nothing: what the node keeps for
+    // the session, its own or one another machine carries here, is
+    // written over it, and the session's word that it holds nothing
+    // takes it away.
+    #[test]
+    fn a_laid_holding_never_refuses_what_the_node_writes_under_its_name() {
+        let (_dir, store, leases, _own) = room_opened(TEN_MINUTES);
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
+        let hands = json!({"session": "s-hand", "handOf": "s-own", "leases": [change]});
+        lay(&leases, "s-own", &hands, true);
+        (store.put_own_leases("s-own", std::slice::from_ref(&change)))
+            .expect("written over a file laid as a hand's");
+        let kept = json!({"session": "s-own", "leases": [change]});
+        assert_eq!(
+            store.holdings(),
+            std::slice::from_ref(&kept),
+            "the session's own stands"
+        );
+
+        (store.put_own_presence("s-new", &json!({"session": "s-new"}))).expect("kept");
+        let anothers = json!({"session": "s-else", "leases": [change]});
+        lay(&leases, "s-new", &anothers, true);
+        (store.put_own_leases("s-new", &[])).expect("it holds nothing");
+        assert!(
+            !leases.join("s-new.json").exists(),
+            "a laid file goes at its session's word of none"
+        );
+        assert_eq!(
+            store.holdings(),
+            std::slice::from_ref(&kept),
+            "and nothing else does"
+        );
+
+        let carried = json!({"session": "s-far", "leases": [change], "machine": "kestrel"});
+        lay(&leases, "s-far", &carried, true);
+        (store.put_leases("s-far", "osprey", std::slice::from_ref(&change)))
+            .expect("written over a file laid as another machine's");
+        let far = json!({"session": "s-far", "leases": [change], "machine": "osprey"});
+        assert_eq!(held(&store), [far, kept], "what its machine said stands");
+    }
+
+    // Another account's file that no copy is kept of may be a session's
+    // own, written by a harness from before it said its leases to the
+    // node: what it says isn't read, but reading its session as holding
+    // none would have its lane told idle or let an orphan's end pass.
+    // For ten minutes from a store's opening it is read as waiting on a
+    // background command, until its session says its leases; past that
+    // it holds none, so a file laid there keeps no session for good.
+    #[test]
+    fn anothers_holding_reads_as_at_work_for_ten_minutes_or_until_its_session_says() {
+        let (dir, store, leases, _own) = room();
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let before = json!({"session": "s-old", "leases": [change]});
+        lay(&leases, "s-old", &before, true);
+        assert!(at_work(&store.holdings(), "s-old"), "not known, so at work");
+        assert!(at_work(&store.holdings(), "s-old"), "at each reading");
+        assert!(
+            store.carried_leases().is_empty(),
+            "and nothing it says crosses"
+        );
+        assert_eq!(lines_saying("s-old.json"), 1, "said by its file, once");
+
+        (store.put_own_presence("s-old", &json!({"session": "s-old"}))).expect("kept");
+        store.put_own_leases("s-old", &[]).expect("its first word");
+        assert_eq!(store.holdings(), [json!(null); 0], "then it holds none");
+
+        lay(&leases, "s-old", &before, true);
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        OPENED_AGO.set(Duration::from_secs(9 * 60));
+        let nine = Folders::open(&mesh, &claims).expect("the folders open");
+        OPENED_AGO.set(TEN_MINUTES);
+        let ten = Folders::open(&mesh, &claims).expect("the folders open");
+        OPENED_AGO.set(Duration::ZERO);
+        assert!(at_work(&nine.holdings(), "s-old"), "nine minutes on, still");
+        assert_eq!(ten.holdings(), [json!(null); 0], "ten on, it holds none");
+    }
+
+    // A copy says what the node's account last wrote while the folder
+    // was shared. Once the folder is the account's own again it is
+    // read as it stands, and a holding let go then takes no copy with
+    // it: left, the copy would stand again for that holding were the
+    // folder shared once more. So the copies go as the folder is
+    // found the account's own.
+    #[test]
+    fn the_copies_of_holdings_go_once_the_leases_folder_is_the_accounts_own_again() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, store, leases, own) = room();
+        let mode = |mode: u32| {
+            fs::set_permissions(&leases, fs::Permissions::from_mode(mode)).expect("its mode");
+        };
+        fs::set_permissions(dir.path().join("mesh"), fs::Permissions::from_mode(0o755))
+            .expect("the root is the account's own");
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
+        (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
+        assert!(own.join("s-own.json").exists(), "shared, a copy is kept");
+        mode(0o755);
+        let kept = json!({"session": "s-own", "leases": [change]});
+        assert_eq!(store.holdings(), [kept], "its own again, read as it stands");
+        assert!(!own.join("s-own.json").exists(), "and the copy is let go");
+        (store.put_own_leases("s-own", &[])).expect("it holds nothing");
+        mode(0o770);
+        assert_eq!(store.holdings(), [json!(null); 0], "shared once more, none");
+    }
+
+    // A file of the node's account's own that no copy is kept of is one
+    // an end from before the copies wrote, or one another account, which
+    // may write it in place or give it another name, made of one. It is
+    // a holding only where it says what one does: the session its name
+    // is of, a list of leases, and at most the machine it was carried
+    // from. Any other is none at once, since nothing the node's account
+    // runs writes one, and is said once.
+    #[test]
+    fn the_accounts_own_holding_with_no_copy_is_read_only_where_it_says_what_one_does() {
+        let (_dir, store, leases, _own) = room();
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let own = json!({"session": "s-before", "leases": [change]});
+        lay(&leases, "s-before", &own, false);
+        let far = json!({"session": "s-far", "leases": [change], "machine": "osprey"});
+        lay(&leases, "s-far", &far, false);
+        // One given another session's name, one that is a hand's, one
+        // with a word no holding says, one whose leases are no list and
+        // one that says no leases, as a presence moved here doesn't.
+        let heavy = json!({"kind": "heavy", "subject": "background sleep 1",
+                           "until": "2999-01-01T00:00:00Z"});
+        lay(&leases, "s-named", &own, false);
+        let hand = json!({"session": "s-hand", "handOf": "s-before", "leases": [heavy]});
+        lay(&leases, "s-hand", &hand, false);
+        let more = json!({"session": "s-more", "leases": [heavy], "owner": {"pid": 1}});
+        lay(&leases, "s-more", &more, false);
+        let no_list = json!({"session": "s-map", "leases": {"0": heavy}});
+        lay(&leases, "s-map", &no_list, false);
+        lay(&leases, "s-none", &json!({"session": "s-none"}), false);
+        assert_eq!(held(&store), [own, far], "only what says a holding is one");
+        assert_eq!(held(&store).len(), 2, "at each reading");
+        for name in ["s-named", "s-hand", "s-more", "s-map", "s-none"] {
+            assert_eq!(
+                lines_saying(&format!("{name}.json")),
+                1,
+                "{name} is said by its file, once"
+            );
+        }
+        assert_eq!(
+            lines_saying("s-before.json") + lines_saying("s-far.json"),
+            0,
+            "and nothing is said of one that is read"
+        );
     }
 }
