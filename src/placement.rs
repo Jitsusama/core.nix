@@ -3327,7 +3327,7 @@ pub(crate) mod tests {
     // headroom, so the machine a packer cordons, the emptiest, outscored
     // a neighbour at half load and kept drawing the work it was to shed.
     #[test]
-    fn a_cordoned_machine_takes_no_work_while_another_heard_with_room_stands() {
+    fn a_cordoned_machine_takes_no_work_while_another_as_good_stands() {
         let (osprey, tern) = idle_and_loaded();
         let realm = [cordoned(osprey.clone()), tern.clone()];
         let decision = decided(&needing(Vec::new()), &realm);
@@ -3339,8 +3339,8 @@ pub(crate) mod tests {
         assert_eq!(
             judged,
             [("osprey", true, 0.0), ("tern", false, 1.0)],
-            "one cordoned is never drawn beside one heard with room, however idle it is \
-             and however loaded the other within its room"
+            "one cordoned is never drawn beside one heard with room and as good in all \
+             else, however idle it is and however loaded the other within its room"
         );
         let Placement::Placed {
             machine: chosen,
@@ -3377,7 +3377,7 @@ pub(crate) mod tests {
         );
     }
 
-    // KP0L6A chose where it ranks (8d2c67f6): a cordon lets a room empty
+    // KP0L6A chose where it goes (8d2c67f6): a cordon lets a room empty
     // and never makes work worse off, so it sends none to a machine the
     // person works at, past its room or silent while the cordoned one
     // stands fine.
@@ -3417,7 +3417,7 @@ pub(crate) mod tests {
             placed(&place(&needing(Vec::new()), &both_over)),
             Some("tern"),
             "ranked with others for what else is so of it, it goes after those of them not \
-             cordoned, though it has a taint's weight more headroom than they"
+             cordoned, though it has the more headroom"
         );
     }
 
@@ -3532,13 +3532,15 @@ pub(crate) mod tests {
         assert_eq!(
             placed(&place(&needing(Vec::new()), &[refusing])),
             None,
-            "said as `never` the key refuses as any taint does: only `prefer_not` ranks"
+            "said as `never` the key refuses as any taint does: only `prefer_not` orders"
         );
     }
 
-    // Only the key `cordoned` ranks. The mutant `every-prefer-not-ranks`,
-    // ranking a machine for any taint that would rather not, fails this:
-    // such a taint by another key weighs as before, one unit of headroom.
+    // Only the key `cordoned` orders machines. Ordering them by any taint
+    // that would rather not fails this: such a taint by another key
+    // weighs as before, one unit of headroom, and its machine goes
+    // before one cordoned, which yields to nothing but what the next
+    // test names.
     #[test]
     fn a_taint_that_would_rather_not_by_another_key_still_only_weighs() {
         let (osprey, tern) = idle_and_loaded();
@@ -3558,6 +3560,22 @@ pub(crate) mod tests {
             "by another key, idle osprey still takes the work despite its taint"
         );
         assert!(!decision.judged[0].cordoned, "and is recorded as no cordon");
+        let mut unplugged = tern.clone();
+        unplugged.power = Some(Power {
+            on_battery: true,
+            charge: None,
+        });
+        let decision = decided(&needing(Vec::new()), &[cordoned(osprey.clone()), unplugged]);
+        assert_eq!(
+            (placed(&decision.placement), decision.judged[0].chance),
+            (Some("tern"), 0.0),
+            "one that would rather not by another key, as on its battery, goes before one \
+             cordoned: {}",
+            said(match &decision.placement {
+                Placement::Placed { passed, .. } => passed,
+                _ => &[],
+            })
+        );
         let plain = decided(&needing(Vec::new()), &[osprey, tern]);
         let cost = plain.judged[0].headroom - decision.judged[0].headroom;
         assert!(
@@ -4769,6 +4787,38 @@ pub(crate) mod tests {
             .filter(|one| one.chance > 0.0)
             .map(|one| one.machine)
             .collect()
+    }
+
+    // The rooms a packer cordons are rooms to fill, which take work
+    // tightest first already, so an idle one tainted drew none while a
+    // tighter still packed. It drew all of it once the tighter kept too
+    // little to be filled further, which is when a room is to empty.
+    #[test]
+    fn a_cordoned_room_to_fill_is_passed_for_one_too_full_to_pack() {
+        let wren = cordoned(rented("wren", 60));
+        let full = pressed(rented("tern", 4), 70.0);
+        assert_eq!(
+            taken(&[wren.clone(), full.clone()], 0),
+            ("tern".to_owned(), 1),
+            "a room heard with room takes it, though it keeps too little to be the tightest"
+        );
+        let packing = pressed(rented("tern", 16), 50.0);
+        let decision = decided(&needing(Vec::new()), &[wren.clone(), packing]);
+        let filled: Vec<(&str, f64, bool)> = decision
+            .judged
+            .iter()
+            .map(|one| (one.machine.as_str(), one.chance, one.filled))
+            .collect();
+        assert_eq!(
+            filled,
+            [("wren", 0.0, false), ("tern", 1.0, false)],
+            "one that still packs takes it for the cordon, no roomier room passed to fill it"
+        );
+        assert_eq!(
+            taken(&[wren, cordoned(full)], 0),
+            ("wren".to_owned(), 1),
+            "with every room cordoned, the roomiest takes it as rooms that don't pack do"
+        );
     }
 
     #[test]

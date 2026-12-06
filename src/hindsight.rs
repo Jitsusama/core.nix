@@ -615,17 +615,15 @@ mod tests {
     // cordoned is passed so only for a machine that isn't.
     #[test]
     fn placements_kept_off_a_machine_kept_lively_or_cordoned_are_no_herd_nor_regret() {
-        let marks: [fn(&mut [Judgement]); 3] = [
+        // Skiff, the roomier one passed: kept lively; cordoned; cordoned as
+        // kestrel, the one chosen, is; and plain where kestrel is cordoned.
+        let marks: [fn(&mut [Judgement]); 4] = [
             |all| all[1].kept_lively = true,
             |all| all[1].cordoned = true,
             |all| all.iter_mut().for_each(|one| one.cordoned = true),
+            |all| all[0].cordoned = true,
         ];
-        let told = [
-            (0, "kept lively"),
-            (0, "cordoned"),
-            (1, "cordoned as the chosen is"),
-        ];
-        for (mark, (counted, how)) in marks.into_iter().zip(told) {
+        for (case, (mark, counted)) in marks.into_iter().zip([0, 0, 1, 1]).enumerate() {
             let mut records = Vec::new();
             for at in ["03:00:00", "03:00:20", "03:00:50"] {
                 let at = format!("2026-11-16T{at}Z");
@@ -642,7 +640,7 @@ mod tests {
             assert_eq!(
                 (hindsight.herds.len(), hindsight.regrets.len()),
                 (counted, counted),
-                "work kept from a roomier machine {how} counts as that many herds and regrets"
+                "case {case}: the roomier machine passed counts as that many herds and regrets"
             );
         }
     }
