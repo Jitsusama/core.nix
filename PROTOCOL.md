@@ -3061,8 +3061,13 @@ looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
 many wait. A look that judged 4,096 took about a third of a second
 where it was measured, on an unoptimised build over a few hundred
-quests three deep, and the looks between judge none. A link judges
-anew from its start, so where there are more
+quests three deep, and the looks between judge none. An end holds at
+most 16,384 to judge for a link, four such looks' worth: the worker's
+own first, then each machine's in the order of their names. One past
+that is never judged and reads as reaching nothing, and the log says
+once a link how many and from which machine's on, so marks of machines
+long gone can be taken back. A link judges anew from its start, so where
+there are more
 than 4,096 to judge, a link that opens again first says fewer than
 the last did, and the machine made keeps those alone until the rest
 are judged. What a worker is told so is ids and names alone, of quests
@@ -3089,7 +3094,17 @@ Any end can say `releases` in its hello, so a machine keeps the first
 that does as the one that made it, by name, in `made-by` under the
 same state, and takes `given` by that machine's word alone after: an
 end that says it later is one that made no machine, and the log says
-whose word is kept as its link opens. The name is as good as the way
+whose word is kept as its link opens. The name is written through to
+the disk before it is put in place, and the log says which end is kept
+as it is written. A record that names no machine, an empty one among
+them, as a power loss could leave one an older build wrote, is none
+kept: the first end to say `releases` after is kept in its place, and
+until one does nothing is answered or asked by the record. That first
+is whichever end dials first once the machine is up, and two that
+write over such a record in the same instant may each be kept until
+their links end, the record keeping the later; so the log's line says
+the record was found to name none, and a wrong name there is mended by
+removing `made-by` with the node stopped. The name is as good as the way
 in that proved it: where each machine is let in by a key pinned to its
 name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
@@ -9250,8 +9265,14 @@ asking session's one turn: as soon as the machine the node hangs from
 is known to say nothing of the quest, and after ten seconds where it
 has said nothing at all. It says nothing of the quest where no link
 reaches it, its link drops, it or its link refuses as one that can't
-answer now and says to `ask again`, or its link here is too old to
-carry a quest's ask. What that machine answers or refuses of the
+answer now and says to `ask again`, its link here is too old to
+carry a quest's ask, or it answers no quest at all: its own mycelium
+is too old to answer one, or its end holds no node to answer by. A
+node knows those two by the words their refusals end in,
+`is too old to answer a quest asked of it` and
+`answers no quest over this link`, the second written by the other
+machine's build, so neither is reworded without the other end's read.
+What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
 quest's own record is taken, though that machine might yet have said

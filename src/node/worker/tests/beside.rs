@@ -455,6 +455,64 @@ async fn a_room_beside_is_asked_as_soon_as_the_machine_hung_from_cant_answer() {
     }
 }
 
+// Our council 000062 (finding 32), and KP0L6A f8a26006, toward a
+// quest read with no hub: a machine hung from that is awake and
+// answers no quest at all, for its mycelium is older than a quest's
+// ask or its end holds no node's socket, said so in words the node
+// took for its word on the quest. The read ended there, with a room
+// beside that holds the quest unasked. These are the words a link
+// refuses in (src/link/mod.rs, where its tests hold them).
+#[tokio::test(start_paused = true)]
+async fn a_room_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_all() {
+    let beside = ["tern".to_owned()];
+    let asks = Asks::default();
+    let mut tern = asks.quests_asked_of("tern");
+    let mut osprey = asks.quests_asked_of("osprey");
+    for cant in [
+        "osprey's mycelium is too old to answer a quest asked of it",
+        "osprey answers no quest over this link",
+    ] {
+        let began = tokio::time::Instant::now();
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        let said = Err(cant.to_owned());
+        ospreys.send(said).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        assert_eq!(began.elapsed(), Duration::ZERO, "{cant}: tern is asked");
+        let said = Ok(answer_for(BOTH));
+        terns.send(said).expect("the node waits on it");
+        assert_eq!(reading.await.expect("tern answered").0, "tern", "{cant}");
+
+        // And where no room beside answers either, the refusal says
+        // why the machine hung from didn't, as it said it.
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        let said = Err(cant.to_owned());
+        ospreys.send(said).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        let why = format!("tern answers skiff for no such quest, and {NONE}");
+        terns.send(Err(why.clone())).expect("the node waits on it");
+        assert_eq!(
+            reading.await,
+            Err(format!("{cant}{NOR_BESIDE}tern ({why})")),
+            "what osprey said, and what tern did"
+        );
+    }
+
+    // Words that only begin as those do are that machine's word on
+    // the quest, which stands with no room beside asked (our
+    // council 000077).
+    let stands = "osprey answers no quest for skiff until it says what it declares";
+    let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+    let mut reading = std::pin::pin!(reading);
+    let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+    let said = Err(stands.to_owned());
+    ospreys.send(said).expect("the node waits on it");
+    assert_eq!(reading.await, Err(stands.to_owned()), "its word stands");
+}
+
 // The same council: nothing held the most machines asked, which of
 // them, or that the machine a node hangs from is none of those
 // beside it. A record names up to thirty-two machines a quest; one
