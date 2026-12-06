@@ -6784,12 +6784,34 @@ so in a realm of mixed builds each part holds only for work begun on
 a node that reads it. A part's shape widens only once every node
 reads the wider one: a node of this build or later reading only the
 narrower reads the wider part strictly, so the machine is past it as
-above, while an older node reads it as its own build did. Within a
+above, while an older node reads it as its own build did. A machine
+carrying the taint `cordoned`, `prefer_not`, is one being emptied.
+Besides weighing as any such taint does, the key orders machines
+ahead of headroom: of machines ranked alike by all above, meeting the
+same preferences and with kits as new, one cordoned goes after every
+one that isn't, however idle it is and however loaded they are within
+their room. It yields to all that is ordered before headroom, so that
+emptying a machine leaves no work worse placed by any of it: a
+cordoned machine heard with room still takes work before one kept
+lively, over a limit, saturated or unheard does, takes a run whose
+cores are free only there, takes work preferring what only it has,
+and takes cloud work where its kit is the newest. It yields to
+nothing else: a machine heard with room that would rather not by
+another key, as one on its battery, goes before it. It refuses no
+work, so work only it fits goes to it, placed and not past room, and
+no machine is made for the taint; said as `never`, the key refuses as
+any taint does. Work tolerating `cordoned` ranks it as any machine.
+The placement log's judgement of such a machine carries
+`"cordoned": true`, left out otherwise, and hindsight counts work kept
+from it for a machine that isn't cordoned as neither a herd nor a
+regret. A node older than the key only weighs it, so it orders only
+work placed by a node that reads it. Within a
 tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;
-then the most headroom, then by name. So cloud work goes to the
+then one not `cordoned`; then the most headroom, then by name. So
+cloud work goes to the
 newest kit's machines alone, spreading only among them. The node keeps
 when it first heard each kit in `kits.tsv` beside `runs.jsonl`, a line
 of a time and a path each, up to 1024 kits, so a restart ties none it
