@@ -5912,7 +5912,10 @@ before by that name, adding `ZONE`, and prints alone the whole folder
 to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
-and the command begins where it would have. A start whose tree is cut
+and the command begins where it would have; but a start held `strict`
+that names no `folder` has nowhere else to begin, so its command isn't
+run and it ends non-zero, that line its last words. A start whose tree
+is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
 begins in its home, and a cut that fails leaves it there, with the
@@ -9934,11 +9937,13 @@ and its agent fence opens no forge and no secret, and begins the
 lane there behind the cut of a tree of its own for the zone.
 A room that misses one of these holds the start strict, and a strict
 start naming no folder is refused in a line, since it would begin at
-home. Where that room's cut fails, or it declares none after all,
-the lane would begin in its sessions' home, and its guard ends it
-there before `pi` starts, where that home is the `$HOME` its
-launcher gives the session, its window saying why; the asker is
-answered `Sprouted` all the same: that is open. Nothing of it is
+home. Where that room's cut fails, the lane's command isn't run and
+it ends with the cut's line its last words, as any strict start
+naming no folder does; where it declares none after all, the lane
+would begin in its sessions' home, and its guard ends it there
+before `pi` starts, where that home is the `$HOME` its launcher
+gives the session, its window saying why. The asker is answered
+`Sprouted` either way: that is open. Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
 of this one's holds, so it ends by itself or by the person, never

@@ -12,7 +12,10 @@
 //! the command begins in the zone's folder within it. A cut that fails
 //! says why and leaves the command to begin where it would have, since a
 //! session in the wrong folder can still cut a tree, where one that never
-//! began can't.
+//! began can't. A start held strict that names no folder is the one
+//! that doesn't: it would have begun where its launcher did, the
+//! sessions' home, which is no place of its work, so its command isn't
+//! run at all (KP0L6A 855a6a07).
 
 use std::path::{Component, Path};
 use std::time::Duration;
@@ -50,6 +53,13 @@ const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${
      || printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \"$PWD\" >&2; \
      shift 3; exec \"$@\"";
 
+/// As [`CUTS_AND_ENTERS`], for a start with nowhere else to begin:
+/// where the program fails or prints no folder they enter, they say so
+/// last and end badly, running no command.
+const CUTS_OR_ENDS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] && cd -P -- \"$here\" \
+     || { printf 'mycelium: no tree was cut for %s, so it begins nowhere\\n' \"$3\" >&2; exit 1; }; \
+     shift 3; exec \"$@\"";
+
 /// The words each run of a start carrying `zone` goes `within`, as
 /// `declared` has it: a launcher's, then, where the machine declares how
 /// to cut a tree and `zone` is one ([`is_a_zone`]), the words that cut a
@@ -59,16 +69,23 @@ const CUTS_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${
 /// tree too, the cut taking up the tree it cut before by its name. Only
 /// a start `launched` within this machine's launcher cuts one, so the cut
 /// runs in the fence that launcher keeps; any other, one pi fences
-/// itself among them, runs its first words in none.
+/// itself among them, runs its first words in none. One with `nowhere`
+/// else to begin, held strict and naming no folder, runs no command
+/// where no tree is cut ([`CUTS_OR_ENDS`]); any other begins where it
+/// would have.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
-    zone: Option<&Path>,
+    (zone, nowhere): (Option<&Path>, bool),
     (within, launched): (Vec<String>, bool),
 ) -> Vec<String> {
     match cuts_for(declared, zone, launched) {
         Some((cut, zone)) => {
             let name = crate::sprout::sprout_id();
-            let cutting = begun_in_a_tree_cut(cut, &name, zone, &[]);
+            let cutting = if nowhere {
+                cut_by(CUTS_OR_ENDS, (cut, &name, zone), &[])
+            } else {
+                begun_in_a_tree_cut(cut, &name, zone, &[])
+            };
             within.into_iter().chain(cutting).collect()
         }
         None => within,
@@ -106,7 +123,13 @@ pub(super) fn begun_in_a_tree_cut(
     zone: &Path,
     command: &[String],
 ) -> Vec<String> {
-    ["sh", "-c", CUTS_AND_ENTERS, "cut"]
+    cut_by(CUTS_AND_ENTERS, (cut, name, zone), command)
+}
+
+/// `command` behind the shell `words` that cut a tree called `name` by
+/// `cut` for `zone`, through `sh` on the account's own path.
+fn cut_by(words: &str, (cut, name, zone): (&Path, &str, &Path), command: &[String]) -> Vec<String> {
+    ["sh", "-c", words, "cut"]
         .into_iter()
         .map(str::to_owned)
         .chain([
