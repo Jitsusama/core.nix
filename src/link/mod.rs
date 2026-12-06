@@ -38219,7 +38219,9 @@ mod tests {
         let skiff = skiff_among_rooms();
         // Wren's session said both to skiff's own: one came by wren's
         // link, and its home says it after; one came by its home, and
-        // wren says it after.
+        // wren says it after. The second alone can be refused as a
+        // worker's, so it alone fails where the copy kept is weighed
+        // with its mark; the first says what the store keeps.
         let (by_link, linked) = line_to(0, "WREN09", "@TIDE01");
         skiff.send_here(&by_link, said_on_worker(linked.clone(), "wren"));
         let (by_home, homed) = line_to(1, "WREN09", "@TIDE01");
@@ -38288,7 +38290,9 @@ mod tests {
 
         // Kept as gull's word, for wren's session: a machine a person
         // works at that made nobody here is passed what it can use, as
-        // ever, and no more of what this room heard.
+        // ever, and no more of what this room heard. This half alone
+        // fails where a heard word is sent as the room's own: its
+        // home, above, is passed no heard word by an older rule.
         let skiff = skiff_among_rooms();
         let (wrens, body) = line_to(1, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
