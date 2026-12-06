@@ -5,7 +5,7 @@
 
 use crate::figures::Call;
 use crate::history::Waits;
-use crate::launcher::{Read as Opened, USABLE_WITHIN};
+use crate::launcher::{Read as Opened, STALLED, USABLE_WITHIN};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::fs::{self, OpenOptions};
@@ -197,9 +197,9 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// which is its slowest in an hour of under a hundred openings, and how
 /// many lines gave the hour no time (see `untimed`); each note says
 /// when the journal wasn't read whole, and why. An opening the
-/// launcher never told usable counts as the least its line allows it to
-/// have been, where that is past the bar: it was at least that late. A
-/// journal read in part still files what it gave, beside why: a file
+/// launcher never told usable counts as the earliest its line says it
+/// could have been, where that is past the bar: it was at least that
+/// late. A journal read in part still files what it gave, beside why: a file
 /// journalctl skips is skipped each hour until it's removed, and a
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
@@ -261,6 +261,11 @@ fn untimed(read: &Opened) -> Measure {
         "said a usable time past {} s, which the launcher doesn't write",
         crate::launcher::LONGEST / 1000.0
     );
+    let long = format!("ran a second or more and said no earliest time past {USABLE_WITHIN} ms");
+    let stalled = format!(
+        "said no earliest time past {USABLE_WITHIN} ms behind a stall of {STALLED} ms or \
+         more that ended before his pick or the line's end"
+    );
     for (many, what) in [
         (
             read.passed_over + read.none_own,
@@ -271,11 +276,8 @@ fn untimed(read: &Opened) -> Measure {
             "didn't read past the wait as the launcher writes one",
         ),
         (read.usable_over, past.as_str()),
-        (
-            read.hung,
-            "ended on a stall of a second or more and couldn't say how late: shut while \
-             its thread still hung, or asked again over one that did",
-        ),
+        (read.hung, long.as_str()),
+        (read.stalled, stalled.as_str()),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -284,6 +286,7 @@ fn untimed(read: &Opened) -> Measure {
     for (what, first) in [
         ("the first not the launcher's own", &read.first_passed),
         ("the first not reading past its wait", &read.first_unshaped),
+        ("the first saying no time past the bar", &read.first_slow),
     ] {
         // Words from outside the launcher, quoted with their own quotes
         // turned, so no line a reader builds of this can end in them and
@@ -312,25 +315,31 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     )];
     if late > 0 {
         said.push(format!(
-            "{late} of them were shut or given up on before the launcher told them usable, \
-             each counted as the least its line allows: where its own longest stall \
-             ended, or its wait less that stall and the calm the launcher waits for; a \
-             pick on a row that acts at once can leave his own work in that least"
+            "{late} of them were shut, asked again or given up on before the launcher told \
+             them usable, each counted as the earliest its line says it could have been: \
+             the launcher's own time, up to the first thing he did"
         ));
     }
     let untimed = read.untold.len() - late;
     if untimed > 0 {
         said.push(format!(
             "{untimed} more are untimed, their lines not saying they were late: a quick \
-             pick's closing, a close pressed while its thread still hung, or a second \
-             ask ends one so"
+             pick's closing or a quick second ask ends one so"
         ));
     }
     if read.hung > 0 {
         said.push(format!(
-            "{} of those ended on a stall of a second or more, too long to be a pick's \
-             closing: a slow opening its line can't time",
+            "{} of those ran a second or more and said no time past {USABLE_WITHIN} ms: a \
+             slow opening its line can't time",
             read.hung
+        ));
+    }
+    if read.stalled > 0 {
+        said.push(format!(
+            "{} of those said no time past {USABLE_WITHIN} ms behind a stall of {STALLED} ms \
+             or more that ended before his pick or the line's end: the opening's work or \
+             his keys', which its line can't tell apart",
+            read.stalled
         ));
     }
     if read.unshaped > 0 {
@@ -614,3 +623,7 @@ fn watched(clear: Option<u64>, at: u64) -> Measure {
 #[cfg(test)]
 #[path = "hour_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "hour_slow_tests.rs"]
+mod slow_tests;
