@@ -242,6 +242,26 @@ const UNATTENDED_RELAY: &str = ", so it takes a relayed start as an agent's";
 const ATTENDED_RELAY: &str = " takes a relayed start as an agent's where ";
 const REFUSED_IT: &str = ", and refused it: ";
 
+/// What a machine no person works on, keeping which one made it, adds
+/// to its refusal of a run asked from another machine.
+const RUNS_ITS_MAKERS: &str = " but the one its link's end says made it";
+
+/// How a start relayed here is taken ([`Shared::judged_relaying`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Taken {
+    /// As the person's, on a machine that keeps none as having made it.
+    ThePersons,
+    /// As the person's, relayed by the machine kept as having made this.
+    ItsMakers,
+    /// As an agent's; `kept` where this machine keeps which one made it.
+    AnAgents { kept: bool },
+}
+
+/// How a machine that keeps which one made it says a relay its link's
+/// end didn't mark as that one's was judged ([`relay_refused`]), before
+/// its own name.
+const NOT_ITS_MAKERS: &str = "its link's end didn't say it came from the machine that made ";
+
 /// How a link's end judged by the session a presence claims says so
 /// ([`judged_as`]): before the claim, quoted, and after it.
 const CLAIMED_AS: &str = ", as session ";
@@ -13533,17 +13553,50 @@ impl<S: Store> Shared<S> {
         self.starts.admit(asked)
     }
 
+    /// How a relay taken as an agent's says it was judged, and why it
+    /// was taken so ([`Self::relayed_as_an_agents`]): its asker judged
+    /// `by` under `claims`, on a machine that keeps which one made it
+    /// where `kept`.
+    fn taken_as_an_agents(&self, by: By, claims: &[String], kept: bool) -> (String, String) {
+        let unattended = self.processes.is_unattended();
+        let judged = if kept && !unattended {
+            format!("{NOT_ITS_MAKERS}{}", self.machine)
+        } else {
+            let unclaimed = asker::unclaimed_because(self.client, &self.processes);
+            judged_as(by, claims, unclaimed)
+        };
+        let why = if unattended {
+            "no person works on this machine, so its link's end can't be told from an \
+             agent's login"
+                .to_owned()
+        } else if kept {
+            "this machine keeps which one made it, and its link's end didn't say that \
+             one relayed this"
+                .to_owned()
+        } else {
+            format!("this asker is judged {by}, so it relays nothing as the person's")
+        };
+        (judged, why)
+    }
+
     /// Starts what `from` relayed here as an agent's start, its asker
     /// judged `by` under `claims` and charged to `charged`'s cell, since
     /// that asker relays nothing as the person's ([`Self::relayed_start`]).
+    ///
+    /// Where `kept` says this machine keeps which one made it
+    /// ([`Self::keeps_a_maker`]) it takes the start as a machine no
+    /// person works on does, whatever its node says of a person: the
+    /// person's things there are what that maker's relays bring, and
+    /// no other machine's start is among them.
     async fn relayed_as_an_agents(
         &self,
-        (from, proven): (&str, bool),
+        (from, proven, kept): (&str, bool, bool),
         (by, claims, charged): (By, &[String], Option<String>),
         asked: Start,
     ) -> Reply {
         let unattended = self.processes.is_unattended();
-        if asked.carries && !unattended {
+        let a_room = unattended || kept;
+        if asked.carries && !a_room {
             // Said here too, since the person reads the carry's
             // failure on the machine it left.
             let unclaimed = asker::unclaimed_because(self.client, &self.processes);
@@ -13570,18 +13623,7 @@ impl<S: Store> Shared<S> {
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
         let (asked, a_carrys_arrival) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
-        let judged = judged_as(
-            by,
-            claims,
-            asker::unclaimed_because(self.client, &self.processes),
-        );
-        let why = if unattended {
-            "no person works on this machine, so its link's end can't be told from an \
-             agent's login"
-                .to_owned()
-        } else {
-            format!("this asker is judged {by}, so it relays nothing as the person's")
-        };
+        let (judged, why) = self.taken_as_an_agents(by, claims, kept);
         // Quoted, since an agent may have put anything in `from`.
         said!("a start relayed from {from:?} is taken as an agent's: {why}");
         // A fence declared on another machine was weighed there, by the
@@ -13606,7 +13648,7 @@ impl<S: Store> Shared<S> {
             || starts::tells_what_it_opens(&asked.command)
             || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
-        let room = unattended && proven && speaks && told && opens_nothing;
+        let room = a_room && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {
             crate::declared::Kind::from(fence.kind) < crate::declared::Kind::Strict
         });
@@ -13615,7 +13657,10 @@ impl<S: Store> Shared<S> {
                 (proven, "no link's key proved it"),
                 (speaks, "its asker isn't a link's end"),
                 (told, "the session it opens can't be told"),
-                (unattended, "a person works on this machine"),
+                (
+                    a_room,
+                    "a person works on this machine, which keeps none as having made it",
+                ),
                 (
                     opens_nothing,
                     "this machine's agent fence may open something of the person's",
@@ -13659,7 +13704,7 @@ impl<S: Store> Shared<S> {
         }
         started.map_err(|why| {
             if persons_carry {
-                self.carry_refused(&why)
+                self.carry_refused(unattended, &why)
             } else {
                 relay_refused(&self.machine, unattended, &judged, &why)
             }
@@ -13719,13 +13764,21 @@ impl<S: Store> Shared<S> {
     }
 
     /// Why the person's carry, taken as an agent's start where no person
-    /// works and refused there as `why` says, didn't stand, said for the
-    /// person rather than for an agent.
-    fn carry_refused(&self, why: &str) -> String {
+    /// works (`unattended`), or where this machine keeps which one made
+    /// it and another relayed the carry, and refused there as `why`
+    /// says, didn't stand, said for the person rather than for an agent.
+    fn carry_refused(&self, unattended: bool, why: &str) -> String {
+        let since = if unattended {
+            format!("no person works on {}", self.machine)
+        } else {
+            format!(
+                "{} takes only what the machine that made it relays as the person's",
+                self.machine
+            )
+        };
         format!(
-            "no person works on {}, so it takes the person's carry as an agent's start, \
-             arriving as a new cell, and refused it: {}",
-            self.machine,
+            "{since}, so it takes the person's carry as an agent's start, arriving as a \
+             new cell, and refused it: {}",
             why.replace(
                 starts::STOPPED_FOR_AN_AGENT,
                 "so resume it there to take the carry, or carry to a machine a person works \
@@ -13766,8 +13819,16 @@ impl<S: Store> Shared<S> {
     /// the person hears the carry failed rather than seeing its session
     /// stand as a cell nobody knows. `proven` is the link's end's word
     /// that its key proved `from`, which only a room takes
-    /// ([`Self::relayed_start`]).
-    async fn relayed_over(&self, from: &str, asked: Start, proven: bool) -> Reply {
+    /// ([`Self::relayed_start`]), and `made` its word that `from` is
+    /// the machine that made this one, by which a machine keeping such
+    /// a record tells the person's relay from every other
+    /// ([`Self::judged_relaying`]).
+    async fn relayed_marked(
+        &self,
+        from: &str,
+        asked: Start,
+        (proven, made): (bool, bool),
+    ) -> Reply {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
@@ -13804,14 +13865,15 @@ impl<S: Store> Shared<S> {
             },
         };
         if sessions.is_empty() {
-            return self.relayed_start((from, proven), asked).await;
+            return self.relayed_start((from, proven, made), asked).await;
         }
         // A resend under the name of a start that landed, or is landing,
         // is answered that start, which starts nothing more, rather than
         // refused for the session it started being live. Joined here, not
         // led: one under no such name is judged below before it leads.
         if let Some(said) = asked.once.as_deref() {
-            let (by, _) = self.judged().await?;
+            // Under the name its start leads by ([`Self::relayed_start`]).
+            let (_, (by, ..)) = self.judged_relaying((proven, made), &asked).await?;
             let name = once::Name::of(by, None, said)?;
             let now = jiff::Timestamp::now().as_millisecond();
             match self.onces.joins(&name, now) {
@@ -13845,9 +13907,16 @@ impl<S: Store> Shared<S> {
         }
         // Held only across its start: once that answers, its holder's
         // record says it is held, or it failed and may be asked again.
-        let started = self.relayed_start((from, proven), asked).await;
+        let started = self.relayed_start((from, proven, made), asked).await;
         self.let_reopenings_go(&holds);
         started
+    }
+
+    /// As [`Self::relayed_marked`], by an end that says nothing of the
+    /// machine that made this one.
+    #[cfg(test)]
+    async fn relayed_over(&self, from: &str, asked: Start, proven: bool) -> Reply {
+        self.relayed_marked(from, asked, (proven, false)).await
     }
 
     /// As [`Self::relayed_over`], over a link whose key proved nothing.
@@ -14099,16 +14168,116 @@ impl<S: Store> Shared<S> {
         asker::relays(self.client, by) && !(proven && self.processes.is_unattended())
     }
 
-    /// Starts what `from` relayed here, once any reopening in it is
-    /// judged ([`Self::relayed_over`]), where `proven` says the link's
-    /// key proved `from`, or, of a sibling room, that this node's own
-    /// dial reached it.
-    async fn relayed_start(&self, (from, proven): (&str, bool), asked: Start) -> Reply {
+    /// Whether this machine is a worker that keeps which machine made
+    /// it ([`Places::maker`]), as one made for the person is and their
+    /// own isn't. On such a machine the person's things come by that
+    /// maker's link alone, so it takes a relay or a run as theirs only
+    /// where its link's end says the maker sent it
+    /// ([`Self::is_its_makers`]), whatever its node says of who works
+    /// there. A record that can't be read is one kept, so a fault
+    /// reading it makes nothing the person's; one naming no machine is
+    /// none kept, as the link's end reads it. A machine that declares
+    /// itself no worker keeps none by this, whatever its record says:
+    /// an end that dials the person's own machine may say first that
+    /// it made it, and that word must not turn what the person's
+    /// other machines relay there into an agent's. A declaration that
+    /// can't be read is a worker's, as the stricter reading.
+    fn keeps_a_maker(&self) -> bool {
+        let kept = self.shares.as_deref().map(Places::maker);
+        kept.is_some_and(|maker| !matches!(maker, Ok(None)))
+            && crate::declared::read(&self.declared).is_none_or(|said| said.is_worker())
+    }
+
+    /// Whether a relay or a run that came said `made`, the word of
+    /// this machine's end of a link that its key proved the other end
+    /// and that this machine's record of its maker names it
+    /// ([`Request::Relayed`]), is taken as that machine's, from an
+    /// asker judged `by` under `claims`. The node computes the word no
+    /// second way: it believes it only of an asker that may say it.
+    /// Where a person works that is the node's own process or
+    /// one judged the person's, as a link's end is
+    /// ([`asker::relays`]). Where none does every asker is judged an
+    /// agent's, so it is one that speaks for a link
+    /// ([`link_end::speaks_for_a_link`]), which no session or fenced
+    /// process here is, and only where sessions run as an account of
+    /// their own, so none of them opens this socket to say the word.
+    fn is_its_makers(&self, made: bool, by: By, claims: &[String]) -> bool {
+        if !made {
+            return false;
+        }
+        if !self.processes.is_unattended() {
+            return asker::relays(self.client, by);
+        }
+        let (client, began) = (self.client, self.client_started);
+        self.starts_apart && link_end::speaks_for_a_link(client, began, claims, &self.processes)
+    }
+
+    /// How `asked`, relayed here and said `proven` and `made` or not by
+    /// its link's end, is taken, and who relays it, the sessions
+    /// claiming that asker and the session it counts toward, as
+    /// [`Self::judged_charging`] tells them.
+    ///
+    /// A machine that keeps none as having made it takes it as it
+    /// always did ([`Self::relays_as_the_persons`]). One that keeps a
+    /// maker ([`Self::keeps_a_maker`]) takes it as the person's only
+    /// where it is that maker's ([`Self::is_its_makers`]), and there
+    /// the person relays it, whoever the link's end was judged. Every
+    /// other relay to it is an agent's, a strictly fenced one where its
+    /// link's end was judged the person's, as a machine no person works
+    /// on judges every link's end. Where no person works a carry's
+    /// arrival is no maker's by these words: the look before it is
+    /// judged as its asker's still, so its start is too.
+    async fn judged_relaying(
+        &self,
+        marked: (bool, bool),
+        asked: &Start,
+    ) -> Result<(Taken, (By, Vec<String>, Option<String>)), String> {
         let (by, claims, charged) = self.judged_charging().await?;
-        if !self.relays_as_the_persons(by, proven) {
-            return self
-                .relayed_as_an_agents((from, proven), (by, &claims, charged), asked)
-                .await;
+        if !self.keeps_a_maker() {
+            let taken = if self.relays_as_the_persons(by, marked.0) {
+                Taken::ThePersons
+            } else {
+                Taken::AnAgents { kept: false }
+            };
+            return Ok((taken, (by, claims, charged)));
+        }
+        let looked_at = asked.carries && self.processes.is_unattended();
+        let made = marked.0 && marked.1;
+        let (taken, by) = if !looked_at && self.is_its_makers(made, by, &claims) {
+            (Taken::ItsMakers, By::Person)
+        } else {
+            let by = match by {
+                By::Person => By::Agent(crate::declared::Kind::Strict),
+                By::Agent(_) => by,
+            };
+            (Taken::AnAgents { kept: true }, by)
+        };
+        Ok((taken, (by, claims, charged)))
+    }
+
+    /// Starts what `from` relayed here, once any reopening in it is
+    /// judged ([`Self::relayed_marked`]), where `proven` says the link's
+    /// key proved `from`, or, of a sibling room, that this node's own
+    /// dial reached it, and `made` that `from` is the machine that made
+    /// this one ([`Self::judged_relaying`]). Its maker's is started as
+    /// the person's relay is where a person works: in the fence it
+    /// declares and no other, one declaring none as the person's own
+    /// start begins here, and booked as relayed from `from`.
+    async fn relayed_start(&self, (from, proven, made): (&str, bool, bool), asked: Start) -> Reply {
+        let (taken, (by, claims, charged)) = self.judged_relaying((proven, made), &asked).await?;
+        match taken {
+            Taken::AnAgents { kept } => {
+                return self
+                    .relayed_as_an_agents((from, proven, kept), (by, &claims, charged), asked)
+                    .await;
+            }
+            // Quoted, since its asker names it. Said so a hand reads how
+            // each start a room took landed.
+            Taken::ItsMakers => said!(
+                "a start relayed from {from:?} is taken as the person's: this machine's end \
+                 of the link says its key proved the machine that made this one"
+            ),
+            Taken::ThePersons => {}
         }
         let carried = crate::carry::arrives(&asked.command)
             .filter(|arrives| asked.carries && arrives.from.eq_ignore_ascii_case(from))
@@ -15813,6 +15982,25 @@ impl<S: Store> Shared<S> {
         })
     }
 
+    /// Who a run asked from another machine is taken to come from, its
+    /// asker judged `judged` under `sessions`, and whether this
+    /// machine keeps which one made it. Where it does, such a run is
+    /// the person's only where its link's end says that maker asked
+    /// it: that machine's node judged who asked, and says so in `by`.
+    /// Any other machine's is an agent's, strictly fenced, whatever it
+    /// says. A run asked here, or on a machine keeping none, is as it
+    /// was judged.
+    fn run_taken(&self, asked: &mut Run, judged: By, sessions: &[String]) -> (By, bool) {
+        if asked.from.is_none() || !self.keeps_a_maker() {
+            return (judged, false);
+        }
+        if self.is_its_makers(asked.made, judged, sessions) {
+            return (By::Person, true);
+        }
+        asked.by = Some(By::Agent(crate::declared::Kind::Strict));
+        (judged, true)
+    }
+
     /// Runs `asked` on the machine placement chooses, answering where, and
     /// what it says as it goes, or why it doesn't run: this machine runs
     /// it as its own, another through the link reaching it. An agent
@@ -15825,6 +16013,7 @@ impl<S: Store> Shared<S> {
             return Err("nothing to run: name a command".to_owned());
         }
         let (judged, sessions) = self.judged().await?;
+        let (judged, kept) = self.run_taken(&mut asked, judged, &sessions);
         // Only this node's link to another machine says a run came from
         // there, and it asks as no agent, so an agent here saying so is refused:
         // a run from elsewhere may stand in a tree shared with that machine.
@@ -15832,9 +16021,12 @@ impl<S: Store> Shared<S> {
             let why = if self.processes.is_unattended() {
                 // A link's end runs here as any process does, so it is
                 // told as an agent too: nothing here is the person's.
-                "no person works on this machine, so its node takes whoever asks it, a link's \
-                 end too, for an agent, and runs nothing asked from another machine"
-                    .to_owned()
+                let but = if kept { RUNS_ITS_MAKERS } else { "" };
+                format!(
+                    "no person works on this machine, so its node takes whoever asks it, a \
+                     link's end too, for an agent, and runs nothing asked from another \
+                     machine{but}"
+                )
             } else {
                 format!(
                     "this asks as {judged}, as this node tells who asks, and only a link to \
@@ -16728,8 +16920,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             from,
             start,
             proven,
-            ..
-        }) => shared.relayed_over(&from, start, proven).await.into(),
+            made,
+        }) => shared
+            .relayed_marked(&from, start, (proven, made))
+            .await
+            .into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
