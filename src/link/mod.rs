@@ -348,8 +348,14 @@ pub enum Frame {
         /// answering the message lives on, as a worker's end says of
         /// its own session's word to an end that is no worker to it
         /// ([`End::path_of`]). An end older than this names none
-        /// and passes one over.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        /// and passes one over, and what a later one writes in
+        /// another shape is read as no machine's name
+        /// ([`path_read`]).
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "path_read"
+        )]
         path: Vec<String>,
     },
     /// A living session of this end's machine, as its presence says.
@@ -1731,6 +1737,7 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
+    end.say_paths();
     let waited = end.leave_waiting();
     let held = end.leave_held();
     let result = end.leave(result);
@@ -4560,8 +4567,9 @@ impl<S: Store> End<S> {
 
     /// Keeps a message the other end sent, unless its body names another
     /// id or it speaks as a receptor, which only its own machine's node
-    /// does.
-    async fn hear_message(&mut self, id: &str, body: &Value) {
+    /// does, and says whether this kept it: a line held already, as one
+    /// that came first by another way, is no line this frame kept.
+    async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
@@ -4576,14 +4584,17 @@ impl<S: Store> End<S> {
             let kept = self.store.put_message(id, body);
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
-            if matches!(kept, Ok(true)) {
+            let new = matches!(kept, Ok(true));
+            if new {
                 self.wake_parked(id, body).await;
             }
-            return self.kept(id, kept.map(drop));
+            self.kept(id, kept.map(drop));
+            return new;
         } else {
             "its body names another id"
         };
         self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
+        false
     }
 
     /// Wakes each session parked on this machine that the message `id`,
@@ -9526,8 +9537,8 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(&id, &body).await;
-        self.note_path(&id, path);
+        let kept = self.hear_message(&id, &body).await;
+        self.note_path(&id, path, kept);
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await
@@ -9542,10 +9553,10 @@ impl<S: Store> End<S> {
     /// links, reads what is noted and tells the sender nothing
     /// ([`crate::node`]'s `tell_of`). Only a worker's word is taken,
     /// since a machine heard as none passes on lines still marked
-    /// as said on a worker, and only of a line kept here as said on
-    /// that worker: one this machine holds as another's is no line
-    /// of its to name a path for. A worker says what it likes, so
-    /// the word is
+    /// as said on a worker, and only of a line its frame `kept`
+    /// here, which a worker's is as said on that worker: one this
+    /// machine held already, or never kept, is no line of its to
+    /// name a path for. A worker says what it likes, so the word is
     /// bounded: one of more than [`PATH_MOST`] names, or holding one
     /// that is no machine's name or longer than [`PATH_NAME_MOST`]
     /// bytes, is passed over whole, and its line is judged as one
@@ -9553,14 +9564,10 @@ impl<S: Store> End<S> {
     /// count for nothing. The word is of where the worker sends the
     /// line, never that it was read there: a worker that names a
     /// path falsely costs its own sender the telling, and nobody
-    /// else. Each minute's keep says in the log what was taken
-    /// ([`Self::say_paths`]).
-    fn note_path(&mut self, id: &str, path: Vec<String>) {
-        if path.is_empty() || !self.hears_a_worker() {
-            return;
-        }
-        let kept = self.store.message(id);
-        if kept.as_ref().and_then(said_on) != Some(self.other.as_str()) {
+    /// else. Each minute's keep says in the log what was taken, as
+    /// does the link's end ([`Self::say_paths`]).
+    fn note_path(&mut self, id: &str, path: Vec<String>, kept: bool) {
+        if path.is_empty() || !kept || !self.hears_a_worker() {
             return;
         }
         let plain =
@@ -9585,7 +9592,9 @@ impl<S: Store> End<S> {
 
     /// Says in the log whose word of its lines' paths this end took
     /// since it last said so, and of how many it passed one over
-    /// ([`Self::note_path`]): once a minute, at the keep.
+    /// ([`Self::note_path`]): once a minute, at the keep, and as the
+    /// link ends, or one that ended within its minute would take a
+    /// worker's word and say nothing of it.
     fn say_paths(&mut self) {
         let Paths {
             lines,
@@ -10715,6 +10724,24 @@ fn lists(presence: &store::Presence, name: &str) -> bool {
     forage::addresses(presence.body.get("addresses").unwrap_or(&Value::Null))
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
+}
+
+/// Reads a message's `path` whatever its shape, since a frame that
+/// can't be read ends its link and the line with it, which a worker
+/// would say again at each link after: null names none, and what is
+/// no name, in a list or in place of one, reads as the empty name,
+/// which no machine has, so the path is passed over whole and
+/// counted ([`End::note_path`]).
+fn path_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+    let name = |named| match named {
+        Value::String(name) => name,
+        _ => String::new(),
+    };
+    Ok(match Value::deserialize(from)? {
+        Value::Null => Vec::new(),
+        Value::Array(names) => names.into_iter().map(name).collect(),
+        _ => vec![String::new()],
+    })
 }
 
 /// The most machines an end names as a line's path
@@ -39467,7 +39494,8 @@ mod tests {
         ];
         let (_end, mut lines, _writing) =
             skiff_linking(&skiff, (&dir.path().join("room"), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let all = |heard: &[Frame]| said.iter().all(|(id, _)| times(heard, id) > 0);
+        let heard = keeps_until(&mut lines, all).await;
         for (id, path) in &said {
             assert_eq!(
                 &path_said(&heard, id),
@@ -39479,7 +39507,7 @@ mod tests {
         // path: the word names none.
         let (_end, mut lines, _writing) =
             skiff_linking(&skiff, (&dir.path().join("beside"), true), SIBLING).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until(&mut lines, |heard| times(heard, &said[1].0) > 0).await;
         assert_eq!(
             path_said(&heard, &said[1].0),
             Value::Null,
@@ -39492,7 +39520,7 @@ mod tests {
         skiff.send_here(&passed, heard_from(body, "wren"));
         let (_end, mut lines, _writing) =
             skiff_linking(&skiff, (&dir.path().join("desk"), true), DESK).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until(&mut lines, |heard| times(heard, &passed) > 0).await;
         assert_eq!(
             path_said(&heard, &passed),
             Value::Null,
@@ -39556,28 +39584,46 @@ mod tests {
         let skiff = Memory::default();
         let (_end, mut lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
         let many: Vec<String> = (0..17).map(|n| format!("room-{n}")).collect();
-        let cases = [
-            ("a room it links", json!(["heron"]), vec!["heron"]),
+        let mut sixteen = many[..16].to_vec();
+        sixteen.sort();
+        let widest = "h".repeat(64);
+        let these = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let cases: [(&str, Option<Value>, Vec<String>); 13] = [
+            ("a room it links", Some(json!(["heron"])), these(&["heron"])),
             (
                 "itself and this machine among them",
-                json!(["skiff", "heron", "gull", "wren"]),
-                vec!["heron", "wren"],
+                Some(json!(["skiff", "heron", "gull", "wren"])),
+                these(&["heron", "wren"]),
             ),
             (
                 "itself and this machine alone",
-                json!(["gull", "skiff"]),
+                Some(json!(["gull", "skiff"])),
                 vec![],
             ),
-            ("more than sixteen", json!(many), vec![]),
-            ("one of no plain name", json!(["heron", "a b"]), vec![]),
-            ("one too long", json!(["h".repeat(65)]), vec![]),
-            ("none", Value::Null, vec![]),
+            ("sixteen", Some(json!(many[..16])), sixteen),
+            ("more than sixteen", Some(json!(many)), vec![]),
+            (
+                "one of 64 bytes",
+                Some(json!([widest])),
+                vec![widest.clone()],
+            ),
+            ("one too long", Some(json!(["h".repeat(65)])), vec![]),
+            (
+                "one of no plain name",
+                Some(json!(["heron", "a b"])),
+                vec![],
+            ),
+            ("one that is no name", Some(json!(["heron", 7])), vec![]),
+            ("a name and no list", Some(json!("heron")), vec![]),
+            ("no list", Some(json!({"via": "heron"})), vec![]),
+            ("null", Some(Value::Null), vec![]),
+            ("none", None, vec![]),
         ];
         let mut said = Vec::new();
         for (n, (case, path, noted)) in cases.into_iter().enumerate() {
             let (id, body) = line_to(n, "GULL02", "@HERN01");
             let mut frame = json!({"body": body, "later": {"than": "this end reads"}});
-            if !path.is_null() {
+            if let Some(path) = path {
                 frame["path"] = path;
             }
             says_pathed(&mut writing, &id, frame).await;
@@ -39596,21 +39642,39 @@ mod tests {
         let taken = |said: &String| said.contains("takes gull's word");
         keeps_until(&mut lines, |_| crate::lines::said().iter().any(taken)).await;
         let log = crate::lines::said().join("\n");
+        let named = (log.split_once("skiff takes gull's word that 4 of its lines went on to "))
+            .and_then(|(_, rest)| rest.split_once(" by links it runs itself"))
+            .map_or(0, |(machines, _)| machines.split(", ").count());
         assert!(
-            log.contains(
-                "skiff takes gull's word that 2 of its lines went on to heron, wren by links it \
-                 runs itself"
-            ) && log.contains("skiff passes over the path gull named for 3 of its lines"),
-            "the log says whose word was taken, of how many lines and machines: {log}"
+            named == 16 && log.contains("skiff passes over the path gull named for 6 of its lines"),
+            "the log says whose word was taken, of how many lines, for sixteen machines at \
+             most, and how many paths it passed over: {log}"
         );
     }
 
-    // And whose word it is: a worker's, of a line this end keeps as
-    // said on that worker. A line this machine holds as another
-    // room's is no line of gull's to say again, with a path or
-    // without, and a machine not heard as a worker sends what it
-    // heard as well as what it said, marked as a worker's word or
-    // not, so its path is passed over.
+    /// Says one more line over `writing`, the `n`th from `from`,
+    /// naming no path, and waits until skiff keeps it. A frame is
+    /// taken whole before the next is read, so whatever the frames
+    /// before it noted is noted by then, where the keeping of a line
+    /// alone comes before its path is noted.
+    async fn kept_after(
+        skiff: &Memory,
+        writing: &mut WriteHalf<DuplexStream>,
+        (n, from): (usize, &str),
+    ) {
+        let (id, body) = line_to(n, from, "@HERN01");
+        says(writing, &[pathless(&id, body)]).await;
+        until(skiff, |store| store.message(&id).is_some()).await;
+    }
+
+    // And whose word it is: a worker's, of a line its frame is the
+    // first to bring, which this end keeps as said on that worker. A
+    // line this machine holds as another room's is refused before
+    // any path is read, since a worker can't write over it; one said
+    // under an id its words don't carry is never kept; and a machine
+    // not heard as a worker sends what it heard as well as what it
+    // said, marked as a worker's word or not, so its path is passed
+    // over.
     #[tokio::test(start_paused = true)]
     async fn a_path_is_taken_of_a_worker_for_its_own_line_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -39635,7 +39699,7 @@ mod tests {
         )
         .await;
         says_pathed(&mut writing, &own, json!({"body": body, "path": ["heron"]})).await;
-        until(&skiff, |store| store.message(&own).is_some()).await;
+        kept_after(&skiff, &mut writing, (4, "GULL02")).await;
         assert!(
             sent_on(&skiff, &stray).is_empty(),
             "a worker's word of the path of a line never kept is noted: {:?}",
@@ -39662,9 +39726,9 @@ mod tests {
             json!({"body": marked, "path": ["heron"]}),
         )
         .await;
-        until(&skiff, |store| store.message(&desks).is_some()).await;
+        kept_after(&skiff, &mut writing, (5, "0SPREY")).await;
         assert!(
-            sent_on(&skiff, &desks).is_empty(),
+            skiff.message(&desks).is_some() && sent_on(&skiff, &desks).is_empty(),
             "a path is taken of a machine not heard as a worker: {:?}",
             skiff.far_has(&desks)
         );
