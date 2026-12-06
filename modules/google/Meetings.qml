@@ -48,7 +48,7 @@ Provider {
         // What Google held may not be Joel's to see once it answers again.
         keptThroughGap: false
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => provider.made(ready, row, key)
         // The daemon's answer to a time typed in Move shown, while that Move
         // is the step shown, the selection staying on its row (Launcher.qml's
@@ -75,7 +75,7 @@ Provider {
         beside: ["drawer"]
         keptThroughGap: false
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         make: (row, key) => provider.made(had, row, key)
     }
     readonly property alias heldServed: had
@@ -142,7 +142,7 @@ Provider {
     // While the launcher is open, who's in each Meet call is asked of Meet,
     // so Now's call says it (Calendar.qml's watchingCalls); while it's
     // closed, only as long as a call is recorded (Following.js).
-    readonly property bool callsWatched: launcher !== null && launcher.open === true
+    readonly property bool callsWatched: launcherOpen
     onCallsWatchedChanged: Calendar.watchingCalls += callsWatched ? 1 : -1
 
     // As many as a Recent lists (launcher/Recent.js), so none is made only

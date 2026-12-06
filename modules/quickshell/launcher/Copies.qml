@@ -47,7 +47,7 @@ Provider {
         beside: ["summary"]
         make: (row, key) => provider.made(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         onHeard: (changed, gone) => provider.heard(changed, gone)
     }
 

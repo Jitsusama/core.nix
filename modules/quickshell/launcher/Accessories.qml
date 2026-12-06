@@ -842,7 +842,7 @@ Provider {
         const shown = row.device ?? null;
         return shown && shown.connected ? shown : null;
     }
-    readonly property bool answering: launcher !== null && launcher.open
+    readonly property bool answering: launcher !== null && launcherOpen
         && launcher.held.length === 0 && launcher.answer?.live === provider
 
     function verbs(device) {

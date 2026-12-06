@@ -404,7 +404,7 @@ Provider {
 
         interval: 1000
         repeat: true
-        running: provider.drawing !== "" && (provider.launcher?.open ?? false)
+        running: provider.drawing !== "" && provider.launcherOpen
         // Forgotten once running has settled, since running reads drawing and
         // clearing it while running changes is a binding loop.
         onRunningChanged: {

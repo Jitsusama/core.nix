@@ -45,7 +45,7 @@ Provider {
     // Whether zathura's own step is held, from Programs or from the top, or
     // its row is listed with what it has open under it, and whether its
     // documents were read since the launcher opened.
-    readonly property bool lookedIn: (launcher?.open ?? false)
+    readonly property bool lookedIn: launcherOpen
         && ((launcher?.held ?? []).some(step => step.row?.key === `program:${provider.program}`)
             || launcher?.underListed === `program:${provider.program}`)
     property bool lookedSince: false

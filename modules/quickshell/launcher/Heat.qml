@@ -74,7 +74,7 @@ Provider {
         maker: provider
         // Each row in Heat's own ink where it doesn't warn.
         make: (row, key) => ready.thing(row, key, { hue: row.hue || "machine" })
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // What the daemon serves, for a reader told of each change it hears.
     readonly property alias served: ready
@@ -138,12 +138,12 @@ Provider {
 
     // While one of its answers is shown, what the daemon changes is
     // answered at once, so its figures and sparks move.
-    readonly property bool shown: launcher !== null && launcher.open && launcher.held.length === 0
+    readonly property bool shown: launcher !== null && launcherOpen && launcher.held.length === 0
         && launcher.answer?.live === provider
 
     // Whether its answer is stepped into: held as a step rather than
     // being the launcher's answer, as Machine.qml's are.
-    readonly property bool steppedIn: launcher !== null && launcher.open
+    readonly property bool steppedIn: launcher !== null && launcherOpen
         && launcher.held.some(step => step.row?.live === provider)
 
     // Whether its answer is a row listed in the place held last, as
@@ -151,7 +151,7 @@ Provider {
     // (Launcher.qml's relive), so its headline moves with each change
     // for little. Said only while shown or stepped into, Machine's Heat
     // row kept the heat it first heard for as long as Machine was open.
-    readonly property bool listed: launcher !== null && launcher.open
+    readonly property bool listed: launcher !== null && launcherOpen
         && launcher.held.length > 0
         && (launcher.held[launcher.held.length - 1].rows ?? []).some(row => row.asker === provider)
 

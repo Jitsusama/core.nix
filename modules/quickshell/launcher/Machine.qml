@@ -662,7 +662,7 @@ Provider {
     // A terminal's `launcher show` sees them too, with the launcher closed,
     // while the rows it walked through or listed are Machine's
     // (Launcher.qml's terminalSees), so a place asked cold is read.
-    readonly property bool shown: launcher !== null && (launcher.open
+    readonly property bool shown: launcher !== null && (launcherOpen
         && (launcher.answer?.live === provider
             || launcher.held.some(step => step.row.live === provider)
             || launcher.matches.some(row => row.live === provider)
@@ -681,7 +681,7 @@ Provider {
     // once it closes, and set afresh only as it opens, so with it closed
     // only a terminal's rows count (Y2YBTS's review of #2433: Processor
     // left held would read every process each second for a terminal).
-    readonly property bool launcherOpen: launcher?.open === true
+    // Each reader below asks `launcherOpen`, Provider.qml's, before any.
 
     // Whether a Using row can be seen, so the daemon is asked for the
     // programs: the processor's or the memory's parts stepped into, or

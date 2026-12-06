@@ -137,7 +137,7 @@ Provider {
     // calendars are asked for from where the laptop is, as the weather's
     // here reads it, which is nothing unless the answer held went missing
     // or the reader refused, and the date is answered again as they come.
-    readonly property bool shown: launcher !== null && launcher.open
+    readonly property bool shown: launcher !== null && launcherOpen
         && (launcher.answer?.live === provider
             || (launcher.held ?? []).some(step => step.row?.live === provider))
     // Asked once the change has been told, never inside it: asking again

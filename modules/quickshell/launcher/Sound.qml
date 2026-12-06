@@ -102,7 +102,7 @@ Provider {
         // its Volume, as every place's rows are (made).
         make: (row, key) => provider.made(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // What the daemon serves, for a reader told of each change it hears.
     readonly property alias served: ready
@@ -826,7 +826,7 @@ Provider {
     // recording from it, by the device's node's name, or "". How nodes keep
     // time is watched only while one shows, since the sound server measures
     // every cycle while it's watched.
-    readonly property string timedDevice: timedBy(launcher !== null && launcher.open
+    readonly property string timedDevice: timedBy(launcher !== null && launcherOpen
         && launcher.drawerOut ? String(launcher.selected?.key ?? "") : "", devices)
 
     // Which of the devices the row by this key times, by its node's name,

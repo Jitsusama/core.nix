@@ -96,7 +96,7 @@ Provider {
             .filter((key, at, keys) => key !== "" && keys.indexOf(key) === at)
         make: (row, key) => provider.madeFrom(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
 
     // The place's : line as the windows daemon serves it on its summary
@@ -249,7 +249,7 @@ Provider {
     // Whether a light's answer shows, out at the top, which the launcher
     // asks again as the light moves, so what follows the room moves as it
     // does.
-    readonly property bool lightShown: launcher !== null && launcher.open
+    readonly property bool lightShown: launcher !== null && launcherOpen
         && (launcher.held ?? []).length === 0 && launcher.answer?.live === provider
 
     // What the light's rows inside the screen holding it say, the
@@ -280,7 +280,7 @@ Provider {
     // Brightness in the drawer of the screen holding it, read or not yet
     // read, which it does within a second of its look (modules/windows,
     // light.rs's WAITED); a machine with no backlight waits for nothing.
-    stillReading: terminalLooks && !(launcher?.open ?? false) && ready.state !== "not answering"
+    stillReading: terminalLooks && !launcherOpen && ready.state !== "not answering"
         && servedBrightness !== null && brightnessServed(backlitKey) === ""
 
     // Which screen's row holds the Brightness, read or not, and what its

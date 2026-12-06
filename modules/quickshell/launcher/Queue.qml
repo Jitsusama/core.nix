@@ -339,7 +339,7 @@ Provider {
         interval: 60000
         repeat: true
         triggeredOnStart: true
-        running: provider.launcher?.open ?? false
+        running: provider.launcherOpen
         onTriggered: provider.tick()
     }
 }

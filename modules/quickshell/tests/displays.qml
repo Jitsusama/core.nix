@@ -256,6 +256,18 @@ ShellRoot {
         settings: ({ name: "Screens" })
     }
 
+    // Each change of Screens' `launcherOpen`, as anything bound to it hears it:
+    // when, what it was, and how many spans the launcher had noted by then.
+    property var openedHeard: []
+    Connections {
+        target: displays
+
+        function onLauncherOpenChanged() {
+            root.openedHeard.push({ at: KeyTimes.now(), open: displays.launcherOpen,
+                noted: theLauncher.spans.length });
+        }
+    }
+
     // Nothing here waits forever: a case that never comes fails, by name.
     Timer {
         running: true
@@ -484,14 +496,34 @@ ShellRoot {
     // so an opening's stall says which held it (Provider.qml's feltOpening).
     function felt() {
         displays.felt("unheard", () => 1);
-        Expect.expect("a launcher that records no spans is given none",
-            theLauncher.spans.length === 0, JSON.stringify(theLauncher.spans));
+        theLauncher.open = true;
+        const unheard = displays.launcherOpen;
+        theLauncher.open = false;
+        Expect.expect("a launcher that records no spans is given none, and is followed still",
+            theLauncher.spans.length === 0 && unheard && !displays.launcherOpen,
+            `${unheard} ${displays.launcherOpen} ${JSON.stringify(theLauncher.spans)}`);
         theLauncher.spansHeard = true;
+        openedHeard = [];
         theLauncher.open = true;
         const opened = theLauncher.spans;
-        Expect.expect("opening felt Screens' own work as one span by its name",
-            JSON.stringify(opened.map(span => span.name)) === '["Screens opening"]',
+        // Its following of the launcher and its own handler's refresh, each a
+        // span.
+        Expect.expect("opening felt Screens' following it and its own work by its name",
+            JSON.stringify(opened.map(span => span.name))
+                === '["Screens opening","Screens opening"]',
             JSON.stringify(opened));
+        // What binds to a source's `launcherOpen` runs as that's written, so inside
+        // the span: heard once, between the two ends of the span noted
+        // next after it. Written outside one, its work would stay in the
+        // launcher's own "opening". And that span is the first, before
+        // Screens' own handler has run, as a binding on the launcher's
+        // open was: a handler finds what's bound to it already turned.
+        const bound = openedHeard.length === 1 ? openedHeard[0] : { noted: -1, at: -1 };
+        const within = opened[bound.noted] ?? { from: 0, to: -1 };
+        Expect.expect("what binds to its launcherOpen runs inside its span",
+            openedHeard.length === 1 && bound.open === true && bound.noted === 0
+                && within.from <= bound.at && bound.at <= within.to,
+            `${JSON.stringify(openedHeard)} ${JSON.stringify(opened)}`);
         // Stamped inside the work, so a span read after its work, or from 0, fails.
         let inside = -1;
         const before = KeyTimes.now();
@@ -503,7 +535,13 @@ ShellRoot {
             timed.name === "Screens timed" && before <= timed.from && timed.from <= inside
                 && inside <= timed.to,
             `${before} ${inside} ${JSON.stringify(timed)}`);
+        const shutFrom = theLauncher.spans.length;
         theLauncher.open = false;
+        Expect.expect("shutting is followed in a span of its own, named shutting",
+            !displays.launcherOpen && theLauncher.spans.length === shutFrom + 1
+                && theLauncher.spans[shutFrom].name === "Screens shutting"
+                && openedHeard.length === 2 && openedHeard[1].noted === shutFrom,
+            `${JSON.stringify(openedHeard)} ${JSON.stringify(theLauncher.spans)}`);
         Expect.expect("work felt while it's shut is shutting, and gives what the work gives",
             displays.feltOpening(() => 7) === 7
                 && theLauncher.spans[theLauncher.spans.length - 1].name === "Screens shutting",

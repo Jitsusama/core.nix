@@ -31,6 +31,7 @@
   stall ends leaves the stall the opening's, a key heard after his first's own work moves
   nothing, and his pick's own work is his; its line says each form word for word, usable or
   not, shut first, not usable before, picked and asked again, as the hour's reader takes them,
+  a source's own turns as it opens said by its name and taken off the opening's,
   and the launcher's source is held, statement by statement, to hand the watch each as it's
   heard and to write the line in those words
 ''

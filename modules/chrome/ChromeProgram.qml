@@ -85,7 +85,7 @@ Provider {
 
     // Whether Chrome's own step is held, from Programs or from the top,
     // and whether its downloads were read since the launcher opened.
-    readonly property bool steppedIn: (launcher?.open ?? false)
+    readonly property bool steppedIn: launcherOpen
         && (launcher?.held ?? []).some(step => step.row?.key === `program:${provider.program}`)
     property bool lookedSince: false
 

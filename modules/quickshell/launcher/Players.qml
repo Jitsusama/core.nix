@@ -50,7 +50,7 @@ Provider {
     SystemClock {
         id: clock
         precision: SystemClock.Seconds
-        enabled: provider.launcher?.open ?? false
+        enabled: provider.launcherOpen
         onDateChanged: if (Playing.players.some(player => player?.isPlaying)) provider.tick++
     }
     // Counted each second something plays, so the rows say where it's got.

@@ -566,7 +566,7 @@ Provider {
 
         interval: 1000
         repeat: true
-        running: provider.profileAsked && (provider.launcher?.open ?? false)
+        running: provider.profileAsked && provider.launcherOpen
         // Forgotten once running has settled, since running reads profileAsked
         // and clearing it while running changes is a binding loop.
         onRunningChanged: {
@@ -703,7 +703,7 @@ Provider {
 
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/windows.sock`
         kind: "windows-open"
-        live: provider.launcher?.open === true
+        live: provider.launcherOpen
             || ["session:Lock", "session:Log Out", "session:Reboot", "session:Power Off"]
                 .some(key => provider.rowShown(key))
         paced: provider.launcher

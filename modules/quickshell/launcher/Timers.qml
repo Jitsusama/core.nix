@@ -495,13 +495,13 @@ Provider {
     // While the launcher is open over a timer counting, its rows are made
     // again each second, so what they say counts down; never while it's
     // closed, nor while every timer is paused or rung.
-    readonly property bool counts: launcher !== null && launcher.open
+    readonly property bool counts: launcher !== null && launcherOpen
         && HeldTimers.timers.some(record => record.state === "running")
 
     // While the stopwatch runs and the launcher is open, its rows are made
     // again as its count grows a figure, at ten minutes, an hour and on, so
     // the room its side keeps grows with it (Timing.widest).
-    readonly property bool widens: launcher !== null && launcher.open
+    readonly property bool widens: launcher !== null && launcherOpen
         && HeldTimers.stopwatch?.state === "running"
 
     function untilWider() {

@@ -67,9 +67,10 @@ Scope {
     // says which source held it (Launcher.qml's feltSpan). Joel's openings
     // into Now spent 30 and 44 ms of their longest stalls in "opening",
     // the turn of the launcher's open, against 14 the fill's own laps
-    // named (2026-11-20). What a binding on the launcher's open does in
-    // that turn stays the launcher's "opening", as does the work of a
-    // source whose own handler doesn't come through here (Warp's).
+    // named (2026-11-20). What a binding on the launcher's own `open`
+    // does in that turn stays the launcher's "opening", as does the work
+    // of a source whose own handler doesn't come through here (Warp's);
+    // what binds to `launcherOpen`, below, is felt as its source's.
     // Applications, Capture, Displays, Networks, Now (its whole opening,
     // its writes included), Orchestrators, Quests and Traffic come
     // through here; Agents feels its wraps a frame on, through felt,
@@ -78,6 +79,29 @@ Scope {
     function feltOpening(work) {
         return provider.felt(provider.launcher?.open ? "opening" : "shutting", work);
     }
+    // Whether the launcher is open, as its `open` says, written in a turn
+    // of this source's own as that changes, so what a source binds to it
+    // (its rows drawn, its daemon watched, its clock run) is felt as
+    // "<its name> opening" rather than left in the launcher's. Over a day
+    // of Joel's openings "opening" held 1112 ms of 61 longest stalls,
+    // about 18 ms each, in bindings on `open` across some sixty sources
+    // with nothing saying whose (2026-12-05); a lab's whole turn took
+    // 3.8 ms, so only his journal can say. A binding reads this rather
+    // than the launcher's `open`; a handler still reads the launcher's,
+    // which has changed before any source hears of it.
+    property bool launcherOpen: false
+    // What the launcher's `open` says, read by a binding and nothing
+    // else: Qt tells an object's change to what's bound to it before any
+    // handler of it, so this turns where a source's own bindings on the
+    // launcher's open did, before any source's handler of it runs, and
+    // each finds what's bound to it turned as it did (a Connections here
+    // was told after the source's own; a function connected, last of
+    // all). Its handler writes `launcherOpen` inside the span, where a
+    // binding couldn't: what it wrote would be heard after it returned.
+    readonly property bool launcherSaidOpen: provider.launcher?.open === true
+    onLauncherSaidOpenChanged: provider.feltOpening(() => {
+        provider.launcherOpen = provider.launcherSaidOpen;
+    })
     // Work run and felt as "<its name> <what>", giving what it gives and
     // throwing what it throws. A launcher that feels nothing, as a test's
     // stand-in, just has it run.
@@ -425,7 +449,7 @@ Scope {
     // Recent and Programs' counts read a source's rows from Applications' steps (Documents.qml's
     // recentOf), which no walk of its own asks for. Said once here, so each source that needs
     // it keeps to one rule (Y9XISP, 2026-11-16).
-    readonly property bool openOrWanted: provider.launcher?.open === true || provider.wanted
+    readonly property bool openOrWanted: provider.launcherOpen || provider.wanted
     readonly property var madeWhileOpen: ({ rows: [] })
     function rowsWhileOpenOrWanted(make) {
         if (!provider.openOrWanted)

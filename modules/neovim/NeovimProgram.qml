@@ -116,7 +116,7 @@ Provider {
         id: listing
 
         key: provider.settings.open ?? ""
-        wanted: (provider.launcher?.open ?? false) || !listing.read
+        wanted: provider.launcherOpen || !listing.read
 
         onHeard: {
             provider.neovims = Neovim.heard(listing.lines.join("\n"));

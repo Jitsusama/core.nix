@@ -34,7 +34,7 @@ Provider {
     readonly property var said: Words.of("selection").said ?? ({})
 
     // Whether the place is open now: the launcher shown, standing in it.
-    readonly property bool here: (launcher?.open ?? false)
+    readonly property bool here: launcherOpen
         && (launcher?.held ?? []).some(step => step.row.from === provider)
 
     // The selected text, "" with none, and whether the daemon has said.

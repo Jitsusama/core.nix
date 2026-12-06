@@ -160,7 +160,7 @@ Provider {
         ahead: provider.ahead
         make: (row, key) => provider.madeFrom(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         insideAfterActs: true
         // Signing in opens wifid's page through niri (SignIn.qml), which
         // no act form says.
@@ -454,7 +454,7 @@ Provider {
     // key draws them in its own frame rather than a round trip on ("→
     // Network" took 112 ms on 2026-11-13, wifid telling it 46 ms after the
     // key's work).
-    readonly property string joinedAhead: on && (provider.launcher?.open ?? false)
+    readonly property string joinedAhead: on && provider.launcherOpen
         ? Wifi.joined?.network ?? "" : ""
 
     // The networks wifid is told are ahead, so it reads their links and
