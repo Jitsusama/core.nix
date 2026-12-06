@@ -12,7 +12,7 @@ use crossterm::terminal::SetTitle;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 
-use super::{Told, Window};
+use super::{By, Told, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Choice, Shows};
@@ -119,18 +119,31 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Whether a key is nobody's: Return still held from giving a cell
-    /// the keys, or pressed again while the cell the last one chose is
-    /// being opened, which asks nothing new and may be held as well.
+    /// Whether a key or a paste is nobody's. While a cell is being
+    /// opened each is but Escape: what's typed ahead of the node's
+    /// answer was meant for neither the cell being left nor one not
+    /// yet read, so it reaches neither, and asks nothing new.
+    /// Otherwise it's the key that gave a cell the keys or asked for
+    /// one, still held, or what's typed on from before the answer.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
-        self.modes.still_held(event, at)
-            || (self.opening.is_some() && self.modes.returned_again(event, at))
+        if self.opening.is_none() {
+            return self.modes.still_held(event, at);
+        }
+        match event {
+            Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
+                self.modes.called_off();
+                return false;
+            }
+            Event::Key(_) | Event::Paste(_) => self.modes.waited(event, at),
+            _ => return false,
+        }
+        true
     }
 
-    /// Leaves a cell that is being opened unopened once another key is
-    /// pressed, which says Joel has moved on; the key does what it
-    /// would. A key let go says nothing of the kind, nor does anything
-    /// else the terminal says.
+    /// Leaves a cell that is being opened unopened once a key is
+    /// pressed that isn't nobody's, which while one opens is Escape
+    /// alone: it cancels, as it does everywhere. A key let go says
+    /// nothing of the kind, nor does anything else the terminal says.
     pub(super) fn moved_on(&mut self, event: &Event) {
         if let Event::Key(key) = event
             && key.kind != KeyEventKind::Release
@@ -169,8 +182,81 @@ impl<Out: Write> Window<Out> {
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
+        self.ask_to_open(cell, By::Return);
+    }
+
+    /// Opens the cell this window showed before the one it shows now,
+    /// so the same key goes between the two; where it has shown no
+    /// other, or the node no longer holds that one, it says so. The
+    /// keys stay the window's, as an editor's mode is kept from one
+    /// buffer to the next.
+    pub(super) fn back(&mut self) {
+        let Some(before) = self.before.clone() else {
+            self.modes.stand(&["no cell before this one"]);
+            return;
+        };
+        if let Some(cell) = cells::at(&self.held, &before.address) {
+            self.ask_to_open(cell, By::Back);
+        } else {
+            let gone = format!("{} is gone", cut(&before.name, NAMED));
+            self.modes.stand(&[&gone]);
+        }
+    }
+
+    /// Opens the next cell that needs Joel: the first after this one's
+    /// place in the order the finder lists them, round to the first
+    /// again, so the key pressed over and over visits each, whether or
+    /// not the cell left still needs him. Pressed again with nothing
+    /// of his done between, it goes on from a cell that couldn't be
+    /// opened, so that one hides none after it. Where no other cell
+    /// needs him it says so, or that the node isn't answering where
+    /// it can't know. The keys stay the window's, so
+    /// nothing typed reaches a cell before it's read.
+    pub(super) fn next(&mut self) {
+        let all = cells::sessions(&self.held);
+        let listed = finder::matching(&all, "");
+        let needing: Vec<&Cell> = listed
+            .iter()
+            .filter(|cell| cell.standing == Standing::NeedsYou)
+            .filter(|cell| cell.address != self.cell.address)
+            .collect();
+        // From the cell it couldn't open, as the node names it now,
+        // while he has done nothing else since; else the cell shown.
+        let passed = self.passed.as_deref();
+        let from = passed
+            .and_then(|address| cells::at(&self.held, address))
+            .unwrap_or_else(|| self.cell.clone());
+        let place = finder::place(&from);
+        let after = needing.iter().find(|cell| finder::place(cell) > place);
+        match after.or(needing.first()).copied().cloned() {
+            Some(cell) => self.ask_to_open(cell, By::Next),
+            // What a silent node last said is no word on who needs him
+            // now, as the line's counts have it.
+            None if !self.answering => {
+                let silent = ["no word on who needs you", "the node isn't answering"];
+                self.modes.stand(&silent);
+            }
+            None => self.modes.stand(&["no other cell needs you"]),
+        }
+    }
+
+    /// Notes a cell next asked for that couldn't be opened, so next
+    /// pressed again goes on from it.
+    fn pass(&mut self, address: &str) {
+        if self.by == By::Next {
+            self.passed = Some(address.to_owned());
+        }
+    }
+
+    /// Asks the node how a cell is joined, which the window hears as
+    /// it's answered, and says on the line that it's being opened.
+    /// `by` is what asked, which says whose the keys are once it's
+    /// shown.
+    fn ask_to_open(&mut self, cell: Cell, by: By) {
+        // The one key that's heard while it opens is said beside it.
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        self.modes.stand(&[&opening]);
+        self.modes.stand(&[&opening, "Esc leaves it"]);
+        self.by = by;
         self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
@@ -221,6 +307,7 @@ impl<Out: Write> Window<Out> {
                         .flatten()
                         .collect();
                         self.modes.stand(&parts);
+                        self.pass(&cell.address);
                     }
                 }
             }
@@ -251,17 +338,23 @@ impl<Out: Write> Window<Out> {
             Ok(joined) => {
                 self.join = join;
                 self.joined = joined;
-                self.cell = cell;
+                self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;
                 self.last = None;
-                // Return chose it, and held past here is still that.
-                self.modes.give_back(Some(KeyCode::Enter));
+                self.passed = None;
+                if self.by == By::Return {
+                    // Return, held past here, is still that Return.
+                    self.modes.give_back(Some(KeyCode::Enter));
+                } else {
+                    self.modes.keep();
+                }
                 queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
+                self.pass(&cell.address);
             }
         }
         Ok(())

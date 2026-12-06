@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js and Viewers.js beside this file and runs
+// Reopening.js, GivingBack.js and Viewers.js beside this file and runs
 // `qml -platform offscreen places.qml`. Each case is one a boot or a
 // dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -9,6 +9,7 @@
 // would start that engine again for each part, and its cases share the
 // screens and places they're built from.
 import QtQuick
+import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "Viewers.js" as Viewers
@@ -912,6 +913,26 @@ QtObject {
             Reopening.queuedOnce([asked("q1"), asked("q2")], [asked("q2"), asked("q3"), asked("q4")],
                 ["q4"], { begun: {}, handedBack: {} }).map(entry => entry.one.id),
             ["q1", "q2", "q3"]);
+        // Joel's window, as sessions join a walk: the one focused unless it's
+        // the walk's own, then where he was as it last settled, then where
+        // it began, never one of its own; and the line the journal says.
+        const own = [7, "60"];
+        expect("Joel's window is the one focused, else where he was, else where he began",
+            [GivingBack.joelsWindow(95, 90, 90, own), GivingBack.joelsWindow(null, 90, 90, own),
+                GivingBack.joelsWindow(7, 95, 90, own), GivingBack.joelsWindow("7", null, 90, own),
+                GivingBack.joelsWindow(60, 7, 90, own), GivingBack.joelsWindow(7, null, null, own),
+                GivingBack.joelsWindow(7, null, 60, own),
+                GivingBack.joelsWindow(50, null, 90, [])],
+            [95, null, 95, 90, 90, null, null, 50]);
+        expect("the journal says whose window was focused as sessions joined, and where back goes",
+            [GivingBack.joinedSaid(2, 95, 95), GivingBack.joinedSaid(1, 7, 90),
+                GivingBack.joinedSaid(1, 7, null), GivingBack.joinedSaid(3, null, null)],
+            ["sessions: 2 join a reopening with window 95 focused, taken as Joel's",
+                "sessions: 1 join a reopening with window 7 focused, its own, so it gives back "
+                    + "to window 90",
+                "sessions: 1 join a reopening with window 7 focused, its own, so it gives "
+                    + "nothing back",
+                "sessions: 3 join a reopening with no window focused, so it gives nothing back"]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each
@@ -1215,6 +1236,22 @@ QtObject {
             true);
         expect("and one that is no text names none, the helper's own guard",
             Reopening.plainId(7), false);
+        // A hand-over's folder or quest is said quoted, with no line end
+        // left whole to start a journal line of its own, and a long one
+        // keeps its head and the tail that names it.
+        const forged = "/x\nsessions: A1 opened\r\u001b\u2028\u2029\u0085\"q";
+        expect("words from outside are said with no line end whole",
+            /[\n\r\u001b\u2028\u2029\u0085]/u.test(Viewers.wordsSaid(forged, 80)), false);
+        expect("and read back as they were",
+            JSON.parse(Viewers.wordsSaid(forged, 80)), forged);
+        expect("a plain folder is said quoted", Viewers.wordsSaid("/home/x", 80), "\"/home/x\"");
+        const deep = `/${"a".repeat(150)}/tail-names-it`;
+        const said = Viewers.wordsSaid(deep, 80);
+        expect("a long one keeps its head and tail, 80 long within its quotes",
+            [said.length, said.startsWith(`"/${"a".repeat(19)}...`),
+                said.endsWith("/tail-names-it\"")], [82, true, true]);
+        expect("and a cut never halves a character",
+            Array.from(JSON.parse(Viewers.wordsSaid("\u{1F600}".repeat(100), 80))).length, 80);
         // The marks themselves take an id of any name, whatever a way in
         // asks of one before it words it: marked again, handed back and
         // kept past another's going.

@@ -43,21 +43,30 @@
 //!
 //! Slack is asked of no more than [`MOST_A_ROUND`] units a round, each
 //! round taking up where the last left off, so however many units cells
-//! want, they cost Slack a dozen reads a minute, and one more, once, for
-//! each conversation, to say what it is; one it won't say that of is
-//! asked again two hours of rounds on, whichever units name it by then.
-//! They are asked through a
-//! `Slack` of their own, so a wait Slack asks for while reading for
-//! cells quiets only that, and the person's own unreads are read on. A
+//! want, they cost Slack a dozen reads a minute, and one more for each
+//! conversation, to say what it is: once while a unit names it or a
+//! message waits in it, since the answer is kept only that long, and
+//! again where one comes to name it anew. One it won't say that of is
+//! asked again two hours of rounds on, whichever units name it by
+//! then. They are asked through a `Slack` of their own, so a wait
+//! Slack asks for while reading for cells quiets only that, and the
+//! person's own unreads are read on. A
 //! unit Slack won't read with the sign-in rests [`RESTS_UNREAD`] rounds
 //! before it is asked again, so one that never will be costs a read
 //! every ten minutes and takes no turn from the rest; and once Slack
 //! stops a round, by refusing the sign-in, asking to be left alone,
 //! failing or not answering, nothing is asked for cells for
-//! [`RESTS_STOPPED`] rounds. The unit a round stopped at is asked first
-//! in the next, and passed over once it has stopped two, to rest as one
-//! Slack won't read, so one Slack answers badly doesn't keep the rest
-//! from their turns. What waits on the person is counted from what the
+//! [`RESTS_STOPPED`] rounds. The unit a round stopped at keeps its
+//! turn in the next, and is passed over once it has stopped two with
+//! no answer of it between, to rest as one Slack won't read, so one
+//! Slack answers badly doesn't keep the rest from their turns; one
+//! that rested so rests again at its first stop, and a rest is never
+//! lengthened, so an outage of Slack's costs a unit no more once it is
+//! over. So one unit Slack never stops failing on stops a round each
+//! time its rest ends, and with the rest after a stop that leaves the
+//! others unread some eleven rounds in thirty, said in the journal
+//! each time: known, and the price of an outage costing no more.
+//! What waits on the person is counted from what the
 //! round already read, and costs Slack one ask of what a conversation
 //! is, a round at most, for the newest message waiting where that isn't
 //! known yet. With nothing wanted, Slack is asked nothing. It only ever
@@ -70,9 +79,10 @@
 //!
 //! The journal says how the rounds go, each change once: how many units
 //! cells sense, how many of them nothing here reads and how many Slack
-//! won't read with the sign-in; that Slack stopped a round, and that it
+//! won't read or kept failing on; that Slack stopped a round, and that it
 //! answers again; and the node's own reason where it didn't say what is
-//! wanted or take what was found. Each round also answers how it went
+//! wanted or take what was found, the latter with where to look first.
+//! Each round also answers how it went
 //! ([`Went`]), which the receptor says, so a daemon that reads nothing
 //! it was asked to, Slack refusing every unit of it, shows failing on
 //! the node's networks.
@@ -130,7 +140,8 @@ const FORGETS_AFTER: u32 = 20;
 /// so one that takes this long is hung, and the daemon's round goes on.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// What is said with a node's refusal, of where to look first.
+/// What is said with a node's refusal of what was found, of where to
+/// look first.
 const STARTS_AGAIN: &str = "A node reads the machine's table of senses only as it starts, so \
                             where that table changed since, the node must start again";
 
@@ -208,6 +219,8 @@ struct Told {
     node: Option<(String, u32)>,
     /// The last line of counts.
     round: Option<String>,
+    /// Whether a cell has wanted a unit since the daemon started.
+    wanted: bool,
     /// Whether Slack stopped a round with none answered since.
     stopped: bool,
     /// Whether the sign-in was last of another workspace than is read.
@@ -329,7 +342,7 @@ impl Sense {
             Ok(units) => units,
             Err(why) => {
                 let line = format!("<4>the node didn't say what its cells sense of Slack: {why}");
-                self.refused_by_the_node(notes, &line);
+                self.refused_by_the_node(notes, &line, false);
                 return Went::Failed;
             }
         };
@@ -380,6 +393,7 @@ impl Sense {
                 handed.insert(0, (unit, fields));
             }
         }
+        self.sorts.tells(notes);
         let lines: String = handed
             .into_iter()
             .map(|(unit, fields)| {
@@ -390,7 +404,7 @@ impl Sense {
             && let Err(why) = self.found(lines)
         {
             let line = format!("<4>the node didn't take what its cells sense of Slack: {why}");
-            self.refused_by_the_node(notes, &line);
+            self.refused_by_the_node(notes, &line, true);
             return Went::Failed;
         }
         self.taken_by_the_node(notes);
@@ -406,7 +420,8 @@ impl Sense {
             unread: units.len() - read,
             refused: at_rest,
         };
-        let line = round.line();
+        self.told.wanted |= !units.is_empty();
+        let line = round.line(self.told.wanted);
         if self.told.round.as_ref() != Some(&line) {
             say(notes, &line);
             self.told.round = Some(line);
@@ -619,7 +634,11 @@ impl Sense {
             return false;
         }
         self.after = Some(unit.clone());
-        self.stopped_at = None;
+        // Only an answer of the unit a round stopped at unsays its
+        // stop, so no other unit's turn keeps it from its rest.
+        if matches!(&self.stopped_at, Some((at, _)) if at == unit) {
+            self.stopped_at = None;
+        }
         if short == Some(Short::Unread) {
             self.refused.insert(unit.clone(), RESTS_UNREAD);
         } else {
@@ -655,17 +674,24 @@ impl Sense {
         }
     }
 
-    /// Says the node's refusal, `line`, unless it is the one said last,
-    /// and with it where to look first: this daemon starts again at
-    /// each change of the machine and a node doesn't, so a node that
-    /// refuses is most often one still holding the table it started
-    /// with. Two refusals are one where they differ only in their
-    /// numbers: mycelium counts what it took before it says why it
-    /// refused, and the counts turn with which units a round held.
-    fn refused_by_the_node(&mut self, notes: &mut dyn Write, line: &str) {
+    /// Says the node's refusal, `line`, unless it is the one said last.
+    /// Where it was `handed` what was found, where to look first is
+    /// said with it: this daemon starts again at each change of the
+    /// machine and a node doesn't, so a node that won't take what it
+    /// asked for is most often one still holding the table it started
+    /// with. One that didn't say what is wanted is down, hung or not
+    /// there to run, which its own words say. Two refusals are one
+    /// where they differ only in their numbers: mycelium counts what it
+    /// took before it says why it refused, and the counts turn with
+    /// which units a round held.
+    fn refused_by_the_node(&mut self, notes: &mut dyn Write, line: &str, handed: bool) {
         let told_apart = numberless(line);
         if self.told.node.as_ref().map(|(said, _)| said) != Some(&told_apart) {
-            say(notes, &format!("{line}. {STARTS_AGAIN}"));
+            if handed {
+                say(notes, &format!("{line}. {STARTS_AGAIN}"));
+            } else {
+                say(notes, line);
+            }
         }
         self.told.node = Some((told_apart, 0));
     }

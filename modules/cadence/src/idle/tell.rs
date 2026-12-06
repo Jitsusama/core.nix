@@ -221,7 +221,7 @@ pub(super) fn said(
     paused: bool,
 ) -> Vec<super::Tell> {
     if paused {
-        watch(sessions, told);
+        watch(sessions, told, now);
         return Vec::new();
     }
     due(sessions, told, now, clock)
@@ -454,6 +454,7 @@ mod tests {
             listening: true,
             running: true,
             turned: Some(0),
+            busy: false,
             since: Some(0),
             started: None,
             unstarted: false,

@@ -60,13 +60,17 @@ type Failure = {
 };
 
 /**
- * The map's answer for one reading. `talk` is how many ties the reading
- * said, and none at all until the node has said who talks with whom: an
- * answer without it judged no cell alone though it talks, so a reader
- * that wants that judged waits for one with it.
+ * The map's answer for one reading. `by` is the layout that was judged,
+ * by its cells or by quests, since each can say whys the other can't and
+ * a reader that counts one layout's must know it was that one that
+ * answered. `talk` is how many ties the reading said, and none at all
+ * until the node has said who talks with whom: an answer without it
+ * judged no cell alone though it talks, so a reader that wants that
+ * judged waits for one with it.
  */
 type Reach = {
   readonly at: string;
+  readonly by: "cells" | "quests";
   readonly cells: number;
   readonly count: number;
   readonly failures: readonly Failure[];
@@ -277,8 +281,10 @@ function words(value: unknown): string | undefined {
 
 /**
  * Who leads `orchestration`: the lead of the hub the map draws for it,
- * else the cell whose record says it leads it, since a map laid out by
- * its cells draws no hub for an orchestration to say a lead by.
+ * and on a map laid out by its cells, which draws no hub for an
+ * orchestration to say a lead by, the cell whose record says it leads
+ * it. A map laid out by quests reads the hub alone, as it always did, so
+ * whom the hour tells there is as it was.
  */
 function leadOf(orchestration: string | null, reading: Reading, model: Model): string | undefined {
   if (orchestration === null) {
@@ -286,7 +292,7 @@ function leadOf(orchestration: string | null, reading: Reading, model: Model): s
   }
   const leads = (cell: Cell): boolean =>
     Array.isArray(cell.leads) && cell.leads.includes(orchestration);
-  const said = reading.cells.find(leads);
+  const said = model.aside ? reading.cells.find(leads) : undefined;
   return model.hubs.get(orchestration)?.lead?.address ?? (said && addressOfCell(said));
 }
 
@@ -372,7 +378,8 @@ function reachOf(reading: Reading, model: Model): Reach {
     }
   }
   const talk = Array.isArray(reading.ties) ? reading.ties.length : null;
-  return { at: reading.at, cells: cells.length, count: failures.length, failures, talk };
+  const by = model.aside ? "cells" : "quests";
+  return { at: reading.at, by, cells: cells.length, count: failures.length, failures, talk };
 }
 
 /** Whether the page was opened to say its reach. */

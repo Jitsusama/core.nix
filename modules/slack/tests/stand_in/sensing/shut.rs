@@ -89,6 +89,40 @@ fn what_waits_on_the_person_costs_slack_one_ask_of_what_a_conversation_is_once()
     );
 }
 
+/// The planted Slack, but answering of the channel `C9` when asked
+/// what `C3` is.
+fn astray(line: &str) -> String {
+    if line.contains("conversations.info?channel=C3") {
+        planted(&line.replace("channel=C3", "channel=C9"))
+    } else {
+        planted(line)
+    }
+}
+
+#[test]
+fn a_conversation_slack_answers_of_another_for_is_shut_and_said_by_its_id() {
+    let stand_in = StandIn::new(astray);
+    let sensing = Sensing::started("astray", &stand_in, "slack/harbour/channels/C3\n");
+    until("the daemon never said its round's counts", || {
+        sensing.journalled("1 Slack wouldn't read or kept failing on") == 1
+    });
+    let heard = stand_in.heard();
+    assert!(
+        !read_for_a_cell(&heard, "C3"),
+        "an answer naming another conversation than was asked of is Slack's word for \
+         neither, so nothing of the one asked is read for a cell: {heard:?}"
+    );
+    assert_eq!(
+        sensing.journalled(
+            "<4>Slack, asked what the conversation C3 is, answered of another or named none"
+        ),
+        1,
+        "and it is said by the id asked, before the count that holds it with every \
+         other reason, so a Slack whose answers changed shape shows as that: {}",
+        sensing.kept("journal")
+    );
+}
+
 #[test]
 fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
     // More rounds than a unit Slack wouldn't read rests.
@@ -125,7 +159,7 @@ fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
         "and nothing of either is read for a cell: {heard:?}"
     );
     assert_eq!(
-        sensing.journalled("3 Slack wouldn't read with this sign-in"),
+        sensing.journalled("3 Slack wouldn't read or kept failing on"),
         1,
         "each unit of them is counted as one Slack wouldn't read: {}",
         sensing.kept("journal")
@@ -153,7 +187,12 @@ fn a_groups_direct_message_slack_lists_is_read_for_no_cell_however_it_is_lettere
     assert!(
         !read_for_a_cell(&heard, "C7"),
         "a group's direct message is one by the list Slack gives it in, though it is \
-         lettered as a channel is: {heard:?}"
+         lettered as a channel is and Slack, asked, would say it is one: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, "conversations.info?channel=C7 "),
+        0,
+        "nor is Slack asked what it is, the list having said: {heard:?}"
     );
     assert_eq!(sensing.found(), handed, "and nothing of it was handed on");
 }

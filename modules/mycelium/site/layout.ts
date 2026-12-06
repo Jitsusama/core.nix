@@ -154,6 +154,57 @@ export const sow = (seeds: Seeds, realm: Realm): void => {
 };
 
 /**
+ * A map's seeds, how much of what places a cell the node had said when
+ * they were last sown, a count that only rises as who talks with whom and
+ * who split from whom are each first heard (weave.ts `saidOf`), and where
+ * each cell stood then.
+ */
+export interface Sown {
+  readonly seeds: Seeds;
+  said: number;
+  /** Each cell's hub when last sown, by its id, marked where it heads that hub. */
+  stood: ReadonlyMap<string, string>;
+}
+
+/** Where each cell of `realm` stands: its hub's key, marked where it heads that hub. */
+const standing = (realm: Realm): Map<string, string> =>
+  new Map(
+    realm.cells.map((s) => {
+      const key = (s.hub ?? s.loose)?.key ?? "";
+      return [s.id, realm.hubs.get(key)?.head === s.id ? `${key} (head)` : key];
+    }),
+  );
+
+/**
+ * Sows a reading that has `said` so much, and says whether it sowed every
+ * hub afresh. A map laid out by its cells is drawn before the node has
+ * said who talks with whom or who split from whom, so a cell either moves
+ * comes to its ground a reading late, where it would take the seat after
+ * the last while a load that heard it all at once seats it by its age. So
+ * the reading that first says more of either, where that moved a cell the
+ * reading before held, forgets every seat: each cell then stands where it
+ * would have had all of it been said at once, and which socket answered
+ * first seats none. A cell moved is one that stands in another hub, or
+ * that headed a hub and now sits in one, or sat and now heads: a head
+ * holds no seat, so the seats alone would miss it. It happens at most
+ * twice a page, since what is said only rises; a late word that moves no
+ * cell moves nothing, whatever seats stand empty or cells came or ended
+ * with it, and neither does any reading that says no more.
+ */
+export const sowSaid = (sown: Sown, realm: Realm, said: number): boolean => {
+  const stands = standing(realm);
+  const moved = [...stands].some(([id, at]) => (sown.stood.get(id) ?? at) !== at);
+  const afresh = realm.aside === true && said !== sown.said && moved;
+  sown.said = said;
+  sown.stood = stands;
+  if (afresh) {
+    sown.seeds.clear();
+  }
+  sow(sown.seeds, realm);
+  return afresh;
+};
+
+/**
  * The room a disc keeps for `n` seeds, in steps, so a cell arriving doesn't
  * move the hubs round it.
  */

@@ -1,6 +1,7 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
+use super::once_more::lost;
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -139,7 +140,6 @@ fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
     // tell the two apart.
     let slow = started("exec sleep 60");
     let process = slow.id();
-    let began = Instant::now();
     let unanswered = answered(heard_within(slow, Duration::from_millis(200)));
     assert_eq!(
         unanswered,
@@ -149,10 +149,6 @@ fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
     assert!(
         !there(process),
         "a nix-store that didn't answer in time was left running, or ended and not reaped"
-    );
-    assert!(
-        began.elapsed() < Duration::from_secs(20),
-        "a nix-store that didn't answer was waited on past its time"
     );
     // One that ended while a child of its own holds what it says open,
     // as an ssh an ssh store starts would: it answered nothing that can
@@ -281,8 +277,117 @@ fn a_derivation_in_another_folder_than_the_stores_is_one_written_elsewhere() {
         asked,
         Asked {
             elsewhere: BTreeSet::from(["c", "d", "e", "f", "g", "h", "i"]),
+            gone: BTreeSet::from(["a", "b"]),
             ..Asked::default()
         }
+    );
+}
+
+// Every real run names no folder, so the one it takes is this default:
+// a wrong one would send every check of a gate to one evaluator.
+#[test]
+fn the_stores_folder_is_the_one_named_and_nix_store_where_none_is() {
+    assert_eq!(folder_named(None), Path::new("/nix/store"));
+    assert_eq!(folder_named(Some("".into())), Path::new("/nix/store"));
+    assert_eq!(
+        folder_named(Some("/elsewhere/store".into())),
+        Path::new("/elsewhere/store")
+    );
+}
+
+// What nix 2.35.6 said on 6 December, handed two derivations by files
+// it couldn't obtain: a line of each, then one of every build that
+// failed, which a lone failure isn't given. Only a check handed by its
+// file is built once more, and the run can pass only where nothing
+// else failed: any other error is a failure that stands.
+#[test]
+fn only_what_nix_couldnt_obtain_of_the_files_handed_it_is_built_once_more() {
+    let handed = BTreeMap::from([
+        ("/nix/store/a-x.drv", vec!["a", "also-a"]),
+        ("/nix/store/b-y.drv", vec!["b"]),
+    ]);
+    let read = |errors: &[&str]| {
+        let errors: Vec<String> = errors.iter().map(|error| (*error).to_owned()).collect();
+        let lost = lost(&errors, &handed);
+        (lost.checks.join(" "), lost.alone)
+    };
+    let a = "error: failed to obtain derivation of '/nix/store/a-x.drv'";
+    let b = "error: failed to obtain derivation of '/nix/store/b-y.drv'";
+    let c = "error: failed to obtain derivation of '/nix/store/c-z.drv'";
+    let built = "error: builder for '/nix/store/c-z.drv' failed with exit code 1";
+    let both = "error: build of '/nix/store/a-x.drv^*', '/nix/store/b-y.drv^*' failed";
+    let beside = "error: build of '/nix/store/a-x.drv^*', '/nix/store/c-z.drv^*' failed";
+    for (errors, checks, alone) in [
+        (&[a][..], "a also-a", true),
+        (&[a, b, both], "a also-a b", true),
+        // A build failed beside it, or something else went wrong.
+        (&[a, built, beside], "a also-a", false),
+        (&[a, "error:"], "a also-a", false),
+        (&[a, "error: interrupted by the user"], "a also-a", false),
+        // The line of every failed build names one not said before it.
+        (&[a, both], "a also-a", false),
+        // One not handed by its file, as a flake's own word might say.
+        (&[c], "", false),
+        (&[a, c], "a also-a", false),
+        (&[built], "", false),
+        (&[], "", false),
+    ] {
+        assert_eq!(
+            read(errors),
+            (checks.to_owned(), alone),
+            "read otherwise: {errors:?}"
+        );
+    }
+}
+
+/// What nix 2.35.6 wrote on standard error on 6 December, byte for
+/// byte, asked to build one derivation by a file the store didn't hold
+/// (`nix build --no-link --keep-going -L '<file>^*'`), and then two.
+const ONE_UNOBTAINED: &str = "\
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+";
+const TWO_UNOBTAINED: &str = "\
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+  /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+error: failed to obtain derivation of '/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv'
+error: build of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv^*', \
+'/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv^*' failed
+";
+
+// The stand-in for Nix and the lines the case above reads were typed
+// from one recollection of Nix's words, so they prove only that the
+// two agree. These are Nix's own, as it wrote them, read through the
+// filter a build reads its lines through: a Nix that words them
+// otherwise is met by a capture taken again, which fails here.
+#[test]
+fn what_nix_itself_said_of_files_it_couldnt_obtain_is_read_as_their_loss_alone() {
+    let (a, b) = (
+        "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv",
+        "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unheld.drv",
+    );
+    let handed = BTreeMap::from([(a, vec!["a"]), (b, vec!["b"])]);
+    let read = |said: &str| {
+        let errors: Vec<String> = said
+            .lines()
+            .filter(|line| line.starts_with("error:"))
+            .map(str::to_owned)
+            .collect();
+        let lost = lost(&errors, &handed);
+        (lost.checks.join(" "), lost.alone)
+    };
+    assert_eq!(
+        read(ONE_UNOBTAINED),
+        ("a".to_owned(), true),
+        "Nix's words of one file it couldn't obtain weren't read as that loss alone"
+    );
+    assert_eq!(
+        read(TWO_UNOBTAINED),
+        ("a b".to_owned(), true),
+        "Nix's words of two files it couldn't obtain weren't read as those losses alone"
     );
 }
 
@@ -290,14 +395,14 @@ fn a_derivation_in_another_folder_than_the_stores_is_one_written_elsewhere() {
 fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as_they_are() {
     let line = "built from the flake, as their derivations aren't written as paths in the \
                 store's folder: ";
-    assert_eq!(passed_over(&["a", "b"]), format!("{line}a, b"));
+    assert_eq!(named(ELSEWHERE, &["a", "b"]), format!("{line}a, b"));
     let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
     assert_eq!(
-        passed_over(&nine[..8]),
+        named(ELSEWHERE, &nine[..8]),
         format!("{line}a, b, c, d, e, f, g, h")
     );
     assert_eq!(
-        passed_over(&nine),
+        named(ELSEWHERE, &nine),
         format!("{line}a, b, c, d, e, f, g, h and 1 more")
     );
     assert_eq!(

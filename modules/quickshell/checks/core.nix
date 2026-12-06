@@ -994,6 +994,8 @@ in
     # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-launcher-paces-its-refreshes" { } ''
       cp ${../tests/pacing.qml} pacing.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../Launcher.qml} launcher-view.txt
       cp ${../launcher/ActsSaid.js} ActsSaid.js
       cp ${../launcher/ChangesPresented.js} ChangesPresented.js
       cp ${../launcher/Collector.js} Collector.js
@@ -1010,7 +1012,7 @@ in
       cp ${../launcher/Thrown.js} Thrown.js
       cp ${../launcher/Wanted.js} Wanted.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml pacing.qml
       touch $out

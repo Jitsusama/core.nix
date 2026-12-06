@@ -100,6 +100,10 @@ the cell itself, and nobody for a cell with no name in no orchestration.
 `live-reach-test.py` asks it of the page this machine serves, for
 `mycelium-map-check`, and of the layout by quest (`?by=quests`) until that
 goes: the hour counts that layout's misses, and laid out by its cells the
-map can say none of them.
+map can't say two of them, a cell alone and one ungrouped, since a cell
+stands alone there because it is. It still says a cell unreachable or a
+session unnamed, beside the misses of its own laying out. The answer says
+which layout judged it (`by`), and the test takes only the layout by
+quest's for one.
 
 [site]: ../../local-sites/site.nix

@@ -8,9 +8,12 @@ where it runs) or ungrouped (a session drawn in no network of the node's,
 with only its machine's cells).
 It opens the layout by quest the map had first (`?by=quests`), not the one
 a visit gets, since those are the misses the hour's measure of the map
-counts, and laid out by its cells the map can say none of them: a cell
-stands alone there because it is. It goes on doing so until the layout by
-quest goes and the measure is told what the map says instead.
+counts, and laid out by its cells the map can't say alone or ungrouped: a
+cell stands alone there because it is. It goes on doing so until the layout by
+quest goes and the measure is told what the map says instead. The answer
+says which layout judged it, and one that isn't the layout by quest is a
+check that broke, not a map that misses nothing: the layout by its cells
+can't say alone or ungrouped, so its answer would read as a whole map.
 What it said is written to MAP_CHECK_SAID, for mycelium-map-check
 (map-check.sh) to print; nothing is written when the map never read the
 node.
@@ -59,5 +62,8 @@ def test_the_map_on_this_machine_reaches_every_cell(browser: Browser) -> None:
     )
     said = json.loads(html.get_attribute("data-reach") or "{}")
     context.close()
+    # Written before it is judged, so the command that runs this reads which
+    # layout answered and says so, where an empty file says only "broke".
     SAID.write_text(json.dumps(said))
+    assert said.get("by") == "quests", f"the map answered for its layout by {said.get('by')}"
     assert said["failures"] == [], f"the map misses {said['count']} cells"

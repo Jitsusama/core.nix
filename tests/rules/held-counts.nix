@@ -55,7 +55,10 @@
 # and core has no builder the crates share to say them once, then by 1
 # that day for portal's package.nix, whose 14 such lines took the 13 main
 # stood under its figure and one more, then lowered on 6 December to the
-# 10772 main counted at 7d4691e5, below the figure it was held at.
+# 10772 main counted at 7d4691e5, below the figure it was held at, then
+# to 10750 that day as the screens cases took their shared steps into a
+# file of their own and their checks into one builder, and VM tests' lines
+# lowered that day to the 45993 counted, below the figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -70,13 +73,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10772;
+    duplicated-lines = 10750;
     suppressions = 564;
-    vm-test-lines = 45994;
+    vm-test-lines = 45993;
   };
   setOn = {
     duplicated-lines = "2026-12-06";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-05";
+    vm-test-lines = "2026-12-06";
   };
 }

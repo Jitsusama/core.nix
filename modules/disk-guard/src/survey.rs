@@ -27,6 +27,7 @@ use crate::config::{Config, Source};
 use crate::discover::Kind;
 use crate::plan::{Candidate, Class};
 use crate::replaced::Uses;
+use crate::shared::Ledgers;
 use crate::sizes::Sizes;
 use crate::snapshots::Boot;
 use std::cell::RefCell;
@@ -49,6 +50,9 @@ pub enum Action {
     Build { root: PathBuf, target: PathBuf },
     /// One entry, judged, moved aside, judged again and removed.
     Entry { root: PathBuf },
+    /// A folder beside a quest's `tmp/`, under its workspace `root`, as an
+    /// `Entry` then, but kept if the quest's `ledgers` name it by then.
+    Scratch { root: PathBuf, ledgers: Ledgers },
     /// An entry of a live quest's `tmp/`, read whole again just before it
     /// goes, as an `Entry` then: kept if anything in it was written after
     /// `written`, the newest write its survey found, or it holds work now.
@@ -58,8 +62,9 @@ pub enum Action {
     CacheEntry { root: PathBuf },
     /// An item of a desktop trash and its info file.
     Trash { trash: PathBuf },
-    /// A quest workspace, whose repositories prune its worktrees after.
-    Workspace { root: PathBuf },
+    /// A quest workspace, whose repositories prune its worktrees after,
+    /// kept if its quest's `ledgers` name anything by then.
+    Workspace { root: PathBuf, ledgers: Ledgers },
     /// A log, trimmed in place to its last part.
     Trim { root: PathBuf },
     /// A source's command, run where it frees space.
@@ -105,9 +110,10 @@ impl Action {
             | Action::Variant { root }
             | Action::Build { root, .. }
             | Action::Entry { root }
+            | Action::Scratch { root, .. }
             | Action::LiveEntry { root, .. }
             | Action::CacheEntry { root }
-            | Action::Workspace { root }
+            | Action::Workspace { root, .. }
             | Action::Trim { root }
             | Action::Run { root, .. }
             | Action::Collect { root, .. }
@@ -123,6 +129,21 @@ impl Action {
         match self {
             Action::LiveEntry { written, .. } => Some(*written),
             _ => None,
+        }
+    }
+
+    /// Whether `path`, which it offered, is shared through mycelium now,
+    /// as its quest's ledgers say just before it goes: a folder they name,
+    /// a workspace they name anything of, or either once a ledger can't be
+    /// read. Nothing else asks them.
+    #[must_use]
+    pub fn shared_now(&self, path: &Path) -> bool {
+        match self {
+            Action::Scratch { ledgers, .. } => path
+                .file_name()
+                .is_none_or(|name| ledgers.read().holds(name)),
+            Action::Workspace { ledgers, .. } => ledgers.read().any(),
+            _ => false,
         }
     }
 }
@@ -296,8 +317,7 @@ pub fn survey(config: &Config, world: &mut World) -> Vec<Offer> {
                 ..
             } => {
                 let worked = Worked::read(sessions.as_deref(), rosters.as_deref(), world);
-                let ledgers = shared.as_deref();
-                offer_workspaces(path, quests, &worked, ledgers, world, &mut offers);
+                offer_workspaces(path, quests, &worked, shared, world, &mut offers);
             }
             Source::Temp { path } => offer_temp(path, world, &mut offers),
             Source::Trash { path } => offer_trash(path, world, &mut offers),

@@ -12,6 +12,8 @@ mod carrying;
 mod command;
 mod evaluating;
 mod keeping;
+mod lending;
+mod obtaining;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -36,7 +38,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// list is `quarantine.json`, once a test writes it, listed as `ls-tree
 /// -z` lists it, ended by a NUL. The working
 /// tree has a change in it, until a test writes `clean`, and then it's its
-/// commit; origin has that commit once a test writes `pushed`. A
+/// commit, which is `head`'s once a test writes that; origin has that
+/// commit once a test writes `pushed`. A
 /// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
@@ -45,7 +48,8 @@ fn starting() -> MutexGuard<'static, ()> {
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
-    if [ "$2" = HEAD ]; then echo fedcba9876543210fedc; else echo "$STAND_IN/repo"; fi ;;
+    if [ "$2" != HEAD ]; then echo "$STAND_IN/repo"
+    else cat "$STAND_IN/head" 2>/dev/null || echo fedcba9876543210fedc; fi ;;
   status) [ -e "$STAND_IN/clean" ] || echo " M flake.nix" ;;
   branch) if [ -e "$STAND_IN/pushed" ]; then echo "  origin/topic"; fi ;;
   remote) echo https://github.com/someone/thing.git ;;
@@ -96,7 +100,17 @@ esac
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
 /// seconds. Once a test writes `collected`, a build removes each file
-/// it lists, as a store that collects beside a build does. Asked how many
+/// it lists, as a store that collects beside a build does. Once a test
+/// writes `clean-once-built`, a build leaves the tree its commit, and
+/// that commit on origin, as a tree committed and pushed under a run. A build
+/// handed a derivation by its file obtains none where that is no file,
+/// or one `unobtained` lists, as one the store stopped holding: it says
+/// what nix 2.35.6 said of each on 6 December and fails, having built
+/// the rest. One `unobtained-later` lists is obtained by the first
+/// build and by none after it, and one `collected-later` lists is
+/// removed once a build has read its words, as a store that goes on
+/// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
+/// `throws.said`, as a flake that fails as it is evaluated. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -119,6 +133,9 @@ case "$1" in
     if [ -e "$STAND_IN/collected" ]; then
       while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
     fi
+    if [ -e "$STAND_IN/clean-once-built" ]; then
+      mv "$STAND_IN/clean-once-built" "$STAND_IN/clean"; : > "$STAND_IN/pushed"
+    fi
     if [ -e "$STAND_IN/builds-meet" ]; then
       mkdir "$STAND_IN/building.$$"
       tries=0
@@ -134,13 +151,48 @@ case "$1" in
       done
       rmdir "$STAND_IN/building.$$"
     fi
+    lost=
+    for word in "$@"; do
+      case "$word" in
+        *'^*')
+          file=${word%??}
+          if [ ! -f "$file" ] || grep -qxF "$file" "$STAND_IN/unobtained" 2>/dev/null; then
+            lost="$lost $file"
+          elif [ "$(wc -l < "$STAND_IN/built")" -ge 2 ] &&
+            grep -qxF "$file" "$STAND_IN/unobtained-later" 2>/dev/null; then
+            lost="$lost $file"
+          fi ;;
+      esac
+    done
+    if [ -e "$STAND_IN/collected-later" ]; then
+      while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected-later"
+    fi
+    summed() { echo "error: build of $(printf "'%s^*', " "$@" | sed 's/, $//') failed"; }
+    if [ -n "$lost" ]; then
+      echo "don't know how to build these paths:" >&2
+      for file in $lost; do echo "  $file" >&2; done
+      for file in $lost; do echo "error: failed to obtain derivation of '$file'" >&2; done
+    fi
     exec 3>&2
     for word in "$@"; do
       while read -r check; do
-        case "$word" in *".$check") cat "$STAND_IN/failing.said" >&3 2>/dev/null; exit 1 ;; esac
+        case "$word" in *".$check") cat "$STAND_IN/throws.said" >&3; exit 1 ;; esac
+      done < "$STAND_IN/throws"
+    done 2>/dev/null
+    for word in "$@"; do
+      while read -r check; do
+        case "$word" in
+          *".$check")
+            cat "$STAND_IN/failing.said" >&3 2>/dev/null
+            echo "error: builder for '/nix/store/$check.drv' failed with exit code 1" >&3
+            [ -n "$lost" ] && summed $lost "/nix/store/$check.drv" >&3
+            exit 1 ;;
+        esac
       done < "$STAND_IN/failing"
     done 2>/dev/null
-    exit 0 ;;
+    set -- $lost
+    [ $# -ge 2 ] && summed "$@" >&2
+    [ $# -eq 0 ]; exit ;;
 esac
 if [ "$2" = --raw ]; then echo "$STAND_IN/source"; exit 0; fi
 case "$3" in
@@ -195,7 +247,11 @@ esac
 /// this machine builds for itself. A run
 /// sent so is recorded with the folder it started in, and whether it
 /// asked to wait for its turn in `changed-waits`, and exits with
-/// `changed-exit`'s number, or 0.
+/// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
+/// builder takes a build after the first it was sent. The flake of each
+/// build sent is kept in `sent-each`, and once one is sent the tree's
+/// commit becomes what `head-once-sent` holds, where a test wrote it,
+/// as a checkout that moves under a run does.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -211,7 +267,12 @@ if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
   printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-}" > "$STAND_IN/changed-waits"
   exit "$(cat "$STAND_IN/changed-exit" 2>/dev/null || echo 0)"
 fi
+[ -f "$STAND_IN/sends-once" ] && [ -f "$STAND_IN/sent" ] && exit 75
 printf '%s\n' "$@" > "$STAND_IN/sent"
+printf '%s\n' "$4" >> "$STAND_IN/sent-each"
+if [ -f "$STAND_IN/head-once-sent" ]; then
+  mv "$STAND_IN/head-once-sent" "$STAND_IN/head"
+fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"
@@ -472,6 +533,14 @@ impl StandIn {
 
     fn built(&self) -> String {
         fs::read_to_string(self.path("built")).unwrap_or_default()
+    }
+
+    /// How many times the store was asked which paths it holds.
+    fn asks(&self) -> usize {
+        fs::read_to_string(self.path("validity-asked"))
+            .unwrap_or_default()
+            .lines()
+            .count()
     }
 
     /// The runs logged so far, each as its line of JSON.

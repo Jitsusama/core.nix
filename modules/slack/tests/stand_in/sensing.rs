@@ -69,8 +69,9 @@ const BEFORE: &str = "1796497200.000300";
 /// `mention_at`; a group's direct message it lists, `G1`, and one it
 /// doesn't, `C7`, lettered as a channel is; two channels it lists
 /// nowhere, `C3`, whose newest message says the same words, and `C9`,
-/// whose history it refuses; and a conversation it lists nowhere and
-/// says the sort of nowhere, `C6`. Every conversation's history says
+/// whose history it refuses; a conversation it lists nowhere and says
+/// the sort of nowhere, `C6`; and one it can't find, `C8`. Every
+/// conversation's history says
 /// the planted words, a direct message's too, so one read for a cell
 /// would show.
 fn plant(line: &str, mention_at: &str) -> String {
@@ -103,6 +104,8 @@ fn plant(line: &str, mention_at: &str) -> String {
         .replace("MENTION_AT", mention_at)
     } else if line.contains("conversations.info?channel=C6") {
         r#"{"ok": true, "channel": {"id": "C6"}}"#.into()
+    } else if line.contains("conversations.info?channel=C8") {
+        r#"{"ok": false, "error": "channel_not_found"}"#.into()
     } else if line.contains("conversations.info?channel=D1") {
         r#"{"ok": true, "channel": {"id": "D1", "is_im": true, "user": "U7"}}"#.into()
     } else if line.contains("conversations.info?channel=C2") {
@@ -160,10 +163,15 @@ fn planted_before(line: &str) -> String {
 }
 
 /// The planted Slack, but listing among its groups' direct messages the
-/// one lettered as a channel is, `C7`.
+/// one lettered as a channel is, `C7`, and saying it is a channel and
+/// nothing else when asked what it is: only the list says it is direct.
+/// It is listed with no read mark, so the person's own round, which
+/// names only what has one, asks nothing of it either.
 fn grouped(line: &str) -> String {
     let said = planted(line);
-    if line.contains("client.counts") {
+    if line.contains("conversations.info?channel=C7") {
+        r#"{"ok": true, "channel": {"id": "C7", "is_channel": true, "name": "lantern"}}"#.into()
+    } else if line.contains("client.counts") {
         said.replace(
             r#""mpims": ["#,
             r#""mpims": [{"id": "C7", "has_unreads": false, "mention_count": 0}, "#,
@@ -216,8 +224,15 @@ fn quiet(line: &str) -> String {
             ),
             channels.join(", ")
         )
-    } else if line.contains("conversations.info?channel=C") {
-        r#"{"ok": true, "channel": {"is_channel": true, "name": "quiet"}}"#.into()
+    } else if let Some((_, asked)) = line.split_once("conversations.info?channel=") {
+        // Of the conversation asked of, by its id, as Slack answers.
+        let id: String = asked
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        format!(
+            r#"{{"ok": true, "channel": {{"id": "{id}", "is_channel": true, "name": "quiet"}}}}"#
+        )
     } else if line.contains("conversations.history?channel=C") {
         r#"{"ok": true, "messages": [{"ts": "1796497200.000200"}]}"#.into()
     } else {
@@ -486,7 +501,7 @@ const WANTS: &str = "slack/harbour/channels/C3\n\
 
 /// What the journal says of a round over `WANTS`.
 const ROUND: &str = "<5>cells sense 11 units of Slack: 6 of no unit read here, 2 Slack wouldn't \
-                     read with this sign-in, the rest read for the node as they change";
+                     read or kept failing on, the rest read for the node as they change";
 
 /// What a cell is handed of what waits on the person in the planted
 /// Slack: that two messages do, and of the one in a channel when it

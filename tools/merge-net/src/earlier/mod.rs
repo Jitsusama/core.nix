@@ -11,6 +11,8 @@ mod pins;
 pub mod same;
 mod seen;
 
+pub use pins::caches_swept as pin_caches_swept;
+
 use std::cell::LazyCell;
 use std::path::Path;
 use std::process::Command;

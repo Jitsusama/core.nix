@@ -1,0 +1,323 @@
+//! What is kept of Slack's word for a conversation's sort, over answers
+//! made up here: that its word alone makes a channel, how long one it
+//! wouldn't say the sort of rests, and that each rest ends.
+
+use serde_json::json;
+
+use super::*;
+use crate::sense::tests::lists;
+
+/// Slack's answer that it can't find the conversation asked of.
+fn not_found() -> Value {
+    json!({"ok": false, "error": "channel_not_found"})
+}
+
+/// Turns `rounds` asking rounds, saying whether `id` rested through
+/// every one of them but the last, and whether it rests after it.
+fn rested(sorts: &mut Sorts, id: &str, rounds: u32) -> (bool, bool) {
+    let mut through = true;
+    for _ in 1..rounds {
+        sorts.turned();
+        through &= sorts.rests(id);
+    }
+    sorts.turned();
+    (through, sorts.rests(id))
+}
+
+#[test]
+fn a_conversation_is_of_the_sort_slack_answers_and_of_none_it_doesn_t() {
+    let mut sorts = Sorts::default();
+    let listed = lists(&[]);
+    let says = |id: &str, what: Value| json!({"ok": true, "channel": {"id": id, "name": what}});
+    let channel = json!({"ok": true, "channel": {"id": "C2", "is_channel": true}});
+    assert_eq!(sorts.took("C2", Some(&channel)), Ok(Sort::Channel));
+    let direct = json!({"ok": true, "channel": {"id": "C7", "is_mpim": true, "is_channel": true}});
+    assert_eq!(
+        sorts.took("C7", Some(&direct)),
+        Ok(Sort::Direct),
+        "a group's direct message is one though it says it is a channel besides"
+    );
+    assert_eq!(
+        (sorts.of("C2", &listed), sorts.of("C7", &listed)),
+        (Some(Sort::Channel), Some(Sort::Direct)),
+        "what Slack answered is kept"
+    );
+    assert!(
+        !sorts.rests("C2") && !sorts.rests("C7"),
+        "and one it sorted rests nowhere"
+    );
+    for unsaid in [
+        says("C6", json!("a name")),
+        not_found(),
+        json!({"ok": true}),
+    ] {
+        let mut sorts = Sorts::default();
+        assert_eq!(
+            sorts.took("C6", Some(&unsaid)),
+            Err(Short::Unread),
+            "{unsaid} says no sort, so the conversation is unread"
+        );
+        assert_eq!(sorts.of("C6", &listed), None, "and is of no sort");
+        assert!(sorts.rests("C6"), "and rests");
+    }
+}
+
+#[test]
+fn one_slack_wont_say_the_sort_of_rests_two_hours_of_rounds_and_no_longer() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C6", Some(&not_found())), Err(Short::Unread));
+    assert_eq!(
+        rested(&mut sorts, "C6", RESTS_UNSAID),
+        (true, false),
+        "it rests each of {RESTS_UNSAID} asking rounds, and its rest ends with the last"
+    );
+    assert_eq!(
+        RESTS_UNSAID, 240,
+        "two hours of rounds, so ids a cell chooses cost an ask each that seldom"
+    );
+}
+
+#[test]
+fn one_slack_twice_stops_at_rests_as_a_unit_it_wont_read_and_no_longer() {
+    for stop in [None, Some(json!({"ok": false, "error": "internal_error"}))] {
+        let mut sorts = Sorts::default();
+        assert_eq!(sorts.took("C4", stop.as_ref()), Err(Short::Stop));
+        assert!(!sorts.rests("C4"), "a first stop rests nothing: {stop:?}");
+        assert_eq!(sorts.took("C4", stop.as_ref()), Err(Short::Stop));
+        assert!(sorts.rests("C4"), "the second running rests it: {stop:?}");
+        assert_eq!(
+            rested(&mut sorts, "C4", RESTS_UNREAD),
+            (true, false),
+            "for each of {RESTS_UNREAD} asking rounds, and its rest ends with the last"
+        );
+    }
+}
+
+#[test]
+fn a_rest_outlives_whatever_named_its_conversation() {
+    let mut sorts = Sorts::default();
+    let channel = json!({"ok": true, "channel": {"id": "C2", "is_channel": true}});
+    assert_eq!(sorts.took("C2", Some(&channel)), Ok(Sort::Channel));
+    assert_eq!(sorts.took("C6", Some(&not_found())), Err(Short::Unread));
+    sorts.keep(|_| false);
+    assert_eq!(
+        sorts.of("C2", &lists(&[])),
+        None,
+        "what was learnt of a conversation nothing names is forgotten"
+    );
+    assert!(
+        sorts.rests("C6"),
+        "a rest is kept whatever names its conversation, so a cell that drops a unit and \
+         says it again buys no second ask"
+    );
+}
+
+/// What is kept of C4 once it has rested its rest out: after two stops
+/// running where `first` is none, and otherwise after that answer,
+/// which says no sort of it.
+fn rested_out(first: Option<&Value>) -> Sorts {
+    let mut sorts = Sorts::default();
+    let rest = if first.is_some() {
+        RESTS_UNSAID
+    } else {
+        assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+        RESTS_UNREAD
+    };
+    assert!(
+        sorts.took("C4", first).is_err(),
+        "what puts C4 to rest sorts nothing: {first:?}"
+    );
+    assert_eq!(rested(&mut sorts, "C4", rest), (true, false));
+    sorts
+}
+
+#[test]
+fn one_that_rested_rests_again_at_its_first_stop_while_anything_names_it() {
+    for first in [None, Some(not_found())] {
+        let mut sorts = rested_out(first.as_ref());
+        sorts.keep(|id| id == "C4");
+        assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+        assert!(
+            sorts.rests("C4"),
+            "one stop rests a conversation that rested before, so one Slack keeps failing \
+             on stops one round each time its rest ends and not two: {first:?}"
+        );
+        assert_eq!(
+            rested(&mut sorts, "C4", RESTS_UNREAD),
+            (true, false),
+            "as long as one it twice stopped at, and no longer"
+        );
+        let mut sorts = rested_out(first.as_ref());
+        sorts.keep(|_| false);
+        assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+        assert!(
+            !sorts.rests("C4"),
+            "one nothing names once its rest is over is forgotten, so no more are kept \
+             than rest or are named: {first:?}"
+        );
+    }
+}
+
+#[test]
+fn one_slack_sorts_after_its_rest_is_kept_as_any_other() {
+    let mut sorts = rested_out(Some(&not_found()));
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    assert_eq!(sorts.of("C4", &lists(&[])), Some(Sort::Channel));
+    assert!(!sorts.rests("C4"), "and rests no more");
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        !sorts.rests("C4"),
+        "nor is a stop at it after that the stop of one that rested"
+    );
+}
+
+#[test]
+fn another_conversation_s_answer_unsays_no_stop() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    let channel = json!({"ok": true, "channel": {"id": "C5", "is_channel": true}});
+    assert_eq!(sorts.took("C5", Some(&channel)), Ok(Sort::Channel));
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        sorts.rests("C4"),
+        "two stops running at one conversation rest it whatever Slack sorted between, so \
+         a cell naming a new conversation each round keeps none from its rest"
+    );
+}
+
+#[test]
+fn an_answer_of_a_conversation_unsays_the_stop_at_it() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    // What was learnt of it forgotten, as once nothing names it, it is
+    // asked of again.
+    sorts.keep(|_| false);
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        !sorts.rests("C4"),
+        "Slack answered of it between its two stops, so they weren't running and the \
+         second is a first, which rests nothing"
+    );
+}
+
+#[test]
+fn the_first_answer_of_another_conversation_than_asked_is_said_by_the_id_asked() {
+    let said = |sorts: &mut Sorts| {
+        let mut notes = Vec::new();
+        sorts.tells(&mut notes);
+        String::from_utf8(notes).expect("text")
+    };
+    let mut sorts = Sorts::default();
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    assert_eq!(sorts.took("C6", Some(&not_found())), Err(Short::Unread));
+    assert_eq!(sorts.took("C7", None), Err(Short::Stop));
+    assert_eq!(
+        said(&mut sorts),
+        "",
+        "an answer of the one asked, a refusal and a stop are each Slack's own word, and \
+         nothing is said of an answer gone astray"
+    );
+    assert_eq!(sorts.took("C5", Some(&channel)), Err(Short::Unread));
+    let nameless = json!({"ok": true, "channel": {"is_channel": true}});
+    assert_eq!(sorts.took("C8", Some(&nameless)), Err(Short::Unread));
+    let told = said(&mut sorts);
+    assert!(
+        told.starts_with("<4>Slack, asked what the conversation C5 is, answered of another")
+            && told.ends_with("Only the first is said\n")
+            && !told.contains("C8"),
+        "the first Slack answered of another than asked is said, by the id asked: {told}"
+    );
+    assert_eq!(sorts.took("C9", Some(&channel)), Err(Short::Unread));
+    assert_eq!(
+        (said(&mut sorts), said(&mut sorts)),
+        (String::new(), String::new()),
+        "and no other while the daemon runs, so a Slack whose answers changed shape \
+         fills no journal"
+    );
+}
+
+#[test]
+fn a_stop_is_held_by_its_age_whatever_names_its_conversation() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    sorts.keep(|_| false);
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        sorts.rests("C4"),
+        "a stop is held though nothing names its conversation for a round, so a cell \
+         that drops a unit and says it again keeps none from its rest"
+    );
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    for _ in 1..STOP_HELD {
+        sorts.turned();
+    }
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        sorts.rests("C4"),
+        "and for each of {STOP_HELD} asking rounds but the last, so a second within \
+         them rests it"
+    );
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    for _ in 0..STOP_HELD {
+        sorts.turned();
+    }
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        !sorts.rests("C4"),
+        "past them it is forgotten, so a stop then is a first and rests nothing"
+    );
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(sorts.rests("C4"), "and is held in its turn");
+}
+
+#[test]
+fn a_stop_at_another_conversation_forgets_none() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert_eq!(sorts.took("C5", None), Err(Short::Stop));
+    assert_eq!(sorts.took("C4", None), Err(Short::Stop));
+    assert!(
+        sorts.rests("C4") && !sorts.rests("C5"),
+        "each conversation's stops are counted for it alone, so one Slack stops at \
+         between two stops at another keeps that one from no rest"
+    );
+    assert_eq!(sorts.took("C5", None), Err(Short::Stop));
+    assert!(sorts.rests("C5"), "and rests at its own second");
+}
+
+#[test]
+fn a_stop_at_one_whose_rest_runs_neither_cuts_nor_lengthens_it() {
+    let mut sorts = Sorts::default();
+    assert_eq!(sorts.took("C6", Some(&not_found())), Err(Short::Unread));
+    sorts.turned();
+    assert_eq!(sorts.took("C6", None), Err(Short::Stop));
+    assert_eq!(
+        rested(&mut sorts, "C6", RESTS_UNSAID - 1),
+        (true, false),
+        "nothing asks of one at rest, and were it asked and stopped at, its rest \
+         would run on as it was"
+    );
+}
+
+#[test]
+fn an_answer_of_another_conversation_than_was_asked_of_sorts_nothing() {
+    for said in [
+        json!({"ok": true, "channel": {"id": "C9", "is_channel": true}}),
+        json!({"ok": true, "channel": {"is_channel": true}}),
+    ] {
+        let mut sorts = Sorts::default();
+        assert_eq!(
+            sorts.took("C2", Some(&said)),
+            Err(Short::Unread),
+            "{said} isn't Slack's word for the conversation asked of"
+        );
+        assert_eq!(sorts.of("C2", &lists(&[])), None, "so it is no channel");
+        assert_eq!(sorts.of("C9", &lists(&[])), None, "nor is the one it named");
+    }
+}

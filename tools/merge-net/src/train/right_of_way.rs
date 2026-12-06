@@ -39,6 +39,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::Offered;
+use super::manager::Failed;
+
 /// How long the train holds the right of way it was given, and how long
 /// one clear run of it holds main: longer than the 22 to 30 minutes its
 /// runs took on 16 November, short enough that one that never lands, or
@@ -146,11 +149,30 @@ pub fn yields(held: Option<u64>, runs: Option<u64>, aboard: usize) -> Option<Yie
 
 /// Why a change that would merge alone boards the train under `root`
 /// instead, at `now`, if it does, as its files say and whether its unit
-/// is `going`: a run marked by a train that was killed isn't running.
-#[must_use]
-pub fn why(root: &Path, now: u64, going: bool) -> Option<Yields> {
-    let runs = runs(root, now).filter(|_| going);
-    yields(holds(root, now), runs, super::riders(root).len())
+/// goes: a run marked by a train that was killed isn't running.
+///
+/// Whether the unit goes is asked of `going` only where the answer
+/// bears, a run marked with riders aboard and no right of way held: a
+/// `ready` beside no train asks the user's manager nothing. Where
+/// `going` couldn't be heard the run's mark stands, and what kept it
+/// unheard is given beside why: a manager that gave no answer hasn't
+/// said the train was killed, and it answers slowest while a run
+/// builds. A mark left by a train that was killed ends by itself, as
+/// `runs` bounds it.
+fn why_heard(
+    root: &Path,
+    now: u64,
+    going: impl FnOnce() -> Result<bool, Failed>,
+) -> Option<(Yields, Option<Failed>)> {
+    let aboard = super::riders(root).len();
+    let held = holds(root, now);
+    let marked = runs(root, now).filter(|_| held.is_none() && aboard > 0);
+    let (going, unheard) = match marked.map(|_| going()) {
+        Some(Ok(going)) => (going, None),
+        Some(Err(refused)) => (true, Some(refused)),
+        None => (false, None),
+    };
+    yields(held, marked.filter(|_| going), aboard).map(|why| (why, unheard))
 }
 
 /// What `ready` says of the change at `head`, which would merge alone,
@@ -163,16 +185,48 @@ pub fn why(root: &Path, now: u64, going: bool) -> Option<Yields> {
 #[must_use]
 pub fn gives_way(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
-    let now = crate::state::now();
-    let why = why(&root, now, super::going())?;
-    if crate::turn::kit_hold(head).is_some() {
+    let manager = super::manager::Manager::of_the_user();
+    let asked = Asked {
+        now: crate::state::now(),
+        kit_held: || crate::turn::kit_hold(head).is_some(),
+        branch: || crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default(),
+    };
+    gives_way_as(&root, &manager, head, asked)
+}
+
+/// What a change that would merge alone is asked beside the train, at
+/// `now`: whether it waits on a run of its own for the kit, read only
+/// where the train yields, and the branch it was asked from, read only
+/// where it may board.
+struct Asked<K: FnOnce() -> bool, B: FnOnce() -> String> {
+    now: u64,
+    kit_held: K,
+    branch: B,
+}
+
+/// As `gives_way`, of the train under `root` and the manager `manager`
+/// reaches. The manager is asked twice at most, whether the run marked
+/// still goes and then for the boarding, and either may be the one it
+/// gives no answer to: the change is held and told the same after
+/// both, whichever the train yields by.
+fn gives_way_as<K: FnOnce() -> bool, B: FnOnce() -> String>(
+    root: &Path,
+    manager: &super::manager::Manager,
+    head: &str,
+    asked: Asked<K, B>,
+) -> Option<String> {
+    let now = asked.now;
+    let (why, unheard) = why_heard(root, now, || super::going::going_with(root, manager))?;
+    if (asked.kit_held)() {
         return None;
     }
-    let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+    if let Some(refused) = unheard {
+        return Some(waits_unheard(head, &why, now, &refused));
+    }
     // A head that gives way would merge as it stands, so main shares none
     // of its files.
-    boards(head, &why, now, &branch, |branch| {
-        super::offer(head, branch, false)
+    boards(head, &why, now, &(asked.branch)(), |branch| {
+        super::offered(root, manager, head, branch, false)
     })
 }
 
@@ -180,23 +234,17 @@ pub fn gives_way(head: &str) -> Option<String> {
 /// would merge alone while the train yields `why` at `now`: that it rides
 /// the train, as `offer` puts it on from its branch, or, asked from no
 /// branch, that it may not merge alone but rides once asked from its own;
-/// nothing when `offer` can't take it, which then merges alone.
+/// nothing when `offer` can't take it, which then merges alone. Where
+/// the user's manager gave `offer` no answer the change neither boards
+/// nor merges alone, as the train that yields may well go on.
 fn boards(
     head: &str,
     why: &Yields,
     now: u64,
     branch: &str,
-    offer: impl FnOnce(&str) -> Option<String>,
+    offer: impl FnOnce(&str) -> Offered,
 ) -> Option<String> {
-    let since = match *why {
-        Yields::Held(since) => format!(
-            "has held the right of way for {} minutes, since main moved beside a run of it \
-             that passed",
-            now.saturating_sub(since) / 60
-        ),
-        Yields::Runs(1) => "runs with 1 rider aboard".to_owned(),
-        Yields::Runs(aboard) => format!("runs with {aboard} riders aboard"),
-    };
+    let since = since(why, now);
     if branch.is_empty() {
         return Some(format!(
             "the merge train {since}, so {} rides it rather than merge alone and move main \
@@ -205,12 +253,49 @@ fn boards(
             crate::state::short(head)
         ));
     }
-    let boarded = offer(branch)?;
+    let boarded = match offer(branch) {
+        Offered::Rides(said) => said,
+        Offered::Unheard(unheard) => return Some(waits_unheard(head, why, now, &unheard)),
+        Offered::Off => return None,
+    };
     Some(format!(
         "the merge train {since}, so {} rides it rather than merge alone and move main \
          beside it: {boarded}",
         crate::state::short(head)
     ))
+}
+
+/// What the train does that a change yields to, for `why` at `now`.
+fn since(why: &Yields, now: u64) -> String {
+    match *why {
+        Yields::Held(since) => format!(
+            "has held the right of way for {} minutes, since main moved beside a run of it \
+             that passed",
+            now.saturating_sub(since) / 60
+        ),
+        Yields::Runs(1) => "runs with 1 rider aboard".to_owned(),
+        Yields::Runs(aboard) => format!("runs with {aboard} riders aboard"),
+    }
+}
+
+/// What `ready` says of the change at `head`, which would merge alone
+/// beside a train its files say yields `why` at `now`, while the
+/// user's manager wasn't heard, `unheard` saying what kept it so: it
+/// neither merges alone, as the train may well go on, nor boards, as no
+/// train could be asked of or started for it. It is told the step
+/// that ends its wait: to ask again after a silence, and from a shell
+/// that reaches the manager where every door refused, since asking
+/// again from this one never would.
+fn waits_unheard(head: &str, why: &Yields, now: u64, unheard: &Failed) -> String {
+    format!(
+        "the merge train {}, by its own files, and {}, so whether it still goes isn't known \
+         ({unheard}): {} neither merges alone, which would move main beside the train, nor \
+         boards; {}",
+        since(why, now),
+        unheard.of_the_manager(),
+        crate::state::short(head),
+        unheard.step()
+    )
 }
 
 fn file(root: &Path) -> PathBuf {
@@ -311,10 +396,19 @@ pub fn holds(root: &Path, now: u64) -> Option<u64> {
 }
 
 #[cfg(test)]
+mod unheard;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn root(name: &str) -> PathBuf {
+    /// As `why_heard`, of a manager that said whether the train is
+    /// `going`.
+    fn why(root: &Path, now: u64, going: bool) -> Option<Yields> {
+        why_heard(root, now, || Ok(going)).map(|(why, _)| why)
+    }
+
+    pub(super) fn root(name: &str) -> PathBuf {
         let root =
             std::env::temp_dir().join(format!("merge-net-way-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -443,7 +537,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    fn aboard(root: &Path, riders: usize) {
+    pub(super) fn aboard(root: &Path, riders: usize) {
         for rider in 0..riders {
             let rider = super::super::Rider {
                 head: format!("{rider:040}"),
@@ -588,7 +682,7 @@ mod tests {
         let mut offered = Vec::new();
         let said = boards(head, &Yields::Runs(29), 1000, "", |branch| {
             offered.push(branch.to_owned());
-            Some("aboard".to_owned())
+            Offered::Rides("aboard".to_owned())
         });
         assert!(
             said.as_deref().is_some_and(|said| said.starts_with(
@@ -611,7 +705,7 @@ mod tests {
     fn a_change_on_its_branch_rides_or_merges_alone_as_the_train_takes_it() {
         let head = "464ae7c55946bdf6cd961a0fc7767d029578deb9";
         let said = boards(head, &Yields::Held(400), 1000, "slack-rows", |branch| {
-            Some(format!("put on from {branch}"))
+            Offered::Rides(format!("put on from {branch}"))
         });
         assert_eq!(
             said.as_deref(),
@@ -623,7 +717,7 @@ mod tests {
             "a change on its branch didn't ride the train"
         );
         assert_eq!(
-            boards(head, &Yields::Runs(1), 1000, "slack-rows", |_| None),
+            boards(head, &Yields::Runs(1), 1000, "slack-rows", |_| Offered::Off),
             None,
             "a change the train couldn't take didn't merge alone"
         );

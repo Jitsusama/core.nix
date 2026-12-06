@@ -570,3 +570,38 @@ fn once_a_workspace_goes_its_worktrees_are_pruned_from_their_repository() {
     );
     git(&repo, &["checkout", "-q", "feature"]);
 }
+
+// A pass reads who uses what through a `/proc`, a stand-in here as in
+// every test of one, so this runs on Linux alone.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_workspace_goes_and_its_worktrees_are_pruned() {
+    use crate::finished::git;
+    use crate::host::{empty_scan, offer};
+    use disk_guard::host::Reclaim;
+    use disk_guard::pass::{Outcome, Reclaimer};
+    use disk_guard::shared::Ledgers;
+    use disk_guard::survey::Action;
+    let proc = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(root.path()).unwrap();
+    let (repo, workspace) = linked_fixture(&root);
+    let offers = [offer(
+        &workspace,
+        Class::Workspace,
+        Action::Workspace {
+            root: root.clone(),
+            ledgers: Ledgers {
+                folders: Vec::new(),
+                quest: String::new(),
+            },
+        },
+    )];
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(&offers, &mut scan);
+    assert_eq!(reclaim.reclaim(&offers[0].candidate), Outcome::Reclaimed);
+    assert!(!workspace.exists(), "the workspace stayed");
+    let listed = git(&repo, &["worktree", "list", "--porcelain"]);
+    assert_eq!(listed.matches("worktree ").count(), 1, "{listed}");
+    assert_eq!(reclaim.notes(), [] as [String; 0]);
+}

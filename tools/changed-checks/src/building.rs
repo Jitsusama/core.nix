@@ -3,7 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -16,6 +17,8 @@ use crate::evaluating::PURE;
 use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
+
+mod once_more;
 
 /// The seconds a check built here may print nothing before Nix fails it,
 /// as nix-offload's `there` gives every build it sends. A build here goes
@@ -86,13 +89,15 @@ pub struct Built {
 const ALONE_AT_ONCE: usize = 6;
 
 /// Build `targets`, each that main quarantines alone after the rest, from
-/// the derivations `after` evaluated for them. They're built beside each
+/// the derivations `after` evaluated for them in a tree that was `commit`,
+/// if it was a commit. They're built beside each
 /// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
 /// built once by then. A quarantined check's failure blocks nothing unless
 /// its entry names subtests and its log names a failure outside them, or
 /// none at all.
 pub fn built(
     flake: &str,
+    commit: Option<&str>,
     system: &str,
     held: &[Held],
     targets: &[String],
@@ -112,6 +117,7 @@ pub fn built(
     let kept = Kept {
         targets: targets.iter().map(String::as_str).collect(),
         after,
+        commit,
         asked: OnceLock::new(),
     };
     if !blocking.is_empty() {
@@ -191,6 +197,8 @@ fn each_alone<'a>(
 struct Kept<'a> {
     targets: Vec<&'a str>,
     after: &'a Derivations,
+    /// The commit the tree was when the run compared it, if it was one.
+    commit: Option<&'a str>,
     asked: OnceLock<Asked<'a>>,
 }
 
@@ -205,6 +213,8 @@ struct Asked<'a> {
     /// Those whose derivation isn't written as a path in the store's
     /// folder.
     elsewhere: BTreeSet<&'a str>,
+    /// Those whose derivation is written there where no file is.
+    gone: BTreeSet<&'a str>,
 }
 
 impl Kept<'_> {
@@ -217,7 +227,9 @@ impl Kept<'_> {
     /// built alone is built once that build has ended, minutes on. A
     /// derivation only evaluated has no root, so a store that collects
     /// beside a build removes it, file and all: the file is looked for
-    /// again here, which waits on no daemon.
+    /// again here, which waits on no daemon. The look is a moment
+    /// before Nix reads the file, and tells nothing of what the store
+    /// holds by then: what gets by it is `once_more`'s to read.
     fn words(&self, flake: &str, system: &str, targets: &[&str]) -> Vec<String> {
         let asked = self
             .asked
@@ -228,7 +240,22 @@ impl Kept<'_> {
             .filter(|name| asked.elsewhere.contains(name))
             .collect();
         if !elsewhere.is_empty() {
-            eprintln!("changed-checks: {}", passed_over(&elsewhere));
+            eprintln!("changed-checks: {}", named(ELSEWHERE, &elsewhere));
+        }
+        let there = |name: &&str| asked.held.get(name).copied().filter(|file| is_a_file(file));
+        // One that was no file when the store was asked, as a tree
+        // evaluated by an earlier run may hold after a collection, and
+        // one gone since, are said alike.
+        let gone: Vec<&str> = targets
+            .iter()
+            .copied()
+            .filter(|name| match asked.held.get(name) {
+                Some(_) => there(name).is_none(),
+                None => asked.gone.contains(name),
+            })
+            .collect();
+        if !gone.is_empty() {
+            eprintln!("changed-checks: {}", named(NO_FILE, &gone));
         }
         let word = |name: &&str| {
             if let Some(derivation) = asked.lacked.get(name) {
@@ -237,36 +264,56 @@ impl Kept<'_> {
                      it doesn't hold, so {name} is built from the flake"
                 );
             }
-            match asked.held.get(name) {
-                Some(derivation) if Path::new(derivation).exists() => {
-                    return format!("{derivation}^*");
-                }
-                Some(derivation) => eprintln!(
-                    "changed-checks: {name}'s derivation {derivation} is a file gone since the \
-                     store was asked, so {name} is built from the flake"
-                ),
-                None => {}
+            match there(name) {
+                Some(derivation) => format!("{derivation}^*"),
+                None => from_the_flake(flake, self.commit, system, name),
             }
-            format!("{flake}#checks.{system}.{name}")
         };
         targets.iter().map(word).collect()
     }
 }
 
-/// The line naming the checks built from the flake for how their
-/// derivations are written, `NAMED_AT_MOST` of them and how many more.
-/// Their names are held to a name's letters; the words are never said.
-fn passed_over(checks: &[&str]) -> String {
+/// What is said of checks built from the flake for how their
+/// derivations are written.
+const ELSEWHERE: &str =
+    "built from the flake, as their derivations aren't written as paths in the store's folder";
+
+/// What is said of checks built from the flake for their derivations
+/// being no files, whether when the store was asked or since.
+const NO_FILE: &str = "built from the flake, as no file is where their derivations are written";
+
+/// Whether `path` is a file of its own: a link is none, since the
+/// store follows one and answers of what it points at, under a name
+/// nobody asked of.
+fn is_a_file(path: &str) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|found| found.is_file())
+}
+
+/// The word that builds the check `name` of `flake` for `system` from
+/// the flake: at `commit`, where the tree was that commit when the run
+/// compared it. A flake's word reads the tree as it stands when Nix
+/// evaluates it, and a check built alone, or once more, is evaluated
+/// minutes to an hour after the comparison: pinned, what is built is
+/// what was compared, and every flake word of one build names one
+/// tree. A tree with changes no commit holds can only be built as it
+/// stands.
+fn from_the_flake(flake: &str, commit: Option<&str>, system: &str, name: &str) -> String {
+    match commit {
+        Some(commit) => format!("{flake}?rev={commit}#checks.{system}.{name}"),
+        None => format!("{flake}#checks.{system}.{name}"),
+    }
+}
+
+/// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
+/// and how many more. Their names are held to a name's letters; their
+/// derivations' words are never said.
+fn named(what: &str, checks: &[&str]) -> String {
     let named = &checks[..checks.len().min(NAMED_AT_MOST)];
     let and_more = match checks.len() - named.len() {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
-    format!(
-        "built from the flake, as their derivations aren't written as paths in the store's \
-         folder: {}{and_more}",
-        named.join(", ")
-    )
+    format!("{what}: {}{and_more}", named.join(", "))
 }
 
 /// The line saying the store couldn't be asked of `count` derivations,
@@ -290,7 +337,8 @@ fn unasked(count: usize, why: &str) -> String {
 fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sent, String> {
     if there::lent(&offload_dir()) {
         let journal = state().join("nix-offload/there.jsonl");
-        match published().and_then(|fetched| there::build(&fetched, system, targets, &journal)) {
+        let published = published(kept.commit);
+        match published.and_then(|fetched| there::build(&fetched, system, targets, &journal)) {
             Ok(sent) => return Ok(sent),
             Err(why) => eprintln!("changed-checks: building here, since {why}"),
         }
@@ -300,17 +348,40 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
     // store says it doesn't hold, collected since or never registered,
     // is built from the flake, as before.
-    let (built, failed) = quarantine::heard(
-        Command::new("nix")
-            .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
-            .args(["--keep-going", "-L"])
-            .args(PURE)
-            .args(standing())
-            .args(kept.words(flake, system, targets)),
-    )
-    .map_err(|error| format!("running nix: {error}"))?;
+    let nix = |words: &[String]| {
+        let mut errors = Vec::new();
+        let (built, failed) = quarantine::heard_each(
+            Command::new("nix")
+                .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
+                .args(["--keep-going", "-L"])
+                .args(PURE)
+                .args(standing())
+                .args(words),
+            |line| errors.extend(line.starts_with("error:").then(|| line.to_owned())),
+        )
+        .map_err(|error| format!("running nix: {error}"))?;
+        Ok::<_, String>((built.success(), failed, errors))
+    };
+    let words = kept.words(flake, system, targets);
+    let (mut passed, mut failed, errors) = nix(&words)?;
+    if !passed {
+        // What Nix couldn't obtain from a file handed it is built once
+        // more, and no more than once (`once_more`).
+        let first = once_more::Failed {
+            flake,
+            system,
+            commit: kept.commit,
+            targets,
+            words: &words,
+        };
+        if let Some(again) = first.again(&errors) {
+            let (rebuilt, more, errors) = nix(&again.words)?;
+            passed = again.passed(rebuilt, &errors);
+            failed.extend(more);
+        }
+    }
     Ok(Sent {
-        passed: built.success(),
+        passed,
         there: false,
         bytes: None,
         failed,
@@ -348,8 +419,10 @@ fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked
         };
         if !written_as_a_path(derivation) || Path::new(derivation).parent() != Some(store) {
             asked.elsewhere.insert(*name);
-        } else if Path::new(derivation).exists() {
+        } else if is_a_file(derivation) {
             asked.held.insert(*name, derivation);
+        } else {
+            asked.gone.insert(*name);
         }
     }
     if asked.held.is_empty() {
@@ -376,7 +449,13 @@ fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked
 /// another store some other way, each derivation is taken for one
 /// outside it and its check built from the flake, named.
 fn stores_folder() -> PathBuf {
-    env::var_os("NIX_STORE_DIR")
+    folder_named(env::var_os("NIX_STORE_DIR"))
+}
+
+/// The store's folder where `NIX_STORE_DIR` holds `named`: that
+/// folder, and `/nix/store` where it holds none or nothing.
+fn folder_named(named: Option<OsString>) -> PathBuf {
+    named
         .filter(|folder| !folder.is_empty())
         .map_or_else(|| PathBuf::from("/nix/store"), PathBuf::from)
 }
@@ -580,17 +659,41 @@ fn standing_door() -> PathBuf {
     )
 }
 
-/// The flake a builder can fetch the working tree from by itself: its
-/// commit, from origin, when the tree is that commit and origin has it.
+/// The flake a builder can fetch what the run compared from by itself:
+/// `compared`, the commit the tree was when the run compared it, from
+/// origin, while the tree is still that commit and origin has it.
 /// Otherwise why not, since then only this machine has what's built.
-pub fn published() -> Result<String, String> {
-    let Some(commit) = clean_commit()? else {
-        return Err("the working tree differs from its commit".to_owned());
+///
+/// The tree is read again at each build, and a check built alone is
+/// built minutes to an hour after the comparison: a checkout that moved
+/// meanwhile sent the builder a commit the run never compared, under
+/// the names the comparison chose. So the commit sent is the run's own
+/// and never the tree's of the moment, and a tree that has left it, or
+/// that had changes when compared, is built here.
+pub fn published(compared: Option<&str>) -> Result<String, String> {
+    let Some(commit) = compared else {
+        return Err(
+            "the working tree differed from its commit when this run compared it".to_owned(),
+        );
     };
-    let short = commit.get(..12).unwrap_or(&commit);
+    let short = commit.get(..12).unwrap_or(commit);
+    match clean_commit()? {
+        Some(now) if now == commit => {}
+        Some(now) => {
+            return Err(format!(
+                "the working tree is at {} now, not at {short}, the commit this run compared",
+                now.get(..12).unwrap_or(&now)
+            ));
+        }
+        None => {
+            return Err(format!(
+                "the working tree has changed since this run compared it at {short}"
+            ));
+        }
+    }
     let on = run(
         "git",
-        &["branch", "-r", "--contains", &commit, "--list", "origin/*"],
+        &["branch", "-r", "--contains", commit, "--list", "origin/*"],
     )?;
     if on.is_empty() {
         return Err(format!(
@@ -598,7 +701,7 @@ pub fn published() -> Result<String, String> {
         ));
     }
     let url = run("git", &["remote", "get-url", "origin"])?;
-    Ok(there::fetched(&url, &commit))
+    Ok(there::fetched(&url, commit))
 }
 
 /// Which checks, by name, `CHANGED_CHECKS_PASSED` says passed at `commit`,

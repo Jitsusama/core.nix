@@ -250,16 +250,13 @@ fn a_derivation_whose_name_holds_an_escape_is_never_said() {
 #[test]
 fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answer() {
     let stand_in = StandIn::new("shape");
-    let elsewhere = std::env::temp_dir().join(format!(
-        "changed-checks-{}-shape-elsewhere",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&elsewhere);
-    fs::create_dir_all(&elsewhere).expect("a folder outside the store");
+    // A folder outside the store, a stand-in's so that it goes with the
+    // case, also when the case fails.
+    let elsewhere = StandIn::new("shape-elsewhere");
     fs::create_dir_all(stand_in.path("within")).expect("a folder in the store");
     let held = stand_in.path("n.drv");
     let unheld = stand_in.path("a2.drv");
-    let outside = ["c", "f", "g"].map(|name| elsewhere.join(format!("{name}.drv")));
+    let outside = ["c", "f", "g"].map(|name| elsewhere.path(&format!("{name}.drv")));
     let respelled = stand_in.path("./d.drv");
     let within = stand_in.path("within/e.drv");
     for file in [&held, &unheld, &within, &stand_in.path("d.drv")]
@@ -325,12 +322,12 @@ fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answ
         ),
         "the store wasn't asked once, of the paths of its own alone"
     );
-    fs::remove_dir_all(&elsewhere).expect("removed");
 }
 
 // The store names a path as it spells it, so a name that wasn't asked
 // of is of a path asked under a spelling nobody foresaw, and what the
-// store said of the paths that were asked isn't known.
+// store said of the paths that were asked isn't known: here it named
+// one of them too, which is taken at its word like the other.
 #[test]
 fn an_answer_naming_a_path_that_wasnt_asked_of_leaves_each_file_at_its_word() {
     let stand_in = StandIn::new("named-also");
@@ -343,6 +340,7 @@ fn an_answer_naming_a_path_that_wasnt_asked_of_leaves_each_file_at_its_word() {
         format!("{}\n", stand_in.path("another.drv").display()),
     )
     .expect("written");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
     stand_in.checks("base", BASE);
     stand_in.checks(
         "working",
@@ -374,8 +372,12 @@ fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
     stand_in.checks("working", WORKING);
     fs::write(stand_in.path("clean"), "").expect("written");
     let arguments = ["--system", "x86_64-linux", "--here"];
+    // The tree is its commit here, so the flake's word names it.
     let repo = stand_in.path("repo");
-    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    let flake = format!(
+        "git+file://{}?rev=fedcba9876543210fedc#checks.x86_64-linux",
+        repo.display()
+    );
 
     let ran = stand_in.run_told(
         &arguments,
@@ -404,16 +406,18 @@ fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
     assert_eq!(stand_in.built(), "", "with each passed, nothing is built");
 
     // Passes at another commit, or told a tree with changes, say nothing
-    // of this one.
+    // of this one. A tree with changes is built as it stands, by a
+    // word that names no commit.
+    let as_it_stands = format!("git+file://{}#checks.x86_64-linux", repo.display());
     for (label, told) in [
         ("another commit", "0123456789abcdef0123 a new"),
         ("changes", ""),
     ] {
-        let told = if told.is_empty() {
+        let (told, flake) = if told.is_empty() {
             fs::remove_file(stand_in.path("clean")).expect("removed");
-            "fedcba9876543210fedc a new"
+            ("fedcba9876543210fedc a new", &as_it_stands)
         } else {
-            told
+            (told, &flake)
         };
         let ran = stand_in.run_told(&arguments, &[("CHANGED_CHECKS_PASSED", told)]);
         assert!(ran.status.success(), "{label}: {}", text(&ran.stderr));

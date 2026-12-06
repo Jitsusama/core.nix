@@ -263,8 +263,9 @@ Singleton {
         if (!LiveNotice.same(history, kept)) {
             // Set inside the daemon's telling, so a reader of the history
             // it runs says what it did under this part (Now's join, its
-            // banding and its saying they moved, and ForYouHolds), and the
-            // part reads as what the rest of them took.
+            // banding, its saying they moved, its rows, what it holds of
+            // the notices and the critical of them, and ForYouHolds), and
+            // the part reads as what the rest of them took.
             readers = daemon.telling(() => {
                 history = kept;
             });

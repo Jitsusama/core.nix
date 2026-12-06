@@ -18,11 +18,58 @@
 // that tick is counted, since a letter's search or a pick's closing holds
 // the thread as a stall of the opening's would, and each has a line of
 // its own that times it.
+//
+// Before it's usable the record goes on counting whatever he does, as it
+// always did, and the watch keeps beside it what was the opening's own:
+// `before`, the earliest it could have been usable as its last tick of
+// its own found it, which is when its thread was last late; `heard`,
+// when what he first did was heard (`heard` below); `acted`, from when
+// the thread's work may be his, as the tick after took it; and
+// `picked`, when Return was heard on a row that wasn't held still, with
+// the launcher up, whether the row then ran, asked or stepped in. Each
+// is -1 until known. His key is heard only once the thread is free to
+// hear it, so the opening's own time runs to `heard`, and to the tick
+// before where a tick only says he acted: a close pressed while the
+// thread still hung is so timed as late as the hang, where the tick
+// that found the launcher shut read as a quick pick's (CGFUHT,
+// 2026-12-06). Only the first is kept, since his own key's work holds
+// the thread as the opening's would, and a second key heard after it
+// would count that work the opening's.
 .pragma library
 .import "Pacing.js" as Pacing
 
 function begun(now, clocks = {}) {
-    return { first: Pacing.feltBegun(now, clocks), late: null, from: now, done: false };
+    return { first: Pacing.feltBegun(now, clocks), late: null, from: now, done: false,
+        before: -1, heard: -1, acted: -1, picked: -1 };
+}
+
+// When what Joel did is heard, of the two the launcher can read: `input`,
+// the key, button or wheel the shell last heard, where that's since the
+// watch began, and `otherwise` where it isn't, as the moment the card
+// fell to a closing no key of the shell's made, or -1 for neither.
+function heardAt(felt, input, otherwise) {
+    return input > felt.from ? input : otherwise;
+}
+
+// The watch with what Joel did heard, the first kept, and none before
+// the watch began or once it's done.
+function heard(felt, input, otherwise = -1) {
+    const at = heardAt(felt, input, otherwise);
+    return felt.done || felt.heard >= 0 || at < felt.from ? felt
+        : Object.assign({}, felt, { heard: at });
+}
+
+// What was the opening's own of a tick that left it not yet usable
+// (`first`), as `{ before, acted }`.
+function own(felt, first, pace, clocks) {
+    if (felt.acted >= 0) {
+        return { before: felt.before, acted: felt.acted };
+    }
+    if (felt.heard < 0 && clocks.acted !== true) {
+        return { before: first.calm, acted: -1 };
+    }
+    const at = Math.max(felt.heard, felt.first.last);
+    return { before: Pacing.feltTicked(felt.first, at, pace).calm, acted: at };
 }
 
 function ticked(felt, now, pace, clocks = {}) {
@@ -31,10 +78,13 @@ function ticked(felt, now, pace, clocks = {}) {
     }
     const first = Pacing.feltTicked(felt.first, now, pace, clocks);
     if (first.usable < 0) {
-        return { first, late: null, from: felt.from, done: false };
+        return Object.assign({ first, late: null, from: felt.from, done: false,
+            heard: felt.heard, picked: felt.picked }, own(felt, first, pace, clocks));
     }
+    const kept = { from: felt.from, before: felt.before, heard: felt.heard,
+        acted: felt.acted, picked: felt.picked };
     if (clocks.acted === true) {
-        return { first, late: felt.late, from: felt.from, done: true };
+        return Object.assign({ first, late: felt.late, done: true }, kept);
     }
     // Calm since the first was, so a watch already past is done at once,
     // and never usable itself, so it counts stalls for as long as it's
@@ -48,7 +98,17 @@ function ticked(felt, now, pace, clocks = {}) {
     const watched = now - felt.from;
     const done = watched >= (pace.watchMost ?? Infinity)
         || (watched >= (pace.watchFor ?? 0) && now - late.calm >= pace.calmFor);
-    return { first, late, from: felt.from, done };
+    return Object.assign({ first, late, done }, kept);
+}
+
+// The watch with Return taken on a row while the launcher was up, heard
+// as `heard` says, at `now` where no key of the shell's made it: it's
+// what he did, and his pick where the opening isn't yet usable, the
+// first such kept. One taken once it's usable or done is no part of it.
+function picked(felt, input, now) {
+    const noted = heard(felt, input, now);
+    return noted.done || noted.first.usable >= 0 || noted.picked >= 0 ? noted
+        : Object.assign({}, noted, { picked: heardAt(noted, input, now) });
 }
 
 // The record to say: the first's, with the longest stall of the whole
@@ -60,4 +120,38 @@ function told(felt) {
     }
     return Object.assign({}, felt.first, { stall: late.stall, stallAt: late.stallAt,
         stallCollected: late.stallCollected, stallThread: late.stallThread });
+}
+
+// The opening's line for the journal, past the launcher's tag, each time
+// in whole ms since `how.from`, its chord where `how.chord` and its ask
+// otherwise. One told usable says when, its longest stall and, where it
+// had one, how far in that began and what ran in it (`how.ranInto`). One
+// not told usable says how long it waited to `how.now`, the same of its
+// stall, `, closed first` unless the launcher is still `how.up`, and
+// then, after a `;`, what the watch knows of it: `not usable before N
+// ms`, `picked N ms in` and `asked again` where another opening was
+// asked over it (`how.again`). `how.tail` ends either, the collector's
+// and the thread's words, each opening with a `;` of its own.
+//
+// modules/call-under-load/src/launcher.rs reads these words for the
+// hour's figures, and takes `, closed first` only at the line's end or
+// before a `;`, which is why what the watch knows follows one: a word
+// moved before that `;` moves its reader in the same change, and
+// tests/pacing.qml holds every form.
+function said(felt, how) {
+    const ticks = told(felt);
+    const since = at => Math.round(at - how.from);
+    const stalled = Math.round(ticks.stall);
+    const stall = `, its longest stall ${stalled} ms`
+        + (stalled > 0 ? `, ${since(ticks.stallAt)} ms in: ${how.ranInto}` : "");
+    const whence = how.chord ? "the chord" : "the ask";
+    if (ticks.usable >= 0) {
+        return `opening usable ${since(ticks.usable)} ms from ${whence}${stall}${how.tail}`;
+    }
+    const known = [felt.before < 0 ? "" : `not usable before ${since(felt.before)} ms`,
+        felt.picked < 0 ? "" : `picked ${since(felt.picked)} ms in`,
+        how.again ? "asked again" : ""].filter(part => part !== "");
+    return `opening not usable ${since(how.now)} ms from ${whence}${stall}`
+        + (how.up ? "" : ", closed first")
+        + (known.length > 0 ? `; ${known.join(", ")}` : "") + how.tail;
 }

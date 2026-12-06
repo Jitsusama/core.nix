@@ -83,10 +83,15 @@ pub fn matching(all: &[Cell], typed: &str) -> Vec<Cell> {
     found.sort_by(|one, other| {
         rank(one.standing)
             .cmp(&rank(other.standing))
-            .then_with(|| one.name.to_lowercase().cmp(&other.name.to_lowercase()))
-            .then_with(|| one.address.cmp(&other.address))
+            .then_with(|| place(one).cmp(&place(other)))
     });
     found
+}
+
+/// A cell's place among those that stand as it does: by its name,
+/// whatever its case, and then its address.
+pub fn place(cell: &Cell) -> (String, &str) {
+    (cell.name.to_lowercase(), &cell.address)
 }
 
 /// Which of the cells found is chosen. It follows its cell as the node's

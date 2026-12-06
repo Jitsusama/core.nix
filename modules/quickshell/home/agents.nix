@@ -3,6 +3,7 @@
 [
   "AgentSources.qml"
   "Away.qml"
+  "GivingBack.js"
   "PiSource.qml"
   "PiSource.js"
   "Reopening.js"

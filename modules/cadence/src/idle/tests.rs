@@ -2,6 +2,7 @@
 //! (a restart, midnight, a start dated ahead, a router, a parked quest)
 //! is a case of its own, replayed from the session it misled.
 
+use super::told::HEARD_FOR;
 use super::*;
 
 const NOW: i64 = 100_000;
@@ -17,6 +18,7 @@ fn quiet(idle: i64) -> Quiet {
         listening: true,
         running: true,
         turned: Some(NOW - idle),
+        busy: false,
         since: Some(NOW - idle),
         started: None,
         unstarted: false,
@@ -760,6 +762,456 @@ fn a_step_is_asked_of_once_and_its_orchestrator_hears_when_turns_dont_move_it() 
     );
 }
 
+/// Idle from `at`, its last turn's end, with the step `with_next` names.
+fn stepped_from(at: i64) -> Quiet {
+    Quiet {
+        turned: Some(at),
+        since: Some(at),
+        ..with_next(0)
+    }
+}
+
+#[test]
+fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
+    // F0BKO3 on 6 December: asked at 16:12 of a step others held, it
+    // answered at 23:18 that it held none, and its orchestrator was told
+    // at 01:22 that it had sat idle two hours, the old ask cited again.
+    let mut told = Told::default();
+    assert_eq!(
+        due(&[with_next(WAKE_AFTER)], &mut told, NOW, clock).len(),
+        1,
+        "asked first"
+    );
+    let answered = NOW + 60;
+    let tells = due(
+        &[stepped_from(answered)],
+        &mut told,
+        answered + IDLE_FOR,
+        clock,
+    );
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    unsay(&mut told, &tells[0]);
+    let resent = due(
+        &[stepped_from(answered)],
+        &mut told,
+        answered + IDLE_FOR + 60,
+        clock,
+    );
+    assert!(
+        resent.len() == 1 && !resent[0].wakes,
+        "a line that couldn't be sent counted as heard: {resent:?}"
+    );
+    // A question of its own, waited on and answered, names no other step.
+    let waiting = Quiet {
+        next: None,
+        ..stepped_from(answered + IDLE_FOR + 300)
+    };
+    watch(&[waiting], &mut told, answered + IDLE_FOR + 300);
+    // It answers its orchestrator, a turn, and sits with the same step.
+    let again = answered + IDLE_FOR + 600;
+    let tells = due(&[stepped_from(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "the same ask was cited again a spell on: {tells:?}"
+    );
+    // A new step is asked of, and heard of when it sits unanswered.
+    let moved = Quiet {
+        next: Some("Rebase #12 onto main".into()),
+        ..stepped_from(again)
+    };
+    let asked = again + IDLE_FOR + 300;
+    let tells = due(std::slice::from_ref(&moved), &mut told, asked, clock);
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "a new step wasn't asked of: {tells:?}"
+    );
+    let tells = due(&[moved], &mut told, asked + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes && tells[0].text.contains("has taken no turn since"),
+        "a new step left unanswered wasn't heard of: {tells:?}"
+    );
+    watch(&[], &mut told, asked + WAKE_AFTER);
+    assert!(
+        told.heard.is_empty(),
+        "what was heard of a session no longer seen is kept: {:?}",
+        told.heard
+    );
+}
+
+#[test]
+fn one_naming_no_step_is_heard_of_once_though_woken_to_its_quest_again() {
+    let mut told = Told::default();
+    let stepless = |at: i64| Quiet {
+        stepless: true,
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    };
+    let first = NOW - WAKE_AFTER;
+    assert_eq!(
+        due(&[stepless(first)], &mut told, NOW, clock).len(),
+        1,
+        "woken to its quest"
+    );
+    let tells = due(&[stepless(first)], &mut told, first + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    // Three hours on it answers that it holds nothing, a turn.
+    let again = NOW + 3 * 3600;
+    let tells = due(&[stepless(again)], &mut told, again + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "not woken to its quest in its new spell: {tells:?}"
+    );
+    assert!(
+        tells[0].text.ends_with(
+            "VP50PC heard of it idle on this, and hears again once it has worked since, \
+                 or a day after it did."
+        ),
+        "a wake promised a line its spell won't bring: {}",
+        tells[0].text
+    );
+    let tells = due(&[stepless(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "its orchestrator heard again of one it knows names no step: {tells:?}"
+    );
+    // Woken to its quest spell after spell, it still ends at someone.
+    let heard = first + IDLE_FOR;
+    let early = due(&[stepless(again)], &mut told, heard + HEARD_FOR - 1, clock);
+    let tells = due(&[stepless(again)], &mut told, heard + HEARD_FOR, clock);
+    assert!(
+        early.is_empty() && tells.len() == 1 && !tells[0].wakes,
+        "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
+    );
+}
+
+#[test]
+fn a_step_taken_up_between_makes_the_next_idleness_news() {
+    // Heard of naming no step, it is given a piece, names it, finishes
+    // inside two hours and names none again: a second idleness, the one
+    // this module opens with, where F0BKO3's answer moved nothing. The
+    // same of a step heard of, another taken up and done, and the first
+    // again.
+    let at = |from: i64, next: Option<&str>| Quiet {
+        next: next.map(str::to_owned),
+        stepless: next.is_none(),
+        turned: Some(from),
+        since: Some(from),
+        ..quiet(0)
+    };
+    let (first, working, done) = (NOW - IDLE_FOR, NOW + 3600, NOW + 3 * 3600);
+    for heard in [None, Some("Merge #12 once its gate passes")] {
+        let mut told = Told::default();
+        let woken = due(&[at(first, heard)], &mut told, NOW, clock);
+        let tells = due(&[at(first, heard)], &mut told, NOW + WAKE_AFTER, clock);
+        assert!(
+            woken.len() == 1 && tells.len() == 1 && !tells[0].wakes,
+            "{heard:?}: its orchestrator didn't hear the first time: {woken:?} {tells:?}"
+        );
+        let other = at(working, Some("Rebase #12 onto main"));
+        let busy = due(&[other], &mut told, working + 60, clock);
+        assert!(
+            busy.is_empty(),
+            "{heard:?}: a minute into another step it was asked or told of: {busy:?}"
+        );
+        let tells: Vec<Tell> = [done + WAKE_AFTER, done + IDLE_FOR]
+            .into_iter()
+            .flat_map(|now| due(&[at(done, heard)], &mut told, now, clock))
+            .collect();
+        assert_eq!(
+            told_to_orchestrator(&tells).len(),
+            1,
+            "{heard:?}: idle again after work on another step, it reached nobody: {tells:?}"
+        );
+    }
+}
+
+#[test]
+fn what_was_heard_stands_only_for_the_one_that_heard_and_a_day() {
+    let mut told = Told::default();
+    let first = NOW - IDLE_FOR;
+    due(&[stepped_from(first)], &mut told, NOW, clock);
+    let tells = due(&[stepped_from(first)], &mut told, NOW + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && tells[0].to == "VP50PC",
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    // Another orchestrator takes it over: it has heard nothing.
+    let again = NOW + 3600;
+    let taken = |at: i64| Quiet {
+        orchestrated_by: Some("WCJQSG".into()),
+        ..stepped_from(at)
+    };
+    let tells = due(&[taken(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && tells[0].to == "WCJQSG",
+        "one that took it over was counted as having heard: {tells:?}"
+    );
+    // An answer hours on, a turn too short to be work, and the step sits.
+    let (heard, stalled) = (again + IDLE_FOR, again + 3 * 3600);
+    let early = due(&[taken(stalled)], &mut told, heard + HEARD_FOR - 1, clock);
+    let tells = due(&[taken(stalled)], &mut told, heard + HEARD_FOR, clock);
+    assert!(
+        early.is_empty() && tells.len() == 1 && tells[0].to == "WCJQSG",
+        "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
+    );
+    // A record kept before any of this was heard reads whole.
+    let kept: Told = serde_json::from_str(r#"{"spells":{"s-1":1},"woken":{},"turns":{}}"#)
+        .expect("an older record");
+    assert_eq!(
+        (kept.spells.get("s-1"), kept.heard.len()),
+        (Some(&1), 0),
+        "a record with nothing heard in it lost what it held"
+    );
+    // One heard ahead of this clock, as a clock set back leaves it,
+    // would otherwise stand for as long as it is ahead.
+    let ahead = format!(
+        r#"{{"heard":{{"s-1":{{"step":"Merge #12 once its gate passes","by":"VP50PC",
+        "at":{},"quest":"QEST-1"}}}}}}"#,
+        NOW + WAKE_AFTER + 1
+    );
+    let mut kept: Told = serde_json::from_str(&ahead).expect("a record heard ahead");
+    due(&[stepped_from(first)], &mut kept, NOW, clock);
+    let tells = due(&[stepped_from(first)], &mut kept, NOW + WAKE_AFTER, clock);
+    assert_eq!(
+        told_to_orchestrator(&tells).len(),
+        1,
+        "what was heard ahead of the clock stood: {tells:?}"
+    );
+}
+
+/// What a tick sees of a session since it was heard of: when the tick
+/// ran, then its last turn's end, whether a run of it is under way and
+/// whether a job of its own runs.
+type Tick = (i64, (i64, bool, bool));
+
+fn rest(now: i64, turned: i64) -> Tick {
+    (now, (turned, false, false))
+}
+
+fn run(now: i64) -> Tick {
+    (now, (now - 10, true, false))
+}
+
+fn job(now: i64, turned: i64) -> Tick {
+    (now, (turned, false, true))
+}
+
+/// Ticks from `b` on by what they see, each with how often the idleness
+/// after them is told again: only work a tick finds still under way at
+/// the next is work. The timer's ticks are five minutes apart, each
+/// late by what its start took, so the bounds are held a second either
+/// side, off the timer's own period.
+fn seen_since(b: i64) -> Vec<(&'static str, Vec<Tick>, usize)> {
+    let apart = vec![run(b), rest(b + 300, b + 100), run(b + 600)];
+    let runs = |at: &[i64]| at.iter().map(|after| run(b + after)).collect::<Vec<Tick>>();
+    vec![
+        ("an answer seen ended", vec![rest(b + 60, b)], 0),
+        ("a run ended by the next tick", runs(&[0]), 0),
+        ("two runs, at rest the tick between", apart, 0),
+        ("runs two hours apart, no tick between", runs(&[0, 7200]), 0),
+        ("a run at two ticks", runs(&[0, 300]), 1),
+        (
+            "a run at two ticks, the second a second early",
+            runs(&[0, 299]),
+            1,
+        ),
+        (
+            "a run at two ticks, the first three minutes late",
+            runs(&[0, 120]),
+            1,
+        ),
+        (
+            "a run at a tick and one by hand on its heels",
+            runs(&[0, 119]),
+            0,
+        ),
+        (
+            "a run at two ticks, the one between never run",
+            runs(&[0, 600]),
+            1,
+        ),
+        (
+            "the same, the second three minutes late",
+            runs(&[0, 780]),
+            1,
+        ),
+        ("the same, a second later than that", runs(&[0, 781]), 0),
+        (
+            "a run at two ticks after the clock was set back",
+            runs(&[300, 0, 150]),
+            1,
+        ),
+        (
+            "a job at two ticks",
+            vec![job(b, b - 60), job(b + 300, b - 60)],
+            1,
+        ),
+        (
+            "a run that leaves a job",
+            vec![run(b), job(b + 300, b + 100)],
+            1,
+        ),
+    ]
+}
+
+#[test]
+fn work_since_it_was_heard_of_makes_the_next_idleness_news() {
+    // What a step's name can't show: hours on the step it was heard of,
+    // one naming no step given a piece, and a spared helper that took
+    // its next piece naming none. Each sat unsaid for the rest of the
+    // day while only another step's name forgot what was heard.
+    let shaped = |shape: usize, (turned, busy, working): (i64, bool, bool)| Quiet {
+        next: (shape == 0).then(|| "Merge #12 once its gate passes".to_owned()),
+        stepless: shape == 1,
+        spared: shape == 2,
+        turned: Some(turned),
+        since: Some(turned),
+        listening: !busy,
+        busy,
+        working,
+        ..quiet(0)
+    };
+    let first = NOW - IDLE_FOR;
+    for shape in 0..3 {
+        for (what, ticks, again) in seen_since(NOW + 3 * 3600) {
+            let mut told = Told::default();
+            let tells: Vec<Tell> = [NOW, NOW + WAKE_AFTER, NOW + WAKE_AFTER + 300]
+                .into_iter()
+                .flat_map(|now| due(&[shaped(shape, rest(now, first).1)], &mut told, now, clock))
+                .collect();
+            assert_eq!(
+                told_to_orchestrator(&tells).len(),
+                1,
+                "shape {shape}: its orchestrator didn't hear once the first time: {tells:?}"
+            );
+            // Its work ends in a turn a tick finds ended, and it sits.
+            // Cadence starts anew at each tick, holding only what its
+            // file kept.
+            let done = ticks.last().map_or(first, |(now, _)| now + 290);
+            let sits = [done + 10, done + WAKE_AFTER, done + IDLE_FOR].map(|now| rest(now, done));
+            let mut tells = Vec::new();
+            for (now, tick) in ticks.iter().chain(&sits) {
+                let kept = serde_json::to_string(&told).expect("what was told, written");
+                told = serde_json::from_str(&kept).expect("what was told, read");
+                tells.extend(due(&[shaped(shape, *tick)], &mut told, *now, clock));
+            }
+            assert_eq!(
+                told_to_orchestrator(&tells).len(),
+                again,
+                "shape {shape}, {what}: its idleness after wasn't told that often: {tells:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_was_heard_is_forgotten_by_its_own_session_and_quest_alone() {
+    // Another session waiting on an answer names no step, and so would
+    // keep anyone's record standing were it asked of it.
+    let other = |now: i64| Quiet {
+        address: "B0B0B0B0".into(),
+        session: "s-2".into(),
+        turned: Some(now),
+        since: Some(now),
+        ..quiet(0)
+    };
+    let mut told = Told::default();
+    let (first, heard) = (NOW - IDLE_FOR, NOW + WAKE_AFTER);
+    due(&[stepped_from(first), other(NOW)], &mut told, NOW, clock);
+    let tells = due(
+        &[stepped_from(first), other(heard)],
+        &mut told,
+        heard,
+        clock,
+    );
+    assert!(
+        tells.len() == 1 && tells[0].session == "s-1" && !tells[0].wakes,
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    // Seen on another step for a tick, then idle on the first again.
+    let working = NOW + 3600;
+    let moved = Quiet {
+        next: Some("Rebase #12 onto main".into()),
+        ..stepped_from(working)
+    };
+    due(
+        &[moved, other(working + 60)],
+        &mut told,
+        working + 60,
+        clock,
+    );
+    let done = NOW + 3 * 3600;
+    let sits = done + IDLE_FOR;
+    let tells = due(&[stepped_from(done), other(sits)], &mut told, sits, clock);
+    let said = told_to_orchestrator(&tells);
+    assert!(
+        said.len() == 1 && said[0].session == "s-1",
+        "another session naming no step kept what was heard of this one: {tells:?}"
+    );
+    // The same step's words on another quest are other work.
+    let again = sits + 600;
+    let elsewhere = Quiet {
+        quest: Some("QEST-2".into()),
+        ..stepped_from(again)
+    };
+    let tells = due(&[elsewhere], &mut told, again + IDLE_FOR, clock);
+    assert_eq!(
+        told_to_orchestrator(&tells).len(),
+        1,
+        "idle on another quest, it reached nobody: {tells:?}"
+    );
+}
+
+#[test]
+fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
+    // 85PKB2 on 6 December: detached and holding nothing, it was told of
+    // at each spell a turn of its own began.
+    let mut told = Told::default();
+    let spared = |at: i64| Quiet {
+        spared: true,
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    };
+    let tells = due(&[spared(NOW - IDLE_FOR)], &mut told, NOW, clock);
+    assert!(
+        tells.len() == 1 && tells[0].text.contains("It wasn't woken"),
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    unsay(&mut told, &tells[0]);
+    let resent = due(&[spared(NOW - IDLE_FOR)], &mut told, NOW + 60, clock);
+    assert_eq!(
+        resent.len(),
+        1,
+        "a line that couldn't be sent counted as heard: {resent:?}"
+    );
+    let again = NOW + 600;
+    let tells = due(&[spared(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "one still spared was told of again a spell on: {tells:?}"
+    );
+    // Spared no longer, as when it attaches again, and then spared anew.
+    let attached = Quiet {
+        spared: false,
+        ..spared(again)
+    };
+    watch(&[attached], &mut told, again + IDLE_FOR + 300);
+    let later = again + IDLE_FOR + 600;
+    let tells = due(&[spared(later)], &mut told, later + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "one spared anew wasn't told of: {tells:?}"
+    );
+}
+
 #[test]
 fn one_first_seen_past_two_hours_is_asked_before_its_orchestrator_hears() {
     let mut told = Told::default();
@@ -965,6 +1417,14 @@ fn a_presence_counts_from_its_last_turn_across_a_restart() {
     let seven = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(7);
     let q = Quiet::from(&turned_later, None, Some("b"), (false, false), seven).expect("one");
     assert_eq!(q.since, Some(1_000_060), "from its last turn's end");
+    let mut in_a_run = turned_later.clone();
+    in_a_run.state = "busy".into();
+    let ran = Quiet::from(&in_a_run, None, Some("b"), (false, false), seven).expect("one");
+    assert_eq!(
+        (q.busy, ran.busy, ran.listening),
+        (false, true, false),
+        "a run under way wasn't read from its presence's state alone"
+    );
     assert!(!q.unstarted, "it turned after its start");
     assert!(q.running && q.listening, "{q:?}");
     assert_eq!(

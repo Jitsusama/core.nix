@@ -1028,6 +1028,51 @@ ShellRoot {
             }
         },
         {
+            // A binding on what a line kept wraps its work in reader, as
+            // Now's rows do (launcher/Now.qml). On a clock that counts
+            // its reads, so no time is judged.
+            what: "a reader gives what its work gave, counts as one asked, notes the work"
+                + " inside its span only where an opening listens, and notes one that threw",
+            holds: () => {
+                const counted = { reads: 0, workedAt: [] };
+                const clock = () => {
+                    counted.reads += 1;
+                    return counted.reads;
+                };
+                const work = () => {
+                    counted.workedAt.push(counted.reads);
+                    return "made";
+                };
+                const gave = [];
+                const asked = [Hearing.telling("b", clock,
+                    () => gave.push(Hearing.reader("rows after", work)))];
+                const unfelt = counted.reads;
+                Hearing.listen(true);
+                asked.push(Hearing.telling("b", clock,
+                    () => gave.push(Hearing.reader("rows after", work))));
+                try {
+                    Hearing.telling("b", clock, () => Hearing.reader("thrown after", () => {
+                        throw new Error("the work threw");
+                    }));
+                } catch (thrown) {
+                    gave.push(String(thrown.message));
+                }
+                const spans = Hearing.listen(false);
+                return JSON.stringify([gave, asked, unfelt, counted.workedAt, spans])
+                    === JSON.stringify([["made", "made", "the work threw"], [1, 1], 0, [0, 1],
+                        [{ name: "rows after a line from b", from: 1, to: 2 },
+                            { name: "thrown after a line from b", from: 3, to: 4 }]]);
+            },
+            shows: () => {
+                Hearing.listen(true);
+                const gave = [];
+                const asked = Hearing.telling("b", () => 1,
+                    () => gave.push(Hearing.reader("rows after", () => "made")));
+                return `gave ${gave}, asked ${asked}, noted ${
+                    JSON.stringify(Hearing.listen(false))}`;
+            }
+        },
+        {
             // A connection the shell let go itself, as OnSelection's does
             // once nothing needs it, was said as one gone wrong (#6287's
             // F31), so a journal read for a daemon's faults found ones

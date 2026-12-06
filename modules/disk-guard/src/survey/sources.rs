@@ -9,7 +9,7 @@ use crate::band::Band;
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
 use crate::plan::{Candidate, Class};
-use crate::shared::Shared;
+use crate::shared::Ledgers;
 use crate::units::Span;
 use crate::{
     age, caches, coredumps, logs, nix_builds, scratch, snapshots, store_roots, temp, trash,
@@ -265,13 +265,19 @@ fn offer_profiles(
     }
 }
 
-/// What the quest `id` shares, by its ledger in `ledgers`: nothing where
-/// no ledgers are named, or the workspace isn't named for a quest one
-/// could be.
-fn shared_by(ledgers: Option<&Path>, id: Option<&str>) -> Shared {
-    match (ledgers, id) {
-        (Some(ledgers), Some(id)) => Shared::read(ledgers, id),
-        _ => Shared::Nothing,
+/// The ledgers in each of `folders` of the quest whose workspace is
+/// `workspace`: none where its folder isn't named as a quest's could be,
+/// since mycelium names a ledger as it names the scratch.
+fn ledgers_of(folders: &[PathBuf], workspace: &Path) -> Ledgers {
+    match workspace.file_name().and_then(OsStr::to_str) {
+        Some(quest) => Ledgers {
+            folders: folders.to_vec(),
+            quest: quest.to_owned(),
+        },
+        None => Ledgers {
+            folders: Vec::new(),
+            quest: String::new(),
+        },
     }
 }
 
@@ -295,15 +301,16 @@ fn heard(world: &World, entry: &mut scratch::Entry) {
 /// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
 /// again just before it does. Nothing a quest shares through mycelium, as
-/// its ledger in `ledgers` names it, is offered beside `tmp/`, nor its
-/// whole workspace once it's over. A quest at work has its ledger read
-/// only once an entry beside `tmp/` is old enough to offer, as one can run
-/// to megabytes.
+/// its ledger in any of `ledgers`, a folder of them for each realm, names
+/// it, is offered beside `tmp/`, nor its whole workspace once it's over,
+/// and each is asked again just before it goes. A quest at work has its
+/// ledgers read only once an entry beside `tmp/` is old enough to offer,
+/// as one can run to megabytes.
 pub(super) fn offer_workspaces(
     path: &Path,
     quests: &Path,
     worked: &Worked,
-    ledgers: Option<&Path>,
+    ledgers: &[PathBuf],
     world: &World,
     offers: &mut Vec<Offer>,
 ) {
@@ -377,18 +384,18 @@ pub(super) fn offer_workspaces(
 
 /// Offers what a quest at work, but not by a live session, left beside
 /// its `workspace`'s `tmp/` and no longer writes, but for what a process
-/// is `worked_in` or the quest shares, by its ledger in `ledgers`.
+/// is `worked_in` or the quest shares, by its ledger in any of `ledgers`.
 fn offer_beside_tmp(
     workspace: &Path,
-    ledgers: Option<&Path>,
+    ledgers: &[PathBuf],
     worked_in: &dyn Fn(&Path) -> bool,
     device: u64,
     world: &World,
     offers: &mut Vec<Offer>,
 ) {
-    let id = workspace.file_name().and_then(|name| name.to_str());
+    let quest_ledgers = ledgers_of(ledgers, workspace);
     let ledger = OnceCell::new();
-    let in_ledger = |name: &OsStr| ledger.get_or_init(|| shared_by(ledgers, id)).holds(name);
+    let in_ledger = |name: &OsStr| ledger.get_or_init(|| quest_ledgers.read()).holds(name);
     for mut entry in scratch::beside_tmp(workspace) {
         heard(world, &mut entry);
         let idle = scratch::idle(&entry, world.awake, world.now);
@@ -402,8 +409,9 @@ fn offer_beside_tmp(
         {
             offers.push(Offer {
                 candidate,
-                action: Action::Entry {
+                action: Action::Scratch {
                     root: resolved(workspace),
+                    ledgers: quest_ledgers.clone(),
                 },
                 device,
             });
@@ -417,14 +425,14 @@ fn offer_beside_tmp(
 fn offer_over(
     over: Vec<workspaces::Workspace>,
     root: &Path,
-    ledgers: Option<&Path>,
+    ledgers: &[PathBuf],
     device: u64,
     world: &World,
     offers: &mut Vec<Offer>,
 ) {
     for workspace in over {
-        let id = workspace.path.file_name().and_then(|name| name.to_str());
-        if shared_by(ledgers, id).any() {
+        let quest_ledgers = ledgers_of(ledgers, &workspace.path);
+        if quest_ledgers.read().any() {
             continue;
         }
         let written = age::last_write(&workspace.path, WRITE_DEPTH, WRITE_BUDGET);
@@ -436,6 +444,7 @@ fn offer_over(
                 candidate,
                 action: Action::Workspace {
                     root: root.to_owned(),
+                    ledgers: quest_ledgers,
                 },
                 device,
             });

@@ -453,19 +453,27 @@ import ./ask-checks.nix args
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it
   # keeps each answer whole for the next run, says nothing on the way as
-  # JSON, and hands pytest a test in a folder of its own, never the Nix
-  # store, which pytest would list whole first
-  # (tests/map-check-answers-soon.sh).
+  # JSON, hands pytest a test in a folder of its own, never the Nix
+  # store, which pytest would list whole first, and refuses an answer for
+  # another layout than the one it asks, for none, or that is no reading,
+  # as text and as JSON (tests/map-check-answers-soon.sh).
   mycelium-map-check-answers-soon =
     let
       # Stands in for pytest and the browser: says what was beside the test
-      # and what had been said on the way before it was opened, then answers.
+      # and what had been said on the way before it was opened, then answers,
+      # for the layout by quest unless MAP_CHECK_BY names another, or with
+      # MAP_CHECK_SAYS whole where a test sets it, so an answer that names
+      # no layout, or is no reading at all, can be given too.
       slowly = pkgs.writeShellScript "slow-map-test" ''
         test=''${*: -1}
         ls -A "''${test%/*}" > "$MAP_CHECK_BESIDE"
         cat "$MAP_CHECK_ERR" > "$MAP_CHECK_BEFORE"
-        printf '%s' '{"at":"2026-01-02T14:09:54.139Z","cells":3,"count":0,"failures":[]}' \
-          > "$MAP_CHECK_SAID"
+        if [[ -n ''${MAP_CHECK_SAYS:-} ]]; then
+          printf '%s' "$MAP_CHECK_SAYS" > "$MAP_CHECK_SAID"
+        else
+          printf '%s%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"' "''${MAP_CHECK_BY:-quests}" \
+            '","cells":3,"count":0,"failures":[]}' > "$MAP_CHECK_SAID"
+        fi
       '';
       check = import ./map-check.nix {
         inherit lib pkgs;

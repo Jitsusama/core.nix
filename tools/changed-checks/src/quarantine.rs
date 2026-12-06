@@ -137,6 +137,17 @@ fn pytests_own(line: &str) -> &str {
 /// where a build's log comes, and gathering the subtests those lines say
 /// failed, for `Held::excuses` to judge.
 pub fn heard(command: &mut Command) -> io::Result<(ExitStatus, BTreeSet<String>)> {
+    heard_each(command, |_| {})
+}
+
+/// As `heard`, giving each line to `read` once it is passed on: the
+/// line as it was written on, bytes that are no text replaced, without
+/// the newline that ended it, so `read` can match a line to its last
+/// letter.
+pub fn heard_each(
+    command: &mut Command,
+    mut read: impl FnMut(&str),
+) -> io::Result<(ExitStatus, BTreeSet<String>)> {
     let mut child = command.stderr(Stdio::piped()).spawn()?;
     let mut failed = BTreeSet::new();
     if let Some(said) = child.stderr.take() {
@@ -145,6 +156,7 @@ pub fn heard(command: &mut Command) -> io::Result<(ExitStatus, BTreeSet<String>)
             let line = String::from_utf8_lossy(&line);
             let _ = writeln!(here, "{line}");
             failed.extend(failed_on(&line).map(str::to_owned));
+            read(&line);
         }
     }
     Ok((child.wait()?, failed))

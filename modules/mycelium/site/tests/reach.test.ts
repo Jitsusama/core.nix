@@ -76,7 +76,14 @@ it("a map that draws every cell where it belongs misses nothing", () => {
     now,
     drew({ KESTRL: "orchestration.kestrl", TERN01: "orchestration.kestrl" }),
   );
-  assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [], talk: null });
+  assert.deepEqual(reach, {
+    at: AT,
+    by: "quests",
+    cells: 2,
+    count: 0,
+    failures: [],
+    talk: null,
+  });
 });
 
 it("a cell of an orchestration drawn alone is named, with its lead to tell", () => {
@@ -204,8 +211,15 @@ it("a lead is read off the reading where the map draws no hub for its orchestrat
     byAddress: new Map([["KESTRL", { address: "KESTRL", hub: null, loose: alone }]]),
     aside: true,
   };
-  assert.deepEqual(reachOf(now, model).failures, [
+  const byCells = reachOf(now, model);
+  assert.deepEqual(byCells.failures, [
     { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "unreachable" },
+  ]);
+  assert.equal(byCells.by, "cells", "and the answer says which layout it judged");
+  // Laid out by quests the lead is the hub's alone, as the hour's measure
+  // has always read it: with none drawn, the cell itself is told.
+  assert.deepEqual(reachOf(now, { ...model, aside: false }).failures, [
+    { cell: "TERN02", orchestration: "kestrl", owner: "TERN02", why: "unreachable" },
   ]);
 });
 
