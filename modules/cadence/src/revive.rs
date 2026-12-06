@@ -1670,21 +1670,27 @@ mod tests {
             heard(&mut memory, &first, &["OTHER".to_owned()], 10_800),
             "another peer's failure kept NEXT's telling from being noted"
         );
+        // Seen down that hour again and each of the thirty after it,
+        // which is what keeps a spell longer than a day.
+        let again: Vec<i64> = std::iter::once(10_900)
+            .chain((4..=33).map(|hour| hour * 3600))
+            .filter(|&now| untold(&mut memory, "s", now))
+            .collect();
+        assert_eq!(
+            again, [0_i64; 0],
+            "those beside one that stayed down were to be told again at these times"
+        );
         assert_eq!(
             [
-                untold(&mut memory, "s", 10_900),
-                untold(&mut memory, "s", 14_400),
                 // Twenty hours no look ran in, as while the machine slept.
-                untold(&mut memory, "s", 14_400 + 20 * 3600),
-                untold(&mut memory, "t", 14_400 + 20 * 3600),
+                untold(&mut memory, "s", 53 * 3600),
+                untold(&mut memory, "t", 53 * 3600),
+                // A day since it was last seen down.
+                untold(&mut memory, "s", 77 * 3600),
             ],
-            [false, false, false, true],
-            "one told of was told again while it stayed down, that hour, the next or \
-             after a gap, or another session took its telling"
-        );
-        assert!(
-            untold(&mut memory, "s", 14_400 + 44 * 3600),
-            "a spell last seen a day ago is kept"
+            [false, true, true],
+            "one told of was told again after a gap, another session took its telling, \
+             or a spell last seen a day ago is kept"
         );
     }
 
