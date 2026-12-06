@@ -334,11 +334,8 @@ impl<Out: Write> Window<Out> {
                     self.joined.write(answer(colour).into_bytes());
                 }
             }
-            // A title is words from outside, the cell's or the node's,
-            // and goes to the terminal with nothing in it that could
-            // end the title and be read as more.
-            Said::Title(title) => queue!(self.out, SetTitle(one_line(&title)))?,
-            Said::ResetTitle => queue!(self.out, SetTitle(one_line(&self.cell.name)))?,
+            Said::Title(title) => self.title(&title)?,
+            Said::ResetTitle => self.title_by_the_cell()?,
             Said::Bell => queue!(self.out, Print('\u{7}'))?,
             Said::ClipboardStore(ClipboardType::Clipboard, text) => {
                 queue!(self.out, CopyToClipboard::to_clipboard_from(text))?;
@@ -400,6 +397,32 @@ impl<Out: Write> Window<Out> {
     /// last said; none while it isn't answering.
     fn counts(&self) -> Option<(usize, usize)> {
         self.answering.then(|| cells::wanting(&self.held))
+    }
+
+    /// Titles the window's terminal: the portal's mark, a space and the
+    /// words, a cell's name or the title its own program set, so
+    /// whatever reads the title knows the portal runs here and which
+    /// cell it shows; the launcher lists the portal's keys over a
+    /// terminal titled so. A terminal whose theme holds no such mark is
+    /// titled by the words alone. They're words from outside, the
+    /// cell's or the node's, and go to the terminal with nothing in
+    /// them that could end the title and be read as more.
+    pub(super) fn title(&mut self, words: &str) -> io::Result<()> {
+        let words = one_line(words);
+        let titled = match self.theme.mark(&["portal"]) {
+            "" => words.into_owned(),
+            mark if words.is_empty() => mark.to_owned(),
+            mark => format!("{mark} {words}"),
+        };
+        queue!(self.out, SetTitle(titled))
+    }
+
+    /// Titles the terminal by the cell shown: as the window opens, as
+    /// another cell takes its place, and as a cell's own program puts
+    /// back the title it found, which was none.
+    pub(super) fn title_by_the_cell(&mut self) -> io::Result<()> {
+        let name = self.cell.name.clone();
+        self.title(&name)
     }
 
     /// What decides the words in the counts' place: the counts, and
@@ -487,9 +510,16 @@ impl<Out: Write> Window<Out> {
 /// its hook, and then again as the window's frame unwinds.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
+/// Asks the terminal to keep its title on its stack, and to put back
+/// the one it kept: xterm's own two, which a terminal with no stack
+/// of titles passes over.
+const KEEP_TITLE: &str = "\u{1b}[22;0t";
+const TITLE_BACK: &str = "\u{1b}[23;0t";
+
 /// The window's terminal, taken for as long as this is held: raw, on its
-/// other screen, saying pastes, focus and keys apart; and given back as
-/// it was when this is dropped, however the window ends.
+/// other screen, saying pastes, focus and keys apart, its title kept
+/// for it while the window sets its own; and given back as it was when
+/// this is dropped, however the window ends.
 struct Terminal;
 
 impl Terminal {
@@ -499,6 +529,7 @@ impl Terminal {
         let taken = Self;
         execute!(
             stdout(),
+            Print(KEEP_TITLE),
             EnterAlternateScreen,
             // Every square is written where it goes, so nothing here
             // wraps; with wrapping off, a character the terminal draws
@@ -534,7 +565,8 @@ impl Terminal {
             EnableLineWrap,
             SetCursorStyle::DefaultUserShape,
             Show,
-            LeaveAlternateScreen
+            LeaveAlternateScreen,
+            Print(TITLE_BACK)
         );
         let _ = terminal::disable_raw_mode();
     }
@@ -672,6 +704,7 @@ fn hold(
         }
         let _ = keys.send(Told::Deaf);
     });
+    window.title_by_the_cell()?;
     window.draw()?;
     let mut drawn = Instant::now();
     loop {
@@ -2277,6 +2310,22 @@ mod tests {
     fn a_cell_s_title_reaches_the_window_s_terminal() {
         let mut opened = opened("printf '\\033]0;its title\\007'; sleep 30");
         opened.until_written("its title");
+    }
+
+    #[test]
+    fn a_title_opens_with_the_theme_s_mark_for_the_portal_and_a_space() {
+        // A mark of the test's own, so none is spelt here that the
+        // theme might change: the house.
+        let script =
+            "printf '\\033]0;its title\\007'; read -r go; printf '\\033]0;\\007'; sleep 30";
+        let mut opened = opened(script);
+        opened.window.theme = Theme::of(&[], &[("portal", "\u{2302}")]);
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302} Gate on a Room\u{7}");
+        opened.until_written("\u{1b}]0;\u{2302} its title\u{7}");
+        // A title of no words is the mark alone, with no space after.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until_written("\u{1b}]0;\u{2302}\u{7}");
     }
 
     #[test]

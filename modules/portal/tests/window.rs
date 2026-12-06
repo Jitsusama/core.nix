@@ -32,8 +32,8 @@ struct Running {
     terminal: Joined,
     said: Receiver<Said>,
     node: StandIn,
-    /// Its home, which holds no theme, so it draws by what terminals
-    /// agree on.
+    /// Its home, which holds no theme unless the test gave it one, so
+    /// it draws by what terminals agree on.
     _home: Folder,
 }
 
@@ -56,8 +56,13 @@ sleep 300
 ";
 
 /// Runs `portal gate room` against a node whose one session's record is
-/// `session`.
+/// `session`, in a home with no theme.
 fn opened(session: serde_json::Value) -> Running {
+    opened_in(session, None)
+}
+
+/// Runs it in a home whose theme is `theme`, where it's given one.
+fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> Running {
     let node = start(
         json!([
             cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
@@ -66,6 +71,11 @@ fn opened(session: serde_json::Value) -> Running {
         session,
     );
     let home = Folder::new();
+    if let Some(theme) = theme {
+        let account = home.0.join(".config/jitsusama");
+        std::fs::create_dir_all(&account).expect("a folder for the theme");
+        std::fs::write(account.join("theme.json"), theme.to_string()).expect("the theme written");
+    }
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
     // A shell writes the stand-in, so the file is never open for writing
@@ -145,6 +155,24 @@ impl Running {
             if let Ok(Said::PtyWrite(answer)) = self.said.recv_timeout(Duration::from_millis(50)) {
                 self.terminal.write(answer.into_bytes());
             }
+        }
+    }
+
+    /// Waits until the portal asks of its terminal what `asks` knows,
+    /// answering what it asks meanwhile as a terminal does.
+    fn until_said(&self, what: &str, asks: impl Fn(&Said) -> bool) {
+        let started = Timed::start();
+        loop {
+            match self.said.recv_timeout(Duration::from_millis(50)) {
+                Ok(said) if asks(&said) => return,
+                Ok(Said::PtyWrite(answer)) => self.terminal.write(answer.into_bytes()),
+                _ => {}
+            }
+            assert!(
+                started.within(PATIENCE),
+                "the terminal was never asked for {what}: it {}",
+                started.said(PATIENCE)
+            );
         }
     }
 
@@ -259,6 +287,27 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         "the terminal was left raw: {:#?}",
         running.rows()
     );
+}
+
+#[test]
+fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_title_back() {
+    // A mark of the test's own, the house, so none is spelt here that
+    // the theme might change.
+    let theme = json!({"marks": {"portal": {"glyph": "\u{2302}", "console": "H"}}});
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "read -r go; printf '\\033]0;its own\\007'; cat"]});
+    let running = opened_in(session, Some(&theme));
+    let titled = |wanted: &'static str| move |said: &Said| matches!(said, Said::Title(title) if title == wanted);
+    // As it opens, before the cell's program has named anything.
+    running.until_said("the cell's name", titled("\u{2302} Gate on a Room"));
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until_said("the cell's own title", titled("\u{2302} its own"));
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    // The terminal had no title before, which is what it's given back.
+    running.until_said("its title back", |said| matches!(said, Said::ResetTitle));
+    assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
 }
 
 #[test]
