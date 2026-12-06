@@ -7866,7 +7866,11 @@ impl Exchange {
                 | held
                     .ledger
                     .carries_readme_alone(&self.other, quest.readme_alone));
-        if sight.is_new() || asked {
+        // A worker's copy is kept as sent it, so the worker's word that
+        // it holds it, coming once this end's has changed again, is read
+        // as this end's own earlier copy and not as the worker's writing.
+        let sent = self.worker && held.ledger.sends(&self.other, key);
+        if sight.is_new() || asked || sent {
             held.keep()?;
         }
         if sight == Sight::Changed {
@@ -8498,7 +8502,11 @@ impl Exchange {
         let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
         let base = self.journey_base(id, &held.ledger);
         let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
-        let stands = matches!(whole, Whole::Stands);
+        // What this end's copy stands over, or stands beside, isn't taken.
+        let stands = matches!(
+            whole,
+            Whole::Stands | Whole::As(Settled::Merge(_) | Settled::Beside)
+        );
         let entry = match whole {
             Whole::As(Settled::Keep) => None,
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
@@ -8601,7 +8609,9 @@ impl Exchange {
     /// beside this end's and tells of it, unless a copy already beside
     /// holds it, so a copy is told of once. A copy from an earlier clash
     /// stays as it is unless this one begins with it ([`Quest::put_beside`]).
-    /// Answers the path it is beside at.
+    /// A worker's put beside is said so in the log, with the worker, the
+    /// file and where it is, and never as taken. Answers the path it is
+    /// beside at.
     fn put_beside(
         &mut self,
         (id, key): (&str, &str),
@@ -8633,6 +8643,16 @@ impl Exchange {
             self.kept_beside(id, key, &beside.at.path);
         }
         let at = beside.at.path;
+        if self.worker && !matches!(beside.put, Put::Held) {
+            said!(
+                "put {} of {} from {}, a worker given it to write, beside this machine's \
+                 copy of it, as {}",
+                crate::declared::controls_escaped(key),
+                crate::declared::controls_escaped(id),
+                self.other,
+                crate::declared::controls_escaped(&at),
+            );
+        }
         let file = (id.to_owned(), key.to_owned());
         self.beside_as
             .insert(file, (theirs.hash.clone(), at.clone()));
@@ -8796,7 +8816,10 @@ impl Exchange {
     /// `ledger` alone, never the version it sends: its file is taken only
     /// where it was built on this end's copy as it stands, the copy the
     /// worker last said it held ([`Ledger::built_on`]), or where this end
-    /// holds none and the worker never held one of it. Its journey written
+    /// holds none and the worker never held one of it. A copy this end
+    /// sent it, or the one it last said it held, coming under a version
+    /// that doesn't follow this end's, is this end's own earlier copy and
+    /// is let be ([`only_behind`]). Its journey written
     /// apart is merged by entry, only adding its own, and its README by
     /// session and tree where nothing else differs; anything else it
     /// wrote is put beside this end's copy, never merged in or over it,
@@ -8831,6 +8854,10 @@ impl Exchange {
             Settled::Keep
         } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
             Settled::Take
+        } else if ours.version.against(&theirs.version) != Standing::Older
+            && only_behind(ledger, &self.other, key, theirs)
+        {
+            Settled::Keep
         } else if ours.hash.is_none() || theirs.hash.is_none() {
             Settled::Beside
         } else if is_journey(shared) {
@@ -8904,8 +8931,10 @@ impl Exchange {
     /// at `theirs`, at least, since it sent it, returning whether that is
     /// new: as a machine sharing the quest, or for a worker as word kept
     /// apart ([`Ledger::read_by`]), so taking its writes never lets its
-    /// runs into this machine's trees. Each file `taken` from a worker is
-    /// said, with the worker and the file.
+    /// runs into this machine's trees. Each file `taken` from a worker,
+    /// written over this end's or merged into it, is said, with the
+    /// worker and the file; one put beside is said as that where it is
+    /// put ([`Self::put_beside`]).
     fn heard_sent(
         &self,
         ledger: &mut Ledger,
@@ -9573,14 +9602,18 @@ fn appended(quest: &Quest, shared: &Shared, body: Option<&[u8]>) -> Whole {
 }
 
 /// Whether the worker `other` holds, as `theirs`, the copy of this end's
-/// file `key` it last said it held, where this end's has changed since:
-/// whatever it wrote since came to nothing and it is only behind, so its
-/// copy is neither asked for nor put beside. One of a file gone here is
-/// asked as ever.
+/// file `key` it last said it held, or one this end sent it since
+/// ([`Ledger::sent_since`]), where this end's has changed since:
+/// whatever it wrote since came to nothing, or its word of a copy came
+/// as this end wrote again, and it is only behind, so its copy is
+/// neither asked for nor put beside. Judged by this end's ledger alone.
+/// One of a file gone here is asked as ever.
 fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool {
+    let Some(hash) = theirs.hash.as_deref() else {
+        return false;
+    };
     ledger.state_of(key).hash.is_some()
-        && theirs.hash.is_some()
-        && theirs.hash.as_deref() == ledger.built_on(other, key)
+        && (Some(hash) == ledger.built_on(other, key) || ledger.sent_since(other, key, hash))
 }
 
 /// Refuses sharing `quest` from here while `ledger` says its record waits

@@ -3183,7 +3183,19 @@ neither asked for nor put beside, and this machine's is said newer
 where the worker's version isn't older already. That holds only while
 the worker's version doesn't follow this machine's: one that does was
 written on this machine's copy, a return to those bytes on purpose,
-and is asked for as any change is. One written apart from this
+and is asked for as any change is. A copy of this machine's it sent
+the worker since that one is read the same way: this machine keeps,
+in the quest's ledger, the hash of each copy of a file it sends a
+worker, the last eight a file, and drops those sent before the one
+the worker says it holds, so a file written here twice before the
+worker's word of the first write comes back isn't read as the
+worker's writing. Such a copy that comes anyway, asked for under
+another hash, is let be. Those hashes are this machine's record
+alone, whatever version the worker says a copy under; they go with
+the file once this machine holds it no longer, and with the worker
+once the realm lets it go for good. A copy older than the eight is
+read as the worker's writing, as is one a carry gave the worker
+rather than its own ask. One written apart from this
 machine's copy is read whole, and folds in where it only adds to it.
 The worker's journey is merged by
 entry against this machine's journey as the worker last said it held
@@ -3230,8 +3242,12 @@ same bytes said after that are a change like any other. Its harness
 log and a deletion are never taken, nor
 anything of its scratch or clones, and the worker is kept apart from the
 machines sharing the quest, so none of its runs reaches this machine's
-trees. Each file taken is said in the node's log, with the worker that
-wrote it.
+trees. Each file taken, written over this machine's or merged into
+it, is said in the node's log, with the worker that wrote it: `took
+FILE of QUEST from WORKER, a worker given it to write`. One put
+beside is said as that, with where it is, and never as taken: `put
+FILE of QUEST from WORKER, a worker given it to write, beside this
+machine's copy of it, as PATH`.
 
 A quest a worker began is taken up, so what a lane on a room makes
 reaches the machines this one shares with. One a worker names in

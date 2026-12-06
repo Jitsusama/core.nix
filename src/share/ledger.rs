@@ -120,6 +120,15 @@ pub struct Ledger {
     /// sends ([`Self::built_on`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_by: BTreeMap<String, BTreeMap<String, String>>,
+    /// The hashes of this machine's copies of each file it sent each
+    /// worker given the quest, by machine and key, oldest first, since
+    /// the one that worker last said it held: at most [`SENT_KEPT`] a
+    /// file, dropped with the file once this machine holds it no longer
+    /// and with the worker once it is let go. A copy a worker names under
+    /// any of them is this machine's own, come back late, and no writing
+    /// of the worker's ([`Self::sent_since`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sent: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     /// The bytes each worker given the quest to write has written of
     /// its record, by machine and the path in the record written, a
     /// copy put beside under its own: what a worker's writing of a
@@ -181,6 +190,12 @@ pub fn shared_of(key: &str) -> Option<Shared> {
 /// The coarsest a filesystem's clock may tick, FAT's two seconds; Linux's
 /// own tick its timer, a few milliseconds.
 const GRAIN: Duration = Duration::from_secs(2);
+
+/// How many of this machine's copies of a file a ledger keeps as sent a
+/// worker ([`Ledger::sent`]): a file written oftener than this before the
+/// worker's word of a copy comes back has that copy read as the worker's
+/// writing, as every such copy was before any was kept.
+const SENT_KEPT: usize = 8;
 
 /// Now, in nanoseconds since the epoch, as a file's time is kept.
 #[must_use]
@@ -427,8 +442,23 @@ impl Ledger {
     /// worker itself is kept holding what is left, even nothing.
     pub fn read_by(&mut self, worker: &str, files: BTreeMap<String, State>) -> bool {
         let before = self.read.get(worker).cloned();
+        let mut behind = false;
         let read = self.read.entry(worker.to_owned()).or_default();
         for (key, state) in files {
+            // A copy sent it before the one it names is behind what it
+            // holds now, so one it names after is its own writing.
+            let sent = self
+                .sent
+                .get_mut(worker)
+                .and_then(|sent| sent.get_mut(&key));
+            let held = sent.as_ref().and_then(|sent| {
+                let named = |hash: &String| Some(hash) == state.hash.as_ref();
+                sent.iter().position(named)
+            });
+            if let (Some(sent), Some(held @ 1..)) = (sent, held) {
+                sent.drain(..held);
+                behind = true;
+            }
             match self.files.get(&key) {
                 Some(ours) if ours.hash.is_some() && ours.hash == state.hash => {
                     if let Some(hash) = &ours.hash {
@@ -444,7 +474,7 @@ impl Ledger {
                 }
             }
         }
-        self.read.get(worker) != before.as_ref()
+        behind || self.read.get(worker) != before.as_ref()
     }
 
     /// The hash of this machine's copy of file `key` that `worker` last
@@ -455,24 +485,42 @@ impl Ledger {
         self.held_by.get(worker)?.get(key).map(String::as_str)
     }
 
-    /// For tests, until a ledger keeps which copies of its own it sent a
-    /// worker: keeps none.
-    #[cfg(test)]
-    pub fn sends(&mut self, _worker: &str, _key: &str) -> bool {
-        false
+    /// Keeps that `worker` is sent this machine's copy of file `key` as
+    /// it stands, answering whether that is new to the ledger: the copies
+    /// sent it last, at most [`SENT_KEPT`] a file, the oldest dropped for
+    /// a newer. A file this machine doesn't hold is kept as none.
+    pub fn sends(&mut self, worker: &str, key: &str) -> bool {
+        let Some(hash) = self.files.get(key).and_then(|entry| entry.hash.clone()) else {
+            return false;
+        };
+        let sent = self.sent.entry(worker.to_owned()).or_default();
+        let sent = sent.entry(key.to_owned()).or_default();
+        if sent.contains(&hash) {
+            return false;
+        }
+        sent.push(hash);
+        if sent.len() > SENT_KEPT {
+            sent.remove(0);
+        }
+        true
     }
 
-    /// For tests, until a ledger keeps which copies of its own it sent a
-    /// worker: none was.
-    #[cfg(test)]
-    pub fn sent_since(&self, _worker: &str, _key: &str, _hash: &str) -> bool {
-        false
+    /// Whether `hash` is that of a copy of file `key` this machine sent
+    /// `worker` since the one the worker last said it held, or of that
+    /// one ([`Self::sends`], [`Self::read_by`]): this machine's own
+    /// earlier copy, by its own record alone, whatever version the
+    /// worker says it under.
+    #[must_use]
+    pub fn sent_since(&self, worker: &str, key: &str, hash: &str) -> bool {
+        let sent = self.sent.get(worker).and_then(|sent| sent.get(key));
+        sent.is_some_and(|sent| sent.iter().any(|sent| sent == hash))
     }
 
-    /// Keeps what the other machines hold, and the workers given the quest
-    /// read, to the files this one holds, answering whether any dropped
-    /// out. Of a file this one holds deleted, another machine's deletion
-    /// is kept, so it is known when every machine holds it deleted.
+    /// Keeps what the other machines hold, and what the workers given the
+    /// quest read and were sent, to the files this one holds, answering
+    /// whether any dropped out. Of a file this one holds deleted, another
+    /// machine's deletion is kept, so it is known when every machine
+    /// holds it deleted.
     pub fn bound_theirs(&mut self) -> bool {
         let mut dropped = false;
         for held in self.theirs.values_mut() {
@@ -495,6 +543,16 @@ impl Ledger {
             });
             dropped |= held.len() != before;
         }
+        for sent in self.sent.values_mut() {
+            let before = sent.len();
+            sent.retain(|key, _| {
+                self.files
+                    .get(key)
+                    .is_some_and(|entry| entry.hash.is_some())
+            });
+            dropped |= sent.len() != before;
+        }
+        self.sent.retain(|_, sent| !sent.is_empty());
         dropped
     }
 
