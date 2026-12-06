@@ -781,9 +781,10 @@ mod tests {
         cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
         cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
         // The ended quest gives back all it was asked, and the tier with it.
-        let tier_given = tier.clone();
+        let (tier_given, ended_given) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, bytes| {
-            if asked_of.ends_with("jobs-work-tier-ended.slice") {
+            if asked_of == ended_given.as_path() {
+                cgroup(&ended_given, GIB, 0, 30, false);
                 cgroup(&tier_given, 5 * GIB, 7 * GIB - bytes, 100, false);
             }
             Ok(())
