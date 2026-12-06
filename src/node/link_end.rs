@@ -1,13 +1,17 @@
 //! Whether the process asking a relayed start of this node may speak as
 //! a link's end, so a session here can't claim a link proved what it
-//! didn't.
+//! didn't, and whether the one asking to carry this node's asks of a
+//! machine is the end of its link with that machine.
 
+use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use super::Shared;
 use super::asker::{self, Processes};
-use crate::store::Store;
+use crate::store::{self, Store};
 
 /// Why [`asker::unclaimed_because`] tells an asker an agent's only for
 /// want of a person here: nothing of a session or a fence marks it.
@@ -88,19 +92,132 @@ pub(super) fn no_links_end_because(
     Some(cause.to_owned())
 }
 
+/// The longest name of a machine that a refused `Carry` is told, and
+/// the log says: as long as a mesh name gets.
+const NAMED_MOST: usize = 64;
+
+/// How often a node says in its log that it refused a `Carry`.
+const REFUSAL_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// When each node in this process last said in its log that it
+/// refused a `Carry`, by its socket. Whoever asks chooses the machine
+/// it names and asks as often as it likes, so the log says one
+/// refusal in [`REFUSAL_SAID_EVERY`], however many there are, and
+/// each asker is still answered why.
+static REFUSAL_SAID: Mutex<BTreeMap<PathBuf, Instant>> = Mutex::new(BTreeMap::new());
+
 impl<S: Store> Shared<S> {
     /// Whether the process asking may carry what this node asks of
     /// `machine`, as the end of a link that machine dialled does over
-    /// a `Carry` connection ([`crate::link::carried`]): any may, as
-    /// ever, since nothing is judged of it yet. It is asked here,
-    /// before anything is reached, so that what comes to judge it
-    /// has one place to stand.
+    /// a `Carry` connection ([`crate::link::carried`]). Whoever
+    /// carries them is handed every ask the node makes of that
+    /// machine, answers each as that machine, and takes the place of
+    /// the link that reached it before. So only a process the
+    /// kernel's own word of it proves the end of this node's link
+    /// with `machine` does, never a word it says
+    /// ([`Self::ends_no_link_because`]). It is judged once, when it
+    /// asks to carry.
     ///
     /// # Errors
     ///
-    /// Never yet.
-    pub(super) async fn carries_for(&self, _machine: &str) -> Result<(), String> {
-        Ok(())
+    /// Why it may not, which the log says too, once in
+    /// [`REFUSAL_SAID_EVERY`] however many are refused.
+    pub(super) async fn carries_for(&self, machine: &str) -> Result<(), String> {
+        let why = if matches!(self.processes.kernel(), Processes::Folder(_)) {
+            let (shared, with) = (self.clone(), machine.to_owned());
+            // Apart from the node's one thread: it is files, as many
+            // as the asker opened.
+            (tokio::task::spawn_blocking(move || shared.ends_no_link_because(&with)).await)
+                .unwrap_or_else(|error| Some(format!("it couldn't be judged: {error}")))
+        } else {
+            self.relays_no_link_because().await
+        };
+        let Some(why) = why else {
+            return Ok(());
+        };
+        let named = match store::folders::safe(machine) {
+            Ok(named) if named.len() <= NAMED_MOST => named,
+            _ => "a machine by no mesh name",
+        };
+        let refusal = format!(
+            "the process that asked to carry this node's asks of {named} isn't proved the \
+             end of its link with it: {why}, so it carries none"
+        );
+        let now = Instant::now();
+        let lately = |said: &Instant| now.saturating_duration_since(*said) < REFUSAL_SAID_EVERY;
+        let mut said = REFUSAL_SAID
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !said.get(&self.node).is_some_and(lately) {
+            said.insert(self.node.clone(), now);
+            said!("mycelium: {refusal}; said once an hour, however many are refused");
+        }
+        Err(refusal)
+    }
+
+    /// Why the process asking isn't proved the end of this node's
+    /// link with `machine` ([`Self::carries_for`]), where the
+    /// kernel's own folder tells this machine's processes, or nothing
+    /// where it is: one that may speak as a link's end and holds
+    /// this node's claim on `machine` ([`Self::ends_link_with`]).
+    /// One link holds a claim at a time, so while a link of the
+    /// node's own, or another end, holds a machine's, no other
+    /// process is taken to carry that machine's asks. No session's
+    /// claim is counted against the asker, as one is for a relay's
+    /// proof: a session writes its own and may name any process, a
+    /// forebear of every link's end among them, and counted here it
+    /// would cost the machine its links and not the asker a looser
+    /// fence. So the kernel's marks and the claim held judge it
+    /// alone. It errs towards no as those marks do: an end barred
+    /// from gaining privileges carries nothing even where its node is
+    /// barred too, nor one whose control group can't be read, and
+    /// the cause said names which.
+    fn ends_no_link_because(&self, machine: &str) -> Option<String> {
+        if self.ends_link_with(machine, &[]).is_some() {
+            return None;
+        }
+        let (client, began) = (self.client, self.client_started);
+        let unheld = if self.keeps.is_err() {
+            "this node couldn't say where it keeps its state, so no claim on that machine \
+             can be read of the process"
+        } else {
+            "it holds no claim on that machine under this node's state folder, as the end \
+             of its link does while it runs"
+        };
+        Some(
+            no_links_end_because(client, began, &[], &self.processes)
+                .unwrap_or_else(|| unheld.to_owned()),
+        )
+    }
+
+    /// Why the process asking carries nothing where the kernel's own
+    /// folder doesn't tell this machine's processes, as on a Mac
+    /// ([`Self::carries_for`]), or nothing where it does. No claim
+    /// can be read of a process there. Where a person works it is
+    /// one that may relay as a link's end ([`asker::relays`]): the
+    /// node's own, or one judged the person's, as an end an ssh
+    /// login runs is. That says less than a claim does: it isn't
+    /// held to the machine it names, and a process that left the
+    /// session that started it is judged the person's too. No
+    /// session's claim is counted here either. Where no person works
+    /// every asker is judged an agent's, a link's end among them, so
+    /// any carries, as before a `Carry` was judged.
+    async fn relays_no_link_because(&self) -> Option<String> {
+        if self.processes.is_unattended() {
+            return None;
+        }
+        let (client, processes) = (self.client, self.processes.clone());
+        // Apart from the node's one thread: it lists every process.
+        let judging = move || asker::judge(client, &processes, &[]);
+        match tokio::task::spawn_blocking(judging).await {
+            Ok(by) if asker::relays(client, by) => None,
+            Ok(_) => Some(
+                "the kernel's own folder tells no process here, and it isn't judged the \
+                 person's, as the end of a link an ssh login runs is"
+                    .to_owned(),
+            ),
+            Err(error) => Some(format!("it couldn't be judged: {error}")),
+        }
     }
 }
 
