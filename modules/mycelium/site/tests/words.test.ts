@@ -30,6 +30,7 @@ import {
   spends,
   spentOf,
   spentWords,
+  turnedWords,
 } from "../words.ts";
 
 /** A cell on kestrel, quiet with nothing waiting, but for what `more` says. */
@@ -98,13 +99,34 @@ it("sums what cells spent, counting only those that say", () => {
     false,
     "a null or missing cost says nothing",
   );
-  assert.equal(spentWords(cells), ", $1.50 today", "the sum follows other words");
+  assert.equal(
+    spentWords(cells),
+    ", $1.50 today at list prices",
+    "the sum follows other words, and says it is no bill",
+  );
   assert.equal(spentWords([cells[2] as Cell]), "", "cells that say nothing add no words");
   assert.equal(
     spentWords([cells[1] as Cell]),
-    ", $0.00 today",
+    ", $0.00 today at list prices",
     "a cell that spent nothing still says so alone",
   );
+});
+
+it("says a cell's turns and what they cost today, the cost at list prices", () => {
+  assert.equal(
+    turnedWords({ turns_today: 2, cost_today: 0.1 }),
+    "2 turns and $0.10 today at list prices",
+    "the words follow today, as in every other line that says a sum",
+  );
+  assert.equal(turnedWords({ turns_today: 1 }), "1 turn today", "turns alone are no sum");
+  assert.equal(
+    turnedWords({ turns_today: 3, cost_today: 0 }),
+    "3 turns today",
+    "nothing spent says no sum",
+  );
+  assert.equal(turnedWords({ cost_today: 1.5 }), "$1.50 today at list prices", "a sum alone");
+  assert.equal(turnedWords(null), "", "a cell that says no usage says nothing");
+  assert.equal(turnedWords({}), "", "nor does one that says neither");
 });
 
 it("counts cells by standing, worst first, and the answers they owe", () => {
@@ -191,10 +213,14 @@ it("says a network's own cells and what it spent, with its branches' where it ha
   );
   assert.equal(
     hubWords(top),
-    "1 cell: 1 stuck, $3.00 today with its branches",
+    "1 cell: 1 stuck, $3.00 today at list prices with its branches",
     "branches' spending counted",
   );
-  assert.equal(hubWords(branch), "1 cell: 1 quiet, $2.00 today", "a network alone says its own");
+  assert.equal(
+    hubWords(branch),
+    "1 cell: 1 quiet, $2.00 today at list prices",
+    "a network alone says its own",
+  );
   assert.equal(
     hubWords(network("quest.c", [cell("C")])),
     "1 cell: 1 quiet",
@@ -219,7 +245,7 @@ it("says whether a machine is ready, how many of a basin's are off, and its cell
   ]);
   assert.equal(
     machineWords(now, "kestrel"),
-    "ready, 1 cell, $4.00 today",
+    "ready, 1 cell, $4.00 today at list prices",
     "ready, with what its cells spent",
   );
   assert.equal(machineWords(now, "osprey"), "off, 1 cell", "off");
@@ -300,7 +326,7 @@ it("labels each thing by its name and then the words its row shows", () => {
   const stoodBy = network("cell.A", [a], { name: "Tide", said: round.said, children: [further] });
   assert.equal(
     described(reading([stoodBy, further], [a, b], []), "h:cell.A"),
-    "Tide, 1 cell: 1 needs you, $2.00 today with those standing by them in turn, " +
+    "Tide, 1 cell: 1 needs you, $2.00 today at list prices with those standing by them in turn, " +
       "a cell and those standing by it, 1 of them stood by in turn",
     "a cell others stand by speaks of no branch",
   );

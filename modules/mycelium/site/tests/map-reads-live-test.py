@@ -4117,8 +4117,11 @@ def spent(page: Page) -> list[str]:
     fold = page.locator("#panel details.spend")
     # A click landing while the drawer is redrawn can be lost, and a redraw
     # keeps an open fold open, so press only while it is shut and wait for it.
+    # Shut, the fold says its sum alone, so its heading says what the sum is.
+    heading = fold.locator("summary")
+    expect(heading, "the fold's sum read as the bill").to_contain_text("at List Prices")
     if fold.get_attribute("open") is None:
-        fold.locator("summary").click()
+        heading.click()
     expect(fold.locator("ul.rows").first, "the Spent Today fold never opened").to_be_visible()
     lines = [line for line in fold.inner_text().splitlines() if line.strip()]
     return lines[1:2] + lines[3:]
