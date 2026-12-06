@@ -8,6 +8,7 @@ mod common;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use common::executable;
 
@@ -136,10 +137,16 @@ fn a_host_read_nothing_of_ends_the_round_short() {
 }
 
 #[test]
-fn no_node_answering_ends_it_well_while_one_may_be_starting_and_as_unavailable_after() {
+fn no_node_answering_ends_it_well_while_each_may_be_starting_and_as_unavailable_otherwise() {
     let machine = Machine::new(0, 0);
     fs::remove_file(machine.at("answers")).expect("the node stops answering");
     let (code, said) = ends(&mut machine.command());
+    assert_eq!(
+        code,
+        Some(69),
+        "a reader not told how far apart its rounds come gives no silence any time: {said}"
+    );
+    let (code, said) = ends(machine.command().args(["--every", "60"]));
     assert_eq!(
         code,
         Some(0),
@@ -149,14 +156,30 @@ fn no_node_answering_ends_it_well_while_one_may_be_starting_and_as_unavailable_a
         said.contains("the home realm's node didn't say what its cells sense, as one starting"),
         "the round still says what it met: {said}"
     );
-    // Silent since long before any clock a builder keeps.
-    fs::write(
-        machine.at("state/silent.json"),
-        json!({"home": 1000}).to_string(),
-    )
-    .expect("an older silence is kept");
-    let (code, said) = ends(&mut machine.command());
+    // First silent a quarter of an hour ago, and still so half a
+    // minute ago.
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a clock past the epoch")
+        .as_secs();
+    let long = json!({"home": [now - 900, now - 30]}).to_string();
+    fs::write(machine.at("state/silent.json"), &long).expect("an older silence is kept");
+    let (code, said) = ends(machine.command().args(["--every", "60"]));
     assert_eq!(code, Some(69), "{said}");
+    assert!(
+        said.contains(", and first gave no answer 9"),
+        "the silence was read and found long, which is why nobody is there to ask: {said}"
+    );
+    // One long silent beside one newly so: still nobody to ask.
+    fs::write(machine.at("state/silent.json"), &long).expect("the older silence again");
+    let both = ["--every", "60", "--realm", "work"];
+    let (code, said) = ends(machine.command().args(both));
+    assert_eq!(code, Some(69), "{said}");
+    assert!(
+        said.contains("the work realm's node didn't say what its cells sense, as one starting")
+            && said.contains("systemctl --user status mycelium"),
+        "the newly silent one is said as such, and where to look is still said: {said}"
+    );
 }
 
 #[test]
