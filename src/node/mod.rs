@@ -802,6 +802,19 @@ fn lapsed_lines(
         .collect()
 }
 
+/// Whether `machine` holds `session`, as a carry's hold here waits on:
+/// the one presence the node keeps of the session, among `sessions`,
+/// stands on that machine, and its node says a holder there keeps it,
+/// which its link writes into the presence it carries. A presence
+/// alone is its session's word; that a holder keeps whoever said it is
+/// its node's. One on any other machine, or back on this one, is
+/// that one presence, so it holds nothing there.
+fn held_on(sessions: &[Session], session: &str, machine: &str) -> bool {
+    sessions
+        .iter()
+        .any(|one| one.id == session && stands(one) && one.machine == machine && one.held.is_some())
+}
+
 /// Whether `session` stands where a carry reaches it: running, or parked
 /// to read its inbox as it wakes.
 fn stands(session: &Session) -> bool {
@@ -3979,6 +3992,9 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The holds carried sessions left parked that are being let go, or
+    /// couldn't be, by their ids: a look starts no second end of one.
+    letting_go: Arc<Mutex<HashSet<String>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// Where it says what each sprout's seed left out: its stderr, where
@@ -4201,8 +4217,9 @@ struct Said {
     /// Told as any of the sessions, the machines or the receptors are,
     /// whose records the cells are made of.
     cells: watch::Sender<u64>,
-    /// Told as the messages are, whose ties they make, and each minute,
-    /// as a message leaves a tie's hour or its day.
+    /// Told as the messages are, whose ties they make, as a find's
+    /// feeding of a cell counts, and each minute, as a message or a
+    /// feeding leaves a tie's hour or its day.
     ties: watch::Sender<u64>,
     /// Told as the sessions or the quests are, whose ends it tells, and
     /// each minute, as an end settles or leaves its day.
@@ -4313,6 +4330,7 @@ impl<S: Clone> Clone for Shared<S> {
             hostname: Arc::clone(&self.hostname),
             unreadable: Arc::clone(&self.unreadable),
             carries_asking: Arc::clone(&self.carries_asking),
+            letting_go: Arc::clone(&self.letting_go),
             reads: Arc::clone(&self.reads),
             log: Arc::clone(&self.log),
             runs: self.runs.clone(),
@@ -4663,8 +4681,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.said.forages.subscribe()),
             // A cell's purpose shows with its next murmur.
             murmur::KIND => Some(self.murmurs.told()),
-            // A tie moves as its messages come, and as one leaves its hour
-            // or its day, which the minute's tick tells.
+            // A tie moves as its messages come, as a find feeds a cell,
+            // and as either leaves its hour or its day, which the minute's
+            // tick tells.
             tie::KIND => Some(self.said.ties.subscribe()),
             // A cell is fed, or a feeding leaves its ten minutes, as the
             // node's feeding pass says.
@@ -6161,6 +6180,7 @@ impl<S: Store> Shared<S> {
             carries_asking: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
+            letting_go: Arc::default(),
             starts,
             rejudge: Arc::default(),
             onces: Arc::default(),
@@ -6582,6 +6602,7 @@ impl<S: Store> Shared<S> {
     /// be told which were. It watches where the sessions of the rest run,
     /// for `settle_moved`.
     fn settle_carries(&self) {
+        self.let_go_carried();
         let Some(settler) = &self.settles else {
             return;
         };
@@ -6613,6 +6634,100 @@ impl<S: Store> Shared<S> {
             }
         }
         settler.watch(places);
+    }
+
+    /// Lets go each hold a session carried from here left parked, once
+    /// the machine it went to holds it: a room's session marks its own
+    /// hold parked as it leaves on a carry, so its holder keeps it, and
+    /// this machine holds the session until the other does. Only where
+    /// no person works, each session's newest carry alone, as its line
+    /// names the hold (`held`). The other machine holds it once the
+    /// session wrote here that it left and the one presence the node
+    /// keeps of it is that machine's, its node saying a holder there
+    /// keeps it ([`held_on`]); one refused or back keeps its hold. So
+    /// does a hold another session stands in here, since a hold
+    /// outlives a conversation and the line names it as it was when
+    /// the carry was ordered; for the same reason the newest carry
+    /// naming a hold judges it alone, so a session carried on from it
+    /// later and held nowhere yet keeps it. So does one whose program
+    /// runs: the look
+    /// passes it over, and the end, run off the node's loop, reads it
+    /// again and keeps one that no longer says parked or has a wake
+    /// beside it (`hold::end::end_parked`). A look says each hold it
+    /// lets go, and starts no second end of one being let go, nor of
+    /// one that couldn't be, which is said once and left to `holds
+    /// <id> end`.
+    fn let_go_carried(&self) {
+        if !self.processes.is_unattended() {
+            return;
+        }
+        let holds = hold::held(&self.held);
+        if !holds.iter().any(|one| one.parked) {
+            return;
+        }
+        let sessions = self.lock().state.sessions();
+        let mut named = HashSet::new();
+        for carry in settle::newest_each(self.carries_looked_at()) {
+            let (id, to) = (carry.said("held"), carry.said("to"));
+            // Newest first, so a hold a later carry named is that one's.
+            if !named.insert(id.to_owned()) {
+                continue;
+            }
+            let parked = holds.iter().any(|one| one.parked && one.id == id);
+            let stood_in = sessions.iter().any(|one| {
+                stands(one) && one.machine == self.machine && one.held.as_deref() == Some(id)
+            });
+            if !parked || stood_in || carry.said("from") != self.machine {
+                continue;
+            }
+            let mut seen = self.handed(&carry);
+            seen.runs_on = held_on(&sessions, carry.said("session"), to).then(|| to.to_owned());
+            let arrived = kept::standing(&carry, &seen) == kept::State::Arrived;
+            // Remembered last, so only a hold let go is.
+            if !(arrived && seen.left && self.letting_go().insert(id.to_owned())) {
+                continue;
+            }
+            said!(
+                "{}, carried to {} and held there, left its hold here, {id}, parked: it is \
+                 let go",
+                carry.said("address").escape_debug(),
+                to.escape_debug()
+            );
+            let (node, id) = (self.clone(), id.to_owned());
+            let let_go = move || node.let_go_parked(&id);
+            match tokio::runtime::Handle::try_current() {
+                Ok(runtime) => drop(runtime.spawn_blocking(let_go)),
+                Err(_) => let_go(),
+            }
+        }
+    }
+
+    /// The holds being let go for a carry, or that couldn't be.
+    fn letting_go(&self) -> MutexGuard<'_, HashSet<String>> {
+        self.letting_go
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Ends the hold `id`, which a look judged left parked by a session
+    /// another machine holds now, saying how that went; it waits on the
+    /// holder, so it is run off the node's loop. One that couldn't be
+    /// ended stays among those being let go, so no look tries it again.
+    fn let_go_parked(&self, id: &str) {
+        match hold::end::end_parked(&self.held, id) {
+            Ok(Some(_)) => said!("{id}, left parked by a carried session, has gone"),
+            Ok(None) => said!("{id}, left parked by a carried session, was woken, so it is kept"),
+            // Gone already, by whoever ended it since the look.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                said!(
+                    "{id}, left parked by a carried session, couldn't be ended, and isn't \
+                     tried again: {error}; `mycelium holds {id} end` ends it"
+                );
+                return;
+            }
+        }
+        self.letting_go().remove(id);
     }
 
     /// Tells the session at `address`, wherever it runs now, what settling
@@ -7542,9 +7657,15 @@ impl<S: Store> Shared<S> {
     /// The ties between the realm's cells, and each cell's talk, as the
     /// messages held say of the last day, taken shared while the node is
     /// locked and folded once it is let go, since a fold of a busy day
-    /// takes milliseconds that every other reader would wait out.
+    /// takes milliseconds that every other reader would wait out. Beside
+    /// them, what each receptor here fed which cell (`sensed::Tied`),
+    /// which no network is woven of.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.ties_named(&self.who(), jiff::Timestamp::now().as_millisecond())
+        let now = jiff::Timestamp::now().as_millisecond();
+        let who = self.who();
+        let mut made = self.ties_named(&who, now);
+        made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
+        made
     }
 
     /// Each name a cell goes by, by that name, as its ties name it: each
@@ -7567,10 +7688,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// Each subject the realm's running cells declare, and its hubs, the
-    /// cells heard least lately first, by their own talk ([`hub::heard`]).
+    /// cells heard least lately first, by their own talk ([`hub::heard`]):
+    /// the ties of talk alone, so what a receptor fed is no cell's talk.
     fn hub_records(&self) -> BTreeMap<String, daemon::Record> {
+        let now = jiff::Timestamp::now().as_millisecond();
         let heard: HashMap<String, f64> = self
-            .tie_records()
+            .ties_named(&self.who(), now)
             .into_values()
             .filter_map(|record| hub::heard(&serde_json::from_str(record.as_str()).ok()?))
             .collect();
@@ -11740,8 +11863,15 @@ impl<S: Store> Shared<S> {
             // ([`Self::carried_declaring`]).
             "fence": kind,
         });
-        if let (Some(kept), serde_json::Value::Object(extra)) = (kept.as_object_mut(), extra) {
-            kept.extend(extra);
+        // Its hold here where no person works, which its session marks
+        // parked as it leaves ([`Self::let_go_carried`]).
+        let held = target
+            .held
+            .as_ref()
+            .filter(|_| self.processes.is_unattended());
+        if let Some(kept) = kept.as_object_mut() {
+            kept.extend(extra.as_object().cloned().unwrap_or_default());
+            kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
         }
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
@@ -23918,6 +24048,18 @@ esac
         also: &Value,
         quests: &Value,
     ) -> Shared<Memory> {
+        easing_skiff_sharing(socket, builders, also, quests, None).await
+    }
+
+    /// As [`easing_skiff_with`], sharing the places `sharing` names,
+    /// where it names any, so its carries' handovers are read.
+    async fn easing_skiff_sharing(
+        socket: &Path,
+        builders: &[&str],
+        also: &Value,
+        quests: &Value,
+        sharing: Option<Places>,
+    ) -> Shared<Memory> {
         let store = Memory::default();
         let at = jiff::Timestamp::now().to_string();
         let mut presence = json!({
@@ -23950,7 +24092,7 @@ esac
         let (shared, _) = Shared::of(
             store,
             (membership.hello(), socket.with_file_name("node")),
-            given_beside(socket, None, None),
+            given_beside(socket, None, sharing),
             to_dial,
         );
         shared.read_sessions();
@@ -24363,6 +24505,246 @@ esac
             ),
             "kept with what settles it and the reading it was chosen by"
         );
+    }
+
+    // KP0L6A b07715eb, toward packing: a room's carried session keeps
+    // its hold here until the machine it went to holds it. Its harness
+    // marks the hold parked as it leaves (XL4N3E 4c0686c8), and the
+    // node lets that hold go only once the session is held there;
+    // nothing ended it before, so a room kept every such hold.
+    // Round 000019: held there is the other node's word that a holder
+    // keeps it, with the session's own that it left; a look says what
+    // it lets go on the node's loop, so what a look keeps is read
+    // without a wait. Round 000021: the one presence the node keeps
+    // of the session is that machine's, and no other session stands
+    // here in the hold.
+    #[tokio::test]
+    async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_is_held_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        a_desk_names_no_hold_in_its_carry(dir.path(), &mut stand_ins).await;
+        let socket = dir.path().join("skiff").join("work.sock");
+        let held = held_of(&socket);
+        fs::create_dir_all(&held).expect("its folders");
+        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        let (holder, program) = holds_for_real(&held, "5e551011");
+        // Another session's hold, parked all along, which no carry names.
+        let (idle, idles) = holds_for_real(&held, "5e552022");
+        stand_ins.0.extend([holder, program, idle, idles]);
+        records(&held, "5e552022", None);
+        let (sharing, handover) = shares_harbours_handover(dir.path());
+        let woken = json!({"wake": hold::wake(&held, "5e551011")});
+        let quests = harbour_quests();
+        let shared =
+            easing_skiff_sharing(&socket, &["remote"], &woken, &quests, Some(sharing)).await;
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "a room's node carries its session");
+        let line = carry_kept(&socket);
+        assert_eq!(line["held"], json!("5e551011"), "kept with its hold here");
+
+        let store = shared.store.clone();
+        let looks = || {
+            shared.read_sessions();
+            shared.settle_carries();
+            let_go_said().len()
+        };
+        let at = jiff::Timestamp::now().to_string();
+        let there = |machine: &str, held: Option<&str>| {
+            let mut there = json!({"session": "s-harbour", "addresses": ["harbor"],
+                                   "groups": [], "at": at});
+            if let Some(held) = held {
+                there[mesh::HELD_AS] = json!(held);
+            }
+            store.start_elsewhere("s-harbour", machine, there);
+        };
+        let here = |session: &str, hold: &str| {
+            let here = json!({"session": session, "addresses": [session], "groups": [],
+                              "busy": false, "state": "listening", "at": at,
+                              "owner": {"pid": 7003, "startTicks": started_at(7003)},
+                              "wake": hold::wake(&held, hold)});
+            store.start_here(session, here, true);
+        };
+        let left = handover.join("s-harbour.done.json");
+        let refusal = handover.join("s-harbour.refused.json");
+        // Parked, left and ended here, but not yet seen where it went.
+        records(&held, "5e551011", None);
+        writes_since(&left, "{}");
+        store.start_here("s-harbour", json!({"session": "s-harbour"}), false);
+        // Another session held on tern all along is no word of this one.
+        let wharf = json!({"session": "s-wharf", "addresses": ["wharf"], "groups": [],
+                           "at": at, mesh::HELD_AS: "e0d5"});
+        store.start_elsewhere("s-wharf", "tern", wharf);
+        assert_eq!(looks(), 0, "its hold is kept until it is held there");
+        there("tern", None);
+        assert_eq!(looks(), 0, "seen on tern, whose node says no holder");
+        there("tern", Some("e0d4"));
+        records(&held, "5e551011", Some(program));
+        assert_eq!(looks(), 0, "a hold whose program runs is never ended");
+        records(&held, "5e551011", None);
+        fs::remove_file(&left).expect("its done file is taken away");
+        assert_eq!(looks(), 0, "nor one whose session never said it left");
+        writes_since(&left, "{}");
+        // Held, but not where its carry sent it: on another machine,
+        // or back here in another hold. The node keeps one presence
+        // of a session, so each of these is all it sees of it (round
+        // 000021, F2, F3).
+        there("osprey", Some("e0d4"));
+        assert_eq!(looks(), 0, "nor one held on a machine it wasn't sent to");
+        here("s-harbour", "5e552022");
+        assert_eq!(looks(), 0, "nor one back here, held in another hold");
+        there("tern", Some("e0d4"));
+        // A hold outlives a conversation: another session standing
+        // here in the hold the line names keeps it (F9, F12).
+        here("s-quay", "5e551011");
+        assert_eq!(looks(), 0, "nor a hold another session stands in here");
+        store.start_here("s-quay", json!({"session": "s-quay"}), false);
+        // Carried on from the hold in its turn, and held nowhere yet:
+        // the newest carry naming a hold judges it alone (round
+        // 000023, F1, F7).
+        let first = carried_later(&socket, "s-quay");
+        assert_eq!(looks(), 0, "nor one a later carry names, not yet held");
+        fs::write(socket.with_file_name("carries.jsonl"), first).expect("taken away");
+        let refused = json!({"session": "s-harbour", "why": "a push is running", "at": at});
+        writes_since(&refusal, &refused.to_string());
+        assert_eq!(looks(), 0, "nor one whose session refused the carry");
+        fs::remove_file(&refusal).expect("its refusal is taken away");
+
+        // A wake said between a look and its end, and not yet taken by
+        // its holder: the end reads for itself, keeps the hold, and
+        // the next look takes it up again. This stand-in holder never
+        // takes the wake; a real one does within a second (F1, F10).
+        let wake = hold::wake(&held, "5e551011");
+        fs::write(&wake, "").expect("a wake is said beside it");
+        let record = held.join("5e551011.json");
+        let kept = "a hold with a wake beside it is kept and looked at again";
+        comes_of_looking(kept, || looks() >= 2).await;
+        assert!(runs(holder) && record.exists(), "kept while a wake stands");
+        fs::remove_file(&wake).expect("the wake is taken");
+        let gone = || {
+            looks();
+            !(runs(holder) || record.exists() || held.join("5e551011.sock").exists())
+        };
+        comes_of_looking("its hold here is let go once tern holds it", gone).await;
+        assert!(
+            runs(idle) && held.join("5e552022.json").exists(),
+            "a parked hold no carry names stands"
+        );
+        let said = let_go_said();
+        assert!(
+            said.iter()
+                .all(|line| line.contains("5e551011") && line.contains("tern")),
+            "each line names the hold let go and where its session is held: {said:?}"
+        );
+    }
+
+    /// Waits until `comes`, asked every so often, says what it looks
+    /// for has come, or fails saying `what` didn't within [`PATIENCE`].
+    async fn comes_of_looking(what: &str, mut comes: impl FnMut() -> bool) {
+        let looking = async {
+            while !comes() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let came = tokio::time::timeout(PATIENCE, looking).await;
+        assert!(came.is_ok(), "{what}: not within {PATIENCE:?}");
+    }
+
+    /// A machine a person works on, as `a_room_lets_...` starts from:
+    /// its node's carry of a held session names no hold in its line, so
+    /// no look there lets one go.
+    async fn a_desk_names_no_hold_in_its_carry(dir: &Path, stand_ins: &mut LetGo) {
+        let socket = dir.join("desk").join("work.sock");
+        let held = held_of(&socket);
+        let (holder, program) = holds_for_real(&held, "5e551011");
+        stand_ins.0.extend([holder, program]);
+        let woken = json!({"wake": hold::wake(&held, "5e551011")});
+        let shared = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "a desk's node carries its session");
+        assert_eq!(
+            carry_kept(&socket).get("held"),
+            None,
+            "a machine a person works on names no hold in its carry's line"
+        );
+    }
+
+    /// Keeps beside `socket` a later carry of `session`'s, naming the
+    /// hold the one carry kept there names: what the file held before.
+    fn carried_later(socket: &Path, session: &str) -> String {
+        let lines = socket.with_file_name("carries.jsonl");
+        let first = fs::read_to_string(&lines).expect("the carry is kept");
+        let mut later = carry_kept(socket);
+        later["session"] = json!(session);
+        later["address"] = json!(session);
+        later["at"] = json!(jiff::Timestamp::now().to_string());
+        fs::write(&lines, format!("{first}{later}\n")).expect("a later carry is kept");
+        first
+    }
+
+    /// The one carry kept beside `socket`, as its line says it.
+    fn carry_kept(socket: &Path) -> Value {
+        serde_json::from_str(
+            fs::read_to_string(socket.with_file_name("carries.jsonl"))
+                .expect("the carry is kept")
+                .trim_end(),
+        )
+        .expect("one JSON line")
+    }
+
+    /// The places a node under `dir` shares, and HARBOR's quest's
+    /// handover on this machine in them, made.
+    fn shares_harbours_handover(dir: &Path) -> (Places, PathBuf) {
+        let places = dir.join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover is made");
+        (sharing, handover)
+    }
+
+    /// Rewrites the record of the hold `id` in `held` as running
+    /// `program`, or as parked where it runs none.
+    fn records(held: &Path, id: &str, program: Option<u32>) {
+        let file = held.join(format!("{id}.json"));
+        let mut record: hold::Held =
+            serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+        (record.parked, record.pid) = (program.is_none(), program.unwrap_or(0));
+        let record = serde_json::to_vec(&record).expect("a record");
+        fs::write(file, record).expect("its record is written");
+    }
+
+    /// Writes `body` to `file` as changed a moment from now, so it reads
+    /// as written since a carry just ordered, whatever the folder's
+    /// clock rounds a change to.
+    fn writes_since(file: &Path, body: &str) {
+        fs::write(file, body).expect("it is written");
+        let ahead = std::time::SystemTime::now() + Duration::from_secs(2);
+        fs::File::options()
+            .write(true)
+            .open(file)
+            .and_then(|file| file.set_modified(ahead))
+            .expect("its time is set");
+    }
+
+    /// Each line said on this thread of a hold of a carried session let
+    /// go, as a look says it on the node's loop.
+    fn let_go_said() -> Vec<String> {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("5e55") && line.contains("let go"))
+            .collect()
     }
 
     #[tokio::test]

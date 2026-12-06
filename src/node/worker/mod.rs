@@ -196,17 +196,10 @@ enum Said {
     /// A page of the index of quests: each record as the daemon
     /// interface lists it, the first by id, and how many `more` follow
     /// the last of them.
-    Hyphae {
-        records: Vec<crate::daemon::Record>,
-        more: usize,
-    },
+    Hyphae(hyphae::Page),
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
-    Hypha {
-        record: Value,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        document: Option<crate::wire::Document>,
-    },
+    Hypha(hyphae::One),
     /// The cover, each unit as it is written, and nothing of which
     /// cell wants one.
     Wanted { units: Vec<String> },

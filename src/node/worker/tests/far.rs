@@ -125,6 +125,14 @@ pub(super) async fn handed(
     }
 }
 
+/// What a session reads where `machine` answered `answer`: the
+/// answer, and that it was read from that machine.
+pub(super) fn read_of(machine: &str, answer: &Value) -> Value {
+    let mut read = answer.clone();
+    read["Ok"]["Hypha"]["from"] = json!(machine);
+    read
+}
+
 /// Osprey's record of its quest, as its node's index holds it.
 fn record() -> Value {
     record_of(OSPREY)
@@ -165,7 +173,7 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
     said(&mut writing, &json!({"ask": 0, "reply": answer})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        answer,
+        read_of("osprey", &answer),
         "the session reads the record as osprey answered it"
     );
 
@@ -183,7 +191,7 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
     said(&mut writing, &json!({"ask": 1, "reply": answer})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
-        answer,
+        read_of("osprey", &answer),
         "and read as osprey said it"
     );
 
@@ -245,7 +253,8 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
     // The reader still waiting is answered, so none outlives the test.
     let answer = json!({"Ok": {"Hypha": {"record": record()}}});
     said(&mut writing, &json!({"ask": 4, "reply": answer})).await;
-    assert_eq!(read.await.expect("the reader's run"), answer);
+    let read = read.await.expect("the reader's run");
+    assert_eq!(read, read_of("osprey", &answer));
 }
 
 /// Answers the ask `number` as osprey would, with `answer`, which is
@@ -257,7 +266,8 @@ async fn answered(
     answer: &Value,
 ) {
     said(writing, &json!({"ask": number, "reply": answer})).await;
-    assert_eq!(&reader.await.expect("the reader's run"), answer, "answered");
+    let read = reader.await.expect("the reader's run");
+    assert_eq!(read, read_of("osprey", answer), "answered");
 }
 
 // HBZALA 8d55ded4, KP0L6A 0a6d7d6f: what a room's sessions cost the
@@ -528,7 +538,8 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_room_hangs_from
             "record": record(), "document": {"Said": "# Osprey\n"},
         }}});
         said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
-        assert_eq!(read.await.expect("the reader's run"), answer, "{name}");
+        let read = read.await.expect("the reader's run");
+        assert_eq!(read, read_of("osprey", &answer), "{name}");
     }
 
     // A quest osprey refuses is named in no line of the log, since
@@ -548,7 +559,8 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_room_hangs_from
     let asked = handed(&mut lines, &mut read).await;
     let answer = json!({"Ok": {"Hypha": {"record": record_of(answered)}}});
     said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
-    assert_eq!(read.await.expect("the reader's run"), answer, "answered");
+    let read = read.await.expect("the reader's run");
+    assert_eq!(read, read_of("osprey", &answer), "answered");
     let said = crate::lines::said();
     for line in [
         "the worker's session in 5e551011 read osprey's record of QEST-20261101-LOGGED",
