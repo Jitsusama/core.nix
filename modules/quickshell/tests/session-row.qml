@@ -10,7 +10,11 @@
 // as is how Agents lays them out, each under the one orchestrating it
 // (modules/agents/src/tree.rs),
 // as are what a row says at its right and its drawer (drawer.rs), whose
-// times alone are worded here.
+// times alone are worded here. Long because its cases gather into the one
+// list of failures a run says whole, SessionRow.js's sharing the acts,
+// words and rows built as they go; SessionDrawer.js's, Holders.js's,
+// Landed.js's and ReopenTally.js's are the first to go to a file of their
+// own, with a check of its own, when this is next added to.
 import QtQuick
 import "SessionDrawer.js" as SessionDrawer
 import "Holders.js" as Holders
