@@ -564,8 +564,9 @@ pub enum Frame {
     /// The carries this end's machine's node ordered within the last
     /// day, newest first, as [`kept::told`] says each, so the person sees
     /// them from the other end's machine too. Sent only where both ends
-    /// said they `shows`, and never on a link that `releases` a machine,
-    /// whose lent machine's person is not the person's own.
+    /// said they `shows`, and on a link that `releases` a machine, whose
+    /// lent machine's person is not the person's own, only by the end
+    /// that releases it and only those that go to that machine.
     Carries {
         /// The carries, at most [`kept::MOST_TOLD`].
         carries: Vec<Value>,
@@ -1455,6 +1456,15 @@ async fn run_paced(
         proven: membership.proves(),
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
+        arrivals: match (
+            membership.hello().shows && other.shows,
+            releases,
+            other.releases,
+        ) {
+            (true, true, false) => Arrivals::Tells { told: false },
+            (true, false, true) => Arrivals::Keeps,
+            _ => Arrivals::Neither,
+        },
         handover: Handover::new(other.releases, skipped_shares),
         // Two ends that both take facts each say their machine every
         // minute, so either hearing nothing for longer knows the other
@@ -3090,6 +3100,27 @@ enum Housed {
     ApartFromItsNode,
 }
 
+/// How the carries that go to a machine cross a link one of whose
+/// ends made the other, where both ends said they show carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arrivals {
+    /// Neither end made the other, or one shows no carries.
+    Neither,
+    /// This end's way in releases the other end's machine, as the end
+    /// that made it does, so it tells that machine of the carries its
+    /// node ordered or asked that go to it, and of no other; `told`
+    /// says whether it last told of any, so telling of none lets
+    /// those go.
+    Tells {
+        /// Whether it last told of any.
+        told: bool,
+    },
+    /// The other end said it releases this machine, as the end that
+    /// made it does: what it tells of carries that come here is kept
+    /// as this machine's maker's ([`crate::carry::MAKERS`]).
+    Keeps,
+}
+
 /// This end of a link, and what it knows of the other.
 struct End<S: Store> {
     store: S,
@@ -3108,6 +3139,9 @@ struct End<S: Store> {
     /// ordered: both said they do, neither releases the other, and the
     /// other isn't a worker, since quest ids and reasons aren't work.
     shows: bool,
+    /// How the carries that go to the machine one end made cross,
+    /// where they cross at all.
+    arrivals: Arrivals,
     /// Where either machine's handover stands.
     handover: Handover,
     /// When this end last heard the other, and whether it should have.
@@ -3896,6 +3930,14 @@ impl<S: Store> End<S> {
         let living = Some(living);
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
+        // What the end that made this machine told over an earlier link
+        // is let go as this one opens: it tells again at once of any
+        // that still go here, and of one withdrawn while no link stood
+        // it says nothing.
+        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+            let record = format!("{}'s carries", self.other);
+            self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+        }
         self.send_carries(writing).await?;
         self.send_presence(writing).await?;
         self.send_follow(writing).await
@@ -3945,11 +3987,32 @@ impl<S: Store> End<S> {
     }
 
     /// Tells the other end of the carries this end's machine's node
-    /// ordered, if the two ends tell each other so.
+    /// ordered, if the two ends tell each other so. An end that made
+    /// the other's machine ([`Arrivals::Tells`]) tells it only those
+    /// that go to that machine from another than this one, and of
+    /// each only what an arrival there is held to
+    /// ([`arriving_there`]): by them that machine starts a sibling
+    /// room's arrival ([`Self::answer_arrival`]). It says nothing
+    /// while none goes there, and tells of none once those it told
+    /// over this link have gone; what it told over an earlier link
+    /// the other end lets go as this one opens ([`Self::open`]).
     async fn send_carries(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if let Arrivals::Tells { told } = self.arrivals {
+            let own = self.store.told_carries().remove(&self.here);
+            let arriving = |carry: &Value| arriving_there(carry, &self.here, &self.other);
+            let mut carries: Vec<Value> = own.iter().flatten().filter_map(arriving).collect();
+            carries.dedup();
+            self.arrivals = Arrivals::Tells {
+                told: !carries.is_empty(),
+            };
+            if carries.is_empty() && !told {
+                return Ok(());
+            }
+            return send(writing, &Frame::Carries { carries }).await;
+        }
         if !self.shows {
             return Ok(());
         }
@@ -3968,6 +4031,13 @@ impl<S: Store> End<S> {
     /// made it told ([`crate::carry::MAKERS`]), whatever it is set to,
     /// is refused with all told beside it, and what that end told
     /// before is let go, so no end's word reads as that maker's.
+    /// What the end that made this machine
+    /// tells ([`Arrivals::Keeps`]) is kept with that mark, each of them,
+    /// where that end is the one kept as having made it, the first
+    /// that said so ([`Exchange::made_by_the_other`]), and
+    /// every one names this machine as where it goes; one that
+    /// names another is refused with all told beside it, and what was
+    /// kept stays.
     fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
@@ -3979,6 +4049,28 @@ impl<S: Store> End<S> {
             );
             self.kept(&record, Err(refusal(why)));
             self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+            return;
+        }
+        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+            let here = |carry: &Value| {
+                carry.is_object() && carry.get("to").and_then(Value::as_str) == Some(&self.here)
+            };
+            let put = if carries.iter().all(here) {
+                kept::fits(carries).map_err(refusal).and_then(|()| {
+                    let mut makers = carries.to_vec();
+                    for carry in &mut makers {
+                        carry[crate::carry::MAKERS] = Value::Bool(true);
+                    }
+                    self.store.put_told_carries(&self.other, &makers)
+                })
+            } else {
+                Err(refusal(format!(
+                    "{} told of a carry that goes to another machine, where it tells this one, \
+                     which it made, only of those that come here",
+                    self.other
+                )))
+            };
+            self.kept(&record, put);
             return;
         }
         if !self.shows {
@@ -7047,9 +7139,13 @@ impl<S: Store> End<S> {
     /// link's key proved that room, the start is a carry's arrival
     /// from it and nothing more ([`crate::carry::sibling_arrival`]),
     /// and the end that made this machine told of that carry within
-    /// the hour ([`crate::carry::told_by_its_maker`]). On that word
+    /// the hour ([`crate::carry::told_by_its_maker`]): only what the
+    /// machine kept as having made this one told is read
+    /// ([`Places::maker`]), so a marked line of any other end lets
+    /// nothing, and none is let where the link shares no quests and
+    /// so keeps no such machine. On that word
     /// this end first marks the quest's handover as taken from that
-    /// room for a carry, where this link shares
+    /// room for a carry
     /// ([`Places::take_for_a_carry`]), so that room's files of it
     /// cross this link; the mark is this end's to make and never the
     /// asking room's. One that misses
@@ -7066,19 +7162,27 @@ impl<S: Store> End<S> {
             crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
-                let told = self.store.told_carries();
+                let shares = self.exchange.as_ref().map(Exchange::places);
+                let places = shares.ok_or_else(|| {
+                    format!("this link shares no quests, so it reads no end as having made {here}")
+                })?;
+                let made = places
+                    .maker()
+                    .map_err(|error| format!("which end made {here} can't be read: {error}"))?
+                    .filter(|made| !made.is_empty())
+                    .ok_or_else(|| format!("{here} keeps no end as the one that made it"))?;
+                let mut told = self.store.told_carries();
+                told.retain(|teller, _| *teller == made);
                 let now = jiff::Timestamp::now();
                 let maker = crate::carry::told_by_its_maker(&told, &asked, here, now)?;
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                if let Some(exchange) = &self.exchange {
-                    let marked = exchange.places().take_for_a_carry(room, quest);
-                    marked.map_err(|error| {
-                        format!(
-                            "its quest's handover can't be marked here as taken from {room} \
-                             for a carry: {error}"
-                        )
-                    })?;
-                }
+                let marked = places.take_for_a_carry(room, quest);
+                marked.map_err(|error| {
+                    format!(
+                        "its quest's handover can't be marked here as taken from {room} \
+                         for a carry: {error}"
+                    )
+                })?;
                 Ok(format!(
                     "the arrival of {session} in {quest}, on the word of {maker}, which told \
                      of its carry as the end that made this machine"
@@ -9915,6 +10019,26 @@ async fn hand_lent(
         }
         return;
     }
+}
+
+/// What the end that made `there` tells it of `carry`, one this
+/// machine's node told: nothing unless it goes to `there` from another
+/// machine than this one, `here`, since only a sibling's arrival is
+/// started on that word; and then only when it was ordered and by whom,
+/// its quest, the two machines and its reason, which is all such an
+/// arrival is held to ([`crate::carry::told_by_its_maker`]). Its
+/// session, its address and what its session answered stay here: quest
+/// ids and reasons aren't work, and the machine told is a worker.
+fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
+    let said = |name: &str| carry.get(name).and_then(Value::as_str);
+    if said("to") != Some(there) || said("from").is_none_or(|from| from == here) {
+        return None;
+    }
+    let held_to = ["at", "by", "quest", "from", "to", "why"];
+    let told = held_to
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), carry.get(name)?.clone())));
+    Some(Value::Object(told.collect()))
 }
 
 /// `run`, asked over the link from `from`, as this end hands it to its

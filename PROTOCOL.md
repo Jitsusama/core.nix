@@ -1054,7 +1054,23 @@ The lines are:
     `shows` and neither says `releases`, and never to or from a worker,
     since quest ids and reasons aren't work. So a lent machine's link
     and a worker's carry none either way, and a frame sent otherwise is
-    refused. Each end
+    refused, but one way: where both hellos say `shows`, an end whose
+    hello says `releases` and whose other end's doesn't tells that end,
+    whose machine it made and may reach as a worker, of the
+    carries that go to that machine from another than its own,
+    and of each only when it was ordered and by whom, its quest,
+    the two machines and its reason: all that an arrival there is
+    held to. It says nothing while none goes there, and tells of
+    none once those it told over that link have gone. The machine told
+    keeps them with a `maker` field of true where that end is the
+    one it keeps as having made it, the first whose hello said so
+    (see A Shared Quest), and each is an object
+    whose `to` is its own name; one that names another machine is
+    refused with all told beside it, and what it kept stays. What
+    it kept of that end it lets go as a link to it next opens,
+    since that end tells again at once of any that still go
+    there; while no link to it stands, what it was told stays
+    kept, and lets an arrival within its hour. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
@@ -1865,7 +1881,11 @@ Three seams shape a link:
   than five minutes ahead of this machine's clock, and ordered as
   the arrival says: by the person where it names nobody, else by
   the cell it names for the reason it gives. That is read from the
-  carries kept here with the mark `maker` (see `Carries` above),
+  carries kept here with the mark `maker` (see `Carries` above)
+  that the machine kept as the one that made this told (see A
+  Shared Quest), so a line so marked of any other end lets
+  nothing; where no machine is kept as that, or the link shares
+  no quests and so reads none, the start is refused. They are
   records in this machine's state, so whatever can write there as
   its node's account can write such a line. A told carry is
   matched by its quest and machines, not by its session: which
@@ -1873,22 +1893,15 @@ Three seams shape a link:
   so how many start on one told carry is the two nodes' to bound,
   not this rule's. Such a start is handed to this machine's node
   as one relayed from that room, and the log names the room that
-  asked and the end whose word let it. Before it is, an end
-  whose link shares quests marks that quest as taken from that
+  asked and the end whose word let it. Before it is, this end
+  marks that quest as taken from that
   room for a carry (see A Shared Quest), so that room's handover
-  of it crosses their own link; one whose link shares none marks
-  nothing and hands the start on all the same. The mark is made
+  of it crosses their own link. The mark is made
   again at each such start let, so within the told carry's hour
   the room's ask puts back one taken away, and it stands though
   the start then fails. One that
   misses any of these, or whose mark can't be made, is refused
-  saying which, and none is started narrower. No
-  end writes the mark `maker` yet, so until one does every such start is
-  refused, but where an older build kept a line so marked: that
-  stands until a later telling of its teller's is kept in its
-  place or refused for its mark, or a day passes with no link to
-  it, and may be dated ahead; a telling refused for another
-  reason, and one of an end heard as a worker, leave it standing.
+  saying which, and none is started narrower.
   A carry is told only by
   a node that runs, so with
   the machine that made two rooms asleep no new carry between them
