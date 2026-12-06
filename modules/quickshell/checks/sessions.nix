@@ -505,9 +505,10 @@ in
     '';
 
   # A monitor plugged back in takes back the workspace niri kept on the laptop's
-  # screen, even when niri is late to say the monitor is there
-  # (modules/quickshell/tests/sessions-screen-comes-home.qml), with niri stood
-  # in.
+  # screen, even when niri is late to say the monitor is there, and the sessions
+  # reopened while it was gone go back to it, each move waited for while niri
+  # hasn't carried it out (modules/quickshell/tests/sessions-screen-comes-home.qml),
+  # with niri stood in.
   a-screen-niri-is-late-to-name-takes-its-workspaces-back =
     let
       inherit (reopenStandIns)
