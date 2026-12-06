@@ -17,7 +17,7 @@ fn timed(lines: &str) -> Vec<(f64, Said)> {
 
 /// What the hour reads of one `not usable` line, `said` from past its
 /// head.
-fn untold(said: &str) -> Read {
+pub(super) fn untold(said: &str) -> Read {
     let line = format!("1.0 main quickshell[1]:   INFO qml: launcher: opening not usable {said}\n");
     from(Some(0), &line, "")
 }
@@ -117,94 +117,6 @@ fn a_time_past_any_opening_s_counts_as_the_longest_and_is_said() {
         "a time on screen past any opening's was left out or went unsaid, or one at \
          the bound wasn't read or was said as past it"
     );
-}
-
-#[test]
-fn a_line_a_second_long_that_says_no_time_is_counted_apart() {
-    // What a line gives the hour nothing to hold by: no earliest time,
-    // as one whose watch counted no tick before he shut it or asked
-    // again, or one on or under the bar, as one whose first key came
-    // early. A second or more in, that is no quick pick's closing, and
-    // the hour counts it, though it can give it no time.
-    for (said, hung) in [
-        // Shut three seconds in, no time said.
-        (
-            "3000 ms from the chord, its longest stall 0 ms, closed first",
-            1,
-        ),
-        // Asked again a second in, to the ms, and a ms short of it.
-        (
-            "1000 ms from the chord, its longest stall 0 ms; asked again",
-            1,
-        ),
-        (
-            "999 ms from the chord, its longest stall 0 ms; asked again",
-            0,
-        ),
-        // When he picked is no time the opening could be used by.
-        (
-            "5000 ms from the chord, its longest stall 0 ms, closed first; picked 4000 ms in",
-            1,
-        ),
-        // A line of before the words, a second long.
-        ("1000 ms from the ask, its longest stall 0 ms", 1),
-        // A pick's closing, a fifth of a second in.
-        (
-            "216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, closed \
-             first; not usable before 25 ms, picked 110 ms in",
-            0,
-        ),
-        // Under a second by its wait, whatever its stall rounds to.
-        (
-            "999 ms from the chord, its longest stall 1000 ms, 0 ms in: x, closed first; not \
-             usable before 0 ms",
-            0,
-        ),
-        // A line that says a time past the bar is timed by it, however
-        // long it ran and stalled past it.
-        (
-            "3000 ms from the chord, its longest stall 2900 ms, 40 ms in: x, closed first; not \
-             usable before 40 ms",
-            0,
-        ),
-        // One whose time is on or under the bar gives the hour nothing
-        // to hold: shut seconds in, or given up on with the launcher
-        // still up, it is counted as the one that says none. To the ms
-        // of the second, and of the bar.
-        (
-            "3000 ms from the chord, its longest stall 2900 ms, 40 ms in: x, closed first; not \
-             usable before 25 ms",
-            1,
-        ),
-        (
-            "15010 ms from the chord, its longest stall 168 ms, 72 ms in: filling 150; not \
-             usable before 0 ms",
-            1,
-        ),
-        (
-            "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
-             usable before 30 ms",
-            1,
-        ),
-        (
-            "1000 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
-             usable before 31 ms",
-            0,
-        ),
-        (
-            "999 ms from the chord, its longest stall 60 ms, 500 ms in: x, closed first; not \
-             usable before 30 ms",
-            0,
-        ),
-    ] {
-        let read = untold(said);
-        assert_eq!(
-            (read.hung, read.untimed(), read.untold.len()),
-            (hung, hung, 1),
-            "`{said}` was or wasn't counted as a second long with no time past the bar, \
-             or was lost as an opening that said"
-        );
-    }
 }
 
 #[test]

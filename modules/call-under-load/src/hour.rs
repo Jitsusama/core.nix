@@ -5,7 +5,7 @@
 
 use crate::figures::Call;
 use crate::history::Waits;
-use crate::launcher::{Read as Opened, USABLE_WITHIN};
+use crate::launcher::{Read as Opened, STALLED, USABLE_WITHIN};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::fs::{self, OpenOptions};
@@ -262,6 +262,10 @@ fn untimed(read: &Opened) -> Measure {
         crate::launcher::LONGEST / 1000.0
     );
     let long = format!("ran a second or more and said no earliest time past {USABLE_WITHIN} ms");
+    let stalled = format!(
+        "said no earliest time past {USABLE_WITHIN} ms behind a stall of {STALLED} ms or \
+         more that ended before his pick or the line's end"
+    );
     for (many, what) in [
         (
             read.passed_over + read.none_own,
@@ -273,6 +277,7 @@ fn untimed(read: &Opened) -> Measure {
         ),
         (read.usable_over, past.as_str()),
         (read.hung, long.as_str()),
+        (read.stalled, stalled.as_str()),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -281,6 +286,7 @@ fn untimed(read: &Opened) -> Measure {
     for (what, first) in [
         ("the first not the launcher's own", &read.first_passed),
         ("the first not reading past its wait", &read.first_unshaped),
+        ("the first saying no time past the bar", &read.first_slow),
     ] {
         // Words from outside the launcher, quoted with their own quotes
         // turned, so no line a reader builds of this can end in them and
@@ -326,6 +332,14 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
             "{} of those ran a second or more and said no time past {USABLE_WITHIN} ms: a \
              slow opening its line can't time",
             read.hung
+        ));
+    }
+    if read.stalled > 0 {
+        said.push(format!(
+            "{} of those said no time past {USABLE_WITHIN} ms behind a stall of {STALLED} ms \
+             or more that ended before his pick or the line's end: the opening's work or \
+             his keys', which its line can't tell apart",
+            read.stalled
         ));
     }
     if read.unshaped > 0 {
@@ -609,3 +623,7 @@ fn watched(clear: Option<u64>, at: u64) -> Measure {
 #[cfg(test)]
 #[path = "hour_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "hour_slow_tests.rs"]
+mod slow_tests;

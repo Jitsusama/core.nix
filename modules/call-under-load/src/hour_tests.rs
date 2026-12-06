@@ -299,7 +299,7 @@ fn the_launcher_s_slowest_time_until_usable_is_a_figure_of_its_own() {
 }
 
 /// The figure called `name` of an hour that `read` these openings.
-fn figure_of(read: &Opened, name: &str) -> Measure {
+pub(super) fn figure_of(read: &Opened, name: &str) -> Measure {
     measures(
         &call(),
         "a fake camera",
@@ -313,13 +313,13 @@ fn figure_of(read: &Opened, name: &str) -> Measure {
 }
 
 /// The usable figure of an hour that `read` these openings.
-fn usable_of(read: &Opened) -> Measure {
+pub(super) fn usable_of(read: &Opened) -> Measure {
     figure_of(read, "launcher usable ms p99")
 }
 
 /// The lines the launcher's figures are read from, each as the shell's
 /// journal gives what the launcher `said` past its tag.
-fn journal(said: &[&str]) -> String {
+pub(super) fn journal(said: &[&str]) -> String {
     let line = |said: &&str| format!("1000.0 main quickshell[1]: launcher: opening {said}\n");
     said.iter().map(line).collect::<Vec<_>>().concat()
 }
@@ -386,9 +386,9 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
     // left out. Beside it a usable time that long, which the launcher
     // doesn't write, and an opening shut three seconds in, its thread
     // stalled since his first key, whose line says a time under the
-    // bar: nothing the hour can hold it by, and no opening on target.
-    // Each of the two counts as one that said, so the third on screen
-    // is the one allowed not to have said yet.
+    // bar: nothing the hour can hold it by, and no opening on target,
+    // so its line is shown. Each of the two counts as one that said,
+    // so the third on screen is the one allowed not to have said yet.
     let read = crate::launcher::from(
         Some(0),
         &journal(&[
@@ -440,8 +440,12 @@ fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said
              no time",
             "1 said a usable time past 60 s, which the launcher doesn't write",
             "1 ran a second or more and said no earliest time past 30 ms",
+            "the first saying no time past the bar: \"main quickshell[1]: launcher: opening \
+             not usable 3000 ms from the chord, its longest stall 2960 ms, 40 ms in: x, \
+             closed first; not usable before 25 ms\"",
         ],
-        "the figure of lines not timed doesn't say what kind each was"
+        "the figure of lines not timed doesn't say what kind each was, or show the \
+         first that said no time past the bar"
     );
 }
 

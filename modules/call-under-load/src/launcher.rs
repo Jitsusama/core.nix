@@ -41,6 +41,19 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// usable, it was no quick pick's, though the hour can give it no time.
 const HUNG: f64 = 1000.0;
 
+/// How long a line's longest stall ran, in ms, for a line under a
+/// second that says no time past the bar to be counted all the same,
+/// where the stall ended before his pick or, with none said, before
+/// the line was written: a tenth of a second his keys sat behind,
+/// which no pick's work or close's was, since that stall ends as the
+/// line is written. A shorter one is a search's as soon as the
+/// opening's.
+pub const STALLED: f64 = 100.0;
+
+/// How far two sums of a line's times may part, in ms, each time being
+/// written to the ms.
+const ROUNDED: f64 = 2.0;
+
 /// The most an opening may take until it can be used, in ms: from the
 /// chord to the launcher taking his keys, as docs/design.md's Latency
 /// Budgets hold it, and as cadence's axes and health hold the same line
@@ -150,6 +163,21 @@ pub struct Read {
     /// own, as a give-up with his first key early is. So it is counted,
     /// with no time, rather than passed as on the bar.
     pub hung: usize,
+    /// How many of the `untold` were written under [`HUNG`] in by a line
+    /// that says a least on or under [`USABLE_WITHIN`] and a longest
+    /// stall of [`STALLED`] or more that ended before his pick or,
+    /// where it says none, before the line was written. The least
+    /// stops at his first key, so the stall after it is the opening's
+    /// work or his keys', which the line can't tell apart; it is no
+    /// pick's work or close's, whose stall ends as the line is
+    /// written. His keys sat behind it either way, so it is counted,
+    /// with no time, rather than passed as a quick pick: the sum the
+    /// hour once made timed it by the stall's end.
+    pub stalled: usize,
+    /// The first line counted in `hung` or `stalled`, cut to one short
+    /// line: only the line shows what ran in its stall and when he
+    /// picked, which is what tells a hang from his own typing.
+    pub first_slow: Option<String>,
     /// How many lines of an opening not told usable didn't read past
     /// their wait as the launcher writes one, and so could say no least:
     /// a line reworded there reads as this, never as a quick pick.
@@ -172,12 +200,26 @@ impl Read {
     /// How many of the lines journalctl gave the hour could take no
     /// time from, though each was given as an opening's: those not the
     /// launcher's own, those not reading past their wait, a usable time
-    /// no opening takes, and those a second long that say no time past
-    /// the bar. A quick pick's closing and a quick second ask tell
-    /// nothing on purpose, and aren't among them.
+    /// no opening takes, and those that say no time past the bar though
+    /// a second long, or behind a stall no pick began. A quick pick's
+    /// closing and a quick second ask tell nothing on purpose, and
+    /// aren't among them.
     #[must_use]
     pub fn untimed(&self) -> usize {
-        self.passed_over + self.none_own + self.unshaped + self.usable_over + self.hung
+        let slow = self.hung + self.stalled;
+        self.passed_over + self.none_own + self.unshaped + self.usable_over + slow
+    }
+
+    /// Counts a line that says no time past the bar and was no quick
+    /// pick's, `text`, as a second long where `long` and as behind a
+    /// stall otherwise, keeping the first.
+    fn slow(&mut self, long: bool, text: &str) {
+        if long {
+            self.hung += 1;
+        } else {
+            self.stalled += 1;
+        }
+        self.first_slow.get_or_insert_with(|| cut(text));
     }
 
     /// Counts what one of the launcher's lines `said` of an opening at
@@ -199,16 +241,22 @@ impl Read {
             }
             // A least is never more than the line's wait. One on or
             // under the bar gives the hour nothing to hold, so the
-            // line is counted by how long in it was written.
-            Said::Untold(waited, Ended::Before(before)) => {
+            // line is counted by how long in it was written, and under
+            // a second by the stall its keys sat behind.
+            Said::Untold(waited, how @ (Ended::Before(before) | Ended::Stalled(before))) => {
                 let least = before.min(waited);
                 self.over += usize::from(least > LONGEST);
-                self.hung += usize::from(least <= USABLE_WITHIN && waited >= HUNG);
+                let long = waited >= HUNG;
+                if least <= USABLE_WITHIN && (long || matches!(how, Ended::Stalled(_))) {
+                    self.slow(long, text);
+                }
                 self.untold.push(least.min(LONGEST));
             }
             // Its line says no time, so it is counted the same way.
             Said::Untold(waited, Ended::Unbounded) => {
-                self.hung += usize::from(waited >= HUNG);
+                if waited >= HUNG {
+                    self.slow(true, text);
+                }
                 self.untold.push(0.0);
             }
         }
@@ -242,6 +290,11 @@ enum Ended {
     /// no part of it, and a close pressed while the thread still hung
     /// is as late as the hang (modules/quickshell/launcher/Felt.js).
     Before(f64),
+    /// The same time, said by a line whose longest stall ran
+    /// [`STALLED`] or more and ended before his pick or the line's
+    /// end: his keys sat behind work that was no pick's (see
+    /// [`Read::stalled`]).
+    Stalled(f64),
     /// No such time said, by a line that names no stall: as the
     /// launcher writes one whose watch counted no tick.
     Unbounded,
@@ -353,7 +406,7 @@ fn said(text: &str) -> Option<Said> {
         (past.is_empty() || past.starts_with(' ')).then(|| match says {
             Head::OnScreen => Said::OnScreen(ms),
             Head::Usable => Said::Usable(ms),
-            Head::Untold => Said::Untold(ms, ended(past)),
+            Head::Untold => Said::Untold(ms, ended(ms, past)),
         })
     })
 }
@@ -375,86 +428,112 @@ fn ms_then(text: &str) -> Option<(f64, &str)> {
 /// thread's words, each after a `;` of its own. The stall is looked
 /// for only straight after the wait and before any name, so no name
 /// the line carries can stand for it, and the line must go on from it
-/// as the launcher writes one (see `began`); how long it ran isn't
-/// kept. Reworded where it reads otherwise up to there or in what the
-/// watch knows: the launcher's words have changed, and a line read in
-/// part would pass a slow opening as one that tells nothing. Reworded
+/// as the launcher writes one (see `began`). How long it ran and where
+/// it began are kept only to tell a stall that ended before his pick,
+/// or before the line was written `waited` ms in where it says none,
+/// by their numbers and never by what the line names in it, which a
+/// daemon's words may be. Reworded where it reads otherwise up to
+/// there or in what the watch knows: the launcher's words have
+/// changed, and a line read in part would pass a slow opening as one
+/// that tells nothing. Reworded
 /// too where it names what ran in its stall and says no time: the
 /// launcher names a stall only once its watch counted a tick, and that
 /// tick gives the line its time, so such a line is an older launcher's
 /// or one whose time is said in other words, and passed as telling
 /// nothing it would hide an opening that was late.
-fn ended(past: &str) -> Ended {
+fn ended(waited: f64, past: &str) -> Ended {
     let shaped = || {
         let (from, stall) = past.split_once(", its longest stall ").ok_or(())?;
-        let (_, past) = ms_then(stall).ok_or(())?;
-        let whence = [" from the chord", " from the ask"].contains(&from);
-        let named = began(past).filter(|_| whence).ok_or(())?;
-        match known(past)? {
-            None if named => Err(()),
-            before => Ok(before),
+        let (ran, past) = ms_then(stall).ok_or(())?;
+        if ![" from the chord", " from the ask"].contains(&from) {
+            return Err(());
+        }
+        let at = began(past)?;
+        let told = known(past)?;
+        match (told.before, at) {
+            (None, Some(_)) => Err(()),
+            (None, None) => Ok(Ended::Unbounded),
+            (Some(before), at) => {
+                let by = told.picked.map_or(waited - ROUNDED, |pick| pick + ROUNDED);
+                let stalled = ran >= STALLED && at.is_some_and(|at| at + ran <= by);
+                Ok(if stalled {
+                    Ended::Stalled(before)
+                } else {
+                    Ended::Before(before)
+                })
+            }
         }
     };
-    match shaped() {
-        Ok(Some(before)) => Ended::Before(before),
-        Ok(None) => Ended::Unbounded,
-        Err(()) => Ended::Reworded,
-    }
+    shaped().unwrap_or(Ended::Reworded)
 }
 
-/// Whether a line that goes on `past` its longest stall's ms as the
-/// launcher writes one names what ran in the stall: `, X ms in: ` and
-/// the names, or, for a stall the launcher names nothing in, the line's
-/// end, its `, closed first` or the `;` its later words open with. None
-/// where it goes on as neither.
-fn began(past: &str) -> Option<bool> {
+/// How many ms in the longest stall began, where a line that goes on
+/// `past` that stall's ms as the launcher writes one names what ran in
+/// it: `, X ms in: ` and the names. None for a stall the launcher
+/// names nothing in, which goes on with the line's end, its `, closed
+/// first` or the `;` its later words open with, and an error where it
+/// goes on as neither.
+fn began(past: &str) -> Result<Option<f64>, ()> {
     if past.is_empty() || past.starts_with(SHUT) || past.starts_with(';') {
-        return Some(false);
+        return Ok(None);
     }
-    let (_, past) = ms_then(past.strip_prefix(", ")?)?;
-    past.starts_with(" in: ").then_some(true)
+    let (at, past) = past.strip_prefix(", ").and_then(ms_then).ok_or(())?;
+    if past.starts_with(" in: ") {
+        Ok(Some(at))
+    } else {
+        Err(())
+    }
 }
 
-/// The earliest an opening could have been usable, in ms, as the part
-/// of its line `past` its stall that says what the watch knows gives
-/// it: `; not usable before N ms, picked P ms in, asked again`, each of
-/// the three only where known, the first there after the `;` and the
-/// rest after a comma, in that order, then the line's end or the `;`
-/// of its closing words. None where the part is left out or says no
+/// What a line's watch knows, as `known` reads it: the earliest the
+/// opening could have been usable and when he picked, each in ms and
+/// only where the line says it.
+#[derive(Default)]
+struct Knows {
+    before: Option<f64>,
+    picked: Option<f64>,
+}
+
+/// The earliest an opening could have been usable and when he picked,
+/// in ms, as the part of its line `past` its stall that says what the
+/// watch knows gives them: `; not usable before N ms, picked P ms in,
+/// asked again`, each of the three only where known, the first there
+/// after the `;` and the rest after a comma, in that order, then the
+/// line's end or the `;` of its closing words. None where the part is left out or says no
 /// such time, and an error where it reads otherwise. A stall's names
 /// come before it and are written as they are, so the part is taken
 /// from the last place one of its three openings stands: a name
 /// holding one is followed by the line's own, since a stall is named
 /// only once a tick was counted and that tick gives the line its time
 /// (`ended` refuses a line that names a stall and has none).
-/// When he picked is read past and not kept: it is said for a step in
-/// or an ask as for a run, so it tells nothing of whose work followed,
-/// and the time before it is the launcher's own bound. A part whose
-/// opening words have changed reads as the line's closing words, which
-/// are the collector's and the thread's to word, and so as no time:
-/// that passes only a line naming no stall.
-fn known(past: &str) -> Result<Option<f64>, ()> {
+/// When he picked moves no time: it is said for a step in or an ask as
+/// for a run, and the time before it is the launcher's own bound. It
+/// is kept only to tell a stall that ended before it, which his pick's
+/// work wasn't. A part whose opening words have changed reads as the
+/// line's closing words, which are the collector's and the thread's to
+/// word, and so as no time: that passes only a line naming no stall.
+fn known(past: &str) -> Result<Knows, ()> {
     let Some(at) = KNOWN.iter().filter_map(|opens| past.rfind(opens)).max() else {
-        return Ok(None);
+        return Ok(Knows::default());
     };
     let watch = past.get(at + "; ".len()..).ok_or(())?;
     let watch = watch.split_once(';').map_or(watch, |(knows, _)| knows);
     let mut says = watch.split(", ").peekable();
-    let mut before = None;
+    let mut told = Knows::default();
     if let Some(bound) = says
         .peek()
         .copied()
         .and_then(|s| s.strip_prefix("not usable before "))
     {
-        before = Some(ms_alone(bound, "").ok_or(())?);
+        told.before = Some(ms_alone(bound, "").ok_or(())?);
         says.next();
     }
     if let Some(pick) = says.peek().copied().and_then(|s| s.strip_prefix("picked ")) {
-        ms_alone(pick, " in").ok_or(())?;
+        told.picked = Some(ms_alone(pick, " in").ok_or(())?);
         says.next();
     }
     says.next_if_eq(&"asked again");
-    says.next().map_or(Ok(before), |_| Err(()))
+    says.next().map_or(Ok(told), |_| Err(()))
 }
 
 /// The time `text` is, `N ms` and then `ends` alone; none where it is
@@ -551,3 +630,7 @@ mod tests;
 #[cfg(test)]
 #[path = "launcher_spans_tests.rs"]
 mod spans_tests;
+
+#[cfg(test)]
+#[path = "launcher_slow_tests.rs"]
+mod slow_tests;
