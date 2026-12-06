@@ -30266,10 +30266,16 @@ mod tests {
             let quest = if room < 62 { UNKIN } else { TOP };
             (home.give(&format!("room-{room:02}"), quest)).expect("given to a room");
         }
+        // A machine whose every quest was taken back holds no mark,
+        // and is judged for nothing (our council 000071).
+        for gone in ["gone-00", "gone-01", "gone-02"] {
+            home.give(gone, UNKIN).expect("given");
+            home.take_back(gone, UNKIN).expect("taken back");
+        }
         let wanted = 2 + 64 * served.len();
         let before = crate::lines::said().len();
         let (skiff, osprey) = (hello_of("skiff", true), hello_of("osprey", false));
-        let mut to_osprey = exchange_with(home, &skiff, &osprey, true);
+        let mut to_osprey = exchange_with(home.clone(), &skiff, &osprey, true);
         // The first look judges 4,096: all of room-62's but its last
         // quest, and none of room-63's, which reaches nothing yet.
         let (_, first) = beside_said(&mut to_osprey).expect("said");
@@ -30281,15 +30287,38 @@ mod tests {
             "no more than the most are judged in one look: {first:?}"
         );
         // The next judges the sixty-six left and on round from the
-        // first, so not room-62's again: those read as last judged.
+        // first, so not room-62's first sixty-four again: those read
+        // as last judged. One of them keeps its documents home from
+        // here, which no machine that only reaches it is answered,
+        // so room-63, judged now, reaches it no longer, and room-62
+        // stands as it was judged before.
+        let marked = "QEST-20261201-R00000";
+        let readme = home.quests.join(marked).join("README.md");
+        let kept_home = format!("---\nparent: {TOP}\ndocuments: home\n---\n# Under\n");
+        std::fs::write(&readme, kept_home).expect("marked to keep its documents home");
         let (_, second) = beside_said(&mut to_osprey).expect("said again");
         let second = second.as_object().expect("the quests reached");
+        let both = |said: &serde_json::Map<String, Value>| {
+            let rest = said.iter().filter(|(id, _)| *id != marked);
+            let rest: Vec<&Value> = rest.map(|(_, names)| names).collect();
+            rest.len() == 64
+                && rest
+                    .iter()
+                    .all(|names| **names == json!(["room-62", "room-63"]))
+        };
         assert!(
-            second.len() == 65
-                && (second.values()).all(|names| *names == json!(["room-62", "room-63"])),
+            both(second) && second[marked] == json!(["room-62"]),
             "the next look judges what the last left, and what it leaves stands: {second:?}"
         );
-        assert_eq!(beside_said(&mut to_osprey), None, "and a third the same");
+        // The look after comes round to room-62's, so none waits for
+        // good: what was judged a round ago is judged again.
+        let (_, third) = beside_said(&mut to_osprey).expect("said a third time");
+        let third = third.as_object().expect("the quests reached");
+        assert!(
+            both(third) && !third.contains_key(marked),
+            "a round on, each is judged again: {third:?}"
+        );
+        assert_eq!(beside_said(&mut to_osprey), None, "and a fourth the same");
         let said = crate::lines::said();
         let said = said[before..].iter();
         let waits: Vec<&String> = said
