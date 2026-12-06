@@ -510,6 +510,16 @@ async fn where_no_folder_tells_a_process_a_carry_is_the_persons_or_the_nodes_own
         ) && refused.contains("asks of gull isn't proved"),
         "one not judged the person's: {refused}"
     );
+    // Nor is one the kernel names and nothing lists, for being named.
+    // What judges a listed process the person's is the system's own
+    // listing, which no test stands in for, so an end that an ssh
+    // login runs is not asked here.
+    shared.client = Some(crate::stand_in::pid(1));
+    let refused = (shared.carries_for("gull").await).expect_err("it carries nothing");
+    assert!(
+        refused.contains("it isn't judged the person's"),
+        "one named that nothing lists: {refused}"
+    );
     let answer = asks_to_carry(&shared, &json!({"Carry": {"machine": "gull"}})).await;
     assert_eq!(
         answer,
@@ -525,17 +535,31 @@ async fn where_no_folder_tells_a_process_a_carry_is_the_persons_or_the_nodes_own
 }
 
 /// Any session writes its own presence, and may name any process as
-/// the one that owns it: one naming the end of tern's link costs that
-/// end no `Carry` (council 000037: counted, it cost a machine every
-/// link another machine dialled). Checked beside the test below,
-/// since an end carried before a `Carry` was judged too.
+/// the one that owns it: one naming what started the end of tern's
+/// link costs that end no `Carry` (council 000037: counted, it cost
+/// a machine every link another machine dialled). It names the end's
+/// forebear and not the end, which is this node's own process here:
+/// a claim on that marks no asker, counted or not (council 000038).
+/// Checked beside the test below, since an end carried before a
+/// `Carry` was judged too.
 async fn a_sessions_claim_on_a_links_end_costs_it_no_carry(terns: &Shared<Memory>) {
+    let procs = ends_folder(terns).join("proc");
+    let above = crate::stand_in::pid(1);
+    let status =
+        |name: &str, parent: i32| format!("Name:\t{name}\nState:\tS (sleeping)\nPPid:\t{parent}\n");
+    let forebear = procs.join(above.to_string());
+    fs::create_dir_all(&forebear).expect("the forebear's folder is made");
+    fs::write(forebear.join("status"), status("sshd", 1)).expect("its status is written");
+    fs::write(forebear.join("cgroup"), "0::/system.slice/sshd.service\n")
+        .expect("its group is written");
+    let own = procs.join(std::process::id().to_string());
+    fs::write(own.join("status"), status("mycelium", above)).expect("the end's is written");
     terns.store.start_here(
         "s-forged",
         json!({"session": "s-forged", "addresses": ["FORGED"], "groups": [],
                "busy": false, "state": "listening",
                "at": jiff::Timestamp::now().to_string(),
-               "owner": {"pid": std::process::id()}}),
+               "owner": {"pid": above, "startTicks": 4242}}),
         true,
     );
     let answer = asks_to_carry(terns, &carry_tern()).await;
@@ -589,8 +613,27 @@ async fn a_carry_is_refused_to_a_fenced_process_and_to_a_claim_opened_and_not_he
     let shared = node(dir.path());
     let refused =
         |answer: &Value, why: &str| (answer["Err"].as_str()).is_some_and(|said| said.contains(why));
+    // A machine no person works on is held to the same, where the
+    // kernel's folder tells its processes, as a room's does.
+    let mut unattended = shared.clone();
+    unattended.processes = Arc::new(Processes::Folder("/nowhere/proc".into()).unattended());
+    let answer = asks_to_carry(&unattended, &carry_tern()).await;
+    assert!(
+        refused(&answer, "when it started couldn't be read"),
+        "one nothing is read of, where no person works: {answer}"
+    );
     let terns = ends_link(&shared, "tern");
     a_sessions_claim_on_a_links_end_costs_it_no_carry(&terns).await;
+    // A node that couldn't say its folders reads no claim, and says
+    // that and not that the end holds none.
+    let mut unsaid = terns.clone();
+    unsaid.keeps = Arc::new(Err("its folders weren't said".to_owned()));
+    let answer = asks_to_carry(&unsaid, &carry_tern()).await;
+    assert!(
+        refused(&answer, "this node couldn't say where it keeps its state")
+            && !refused(&answer, "it holds no claim"),
+        "where the node can't say its state: {answer}"
+    );
     let own = (ends_folder(&shared).join("proc")).join(std::process::id().to_string());
     let status = fs::read_to_string(own.join("status")).expect("its status");
     fs::write(own.join("status"), format!("{status}NoNewPrivs:\t1\n")).expect("it is barred");
