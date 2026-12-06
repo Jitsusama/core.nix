@@ -2029,21 +2029,26 @@ Three seams shape a link:
   its writer's word alone. Where a way kept says otherwise, the
   name's at another address or, the name having none, another
   name's at that one, or the name's way can't be taken, the far end
-  is a sibling nothing proved, and the node's log says which. It is
-  linked on under the name it said, but no way it says over that
-  link is kept, since its own word of its way would prove it at its
-  next dial. So nothing it says can mend the ways, and it is judged
-  again over the same link: at each look where the folder of ways
-  has changed, and once a minute where it hasn't, as a way lapses by
-  its time alone. Once the ways kept say nothing against it, it is
-  the machine its line reaches from then, as the log says, and ways
-  cross: a room given an address a room gone within the day held is
-  a sibling proven once its own way is kept. A far end held is never
-  judged again, so a way passed on since proves nothing against it.
-  A sibling that says a wrong way first under a name none is kept
-  for, and keeps saying it, can so hold that name's machine unproven
-  here from its link's next opening for as long as it does, and
-  nothing more. A way a day unsaid is none kept, and another name's way
+  is a sibling nothing proved, and the node's log says which, and
+  again where that changes. It is linked on under the name it said,
+  but no way it says over that link is kept while it is so, since
+  its own word of its way would prove it at its next dial. So
+  nothing it says can mend the ways, and it is judged again over the
+  same link: at each look where the folder of ways has changed, or
+  had within two seconds of the last judging, and once a minute
+  where it hasn't, as a way lapses by its time alone. Once the ways
+  kept say nothing against it, it is the machine its line reaches
+  from then, as the log says, and ways cross, the latest 256 it said
+  while unheld heard then as if said then: a room given an address
+  a room gone within the day held is a sibling proven once its own
+  way is kept. A far end held is never judged again, so a way passed
+  on since proves nothing against it. A sibling that says a wrong
+  way first under a name none is kept for so holds unproven here,
+  from its link's next opening until a day after that way was last
+  said, that name's machine, and any machine no way is kept for that
+  a line reaches at the address it said. Being judged again gives it
+  no more than a way kept does (Discovery). A way a day unsaid is
+  none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
   way's address. An end that answers gates for

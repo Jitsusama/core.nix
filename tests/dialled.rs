@@ -42,8 +42,10 @@ impl Drop for Running {
 /// keeps what the node answers its start under another name.
 ///
 /// Where a file beside it holds a way's first words for that address,
-/// it asks one more start once the node says that way to it, and keeps
-/// what the node answers: what it is taken for by then.
+/// it asks one more start and one more quest once the node says that
+/// way to it, and keeps what the node answers each: what it is taken
+/// for by then. And where a file beside it holds ways it says for that
+/// address, it says them once answered and stays on the link.
 const STAND_IN: &str = r#"#!/bin/sh
 while [ "$1" != -- ]; do shift; done
 at=${2#*@}
@@ -77,12 +79,17 @@ while IFS= read -r line; do
         printf '%s\n' "$line" > "$dir/asking-later-$at"
         mv "$dir/asking-later-$at" "$dir/later-$at"
         ;;
+    *'"Started":{"ask":5,'*)
+        printf '%s\n' "$line" > "$dir/asking-quest-$at"
+        mv "$dir/asking-quest-$at" "$dir/quest-$at"
+        ;;
     *'"Ways"'*)
         if [ -n "$mark" ]; then
             case $line in
             *"$mark"*)
                 mark=
                 printf '%s\n' '{"Start":{"ask":4,"start":{"work":{},"command":["/none"]}}}'
+                printf '%s\n' '{"Hypha":{"ask":5,"quest":"QEST-20261206-TERN01","by":"5e551011"}}'
                 ;;
             esac
         fi
@@ -93,6 +100,9 @@ while IFS= read -r line; do
         if [ "$into" = answered ] && [ -e "$dir/way-$at" ]; then
             cat "$dir/way-$at"
             printf '%s\n' '{"Start":{"ask":2,"start":{"work":{},"command":["/none"]}}}'
+        fi
+        if [ "$into" = answered ] && [ -e "$dir/own-$at" ]; then
+            cat "$dir/own-$at"
         fi
         ;;
     esac
@@ -132,6 +142,12 @@ fn answered(home: &Path, address: &str) -> String {
 /// `address` reached asked once the node said ways to it.
 fn later(home: &Path, address: &str) -> String {
     answered_in(home, &format!("later-{address}"), 4)
+}
+
+/// What kestrel answered the quest that the machine its line to
+/// `address` reached asked once the node said ways to it.
+fn quested(home: &Path, address: &str) -> String {
+    answered_in(home, &format!("quest-{address}"), 5)
 }
 
 /// What kestrel answered the quest asked by the machine its line to
@@ -429,6 +445,11 @@ fn a_room_dialled_before_its_way_is_kept_is_held_once_it_is() {
         !held.contains(unproven),
         "it stays unproven over the same link once its own way is kept: {held}"
     );
+    let quest = quested(home, "192.0.2.8");
+    assert!(
+        !quest.contains("only over a link that came in by"),
+        "its quest is answered as one unproven's once its own way is kept: {quest}"
+    );
 
     // And a way passed on against a machine a line already reached,
     // before its own way of itself: kept, and it judges nothing down.
@@ -481,10 +502,63 @@ fn a_room_a_wrong_way_unproved_is_held_once_that_way_is_gone_or_written_over() {
         !lapsed.contains(unproven),
         "it stays unproven over the same link once the wrong way is gone: {lapsed}"
     );
+    assert!(
+        !bin.join("later-192.0.2.11").exists(),
+        "one a way kept still speaks against was held as another's way went"
+    );
     kept_anew(&ways, "osprey", "192.0.2.11");
     let written = later(home, "192.0.2.11");
     assert!(
         !written.contains(unproven),
         "it stays unproven over the same link once its way is the one its line proves: {written}"
+    );
+}
+
+// A far end says each way once, as its link opens, and again only an
+// hour on. What one said while the ways spoke against it was dropped,
+// so once it was held this node kept no word of its own of its way,
+// and let go each way it passed on, for that hour (our council on
+// judging again, F1, F11, F12 and F20).
+#[test]
+fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.8 ").expect("what it waits for");
+    // Its own way as its own word, and one it passes on.
+    let at = now().to_string();
+    let says = json!({"Ways": {"ways": [
+        {"way": way("skiff", "192.0.2.8"), "at": at},
+        {"way": way("osprey", "192.0.2.30"), "at": at},
+    ]}});
+    fs::write(bin.join("own-192.0.2.8"), format!("{says}\n")).expect("the ways it says");
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let unproven = "a worker no pinned key proved to it";
+    let first = answered(home, "192.0.2.8");
+    assert!(
+        first.contains(unproven),
+        "one at an address another name's way holds is a sibling proven: {first}"
+    );
+    assert!(
+        !ways.join("osprey").exists(),
+        "a way an unheld end passed on is kept"
+    );
+
+    let mut maker = Maker::linked(home);
+    maker.says(&[way("skiff", "192.0.2.8")]);
+    let held = later(home, "192.0.2.8");
+    assert!(!held.contains(unproven), "it stays unproven: {held}");
+    let own = fs::read_to_string(ways.join("skiff")).expect("its way is kept");
+    assert!(
+        own.starts_with("# heard from skiff at "),
+        "what it said of its own way while unheld is lost once it is held: {own}"
+    );
+    let passed = fs::read_to_string(ways.join("osprey")).unwrap_or_default();
+    assert!(
+        passed.starts_with("# heard from skiff at ") && passed.contains("osprey 192.0.2.30 "),
+        "a way it passed on while unheld is lost once it is held: {passed}"
     );
 }

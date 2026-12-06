@@ -7400,7 +7400,8 @@ impl<S: Store> End<S> {
     /// address one gone within the day held reads so until its own
     /// way is kept, and would for the link's life. Once they speak
     /// against it no longer it is the machine its line reaches, as if
-    /// held from the first, and ways cross from the same look. One
+    /// held from the first, and ways cross from the same look, those
+    /// it said while unheld among them ([`Self::hear_ways`]). One
     /// held is never judged again: a way passed on since proves
     /// nothing against the machine a line already reached.
     async fn judge_again(&mut self) {
@@ -7430,13 +7431,18 @@ impl<S: Store> End<S> {
             }
             _ => return Ok(()),
         }
-        // Only its maker's ways wait, so who else made this machine
-        // is read for none of them.
-        let maker = ways::Maker::kept(self.made_by_other(), None);
+        // Its maker's ways wait, for which who else made this machine
+        // is not read, and those one said while the ways kept spoke
+        // against it, for which it is.
+        let made = self.made_by_other();
+        let places = (self.exchange.as_ref())
+            .filter(|_| !made && self.ways.as_deref().is_some_and(ways::Passing::waits))
+            .map(|exchange| exchange.places().clone());
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
         let (passing, says) = tokio::task::spawn_blocking(move || {
+            let maker = ways::Maker::kept(made, places.as_ref());
             passing.hear(Vec::new(), ways::now(), &maker);
             let says = passing.say(ways::now());
             (passing, says)
@@ -7457,9 +7463,14 @@ impl<S: Store> End<S> {
     /// else they are let go, which the log is told once. Where that
     /// waits on what this machine declares, so do they, for the next
     /// look ([`Self::say_ways`]), which the log is told as the first
-    /// of them waits.
+    /// of them waits. Those of a far end the ways kept speak against
+    /// wait too, unkept, for the look that holds it: it says each
+    /// once, and an hour would go by before it said them again.
     async fn hear_ways(&mut self, said: Vec<ways::Said>) -> io::Result<()> {
         if self.unheld.is_some() {
+            if let Some(ways) = self.ways.as_deref_mut() {
+                ways.wait(said);
+            }
             return Ok(());
         }
         match self.passes_ways() {
