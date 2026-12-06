@@ -750,6 +750,33 @@ fn a_folder_two_to_dos_reach_by_two_names_is_heard_once_one_is_gone() {
 }
 
 #[test]
+fn a_folder_no_to_do_waits_in_any_more_wakes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let was = dir.path().join("was");
+    fs::create_dir_all(&was).unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    // A folder where the file beside would be, so each tick says a line.
+    fs::create_dir_all(dir.path().join("verdicts.json")).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&was.join("x")));
+    let (mut running, told) = start_heard(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    // The to-do waiting there leaves for one that waits elsewhere.
+    let elsewhere = format!(
+        r#"{{"id":"g","title":"G","doneWhen":{{"signal":"file:{}"}}}}"#,
+        dir.path().join("x").display()
+    );
+    to_dos(dir.path(), "QEST-1", &elsewhere);
+    until(&running, |v| {
+        state(v, "QEST-1:f").is_none() && state(v, "QEST-1:g") == Some("waiting")
+    });
+    // What the ticks for the to-dos' own change said is let by.
+    lines_in_a_second(&mut running, &told);
+    fs::write(was.join("y"), "").unwrap();
+    let said = lines_in_a_second(&mut running, &told);
+    assert_eq!(said, 0, "a folder nothing waits in woke it: {said} lines");
+}
+
+#[test]
 fn what_a_link_in_its_own_place_leads_to_is_still_heard() {
     let dir = tempfile::tempdir().unwrap();
     let elsewhere = dir.path().join("elsewhere");
