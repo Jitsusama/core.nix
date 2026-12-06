@@ -187,7 +187,7 @@ fn every_figure_says_which_way_is_better_and_who_owns_it() {
         &Waits::default(),
         &opened(&[20.0, 31.0], &[], Some("journalctl ended with code 1: no")),
     );
-    assert_eq!(all.len(), 15);
+    assert_eq!(all.len(), 16);
     let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
     for (name, now, target) in [
         (HEARD, 1.0, 1.0),
@@ -298,8 +298,8 @@ fn the_launcher_s_slowest_time_until_usable_is_a_figure_of_its_own() {
     );
 }
 
-/// The usable figure of an hour that `read` these openings.
-fn usable_of(read: &Opened) -> Measure {
+/// The figure called `name` of an hour that `read` these openings.
+fn figure_of(read: &Opened, name: &str) -> Measure {
     measures(
         &call(),
         "a fake camera",
@@ -308,8 +308,141 @@ fn usable_of(read: &Opened) -> Measure {
         read,
     )
     .into_iter()
-    .find(|m| m.measure == "launcher usable ms p99")
+    .find(|m| m.measure == name)
     .unwrap()
+}
+
+/// The usable figure of an hour that `read` these openings.
+fn usable_of(read: &Opened) -> Measure {
+    figure_of(read, "launcher usable ms p99")
+}
+
+/// The lines the launcher's figures are read from, each as the shell's
+/// journal gives what the launcher `said` past its tag.
+fn journal(said: &[&str]) -> String {
+    let line = |said: &&str| format!("1000.0 main quickshell[1]: launcher: opening {said}\n");
+    said.iter().map(line).collect::<Vec<_>>().concat()
+}
+
+#[test]
+fn the_lines_the_hour_couldn_t_time_are_a_figure_of_their_own_held_to_none() {
+    let untimed = |read: &Opened| figure_of(read, "launcher lines the hour couldn't time");
+    // An hour whose every line read: none, on target, owed to the
+    // launcher's owner if it ever isn't.
+    let whole = crate::launcher::from(
+        Some(0),
+        &journal(&["presented 20 ms from the chord", "usable 20 ms"]),
+        "",
+    );
+    let none = untimed(&whole);
+    assert_eq!(
+        (none.now, none.target, none.lower_is_better, none.owner),
+        (Some(0.0), 0.0, true, "XY9H5C"),
+        "an hour whose every line read didn't count none, held to none"
+    );
+    assert_eq!(
+        none.behind,
+        ["0 of the lines journalctl gave as an opening's in the last hour gave the hour no time"],
+    );
+    // A journal that couldn't be read shows none and can't say so: the
+    // figure is unread, never on target.
+    let unread = untimed(&opened(&[], &[], Some("journalctl ended with code 2")));
+    assert_eq!(
+        (unread.now, unread.behind.last().map(String::as_str)),
+        (
+            None,
+            Some("the shell's journal wasn't read whole: journalctl ended with code 2")
+        ),
+        "a journal not read counted as an hour whose every line read"
+    );
+    // Lines given of which none read, the shell's words before the tag
+    // moved: each is counted, and the first is shown.
+    let moved = "1.0 main quickshell[1]: [info] qml.js: launcher: opening usable 80 ms\n";
+    let moved = untimed(&crate::launcher::from(Some(0), moved, ""));
+    assert_eq!(
+        moved.now,
+        Some(1.0),
+        "a line none of which read wasn't counted"
+    );
+    assert_eq!(
+        moved.behind,
+        [
+            "1 of the lines journalctl gave as an opening's in the last hour gave the hour \
+             no time",
+            "1 didn't read as the launcher's own",
+            "the first not the launcher's own: main quickshell[1]: [info] qml.js: launcher: \
+             opening usable 80 ms",
+            "the shell's journal wasn't read whole: journalctl gave 1 line holding an \
+             opening's words, and none read as the launcher's own",
+        ],
+        "the figure doesn't say which lines it counts, or show the first of them"
+    );
+}
+
+#[test]
+fn a_time_past_a_minute_is_counted_as_one_and_a_line_that_can_t_be_timed_is_said() {
+    // A thread hung past a minute: its opening's time on screen says
+    // more than any opening takes, and is the hour's slowest, not one
+    // left out. Beside it a usable time that long, which the launcher
+    // doesn't write, and an opening shut while its thread still hung.
+    // Each of the two counts as one that said, so the third on screen
+    // is the one allowed not to have said yet.
+    let read = crate::launcher::from(
+        Some(0),
+        &journal(&[
+            "presented 61000 ms from the chord",
+            "usable 61000 ms from the chord",
+            "presented 20 ms from the chord",
+            "not usable 3000 ms from the chord, its longest stall 2960 ms, 40 ms in: x, \
+             closed first",
+            "presented 22 ms from the chord",
+        ]),
+        "",
+    );
+    let shown = figure_of(&read, "launcher open ms p99");
+    assert_eq!(
+        shown.now,
+        Some(60_000.0),
+        "a time on screen past a minute was left out of the hour's slowest"
+    );
+    assert_eq!(
+        shown.behind,
+        [
+            "3 openings in the last hour, chord or ask to on screen",
+            "1 of them said a time on screen past 60 s, a hang's or a stepped clock's, \
+             each read as that",
+        ],
+        "a time on screen read as the bound wasn't said"
+    );
+    let usable = usable_of(&read);
+    assert_eq!(usable.now, None, "a line no time came from was timed");
+    assert_eq!(
+        usable.behind,
+        [
+            "0 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "1 more are untimed, their lines not saying they were late: a quick pick's \
+             closing, a close pressed while its thread still hung, or a second ask ends \
+             one so",
+            "1 of those ended on a stall of a second or more, too long to be a pick's \
+             closing: a slow opening its line can't time",
+            "1 more said a usable time past 60 s, which the launcher doesn't write, and \
+             are left untimed",
+        ],
+        "the usable figure doesn't say which lines it could take no time from"
+    );
+    let untimed = figure_of(&read, "launcher lines the hour couldn't time");
+    assert_eq!(untimed.now, Some(2.0));
+    assert_eq!(
+        untimed.behind,
+        [
+            "2 of the lines journalctl gave as an opening's in the last hour gave the hour \
+             no time",
+            "1 said a usable time past 60 s, which the launcher doesn't write",
+            "1 ended on a stall of a second or more and couldn't say how late: shut while \
+             its thread still hung, or asked again over one that did",
+        ],
+        "the figure of lines not timed doesn't say what kind each was"
+    );
 }
 
 #[test]
@@ -362,8 +495,8 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
             "3 more are untimed, their lines not saying they were late: a quick pick's \
              closing, a close pressed while its thread still hung, or a second ask ends \
              one so",
-            "1 said a time past 60 s: a wait, a hang's or a stepped clock's, is read as \
-             that, and a usable time, which the launcher doesn't write, is left untimed",
+            "1 of them waited past 60 s by their lines' least, a hang's or a stepped \
+             clock's, each read as that",
         ],
         "the note doesn't say which openings the figure counts as waits, or leaves out"
     );
@@ -406,16 +539,16 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
 fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
     // Three on screen: one usable in 20 ms, one shut whose line past
     // its wait isn't the launcher's words, and one yet to say. Beside
-    // them: a time on screen past a minute, and a folder's name another
-    // part of the shell logged. None is an opening timed, none passes
-    // unsaid, and the line not read still counts as one that said.
+    // them: a folder's name another part of the shell logged. Neither
+    // is an opening timed, neither passes unsaid, each is counted in
+    // the figure of lines not timed with the line itself shown, and
+    // the line not read still counts as one that said.
     let line = |said: &str| format!("1000.0 main quickshell[1]: {said}\n");
     let journal = [
         line("launcher: opening presented 20 ms from the chord"),
         line("launcher: opening presented 21 ms from the chord"),
         line("launcher: opening presented 22 ms from the chord"),
         line("launcher: opening usable 20 ms from the chord, its longest stall 12 ms"),
-        line("launcher: opening presented 61000 ms from the chord"),
         line("launcher: opening not usable 900 ms after the chord, closed first"),
         line("sessions: x, its folder, /a/launcher: opening usable 900 ms /b, is gone"),
     ]
@@ -445,10 +578,25 @@ fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
         shown.behind,
         [
             "3 openings in the last hour, chord or ask to on screen",
-            "1 more said a time on screen past 60 s and are left out",
             "1 of the lines journalctl gave didn't read as the launcher's own",
         ],
-        "a time on screen past a minute was left out unsaid, or another's line was"
+        "another's line was left out of the time on screen unsaid"
+    );
+    let untimed = named("launcher lines the hour couldn't time");
+    assert_eq!(untimed.now, Some(2.0), "a line not read wasn't counted");
+    assert_eq!(
+        untimed.behind,
+        [
+            "2 of the lines journalctl gave as an opening's in the last hour gave the hour \
+             no time",
+            "1 didn't read as the launcher's own",
+            "1 didn't read past the wait as the launcher writes one",
+            "the first not the launcher's own: main quickshell[1]: sessions: x, its folder, \
+             /a/launcher: opening usable 900 ms /b, is gone",
+            "the first not reading past its wait: main quickshell[1]: launcher: opening not \
+             usable 900 ms after the chord, closed first",
+        ],
+        "the figure doesn't say which lines it counts, or show the first of each kind"
     );
     assert_eq!(
         (usable.now, shown.now),

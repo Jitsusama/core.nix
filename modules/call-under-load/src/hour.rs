@@ -20,6 +20,11 @@ const LAUNCHER: &str = "XY9H5C";
 /// used: its list drawn and its keys taken, the time his hands feel.
 const ON_SCREEN: &str = "launcher open ms p99";
 const USABLE: &str = "launcher usable ms p99";
+/// How many of the lines journalctl gave as an opening's the hour could
+/// take no time from, held to none: a count of the reader's own misses,
+/// so a launcher whose words it has stopped reading is owed as a figure
+/// and not said in a note beside two that read as fine.
+const UNTIMED: &str = "launcher lines the hour couldn't time";
 /// The most an opening may take until it can be used, in ms: from the
 /// chord to the launcher taking his keys, as docs/design.md's Latency
 /// Budgets hold it, and as cadence's axes and health hold the same line
@@ -195,10 +200,11 @@ fn sound(call: &Call) -> Vec<Measure> {
     ]
 }
 
-/// The launcher's two figures from the openings `read` in the shell's
-/// journal, the hour's p99 until on screen and until it could be used,
-/// which is its slowest in an hour of under a hundred openings; each
-/// note says when the journal wasn't read whole, and why. An opening the
+/// The launcher's three figures from the openings `read` in the shell's
+/// journal: the hour's p99 until on screen and until it could be used,
+/// which is its slowest in an hour of under a hundred openings, and how
+/// many lines gave the hour no time (see `untimed`); each note says
+/// when the journal wasn't read whole, and why. An opening the
 /// launcher never told usable counts as the least its line allows it to
 /// have been, where that is past the bar: it was at least that late. A
 /// journal read in part still files what it gave, beside why: a file
@@ -206,7 +212,7 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
 /// counted in both notes, so a figure of part of them says so.
-fn launcher(read: &Opened) -> [Measure; 2] {
+fn launcher(read: &Opened) -> [Measure; 3] {
     let p99 = |took: &[f64]| crate::figures::percentile(took, 99);
     let noted = |mut behind: Vec<String>| {
         if let Some(why) = &read.unread {
@@ -227,7 +233,8 @@ fn launcher(read: &Opened) -> [Measure; 2] {
     )];
     if read.shown_over > 0 {
         shown.push(format!(
-            "{} more said a time on screen past {} s and are left out",
+            "{} of them said a time on screen past {} s, a hang's or a stepped clock's, \
+             each read as that",
             read.shown_over,
             crate::launcher::LONGEST / 1000.0
         ));
@@ -239,11 +246,63 @@ fn launcher(read: &Opened) -> [Measure; 2] {
     [
         measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
         measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
+        untimed(read),
     ]
     .map(|figure| Measure {
         owner: LAUNCHER,
         ..figure
     })
+}
+
+/// How many of the lines journalctl gave as an opening's the hour took
+/// no time from, among those `read`, with what kind each was and the
+/// first line of each kind that didn't read, so what moved shows. A
+/// journal not read whole that shows none can't say there were none,
+/// and reads as unread, never as on target.
+fn untimed(read: &Opened) -> Measure {
+    let count = read.untimed();
+    let mut behind = vec![format!(
+        "{count} of the lines journalctl gave as an opening's in the last hour gave the \
+         hour no time"
+    )];
+    let past = format!(
+        "said a usable time past {} s, which the launcher doesn't write",
+        crate::launcher::LONGEST / 1000.0
+    );
+    for (many, what) in [
+        (
+            read.passed_over + read.none_read,
+            "didn't read as the launcher's own",
+        ),
+        (
+            read.unshaped,
+            "didn't read past the wait as the launcher writes one",
+        ),
+        (read.usable_over, past.as_str()),
+        (
+            read.hung,
+            "ended on a stall of a second or more and couldn't say how late: shut while \
+             its thread still hung, or asked again over one that did",
+        ),
+    ] {
+        if many > 0 {
+            behind.push(format!("{many} {what}"));
+        }
+    }
+    for (what, first) in [
+        ("the first not the launcher's own", &read.first_passed),
+        ("the first not reading past its wait", &read.first_unshaped),
+    ] {
+        if let Some(line) = first {
+            behind.push(format!("{what}: {line}"));
+        }
+    }
+    if let Some(why) = &read.unread {
+        behind.push(format!("the shell's journal wasn't read whole: {why}"));
+    }
+    let told = count > 0 || read.unread.is_none();
+    let now = told.then(|| f64::from(u32::try_from(count).unwrap_or(u32::MAX)));
+    measure(UNTIMED, now, 0.0, true, behind)
 }
 
 /// What the usable figure counts among the openings `read`, `late` of
@@ -272,6 +331,13 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
              ask ends one so"
         ));
     }
+    if read.hung > 0 {
+        said.push(format!(
+            "{} of those ended on a stall of a second or more, too long to be a pick's \
+             closing: a slow opening its line can't time",
+            read.hung
+        ));
+    }
     if read.unshaped > 0 {
         said.push(format!(
             "{} more are untimed, their lines not reading past the wait as the launcher \
@@ -279,16 +345,23 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
             read.unshaped
         ));
     }
+    let longest = crate::launcher::LONGEST / 1000.0;
     if read.over > 0 {
         said.push(format!(
-            "{} said a time past {} s: a wait, a hang's or a stepped clock's, is read as \
-             that, and a usable time, which the launcher doesn't write, is left untimed",
-            read.over,
-            crate::launcher::LONGEST / 1000.0
+            "{} of them waited past {longest} s by their lines' least, a hang's or a \
+             stepped clock's, each read as that",
+            read.over
+        ));
+    }
+    if read.usable_over > 0 {
+        said.push(format!(
+            "{} more said a usable time past {longest} s, which the launcher doesn't \
+             write, and are left untimed",
+            read.usable_over
         ));
     }
     // One opening may be on screen, and not yet said, as the hour is read.
-    let told = read.usable.len() + read.untold.len() + read.unshaped;
+    let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over;
     if read.opens.len() > told + 1 {
         said.push(format!(
             "{} openings were on screen, and only {told} said whether they could be used",
@@ -299,7 +372,7 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
 }
 
 /// The hour's figures: the call's, the apps' waits and the launcher's
-/// two, from the openings `opened` in the shell's journal.
+/// three, from the openings `opened` in the shell's journal.
 pub fn measures(
     call: &Call,
     stand_in: &str,
