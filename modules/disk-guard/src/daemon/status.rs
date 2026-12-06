@@ -754,7 +754,7 @@ impl Guard {
             .filter(|passing| passing.path == path)
             .map(|passing| passing.since);
         let since = told.unwrap_or_else(wall_now);
-        if told.is_none() {
+        if false && told.is_none() {
             let line = Line::Start {
                 // As its own line is, so the journal, sorted by time,
                 // keeps the start before it.
