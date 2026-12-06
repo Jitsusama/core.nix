@@ -2343,8 +2343,7 @@ fn listing(listed: &str) -> HashMap<i32, (String, i32)> {
 /// would put the seat above every process the node starts, each link it
 /// dials among them, though the seat started none of them.
 fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
-    claim.pid == Some(process)
-        && u32::try_from(process).is_ok_and(|process| process != std::process::id())
+    claim.pid == Some(process) && u32::try_from(process) != Ok(std::process::id())
 }
 
 /// The sessions of `claims` whose process is the asker or one of its
