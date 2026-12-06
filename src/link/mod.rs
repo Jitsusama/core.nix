@@ -30503,12 +30503,15 @@ mod tests {
         says(&mut far_writing, &[Frame::Hello(tern), have, lasting]).await;
 
         // Three keeps go by with the file kept from it, each of which
-        // would say skiff has handed over.
+        // would say skiff has handed over. The first Machine said is
+        // the opening's, and a keep says its own before it would hand
+        // over, so by the fifth three keeps have asked (council 000010:
+        // counted to the fourth, only two had).
         let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
-        let mut keeps = 0;
+        let mut said_of_itself = 0;
         let heard = heard_at_length(&mut lines, |frame| {
-            keeps += usize::from(matches!(frame, Frame::Machine(_)));
-            keeps == 4
+            said_of_itself += usize::from(matches!(frame, Frame::Machine(_)));
+            said_of_itself == 5
         })
         .await;
         assert!(

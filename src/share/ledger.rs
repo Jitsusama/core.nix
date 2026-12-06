@@ -1245,6 +1245,15 @@ pub fn is_quest(id: &str) -> bool {
     )
 }
 
+/// Stand in, for the tests alone, until a scan that passes over what
+/// it may not read, as a look's does, is told from one that doesn't.
+#[cfg(test)]
+impl Ledger {
+    pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
+        self.scan(quest, machine)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1308,7 +1317,7 @@ mod tests {
             keys
         };
         let scan = ledger
-            .scan(&quest, "skiff")
+            .scan_past(&quest, "skiff")
             .expect("a scan passes over what it may not read");
         assert_eq!(
             scan.changed,
@@ -1372,7 +1381,7 @@ mod tests {
         let Some(shut) = Shut::at(&quest.record) else {
             return;
         };
-        let scan = ledger.scan(&quest, "skiff").expect("scanned");
+        let scan = ledger.scan_past(&quest, "skiff").expect("scanned");
         assert_eq!(scan.unread, ["record/"], "the record is told as itself");
         assert!(scan.changed.is_empty(), "nothing is seen to change");
         assert_eq!(ledger.files, before, "and every file stands as held");
@@ -1390,10 +1399,15 @@ mod tests {
         let scratch = dir.path().join("scratch");
         let folders = BTreeSet::from(["notes".to_owned()]);
         let quest = quest(dir.path()).sharing(scratch.clone(), folders);
-        for path in ["README.md", "attachments/a.md"] {
+        for path in [
+            "README.md",
+            "attachments/a.md",
+            "plans/drafts/n.md",
+            "own/private/o.md",
+        ] {
             write(&quest, path, "one");
         }
-        for path in ["notes/shut/d.md", "notes/e.md", "logs/f.md"] {
+        for path in ["notes/shut/d.md", "notes/shut-more/e.md", "notes/f.md"] {
             let path = scratch.join(path);
             fs::create_dir_all(path.parent().expect("a file has a folder")).expect("made");
             fs::write(path, "one").expect("written");
@@ -1403,8 +1417,9 @@ mod tests {
         let held = ledger.files.clone();
         let paths = [
             scratch.join("notes/shut"),
-            scratch.join("logs"),
             quest.record.join("attachments"),
+            quest.record.join("plans/drafts"),
+            quest.record.join("own/private"),
         ];
         let Some(shut) = paths
             .iter()
@@ -1414,15 +1429,43 @@ mod tests {
             return;
         };
 
+        // A file goes from the folder beside the one kept from it, whose
+        // name begins as that one's does.
+        fs::remove_file(scratch.join("notes/shut-more/e.md")).expect("removed");
+
         // By hand: with no folder of the scratch told of, the file under
-        // one is entered as deleted, and this leg fails.
-        let mut scan = ledger.scan(&quest, "skiff").expect("scanned");
+        // one is entered as deleted, and this leg fails; as it does with
+        // a folder within the quest's documents or its own told of,
+        // where nothing this machine carries lies.
+        let mut scan = ledger.scan_past(&quest, "skiff").expect("scanned");
         scan.unread.sort();
         assert_eq!(
             scan.unread,
             ["record/attachments", "scratch/notes/shut"],
-            "a scratch folder it shares is told of as the record's are, and one it \
-             doesn't share is not"
+            "a scratch folder it shares is told of as the record's are, and a folder \
+             nothing carried lies under is not"
+        );
+        // By hand: with a file taken to lie under a folder whose key its
+        // own only begins with, this one is never found gone.
+        assert_eq!(
+            scan.changed,
+            ["scratch/notes/shut-more/e.md"],
+            "a file gone from the folder beside it is found gone"
+        );
+        // Council 000010: passing over is the look's alone. By hand: with
+        // every scan passing over as a look's does, a reader that asks
+        // whether a quest reached a machine reads what was last held of
+        // a path as what is there, and this leg fails.
+        let refused = ledger
+            .clone()
+            .scan(&quest, "skiff")
+            .expect_err("a path is kept from it");
+        let named = quest.record.join("attachments");
+        assert!(
+            refused.kind() == io::ErrorKind::PermissionDenied
+                && refused.to_string().contains(&named.display().to_string()),
+            "a scan that isn't a look's fails, naming the first path it may not \
+             read: {refused}"
         );
         for key in ["scratch/notes/shut/d.md", "record/attachments/a.md"] {
             assert_eq!(
@@ -1434,7 +1477,7 @@ mod tests {
         // By hand: with a folder told of whatever the quest carries,
         // each of these tells of one, and this leg fails.
         let alone = quest.clone().readme_alone();
-        let scan = ledger.scan(&alone, "skiff").expect("scanned");
+        let scan = ledger.scan_past(&alone, "skiff").expect("scanned");
         assert!(
             scan.unread.is_empty(),
             "a quest carrying its README alone tells of no folder beside it: {:?}",
@@ -1442,7 +1485,7 @@ mod tests {
         );
         let waits = quest.clone().record_waits(true);
         assert_eq!(
-            ledger.scan(&waits, "skiff").expect("scanned").unread,
+            ledger.scan_past(&waits, "skiff").expect("scanned").unread,
             ["scratch/notes/shut"],
             "and one whose record waits to move aside tells of none of its record's"
         );

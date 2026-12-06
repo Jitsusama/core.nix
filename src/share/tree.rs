@@ -474,6 +474,13 @@ pub(crate) mod shut {
             } else {
                 fs::read(path).is_ok()
             };
+            if read {
+                // Said, so a run as root isn't taken for one that held.
+                eprintln!(
+                    "{} can't be shut to whoever runs this test, which holds nothing",
+                    path.display()
+                );
+            }
             (!read).then_some(shut)
         }
 

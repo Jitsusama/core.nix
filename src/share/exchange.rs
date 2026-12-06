@@ -9536,6 +9536,15 @@ fn clones_from(
     clones
 }
 
+/// Stand in, for the tests alone, until when a quest holding a path
+/// passed over is looked at again can be asked.
+#[cfg(test)]
+impl Exchange {
+    fn unread_again(&self, _id: &str) -> Option<Instant> {
+        None
+    }
+}
+
 /// Whether a quest's README says it has ended: its front matter's `status`
 /// is `concluded` or `retired`.
 fn has_ended(readme: &str) -> bool {
@@ -10171,7 +10180,37 @@ mod tests {
             said_holding("sharing quests with").is_empty(),
             "and no look failed"
         );
-        drop(shut);
+        // Council 000010 asked whether a watch refused the folder leaves
+        // the whole record unwatched, and so walked at each look.
+        assert!(
+            !near.watch.record_to_walk(KEPT_FIRST),
+            "its record is walked only once something is heard in it"
+        );
+
+        // Given back with nothing written in it since, and nothing heard
+        // of its bits: only the look again finds what it holds. By hand:
+        // with a look again that walks no more than was heard, this leg
+        // fails.
+        shut.open();
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        let says = near.look().expect("tern looks again");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "attachments/evidence/out.txt").as_deref(),
+            Some("its own\n"),
+            "given back, what it holds crosses with nothing heard to change"
+        );
+        // The record was watched while the folder couldn't be listed, so
+        // the watch holds nothing of the folder. By hand: with that watch
+        // left as it was once the folder is read, nothing made in it
+        // after is heard, and this leg fails.
+        talk(&mut near, &mut far);
+        let later = kept.join("later.txt");
+        fs::write(&later, "later\n").expect("written");
+        assert!(
+            near.watch.wait_for(&later, HEARD_WITHIN),
+            "and what is made in it from then on is heard"
+        );
     }
 
     // The guard that makes passing over safe, both ways: a folder the
@@ -10258,11 +10297,8 @@ mod tests {
         assert!(!near.keeps_unsaid(), "all it holds is said so far");
 
         let own = kept_from(&tern, "attachments/own.txt");
-        put(
-            &tern.places.quests,
-            &format!("{KEPT_FIRST}/attachments/own.txt"),
-            "its own\n",
-        );
+        let file = format!("{KEPT_FIRST}/attachments/own.txt");
+        put(&tern.places.quests, &file, "its own\n");
         let Some(shut) = Shut::at(&own) else {
             return;
         };
@@ -10315,11 +10351,8 @@ mod tests {
         }
         // By hand: with every look taken as the look again, this has
         // doubled three times.
-        assert_eq!(
-            near.unread_wait(KEPT_FIRST),
-            first,
-            "a look not due moves nothing"
-        );
+        let waits = near.unread_wait(KEPT_FIRST);
+        assert_eq!(waits, first, "a look not due moves nothing");
         for secs in [4, 8, 16, 32, 60, 60] {
             near.unread_due_in(KEPT_FIRST, Duration::ZERO);
             let says = near.look().expect("tern looks again");
@@ -10330,10 +10363,23 @@ mod tests {
                 "each look again that still can't read it waits longer, to a minute"
             );
         }
-        assert_eq!(
-            said_holding(path).len(),
-            2,
-            "and none of them says it again"
+        let said = said_holding(path).len();
+        assert_eq!(said, 2, "and none of them says it again");
+        // Council 000010: nothing held when the next look again comes.
+        // By hand: with it left where it was, so that every look is one,
+        // or set by another wait than the one said, or moved by a look
+        // that wasn't due, this leg fails.
+        let (minute, before) = (Duration::from_secs(60), Instant::now());
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        talk(&mut near, &mut far);
+        let again = near.unread_again(KEPT_FIRST).expect("a look again is set");
+        talk(&mut near, &mut far);
+        assert!(
+            before + minute <= again
+                && again <= Instant::now() + minute
+                && near.unread_again(KEPT_FIRST) == Some(again),
+            "the next comes its wait after the look that found it as it was, and \
+             a look before then leaves it there"
         );
 
         // Given its bits, with nothing heard of that: the look again
@@ -10347,14 +10393,12 @@ mod tests {
             Some("its own\n"),
             "once it can be read it crosses"
         );
-        assert_eq!(
-            near.unread_wait(KEPT_FIRST),
-            None,
-            "nothing is looked at again"
+        assert!(
+            near.unread_wait(KEPT_FIRST).is_none() && !near.keeps_unsaid(),
+            "nothing is looked at again, and all this end holds is said"
         );
-        assert!(!near.keeps_unsaid(), "and all this end holds is said");
         assert_eq!(
-            said_holding("can be read again").len(),
+            said_holding("passes over none of it any longer").len(),
             1,
             "which the journal says once"
         );
@@ -10371,14 +10415,18 @@ mod tests {
         shared(&tern, KEPT_FIRST, "# The first\n");
         let mut near = tern.exchange(&skiff);
         let ledger = tern.places.ledgers().look(KEPT_FIRST).expect("its ledger");
-        let quest = near.quest(KEPT_FIRST, &ledger);
         let set = |names: &[&str]| -> BTreeSet<String> {
             names.iter().map(|name| (*name).to_owned()).collect()
         };
+        // The quest as this link carries it, and as it does once its
+        // scratch folders are shared no longer.
+        let record = near.quest(KEPT_FIRST, &ledger);
+        let scratch = tern.places.scratch.join(KEPT_FIRST);
+        let quest = record.clone().sharing(scratch, set(&["notes", "logs"]));
         let keys = |keys: &[&str]| Some(keys.iter().map(|key| (*key).to_owned()).collect());
         let both = ["scratch/notes/own.txt", "scratch/notes/shut"];
         let (two, notes) = (Some(Duration::from_secs(2)), set(&["notes"]));
-        let again = || said_holding("can be read again").len();
+        let again = || said_holding("passes over none of it any longer").len();
 
         near.passes_over(KEPT_FIRST, &quest, &notes, false, keys(&both));
         assert_eq!(near.unread_wait(KEPT_FIRST), two, "two paths passed over");
@@ -10414,8 +10462,14 @@ mod tests {
         );
 
         // By hand: with every path named, however many, this leg fails.
-        let many = (0..10).map(|n| format!("scratch/notes/kept-{n}.txt"));
-        near.passes_over(KEPT_FIRST, &quest, &notes, false, Some(many.collect()));
+        let many = || {
+            Some(
+                (0..10)
+                    .map(|n| format!("scratch/notes/kept-{n}.txt"))
+                    .collect(),
+            )
+        };
+        near.passes_over(KEPT_FIRST, &quest, &notes, false, many());
         let said = said_holding("kept-0.txt");
         assert!(
             matches!(&said[..], [one] if one.contains("kept-7.txt")
@@ -10423,28 +10477,46 @@ mod tests {
                 && one.contains("and 2 more")),
             "eight are named and the rest counted: {said:?}"
         );
-        near.passes_over(KEPT_FIRST, &quest, &notes, false, keys(&[]));
-        assert_eq!(
-            (near.unread_wait(KEPT_FIRST), again()),
-            (None, 1),
-            "all read, nothing is passed over, which is said once"
+        // By hand: with what was passed over in a folder kept of a quest
+        // that shares the folder no longer, this leg fails, and a
+        // hand-over waits on it for good.
+        near.passes_over(KEPT_FIRST, &record, &set(&[]), false, None);
+        near.passes_over(KEPT_FIRST, &record, &set(&[]), false, None);
+        let lifted = said_holding("passes over none of it any longer");
+        assert!(
+            near.unread_wait(KEPT_FIRST).is_none()
+                && matches!(&lifted[..], [one] if one.contains("isn't shared")),
+            "a folder shared no longer holds nothing passed over, said once as \
+             what may have come of each path: {lifted:?}"
         );
 
-        // By hand: with every quest named, however many, this leg fails.
+        // By hand: with every quest named, however many, or every path
+        // of each, or a path however long, this leg fails: the line is
+        // passed on to whoever would let this machine go, by a relay
+        // that cuts a line past 4096 bytes.
+        let long = format!("record/attachments/{}", "x".repeat(3500));
+        let first = ["QEST-20261206-KEPR00", "QEST-20261206-KEPS00"];
+        near.passes_over(first[0], &quest, &set(&[]), false, keys(&[long.as_str()]));
+        near.passes_over(first[1], &quest, &notes, false, many());
         for n in 0..10 {
             let id = format!("QEST-20261206-KEPT{n:02}");
             near.passes_over(&id, &quest, &set(&[]), false, keys(&["record/own.txt"]));
         }
         assert!(
             near.keeps_unsaid(),
-            "ten quests each hold a path passed over"
+            "twelve quests each hold a path passed over"
         );
         let said = said_holding("handed over");
         assert!(
-            matches!(&said[..], [one] if one.contains("KEPT07")
-                && !one.contains("KEPT08")
-                && one.contains("and paths of 2 more")),
-            "eight quests are named and the rest counted: {said:?}"
+            matches!(&said[..], [one] if one.contains("KEPT06")
+                && !one.contains("KEPT07")
+                && !one.contains("KEPR00")
+                && one.contains("and paths of 4 more")
+                && one.contains("kept-0.txt and 9 more")
+                && !one.contains("kept-1.txt")
+                && one.len() <= 4096),
+            "eight quests that fit are named, each by one path and how many more, \
+             and the rest counted: {said:?}"
         );
     }
 
@@ -10480,6 +10552,231 @@ mod tests {
         near.watch.hear_anything();
         near.look().expect("tern looks");
         assert!(!near.keeps_unsaid(), "a look that stands says it all again");
+    }
+
+    // Council 000010: a look that failed part-way had taken in what it
+    // looked at before it failed, and what it had heard of the quest it
+    // failed at, and dropped what it was to say of them; the look after
+    // it, which stood, said none of that, and the end was taken to have
+    // said all it holds.
+    #[test]
+    fn what_a_failed_look_took_in_is_said_by_the_look_that_stands() {
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        shared(&tern, KEPT_SECOND, "# The second\n");
+        let scratch = tern.places.scratch.join(KEPT_SECOND);
+        let notes = scratch.join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        put(&scratch, "logs/first.txt", "first\n");
+        for folder in ["logs", "notes"] {
+            tern.places
+                .name_scratch(KEPT_SECOND, folder)
+                .expect("named");
+        }
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+
+        // The first quest changes, and so does a folder of the second,
+        // whose other folder is no folder now: the look takes in the
+        // first, hears of the second, and fails walking it. The watcher
+        // tells of each in order, so all three are heard by then.
+        let readme = format!("{KEPT_FIRST}/README.md");
+        put(&tern.places.quests, &readme, "# The first, on\n");
+        put(&scratch, "logs/more.txt", "more\n");
+        fs::remove_dir(&notes).expect("removed");
+        fs::write(&notes, "no folder\n").expect("written");
+        assert!(
+            near.watch.wait_for(&notes, HEARD_WITHIN),
+            "the watcher hears the folder go"
+        );
+        let _ = near.look();
+        assert!(
+            near.keeps_unsaid(),
+            "a look that can't walk a folder fails, and hasn't said all this end holds"
+        );
+
+        fs::remove_file(&notes).expect("removed");
+        fs::create_dir(&notes).expect("made again");
+        let says = near.look().expect("tern looks");
+        carry(says, &mut near, &mut far);
+        // By hand: with what a look was to say dropped where it fails,
+        // this leg fails.
+        assert_eq!(
+            at_home(&skiff, KEPT_FIRST, "README.md").as_deref(),
+            Some("# The first, on\n"),
+            "what it looked at before it failed is said by the look that stands"
+        );
+        // By hand: with the quest a look failed at walked only as far as
+        // is heard since, this leg fails.
+        let more = skiff.places.scratch.join(KEPT_SECOND).join("logs/more.txt");
+        assert_eq!(
+            fs::read_to_string(more).ok().as_deref(),
+            Some("more\n"),
+            "as is what it had heard of the quest it failed at"
+        );
+        assert!(!near.keeps_unsaid(), "so it holds nothing unsaid");
+    }
+
+    // Council 000010: hearing what the other end holds looked at each
+    // file it named, and one under a folder kept from this machine
+    // failed the whole Holds: the quest was refused, and nothing named
+    // after that file was asked for, at each retry.
+    #[test]
+    fn what_the_other_end_holds_at_a_path_kept_from_this_one_costs_only_that_path() {
+        use super::super::tree::shut::Shut;
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let first = |path: &str| format!("{KEPT_FIRST}/{path}");
+        let (out, last) = ("attachments/evidence/out.txt", "attachments/last.md");
+        put(&tern.places.quests, &first(out), "one\n");
+        put(&tern.places.quests, &first(last), "one\n");
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        let kept = kept_from(&tern, "attachments/evidence");
+        let Some(shut) = Shut::at(&kept) else {
+            return;
+        };
+        let here = |path: &str| fs::read_to_string(kept_from(&tern, path)).ok();
+        let home_says = |far: &mut Exchange, near: &mut Exchange, files: &[&str], text| {
+            for file in files {
+                put(&skiff.places.quests, &first(file), text);
+            }
+            far.watch.hear_anything();
+            let says = far.look().expect("skiff looks");
+            carry(says, far, near);
+        };
+
+        // Home says it holds the file anew before the room's node has met
+        // the folder. By hand: with nothing kept of a file passed over
+        // as it is heard, no look is due, and this leg fails.
+        home_says(&mut far, &mut near, &[out], "two, at home\n");
+        near.look().expect("tern looks");
+        let path = kept.to_str().expect("a path in words");
+        assert_eq!(
+            said_holding(path).len(),
+            1,
+            "the look after names the folder, with nothing heard to change"
+        );
+        // By hand: with the Holds failed at the file it can't look at,
+        // the file named after it is never asked for, and this leg fails.
+        home_says(&mut far, &mut near, &[out, last], "three, at home\n");
+        assert_eq!(
+            (here(last).as_deref(), near.refused.contains(KEPT_FIRST)),
+            (Some("three, at home\n"), false),
+            "what is named after the file kept from it crosses, the quest not refused"
+        );
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        // By hand: with a file heard of under a folder passed over named
+        // beside the folder, this counts two.
+        assert_eq!(
+            said_holding(path).len(),
+            1,
+            "and nothing more is said of the folder"
+        );
+
+        // Given back: the look again hears what home last said of it.
+        // By hand: with what was heard of it kept no longer than the
+        // Holds that said it, this leg fails.
+        shut.open();
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        let says = near.look().expect("tern looks again");
+        carry(says, &mut near, &mut far);
+        assert_eq!(
+            (here(out).as_deref(), near.unread_wait(KEPT_FIRST)),
+            (Some("three, at home\n"), None),
+            "once it can be read, what home holds of it is asked for"
+        );
+    }
+
+    // Council 000010: every path the mend's tests shut lay in a record,
+    // so nothing held that a look again walks the scratch folders too,
+    // when the first one comes, that a clone under a folder kept from
+    // this machine stays a clone, or that a quest stopped takes along
+    // what was passed over of it.
+    #[test]
+    fn a_scratch_folder_holding_what_cant_be_read_is_looked_at_again_whole() {
+        use super::super::tree::shut::Shut;
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let scratch = tern.places.scratch.join(KEPT_FIRST);
+        let origin = "[remote \"origin\"]\n\turl = https://nowhere.invalid/ttc.git\n";
+        put(&scratch, "notes/ttc/.git/config", origin);
+        put(&scratch, "notes/ttc/.git/HEAD", "ref: refs/heads/main\n");
+        put(&scratch, "notes/plan.md", "notes\n");
+        let named = |tern: &Machine| tern.places.name_scratch(KEPT_FIRST, "notes");
+        named(&tern).expect("named");
+        let (mut near, mut far) = (tern.exchange(&skiff), skiff.exchange(&tern));
+        talk(&mut near, &mut far);
+        put(&scratch, "notes/own.txt", "its own\n");
+        let paths = [scratch.join("notes/own.txt"), scratch.join("notes/ttc")];
+        let Some(shut) = paths
+            .iter()
+            .map(|path| Shut::at(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let (two, began) = (Duration::from_secs(2), Instant::now());
+        talk(&mut near, &mut far);
+        // By hand: with the first look again set sooner or later than
+        // the line says, this leg fails.
+        let again = near.unread_again(KEPT_FIRST).expect("a look again is set");
+        assert!(
+            began + two <= again && again <= Instant::now() + two,
+            "the first look again comes two seconds after the look that passed over it"
+        );
+        // By hand: with a clone under a folder that can't be listed taken
+        // as gone, as one a walk doesn't meet is, this leg fails.
+        let ledger = tern.places.ledgers().look(KEPT_FIRST).expect("its ledger");
+        assert!(
+            ledger.clones.contains_key("notes/ttc") && near.keeps_unsaid(),
+            "a clone it may not list stays a clone, and the hand-over waits"
+        );
+        // By hand: with a folder named for sharing counted past what it
+        // may not list, as a look passes over it, this leg fails.
+        assert!(
+            named(&tern).is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied),
+            "a folder is named for sharing only where all of it can be counted"
+        );
+
+        // By hand: with a look again that walks only the record, or only
+        // what was heard, this leg fails.
+        drop(shut);
+        near.unread_due_in(KEPT_FIRST, Duration::ZERO);
+        let says = near.look().expect("tern looks again");
+        carry(says, &mut near, &mut far);
+        let home = skiff.places.scratch.join(KEPT_FIRST).join("notes/own.txt");
+        assert_eq!(
+            fs::read_to_string(home).ok().as_deref(),
+            Some("its own\n"),
+            "given its bits, the scratch folder's file crosses with nothing heard"
+        );
+        // By hand: with its lifting left unsaid, whoever read why the
+        // hand-over waited reads nothing more, and this leg fails.
+        assert!(!near.keeps_unsaid() && !near.keeps_unsaid(), "all is said");
+        assert_eq!(
+            said_holding("is held back for that no longer").len(),
+            1,
+            "which the journal says once"
+        );
+
+        // By hand: with what was passed over kept of a quest shared no
+        // longer, this leg fails, and the hand-over waits for good.
+        put(&scratch, "notes/other.txt", "its own\n");
+        let Some(_shut) = Shut::at(&scratch.join("notes/other.txt")) else {
+            return;
+        };
+        talk(&mut near, &mut far);
+        assert!(near.unread_wait(KEPT_FIRST).is_some(), "passed over again");
+        tern.places.ledgers().stop(KEPT_FIRST).expect("stopped");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (near.unread_wait(KEPT_FIRST), near.keeps_unsaid()),
+            (None, false),
+            "a quest shared no longer holds nothing back"
+        );
     }
 
     #[test]
