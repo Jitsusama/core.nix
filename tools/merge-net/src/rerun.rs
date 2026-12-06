@@ -897,8 +897,10 @@ mod tests {
     }
 
     /// As `offered`, of an unfenced asker, each ask and start of whose
-    /// manager is stopped after a second.
-    fn offered_within_a_second(
+    /// manager is stopped after three seconds: long enough for one
+    /// that answers to answer on a loaded builder, and shorter than
+    /// the five a slow one takes.
+    fn offered_within_a_bound(
         name: &str,
         set: impl FnOnce(&StandIns),
     ) -> (Option<String>, StandIns) {
@@ -913,7 +915,7 @@ mod tests {
         };
         let stand_ins = StandIns::new(&format!("rerun-{name}"), "plain");
         set(&stand_ins);
-        let bound = ["timeout", "-k", "1", "1"];
+        let bound = ["timeout", "-k", "1", "3"];
         let said = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager));
         let _ = std::fs::remove_dir_all(&root);
         (said, stand_ins)
@@ -937,7 +939,7 @@ mod tests {
     // at its bound may be taken yet.
     #[test]
     fn an_asker_whose_manager_gave_no_answer_is_told_to_start_no_run_and_ask_again() {
-        let (said, stand_ins) = offered_within_a_second("silent", StandIns::answers_slowly);
+        let (said, stand_ins) = offered_within_a_bound("silent", StandIns::answers_slowly);
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose manager gave no answer wasn't told to ask again: {said:?}"
@@ -947,7 +949,7 @@ mod tests {
             (1, 0),
             "a manager that gave no answer was asked again, or a run started through it"
         );
-        let (said, stand_ins) = offered_within_a_second("start-silent", StandIns::starts_slowly);
+        let (said, stand_ins) = offered_within_a_bound("start-silent", StandIns::starts_slowly);
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose start got no answer was told to run the change itself: {said:?}"
@@ -957,7 +959,7 @@ mod tests {
             2,
             "the start wasn't tried once more"
         );
-        let (said, _) = offered_within_a_second("ask-silent", |stand_ins| {
+        let (said, _) = offered_within_a_bound("ask-silent", |stand_ins| {
             stand_ins.refuses_starts();
             stand_ins.answers_slowly_once_tried();
         });
@@ -1008,17 +1010,20 @@ mod tests {
         };
         let stand_ins = StandIns::new("rerun-stop-bound", "plain");
         stand_ins.stops_slowly();
-        let ask = ["timeout", "-k", "1", "0.6"];
+        // A stop takes four seconds here, an ask is given two and the
+        // start after it answers at once, so a loaded builder that is
+        // slow to start a program fails neither.
+        let ask = ["timeout", "-k", "1", "2"];
         let begun_within = |stop: &[&str]| {
             stand_ins.bounded(&ask, stop, nothing, |manager| {
                 begun(manager, &Door::Plain, &Rerun::Restart, &run)
             })
         };
         let began = std::time::Instant::now();
-        let waited_out = begun_within(&["timeout", "-k", "1", "4"]);
+        let waited_out = begun_within(&["timeout", "-k", "1", "12"]);
         assert!(
-            began.elapsed() >= std::time::Duration::from_secs(1),
-            "a stop that takes a second was cut off at an ask's bound: {:?}",
+            began.elapsed() >= std::time::Duration::from_secs(4),
+            "a stop that takes four seconds was cut off at an ask's bound: {:?}",
             began.elapsed()
         );
         assert_eq!(

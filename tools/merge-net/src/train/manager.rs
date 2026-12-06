@@ -121,6 +121,28 @@ pub enum Failed {
     Silent(String),
 }
 
+impl Failed {
+    /// What it says of the manager, for an asker that then knows
+    /// nothing of a unit: silence is the manager's, and may pass, where
+    /// a refusal by every door is the asker's shell's, and stands for
+    /// as long as that shell is the one asking.
+    pub fn of_the_manager(&self) -> &'static str {
+        match self {
+            Self::Refused(_) => "no door reached the user's manager from this shell",
+            Self::Silent(_) => "the user's manager gave no answer",
+        }
+    }
+
+    /// What its asker does about it: asking again ends a silence, and
+    /// never a refusal.
+    pub fn step(&self) -> &'static str {
+        match self {
+            Self::Refused(_) => "ask merge-net ready from a shell that reaches the user's manager",
+            Self::Silent(_) => "ask merge-net ready again",
+        }
+    }
+}
+
 impl fmt::Display for Failed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (Self::Refused(said) | Self::Silent(said)) = self;

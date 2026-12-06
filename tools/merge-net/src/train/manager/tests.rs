@@ -47,9 +47,11 @@ fn a_manager_that_answers_the_plain_door_is_asked_through_no_other() {
 }
 
 // No manager, no user to ask for, or no systemctl: nothing is reached,
-// so `ready` runs the change again alone as it did, and what the last
-// door asked said is kept for the asker, who otherwise reads only that
-// the change runs alone.
+// and what the last door asked said is kept for the asker, as a
+// refusal and not a silence, since asking again from that shell never
+// ends it. A run again is then left to its asker, a rider stays
+// aboard and a change beside the train is held, each told to ask from
+// a shell that does reach the manager (`going.rs`, `rerun.rs`).
 #[test]
 fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
     let stand_ins = StandIns::new("unreached", "neither");
@@ -132,7 +134,7 @@ fn a_manager_that_gives_no_answer_in_time_is_stopped_and_said() {
 fn a_plain_door_that_gives_no_answer_sends_the_ask_to_no_other() {
     let stand_ins = StandIns::new("slow-plain", "plain");
     stand_ins.plain_answers_slowly();
-    let reached = stand_ins.within(&["timeout", "-k", "1", "1"], nothing, |manager| {
+    let reached = stand_ins.within(&["timeout", "-k", "1", "3"], nothing, |manager| {
         manager.reached(&SHOW)
     });
     assert!(
@@ -154,7 +156,7 @@ fn a_plain_door_that_gives_no_answer_sends_the_ask_to_no_other() {
 fn a_start_that_gives_no_answer_in_time_is_told_apart_from_one_refused() {
     let stand_ins = StandIns::new("slow-start", "plain");
     let started = || {
-        stand_ins.within(&["timeout", "-k", "1", "1"], nothing, |manager| {
+        stand_ins.within(&["timeout", "-k", "1", "2"], nothing, |manager| {
             manager.started(&Door::Plain, Path::new("/fenced/net"), &unit())
         })
     };
@@ -229,14 +231,14 @@ fn the_users_own_manager_is_asked_and_started_within_a_bound_and_by_no_case() {
 fn a_stop_is_waited_on_longer_than_an_ask() {
     let stand_ins = StandIns::new("stops", "plain");
     stand_ins.stops_slowly();
-    let ask = ["timeout", "-k", "1", "0.3"];
+    let ask = ["timeout", "-k", "1", "2"];
     let stopped = |stop: &[&str]| {
         stand_ins.bounded(&ask, stop, nothing, |manager| {
             manager.stopped(&Door::Plain, "u.service")
         })
     };
     assert_eq!(
-        stopped(&["timeout", "-k", "1", "4"]),
+        stopped(&["timeout", "-k", "1", "12"]),
         Ok(()),
         "a stop that took longer than an ask may was cut off"
     );
