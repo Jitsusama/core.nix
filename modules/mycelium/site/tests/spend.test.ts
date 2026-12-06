@@ -147,6 +147,9 @@ it("heads a list by its part while ten or fewer fit it", () => {
     ["By Machine", "By Network", "By Branch"],
     "a list of ten or fewer should be headed by its part",
   );
+  // Laid out by its cells, the map has no network to split a sum by: it
+  // splits by each cell others stand by, with those standing by it.
+  assert.equal(partHeading("group", 2), "By Group", "a sum should split by group as well");
   assert.equal(cellsHeading(10), "Its Cells", "ten or fewer cells should be its cells");
 });
 
@@ -200,6 +203,11 @@ it("says what the parts past a list's end spent between them", () => {
       "2 more cells spent $0.75 between them.",
     ],
     "the rest should be counted in each part's own plural and summed",
+  );
+  assert.equal(
+    restWords(two, "group"),
+    "2 more groups spent $3.50 between them.",
+    "groups should be counted in their own plural",
   );
   assert.equal(restWords([], "machine"), "", "no rest should say nothing");
 });

@@ -1,84 +1,86 @@
 # Your Mycelium, Now
 
-Every session and machine at work for Joel this minute, drawn as one
-network of nodes and links, like a mind map grown from the machines
-outward. The page is a live map: it hears the machine's mycelium node as
-it changes while its tab shows, and redraws at most every 2 seconds.
+Every session at work for Joel this minute, laid out by which cell made
+which and which cells talk with which, and by nothing else. The page is
+a live map: it hears the machine's mycelium node as it changes while its
+tab shows, and redraws at most every 2 seconds.
 Nothing on it acts on the network.
 
 ## How to Read It
 
-- **Machines are the roots.** Each machine's mark is its name in a
-  hairline box, its cords leaving the box's edge, with how busy it is
-  under it; the box is dashed while the machine is off. A dashed link
-  joins machines on the same network.
+- **Cells stand by cells.** Two things place a cell and no third: which
+  cell made it, and which cells it talks with. A cell stands by the cell
+  that made it, where the node says which did; else by the cell it talks
+  with most, where that one carries more talk than it does, and
+  otherwise by none. A cell others stand by has a thin ring round it, with them seeded round it
+  like the seeds of a sunflower inside the ground they share; one of
+  them that others stand by in turn has a ring and a ground of its own,
+  further out. A cell half the others talk with stands at the middle of
+  a star because that is what the talk is. A cell that talks, stands by
+  none and has none standing by it takes a place among them with no
+  ring. The cells others stand by go round the map in the order of
+  their addresses, which never change. A quest, an orchestration, a
+  repository and a machine place nothing: each is a word in a cell's
+  drawer, and find reads those words. An address that names one of the
+  node's networks, as `#net=repo.harbour` does, brings forward the cells
+  that are in it.
+- **Cells alone are gathered to one side.** A cell that made no cell,
+  was made by none the map draws and talked with none in the last day
+  stands with the others like it, under Alone, with no ring at their
+  middle since they stand round nothing. Where the node says nothing of
+  who talks with whom, as an older one does, the cells are laid out by
+  who made whom alone, and the page says it was not told rather than
+  that a cell talked with none.
+- **A making is only what the node says is one.** It says it of a cell
+  started through its book of starts, and a forage here passes on which
+  cell a cell says its purpose split from, which is that cell's word and
+  moves only that cell: what another cell says split into it places
+  nothing. Of another cell the node may say only which orchestrator
+  started it, which is the cell's quest again under another name, and
+  the map never draws that as a making. Now counts how the cells stand,
+  of how many the node names a maker, and apart from those how many
+  only say what they split from.
+- **Machines stand to one side, when asked for.** `m` shows them in
+  columns beside the map: each machine's mark is its name in a hairline
+  box, with how busy it is under it; the box is dashed while the machine
+  is off. No line runs to a machine. Opening one brings forward the
+  cells that run on it, wherever each stands.
 - **The builders stand under the map.** Each builder this machine
   sends Nix builds to is its name in a box with rounded corners, with
   how it stands, whether it is lent and how many builds it takes at
-  once under it; the box is dashed while it takes no builds. No cord
+  once under it; the box is dashed while it takes no builds. No line
   runs to one, since nothing runs on it but builds. They show and hide
   with the machines (`m`), and a builder's drawer says how it stands,
   why, and what it builds for.
-- **Three kinds of line, each with its own look.** What hangs from what
-  is solid and neutral: cords and hyphae. What is shared is a run of
-  dots in the colour of what is shared. Talk is the one solid colour,
-  so messaging reads as the live layer over a calm structure.
+- **Two kinds of line join the cells, each with its own look.** Made is
+  solid, in the strongest ink: from a cell to one it made, or to one
+  that split from it. Talk is an arc in the voice ink between two cells
+  that messaged each other in the last day. Where a cell stands by a
+  cell it talks with, their arc is the line between them, drawn however
+  faint, and nothing else joins the two; so is the strongest arc of a
+  cell that only talks. Of the rest, the 400 strongest that are still
+  warm are drawn. The one other line is a receptor's feeding, drawn
+  only while it lasts.
 - **A line opens what it carries.** Pointed at, a line thickens and the
-  pointer becomes a hand; a click opens the network a cord or a dotted
-  line belongs to, or the cell a hypha leads to. A talk arc opens what
-  passed between the two: who sent what kind of message to whom and
-  when, never the words. Inside a network's ground its own cords and
-  hyphae leave the click to the ground.
-- **A cord runs from a machine to each network's hub.** A hub is an
-  orchestration, known by its shape (a square, a triangle, a plus and so
-  on) and named beside it. The cord goes to the machine most of its cells
-  run on, and is thicker the more cells it carries. An orchestration
-  started inside another hangs from its parent's hub by a cord of its own.
-  So does a network grown out of another, one whose cells were started by
-  cells of the other: it branches from the network whose cells started
-  or split more of its cells than any other, and its drawer names them. A branch
-  lasts only while the cell that started it, or that it split from, is on
-  the map, since that cell's network is known from where it is drawn. Who started a cell is
-  said by the node that started it and carried to every machine, so a
-  branch grows across machines alike. A node too old to say so of its
-  cells says it only of its own machine's, so a realm with such a node in
-  it grows branches from that machine's cells only on that machine's map.
-  A cell whose purpose split from another's, as a cell sprouted from
-  another's work does, counts toward a branch as a start does, so it grows
-  one where no start is said, or where its start grows none, as one from a
-  receptor, from inside its own network or from a branch of it. A cell
-  started from one network and split from another counts toward both, and
-  the branch's drawer says how it came. The branch's drawer and the cell's
-  say it split rather than that anybody started it, since a split is not a
-  start, and a cell's drawer says a split from the cell that started it
-  only once. Only a forage here says a split, and
-  only of a cell with a forage here, so only this machine's splits are
-  drawn, and a network can grow out of one network here and another on a
-  machine that can't read its splits.
+  pointer becomes a hand; a click on a made line opens the cell that was
+  made. A made line inside a ground, from the cell at its middle to one
+  standing by it, does neither: there a click opens the ground, and the
+  cell opens by its own mark. A talk arc opens what passed between the two: who sent what kind
+  of message to whom and when, never the words.
 - **Lines thin as the map steps out past its own size.** What each line
   carries past a hairline thins with the zoom, as the cells shrink with
   it, so the cells read first: a heavier line still reads heavier than a
   lighter one, none goes under a hairline, and the line under the pointer
   still grows. A cell's own marks shrink with the cell. At its own size or
   nearer, every line is as wide as it carries.
-- **Hyphae join a hub to its cells.** Each session is a cell, seeded round
-  its hub like the seeds of a sunflower, and joined to it by fine hyphae.
 - **Each kind of cell reads apart at any size.** A session's dot is
   in the working ink, gold in the dark look; a receptor, where mail,
   calls or the calendar come in, is an open dish with its dot in the
   dish's own ink, never a session's, so even a few pixels across it
-  reads as a sensor. A session that leads a network draws its membrane
-  heavier, in its dot's ink, unless it needs Joel, is stuck or is
-  dormant, which its membrane says first.
-- **Dotted cross-hyphae join cells sharing something else**: sea glass
-  for a repository, gold for a quest, the voice colour for a mesh
-  group.
-- **Dotted lines in the person colour join a network of ties**: cells
-  working together now, as the node weaves them from who talks with
-  whom, each joined to its eight strongest ties in it, a cell those
-  leave out by its strongest one, and the network's knot to its
-  strongest cell and to any part its ties leave apart. Its drawer names the cells that
-  bridge it to others, and find finds it by its title or its whole name.
+  reads as a sensor. The receptors stand together to one side of the
+  map. One is joined to a cell only while it fed it something in the
+  last ten minutes, by a dot-and-dash arc; which cells each one stands
+  ready to feed is not drawn until the node says it.
 - **Names keep clear of lines.** Each name takes the place round its
   mark that lies over the fewest lines, nearest first, and never a place
   nearer another mark than its own where it has a choice.
@@ -86,25 +88,24 @@ Nothing on it acts on the network.
   hollow centre is quiet (waiting for its next word); a dashed ring is
   dormant (parked, its place kept). A magenta ring needs Joel, a red one
   is stuck. A cell that needs him is named wherever it is drawn, before
-  any network and within the seven names; a stuck one says so by its
+  any other name and within the seven names; a stuck one says so by its
   ring alone.
 - **A faint outer ring** marks a cell whose standing changed since Joel
   last had the page in view.
 - **One dot is one message.** When a cell sends a word on the mesh, a
-  ring opens round it and a dot runs on an arc straight to the cell or
-  hub it went to, where a second ring opens as it lands. A message
-  passes through no one on the way, so the arc crosses the map rather
-  than following its hyphae, and a cell the dot passes over took no
-  part. A message to a shared network goes to a few of its cells at
-  once, one dot each. The page hears the mesh as it is said and
+  ring opens round it and a dot runs on an arc straight to the cell it
+  went to, where a second ring opens as it lands. A message passes
+  through no one on the way, and a cell the dot passes over took no
+  part. A message to a group goes to a few of its cells at once, one
+  dot each. The page hears the mesh as it is said and
   redraws at most every 2 seconds, replaying what was said over those
   seconds, so a pulse runs up to 2 seconds behind. Only who sent, to whom and when are drawn;
   never the words. With reduced motion asked for, nothing moves.
 - **Cells are born and end in view.** When a reading brings a cell the
-  page hadn't heard of, a hypha draws itself out of its hub to it and a
-  ring opens round it. When a cell has gone, a dashed ghost of its
-  membrane shrinks back toward its hub. Now lists both under Born and
-  Ended Lately for ten minutes: a born cell opens; an ended one is only
+  page hadn't heard of, a line draws itself out to it from the middle
+  of the ground it stands in and a ring opens round it. When a cell has
+  gone, a dashed ghost of its membrane shrinks back toward that middle.
+  Now lists both under Born and Ended Lately for ten minutes: a born cell opens; an ended one is only
   named, with the time. On a fresh load, a cell counts as born if it
   started within the last ten minutes. With reduced motion asked for,
   nothing moves and the list says it all. Nothing is drawn while
@@ -116,39 +117,33 @@ Nothing on it acts on the network.
   the drawer leaves the legend as it is, a row scrolled under a
   resting pointer plays nothing, and asking for less motion stops what
   plays, so nothing in it moves unasked.
-- **Talk stays drawn for ten minutes.** The arc between two that
-  messaged stays solid in the voice ink, thickening in three steps the
-  more they said, so who has been talking to whom reads without
-  anything moving. Talk between two networks is one arc between their
-  hubs, as thick as their warmest pair, until it or a cell it touches
-  is open, so the cells read before the talk. Opening a network or a
-  machine only brightens the talk it touches.
-- **Live networks lead.** A network none of whose cells is at work has
-  its hub, cord and ground drawn in the lighter ink.
+- **Talk stays drawn for a day.** The arc between two cells that
+  messaged stays in the voice ink, thicker the more they said lately and
+  thinner the longer they have been quiet; the arc a cell stands by is
+  kept, dashed, once it has gone nearly quiet. Where a node is too old
+  to say its ties, the arcs are those of the last ten minutes'
+  messages, thickening in three steps the more was said. Opening a
+  cell brightens the talk it touches.
+- **Live cells lead.** A cell others stand by, with none of them nor
+  itself at work, has its ring and ground drawn in the lighter ink.
 - **A dashed magenta ring is an answer owed.** A cell another cell asked
   a question three minutes or more ago, and has said nothing on the mesh
   since, is ringed and named as owing an answer, since the question is
   the cell's to answer and never one waiting on Joel; the ring widens with each question and
-  with the age of the first, full at half an hour. Its network is
-  ringed round its whole ground, so where the talk is held up reads from
+  with the age of the first, full at half an hour. The ground
+  it stands in is ringed whole, so where the talk is held up reads from
   the whole map. The node keeps no link from an answer to its question,
   so any word since counts as one. The panel lists them under Answers
   Owed, oldest first, with who asked.
-- **Small networks fold.** A network whose cells would be drawn under
-  5 px across, or past 400 cells one that sits off the map, draws as its
-  ground and hub alone, its ground a shade fuller; its cells unfold as
+- **Small grounds fold.** Where the cells standing by one cell would
+  be drawn under 5 px across, or past 400 cells where they sit off the
+  map, they draw as their ground alone, a shade fuller; they unfold as
   you zoom close or open it. What is open, chosen, pointed at or found
-  never folds. Once networks fold, only the 40 busiest are named, and
-  each machine's plate says how many it carries.
-- **Each machine carries one arc.** Its networks sit together on its
-  side of the ring, so opening a machine shows its arc. Past 24 networks
-  a machine's cords bundle: one trunk each way, forking into a twig for
-  each network, and the machine moves out from the middle to its own
-  arc, so two machines' arcs read as two.
+  never folds. Once grounds fold, only the 40 busiest are named.
 - **The map has the screen; details come in a drawer.** Over it, one
   sentence says how things stand: how many cells, how many moving and
   stuck, and, last and in italic, who needs Joel, or that all is quiet.
-  The count of cells opens Now on the network as a tree, and who needs
+  The count of cells opens Now on the cells as a tree, and who needs
   him opens Now on the first of them. Under it, the keys are said once,
   beside the look's switch, and a line says whether the map is live
   from this machine's node and since when, its mark a disc while live
@@ -162,8 +157,8 @@ Nothing on it acts on the network.
   covers the map instead. It holds what is open, or Now: first every
   cell that needs him, those asking something before those stuck, and
   the answers owed and holds standing that hold the flow; then how
-  the whole network stands, what it spent today, how to read the map
-  and the network as a tree. Full stop, or the last control over the
+  the whole stands, what it spent today, how to read the map and the
+  cells as a tree. Full stop, or the last control over the
   map, opens Now. A cell's drawer can go to it, raising its window or
   opening one, talk to it in the Launcher and start new work from it;
   one that asks you something leads with those acts, then says what it
@@ -173,33 +168,35 @@ Nothing on it acts on the network.
   on it; a basin's starts it on any of the cloud's machines.
 - **Signal against noise** is said in Now: of the latest messages,
   how many asked or found something, against how many were for context
-  only; a network's details count the messages that touch it. A cell's
+  only; the details of a cell others stand by count the messages that
+  touch it and them. A cell's
   details list its latest messages, and each one with a single other end
   opens the talk between the two, so the keys reach every talk the map
   draws.
-- **Spend at every layer.** The whole map, each machine and each
-  network say what their cells spent today, and the tree says it after
-  each machine and network. Each sum opens on what it counts: the
-  machines, networks or branches it splits into, then the ten cells
-  that spent most. It is each session's own count of the list price of
+- **Spend at every layer.** The whole map, each machine and each cell
+  others stand by say what their cells spent today, and the tree says
+  it after each. Each sum opens on what it counts: the machines or the
+  groups it splits into, a group being a cell with those standing by
+  it, then the ten cells that spent most. It is each session's own count of the list price of
   its calls since local midnight, so the bill may differ.
-- **Every drawer opens the same way.** A machine, a network, a branch, a
-  cell and Now each begin with one sentence saying what it is, then
-  Purpose, Doing and Health. Health goes by level: a network gives its
-  own cells, then each branch, which opens it, then all of them
-  together; a machine gives the machine itself, then its cells; Now
+- **Every drawer opens the same way.** A machine, a cell, the ground of
+  a cell others stand by and Now each begin with one sentence saying
+  what it is, then Purpose, Doing and Health. Health goes by level: a
+  ground gives its own cells, then each ground further out, which opens
+  it, then all of them together; a machine gives the machine itself, then its cells; Now
   gives each machine, then the whole. Each level leads with one word,
   Well, Watch or Tend, set heavier the more it wants tending.
-- **A peek before opening.** Pointing at a network, a machine or a
+- **A peek before opening.** Pointing at a ground, a machine or a
   line that opens one shows what it is for and how it stands in three
   short lines by the pointer; walking to one with the keys shows the
   same in the map's lower corner. It says nothing the drawer doesn't.
-- **What's open leads.** Opening a network brings forward the cells
-  directly joined to it, its own, those of its branches, those that
-  belong to it from elsewhere and those that talk with it, and fades
-  the rest.
+- **What's open leads.** Opening a cell brings forward the cell it
+  stands by, those standing by it and those it talks with, and fades
+  the rest; opening a ground brings forward its cells, those further
+  out and those that talk with them.
 - **Names come one tier at a time, and only for what you're on.** The
-  whole view names machines and networks only. Once something is open,
+  whole view names the cells others stand by, and the machines once
+  shown. Once something is open,
   only it and what it directly joins keep their names. A cell is named
   when it is open, when the keys or the pointer are on it, when find
   finds it, or when it needs Joel and the map is in close enough to
@@ -213,9 +210,17 @@ Nothing on it acts on the network.
 - **Two rings, two meanings.** The coloured ring with a halo is where the
   keys are; the heavy dark ring is what is open in the drawer.
 - **Places hold still.** The layout is seeded, never shaken by a
-  simulation, so the same network draws the same way every time. When an
-  orchestration begins or ends, the hubs round its machine make room, and
-  their cells move with them.
+  simulation, so the same cells draw the same way every time. A cell
+  keeps standing by the cell it stood by while their talk is still half
+  its strongest and that cell still carries half the talk it does, so
+  one line more to another cell moves nothing; its drawer then says it
+  stands by a cell it talks with, no longer the one it talks with most.
+  A cell standing by none stays so while it carries half the talk of
+  the cell it talks with most, so that one's line more leaves it too.
+  A page opened afresh lays the same talk out as it is now, which may
+  differ. When a cell comes to have others stand by it, or ceases to,
+  those round it make room, and an open ground whose cell has none
+  standing by it any more gives way to that cell's own drawer.
 
 ## Moving Through It
 
@@ -223,26 +228,25 @@ The keyboard comes first and the pointer works too.
 
 - **Arrows, or h, j, k and l**, walk one level at a time, to the nearest
   thing that way on that level. On the whole map the level is the
-  machines and networks; inside a network it is only that network's
-  cells. The line over the map is the trail: where you are, and each
+  cells others stand by, and the machines once shown; inside a ground it
+  is only that ground's cells. The line over the map is the trail: where you are, and each
   step of it opens. Pressing the opposite arrow retraces the last step.
 - **Return** opens what you reached: the map centres on it and the
-  drawer shows its details. Opening a network goes in to its cells,
-  with the whole cord it hangs from in view, out to its machine or the
-  network it branches from. Its drawer says it as a network first: how
-  many cells it joins, in which branches and on which machines, then
-  the work it carries.
+  drawer shows its details. Opening a ground goes in to its cells. Its
+  drawer says how many cells stand by the one at its middle, how many
+  of them were made by it, split from it or talk with it, and how
+  many have cells standing by them in turn.
   The address records it, so the browser's back goes back.
-- **Zooming changes the level too**: zoom in on a network until it fills
+- **Zooming changes the level too**: zoom in on a ground until it fills
   much of the map and the arrows walk its cells; zoom back out and they
-  walk the networks again.
+  walk the cells others stand by again.
 - **Minus** steps back out of what's open, or up a level to what it
   hangs from.
 - **Escape** lets go: the drawer closes and nothing is open, with the
   map left where it stands and the keys on what was open, so Return
   opens it again. A click on empty map does the same, a
-  click on a network's ground opens that network, and a click on a line
-  opens what it carries.
+  click on a ground opens it, and a click on a line opens what it
+  carries.
 - **Shift with an arrow** moves the map; **i** and **o** zoom in and out,
   and **+** zooms in too; **0** shows it whole.
 - **/** opens the find line over the map: what doesn't match fades,
@@ -266,7 +270,7 @@ The keyboard comes first and the pointer works too.
   the work where new work starts. A drawer's own Start New Work
   button offers its own cell or machine, over any kept words. Escape
   closes the line, and the control beside Now opens it too.
-- **Now holds the same network as a tree**, for a screen reader and
+- **Now holds the same cells as a tree**, for a screen reader and
   for anyone who would rather walk a list: j and k step, l opens a branch,
   h closes it or climbs, g and G go to the first and last, and Return
   opens.
@@ -300,11 +304,14 @@ Return there. What it draws holds:
   or IO).
 - `messages`: the latest messages' time, sender, intent and groups, never
   their words.
-- `woven`: each network of ties the node weaves, its name, its cells and
-  which of them bridge it to others.
+- `ties`: each two cells that messaged in the last day, how strong their
+  tie is now and when it was last heard.
 
 ## Not Grown Yet
 
-A large orchestration folding into its hub when the map is zoomed out, and Outside
-and its sensors are in Joel's picture of the mycelium but not yet on this
-map.
+A maker for every cell, kept for its life and naming a cell since
+ended; a tie kept past a day, drawn thinner; and a line from each
+receptor to the cells that take what it brings in. Each waits on the
+node saying it. Until the page's older tests are carried over, the
+layout by quest that came before still answers at `?by=quests`, linked
+from nowhere.
