@@ -465,8 +465,10 @@ pub fn change_by(said: &str, owners: &[String]) -> io::Result<(Named, Option<Str
 /// Refuses what `items` say of who wrote them where `source`'s
 /// receptor may not say it: an author said by any receptor but
 /// GitHub's, one that is no login, and a change said twice and not by
-/// one author, which names the change and never a login, since which
-/// of the two wrote it can't be known.
+/// one author. None says back what was said as an author: what is no
+/// login is whatever its sayer passed, so its refusal names the
+/// change and how long that was, and of two logins which wrote the
+/// change can't be known.
 fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io::Result<()> {
     let mut said = BTreeMap::new();
     for (named, reason, by) in items {
@@ -479,9 +481,10 @@ fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io
         }
         if let Some(login) = by.filter(|login| !is_login(login)) {
             return Err(missaid(format!(
-                "{}: {login:?} is no GitHub login: letters and digits, single dashes \
-                 between them, at most {LONGEST_LOGIN}",
-                named.claim()
+                "{}: the author said of it, {} characters, is no GitHub login: letters and \
+                 digits, single dashes between them, at most {LONGEST_LOGIN}",
+                named.claim(),
+                login.chars().count()
             )));
         }
         if said
