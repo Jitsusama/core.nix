@@ -16,9 +16,10 @@ mod look;
 mod reach;
 mod script;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use pineapple::pause::{self, Plan, Runs, Tended, Took};
 use serde_json::Value;
@@ -240,7 +241,19 @@ fn machine() -> Machine {
 /// checks or the demo's.
 const FROZEN: &str = "ox4wfv-gate.service jobs.service timed.service work-1-2.scope run-7-8.scope";
 
+/// Each name [`scratch`] has handed out in this run.
+static SCRATCHED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// A fresh state folder for one case, named `name`. The cases share a
+/// process and run on threads, so two given one name would clear and
+/// fill each other's folder and fail by turns; a name handed out twice
+/// fails at once instead.
 fn scratch(name: &str) -> PathBuf {
+    let fresh = SCRATCHED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_owned());
+    assert!(fresh, "another case already has the scratch folder {name}");
     let dir = std::env::temp_dir().join(format!("pineapple-pause-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("a scratch state folder");

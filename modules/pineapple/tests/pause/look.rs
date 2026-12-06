@@ -269,27 +269,31 @@ fn the_waits_a_lot_changes_are_kept_before_any_line_about_the_lots_is_told() {
     let state = scratch("look-kept-before-told");
     keep(&state, C2, &heard("slack:C2:2.000000"));
     let (mut looking, _) = Looking::kept(&state, 0);
+    // The listing fails too, so the first line about the lots is the
+    // listing's, told ahead of the Mac's failure.
     let mut here = Machine {
         unreached: Some("machine=mac"),
+        refusing: Some("sessions"),
         ..machine()
     };
     let waits = state.join(WAITS);
-    let mut on_disk = None;
+    let mut first = None;
     looking.look(&plan(), &state, "here", 1_000, &mut here, &mut |line| {
-        if line.starts_with("<4>couldn't give mac") {
-            on_disk = Some(fs::read_to_string(&waits));
+        if first.is_none() {
+            first = Some((line, fs::read_to_string(&waits)));
         }
     });
-    let kept = on_disk.as_ref().is_some_and(|read| {
-        read.as_ref().is_ok_and(|kept| {
-            serde_json::from_str::<Value>(kept)
-                .is_ok_and(|kept| kept["machines"]["mac"].is_object())
-        })
+    let kept = first.as_ref().is_some_and(|(line, read)| {
+        line.starts_with("<4>couldn't list")
+            && read.as_ref().is_ok_and(|kept| {
+                serde_json::from_str::<Value>(kept)
+                    .is_ok_and(|kept| kept["machines"]["mac"].is_object())
+            })
     });
     assert!(
         kept,
-        "the Mac's wait is on disk by the time its failure is told, so a caller stalled on \
-         the line can't keep it from disk: {on_disk:?}"
+        "the Mac's wait is on disk by the time the first line about the lots is told, the \
+         listing's, so a caller stalled on any of them can't keep it from disk: {first:?}"
     );
 }
 
@@ -305,8 +309,9 @@ fn unlisted(lines: Vec<String>) -> Vec<String> {
 /// saying where, for `why`.
 fn unlisted_line(realm: &str, why: &str) -> String {
     format!(
-        "<4>couldn't list every machine to give a stop: couldn't list the sessions{realm}: \
-         {why}, so the machines running only those may run on"
+        "<4>couldn't list every machine to give a stop, told up to 4 times an hour for each \
+         realm: couldn't list the sessions{realm}: {why}, so the machines running only those \
+         may run on"
     )
 }
 
@@ -371,6 +376,29 @@ fn a_listing_that_fails_again_after_a_look_that_listed_is_told_again() {
         first == [unlisted_line("", "down")] && listed.is_empty() && again == first,
         "a listing that fails in the same words after one that worked is told again, as on \
          main: {first:?} {listed:?} {again:?}"
+    );
+}
+
+#[test]
+fn a_listing_that_fails_for_a_new_stop_after_none_stood_is_told_again() {
+    let state = scratch("look-unlisted-new-stop");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let (mut looking, _) = Looking::kept(&state, 0);
+    let mut here = Machine {
+        refusing: Some("sessions"),
+        refusal: Some("down"),
+        ..machine()
+    };
+
+    let first = unlisted(look(&mut looking, &state, 1_000, &mut here));
+    pineapple::resume::resume(&state.join("stops"), "all", 1_500, "joel").expect("resumed");
+    let none_stood = unlisted(look(&mut looking, &state, 2_000, &mut here));
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    let new_stop = unlisted(look(&mut looking, &state, 3_000, &mut here));
+    assert!(
+        first == [unlisted_line("", "down")] && none_stood.is_empty() && new_stop == first,
+        "a new stop meeting the failure told for the last, with a look between where none \
+         stood, is told it, as on main: {first:?} {none_stood:?} {new_stop:?}"
     );
 }
 
