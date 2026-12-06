@@ -23,7 +23,8 @@ Nothing on it acts on the network.
   repository and a machine place nothing: each is a word in a cell's
   drawer, and find reads those words. An address that names one of the
   node's networks, as `#net=repo.harbour` does, brings forward the cells
-  that are in it.
+  find reads that name on: those in it, and any other whose words hold
+  the name inside a longer one, as a cell in `repo.harbour-mouth` does.
 - **Cells alone are gathered to one side.** A cell that made no cell,
   was made by none the map draws and talked with none in the last day
   stands with the others like it, under Alone, with no ring at their
@@ -34,7 +35,8 @@ Nothing on it acts on the network.
 - **A making is only what the node says is one.** It says it of a cell
   started through its book of starts, and a forage here passes on which
   cell a cell says its purpose split from, which is that cell's word and
-  moves only that cell: what another cell says split into it places
+  moves only that cell: it stands by the cell it names unless that one
+  already stands by it, and what another cell says split into it places
   nothing. Of another cell the node may say only which orchestrator
   started it, which is the cell's quest again under another name, and
   the map never draws that as a making. Now counts how the cells stand,
@@ -53,9 +55,11 @@ Nothing on it acts on the network.
   with the machines (`m`), and a builder's drawer says how it stands,
   why, and what it builds for.
 - **Two kinds of line join the cells, each with its own look.** Made is
-  solid, in the strongest ink: from a cell to one it made, or to one
-  that split from it. Talk is an arc in the voice ink between two cells
-  that messaged each other in the last day. Where a cell stands by a
+  solid, in the strongest ink: from a cell to one it made. To one that
+  only says it split from it the same line runs in long dashes, since
+  that is the cell's word and not the node's. Talk is an arc in the
+  voice ink between two cells that messaged each other in the last day.
+  Where a cell stands by a
   cell it talks with, their arc is the line between them, drawn however
   faint, and nothing else joins the two; so is the strongest arc of a
   cell that only talks. Of the rest, the 400 strongest that are still

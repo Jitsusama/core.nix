@@ -5,8 +5,11 @@
 // place nothing: each is a word on a cell.
 //
 // Every cell hangs from at most one other, its stem: the cell that made
-// it, where that is known and drawn, else the cell it talks with most,
-// where that one carries more talk than it does, and otherwise none. The
+// it, where that is known and drawn, else the cell it says its purpose
+// split from, where that one doesn't hang from it, else the cell it talks
+// with most, where that one carries more talk than it does, and otherwise
+// none. A split is the cell's own word, so it moves that cell and no
+// other: it is hung last, over the stem the cell's talk gave it. The
 // stems make a forest, each tree's root the cell the rest hang from, so a
 // cell half the realm talks with stands at the middle of a star because
 // that is what the realm is. A tie that is no stem is still drawn where
@@ -72,6 +75,16 @@ interface Weave {
 
 /** What a forest drawn before holds still: its stems and the cells that hung from none. */
 type Before = Pick<Weave, "stems" | "roots">;
+
+/**
+ * What a page keeps of its forest between readings: the one it last wove
+ * with the ties heard, and how much of what places a cell the node had
+ * said then (`saidOf`).
+ */
+interface Woven {
+  before: Before;
+  said: number;
+}
 
 /**
  * A cell with cells hanging from it, and those of them that carry none of
@@ -149,16 +162,48 @@ function rootOf(stems: ReadonlyMap<string, Stem>, cell: string): string {
 }
 
 /**
- * Hangs each cell made by a cell drawn from its maker: a start before a
- * split, the first said of each, and none that would hang a cell from one
- * hanging from it.
+ * Hangs each cell a start made by a cell drawn from its maker: the first
+ * said of each, and none that would hang a cell from one hanging from it.
  */
 function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
-  const ordered = [...made.filter((each) => !each.split), ...made.filter((each) => each.split)];
-  for (const { cell, by, split } of ordered) {
+  for (const { cell, by } of made.filter((each) => !each.split)) {
     const drawn = cells.has(cell) && cells.has(by) && cell !== by;
     if (drawn && !stems.has(cell) && rootOf(stems, by) !== cell) {
-      stems.set(cell, { from: by, by: split ? "split" : "made" });
+      stems.set(cell, { from: by, by: "made" });
+    }
+  }
+}
+
+/** Whether `cell` hangs from `head`, however many stems between them. */
+function under(stems: ReadonlyMap<string, Stem>, cell: string, head: string): boolean {
+  for (let stem = stems.get(cell); stem !== undefined; stem = stems.get(stem.from)) {
+    if (stem.from === head) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Hangs each cell no start made from the cell it says it split from,
+ * once every other stem is hung, in place of the one its talk gave it,
+ * and only where the cell it names doesn't hang from it. So a cell's own
+ * word moves that cell alone: it unseats no stem another cell has, and a
+ * cell can't put the cell it stands round under itself by saying so. In
+ * the order of the cells' names, so of two that name each other the same
+ * one hangs however they were told.
+ */
+function hangSplit(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
+  const split = made
+    .filter((each) => each.split)
+    .sort((one, other) => collate(one.cell, other.cell) || collate(one.by, other.by));
+  const hung = new Set<string>();
+  for (const { cell, by } of split) {
+    const drawn = cells.has(cell) && cells.has(by) && cell !== by;
+    const taken = hung.has(cell) || stems.get(cell)?.by === "made";
+    if (drawn && !taken && !under(stems, by, cell)) {
+      stems.set(cell, { from: by, by: "split" });
+      hung.add(cell);
     }
   }
 }
@@ -270,6 +315,7 @@ function weaveOf(
   hangMade(stems, drawn, made);
   keepTalk(stems, before.stems, talk.with, talk.carries);
   hangTalk(stems, talk.among, talk.carries, new Set(before.roots));
+  hangSplit(stems, drawn, made);
   const kids = kidsOf(stems);
   const free = [...drawn].filter((cell) => !stems.has(cell));
   const carried = (cell: string): number => talk.carries.get(cell) ?? 0;
@@ -345,5 +391,48 @@ function drawnOf<T extends Talk>(
   return drawn;
 }
 
-export type { Before, By, Family, Made, Stem, Talk, Weave };
-export { drawnOf, familiesOf, KEEP_SHARE, weaveOf };
+/** What a reading says of what places its cells, each none until heard. */
+type Heard = {
+  /** Who made whom, and who says it split from whom. */
+  readonly made?: readonly Made[] | null;
+  /** Who talks with whom. */
+  readonly ties?: readonly Talk[] | null;
+  /** The cells whose forages answered, which say who split from whom. */
+  readonly foraged?: readonly string[] | null;
+};
+
+/**
+ * How much of what places a cell a reading says, which only rises while a
+ * page is open: one for who talks with whom, two more for who split from
+ * whom (the cells' forages say it). The page watches each apart and draws
+ * without waiting on either.
+ */
+function saidOf(now: Pick<Heard, "ties" | "foraged">): number {
+  return (Array.isArray(now.ties) ? 1 : 0) + (Array.isArray(now.foraged) ? 2 : 0);
+}
+
+/**
+ * The forest of `cells` as the reading `now` says they stand, woven from
+ * the one kept in `woven`, which then keeps this one. The first reading to
+ * say more ([`saidOf`]) is woven from no memory, as a load that heard it
+ * all at once is, so which socket answered first hangs no cell. Until the
+ * node says who talks with whom (`ties` none) the cells hang by who made
+ * whom alone, and that forest is no memory to keep: nothing hung by talk
+ * in it.
+ */
+function weaveAfter(woven: Woven, cells: readonly string[], now: Heard): Weave {
+  const said = saidOf(now);
+  if (said !== woven.said) {
+    woven.before = { stems: new Map(), roots: [] };
+    woven.said = said;
+  }
+  const ties = Array.isArray(now.ties) ? now.ties : null;
+  const weave = weaveOf(cells, now.made ?? [], ties ?? [], woven.before);
+  if (ties) {
+    woven.before = weave;
+  }
+  return weave;
+}
+
+export type { Before, By, Family, Heard, Made, Stem, Talk, Weave, Woven };
+export { drawnOf, familiesOf, KEEP_SHARE, saidOf, weaveAfter, weaveOf };

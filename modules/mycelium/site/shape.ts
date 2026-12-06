@@ -23,6 +23,8 @@ export interface ShapedHub {
   readonly cells: readonly unknown[];
   readonly shape?: string;
   readonly feeds?: Iterable<unknown>;
+  /** How its head stands by the head of the hub it is within: made by it, or talking with it. */
+  readonly by?: string | null;
 }
 
 /** A cell, as far as its shape goes. */
@@ -31,6 +33,8 @@ export interface ShapedCell {
   readonly address: string;
   readonly standing?: string;
   readonly also?: readonly { readonly key: string }[];
+  /** What it stands by, as far as how: made by it, split from it, or talking with it. */
+  readonly stem?: { readonly by: string } | null;
 }
 
 /**
@@ -75,10 +79,11 @@ const flag = (on: boolean | undefined): number => (on ? 1 : 0);
 const byText = (one: string, other: string): number => (one < other ? -1 : Number(one > other));
 
 /**
- * The shape of `reading`: each hub's place in the tree, cells, liveness,
- * feeds, seeds and how far its waits ring has grown; each cell's home,
- * network, extra networks and place; each knot's cells and ties; and the machines
- * drawn. Each record is a JSON list, so a name holding a separator can't
+ * The shape of `reading`: each hub's place in the tree and how its head
+ * stands by the one above, its cells, liveness, feeds, seeds and how far
+ * its waits ring has grown; each cell's home, network, how it stands by
+ * another, extra networks and place; each knot's cells and ties; and the
+ * machines drawn. Each record is a JSON list, so a name holding a separator can't
  * make two shapes read as one.
  */
 export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
@@ -89,7 +94,10 @@ export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
     const tree = [h.within || "", h.machine || ""];
     const fed = [...(h.feeds || [])];
     const sown = reads.sown(h.key) || [];
-    const hub = ["h", h.key, ...tree, h.cells.length, flags, h.shape, fed, grown, sown];
+    // How a head stands by another is a line drawn or not: a made line
+    // where one made the other, and their talk's own where they talk.
+    const by = h.by || "";
+    const hub = ["h", h.key, ...tree, by, h.cells.length, flags, h.shape, fed, grown, sown];
     parts.push(JSON.stringify(hub));
   }
   for (const s of reading.cells) {
@@ -98,7 +106,8 @@ export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
     const also = (s.also || []).map((h) => h.key);
     const asks = flag(s.standing === "asks");
     const net = reads.net(s) || "";
-    parts.push(JSON.stringify(["c", s.id, s.address, reads.home(s), net, asks, also, where]));
+    const by = s.stem?.by || "";
+    parts.push(JSON.stringify(["c", s.id, s.address, reads.home(s), net, by, asks, also, where]));
   }
   for (const n of reading.shared) {
     // Ties in their own order, never by strength, so a tie growing past

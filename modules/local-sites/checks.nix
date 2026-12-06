@@ -464,8 +464,8 @@ import ./ask-checks.nix args
         test=''${*: -1}
         ls -A "''${test%/*}" > "$MAP_CHECK_BESIDE"
         cat "$MAP_CHECK_ERR" > "$MAP_CHECK_BEFORE"
-        printf '%s' '{"at":"2026-01-02T14:09:54.139Z","cells":3,"count":0,"failures":[]}' \
-          > "$MAP_CHECK_SAID"
+        printf '%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"quests",' \
+          '"cells":3,"count":0,"failures":[]}' > "$MAP_CHECK_SAID"
       '';
       check = import ./map-check.nix {
         inherit lib pkgs;

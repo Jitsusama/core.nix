@@ -69,7 +69,7 @@ import {
   placeCells,
   R,
   shortestTree,
-  sow as sowSeeds,
+  sowSaid,
 } from "./layout.js";
 import { askedOf, cellActs } from "./acts.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
@@ -80,7 +80,7 @@ import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, sharedWordOf, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
-import { drawnOf, familiesOf, weaveOf } from "./weave.js";
+import { drawnOf, familiesOf, saidOf, weaveAfter } from "./weave.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
 import {
   allCells,
@@ -352,16 +352,10 @@ import {
   // and the cells alone say of a cell's talk is then one count.
   const talkersOf = (m, address) => [...(m.weave?.talks.get(address) || [])].sort((a, b) => b[1] - a[1] || collate(a[0], b[0]));
   // The forest last drawn, which the weave keeps while its ties hold, so
-  // the map stands still while who talks with whom moves a little.
-  let weaveDrawn = { stems: new Map(), roots: [] };
-  // How much of what places a cell the node had said when the forest was
-  // last woven: who talks with whom, and who split from whom (the cells'
-  // forages, which say it). The page watches each apart and draws without
-  // waiting on either, so a reading that is the first to hold one is woven
-  // from no memory and sown afresh (`sow`), as a load that heard it all at
-  // once is: which socket answered first then seats no cell.
-  const saidOf = (now) => (Array.isArray(now.ties) ? 1 : 0) + (Array.isArray(now.foraged) ? 2 : 0);
-  let wovenWith = 0;
+  // the map stands still while who talks with whom moves a little; and
+  // how much the node had said then, since the first reading to say more
+  // is woven from no memory (weave.ts `weaveAfter`).
+  const forest = { before: { stems: new Map(), roots: [] }, said: 0 };
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -631,14 +625,7 @@ import {
     let weave = null;
     if (!BY_QUESTS) {
       const sessions = cells.filter((s) => s.kind === "session").map((s) => s.address);
-      // Until the node says who talks with whom, the cells are laid out
-      // by who made whom alone, and that drawing is no memory for the
-      // weave to keep: nothing hung by talk in it.
-      const tiesKnown = Array.isArray(now.ties);
-      if (saidOf(now) !== wovenWith) weaveDrawn = { stems: new Map(), roots: [] };
-      wovenWith = saidOf(now);
-      weave = weaveOf(sessions, now.made || [], tiesKnown ? now.ties : [], weaveDrawn);
-      if (tiesKnown) weaveDrawn = weave;
+      weave = weaveAfter(forest, sessions, now);
       const families = familiesOf(weave);
       // By address alone, on the ring and among a family's branches: a
       // cell's name is its window's or its quest's title, and a quest
@@ -788,22 +775,11 @@ import {
   // hub's seeds, in the order its cells first came, while the page is open,
   // and the layout for as long as nothing that would move it has changed.
   const seeds = new Map();
-  // Until the node says who talks with whom, every cell no cell made
-  // stands with the cells alone, and a cell that split from another stands
-  // by none until the forages say so. A cell that came to a ground a
-  // reading late would take the seat after the last there, where one
-  // heard at once is seated by its age. So the first reading to say more
-  // of either sows every ground afresh: each cell stands where it would
-  // have had all of it been said at once, and no ground is left wider
-  // than its cells need.
-  let sownWith = 0;
-  const sow = (m) => {
-    if (m.aside && m.said !== sownWith) {
-      sownWith = m.said;
-      seeds.clear();
-    }
-    sowSeeds(seeds, m);
-  };
+  // A reading that first says who talks with whom, or who split from
+  // whom, and so moved a cell already seated, is sown afresh, and `sow`
+  // says so (layout.ts `sowSaid`).
+  const sown = { seeds, said: 0 };
+  const sow = (m) => sowSaid(sown, m, m.said);
   let layout = null;
   let layoutKey = "";
   const lay = (m) => {
@@ -1060,6 +1036,7 @@ import {
     tiesFromFolds: (groundLayers[1] || []).filter((l) => l.fromFold && !l.cls.includes("hung")).length,
     hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     made: groundLayers.flat().filter((l) => l.cls.includes("m-made")).length,
+    split: groundLayers.flat().filter((l) => l.cls.includes("m-split")).length,
     cords: groundLayers.flat().filter((l) => l.cls.includes("m-cord") && !l.cls.includes("m-made")).length,
     hyphae: groundLayers.flat().filter((l) => l.cls.includes("m-hypha") && !l.cls.includes("m-made")).length,
     talk: talkLayer.length,
@@ -1522,7 +1499,7 @@ import {
         // other: where they talk, the line is their talk's, drawn with
         // every other tie (paintTalk).
         link(treeAdj, `h:${h.within}`, `h:${h.key}`);
-        if (h.by !== "talks") cords.push({ tag: "path", ...inked("m-cord m-made", () => near.hubs.has(h.key) && near.hubs.has(h.within), quiet(h)), w: MADE_WIDTH, line: opens(curve(L.at.get(h.within), at, 0.08), "cell", h.headCell.address) });
+        if (h.by !== "talks") cords.push({ tag: "path", ...inked(h.by === "split" ? "m-cord m-made m-split" : "m-cord m-made", () => near.hubs.has(h.key) && near.hubs.has(h.within), quiet(h)), w: MADE_WIDTH, line: opens(curve(L.at.get(h.within), at, 0.08), "cell", h.headCell.address) });
       } else if (h.within) {
         link(treeAdj, `h:${h.within}`, `h:${h.key}`);
         cords.push({ tag: "path", ...inked("m-cord", () => near.hubs.has(h.key) && near.hubs.has(h.within), quiet(h)), w: weight, line: opens(curve(L.at.get(h.within), at, 0.08), "net", h.key) });
@@ -1574,7 +1551,7 @@ import {
           if (s === h.headCell || !pos.has(s.id)) continue;
           link(treeAdj, `c:${h.headCell.address}`, `c:${s.address}`);
           if (s.stem?.by === "talks") continue;
-          hyphae.push({ tag: "path", ...inked("m-hypha m-made", () => near.ids.has(s.id) && near.hyphae.has(s.id), "", true), line: opens(curve(at, pos.get(s.id), 0.1), "cell", s.address, true) });
+          hyphae.push({ tag: "path", ...inked(s.stem?.by === "split" ? "m-hypha m-made m-split" : "m-hypha m-made", () => near.ids.has(s.id) && near.hyphae.has(s.id), "", true), line: opens(curve(at, pos.get(s.id), 0.1), "cell", s.address, true) });
         }
         continue;
       }
@@ -3057,6 +3034,10 @@ import {
 
   // Bring the chosen thing to the middle of the map: a cell close up, a
   // network whole.
+  // The cell the view was last brought to and the view that left, so a
+  // reading that seats it elsewhere can bring it back while he hasn't
+  // moved the map himself (`centredAgain`).
+  let centred = null;
   const centre = (c, animate = true) => {
     if (!L) return;
     auto = false;
@@ -3066,7 +3047,8 @@ import {
       const p = s && pos.get(s.id);
       if (!p) return;
       const kk = Math.max(k, K_NEAR);
-      goTo([kk, w / 2 - kk * p[0], h / 2 - kk * p[1]], animate);
+      centred = { id: c.id, view: [kk, w / 2 - kk * p[0], h / 2 - kk * p[1]] };
+      goTo(centred.view, animate);
     } else if (c.kind === "talk") {
       const points = c.id.split("|").map((end) => spots.get(end)).filter(Boolean);
       if (points.length) goTo(viewOf(boundsOf(points, HUB_R * 2), 1.6), animate);
@@ -3540,7 +3522,8 @@ import {
   // the ring, the line of a making and the arc a cell stands by.
   const WEAVE_LEGEND =
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub family"><circle class="m-hub" r="12"/></g><circle class="m-membrane" r="7"/><circle class="m-quiet" r="3.5"/></svg></dt><dd>A cell others stand by: a thin ring round it, and round them the ground they share, which a click opens</dd></div>` +
-    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made or one that split from it</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made m-split" d="M-13,0H13"/></svg></dt><dd>Split: the same line in long dashes, to a cell that says its purpose split from that one, which is the cell's word</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by a cell it talks with</dd></div>`;
   // How the cells stand, counted: by the cell that made them, by the one
   // they talk with most, by no other, and alone; and of how many the node
@@ -4080,7 +4063,11 @@ import {
     const m = current;
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!m || !words.length) return [];
-    const hits = (text) => words.every((w) => text.toLowerCase().includes(w));
+    // Lowered once for all the words, as a realm's every cell is read.
+    const hits = (text) => {
+      const lower = text.toLowerCase();
+      return words.every((w) => lower.includes(w));
+    };
     // A cell others stand by is found as the cell it is, once.
     const nets = [...m.hubs.values()].filter((h) => !h.head && hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
     const shared = m.shared.filter((n) => hits(foundBy(n))).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
@@ -5397,6 +5384,14 @@ import {
   let first = true;
   // How many readings the first path has been tried on.
   let firstTries = 0;
+  // A reading sown afresh seats cells elsewhere, and a cell chosen by a
+  // link was centred where the reading before put it: the view is close
+  // up there, and follows nothing. So it is brought to the cell again,
+  // unless he has moved the map since, which is his to keep.
+  const centredAgain = () => {
+    const held = chosen?.kind === "cell" && centred?.id === chosen.id;
+    if (held && [k, tx, ty].every((part, i) => part === centred.view[i])) centre(chosen, false);
+  };
   // Whether any reading has been drawn whole yet, by either path.
   let drawnWhole = false;
   // The address's cell, chosen on the first reading the ordinary path draws
@@ -5427,7 +5422,7 @@ import {
       const started = performance.now();
       // model.ts has written every cut title's ellipsis as three full stops.
       current = model(now);
-      sow(current);
+      const afresh = sow(current);
       if (!findLine.hidden) refind({ keep: true });
       if (first) {
         // A first path that fails is tried whole once more, and then left to
@@ -5492,6 +5487,7 @@ import {
         // centred on where the drawing put it.
         if (awaitedNoMore()) chooseFromAddress();
         else panel();
+        if (afresh) centredAgain();
       }
       drawStatus();
       drawnWhole = true;

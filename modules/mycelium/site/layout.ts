@@ -154,6 +154,51 @@ export const sow = (seeds: Seeds, realm: Realm): void => {
 };
 
 /**
+ * A map's seeds, and how much of what places a cell the node had said when
+ * they were last sown: a count that only rises, as who talks with whom and
+ * who split from whom are each first heard (weave.ts `saidOf`).
+ */
+export interface Sown {
+  readonly seeds: Seeds;
+  said: number;
+}
+
+/** Whether a cell seated in `seeds` stands in another hub of `realm` now, or heads its own. */
+const unseated = (seeds: Seeds, realm: Realm): boolean => {
+  const where = new Map(realm.cells.map((s) => [s.id, (s.hub ?? s.loose)?.key]));
+  for (const [key, list] of seeds) {
+    const head = realm.hubs.get(key)?.head;
+    if (list.some((id) => id && where.has(id) && (where.get(id) !== key || id === head))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Sows a reading that has `said` so much, and says whether it sowed every
+ * hub afresh. A map laid out by its cells is drawn before the node has
+ * said who talks with whom or who split from whom, so a cell either moves
+ * comes to its ground a reading late, where it would take the seat after
+ * the last while a load that heard it all at once seats it by its age. So
+ * the reading that first says more of either, where that moved a cell
+ * already seated, forgets every seat: each cell then stands where it would
+ * have had all of it been said at once, and which socket answered first
+ * seats none. It happens at most twice a page, since what is said only
+ * rises; a late word that moves no cell moves nothing, whatever seats
+ * stand empty, and neither does any reading that says no more.
+ */
+export const sowSaid = (sown: Sown, realm: Realm, said: number): boolean => {
+  const afresh = realm.aside === true && said !== sown.said && unseated(sown.seeds, realm);
+  sown.said = said;
+  if (afresh) {
+    sown.seeds.clear();
+  }
+  sow(sown.seeds, realm);
+  return afresh;
+};
+
+/**
  * The room a disc keeps for `n` seeds, in steps, so a cell arriving doesn't
  * move the hubs round it.
  */

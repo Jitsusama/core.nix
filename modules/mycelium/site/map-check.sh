@@ -4,12 +4,14 @@
 # (tests/live-reach-test.py), which opens the layout by quest the map had
 # first: the whys below are that layout's, and the ones the hour counts.
 # As text it says how many cells the map reaches and names each it misses;
-# with --json it prints what the map said as one line, {"at","cells",
+# with --json it prints what the map said as one line, {"at","by","cells",
 # "count","failures":[{"cell","orchestration","owner","why"}],"talk"},
 # each why "alone", "unnamed network", "unreachable", "unnamed" or
-# "ungrouped", and the owner a mesh address. "talk" is how many ties the
-# node had said when the map answered, or null, and this layout judges
-# nothing by it.
+# "ungrouped", and the owner a mesh address. "by" is the layout that
+# judged it, "quests", which the text answer says too: the test takes no
+# other for an answer, so a map that only looked whole is a check that
+# broke. "talk" is how many ties the node had said when the map answered,
+# or null, and this layout judges nothing by it.
 # For a session named only by where it runs ("unnamed") or drawn in no
 # network with only its machine's cells ("ungrouped"), the owner is its
 # starter, else the lead of its orchestration, and never the session
@@ -56,6 +58,10 @@ mycelium-map-check  whether the map reaches every cell
   Each miss names whom to tell: for such a session, its
   starter, else its orchestration's lead, never itself; for
   any other cell, its orchestration's lead, else the cell.
+
+  It judges the map laid out by quest, not the one a visit
+  gets, since those are the misses the hour counts, and its
+  answer says so: "by" in the JSON is "quests".
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches
@@ -171,8 +177,9 @@ if [[ ${format} == json ]]; then
 else
   jq -r -f /dev/stdin "${said}" << 'EOF'
 def plain: tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ");
-if .count == 0 then "The map reaches all \(.cells) cells."
-else "The map misses \(.count) of \(.cells) cells.",
+def laid: if .by == "quests" then ", laid out by quest," else "" end;
+if .count == 0 then "The map\(laid) reaches all \(.cells) cells."
+else "The map\(laid) misses \(.count) of \(.cells) cells.",
   (.failures[] | "  \(.cell | plain)  \(.why)"
     + (if .orchestration then "  in \(.orchestration | plain)" else "" end))
 end
