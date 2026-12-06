@@ -25,8 +25,9 @@
 //! them ([`Paid`]), which is no part of a machine's load, so the measures
 //! keep their name; a line kept before it was said lacks it. It says
 //! too whether those machines could carry their work on one fewer, or
-//! want one more ([`Pack`]), which nothing here acts on; a watch holds
-//! that verdict too, for whatever does.
+//! want one more ([`Pack`]), which a reading acts on nothing by; a
+//! watch holds that verdict too, for the one thing that does, a
+//! packer's pass ([`pass`]).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -46,7 +47,10 @@ mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
+pub use pack::{
+    Act, Beside, Bites, Cordon, Emptiest, Lacks, Overhead, Pack, Standing, Unsaid, Verdict,
+    VerdictHeld, Why, pass,
+};
 pub use paid::Paid;
 pub use shown::said;
 

@@ -902,7 +902,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             Placement::Placed { machine, .. } => {
                 let judged = decision.judged.iter().find(|one| one.machine == machine);
                 let ranks = judged.map(tier);
-                let standing = judged.and_then(unclear);
+                let standing = judged.and_then(stands);
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
@@ -954,14 +954,16 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
 struct Taker {
     machine: String,
     passed_over: Option<String>,
-    /// How it stands, where placement didn't judge it clear.
+    /// How it stands, where it isn't simply one with room
+    /// ([`stands`]): one placement judged clear is said so too where
+    /// it is cordoned, so this alone never says a machine isn't clear.
     standing: Option<&'static str>,
     refused: Vec<String>,
 }
 
 impl Taker {
-    /// `machine`, clear, taking a session no cloud ground was passed over
-    /// for.
+    /// `machine`, said simply to have room, taking a session no cloud
+    /// ground was passed over for.
     const fn refused_by(machine: String, refused: Vec<String>) -> Self {
         Self {
             machine,
@@ -972,10 +974,10 @@ impl Taker {
     }
 
     /// `best`, as placement judged it, taking a session no cloud ground
-    /// was passed over for.
+    /// was passed over for, said to stand as [`stands`] has it.
     fn judged(best: &placement::Judgement, refused: Vec<String>) -> Self {
         Self {
-            standing: unclear(best),
+            standing: stands(best),
             ..Self::refused_by(best.machine.clone(), refused)
         }
     }
@@ -998,6 +1000,37 @@ const fn tier(one: &placement::Judgement) -> u8 {
         (false, true, _) => 2,
         (true, _, _) => 3,
     }
+}
+
+/// Where placement ranks `one` among machines that may take a session,
+/// best first, as its own order has it: by [`tier`], and in each tier
+/// but the unheard, one kept lively after one that isn't, so a machine
+/// kept lively for the person takes a session only after each standing
+/// as well that isn't, among those weighed together: the order of
+/// easing's steps stands over it, as it does over a cordon, so cloud
+/// ground kept lively and clear still goes before the person's other
+/// machines. One kept lively past its ceiling, which
+/// placement ranks after all but the unheard, has no room by the
+/// reading, so it is no peer and easing never weighs it.
+const fn rank(one: &placement::Judgement) -> u8 {
+    let tier = tier(one);
+    if one.kept_lively && tier < 3 {
+        tier * 2 + 1
+    } else {
+        tier * 2
+    }
+}
+
+/// How a cordoned machine that takes a session is said to stand, after
+/// "though it": the session moves again before the machine goes.
+const EMPTYING: &str = "is cordoned, so being emptied";
+
+/// How `one`, taking a session, is said to stand where it isn't simply
+/// one with room: as [`unclear`] has it, which the reader needs first,
+/// and one [`clear`] but cordoned as being emptied, whichever step of
+/// easing places it.
+fn stands(one: &placement::Judgement) -> Option<&'static str> {
+    unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
 }
 
 /// Why `room`, cloud ground that would have taken a session, was passed
@@ -1023,9 +1056,12 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
-/// ranked as placement ranks machines: by tier, then by headroom, then by
-/// name, with how placement judged it. Why each that doesn't take it
-/// doesn't is added to `refused`.
+/// ranked as placement ranks machines: by [`rank`], then those not
+/// cordoned ([`placement::CORDONED`]), then by headroom, then by name,
+/// with how placement judged it. One cordoned is being emptied, so it
+/// takes a session only where no machine ranked as well isn't, and
+/// still before any ranked worse, one kept lively among them. Why each
+/// that doesn't take it doesn't is added to `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
@@ -1048,8 +1084,9 @@ fn best_alone(
         }
     }
     taking.into_iter().min_by(|one, other| {
-        tier(one)
-            .cmp(&tier(other))
+        rank(one)
+            .cmp(&rank(other))
+            .then_with(|| one.cordoned.cmp(&other.cordoned))
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.machine.cmp(&other.machine))
     })
@@ -2834,6 +2871,206 @@ pub(super) mod tests {
             assert!(
                 why.ends_with(&format!("; \"tern passed over, as it {said}\"")),
                 "and the reason says why the room was passed over: {why}"
+            );
+        }
+    }
+
+    /// `room` cordoned, as its node marks the one its packer's file
+    /// names: it would rather not take new work, and refuses none.
+    fn cordoned(mut room: Machine) -> Machine {
+        use crate::declared::{Effect, Taint};
+        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: placement::CORDONED.to_owned(),
+            effect: Effect::PreferNot,
+            why: "the cordon file names it".to_owned(),
+        });
+        room
+    }
+
+    /// `machine` with `memory` GiB available and `disk` GiB free of the
+    /// 100 its disk holds.
+    fn with_free(mut machine: Machine, memory: u64, disk: u64) -> Machine {
+        machine.room.as_mut().expect("a room").memory_available = memory << 30;
+        (machine.disk, machine.disk_free) = (Some(100 << 30), Some(disk << 30));
+        machine
+    }
+
+    // A cordoned room is being emptied, so a session eased onto it is one
+    // more to move before it goes. Of rooms ranked alike it goes after
+    // every one that isn't cordoned, however idle it is, as placement
+    // orders them; a cordon still refuses nothing and yields to how a
+    // room stands, so no session is left where it is, or sent to a room
+    // unheard, saturated or over, for it.
+    #[test]
+    fn a_cordoned_room_takes_a_session_only_after_each_as_good_that_is_not() {
+        // Wren with room, as easing needs of a machine it carries to, but
+        // far less of it than tern idle: less even than tern's less what
+        // its cordon weighs, as any taint weighs.
+        let realm = vec![
+            machine("skiff", 86.0),
+            cordoned(with_free(a_room("tern", 4.6), 64, 100)),
+            with_free(a_room("wren", 20.0), 16, 10),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room with less room goes before one idle but cordoned"
+        );
+        for (room, said) in tainted_rooms() {
+            let realm = vec![machine("skiff", 86.0), cordoned(a_room("wren", 4.6)), room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "wren")),
+                "a cordoned room heard with room goes before one that {said}"
+            );
+        }
+        let realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 4.6),
+            cordoned(a_room("tern", 20.0)),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "tern")),
+            "the one room, cordoned, still takes a session before the person's own machine"
+        );
+    }
+
+    // Round 000083, F2: workers are ranked by the same order as rooms,
+    // so a cordoned worker takes a session only after one that isn't.
+    #[test]
+    fn a_cordoned_worker_takes_a_session_only_after_one_as_good_that_is_not() {
+        let worker = |name: &str, cpu: f64| {
+            let mut worker = machine(name, cpu);
+            worker.worker = true;
+            worker.declared.as_mut().expect("declared").takes_carries = true;
+            worker
+        };
+        let realm = vec![
+            machine("skiff", 86.0),
+            with_free(worker("osprey", 20.0), 16, 10),
+            cordoned(with_free(worker("tern", 4.6), 64, 100)),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "osprey")),
+            "a worker with less room goes before one idle but cordoned"
+        );
+    }
+
+    // Round 000083, F1: placement ranks a machine kept lively within its
+    // ceiling after every other heard with room, and weighs a cordon
+    // only among machines it ranks alike. Easing ranks the same way, so
+    // a cordon never sends a session to a machine kept lively for the
+    // person while the cordoned one has room.
+    #[test]
+    fn a_room_kept_lively_takes_a_session_only_after_each_heard_with_room() {
+        let kept = |room: Machine| {
+            let ceiling = Lively {
+                cpu: 30,
+                memory_available: None,
+                memory_full: None,
+                io_full: None,
+                io_full_from: Vec::new(),
+                misshapen: Vec::new(),
+            };
+            kept_lively(room, ceiling)
+        };
+        let roomy = || with_free(a_room("tern", 4.6), 64, 100);
+        let busier = || with_free(a_room("wren", 20.0), 16, 10);
+        let lively = || kept(roomy());
+        let realm = vec![machine("skiff", 86.0), lively(), busier()];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room with less room goes before one idle but kept lively"
+        );
+        let realm = vec![machine("skiff", 86.0), lively(), cordoned(busier())];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "and so does a cordoned one, as placement orders the two"
+        );
+        // Round 000084, F19: each step of placement's order past the
+        // first, the room that goes first given the less room, so that
+        // headroom never decides it.
+        let steps = [
+            (
+                kept(busier()),
+                over(roomy()),
+                "kept lively goes before one over",
+            ),
+            (
+                over(busier()),
+                kept(over(roomy())),
+                "over goes before one over and kept lively",
+            ),
+            (
+                kept(over(busier())),
+                saturated(roomy()),
+                "over and kept lively goes before one saturated",
+            ),
+            (
+                saturated(busier()),
+                kept(saturated(roomy())),
+                "saturated goes before one saturated and kept lively",
+            ),
+        ];
+        for (first, second, said) in steps {
+            let realm = vec![machine("skiff", 86.0), second, first];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "wren")),
+                "with the less room, a room {said}"
+            );
+        }
+        // Unheard, a room shows no room for work, kept lively or not, so
+        // the two rank alike and what each last said it had decides.
+        let realm = vec![
+            machine("skiff", 86.0),
+            unheard(busier()),
+            kept(unheard(roomy())),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "tern")),
+            "unheard, a room kept lively ranks with one that isn't"
+        );
+    }
+
+    // Round 000083, F9: a cordoned room that takes a session is said to
+    // take it though it is being emptied, never to have room, so whoever
+    // reads the carry knows the session moves again.
+    #[test]
+    fn a_cordoned_room_taking_a_session_is_said_to_take_it_though_it_is() {
+        let realm = vec![machine("skiff", 86.0), cordoned(a_room("tern", 20.0))];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "tern", "with no other machine, the room takes it");
+        assert!(
+            why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
+            "and the reason says it is being emptied: {why}"
+        );
+        // Round 000084, F16 and F21, and round 000085, F30: one of the
+        // person's own that declares itself cordoned is said so too,
+        // and how a machine stands, unheard, saturated or over, is
+        // said in its cordon's place, as what the reader needs first.
+        let own = vec![machine("skiff", 86.0), cordoned(machine("osprey", 20.0))];
+        let mut realms = vec![(own, "osprey", "is cordoned, so being emptied")];
+        for (room, said) in tainted_rooms() {
+            realms.push((vec![machine("skiff", 86.0), cordoned(room)], "tern", said));
+        }
+        for (realm, to, stands) in realms {
+            let Choice::Carry { why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            else {
+                panic!("expected a carry");
+            };
+            assert!(
+                why.ends_with(&format!(" while {to} takes it though it {stands}")),
+                "the reason says how {to} stands: {why}"
             );
         }
     }

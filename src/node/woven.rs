@@ -4,30 +4,36 @@
 //! it, and woven as `networks::woven` says. A `woven:<name>` record names
 //! each network's cells, the most strongly tied first, and its bridges,
 //! so a client draws the very networks the node's own `network` records
-//! hold.
+//! hold, and says the title of the cell it is named for, so a network
+//! reads as what its busiest cell works on.
 //!
-//! The node keeps where each cell was woven last and starts the next
-//! weaving there, so a network keeps its name while its cells come and
-//! go. That is held only while the node runs: a node started anew names
-//! its networks afresh. A weaving stands for a few seconds while every
+//! Every weaving starts from each cell alone, so the same ties weave the
+//! same networks under the same names whatever was woven before, and a
+//! node started anew weaves as one that ran all day. A network's name is
+//! its heaviest cell's, so it moves as the talk does: a reader keys
+//! nothing lasting on it. A weaving stands for a few seconds while every
 //! cell goes by the names it did, so the network, cell and woven records
 //! a burst of asks, or the watchers of one change, make are all made of
 //! one, and the fold of the day's ties runs once for them. A session's
 //! beat moves its presence but none of its names, so it weaves nothing
 //! anew.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
 use super::tie::faded;
 use crate::daemon;
+use crate::networks::begun;
 pub use crate::networks::woven::KIND;
-use crate::networks::woven::{self, Kept, Tie, Woven};
+use crate::networks::woven::{self, Tie, Woven};
+use crate::record::Session;
+use crate::swarm::{self, Standing};
 
 /// The fields of a network of ties' record that change as it lives.
-pub const LIVE: [&str; 2] = ["cells", "bridges"];
+pub const LIVE: [&str; 3] = ["cells", "bridges", "title"];
 
 /// Whether `kind`'s records are made of the realm's ties woven: a
 /// network's, a cell's and a network of ties', as the node's `records`
@@ -53,17 +59,53 @@ const TIE: &str = "tie:";
 /// What a tie record's key puts between its two cells.
 const BETWEEN: char = '~';
 
-/// Where each cell was woven last, which the next weaving starts from,
-/// and the last weaving, while it stands, kept apart as well, so a
-/// reader taking it never waits out a weaving begun since.
-#[derive(Default)]
-pub struct Weaving(Mutex<Last>, Mutex<Option<Arc<Weave>>>);
+/// How far a weaving moved from the one before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Moved {
+    /// It wove the same networks.
+    Nothing,
+    /// A network's cells stand in another order, or others of them
+    /// are bridges, while each cell is woven where it was and under
+    /// the name it was: no cell's own record says otherwise.
+    Within,
+    /// A cell is woven in another network or in none, or its network
+    /// goes by another name.
+    Cells,
+}
 
-/// What a [`Weaving`] keeps between one weaving and the next.
+impl Moved {
+    /// How far `now` moved from `was`.
+    fn of(was: &[Woven], now: &[Woven]) -> Self {
+        let cells = |woven: &'_ [Woven]| -> BTreeMap<String, BTreeSet<String>> {
+            let named = |network: &Woven| network.cells.iter().cloned().collect();
+            let woven = woven.iter();
+            woven
+                .map(|network| (network.name.clone(), named(network)))
+                .collect()
+        };
+        if was == now {
+            Self::Nothing
+        } else if cells(was) == cells(now) {
+            Self::Within
+        } else {
+            Self::Cells
+        }
+    }
+}
+
+/// The last weaving, and how far one moved from the one before it
+/// since that was last told.
 #[derive(Default)]
-struct Last {
-    kept: Kept,
-    weave: Option<Arc<Weave>>,
+pub struct Weaving {
+    /// The last weaving, held while the next is woven, so two asking at
+    /// once take turns.
+    turn: Mutex<Option<Arc<Weave>>>,
+    /// The same weaving, kept apart while it stands, so a reader taking
+    /// it never waits out a weaving begun since.
+    stands: Mutex<Option<Arc<Weave>>>,
+    /// The furthest a weaving moved from the one before it since
+    /// [`Self::untold`] last said so, as a [`Moved`] counts.
+    moved: AtomicU8,
 }
 
 /// One weaving of the realm's ties: its networks, and when each of
@@ -72,8 +114,9 @@ struct Last {
 pub struct Weave {
     /// When it was woven.
     at: i64,
-    /// Until when it stands: [`FRESH`] after it was done, so a weaving
-    /// that took a while still serves the readers who waited on it.
+    /// Until when it stands: [`FRESH`] after it was done, the clock
+    /// read once its networks are woven, so a weaving that took a while
+    /// still serves the readers who waited on it.
     until: i64,
     /// The names each cell went by when it was woven.
     who: Who,
@@ -88,27 +131,25 @@ impl Weaving {
     /// `clock` says, each cell going by the names `who` says: the last
     /// weaving, where it was woven less than [`FRESH`] before and every
     /// cell went by the same names, or else a weaving of the records
-    /// `ties` makes of those names at that time, started from where the
-    /// last left each cell, which this one then leaves for the next. The
+    /// `ties` makes of those names at that time, every cell started
+    /// alone, so it reads nothing of the last. The
     /// time and the names are read once this weaving's turn comes, so a
     /// watcher told a cell came, went or arrived never takes a weaving
     /// from before it, and one that waited its turn takes the weaving
     /// made meanwhile. A weaving is taken only while every cell goes by
     /// the very names it did and the time is within it; a clock stepped
-    /// back weaves anew at the time it says, from where the last left
-    /// each cell, so the networks keep their names. Two asking at once
-    /// take turns, so the second takes the first's.
+    /// back weaves anew at the time it says. Two asking at once take
+    /// turns, so the second takes the first's.
     pub fn woven(
         &self,
         clock: impl Fn() -> i64,
         who: impl FnOnce() -> Who,
         ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
-        let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
         let who = who();
         if let Some(weave) = last
-            .weave
             .as_ref()
             .filter(|weave| weave.who == who && (weave.at..weave.until).contains(&now))
         {
@@ -119,18 +160,37 @@ impl Weaving {
             .values()
             .filter_map(|record| weighed(&record.value(), now))
             .collect();
-        let (networks, left) = woven::weave(&weighed, &last.kept);
-        last.kept = left;
+        let networks = woven::weave(&weighed);
+        let heard = heard(&ties);
+        // Read last, once all that takes a while is done.
+        let until = clock().max(now).saturating_add(FRESH);
         let weave = Arc::new(Weave {
             at: now,
-            until: clock().max(now).saturating_add(FRESH),
+            until,
             who,
             networks,
-            heard: heard(&ties),
+            heard,
         });
-        last.weave = Some(weave.clone());
-        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Some(weave.clone());
+        let was = last.as_ref().map_or(&[][..], |last| &last.networks[..]);
+        let moved = Moved::of(was, &weave.networks);
+        self.moved.fetch_max(moved as u8, Ordering::Relaxed);
+        *last = Some(weave.clone());
+        *self.stands.lock().unwrap_or_else(PoisonError::into_inner) = Some(weave.clone());
         weave
+    }
+
+    /// How far a weaving moved from the one before it since this was
+    /// last asked, the furthest of them: a cell's network or a
+    /// network's cells, bridges or name moved, so those watching what
+    /// is made of a weaving have another to read. It says so once for
+    /// each such weaving, to whoever asks first, so of many that
+    /// waited on one weaving only one tells of it.
+    pub fn untold(&self) -> Moved {
+        match self.moved.swap(Moved::Nothing as u8, Ordering::Relaxed) {
+            0 => Moved::Nothing,
+            1 => Moved::Within,
+            _ => Moved::Cells,
+        }
     }
 
     /// The last weaving, while the time `clock` says is within it,
@@ -144,7 +204,7 @@ impl Weaving {
     /// network at the next weaving, and one arrived since is named as it
     /// goes by there. None once it no longer stands.
     pub fn standing(&self, clock: impl Fn() -> i64) -> Option<Arc<Weave>> {
-        let last = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        let last = self.stands.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
         last.as_ref()
             .filter(|weave| (weave.at..weave.until).contains(&now))
@@ -184,8 +244,14 @@ fn weighed(record: &Value, now: i64) -> Option<Tie> {
 /// is said again as it was. Each cell and bridge is named as `own` says
 /// its session goes by, keyed by the cell in upper case, since a client
 /// reads a session that arrived by its own address while its ties name
-/// the cell it brought.
-pub fn records(weave: &Weave, own: &HashMap<String, String>) -> BTreeMap<String, daemon::Record> {
+/// the cell it brought. Each says as its `title` what `titles` says of
+/// the cell it is named for, its first, keyed the same way, and none
+/// where that says none.
+pub fn records(
+    weave: &Weave,
+    own: &HashMap<String, String>,
+    titles: &HashMap<String, String>,
+) -> BTreeMap<String, daemon::Record> {
     let named = |cells: &[String]| -> Vec<String> {
         cells
             .iter()
@@ -203,16 +269,74 @@ pub fn records(weave: &Weave, own: &HashMap<String, String>) -> BTreeMap<String,
                 .max()
                 .copied()
                 .unwrap_or_default();
-            let fields = json!({
+            let mut fields = json!({
                 "name": network.name,
                 "cells": named(&network.cells),
                 "bridges": named(&network.bridges),
             });
+            let title = network
+                .cells
+                .first()
+                .and_then(|head| titles.get(&head.to_ascii_uppercase()));
+            if let Some(title) = title {
+                fields["title"] = json!(title);
+            }
             (
                 daemon::key(KIND, &network.name),
                 daemon::Record::from(daemon::record(KIND, &network.name, latest, fields)),
             )
         })
+        .collect()
+}
+
+/// What the cell each of `weave`'s networks is named for is called, by
+/// that cell in upper case: the title its own cell record says, so a
+/// network and its first cell never read as two things. `sessions` are
+/// named as they stand as cells, one that arrived by the cell it
+/// brought, as its ties name it, and `read` makes of one the record
+/// the networks read. Of two sessions going by one address the one
+/// begun last that has not ended says it, and of two begun alike the
+/// later given, as the cells are put in order and the last of a name
+/// is the cell; a cell no session here stands as says none. Only the
+/// networks' first cells are looked for, so this reads a record a
+/// network, not a session.
+pub fn titles(
+    weave: &Weave,
+    sessions: &[Session],
+    read: impl Fn(&Session) -> Value,
+) -> HashMap<String, String> {
+    let heads: std::collections::HashSet<String> = weave
+        .networks
+        .iter()
+        .filter_map(|network| network.cells.first())
+        .map(|head| head.to_ascii_uppercase())
+        .collect();
+    // By the cell: when the session saying its title began, and the
+    // title.
+    let mut titles: HashMap<String, (Option<String>, String)> = HashMap::new();
+    for session in sessions {
+        let address = session.address.as_str();
+        let Some(head) = heads.get(address).or_else(|| {
+            address
+                .bytes()
+                .any(|byte| byte.is_ascii_lowercase())
+                .then(|| heads.get(&address.to_ascii_uppercase()))
+                .flatten()
+        }) else {
+            continue;
+        };
+        let began = begun(&session.id);
+        if titles.get(head).is_some_and(|(last, _)| *last > began) {
+            continue;
+        }
+        let record = read(session);
+        if Standing::of_cell(&record).is_some() {
+            titles.insert(head.clone(), (began, swarm::title(&record).to_owned()));
+        }
+    }
+    titles
+        .into_iter()
+        .map(|(head, (_, title))| (head, title))
         .collect()
 }
 
@@ -283,8 +407,7 @@ mod tests {
     }
 
     /// [`two_threes`] with G tied to the first three more strongly than
-    /// any of them is tied, so a network of them named afresh is named
-    /// `g`, as the weaving this asserts shows.
+    /// any of them is tied, so G carries the most of their network.
     fn grown_by_g(now: i64) -> BTreeMap<String, daemon::Record> {
         let mut grown = two_threes(now);
         grown.extend([
@@ -292,9 +415,25 @@ mod tests {
             tie("G", "B", 12.0, now, 9),
             tie("G", "C", 12.0, now, 9),
         ]);
-        let afresh = Weaving::default().woven(|| now, Who::new, |_, _| grown.clone());
-        assert_eq!(names(&afresh), ["g", "e"], "named afresh after G");
         grown
+    }
+
+    /// The records of `weave`'s networks, no cell arrived, each titled
+    /// as `titles` says the cell it is named for is.
+    fn titled(weave: &Weave, titles: &HashMap<String, String>) -> BTreeMap<String, daemon::Record> {
+        records(weave, &HashMap::new(), titles)
+    }
+
+    /// What the cells `weave`'s networks are named for are called, by
+    /// `sessions` each read as the networks read one that runs, and how
+    /// many of them were read to say it.
+    fn titles_of(weave: &Weave, sessions: &[Session]) -> (HashMap<String, String>, usize) {
+        let read = std::cell::Cell::new(0);
+        let titles = titles(weave, sessions, |session| {
+            read.set(read.get() + 1);
+            json!({"address": session.address, "title": session.title, "state": "busy"})
+        });
+        (titles, read.get())
     }
 
     /// The names of `weave`'s networks, in its order.
@@ -344,8 +483,12 @@ mod tests {
         );
     }
 
+    // For the map (Joel, 2026-12-05): a network's name says who carries
+    // most of its talk now. A node that ran all day and one started a
+    // moment ago weave the same ties into the same networks under the
+    // same names, so two readers of one realm draw one map.
     #[test]
-    fn the_node_keeps_each_networks_name_from_one_weaving_to_the_next() {
+    fn a_network_is_named_for_its_heaviest_cell_whatever_was_woven_before() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
         let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
@@ -356,13 +499,102 @@ mod tests {
         );
         let grown = grown_by_g(now);
         let later = now + FRESH;
-        let again = weaving.woven(|| later, Who::new, |_, _| grown);
-        let with_g = again
-            .networks
+        let again = weaving.woven(|| later, Who::new, |_, _| grown.clone());
+        assert_eq!(
+            names(&again),
+            ["g", "e"],
+            "the network G came to carry most of is named for G"
+        );
+        let afresh = Weaving::default().woven(|| later, Who::new, |_, _| grown);
+        assert_eq!(
+            again.networks, afresh.networks,
+            "as a node started anew weaves them"
+        );
+    }
+
+    // A node holds thousands of sessions and a few networks, so a
+    // network's title costs a read of its first cell's session and of no
+    // other, found whatever case its session says its address in.
+    #[test]
+    fn only_the_cell_a_network_is_named_for_is_read_for_its_title() {
+        let now = 10 * HOUR;
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
+        let sessions: Vec<Session> = ["a", "b", "c", "d", "E", "f"]
             .iter()
-            .find(|network| network.cells.iter().any(|cell| cell == "G"))
-            .expect("G woven in");
-        assert_eq!(with_g.name, "b", "the network G joined keeps its name");
+            .map(|address| {
+                let session = json!({"id": format!("s-{address}"), "address": address,
+                    "machine": "skiff", "groups": [], "state": "busy",
+                    "title": format!("{address}'s window"), "at": "2026-12-05T15:50:00Z"});
+                serde_json::from_value(session).expect("a session")
+            })
+            .collect();
+        let (titles, read) = titles_of(&weave, &sessions);
+        assert_eq!(
+            titles,
+            HashMap::from([
+                ("B".to_owned(), "b's window".to_owned()),
+                ("E".to_owned(), "E's window".to_owned()),
+            ]),
+            "each network's first cell, by its name in upper case"
+        );
+        assert_eq!(read, 2, "and no other session is read");
+
+        // Of two sessions at one address the cell is the one begun
+        // last, as its id says, and one whose id says no beginning
+        // comes before any that does, whichever is given last.
+        let at_b = |id: &str, title: &str| -> Session {
+            let session = json!({"id": id, "address": "b", "machine": "skiff",
+                "groups": [], "state": "busy", "title": title,
+                "at": "2026-12-05T15:50:00Z"});
+            serde_json::from_value(session).expect("a session")
+        };
+        let begun = at_b(
+            "0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee",
+            "Begun, as its id says",
+        );
+        let later = at_b("0199aaaa-cccc-7ccc-8ddd-eeeeeeeeeeee", "Begun after it");
+        let unsaid = at_b("s-b-2", "No beginning said");
+        for (sessions, title) in [
+            (vec![begun.clone(), unsaid.clone()], "Begun, as its id says"),
+            (vec![later.clone(), begun.clone(), unsaid], "Begun after it"),
+            (vec![begun, later], "Begun after it"),
+        ] {
+            let (titles, _) = titles_of(&weave, &sessions);
+            assert_eq!(
+                titles.get("B").map(String::as_str),
+                Some(title),
+                "the one its cell record is of"
+            );
+        }
+    }
+
+    // For the map (Joel, 2026-12-05): a network of ties reads as what
+    // its busiest cell works on, so its record says that cell's title.
+    #[test]
+    fn a_network_of_ties_says_the_title_of_the_cell_it_is_named_for() {
+        let now = 10 * HOUR;
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
+        let titles = HashMap::from([
+            ("B".to_owned(), "Tides Read Live".to_owned()),
+            ("A".to_owned(), "Oars Counted".to_owned()),
+        ]);
+        let records = titled(&weave, &titles);
+        let first = records[&daemon::key(KIND, "b")].value();
+        assert_eq!(
+            first["title"],
+            json!("Tides Read Live"),
+            "its first cell's, not another of its cells': {first}"
+        );
+        let second = records[&daemon::key(KIND, "e")].value();
+        assert!(
+            second.get("title").is_none(),
+            "and none where that cell says none: {second}"
+        );
+        let read: Vec<Woven> = records
+            .values()
+            .filter_map(|record| woven::read(&record.value()))
+            .collect();
+        assert_eq!(read, weave.networks, "each reads back as it was woven");
     }
 
     #[test]
@@ -456,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clock_stepped_back_weaves_anew_and_every_network_keeps_its_name() {
+    fn a_clock_stepped_back_weaves_anew_at_the_time_it_says() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
         let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
@@ -473,11 +705,7 @@ mod tests {
             !Arc::ptr_eq(&first, &stepped),
             "a weaving from later stands for none earlier"
         );
-        assert_eq!(
-            names(&stepped),
-            names(&first),
-            "every network keeps its name"
-        );
+        assert_eq!(names(&stepped), ["g", "e"], "of the ties as they are then");
         let returned = weaving.woven(
             || now,
             Who::new,
@@ -486,11 +714,7 @@ mod tests {
                 grown
             },
         );
-        assert_eq!(
-            names(&returned),
-            names(&first),
-            "and keeps it once the clock is back"
-        );
+        assert_eq!(names(&returned), ["g", "e"], "and once the clock is back");
     }
 
     #[test]
@@ -507,7 +731,7 @@ mod tests {
     fn a_network_of_ties_reads_back_as_its_record_says_it() {
         let now = 10 * HOUR;
         let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
-        let records = records(&weave, &HashMap::new());
+        let records = records(&weave, &HashMap::new(), &HashMap::new());
         let first = records[&daemon::key(KIND, "b")].value();
         assert_eq!(
             first["heard"],
@@ -528,7 +752,7 @@ mod tests {
         let now = 10 * HOUR;
         let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
         let own = HashMap::from([("B".to_owned(), "osprey".to_owned())]);
-        let records = records(&weave, &own);
+        let records = records(&weave, &own, &HashMap::new());
         let first = records[&daemon::key(KIND, "b")].value();
         assert_eq!(
             first["cells"],

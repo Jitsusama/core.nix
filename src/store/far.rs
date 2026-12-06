@@ -43,7 +43,10 @@ const MOST: usize = 16_384;
 /// node's reaches, and whether that link sent it there, rather than
 /// its being held there already, or its being that machine's by a
 /// way this node can't see, as a word a worker's link withholds is,
-/// bar one said on a machine its node reached as a worker.
+/// bar one said on a machine its node reached as a worker. And each
+/// machine a worker named as one its own line goes on to by a link
+/// the worker runs itself, noted as sent there on that worker's
+/// word alone.
 pub type FarEnds = Vec<(String, bool)>;
 
 /// What the links noted, shared by every copy of its store.
@@ -76,7 +79,8 @@ impl Notes {
 
 impl Noted {
     /// Notes that the far end of the link with `machine` has the
-    /// message `id`, `sent` there by that link or held there already.
+    /// message `id`, `sent` there by that link or held there already,
+    /// or sent there by a worker's own link, as that worker said.
     /// One sent stays sent, whatever is noted of it after.
     pub(super) fn note(&self, machine: &str, id: &str, sent: bool) {
         let wall = jiff::Timestamp::now().as_millisecond();

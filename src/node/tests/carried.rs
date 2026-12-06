@@ -179,3 +179,112 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         "a link that says it carries a quest's ask is handed it"
     );
 }
+
+// KP0L6A's 6b75f718, 6 December 2026: what a room's node asks the
+// machine that made it of a source goes over a link that machine
+// dialled, which is the room's image's build and may be older than the
+// ask. The node reads the link's own word for it as it connects.
+#[tokio::test]
+async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let units = vec!["threads/harbour/rooms/1".to_owned()];
+    let older = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = shared.asks.senses("tern", "threads", units.clone(), 7) => refused,
+    };
+    assert_eq!(
+        refused,
+        Err("tern's link here is too old to carry what a room senses".to_owned()),
+        "the node answers the ask itself"
+    );
+    // The next line tern's link hears is the steer handed after, under
+    // the first number: nothing of the ask was written, and the
+    // connection stands.
+    let steer = Steer {
+        address: "20KSI7".to_owned(),
+        body: serde_json::Map::new(),
+        checked: false,
+    };
+    let mut steering = std::pin::pin!(shared.asks.steer("tern", steer));
+    let next = handed(&mut lines, &mut steering).await;
+    assert_eq!(
+        (&next["ask"], next["asked"]["Steer"].is_object()),
+        (&json!(0), true),
+        "the link was written nothing of what a room senses: {next}"
+    );
+    // Another machine's link says it carries one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.senses("wren", "threads", units, 7));
+    assert_eq!(
+        handed(&mut lines, &mut asking).await,
+        json!({"ask": 0, "asked": {"Senses": {
+            "source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7,
+        }}}),
+        "a link that says it carries what a room senses is handed it"
+    );
+}
+
+// KP0L6A's a74e5f48, 5 December 2026: a run the node asks of a machine
+// that dialled this one crosses that machine's link, which runs apart
+// from the node and may be older than a carried run. The node reads
+// the link's own word for it as it connects.
+#[tokio::test]
+async fn a_run_is_handed_only_to_a_link_that_says_it_carries_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let run: Run = serde_json::from_value(json!({"work": {}, "command": ["true"]})).expect("a run");
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = shared.asks.run("tern", run.clone()) => refused.map(drop),
+    };
+    assert_eq!(
+        refused,
+        Err("tern's link here is too old to carry a run".to_owned()),
+        "the node answers the run itself"
+    );
+    // Another machine's link says it carries one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.run("wren", run));
+    let next = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        (&next["ask"], &next["asked"]["Run"]["command"]),
+        (&json!(0), &json!(["true"])),
+        "a link that says it carries a run is handed it: {next}"
+    );
+    // The words a link and its node say of a run, as they cross: a
+    // link is a process apart and may be another build, so each is
+    // held here as it is written.
+    let running = json!({"ask": 0, "reply": {"Ok": {"Running": {"machine": "wren"}}}});
+    said(&mut writing, &running).await;
+    let mut ran = asking.await.expect("wren's link says it runs");
+    said(&mut writing, &json!({"ask": 0, "ran": {"Out": "b25l"}})).await;
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"took": 0}),
+        "the node says a piece went on to the run's asker"
+    );
+    assert_eq!(ran.recv().await, Some(Ran::Out("b25l".to_owned())));
+    drop(ran);
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"unrun": 0}),
+        "and lets the run go once that asker hangs up"
+    );
+}

@@ -44,8 +44,9 @@ use crate::carry::cell::named;
 use crate::daemon;
 use crate::store::Store;
 
-/// What a receptor's end of a tie starts with, before its cell's name.
-pub(in crate::node) const RECEPTOR: &str = "receptor:";
+/// What a receptor's end of a tie starts with, before its cell's name:
+/// the very word a weaving passes a tie over by.
+pub(in crate::node) const RECEPTOR: &str = crate::networks::woven::RECEPTOR;
 
 /// The one intent a tie from a receptor says: it fed what a cell
 /// senses, which no message's intent is.
