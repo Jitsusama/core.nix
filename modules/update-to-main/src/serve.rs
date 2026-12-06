@@ -385,12 +385,22 @@ fn cut_off(ask: &str) -> bool {
 
 /// The followed inputs' commits a person's ask names: none for `update`,
 /// each pair's for `update at INPUT COMMIT ...`, and why for an `at`
-/// without whole pairs or naming an input twice; nothing when the ask is
+/// without whole pairs, naming an input twice, or naming `held`, which
+/// only the follower says (`update::HELD_FOR`); nothing when the ask is
 /// another.
 fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
     match ask.split_whitespace().collect::<Vec<_>>().as_slice() {
         [ASK] => Some(Ok(Followed::new())),
-        [ASK, AT, pairs @ ..] => Some(at_pairs(pairs)),
+        [ASK, AT, pairs @ ..] => Some(at_pairs(pairs).and_then(|at| {
+            if at.contains_key(HELD_FOR) {
+                Err(format!(
+                    "`{ASK} {AT}` doesn't name {HELD_FOR}: only the follower says how long \
+                     its command held a system, and a person's ask waits its whole time"
+                ))
+            } else {
+                Ok(at)
+            }
+        })),
         _ => None,
     }
 }
@@ -446,13 +456,29 @@ fn at_pairs(words: &[&str]) -> Result<Followed, String> {
 /// The commits an update was asked at, as its line in the journal ends,
 /// and a system's path whole, since root runs it unfetched and unbuilt.
 fn at_said(at: &Followed) -> String {
-    at.iter()
+    let mut said: String = at
+        .iter()
+        .filter(|(name, _)| *name != HELD_FOR)
         .map(|(name, value)| match name.as_str() {
             crate::update::SYSTEM => format!(" with {name} at {value}"),
-            crate::update::HELD_FOR => format!(", {name} {value} s before"),
             _ => format!(" with {name} at {}", git::short(value)),
         })
-        .collect()
+        .collect();
+    // Said after the system it's beside, though it sorts before it.
+    if let Some(seconds) = at.get(HELD_FOR) {
+        said.push_str(&format!(", {HELD_FOR} {seconds} s before"));
+    }
+    said
+}
+
+/// What an ask at `at` must match to join another: its commits and
+/// system, but not how long the follower's command held it, so a
+/// person's ask for the same system joins the follower's and ends its
+/// wait, as does the follower's own ask again.
+fn joined_by(at: &Followed) -> Followed {
+    let mut at = at.clone();
+    at.remove(HELD_FOR);
+    at
 }
 
 /// The update running now, or a new one started for this ask. An ask
@@ -491,7 +517,7 @@ fn join(
 /// one asked at the same commits, so neither asker hears a switch to
 /// what it didn't ask for.
 fn joins(running: &Said, at: &Followed) -> Result<(), String> {
-    if running.at == *at {
+    if joined_by(&running.at) == joined_by(at) {
         return Ok(());
     }
     let runs = if running.at.is_empty() {
@@ -704,6 +730,12 @@ mod tests {
                 "{ask:?} wasn't refused"
             );
         }
+        // Only the follower says how long its command held a system.
+        assert!(
+            asked_at(&format!("update at self {other} system {system} held 60"))
+                .is_some_and(|at| at.is_err_and(|why| why.contains("only the follower"))),
+            "a person's ask naming how long a system was held wasn't refused for it"
+        );
         for ask in ["update /nix/store/something", "follow", "stop"] {
             assert_eq!(asked_at(ask), None, "{ask:?} was taken as an update");
         }
@@ -731,7 +763,9 @@ mod tests {
         );
         // How long its system was held, in base ten, whatever its zeros.
         assert_eq!(
-            followed_at(&format!("follow at self {commit} system {system} held 0900")),
+            followed_at(&format!(
+                "follow at self {commit} system {system} held 0900"
+            )),
             Some(Ok(Followed::from([
                 ("self".to_owned(), commit.clone()),
                 (SYSTEM.to_owned(), system.clone()),
@@ -739,16 +773,39 @@ mod tests {
             ]))),
             "the follower's ask saying how long its system was held wasn't read so"
         );
+        // Said after the system it's beside, in seconds.
         assert_eq!(
-            at_said(&Followed::from([(HELD_FOR.to_owned(), "900".to_owned())])),
-            ", held 900 s before",
-            "how long a system was held wasn't said in seconds"
+            at_said(&Followed::from([
+                ("self".to_owned(), commit.clone()),
+                (SYSTEM.to_owned(), system.clone()),
+                (HELD_FOR.to_owned(), "900".to_owned()),
+            ])),
+            format!(
+                " with self at {} with system at {system}, held 900 s before",
+                &commit[..12]
+            ),
+            "how long a system was held wasn't said in seconds after its system"
         );
+        // Twelve digits are the most, and nothing but digits.
+        for (word, read) in [("999999999999", "999999999999"), ("000", "0")] {
+            assert_eq!(
+                followed_at(&format!(
+                    "follow at self {commit} system {system} held {word}"
+                )),
+                Some(Ok(Followed::from([
+                    ("self".to_owned(), commit.clone()),
+                    (SYSTEM.to_owned(), system.clone()),
+                    (HELD_FOR.to_owned(), read.to_owned()),
+                ]))),
+                "held {word} wasn't read as {read}"
+            );
+        }
         for ask in [
             "follow at",
             &format!("follow at system {system}/bin"),
             &format!("follow at self {commit}"),
             &format!("follow at self {commit} system {system} held -1"),
+            &format!("follow at self {commit} system {system} held +1"),
             &format!("follow at self {commit} system {system} held 1e3"),
             &format!("follow at self {commit} system {system} held 1234567890123"),
             &format!("follow at self {commit} system {system} held 1 held 2"),
@@ -837,6 +894,22 @@ mod tests {
             joins(&running(built.clone()), &built).is_ok(),
             "an ask for a system built elsewhere didn't join one for the same"
         );
+        // How long the follower's command held it is no part of what
+        // joins, so a person's ask for the same system ends its wait.
+        let mut held = built.clone();
+        held.insert(HELD_FOR.to_owned(), "900".to_owned());
+        let mut held_again = built.clone();
+        held_again.insert(HELD_FOR.to_owned(), "960".to_owned());
+        for (running_at, asked, who) in [
+            (&held, &built, "a person's ask"),
+            (&held, &held_again, "the follower's ask again"),
+            (&built, &held, "the follower's ask"),
+        ] {
+            assert!(
+                joins(&running(running_at.clone()), asked).is_ok(),
+                "{who} for the same system didn't join an update for it held another while"
+            );
+        }
         let plain = joins(&running(built), &Followed::new())
             .expect_err("a plain ask joined the follower's ask for a system built elsewhere");
         assert!(

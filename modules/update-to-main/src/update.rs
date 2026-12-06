@@ -351,11 +351,14 @@ fn own_commit(at: &follows::Followed) -> (Option<String>, follows::Followed) {
 /// store path rather than a commit.
 pub const SYSTEM: &str = "system";
 
-/// The name an ask beside a `SYSTEM` gives the whole seconds the command
-/// that brought the system held it before it was asked for, waiting on
-/// the checks a switch waits on (`busy::clear`), so its wait counts them
-/// as waited (`busy::quiet`). Only a follower's own wait is shortened by
-/// it, and a person's ask ends that wait already.
+/// The name the follower's ask beside a `SYSTEM` gives the whole seconds
+/// the command that brought the system held it before it was asked for,
+/// on a check the follower's switch waits on a while at most
+/// (`follow::HeldAtTheAsk`), so each such check's longest wait counts
+/// them as waited (`busy::quiet`). A person's ask may not name it, and
+/// it counts only while the follower alone asks: a person joining ends
+/// that wait already. Nor is it part of what an ask must name to join
+/// another.
 pub const HELD_FOR: &str = "held";
 
 /// Switches to a system built and signed elsewhere, rather than fetching
@@ -411,7 +414,7 @@ fn switch_built(
             "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
         ));
     };
-    let held = match at.get(HELD_FOR).map(|held| held.parse::<u64>()) {
+    let held_for = match at.get(HELD_FOR).map(|word| word.parse::<u64>()) {
         None => Duration::ZERO,
         Some(Ok(seconds)) => Duration::from_secs(seconds),
         Some(Err(_)) => {
@@ -470,7 +473,7 @@ fn switch_built(
         commit: floor.clone(),
     });
     // A hold asked while it waited for quiet, up to an hour, is seen here.
-    if let Some(why) = busy::quiet(config, following, system, held)
+    if let Some(why) = busy::quiet(config, following, system, held_for)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
         .or_else(|| a_hold_stands(config))

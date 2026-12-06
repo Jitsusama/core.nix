@@ -4597,10 +4597,13 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
 }
 
 /// The follower's ask for a system built elsewhere that its command held
-/// counts that time as waited: someone staying at the machine, who may
-/// hold a switch five seconds, held it ten before the ask, so it switches
-/// at once rather than waiting five more. Seconds that aren't whole ones
-/// are refused.
+/// counts that time as waited against each check's own longest wait:
+/// someone staying at the machine, who may hold a switch five seconds,
+/// held it ten before the ask, so the check isn't asked at all; held it
+/// three, so it's asked for what is left. A person's ask counts none of
+/// it, for a check every ask waits on. Seconds that aren't whole ones are
+/// refused. Each step is proved by how often the check was asked, not by
+/// a clock.
 #[test]
 fn a_system_held_before_its_ask_waits_only_what_is_left() {
     let (mut world, _, _) = switched_trusting_a_builder();
@@ -4611,34 +4614,82 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         1000,
         Some(5),
     )];
+    let at = |claimed: &str, path: &str, held: &str| -> update_to_main::follows::Followed {
+        [("self", claimed), ("system", path), ("held", held)]
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    };
     let claimed = world.signed("claimed");
     let path = built_elsewhere(&world, &claimed).display().to_string();
-    let at = |held: &str| -> update_to_main::follows::Followed {
-        [
-            ("self", claimed.as_str()),
-            ("system", path.as_str()),
-            ("held", held),
-        ]
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect()
-    };
-    let refused = update::update_at(&world.config, &|| true, &at("ten"), &mut |_| {});
+    let refused = update::update_at(
+        &world.config,
+        &|| true,
+        &at(&claimed, &path, "ten"),
+        &mut |_| {},
+    );
     assert!(
         matches!(&refused, Line::Refused { why, .. } if why.contains("whole seconds")),
         "an ask holding a system for no whole seconds wasn't refused: {refused:?}"
     );
-    let began = Instant::now();
     assert_eq!(
-        update::update_at(&world.config, &|| true, &at("10"), &mut |_| {}),
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&claimed, &path, "10"),
+            &mut |_| {}
+        ),
         done(&claimed),
         "a system held past someone's wait wasn't switched to"
     );
-    assert!(
-        began.elapsed() < Duration::from_secs(4),
-        "a system held past someone's wait waited it again: {:?}",
-        began.elapsed()
+    assert_eq!(
+        asked(&world),
+        0,
+        "a system held past someone's wait asked after them again"
     );
+    let short = world.signed("held a while");
+    let path = built_apart(&world, &short);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&short, &path, "3"),
+            &mut |_| {}
+        ),
+        done(&short),
+        "a system held for part of someone's wait wasn't switched to"
+    );
+    let waited = asked(&world);
+    assert!(
+        (1..5).contains(&waited),
+        "a system held three of someone's five seconds didn't wait what was left: asked {waited}"
+    );
+    world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(5))];
+    let person = world.signed("a person's");
+    let path = built_apart(&world, &person);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| false,
+            &at(&person, &path, "10"),
+            &mut |_| {}
+        ),
+        done(&person),
+        "a person's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        launcher_asked(&world),
+        3,
+        "a person's ask counted a held time against what every ask waits on"
+    );
+}
+
+/// A system built elsewhere at `commit`, as `built_elsewhere` makes one,
+/// in a folder of its own, so one switched to before isn't asked again.
+fn built_apart(world: &World, commit: &str) -> String {
+    let system = world.system(&format!("elsewhere-{commit}"));
+    fs::write(system.join("built-from"), commit).unwrap();
+    system.display().to_string()
 }
 
 /// A system built elsewhere is switched to only when it says, in its own

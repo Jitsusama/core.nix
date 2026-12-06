@@ -156,25 +156,32 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// restarted the shell while he typed into it, and the line was lost. Each
 /// command is told `system`, the one that would switch.
 ///
-/// The wait counts `held` as already waited: how long a command for a
-/// system built elsewhere held it before it was asked for, waiting on the
-/// same checks (`clear`). Begun at nothing, a system held to a check's
-/// longest wait and then asked for would wait it all again, so someone
-/// staying at the machine held a switch twice as long as they may.
+/// While only the follower asked, each check's own longest wait counts
+/// `held` as already waited: how long a command for a system built
+/// elsewhere held it before it was asked for, on what the follower's
+/// switch waits on (`clear`). Begun at nothing, a system held to a
+/// check's longest wait and then asked for would wait it all again, so
+/// someone staying at the machine held a switch twice as long as they
+/// may. A person's ask counts none of it, and the hour, or the longest
+/// any check may hold, is root's own, as are the seconds it says it
+/// waited.
 pub fn quiet(
     config: &Config,
     following: &dyn Fn() -> bool,
     system: &Path,
     held: Duration,
 ) -> Option<String> {
-    let began = Instant::now()
-        .checked_sub(held)
-        .unwrap_or_else(Instant::now);
+    let began = Instant::now();
     let longest = waits_at_most(&config.refuse_while);
     let mut said: Option<(String, &Busy)> = None;
     while !run::stopping() {
         let waited = began.elapsed();
         let follower = following();
+        let counted = if follower {
+            waited.saturating_add(held)
+        } else {
+            waited
+        };
         let Some((why, busy)) = config
             .refuse_while
             .iter()
@@ -183,15 +190,20 @@ pub fn quiet(
                     && (follower || busy.every_ask_waits)
                     && busy
                         .follower_waits_at_most
-                        .is_none_or(|most| waited < Duration::from_secs(most))
+                        .is_none_or(|most| counted < Duration::from_secs(most))
             })
             .find_map(|busy| is_busy(busy, Some(system)).map(|why| (why, busy)))
         else {
             if let Some((_, busy)) = said {
+                let before = if counted > waited {
+                    format!(" beside {} s its command held it", held.as_secs())
+                } else {
+                    String::new()
+                };
                 eprintln!(
-                    "the switch waited {} s, and goes, as {}",
+                    "the switch waited {} s{before}, and goes, as {}",
                     waited.as_secs(),
-                    the_wait_ended(busy, waited, follower)
+                    the_wait_ended(busy, counted, follower)
                 );
             }
             return None;
