@@ -536,6 +536,23 @@ fn keep(folder: &Path, mode: u32) {
     assert_eq!(open_to(folder), mode, "{} is kept so", folder.display());
 }
 
+/// Whether a folder may be asked here to hand its group down at all.
+/// A sandbox a build runs its tests in refuses the asking outright,
+/// whoever asks, so no shared scratch can be stood there to ask
+/// anything of; it is said, and the case asks nothing. The kernel
+/// dropping the bit with no word is no such refusal, and `keep` still
+/// fails on it.
+fn a_group_is_handed_down_here() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asked = fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770));
+    let refused = asked.is_err_and(|why| why.kind() == io::ErrorKind::PermissionDenied);
+    if refused {
+        eprintln!("no folder may hand its group down here, so no shared scratch is asked of");
+    }
+    !refused
+}
+
 /// A quests' scratch under `dir` kept open as `mode` says.
 fn a_scratch_kept(dir: &Path, mode: u32) -> PathBuf {
     let scratch = dir.join("scratch");
@@ -562,6 +579,9 @@ fn a_scratch_kept(dir: &Path, mode: u32) -> PathBuf {
 // is refused before anything is opened, what it names left as it was.
 #[tokio::test]
 async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_shared() {
+    if !a_group_is_handed_down_here() {
+        return;
+    }
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_room_sharing(dir.path());
     let scratch = a_scratch_kept(dir.path(), 0o2770);
@@ -622,6 +642,9 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
 #[test]
 fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
     use std::os::unix::fs::DirBuilderExt;
+    if !a_group_is_handed_down_here() {
+        return;
+    }
     let dir = tempfile::tempdir().expect("a temporary folder");
     let scratch = a_scratch_kept(dir.path(), 0o2770);
     let tmp = scratch.join(QUEST).join("tmp");
