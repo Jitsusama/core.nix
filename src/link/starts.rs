@@ -612,6 +612,7 @@ pub(super) async fn answer(
         from,
         start,
         proven,
+        made: false,
     };
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&relayed)).await;
     match asked {
@@ -778,6 +779,7 @@ mod tests {
             asked_by: None,
             quest: None,
             proven: false,
+            made: false,
         };
         let started = asked_of_kestrel(async |asks: Asks| {
             let _ = asks.ask("kestrel", start).await;

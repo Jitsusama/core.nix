@@ -82,6 +82,9 @@ pub enum Request {
         /// start.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         proven: bool,
+        /// Whether the link's end says `from` made this machine.
+        #[serde(skip)]
+        made: bool,
     },
     /// Start a session of new work, held in no window, as `mycelium
     /// sprout` says: the node finds its folder as the asker would see it,
@@ -786,6 +789,10 @@ pub struct Run {
     /// it only of an asker that speaks for a link.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
+    /// Whether a link's end says the machine that made this one asked
+    /// it.
+    #[serde(skip)]
+    pub made: bool,
 }
 
 /// What is asked of a node's book of starts.
@@ -1504,12 +1511,61 @@ mod tests {
         }
     }
 
+    // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
+    // no person works can't tell what the machine that made it relays
+    // from a room beside it's, so it takes each as an agent's or not at
+    // all. Its link's end says which its maker asked, in a word an
+    // older node passes over.
+    #[test]
+    fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
+        fn relay(made: bool) -> Request {
+            Request::Relayed {
+                from: "kestrel".to_owned(),
+                start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+                proven: true,
+                made,
+            }
+        }
+        fn run(made: bool) -> Request {
+            let run: Run =
+                serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
+            Request::Run(Run { made, ..run })
+        }
+        let holds = |kind: &str, said: fn(bool) -> Request| {
+            let unmade = serde_json::to_value(said(false)).expect("it writes");
+            assert_eq!(
+                unmade[kind].get("made"),
+                None,
+                "{kind}: one its maker didn't ask leaves the word out: {unmade}"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(unmade).expect("it reads back"),
+                said(false),
+                "{kind}: and one that leaves it out reads as not its maker's"
+            );
+            let made = serde_json::to_value(said(true)).expect("it writes");
+            assert_eq!(
+                made[kind]["made"],
+                serde_json::Value::Bool(true),
+                "{kind}: one its maker asked says so: {made}"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(made).expect("it reads back"),
+                said(true),
+                "{kind}: and reads back as said"
+            );
+        };
+        holds("Relayed", relay);
+        holds("Run", run);
+    }
+
     #[test]
     fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
         let start = |proven| Request::Relayed {
             from: "tern".to_owned(),
             start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
             proven,
+            made: false,
         };
         let unproven = serde_json::to_value(start(false)).expect("a relay writes");
         assert_eq!(

@@ -18751,18 +18751,18 @@ mod tests {
         Unkept,
     }
 
-    /// What skiff answers `carrier`'s ask that it carry a quest to
-    /// wren, and whether each `Takes` its node was asked for that
-    /// carry said a link proved it. The node refuses each, so a carry
-    /// that reaches it ends there.
-    async fn carry_asked_of_skiff(carrier: Carrier) -> (String, Vec<bool>) {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().join("room");
-        std::fs::create_dir_all(&kept).expect("its folder");
+    /// Skiff, a room kestrel made that keeps what it keeps in `kept`,
+    /// its link opened by `carrier` as that one opens it and its node
+    /// asked as `starting` says: what skiff's end says, and where it
+    /// is told.
+    async fn skiff_opened_by(
+        carrier: Carrier,
+        kept: &std::path::Path,
+        starting: Starting,
+    ) -> (FarLines, WriteHalf<DuplexStream>) {
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
         std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-        let (starting, shares) = (steering(&kept), places_in(&kept));
-        let mut heard = carrying_node(&starting.node);
+        let shares = places_in(kept);
         std::fs::create_dir_all(&shares.state).expect("its state");
         let record = shares.state.join("made-by");
         match carrier {
@@ -18797,7 +18797,7 @@ mod tests {
             }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far_end);
-        let mut lines = BufReader::new(far_reading).lines();
+        let lines = BufReader::new(far_reading).lines();
         let opening = if carrier == Carrier::Sibling {
             tern_opening(Some(declares(true)))
         } else {
@@ -18819,6 +18819,20 @@ mod tests {
             vec![Frame::Hello(hello), have, Frame::Machine(Box::new(machine))]
         };
         says(&mut far_writing, &opening).await;
+        (lines, far_writing)
+    }
+
+    /// What skiff answers `carrier`'s ask that it carry a quest to
+    /// wren, and whether each `Takes` its node was asked for that
+    /// carry said a link proved it. The node refuses each, so a carry
+    /// that reaches it ends there.
+    async fn carry_asked_of_skiff(carrier: Carrier) -> (String, Vec<bool>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut heard = carrying_node(&starting.node);
+        let (mut lines, mut far_writing) = skiff_opened_by(carrier, &kept, starting).await;
         let carry = Frame::Carry {
             ask: 1,
             quest: "QEST-20261115-HARBOR".to_owned(),
@@ -18981,6 +18995,107 @@ mod tests {
         assert!(why.contains("didn't say it saw the person ask"), "{why}");
     }
 
+    /// Whether each start and each run skiff's node was asked, as
+    /// `asker` asks skiff one of each, was said asked by the machine
+    /// that made skiff: the starts', then the runs'. The run says so
+    /// of itself, as a far end may and none is believed. The node
+    /// refuses each, so both are answered once it was asked.
+    async fn made_said_of(asker: Carrier) -> (Vec<bool>, Vec<bool>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let (_node, mut heard) = keeping_node(&starting.node);
+        let (mut lines, mut far_writing) = skiff_opened_by(asker, &kept, starting).await;
+        let asks = [
+            json!({"Start": {"ask": 1, "start": {"work": {}, "command": ["pi"]}}}),
+            json!({"Run": {"ask": 2, "run": {"work": {}, "command": ["true"], "made": true}}}),
+        ];
+        let asks = asks.map(|ask| serde_json::from_value::<Frame>(ask).expect("a frame"));
+        says(&mut far_writing, &asks).await;
+        let waited = std::cell::RefCell::new(vec![1_u64, 2]);
+        heard_until(&mut lines, |frame| {
+            if let Frame::Started { ask, .. }
+            | Frame::Ran {
+                ask,
+                ran: Ran::Failed(_),
+            } = frame
+            {
+                waited.borrow_mut().retain(|waited| waited != ask);
+            }
+            waited.borrow().is_empty()
+        })
+        .await;
+        let (mut starts, mut runs) = (Vec::new(), Vec::new());
+        while let Ok(request) = heard.try_recv() {
+            match request {
+                crate::wire::Request::Relayed { made, .. } => starts.push(made),
+                crate::wire::Request::Run(run) => runs.push(run.made),
+                _ => {}
+            }
+        }
+        (starts, runs)
+    }
+
+    // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
+    // no person works takes every start relayed to it as an agent's
+    // and runs nothing asked from another machine, since nothing told
+    // it what the machine that made it relays from a room beside
+    // it's. Its link's end now says which its maker asked, by the
+    // test it says that machine's carry proven by.
+    #[tokio::test]
+    async fn a_start_and_a_run_the_machine_that_made_this_one_asks_are_said_so_to_its_node() {
+        assert_eq!(
+            made_said_of(Carrier::Maker).await,
+            (vec![true], vec![true]),
+            "the start and the run kestrel asks over a link its key proved, skiff's record \
+             naming it, each reach skiff's node said made"
+        );
+    }
+
+    // The same ruling: the word is the record's and a key's, never a
+    // hello's or a far end's own.
+    #[tokio::test]
+    async fn what_a_machine_the_record_doesnt_name_or_no_key_proved_asks_is_never_said_made() {
+        assert_eq!(
+            made_said_of(Carrier::Maker).await,
+            (vec![true], vec![true]),
+            "the maker's are said made: what each below differs from"
+        );
+        // Each is a machine a key proved, so both asks reach the node:
+        // the run with what it said of itself dropped.
+        for asker in [
+            Carrier::Peer,
+            Carrier::Another,
+            Carrier::Unread,
+            Carrier::Unkept,
+        ] {
+            assert_eq!(
+                made_said_of(asker).await,
+                (vec![false], vec![false]),
+                "{asker:?}"
+            );
+        }
+        // No key proved these, so skiff runs nothing for them, and
+        // their start reaches its node as any unproven machine's.
+        for asker in [Carrier::Unkeyed, Carrier::Line] {
+            assert_eq!(
+                made_said_of(asker).await,
+                (vec![false], Vec::new()),
+                "{asker:?}"
+            );
+        }
+        // Whether a room beside skiff's asks reach its node is other
+        // rules' to say; none that does is said made.
+        for asker in [Carrier::Sibling, Carrier::Claimant] {
+            let (starts, runs) = made_said_of(asker).await;
+            assert!(
+                !starts.contains(&true) && !runs.contains(&true),
+                "{asker:?}: {starts:?}, {runs:?}"
+            );
+        }
+    }
+
     /// A node on `socket` that passes each request it is asked on to what
     /// it returns, and answers each that it starts nothing.
     fn keeping_node(
@@ -19121,6 +19236,7 @@ mod tests {
                         from,
                         start,
                         proven,
+                        ..
                     }) => break (from, start, proven),
                     Some(_) => {}
                     None => panic!("its node is asked to start it"),
@@ -32867,6 +32983,7 @@ mod tests {
                 from,
                 start,
                 proven,
+                ..
             } = request
             {
                 relayed = Some((from, start, proven));
@@ -36076,6 +36193,7 @@ mod tests {
                 from,
                 start,
                 proven,
+                ..
             },
         ] = handed.as_slice()
         else {
@@ -36168,6 +36286,7 @@ mod tests {
                     from,
                     start,
                     proven,
+                    ..
                 } => (from, start, proven),
                 other => panic!("skiff's node was asked {other:?}"),
             })
