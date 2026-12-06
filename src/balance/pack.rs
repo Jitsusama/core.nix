@@ -78,6 +78,24 @@ pub struct Pack {
     pub emptiest: Option<Emptiest>,
     /// What this minute says of them.
     pub verdict: Option<Verdict>,
+    /// The verdict held over the last readings, where a watch follows
+    /// them and one is held ([`VerdictHeld`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<VerdictHeld>,
+}
+
+/// A verdict held: said now and in most of the last readings, so
+/// whatever acts on it moves on no one minute's word.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerdictHeld {
+    /// The verdict.
+    pub verdict: Verdict,
+    /// The machine that would go first, the same each time, where the
+    /// verdict is one fewer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
+    /// In how many of the last readings it was said.
+    pub readings: usize,
 }
 
 /// Where the overhead's number is from.
@@ -353,7 +371,7 @@ fn within(used: u64, memory: u64) -> bool {
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::balance::{Reading, read};
+    use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, read};
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
@@ -893,6 +911,176 @@ mod tests {
                 Value::Null
             ),
             "one that shows no cores may be the largest, so the overhead is unknown"
+        );
+    }
+
+    /// Three machines whose work fits on two, `first` holding the
+    /// fewest sessions, so the one to go.
+    fn packing_without(first: &str) -> [Machine; 3] {
+        let holds = |name: &str| if name == first { 1 } else { 3 };
+        [
+            machine("osprey", 12, 0.125, 100, holds("osprey")),
+            machine("skiff", 0, 0.0, 40, holds("skiff")),
+            machine("tern", 30, 0.5, 120, 5),
+        ]
+    }
+
+    /// What a watch holds of the pack once it takes in a reading of
+    /// `machines`.
+    fn held(watch: &mut Watch, machines: &[Machine]) -> Value {
+        let no_sessions: [Session; 0] = [];
+        let mut reading = read(machines, &no_sessions, now());
+        watch.hold(&mut reading);
+        serde_json::to_value(&reading).expect("a reading")["pack"]["held"].clone()
+    }
+
+    // Nothing held a verdict: whatever drains a machine or has one made
+    // had only each minute's word, which one run's start or end turns.
+    #[test]
+    fn a_watch_holds_a_verdict_said_now_and_in_most_of_the_last_readings() {
+        let fewer = packing_without("skiff");
+        let as_is = [
+            machine("osprey", 12, 0.0, 40, 1),
+            machine("skiff", 0, 0.0, 40, 1),
+        ];
+        let more = [machine("osprey", 12, 0.0, 40, 1)];
+        let mut watch = Watch::default();
+        for seen in 1..HELD_FROM {
+            assert_eq!(
+                held(&mut watch, &fewer),
+                Value::Null,
+                "not held while said in only {seen}"
+            );
+        }
+        let skiff_goes = |readings: usize| json!({"verdict": "one_fewer", "machine": "skiff", "readings": readings});
+        assert_eq!(
+            held(&mut watch, &fewer),
+            skiff_goes(HELD_FROM),
+            "held once said in {HELD_FROM}, with the machine that would go"
+        );
+        assert_eq!(
+            held(&mut watch, &as_is),
+            Value::Null,
+            "a minute that says another holds neither: the old isn't said now, the new not in most"
+        );
+        assert_eq!(
+            held(&mut watch, &fewer),
+            skiff_goes(WINDOW - 1),
+            "said again it is held again, in the nine of the last ten that said it"
+        );
+        for seen in 1..HELD_FROM {
+            assert_eq!(
+                held(&mut watch, &more),
+                Value::Null,
+                "one more isn't held while said in only {seen}"
+            );
+        }
+        assert_eq!(
+            held(&mut watch, &more),
+            json!({"verdict": "one_more", "readings": HELD_FROM}),
+            "and is once said in {HELD_FROM}, naming no machine"
+        );
+        for _ in 0..WINDOW {
+            held(&mut watch, &more);
+        }
+        assert_eq!(
+            held(&mut watch, &more),
+            json!({"verdict": "one_more", "readings": WINDOW}),
+            "in no more readings than the last ten"
+        );
+    }
+
+    // One fewer is of a machine: a verdict said of one machine, then of
+    // another, names none to drain; and a minute that can't say its
+    // figures says nothing, so it holds nothing and counts for none.
+    #[test]
+    fn a_verdict_is_held_of_one_machine_to_go_and_on_no_guess() {
+        let (skiff_goes, osprey_goes) = (packing_without("skiff"), packing_without("osprey"));
+        let mut watch = Watch::default();
+        for _ in 0..HELD_FROM / 2 {
+            held(&mut watch, &skiff_goes);
+        }
+        for _ in 1..HELD_FROM / 2 {
+            held(&mut watch, &osprey_goes);
+        }
+        assert_eq!(
+            held(&mut watch, &osprey_goes),
+            Value::Null,
+            "one fewer said in eight, of two machines by turns, is held of neither"
+        );
+        for _ in 1..HELD_FROM / 2 {
+            held(&mut watch, &osprey_goes);
+        }
+        assert_eq!(
+            held(&mut watch, &osprey_goes),
+            json!({"verdict": "one_fewer", "machine": "osprey", "readings": HELD_FROM}),
+            "and of the one named in eight"
+        );
+        let mut unsaid = packing_without("osprey");
+        unsaid[2].room.as_mut().expect("a room").in_hand = None;
+        let no_sessions: [Session; 0] = [];
+        let mut reading = read(&unsaid, &no_sessions, now());
+        watch.hold(&mut reading);
+        let pack = serde_json::to_value(&reading).expect("a reading")["pack"].clone();
+        assert_eq!(
+            (pack["verdict"].clone(), pack.get("held")),
+            (Value::Null, None),
+            "a minute with a machine unsaid says no verdict, so none held"
+        );
+        for _ in 0..2 {
+            held(&mut watch, &unsaid);
+        }
+        assert_eq!(
+            held(&mut watch, &osprey_goes),
+            Value::Null,
+            "and counts for none: with three such, seven of the last ten said it"
+        );
+        // Until only two of the last ten are minutes that said nothing.
+        for _ in 0..6 {
+            held(&mut watch, &osprey_goes);
+        }
+        assert_eq!(
+            held(&mut watch, &osprey_goes),
+            json!({"verdict": "one_fewer", "machine": "osprey", "readings": HELD_FROM}),
+            "so it is held again once eight of them do"
+        );
+        let mut free = packing_without("osprey");
+        for machine in &mut free {
+            machine.declared = None;
+        }
+        assert_eq!(
+            held(&mut watch, &free),
+            Value::Null,
+            "a realm paying for no machine has no pack to hold a verdict of"
+        );
+    }
+
+    // What acts reads the latest line kept, so the verdict held is in
+    // the line, and a line kept reads back saying the same.
+    #[test]
+    fn a_verdict_held_is_kept_in_the_readings_line_and_read_back() {
+        let fewer = packing_without("skiff");
+        let no_sessions: [Session; 0] = [];
+        let mut watch = Watch::default();
+        let mut reading = read(&fewer, &no_sessions, now());
+        for _ in 0..HELD_FROM {
+            reading = read(&fewer, &no_sessions, now());
+            watch.hold(&mut reading);
+        }
+        let line = serde_json::to_value(&reading).expect("a reading");
+        assert_eq!(
+            (line["held"].is_array(), line["pack"]["held"].clone()),
+            (
+                true,
+                json!({"verdict": "one_fewer", "machine": "skiff", "readings": HELD_FROM})
+            ),
+            "in its pack, beside the flags held"
+        );
+        let kept: Reading = serde_json::from_value(line.clone()).expect("a line kept with it");
+        assert_eq!(
+            serde_json::to_value(kept).expect("a reading"),
+            line,
+            "a line kept with it said reads back saying the same"
         );
     }
 }

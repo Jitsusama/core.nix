@@ -45,7 +45,7 @@ mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
 
@@ -402,6 +402,12 @@ impl Watch {
             .map(|(flag, _)| flag.clone())
             .collect();
         self.held.iter().cloned().collect()
+    }
+
+    /// Takes `reading` in and writes into it what is held now: its
+    /// flags ([`Watch::take`]).
+    pub fn hold(&mut self, reading: &mut Reading) {
+        reading.held = Some(self.take(reading));
     }
 }
 
