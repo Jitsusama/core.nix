@@ -734,8 +734,13 @@ mod tests {
         );
         // What it runs now is said only of a machine a link reaches:
         // one out of reach or stopped keeps what it last said.
-        for state in [Readiness::Unreachable, Readiness::Stopped] {
-            let mut far = running.clone();
+        for (state, said) in [
+            (Readiness::Unreachable, &running),
+            (Readiness::Stopped, &running),
+            (Readiness::Unreachable, &idle),
+            (Readiness::Stopped, &idle),
+        ] {
+            let mut far = said.clone();
             far.state = state;
             let drawn = [
                 table(std::slice::from_ref(&far), &[], &look(200)),
@@ -743,6 +748,28 @@ mod tests {
             ]
             .concat();
             assert!(!drawn.contains("beside"), "none of one unreached: {drawn}");
+        }
+        // Nor of one back in reach over a new link, until its node says
+        // the machine again: what it said before the link dropped may
+        // be another run of its node's, which has taken none.
+        {
+            use crate::store::Store as _;
+            let store = crate::store::memory::Memory::default();
+            store.put_machine(&running).expect("kept");
+            crate::store::out_of_reach(&store, "kestrel", 7, None);
+            let _ = crate::store::reached(&store, "kestrel");
+            let back = (store.machines().into_iter())
+                .find(|one| one.name == "kestrel")
+                .expect("it is kept");
+            let drawn = [
+                table(std::slice::from_ref(&back), &[], &look(200)),
+                one(&back, &look(200)),
+            ]
+            .concat();
+            assert!(
+                back.state == Readiness::Ready && !drawn.contains("beside"),
+                "none of one whose node has yet to say it again: {drawn}"
+            );
         }
         // Another machine's word is bounded where it is read: a room
         // with none going, one not named as a machine is and any past
@@ -754,14 +781,15 @@ mod tests {
         rooms.insert("quiet".to_owned(), json!(0));
         rooms.insert("../up\u{1b}[2J".to_owned(), json!(1));
         rooms.insert("a".repeat(65), json!(1));
+        rooms.insert("a@lab".to_owned(), json!(1));
         let many = kestrel_running(&json!({"going": rooms, "ran": 40}));
         let drawn = one(&many, &look(400));
         assert!(
-            drawn.contains("kestrel runs 16 commands") && drawn.contains("(r10 1, r11 1,"),
+            drawn.contains("kestrel runs 16 commands") && drawn.contains("(a@lab 1, r10 1,"),
             "sixteen rooms at most: {drawn}"
         );
         assert!(
-            drawn.contains("r25 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
+            drawn.contains("r24 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
             "and only rooms named as machines with one going: {drawn}"
         );
         assert!(!drawn.contains("aaaa"), "nor one named too long: {drawn}");

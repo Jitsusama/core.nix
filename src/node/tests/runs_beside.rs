@@ -565,7 +565,11 @@ async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
         quest: Some("QEST-20261206-UNSHRD".to_owned()),
         ..handed_on(BESIDE, GOES_ON)
     };
-    refused(&link, unshared.clone()).await;
+    let why = refused(&link, unshared.clone()).await;
+    assert!(
+        why.contains("begins nowhere"),
+        "it is refused where it would begin, its place counted: {why}"
+    );
     assert_eq!(
         says_beside(&link),
         Value::Null,
