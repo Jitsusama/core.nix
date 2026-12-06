@@ -2855,6 +2855,14 @@ pub(super) mod tests {
         room
     }
 
+    /// `machine` with `memory` GiB available and `disk` GiB free of the
+    /// 100 its disk holds.
+    fn with_free(mut machine: Machine, memory: u64, disk: u64) -> Machine {
+        machine.room.as_mut().expect("a room").memory_available = memory << 30;
+        (machine.disk, machine.disk_free) = (Some(100 << 30), Some(disk << 30));
+        machine
+    }
+
     // A cordoned room is being emptied, so a session eased onto it is one
     // more to move before it goes. Of rooms ranked alike it goes after
     // every one that isn't cordoned, however idle it is, as placement
@@ -2866,11 +2874,6 @@ pub(super) mod tests {
         // Wren with room, as easing needs of a machine it carries to, but
         // far less of it than tern idle: less even than tern's less what
         // its cordon weighs, as any taint weighs.
-        let with_free = |mut room: Machine, memory: u64, disk: u64| {
-            room.room.as_mut().expect("a room").memory_available = memory << 30;
-            (room.disk, room.disk_free) = (Some(100 << 30), Some(disk << 30));
-            room
-        };
         let realm = vec![
             machine("skiff", 86.0),
             cordoned(with_free(a_room("tern", 4.6), 64, 100)),
@@ -2898,6 +2901,78 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
             Some(("s1", "tern")),
             "the one room, cordoned, still takes a session before the person's own machine"
+        );
+    }
+
+    // Round 000083, F2: workers are ranked by the same order as rooms,
+    // so a cordoned worker takes a session only after one that isn't.
+    #[test]
+    fn a_cordoned_worker_takes_a_session_only_after_one_as_good_that_is_not() {
+        let worker = |name: &str, cpu: f64| {
+            let mut worker = machine(name, cpu);
+            worker.worker = true;
+            worker.declared.as_mut().expect("declared").takes_carries = true;
+            worker
+        };
+        let realm = vec![
+            machine("skiff", 86.0),
+            with_free(worker("osprey", 20.0), 16, 10),
+            cordoned(with_free(worker("tern", 4.6), 64, 100)),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "osprey")),
+            "a worker with less room goes before one idle but cordoned"
+        );
+    }
+
+    // Round 000083, F1: placement ranks a machine kept lively within its
+    // ceiling after every other heard with room, and weighs a cordon
+    // only among machines it ranks alike. Easing ranks the same way, so
+    // a cordon never sends a session to a machine kept lively for the
+    // person while the cordoned one has room.
+    #[test]
+    fn a_room_kept_lively_takes_a_session_only_after_each_heard_with_room() {
+        let lively = || {
+            let ceiling = Lively {
+                cpu: 30,
+                memory_available: None,
+                memory_full: None,
+                io_full: None,
+                io_full_from: Vec::new(),
+                misshapen: Vec::new(),
+            };
+            kept_lively(with_free(a_room("tern", 4.6), 64, 100), ceiling)
+        };
+        let busier = || with_free(a_room("wren", 20.0), 16, 10);
+        let realm = vec![machine("skiff", 86.0), lively(), busier()];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room with less room goes before one idle but kept lively"
+        );
+        let realm = vec![machine("skiff", 86.0), lively(), cordoned(busier())];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "and so does a cordoned one, as placement orders the two"
+        );
+    }
+
+    // Round 000083, F9: a cordoned room that takes a session is said to
+    // take it though it is being emptied, never to have room, so whoever
+    // reads the carry knows the session moves again.
+    #[test]
+    fn a_cordoned_room_taking_a_session_is_said_to_take_it_though_it_is() {
+        let realm = vec![machine("skiff", 86.0), cordoned(a_room("tern", 20.0))];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "tern", "with no other machine, the room takes it");
+        assert!(
+            why.ends_with(" while tern takes it though it is cordoned, so being emptied"),
+            "and the reason says it is being emptied: {why}"
         );
     }
 
