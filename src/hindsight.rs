@@ -472,6 +472,7 @@ mod tests {
                         unheard: false,
                         saturated: false,
                         kept_lively: false,
+                        cordoned: false,
                         preferred: 0,
                         headroom,
                         chance: 0.0,
@@ -606,36 +607,32 @@ mod tests {
         );
     }
 
+    // Placement passes a machine kept lively or cordoned on purpose: read
+    // as herds and regrets, those would tune the weights to undo it.
     #[test]
-    fn placements_kept_off_a_machine_kept_lively_are_no_herd_nor_regret() {
-        let records: Vec<Record> = ["03:00:00", "03:00:20", "03:00:50"]
-            .iter()
-            .map(|at| {
-                let mut record = placed(
-                    &format!("2026-11-16T{at}Z"),
-                    "kestrel",
-                    &[("kestrel", 1.0), ("skiff", 2.0)],
-                );
-                record.decision.judged[1].kept_lively = true;
-                record
-            })
-            .collect();
-        let readings = [reading(
-            "2026-11-16T03:01:10Z",
-            &[("kestrel", 0.9), ("skiff", 0.1)],
-        )];
-        let hindsight = judge(&records, &readings);
-        assert_eq!(
-            hindsight.herds,
-            [],
-            "the room of a machine kept lively is room placement passes on purpose"
-        );
-        assert_eq!(hindsight.judged, 1, "the first is judged");
-        assert_eq!(
-            hindsight.regrets,
-            [],
-            "and its passing the lively one is no regret"
-        );
+    fn placements_kept_off_a_machine_kept_lively_or_cordoned_are_no_herd_nor_regret() {
+        let marks: [fn(&mut Judgement); 2] =
+            [|one| one.kept_lively = true, |one| one.cordoned = true];
+        for (mark, how) in marks.into_iter().zip(["kept lively", "cordoned"]) {
+            let mut records = Vec::new();
+            for at in ["03:00:00", "03:00:20", "03:00:50"] {
+                let at = format!("2026-11-16T{at}Z");
+                let mut record = placed(&at, "kestrel", &[("kestrel", 1.0), ("skiff", 2.0)]);
+                mark(&mut record.decision.judged[1]);
+                records.push(record);
+            }
+            let readings = [reading(
+                "2026-11-16T03:01:10Z",
+                &[("kestrel", 0.9), ("skiff", 0.1)],
+            )];
+            let hindsight = judge(&records, &readings);
+            assert_eq!(hindsight.judged, 1, "the first is judged");
+            assert_eq!(
+                (hindsight.herds, hindsight.regrets),
+                (Vec::new(), Vec::new()),
+                "the room of a machine {how} is room placement passes on purpose"
+            );
+        }
     }
 
     #[test]

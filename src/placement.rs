@@ -989,6 +989,10 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_lively: bool,
+    /// Stands in till a cordon is judged: read as not.
+    #[cfg(test)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
     /// the work needs being one more, met where the machine had them
     /// free of the runs counted there too ([`Load::cores`]).
@@ -1493,6 +1497,8 @@ fn decide_at(
             unheard: one.unheard,
             saturated: one.saturated,
             kept_lively: !matches!(one.kept, Kept::Not),
+            #[cfg(test)]
+            cordoned: false,
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
@@ -3249,6 +3255,222 @@ pub(crate) mod tests {
             placed(&place(&tolerant, &[kestrel, osprey])),
             Some("kestrel"),
             "work that minds no saturation weighs it as any other room"
+        );
+    }
+
+    /// `machine` carrying a taint by `key` that only prefers not, as its
+    /// own word.
+    fn rather_not_by(mut machine: Machine, key: &str) -> Machine {
+        let declared = machine.declared.as_mut().expect("declared");
+        declared.taints.push(Taint {
+            key: key.to_owned(),
+            effect: Effect::PreferNot,
+            why: "it is to be emptied".to_owned(),
+        });
+        machine
+    }
+
+    /// `machine` saying of itself that it is cordoned, by the word a
+    /// start spells to tolerate it.
+    fn cordoned(machine: Machine) -> Machine {
+        rather_not_by(machine, "cordoned")
+    }
+
+    /// Osprey idle, and tern heard with room but loaded within it: at
+    /// processor pressure 70 with 4 GiB of its 64 available.
+    fn idle_and_loaded() -> (Machine, Machine) {
+        let osprey = machine("osprey", "linux", 60, &[]);
+        (osprey, pressed(machine("tern", "linux", 4, &[]), 70.0))
+    }
+
+    /// How `work` is decided among `machines`, the best of those near
+    /// the best chosen, half a minute after they said their room.
+    fn decided(work: &Work, machines: &[Machine]) -> Decision {
+        let kits = (&[][..], &Kits::default());
+        let loads = Loads::new();
+        decide_at(
+            work,
+            machines,
+            &loads,
+            kits,
+            now(),
+            &mut first,
+            &Weights::STARTING,
+        )
+    }
+
+    // Our council 000075 (2026-12-06) and KP0L6A's ruling on it
+    // (8d2c67f6): a taint that would rather not cost one unit of
+    // headroom, so the machine a packer cordons, the emptiest, outscored
+    // a neighbour at half load and kept drawing the work it was to shed.
+    #[test]
+    fn a_cordoned_machine_takes_no_work_while_another_heard_with_room_stands() {
+        let (osprey, tern) = idle_and_loaded();
+        let realm = [cordoned(osprey.clone()), tern.clone()];
+        let decision = decided(&needing(Vec::new()), &realm);
+        let judged: Vec<(&str, bool, f64)> = decision
+            .judged
+            .iter()
+            .map(|one| (one.machine.as_str(), one.cordoned, one.chance))
+            .collect();
+        assert_eq!(
+            judged,
+            [("osprey", true, 0.0), ("tern", false, 1.0)],
+            "one cordoned is never drawn beside one heard with room, however idle it is \
+             and however loaded the other within its room"
+        );
+        let Placement::Placed {
+            machine: chosen,
+            passed,
+        } = &decision.placement
+        else {
+            panic!("one takes it");
+        };
+        assert_eq!(chosen, "tern", "so new work leaves it to empty");
+        assert_eq!(
+            said(passed),
+            "osprey would rather not: it is to be emptied",
+            "and it says why"
+        );
+        let kept = serde_json::to_value(&decision.judged).expect("it serializes");
+        assert_eq!(
+            (kept[0].get("cordoned"), kept[1].get("cordoned")),
+            (Some(&serde_json::json!(true)), None),
+            "the record says which machine was, and nothing of one that wasn't"
+        );
+
+        let plain = decided(&needing(Vec::new()), &[osprey, tern]);
+        let cost = plain.judged[0].headroom - decision.judged[0].headroom;
+        assert!(
+            (cost - RATHER_NOT_WEIGHT).abs() < 1e-9,
+            "it still costs a taint's weight of headroom, for a reader of headroom alone: {cost}"
+        );
+        let mut tolerant = needing(Vec::new());
+        tolerant.tolerates.push("cordoned".to_owned());
+        assert_eq!(
+            placed(&place(&tolerant, &realm)),
+            Some("osprey"),
+            "work that tolerates the key weighs it as any machine, and it has the most room"
+        );
+    }
+
+    // KP0L6A chose where it ranks (8d2c67f6): a cordon lets a room empty
+    // and never makes work worse off, so it sends none to a machine the
+    // person works at, past its room or silent while the cordoned one
+    // stands fine.
+    #[test]
+    fn a_cordoned_machine_takes_work_before_one_lively_over_saturated_or_unheard() {
+        let (osprey, tern) = idle_and_loaded();
+        let osprey = cordoned(osprey);
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &[osprey.clone(), tern])),
+            Some("tern"),
+            "it goes after one heard with room"
+        );
+        let roomy = || machine("tern", "linux", 62, &[]);
+        let mut silent = roomy();
+        silent.room.as_mut().expect("a room").said_at = "2026-10-29T05:00:00Z".to_owned();
+        for (other, how) in [
+            (lively(roomy(), 80, None), "kept lively within its ceiling"),
+            (
+                over(roomy(), &[Limit::Memory]),
+                "over a limit of its queue's",
+            ),
+            (pressed(roomy(), 85.0), "saturated"),
+            (silent, "unheard"),
+        ] {
+            assert_eq!(
+                placed(&place(&needing(Vec::new()), &[osprey.clone(), other])),
+                Some("osprey"),
+                "and before one {how}, whatever room that one has"
+            );
+        }
+        let both_over = [
+            over(osprey, &[Limit::Memory]),
+            over(machine("tern", "linux", 4, &[]), &[Limit::Memory]),
+        ];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &both_over)),
+            Some("tern"),
+            "ranked with others for what else is so of it, it goes after those of them not cordoned"
+        );
+    }
+
+    // KP0L6A's second bound on a cordon (5b717606): it never causes a
+    // make. A machine is made only for work no machine takes, and a
+    // start is asked of the cloud instead only where it is placed past a
+    // machine's room, so work only the cordoned machine fits must be
+    // placed on it, neither pending nor refused nor past its room.
+    #[test]
+    fn work_only_a_cordoned_machine_fits_still_goes_to_it_and_none_is_made() {
+        let (osprey, tern) = idle_and_loaded();
+        let osprey = cordoned(osprey);
+        let both = [osprey.clone(), tern.clone()];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &both)),
+            Some("tern"),
+            "work both fit leaves the cordoned one alone"
+        );
+        let mut refusing = tern;
+        refusing.declared.as_mut().expect("declared").taints = vec![Taint {
+            key: "fleets".to_owned(),
+            effect: Effect::Never,
+            why: "no fleets here".to_owned(),
+        }];
+        for (needs, realm, how) in [
+            (
+                vec![Need::Machine("osprey".to_owned())],
+                &both[..],
+                "naming it",
+            ),
+            (Vec::new(), &both[..1], "with no other machine"),
+            (
+                Vec::new(),
+                &[osprey.clone(), refusing][..],
+                "the other refuses",
+            ),
+        ] {
+            let decision = decided(&needing(needs), realm);
+            assert_eq!(
+                placed(&decision.placement),
+                Some("osprey"),
+                "work {how} is placed on it, so none is made: {:?}",
+                decision.placement
+            );
+            assert!(
+                !placed_past_room(&decision),
+                "work {how} isn't placed past its room, so no start goes to the cloud instead"
+            );
+        }
+    }
+
+    // Only the key `cordoned` ranks. The mutant `every-prefer-not-ranks`,
+    // ranking a machine for any taint that would rather not, fails this:
+    // such a taint by another key weighs as before, one unit of headroom.
+    #[test]
+    fn a_taint_that_would_rather_not_by_another_key_still_only_weighs() {
+        let (osprey, tern) = idle_and_loaded();
+        assert_eq!(
+            placed(&place(
+                &needing(Vec::new()),
+                &[cordoned(osprey.clone()), tern.clone()]
+            )),
+            Some("tern"),
+            "cordoned, idle osprey is passed for loaded tern"
+        );
+        let minding = rather_not_by(osprey.clone(), "fleets-later");
+        let decision = decided(&needing(Vec::new()), &[minding, tern.clone()]);
+        assert_eq!(
+            placed(&decision.placement),
+            Some("osprey"),
+            "by another key, idle osprey still takes the work despite its taint"
+        );
+        assert!(!decision.judged[0].cordoned, "and is recorded as no cordon");
+        let plain = decided(&needing(Vec::new()), &[osprey, tern]);
+        let cost = plain.judged[0].headroom - decision.judged[0].headroom;
+        assert!(
+            (cost - RATHER_NOT_WEIGHT).abs() < 1e-9,
+            "the taint costs it a taint's weight of headroom, as before: {cost}"
         );
     }
 
