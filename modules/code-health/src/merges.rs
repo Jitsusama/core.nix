@@ -252,7 +252,8 @@ const SCRIPTS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
 /// reads as code, with `java`, `kt` and `jsx`, less `tf`, `nix` and
 /// `qml`, where a file named `tests` is as likely settings as tests.
 const PROGRAMS: [&str; 19] = [
-    "rs", "go", "py", "rb", "sh", "bash", "lua", "java", "kt", "c", "cc", "cpp", "h", "ts", "tsx",
+    // REDMUT: kotlin's tests file is no program's
+    "rs", "go", "py", "rb", "sh", "bash", "lua", "java", "kts", "c", "cc", "cpp", "h", "ts", "tsx",
     "js", "jsx", "mjs", "cjs",
 ];
 
