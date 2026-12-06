@@ -1,10 +1,10 @@
 //! Whether the realm's machines that cost money could carry their work
 //! on one fewer, or want one more, said in every reading of its balance
-//! beside what they carry ([`super::Paid`]). A reading says it and
-//! nothing here acts on it. A verdict is of its minute alone, so a
-//! follower's watch says which is held over the last ([`Verdicts`])
-//! for whatever drains a machine or has one made, which reads the
-//! lines `balance --follow` keeps. A node's own reading as it eases
+//! beside what they carry ([`super::Paid`]). A reading acts on
+//! nothing. A verdict is of its minute alone, so a follower's watch
+//! says which is held over the last ([`Verdicts`]), in the lines
+//! `balance --follow` keeps, and a packer's pass cordons the machine
+//! one fewer is held of ([`act`]). A node's own reading as it eases
 //! itself carries the part too, made before it marks the machines it
 //! hasn't heard again as out of reach, so the two may differ and the
 //! lines kept are the ones to read.
@@ -41,10 +41,13 @@
 //! of a few machines beside the verdict they should give.
 
 use std::collections::VecDeque;
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{HELD_FROM, Load, ROOM_MEMORY, STALE_SECONDS, WINDOW};
+use super::{HELD_FROM, Load, MEASURES, NOW_FILE, ROOM_MEMORY, Reading, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
 use crate::placement;
 use crate::record::{Session, State};
@@ -481,161 +484,458 @@ fn within(used: u64, memory: u64) -> bool {
     mebibytes(used) <= ROOM_MEMORY * mebibytes(memory)
 }
 
-#[cfg(test)]
-pub use acting::*;
+/// The file a packer's loop keeps for the node that reads it, the
+/// loop's own: the one machine new work is kept off while another
+/// takes it, and when that was written, so a reader may give it
+/// nothing once its loop has stopped writing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cordon {
+    /// Which shape this is ([`Cordon::V`]).
+    pub v: u32,
+    /// When it was written, as an RFC 3339 time.
+    pub at: String,
+    /// The machine cordoned, or none where the cordon is lifted.
+    pub cordoned: Vec<String>,
+    /// The machine a lifted one last cordoned, which alone may be
+    /// cordoned again within a window of the lift.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lifted: Option<String>,
+}
 
-/// What a packer's loop acts by, stood in for until it is built.
-#[cfg(test)]
-mod acting {
-    use std::io;
-    use std::path::Path;
+/// A cordon file as a pass finds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Standing {
+    /// No file is there: no loop wrote one yet.
+    None,
+    /// Something is there that isn't a loop's of this build: it can't
+    /// be read, is too large, of another shape or of no time.
+    Unread,
+    /// The loop's own, as it last wrote it.
+    Kept(Cordon),
+}
 
-    use serde::{Deserialize, Serialize};
+impl Cordon {
+    /// The shape this build writes and reads.
+    pub const V: u32 = 1;
 
-    use super::VerdictHeld;
-    use crate::balance::Reading;
-    use crate::facts::Machine;
-    use crate::placement;
+    /// The most bytes of a file read as one: a name and a time are far
+    /// fewer.
+    const MOST_BYTES: u64 = 4096;
 
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-    pub struct Cordon {
-        pub v: u32,
-        pub at: String,
-        pub cordoned: Vec<String>,
-        pub lifted: Option<String>,
-    }
-
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    pub enum Standing {
-        None,
-        Unread,
-        Kept(Cordon),
-    }
-
-    impl Cordon {
-        pub fn of(machine: &str, now: jiff::Timestamp) -> Self {
-            Self {
-                v: 1,
-                at: now.to_string(),
-                cordoned: vec![machine.to_owned()],
-                lifted: None,
-            }
-        }
-
-        pub fn lifting(last: Option<&str>, now: jiff::Timestamp) -> Self {
-            Self {
-                v: 1,
-                at: now.to_string(),
-                cordoned: Vec::new(),
-                lifted: last.map(str::to_owned),
-            }
-        }
-
-        pub fn read(file: &Path) -> Standing {
-            let _ = file;
-            Standing::None
-        }
-
-        pub fn keep(&self, file: &Path) -> io::Result<()> {
-            let unkept = format!("{} isn't kept in {}", self.at, file.display());
-            Err(io::Error::other(unkept))
+    /// One written `now`, cordoning `machine`.
+    fn of(machine: &str, now: jiff::Timestamp) -> Self {
+        Self {
+            v: Self::V,
+            at: now.to_string(),
+            cordoned: vec![machine.to_owned()],
+            lifted: None,
         }
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-    #[serde(rename_all = "snake_case")]
-    pub enum Bites {
-        Cloud,
-        Runs,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-    #[serde(rename_all = "snake_case")]
-    pub enum Why {
-        Held,
-        NoReading,
-        OldReading,
-        NoneHeld,
-        Kept,
-        Absent,
-        KitUnheard,
-        NoBite,
-        Another,
-        Lately,
-        Unread,
-    }
-
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    pub struct Stands {
-        pub machine: String,
-        pub kit: Option<jiff::Timestamp>,
-        pub roomy: bool,
-        pub core_free: bool,
-        pub kept: bool,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-    pub struct Beside {
-        pub newest_kit: bool,
-        pub on_its_kit: usize,
-        pub with_a_core_free: usize,
-    }
-
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-    pub struct Act {
-        pub at: String,
-        pub cordoned: Option<String>,
-        pub why: Why,
-        pub bites: Vec<Bites>,
-        pub beside: Option<Beside>,
-        pub reading: Option<String>,
-        pub held: Option<VerdictHeld>,
-        pub unkept: Option<String>,
-        #[serde(skip)]
-        pub file: Option<Cordon>,
-    }
-
-    pub const FRESH_SECONDS: i64 = 120;
-
-    pub fn stands(
-        _reading: &Reading,
-        _machines: &[Machine],
-        _kits: &placement::Kits,
-        _now: jiff::Timestamp,
-    ) -> Vec<Stands> {
-        Vec::new()
-    }
-
-    pub fn act(
-        _latest: Option<&Reading>,
-        _stands: &[Stands],
-        _standing: &Standing,
-        _now: jiff::Timestamp,
-    ) -> Act {
-        Act {
-            at: String::new(),
-            cordoned: None,
-            why: Why::NoReading,
-            bites: Vec::new(),
-            beside: None,
-            reading: None,
-            held: None,
-            unkept: None,
-            file: None,
+    /// One written `now` that lifts the cordon `last` was under, or
+    /// that cordons none where none was.
+    fn lifting(last: Option<&str>, now: jiff::Timestamp) -> Self {
+        Self {
+            v: Self::V,
+            at: now.to_string(),
+            cordoned: Vec::new(),
+            lifted: last.map(str::to_owned),
         }
     }
 
-    pub fn pass(
-        _balance: &Path,
-        _kits: &placement::Kits,
-        machines: &mut dyn FnMut() -> io::Result<Vec<Machine>>,
-        file: &Path,
-        now: jiff::Timestamp,
-    ) -> io::Result<Act> {
-        machines()?;
-        Cordon::lifting(None, now).keep(file)?;
-        Ok(act(None, &[], &Standing::None, now))
+    /// What `file` holds. Only one of this shape, naming one machine
+    /// at most and written at a time it says, is a loop's own.
+    #[must_use]
+    pub fn read(file: &Path) -> Standing {
+        let mut said = Vec::new();
+        let most = Self::MOST_BYTES + 1;
+        let read = fs::File::open(file).and_then(|kept| kept.take(most).read_to_end(&mut said));
+        let whole = match read {
+            Ok(bytes) => u64::try_from(bytes).is_ok_and(|bytes| bytes < most),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Standing::None,
+            Err(_) => false,
+        };
+        let own = |kept: &Self| {
+            let timed = kept.at.parse::<jiff::Timestamp>().is_ok();
+            whole && kept.v == Self::V && kept.cordoned.len() <= 1 && timed
+        };
+        let kept = serde_json::from_slice::<Self>(&said).ok().filter(own);
+        kept.map_or(Standing::Unread, Standing::Kept)
     }
+
+    /// Keeps it as `file`: written to a file of this process's own
+    /// beside it, made new so no link there is followed and writable
+    /// by its owner alone, synced, then renamed into place, so a
+    /// reader never sees half of one. The folder must be the loop's
+    /// own to write: anyone who can write there can say what is
+    /// cordoned.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be written; nothing is left beside it then.
+    pub fn keep(&self, file: &Path) -> io::Result<()> {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let mut whole = serde_json::to_vec(self).map_err(io::Error::other)?;
+        whole.push(b'\n');
+        let mut writing = file.as_os_str().to_owned();
+        writing.push(format!(".{}.new", std::process::id()));
+        let written = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o644)
+            .open(&writing)
+            .and_then(|mut staged| {
+                staged.write_all(&whole)?;
+                staged.sync_all()
+            })
+            .and_then(|()| fs::rename(&writing, file));
+        if written.is_err() {
+            // Best effort: what is left is only a staging file, and the
+            // error that made it is the one worth saying.
+            let _ = fs::remove_file(&writing);
+        }
+        written
+    }
+}
+
+/// What a cordon can keep off the machine it names. Placement orders
+/// one cordoned only after its equals, so a cordon bites for nothing
+/// where no other machine is as good. Each is judged by the others
+/// alone: where the machine named has no core free or no room now,
+/// the cordon bites once it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Bites {
+    /// Work that needs a cloud machine, which goes to the newest kit
+    /// first: the machine carries the newest kit weighed, and another
+    /// weighed with room carries it too.
+    Cloud,
+    /// A run that names its cores, which goes where they are free:
+    /// another machine weighed with room has a core free.
+    Runs,
+}
+
+/// Why a pass cordons a machine, or none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// The watch holds one fewer of it, and a cordon bites.
+    Held,
+    /// No latest reading is kept that this build reads: none, one that
+    /// isn't a reading, or one under other measures.
+    NoReading,
+    /// The latest reading is of no time it says, or of one more than
+    /// [`FRESH_SECONDS`] from now: its follower stopped.
+    OldReading,
+    /// The watch holds no verdict, or not one fewer.
+    NoneHeld,
+    /// The machine named is kept by its own word, in that reading or
+    /// as the node says it now.
+    Kept,
+    /// The node's machines now lack the machine named.
+    Absent,
+    /// The node never heard the kit the machine named carries, so
+    /// whether it is the newest is unknown.
+    KitUnheard,
+    /// A cordon on the machine named would bite for nothing.
+    NoBite,
+    /// The file cordons another machine, so that is lifted and none
+    /// is cordoned until a window has passed.
+    Another,
+    /// Another machine's cordon stood or was lifted within the last
+    /// window, and at most one machine is cordoned a window.
+    Lately,
+    /// The file isn't a loop's of this build, so it is replaced by a
+    /// lifted one and none is cordoned until a window has passed.
+    Unread,
+}
+
+/// What the node says now of a machine a reading weighs, as a packer
+/// needs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stands {
+    /// The machine.
+    pub machine: String,
+    /// When this node first heard the kit it carries: none where it
+    /// carries none, a refused one or one never heard.
+    pub kit: Option<jiff::Timestamp>,
+    /// Whether it is ready now and has room by the reading's own lines.
+    pub roomy: bool,
+    /// Whether a core of it is free, as placement counts those taken.
+    pub core_free: bool,
+    /// Whether it is kept by its own word.
+    pub kept: bool,
+}
+
+/// What the node says now of each machine `reading` weighs, among
+/// `machines` as of `now`, by the `kits` the node heard as its file
+/// keeps them. A kit the node holds in memory alone reads as never
+/// heard, which cordons nothing.
+#[must_use]
+pub fn stands(
+    reading: &Reading,
+    machines: &[Machine],
+    kits: &placement::Kits,
+    now: jiff::Timestamp,
+) -> Vec<Stands> {
+    let weighed = reading.pack.as_ref().map(|pack| pack.weighed.as_slice());
+    let weighed = |machine: &&Machine| weighed.is_some_and(|all| all.contains(&machine.name));
+    let stood = |machine: &Machine| {
+        let roomy = |load: &Load| load.machine == machine.name && load.room;
+        let free = |(cores, taken): (u32, f64)| f64::from(cores) - taken >= 1.0;
+        Stands {
+            machine: machine.name.clone(),
+            kit: machine.kit.as_ref().and_then(|kit| kits.heard(kit)),
+            roomy: machine.state == Readiness::Ready && reading.machines.iter().any(roomy),
+            core_free: placement::cores_taken(machine, now).is_some_and(free),
+            kept: kept(machine),
+        }
+    };
+    machines.iter().filter(weighed).map(stood).collect()
+}
+
+/// How a machine named stands beside the others weighed, which says
+/// what a cordon on it bites for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Beside {
+    /// Whether it carries the newest kit of those weighed.
+    pub newest_kit: bool,
+    /// How many others with room carry its kit.
+    pub on_its_kit: usize,
+    /// How many others with room have a core free.
+    pub with_a_core_free: usize,
+}
+
+/// What a pass decides, said as a line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Act {
+    /// When it was decided, as an RFC 3339 time.
+    pub at: String,
+    /// The machine cordoned from now, or none.
+    pub cordoned: Option<String>,
+    /// Why that one, or none.
+    pub why: Why,
+    /// What the cordon bites for, where one is laid.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bites: Vec<Bites>,
+    /// How the machine the watch names stands beside the others,
+    /// where the node said enough of it to tell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beside: Option<Beside>,
+    /// When the reading acted on was read, where there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
+    /// What the watch holds in that reading.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<VerdictHeld>,
+    /// Why the file wasn't kept, where it was to be and wasn't: what
+    /// stood stands, and this pass changed nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unkept: Option<String>,
+    /// The file to keep, or none where what stands is left as it is.
+    #[serde(skip)]
+    pub file: Option<Cordon>,
+}
+
+/// How far from now, in seconds, the reading a pass acts on may be:
+/// two of a follower's minutes, as whatever acts on a verdict held is
+/// told to begin.
+pub const FRESH_SECONDS: i64 = 120;
+
+/// How far ahead of now, in seconds, a file's time may be and still
+/// be the loop's own: a clock's slip, not one set back.
+const AHEAD_SECONDS: i64 = 30;
+
+/// The machine `latest` holds one fewer of as of `now`, with its
+/// pack, or why it names none to a pass.
+fn named(latest: Option<&Reading>, now: jiff::Timestamp) -> Result<(&Pack, &str), Why> {
+    let ours = |reading: &&Reading| reading.measures == MEASURES;
+    let reading = latest.filter(ours).ok_or(Why::NoReading)?;
+    let read = reading.at.parse::<jiff::Timestamp>().ok();
+    if read.is_none_or(|at| now.duration_since(at).as_secs().abs() > FRESH_SECONDS) {
+        return Err(Why::OldReading);
+    }
+    let pack = reading.pack.as_deref().ok_or(Why::NoneHeld)?;
+    let one_fewer = |held: &&VerdictHeld| held.verdict == Some(Verdict::OneFewer);
+    let held = pack.held.as_ref().filter(one_fewer);
+    let named = held.and_then(|held| held.machine.as_deref());
+    let named = named.ok_or(Why::NoneHeld)?;
+    if pack.kept.iter().any(|kept| kept == named) {
+        return Err(Why::Kept);
+    }
+    Ok((pack, named))
+}
+
+/// A machine a cordon is wanted on, what it bites for there, and how
+/// the machine stands beside the others.
+struct Wanted {
+    machine: String,
+    bites: Vec<Bites>,
+    beside: Beside,
+}
+
+/// Why no cordon is wanted, and how the machine named stands beside
+/// the others where that much was said of it.
+type Unwanted = (Why, Option<Beside>);
+
+/// The machine a cordon is wanted on by `latest` and what the node
+/// says in `stands`, or why none is.
+fn wanted(
+    latest: Option<&Reading>,
+    stands: &[Stands],
+    now: jiff::Timestamp,
+) -> Result<Wanted, Unwanted> {
+    let (pack, named) = named(latest, now).map_err(|why| (why, None))?;
+    let weighed = |one: &&Stands| pack.weighed.contains(&one.machine);
+    let it = stands
+        .iter()
+        .filter(weighed)
+        .find(|one| one.machine == named);
+    let it = it.ok_or((Why::Absent, None))?;
+    if it.kept {
+        return Err((Why::Kept, None));
+    }
+    let kit = it.kit.ok_or((Why::KitUnheard, None))?;
+    let others = || {
+        let other = |one: &&Stands| one.machine != named && one.roomy;
+        stands.iter().filter(weighed).filter(other)
+    };
+    let newest = stands
+        .iter()
+        .filter(weighed)
+        .filter_map(|one| one.kit)
+        .max();
+    let beside = Beside {
+        newest_kit: newest == Some(kit),
+        on_its_kit: others().filter(|one| one.kit == Some(kit)).count(),
+        with_a_core_free: others().filter(|one| one.core_free).count(),
+    };
+    let cloud = beside.newest_kit && beside.on_its_kit > 0;
+    let runs = beside.with_a_core_free > 0;
+    let bites = [cloud.then_some(Bites::Cloud), runs.then_some(Bites::Runs)];
+    let bites: Vec<Bites> = bites.into_iter().flatten().collect();
+    if bites.is_empty() {
+        return Err((Why::NoBite, Some(beside)));
+    }
+    Ok(Wanted {
+        machine: named.to_owned(),
+        bites,
+        beside,
+    })
+}
+
+/// What a packer's pass does as of `now`: which machine its file
+/// cordons from here, why, and the file to keep where that changes or
+/// is said again. It acts on the `latest` reading a follower kept, on
+/// what the node says of the machines it weighs (`stands`) and on the
+/// file as it stands (`standing`), and holds nothing between passes.
+///
+/// A machine is cordoned only while the watch holds one fewer of it
+/// in a reading no more than [`FRESH_SECONDS`] from now, it isn't
+/// kept, and a cordon bites for something ([`Bites`]); the file is
+/// written again each pass it stands, so a reader may tell a loop
+/// that stopped by its file's age. It is lifted, by a file naming
+/// none, the pass any of that stops.
+///
+/// At most one machine is cordoned a window, told by the file alone:
+/// one that named another machine, or lifted another, within the last
+/// ten minutes by its own time lets no other be named, and a lifted
+/// one is left as it is until then, so its time stays the time of the
+/// lift. The machine a file lifted may be named again at once, so a
+/// minute that lifts it costs it that minute. A file that isn't a
+/// loop's own, or says a time ahead of now, is replaced by a lifted
+/// one, and a window is waited from there.
+#[must_use]
+pub fn act(
+    latest: Option<&Reading>,
+    stands: &[Stands],
+    standing: &Standing,
+    now: jiff::Timestamp,
+) -> Act {
+    let age = |kept: &Cordon| {
+        let at = kept.at.parse::<jiff::Timestamp>().ok()?;
+        Some(now.duration_since(at).as_secs()).filter(|age| *age >= -AHEAD_SECONDS)
+    };
+    let own = match standing {
+        Standing::Kept(kept) => age(kept).map(|age| (kept, age < LAST_SECONDS)),
+        Standing::None | Standing::Unread => None,
+    };
+    let unread = own.is_none() && *standing != Standing::None;
+    let stood = own.and_then(|(kept, _)| kept.cordoned.first().map(String::as_str));
+    let last = stood.or_else(|| own.and_then(|(kept, _)| kept.lifted.as_deref()));
+    let lately = own.is_some_and(|(_, lately)| lately);
+    let lifted = || Cordon::lifting(stood, now);
+    let wanted = wanted(latest, stands, now);
+    let (cordoned, why, bites, beside, file) = match wanted {
+        Ok(wanted) if unread => {
+            let beside = Some(wanted.beside);
+            (None, Why::Unread, Vec::new(), beside, Some(lifted()))
+        }
+        Ok(wanted) if last == Some(wanted.machine.as_str()) || !lately => {
+            let file = Cordon::of(&wanted.machine, now);
+            let Wanted {
+                machine,
+                bites,
+                beside,
+            } = wanted;
+            (Some(machine), Why::Held, bites, Some(beside), Some(file))
+        }
+        Ok(wanted) if stood.is_some() => {
+            let beside = Some(wanted.beside);
+            (None, Why::Another, Vec::new(), beside, Some(lifted()))
+        }
+        Ok(wanted) => (None, Why::Lately, Vec::new(), Some(wanted.beside), None),
+        Err((why, beside)) => {
+            let file = (unread || stood.is_some()).then(lifted);
+            (None, why, Vec::new(), beside, file)
+        }
+    };
+    Act {
+        at: now.to_string(),
+        cordoned,
+        why,
+        bites,
+        beside,
+        reading: latest.map(|reading| reading.at.clone()),
+        held: latest
+            .and_then(|reading| reading.pack.as_ref())
+            .and_then(|pack| pack.held.clone()),
+        unkept: None,
+        file,
+    }
+}
+
+/// One pass of a packer's loop, as of `now`: what [`act`] decides on
+/// the latest reading a follower kept in `balance`, on what the node
+/// says of its `machines` and the `kits` it heard, and on `file` as
+/// it stands, with the file kept where the pass says to. The node is
+/// asked only where the reading names a machine to cordon: a loop
+/// whose follower stopped lifts its cordon whether or not the node
+/// answers. A file that can't be kept is said in what it answers.
+///
+/// # Errors
+///
+/// When the node is asked and doesn't answer: nothing is decided and
+/// the file is left as it stood, to lapse by its age.
+pub fn pass(
+    balance: &Path,
+    kits: &placement::Kits,
+    machines: &mut dyn FnMut() -> io::Result<Vec<Machine>>,
+    file: &Path,
+    now: jiff::Timestamp,
+) -> io::Result<Act> {
+    let latest = fs::read(balance.join(NOW_FILE)).ok();
+    let latest = latest.and_then(|whole| serde_json::from_slice::<Reading>(&whole).ok());
+    let stands = match latest.as_ref() {
+        Some(reading) if named(latest.as_ref(), now).is_ok() => {
+            stands(reading, &machines()?, kits, now)
+        }
+        _ => Vec::new(),
+    };
+    let mut act = act(latest.as_ref(), &stands, &Cordon::read(file), now);
+    let kept = act.file.as_ref().map(|keep| keep.keep(file));
+    act.unkept = kept.and_then(Result::err).map(|error| error.to_string());
+    Ok(act)
 }
 
 #[cfg(test)]

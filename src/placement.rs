@@ -1219,10 +1219,13 @@ impl Kits {
         Some(Unkept { file, lines })
     }
 
-    #[cfg(test)]
-    fn heard(&self, kit: &crate::facts::Kit) -> Option<jiff::Timestamp> {
-        let never = |_: &jiff::Timestamp| false;
-        self.heard.get(&kit.path).copied().filter(never)
+    /// When this node first heard `kit`, or none where it never did or
+    /// the kit is refused, which ranks below one never heard: what
+    /// placement reads of a kit, for whatever asks which is the newest.
+    #[must_use]
+    pub fn heard(&self, kit: &crate::facts::Kit) -> Option<jiff::Timestamp> {
+        let heard = self.heard.get(&kit.path).copied();
+        heard.filter(|_| kit.refused.is_none())
     }
 
     /// How new the kit `machine` carries is, as `work` weighs it.
