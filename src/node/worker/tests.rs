@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::super::Given;
-use super::super::tests::{alone_with, bare};
+use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
 mod asker;
@@ -554,7 +554,7 @@ fn a_watch_from_a_marker_hears_what_came_after_it() {
 pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
     let held = dir.join("held");
     fs::create_dir(&held).expect("the held folder is made");
-    for (id, pid) in [("5e551011", 4242), ("b0b0d1ce", 4343)] {
+    for (id, pid) in [("5e551011", P4242), ("b0b0d1ce", P4343)] {
         let keeps = crate::hold::Held {
             id: id.to_owned(),
             command: vec!["pi".to_owned()],
@@ -594,7 +594,7 @@ async fn a_worker_within_a_hold_is_listed_as_held_by_the_kernels_word() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
     let present = tokio::task::spawn_blocking(move || {
         let mut present = Client::connect(&worker);
         // It claims the other hold, which the node passes over.
@@ -619,7 +619,7 @@ async fn a_session_ends_its_own_hold_and_none_other() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let given = worker_within(dir.path(), Some(4242));
+    let given = worker_within(dir.path(), Some(P4242));
     let held = given.held.clone();
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
@@ -699,7 +699,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
         .put_presence("02f9", "tern", &far)
         .expect("a session of tern's is kept");
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
     tokio::task::spawn_blocking(move || {
         let began = Instant::now();
         let cells = loop {

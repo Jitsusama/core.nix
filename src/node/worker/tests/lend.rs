@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use super::super::super::Given;
 use super::super::super::tests::{alone_with, listed_as};
 use super::{Client, presence, worker_within};
+use crate::node::tests::P4242;
 use crate::store::memory::Memory;
 
 /// The quest the worker's session works on, as its presence says.
@@ -39,7 +40,7 @@ async fn a_worker_borrows_a_builder_through_the_link_its_maker_dialled() {
     let worker = dir.path().join("worker").join("socket");
     let given = Given {
         lends_from: Some("osprey".to_owned()),
-        ..worker_within(dir.path(), Some(4242))
+        ..worker_within(dir.path(), Some(P4242))
     };
     let (stop, node) = alone_with(&store, &socket, given);
     let asked = worker.clone();
@@ -163,7 +164,7 @@ async fn a_node_that_borrows_from_none_lends_its_worker_nothing() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
     tokio::task::spawn_blocking(move || {
         let said = Client::connect(&worker).ask(&json!({"Lend": {"quest": QUEST, "id": ID}}));
         assert!(
