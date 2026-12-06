@@ -95,9 +95,14 @@ fn standing_ways(dir: &Path) -> Vec<(OsString, fs::File)> {
 /// it's opened, so what's opened is asked again.
 fn standing_in(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
     let file = opened_within(folder, name)?;
-    let stands = file.metadata().is_ok_and(|held| held.is_file())
-        && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock));
-    stands.then_some(file)
+    stands(&file).then_some(file)
+}
+
+/// Whether `file`, a way opened for this ask alone, stands: a plain file
+/// that something else holds locked.
+fn stands(file: &fs::File) -> bool {
+    file.metadata().is_ok_and(|held| held.is_file())
+        && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
 }
 
 /// The file `name` in the open folder `folder`, opened to read, following

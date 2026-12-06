@@ -1780,6 +1780,14 @@ fn holding(turn: &fs::File, about: &str) {
         .and_then(|()| turn.write_all_at(words.as_bytes(), 0));
 }
 
+/// Whether another holds `file` as its own, as a turn's holder or a
+/// waiting run's mark is held: a shared lock on it, a look, is refused.
+/// `file` is one opened for this look alone, holding no lock of its own.
+/// A lock that can't be asked answers as not held.
+pub fn taken_elsewhere(file: &fs::File) -> bool {
+    matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock))
+}
+
 /// The turn's file at `at`, made where `make` says and it isn't there,
 /// for writing then or reading otherwise; why not when it can't be opened
 /// or isn't a plain file of this account's own, with no other name. A
@@ -1824,7 +1832,7 @@ fn holders(folder: &Path, kind: &str, turns: &[u32]) -> String {
         .iter()
         .filter_map(|turn| {
             let mut file = open_turn(&folder.join(format!("{kind}-{turn}")), false).ok()?;
-            if !matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
+            if !taken_elsewhere(&file) {
                 return None;
             }
             let mut holder = String::new();
@@ -5185,7 +5193,7 @@ fn held(path: &Path) -> bool {
 /// lock let go only by closing would stay until then, and the next to
 /// ask would read a lender that stopped as running. A lock that can't be
 /// asked answers as not held, as it always has.
-fn locked_elsewhere(file: &fs::File) -> bool {
+pub fn locked_elsewhere(file: &fs::File) -> bool {
     match file.try_lock() {
         Ok(()) => {
             // Nothing more to do where the unlock fails: the close that
