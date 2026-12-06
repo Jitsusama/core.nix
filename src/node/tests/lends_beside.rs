@@ -544,3 +544,41 @@ async fn a_room_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget(
     );
     assert_eq!(counted(dir.path()), json!({}), "nothing is counted for it");
 }
+
+// A lend file's budgets are its workers': a lender reading one, asked
+// for a room beside its machine, lends it none. No end asks a lend
+// file's lender this, so it is pinned by the node's word, whatever
+// lender that node was given.
+#[tokio::test]
+async fn a_lend_files_lender_asked_for_a_room_beside_its_machine_lends_it_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let names_tern = json!({
+        "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 3}],
+        "budgets": {"models": {
+            "upstream": dir.path().join("relay.sock"), "host": "models.example",
+            "paths": ["/v1/messages"], "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    });
+    let file = dir.path().join("lends.json");
+    fs::write(&file, names_tern.to_string()).expect("the lend file is written");
+    shared.handed = Arc::new(crate::lend::lender::Lender::new(
+        file,
+        vec![0, 65534, rustix::process::getuid().as_raw()],
+        dir.path().join("lend"),
+        Some(dir.path().to_owned()),
+    ));
+
+    let lent = lent_beside(&shared, "tern").await;
+
+    assert_eq!(
+        refusal_of(&lent),
+        Some((
+            403,
+            "skiff lends tern, a room beside it, only what it was handed, and this is its \
+             lend file's"
+        )),
+        "refused as no hand, before anything is counted: {lent}"
+    );
+}

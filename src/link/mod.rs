@@ -27971,36 +27971,6 @@ mod tests {
         )
     }
 
-    // A lend file's budgets are its workers': were its lender asked for
-    // a room beside its machine, which no end asks it, it lends none.
-    #[tokio::test]
-    async fn a_lend_files_lender_lends_a_room_beside_its_machine_nothing() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let by_a_file = Arc::new(handing_tern(dir.path()));
-        let asked = Lend {
-            budget: None,
-            method: "POST".to_owned(),
-            path: "/v1/messages".to_owned(),
-            headers: Vec::new(),
-            body: String::new(),
-        };
-
-        let mut answers = lender::answer_beside(&by_a_file, "skiff", "tern", asked);
-
-        let lent = tokio::time::timeout(PATIENCE, answers.recv())
-            .await
-            .expect("the lender answers in time");
-        assert!(
-            matches!(
-                &lent,
-                Some(Lent::Refused { status: 403, why })
-                    if why == "skiff lends tern, a room beside it, only what it was handed, \
-                               and this is its lend file's"
-            ),
-            "refused as no hand, before anything is counted: {lent:?}"
-        );
-    }
-
     /// What skiff, lending through [`handing_tern`], says to tern over a
     /// link tern dialled, shaped by `shaped`: each frame until skiff has
     /// answered a lend tern asks once it has said its `Have`, and has
