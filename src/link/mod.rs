@@ -36858,6 +36858,17 @@ mod tests {
                 "its asker is told why, at once"
             );
         }
+        // Only a quest's ask is held to that proof: another crosses
+        // the same link as it always did.
+        {
+            let updates = |frame: &Frame| matches!(frame, Frame::Update { .. });
+            let mut asking = std::pin::pin!(asks.update("tern"));
+            tokio::select! {
+                biased;
+                _ = heard_until(&mut lines, updates) => {}
+                reply = &mut asking => panic!("tern was asked for no update: {reply:?}"),
+            }
+        }
 
         // Over a line of skiff's SSH file the same ask crosses.
         let (mut lines, _far_writing, asks) =
