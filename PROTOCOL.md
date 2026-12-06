@@ -805,8 +805,10 @@ The lines are:
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo` or `paused`, and a change of those alone sends none of
-   them: a worker reads `hosted` only of its own sessions. Beyond
+   `repo`, `paused` or `strip`, and a change of those alone sends
+   none of them: a worker reads `hosted` only of its own sessions,
+   and none reads the lines another machine's session pins above
+   its window. Beyond
    that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
@@ -1168,7 +1170,9 @@ The lines are:
     most 200 cross at once, coming to at most 256 KiB as JSON; a sender
     with more sends its newest that fit, and an end told more refuses
     them and keeps what it held. They cross only where both hellos say
-    `shows` and neither says `releases`, and never to or from a worker,
+    `shows` and neither says `releases`, or says it to an end whose
+    record of which machine made it names another, which takes the
+    word as unsaid (see A Shared Quest), and never to or from a worker,
     since quest ids and reasons aren't work. So a lent machine's link
     and a worker's carry none either way, and a frame sent otherwise is
     refused, but one way: where both hellos say `shows`, an end whose
@@ -1195,7 +1199,11 @@ The lines are:
     a link to it next opens, whichever end it keeps as having
     made it, since that end tells again at once of any that
     still go there; while no link to it stands, what it was
-    told stays kept, and lets an arrival within its hour. Each end
+    told stays kept, and lets an arrival within its hour. Not so
+    an end its record names another against: that one's word is
+    taken as unsaid, so what it tells is kept as any machine's
+    beside it is, with no `maker` field, by which nothing
+    arrives, and is not let go as its link next opens. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
@@ -3109,7 +3117,11 @@ provider's program says `releases`, whichever node made the machine,
 so that word says no more than that the way in can: a node given
 such a way in to a machine another node made is taken for its maker
 at both ends, and lets the machine go on that machine's word that it
-has handed over, whatever its maker has yet to take of it. Two
+has handed over, whatever its maker has yet to take of it; but only
+at its own end where the machine's record of which machine made it
+names another (A Shared Quest), since the machine then takes the
+word as unsaid, weighs that node by what it declares and never tells
+it of a handover, and nothing says so at that node's end. Two
 workers so share nothing with each other but a carry's handover
 unless one reached the other through a provider's program, as the
 node that made it does. A
@@ -3390,12 +3402,30 @@ no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
 carries are kept, and whose carry this machine's link says `proven`
-to its own node (The Socket, below), and no more: what a worker
-shares from a link's
-opening goes by the hello of the end that dialled, as above, so a
-machine beside this one that dials in by its own key and says
-`releases` is shared with as the machine that made it is, whatever
-the record names. Said by
+to its own node (The Socket, below), and it speaks against an end
+that says `releases` where it names another machine: that end's word
+is taken as unsaid
+from the link's opening, and the log says so. It is weighed by what
+it declares: a worker as any room beside this one, asked nothing by
+it, told no more of this machine's sessions than a room beside it
+is and carried no quest as the maker is; a lasting machine as any
+that didn't make it; and neither is told that this machine has
+handed over. Where the record names none or can't be read, and on a
+node that shares no quests and so keeps none, the hello's word
+stands as it did: what a worker shares from a link's opening goes by
+the hello of the end that dialled, as above. So an end let in by no
+pinned key that says `releases` to a machine whose record names none
+is shared with as the machine that made it is for as long as that
+link stands, whatever the record comes to name meanwhile, since the
+record is read once, as a link opens. And one let in by its own
+pinned key that says it first is written as the record, as above:
+from then it is the machine that truly made this one that the record
+speaks against, at every link, with no handover told it and no more
+shared with it than what it declares earns, until a hand mends the
+record. The same holds of a record a hand wrote with another name
+than the maker's hello says. That is what the gap above costs since
+the record rules this, where it cost only whose `given` was kept;
+writing the record as the machine is made closes it. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
 link. By that record alone a room answers a room beside it for a quest
@@ -3436,6 +3466,7 @@ and only while it shares quests with that end, since it handed the
 other nothing; it shares with it whatever either declares, so a maker
 that declares a cost is told. A node that reached the machine through
 a provider's program without having made it is told as its maker is,
+unless the machine's record names another as the one that made it,
 and releases the machine on that word, having been handed whatever
 it gave that machine to write, and having taken up each quest that
 machine named which it had no record of as one begun there, as a
@@ -3448,7 +3479,8 @@ Here alone an end takes the other end's word for what it is, where
 everywhere else a machine is a worker by its way in. That is bounded
 by the link's key, which lets the end in, and by nothing more. An end
 saying falsely to a worker that it is no worker, or that it made the
-worker, is heard as the worker's home is: it reads the quests that
+worker where that worker's record names no other, is heard as the
+worker's home is: it reads the quests that
 worker shares and writes into them, as the home does, and the worker
 says what was written on to its home as its own, where a worker's
 files are taken only of a quest given to it to write, as a quest that
@@ -3892,6 +3924,50 @@ does one of a file whose folder was taken away whole here. The line is
 said though a later file of the `Holds` fails. A node stopped part-way
 through a `Holds`, or killed before a talk ends, says none of what it
 had deleted by then.
+
+A file that would go so is kept instead where the other end's machine
+holds no living session of the quest: what took it away there was no
+work on the quest, as a disk guard's sweep isn't. It is moved to
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/`, under
+`record` or `scratch` at its path there, a record's file under the
+quest's lock, and with `.1` after its name, then `.2`, where one is
+kept under that name already: nothing kept is written over. The
+ledger takes the deletion as before, and the line says how many are
+kept, where, and why. `<when>` is the second the first file told
+deleted or empty of the `Holds`, or of those sent since the last
+look, was come to. What a node stopped part-way had kept by then
+stays there, though no line says so. A session counts only as this
+node knows it by that machine alone: one held under that machine, its
+own or its word of one living through another of its links. One of
+this machine's, or one another link here speaks for, counts for
+nothing however that machine says it back; nor does one parked there,
+which runs nothing; and a node that can't read its sessions takes the
+machine to hold none. A machine the other end made keeps nothing, and
+a carry's handover goes as before.
+
+A file cut to nothing, held with bytes and told empty, loses what a
+deleted one does, so it is kept, counted and said the same, the line
+saying how many were `cut to nothing`, and that the other end holds
+each `deleted or empty`: it is copied there before the empty one is
+written, and the copy is taken away again where that write fails, the
+file being whole in its place. One told as a single byte is a change,
+and nothing of a change is kept. Where mycelium's folder is on another
+filesystem a deleted file is copied there, the copy written through
+to its disk, and removed. One that can't be kept stays where it is:
+the quest is refused as one whose `Holds` can't be heard is, the log
+naming the file and where it couldn't be kept, and its deletion is
+taken when the quest is tried again and it can be. One found gone as
+it comes to be kept took nothing, and refuses nothing.
+
+What is kept so of a quest is held to 8,192 files and one gibibyte.
+As a line says files kept, the oldest `<when>` goes, whole, until the
+rest is within both, and the log says each that went; nothing else
+sweeps it. The one just made never goes, nor one made within the hour
+before it, since a sweep heard as several words is kept as several:
+within that hour what is kept is held to no size. A file kept is
+brought back by
+moving it to its place: it is this machine's write then, newer than
+the deletion, and is shared again.
 
 Of a deletion forgotten, the ledger keeps the file's key and every
 version it was last known at, joined, as `forgotten`. A copy offered
@@ -8441,10 +8517,12 @@ link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
 asked. The end says it of no other carry: a room beside this one is
-refused the carry whole unless its hello says `releases`, as is the
-far end of a line this node dialled, and any other machine a key
-proved carries with no such word, as before, a room beside this one
-that says `releases` among them. The machine that made this one is
+refused the carry whole unless its hello says `releases` and that
+word stands, which it doesn't where the record names another machine
+(A Shared Quest, above), as is the far end of a line this node
+dialled, and any other machine a key proved carries with no such
+word, as before, a room beside this one whose `releases` stands
+among them. The machine that made this one is
 the one its `made-by` record names (A Shared Quest, above), so a
 record that can't be read, or that names none, lets the end say it
 of no carry; and where this machine kept none as a room beside it
@@ -8452,7 +8530,33 @@ first said `releases` over its own key, that room is the one kept
 and its carry the one said so, which writing the record as the
 machine is made closes. The starts a carry asks after say nothing
 of it.
-No node reads it yet, so such a carry is refused there still; one
+A node where no person works takes a `Steer` so marked as the
+person's only where it is a carry said to be the person's, holding
+its `act`, `to` and `from` and no more, its asker is the end of a
+link, as a sibling room's start is told one (above), and its own
+sessions run as an account of their own, so none of them opens its
+socket to say the mark. And only a carry home: one bound for the
+machine its `made-by` record names, where that machine says a
+person works there. A room reads a room beside it as a machine of
+the person's own, and every node says what it will of who works at
+it, so no other word tells a room which machine is home; a session
+carried to a room isn't shown to start there, so a carry bound for
+one is refused in the tell, where the look before it may have
+passed. Such a carry is told only to a session on that machine, and
+kept as the person's carry; the log says that it was told on a
+link's word, or that it was taken so and not told. The mark is the
+request's own, so one inside what is said is none, and an agent's
+own process that says it is refused as one that doesn't; each such
+refusal says whether the ask came marked, and which of these its
+mark missed. Where a person works the mark changes nothing, a
+link's end reading as the person's own login there. No node reads
+a `Takes`' mark yet: the takes, and each start the carry asks
+after, are judged as their asker's, a strictly fenced agent's
+there, so a session so carried arrives strictly fenced, and stays
+so wherever it runs after, since no node lowers the fence it kept
+of a session. The word is as good as the `made-by` record, so such
+a node is run on a room only where the room's making wrote it. A
+request
 written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
