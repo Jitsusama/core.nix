@@ -1,0 +1,227 @@
+//! a-call-is-on hearing what other machines' records say, as one stand-in
+//! node tells them: which is a call, which is none, and how a machine whose
+//! call goes unseen is named. How a node itself fails to answer is beside
+//! the set-up, in a-call-is-on.rs.
+
+use std::fs;
+
+use super::{World, node, peer};
+
+#[test]
+fn a_call_on_another_machine_is_a_call_without_waiting_on_pipewire() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &peer(10, true, r#"{"call":true}"#));
+    let (code, _) = world.asked();
+    assert_eq!(code, 0, "a call on a peer wasn't a call");
+    assert!(
+        !world.runtimes.join("1000").join("asked").exists(),
+        "it asked PipeWire though a peer had a call"
+    );
+}
+
+#[test]
+fn a_peer_saying_no_call_and_a_call_gone_stale_are_no_call() {
+    for (record, why) in [
+        (peer(10, true, r#"{"call":false}"#), "a fresh no"),
+        (
+            peer(240, true, r#"{"call":true}"#),
+            "a yes four minutes old",
+        ),
+        (peer(240, true, "{}"), "a stale record with no reading"),
+    ] {
+        let world = World::new();
+        world.account("1000", "[]");
+        node(&world, "1000", "personal", &record);
+        let told = world.told(&[world.runtimes.to_str().expect("a folder as text")]);
+        assert_eq!(
+            told.status.code(),
+            Some(1),
+            "{why} wasn't no call: {told:?}"
+        );
+        assert!(told.stderr.is_empty(), "{why} said something: {told:?}");
+    }
+}
+
+#[test]
+fn this_machines_own_record_is_no_peers_call() {
+    // mycelium names a machine by its hostname, as the kernel holds it.
+    let here = fs::read_to_string("/proc/sys/kernel/hostname").expect("a hostname");
+    let world = World::new();
+    world.account("1000", "[]");
+    let own =
+        peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &format!("{:?}", here.trim()));
+    node(&world, "1000", "work", &own);
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "this machine's own record was heard as a peer's call: {told:?}"
+    );
+}
+
+#[test]
+fn a_peer_whose_probe_said_nothing_is_named_and_no_wait() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &peer(10, true, "{}"));
+    let told = world.told(&[world.runtimes.to_str().expect("a folder as text")]);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "no reading was a wait: {told:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&told.stderr)
+            .contains("said nothing lately, so a call on them goes unseen: skiff"),
+        "it didn't name the peer: {told:?}"
+    );
+}
+
+#[test]
+fn a_peer_declaring_no_call_probe_is_named_unseen_and_no_wait() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &peer(10, false, r#"{"home":true}"#));
+    let told = world.told(&[world.runtimes.to_str().expect("a folder as text")]);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "an unseen peer was a wait: {told:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&told.stderr)
+            .contains("declaring no call probe, so a call on them goes unseen: skiff"),
+        "it didn't name the unseen peer: {told:?}"
+    );
+}
+
+#[test]
+fn a_peer_dated_ahead_is_named_and_no_wait() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(
+        &world,
+        "1000",
+        "work",
+        &peer(-600, true, r#"{"call":true}"#),
+    );
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "an undated yes was a wait: {told:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&told.stderr)
+            .contains("not at all, so a call on them goes unseen: skiff"),
+        "it didn't name the undated peer: {told:?}"
+    );
+}
+
+#[test]
+fn a_yes_is_a_call_whatever_the_record_declares() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &peer(10, false, r#"{"call":true}"#));
+    let told = world.told(&[world.runtimes.to_str().expect("a folder as text")]);
+    assert_eq!(
+        told.status.code(),
+        Some(0),
+        "a yes from a record declaring no probe wasn't a call: {told:?}"
+    );
+}
+
+#[test]
+fn machines_past_the_most_are_said_to_go_unnamed() {
+    let world = World::new();
+    world.account("1000", "[]");
+    let skiff = peer(10, false, "{}");
+    let fleet: Vec<String> = (0..70)
+        .map(|n| skiff.replace("\"skiff\"", &format!("\"m{n:02}\"")))
+        .collect();
+    node(&world, "1000", "work", &fleet.join(","));
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
+    let stderr = String::from_utf8_lossy(&told.stderr);
+    assert!(
+        stderr.contains("so 6 machines past them go unnamed"),
+        "the records past the most weren't said to go unnamed: {told:?}"
+    );
+    // The 64 kept, the longest line it says, are each named in it.
+    let unseen: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.contains("no call probe"))
+        .collect();
+    assert!(
+        matches!(unseen.as_slice(), [line]
+            if line.contains("goes unseen: m00, m01, ") && line.ends_with(", m62, m63")),
+        "the 64 machines kept weren't all named in one line: {told:?}"
+    );
+}
+
+#[test]
+fn machines_alike_are_named_together_in_a_line_a_kind() {
+    let world = World::new();
+    world.account("1000", "[]");
+    // Two of each kind, where one machine's line and many machines' part;
+    // the undated two are what a clock here a minute behind makes of every
+    // peer.
+    let fleet: Vec<String> = [
+        ("dinghy", peer(10, false, "{}")),
+        ("skiff", peer(10, false, "{}")),
+        ("ketch", peer(10, true, "{}")),
+        ("yawl", peer(10, true, "{}")),
+        ("sloop", peer(-600, true, "{}")),
+        ("punt", peer(-600, true, "{}")),
+    ]
+    .iter()
+    .map(|(name, record)| record.replace("\"skiff\"", &format!("\"{name}\"")))
+    .collect();
+    node(&world, "1000", "work", &fleet.join(","));
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
+    let stderr = String::from_utf8_lossy(&told.stderr);
+    let unseen: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.contains("goes unseen"))
+        .collect();
+    assert!(
+        matches!(unseen.as_slice(), [unprobed, untold, undated]
+        if unprobed.ends_with(
+            "machines declaring no call probe, so a call on them goes unseen: dinghy, skiff"
+        ) && untold.ends_with(
+            "machines whose call probe said nothing lately, so a call on them goes unseen: \
+             ketch, yawl"
+        ) && undated.ends_with(
+            "machines whose record is dated ahead of this clock or not at all, so a call on \
+             them goes unseen: punt, sloop"
+        )),
+        "the machines whose calls go unseen weren't named in one line a kind: {told:?}"
+    );
+}
+
+#[test]
+fn under_json_stderr_holds_no_caution_in_words() {
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &peer(10, false, "{}"));
+    let told = world.told(&["--json", world.runtimes()]);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "an unseen peer was a wait: {told:?}"
+    );
+    let stderr = String::from_utf8_lossy(&told.stderr);
+    assert!(
+        stderr
+            .lines()
+            .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()),
+        "stderr held words under --json: {told:?}"
+    );
+    let told = world.told(&[world.runtimes()]);
+    assert!(
+        String::from_utf8_lossy(&told.stderr).contains("declaring no call probe"),
+        "without --json, the unseen peer wasn't named: {told:?}"
+    );
+}
