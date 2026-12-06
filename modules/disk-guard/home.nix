@@ -45,6 +45,10 @@ let
     rosters = "${stateHome}/pi/agentic-harness.pi/host-rosters";
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
+    # Mycelium's ledger of each quest it shares between machines, naming
+    # the folders of its scratch it shares, where the home realm's node
+    # keeps them.
+    shared = "${stateHome}/mycelium/shared";
   };
   checkouts = [
     "${home}/src"
@@ -187,6 +191,9 @@ in
           # Linux and by the second it started on a Mac, so on both a
           # quest a live session works on keeps what it left.
           inherit (harness) sessions rosters;
+          # What a quest shares is the share's to keep or take away, on
+          # every machine holding it.
+          inherit (harness) shared;
         };
         # A Mac's /tmp and /var/tmp are links into /private.
         tmp = lib.mkDefault {

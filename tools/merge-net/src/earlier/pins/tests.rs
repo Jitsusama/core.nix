@@ -7,8 +7,8 @@ use serde_json::json;
 use super::*;
 use crate::tests::git_in;
 
-mod cache;
 mod hash;
+mod source;
 
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -426,6 +426,8 @@ pub(crate) struct Fake {
     pub compared: Result<Value, String>,
     pub pulls: HashMap<&'static str, Result<Value, String>>,
     pub prefetched: Result<Value, String>,
+    /// The commit the pin it answers about moves mycelium to.
+    pub new: &'static str,
     pub asked: RefCell<Vec<String>>,
     /// How long each pulls ask takes to answer.
     pub pulls_take: Duration,
@@ -442,6 +444,7 @@ impl Fake {
             compared: Ok(Self::compare(&[commit(C, &[A]), commit(B, &[A, C])])),
             pulls: HashMap::from([(B, Ok(merge))]),
             prefetched: Ok(json!({"locked": lock(B, "n")["nodes"]["mycelium"]["locked"]})),
+            new: B,
             asked: RefCell::new(Vec::new()),
             pulls_take: Duration::ZERO,
             given: RefCell::new(Duration::ZERO),
@@ -476,7 +479,7 @@ impl Asks for Fake {
     ) -> Result<Value, String> {
         assert_eq!(
             (repo, old, new),
-            (MYCELIUM, A, B),
+            (MYCELIUM, A, self.new),
             "asked for the wrong compare"
         );
         self.ask("compared".to_owned(), within);
@@ -495,7 +498,7 @@ impl Asks for Fake {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        assert_eq!((repo, rev), (MYCELIUM, B), "asked Nix wrongly");
+        assert_eq!((repo, rev), (MYCELIUM, self.new), "asked Nix wrongly");
         self.ask("prefetched".to_owned(), within);
         self.prefetched.clone()
     }
@@ -730,8 +733,10 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
         };
         declined(&repo, &head, &other, &format!("its {field}"), &EVERY_ASK);
     }
+    // What Nix fetched named, and nothing said of its hash or time.
+    let named = json!({"owner": "Jitsusama", "repo": "mycelium", "rev": B, "type": "github"});
     let bare = Fake {
-        prefetched: Ok(json!({"storePath": "/nix/store/x-source"})),
+        prefetched: Ok(json!({"locked": named, "storePath": "/nix/store/x-source"})),
         ..Fake::vouching()
     };
     declined(
@@ -743,7 +748,7 @@ fn a_pin_whose_hash_or_time_isnt_its_commits_needs_a_round() {
     );
     // The pin's hash given beside a lock that says no time is half of it.
     let timeless = Fake {
-        prefetched: Ok(json!({"hash": format!("sha256-{B}")})),
+        prefetched: Ok(json!({"hash": format!("sha256-{B}"), "locked": named})),
         ..Fake::vouching()
     };
     declined(

@@ -5141,7 +5141,7 @@ mod tests {
     }
 
     /// A folder of a test's own, removed when it ends, however it ends.
-    struct OwnDir(PathBuf);
+    pub(crate) struct OwnDir(pub(crate) PathBuf);
 
     impl Drop for OwnDir {
         fn drop(&mut self) {
@@ -5151,7 +5151,7 @@ mod tests {
 
     /// A folder of this test's own, refused rather than reused if its
     /// name is there already.
-    fn own_dir(name: &str) -> OwnDir {
+    pub(crate) fn own_dir(name: &str) -> OwnDir {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

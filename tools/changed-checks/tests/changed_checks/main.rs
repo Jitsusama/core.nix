@@ -221,14 +221,16 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// paths as valid, it answers as nix-store 2.35.6 was seen to on 6
 /// December, and records what it was asked in `validity-asked`, a line
 /// an ask:
+/// - its store's folder is the stand-in's own, and a path is in it by
+///   the folder its file is in, however that is spelled; a path that
+///   isn't, or isn't written from the root, is not in the store, which
+///   fails the ask whole;
 /// - it holds each path that is a file but those `invalid` lists, once a
 ///   test writes it; told to `--print-invalid`, it names each it doesn't
-///   hold and ends well, and otherwise says of the first what Nix says
-///   and fails;
+///   hold as the store spells it and ends well, and otherwise says of
+///   the first what Nix says and fails;
 /// - a word beginning `-` before a `--` is an option taken, which it
 ///   records in `flags-taken`, and one after it is an unknown flag;
-/// - a path not written from the root is not in the store, which fails
-///   the ask whole;
 /// - once a test writes `store-down`, it can't be asked, and says so.
 const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
@@ -259,6 +261,11 @@ No such file or directory" >&2
       /*) ;;
       *) echo "error: path \"$path\" is not in the Nix store" >&2; exit 1 ;;
     esac
+    in=$(cd "$(dirname "$path")" 2>/dev/null && pwd)
+    if [ "$in" != "$STAND_IN" ]; then
+      echo "error: path '$path' is not in the Nix store" >&2; exit 1
+    fi
+    path="$in/$(basename "$path")"
     if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null || [ ! -e "$path" ]; then
       [ -n "$listed" ] || { echo "error: path '$path' is not valid" >&2; exit 1; }
       echo "$path"
@@ -332,6 +339,18 @@ impl StandIn {
     fn made(test: &str, here: bool) -> Self {
         let folder =
             std::env::temp_dir().join(format!("changed-checks-{}-{test}", std::process::id()));
+        // A derivation's file here is taken for one only where its path
+        // is written in a store path's letters, so a temporary folder
+        // named otherwise fails cases for a reason they don't say.
+        assert!(
+            folder
+                .to_string_lossy()
+                .bytes()
+                .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter)),
+            "the temporary folder {} isn't written in a store path's letters, which the \
+             stand-in's derivations must be: name TMPDIR otherwise",
+            folder.display()
+        );
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("bin")).expect("a folder for the stand-ins");
         let _starting = starting();

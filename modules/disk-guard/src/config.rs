@@ -198,6 +198,9 @@ pub enum Source {
     /// trees' builds spent. `rosters`, when given, is pi's hosts' rosters,
     /// one JSON file per host listing the conversations it holds: a quest
     /// one of them names is worked on even while its host is down.
+    /// `shared`, when given, is mycelium's ledgers, one JSON file per
+    /// shared quest naming the folders of its scratch it shares: none of
+    /// those is offered, nor a whole workspace sharing any.
     Workspaces {
         path: PathBuf,
         quests: PathBuf,
@@ -207,6 +210,8 @@ pub enum Source {
         sessions: Option<PathBuf>,
         #[serde(default)]
         rosters: Option<PathBuf>,
+        #[serde(default)]
+        shared: Option<PathBuf>,
     },
     /// A temporary directory's per-run leftovers: the one named, or the
     /// account's own, which on a Mac is a folder of its own under
@@ -361,11 +366,13 @@ impl Source {
                 trees,
                 sessions,
                 rosters,
+                shared,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)
                 .chain(sessions)
                 .chain(rosters)
+                .chain(shared)
                 .map(PathBuf::as_path)
                 .collect(),
             Source::Cache { path, .. }

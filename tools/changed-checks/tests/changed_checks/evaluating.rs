@@ -204,14 +204,15 @@ fn a_derivation_that_is_a_flags_word_never_reaches_nix_store() {
     );
 }
 
-// A file's name can hold a line's end, and what follows it would begin
-// a line of the run's log, where a reader of a red takes one beginning
-// "error:" for Nix's own.
+// A file's name can hold an escape, which said in the run's log would
+// reach the terminal of whoever reads it. A line's end in one could
+// never be said: the store's answer is read a line a path. So the name
+// here is one the store names whole, and the log is read for it.
 #[test]
-fn a_derivation_whose_name_holds_a_line_of_its_own_is_never_said() {
-    let stand_in = StandIn::new("line");
-    let planted = stand_in.path("n\nerror: planted.drv");
-    fs::write(&planted, "").expect("a file whose name holds a line's end");
+fn a_derivation_whose_name_holds_an_escape_is_never_said() {
+    let stand_in = StandIn::new("escape");
+    let planted = stand_in.path("n\u{1b}[2Jplanted.drv");
+    fs::write(&planted, "").expect("a file whose name holds an escape");
     fs::write(stand_in.path("invalid"), format!("{}\n", planted.display())).expect("written");
     stand_in.checks("base", BASE);
     stand_in.checks(
@@ -224,15 +225,86 @@ fn a_derivation_whose_name_holds_a_line_of_its_own_is_never_said() {
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert!(
-        !text(&ran.stderr)
-            .lines()
-            .any(|line| line.starts_with("error:")),
-        "a derivation's name began a line of the log: {}",
+        !text(&ran.stderr).contains('\u{1b}') && !text(&ran.stderr).contains("planted"),
+        "a derivation's name with an escape in it was said in the log: {:?}",
         text(&ran.stderr)
     );
     let repo = stand_in.path("repo");
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
-    assert_eq!(stand_in.built(), format!("{BUILT} {flake}.new {flake}.a\n"));
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {flake}.new {flake}.a\n"),
+        "a derivation whose name holds an escape was built from its file"
+    );
+}
+
+// A real derivation's path is the store's folder, one name and `.drv`.
+// A flake can write another word: nix-store 2.35.6 failed the whole ask
+// for one path outside its store, and asked of `/nix/store//x.drv` or
+// `/nix/store/./x.drv` it named `/nix/store/x.drv`, which matches no
+// word asked. Neither may cost the other derivations their answer.
+#[test]
+fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answer() {
+    let stand_in = StandIn::new("shape");
+    let held = stand_in.path("n.drv");
+    let unheld = stand_in.path("a2.drv");
+    let outside = stand_in.path("elsewhere/c.drv");
+    let respelled = stand_in.path("./d.drv");
+    fs::create_dir_all(stand_in.path("elsewhere")).expect("a folder outside the store");
+    for file in [&held, &unheld, &outside, &stand_in.path("d.drv")] {
+        fs::write(file, "").expect("a derivation");
+    }
+    fs::write(
+        stand_in.path("invalid"),
+        format!(
+            "{}\n{}\n",
+            unheld.display(),
+            stand_in.path("d.drv").display()
+        ),
+    )
+    .expect("written");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &serde_json::json!({
+            "a": unheld, "b": "b.drv", "c": outside, "d": respelled, "new": held, "vm-x": "v2.drv"
+        })
+        .to_string(),
+    );
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {flake}.c {flake}.d {}^* {flake}.a\n",
+            held.display()
+        ),
+        "a word that is no path of the store's own cost another derivation its answer, or \
+         was built from its file"
+    );
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("a's derivation") && !said.contains("couldn't be asked"),
+        "the store's answer of a wasn't heard: {said}"
+    );
+    // Which checks went to the flake for their word's shape is said by
+    // their names, which are held to a name's letters; the words aren't.
+    assert!(
+        said.contains(
+            "changed-checks: built from the flake, as their derivations aren't written as \
+             paths in the store's folder: c, d\n"
+        ),
+        "the checks whose words were passed over weren't named: {said}"
+    );
+    let asked = fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked");
+    assert!(
+        asked.lines().count() == 1 && !asked.contains("c.drv") && !asked.contains("d.drv"),
+        "the store was asked of a word that is no path of its own: {asked}"
+    );
 }
 
 #[test]
