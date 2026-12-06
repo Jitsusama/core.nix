@@ -5894,8 +5894,10 @@ impl<S: Store> End<S> {
     }
 
     /// Whether this end vouches that the other end's machine made
-    /// this one, as it says of each start and each run it hands its
-    /// node (`made`): the link's key proved that machine, and the
+    /// this one, as it says of each start it hands its node and of
+    /// each run it hands on as a proven machine's (`made`); a run
+    /// weighed as a sibling room's is never said so, whatever the
+    /// record names. The link's key proved that machine, and the
     /// record of this machine's maker names it, read as each is
     /// handed on, since a hand may have mended it since. A record
     /// that can't be read, or that names none or another, vouches

@@ -3401,11 +3401,12 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and whose carry this machine's link says `proven`
-to its own node (The Socket, below), and it speaks against an end
-that says `releases` where it names another machine: that end's word
-is taken as unsaid
-from the link's opening, and the log says so. It is weighed by what
+carries are kept, whose carry this machine's link says `proven`
+to its own node (The Socket, below) and whose starts and runs it
+says `made` to it (A Link, frames 8 and 15), and it speaks against
+an end that says `releases` where it names another machine: that
+end's word is taken as unsaid from the link's opening, and the log
+says so. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any
@@ -7549,8 +7550,9 @@ read, one said twice among them. `mycelium sessions` prints it with the
 record, and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). It is no kin of `made-by`, the file in which a
 machine keeps the machine that made it: that name is as good as the way
-in that proved it, and `given`, the ways passed on and the `proven` a
-link says of a carry rest on it, where `made_by` is an asker's word for
+in that proved it, and `given`, the ways passed on, the `proven` a
+link says of a carry and the `made` it says of a start or a run rest
+on it, where `made_by` is an asker's word for
 one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its

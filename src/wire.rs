@@ -90,8 +90,10 @@ pub enum Request {
         /// for the person may tell it from any other machine's relay.
         /// Left out when not, so an older node still reads the start.
         /// Only a link's end says it. No node believes it of any asker
-        /// yet; one that does must take it only of an asker that
-        /// speaks for a link.
+        /// yet; one that does must take it only of an asker it can
+        /// tell speaks for a link, which where no person works is its
+        /// own account's alone, its sessions running as another, as
+        /// for `proven`.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         made: bool,
     },
@@ -807,7 +809,9 @@ pub struct Run {
     /// false, so a node from before it reads a run as it did. Only a
     /// link's end says it: what a far end says of it is dropped as the
     /// run is heard. No node believes it of any asker yet; one that
-    /// does must take it only of an asker that speaks for a link.
+    /// does must take it only of an asker it can tell speaks for a
+    /// link, which where no person works is its own account's alone,
+    /// its sessions running as another.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
 }
