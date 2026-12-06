@@ -3,6 +3,10 @@
 The tray's tests past those in `../tests.rs`, one file to an area, each
 a module of `tests.rs` that shares its helpers:
 
+- `named.rs`: a session told only by the name its process gives. It
+  reads the senses of the session it names that every cell may: none
+  taken until the node has read its table, then those of a unit open
+  to every cell, and each one refused.
 - `rest.rs`: what a node takes up again of a file that rested. A count
   past what a node reaches is said and never counted on from, and a
   change that rested as said after now is held as said now, at a

@@ -11286,8 +11286,27 @@ every sense is lowered, which is said once, so a cell whose fence
 rose meanwhile doesn't go on sensing what is shut to it.
 
 Each sense it reads is taken where its unit is open to its cell's
-fence and otherwise refused by its id, saying the unit isn't open to a
-cell so fenced. For that fence the node looks at its cells' processes
+fence and otherwise refused by its id. Where a row of the table opens
+the unit to a looser cell, the fence is what refuses, and the refusal
+says the unit isn't open to a cell so fenced. Where no row holds it,
+it is shut to every cell, most often by how it is spelt, and the
+refusal says so: it names the row nearest the unit among those of its
+source open to a cell fenced as its own is judged, saying that fence,
+or says that no unit of that source like it is open to such a cell.
+The nearest is the row agreeing with the unit in the most places,
+then the one whose first part to differ opens most as the unit's
+does, whatever their case, then the first in the table's order; a row
+that agrees in no place and opens unlike it is not named. A refusal
+never names a row its cell's fence shuts.
+
+So a cell learns two things of the table it didn't before, both of
+units its own fence could sense or that it named itself: whether a
+unit it names is open to a looser cell, since the two refusals read
+apart; and, by saying units of its own choosing, the rows of a source
+open to its fence, which it may sense. Thirty-two of a cell's wants
+are read at a gathering at most.
+
+For a cell's fence the node looks at its cells' processes
 at every gathering, once for them all, and the senses it judges are
 those of the very presences the look's claims were made from, so a
 presence saying another's session is never judged by a look made of
@@ -11716,8 +11735,11 @@ proves is answered. A host may start a command its agent chose the
 same way, so a session told only by that name reads the records of
 units the table opens to every cell, which any session it might name
 could sense itself, and of senses refused; and none of a unit open to
-some fences only. A command below a pi-spawner is told its spawner's
-session, whatever it names.
+some fences only. A refusal it reads as any cell may: where the
+refusal names the row nearest its unit, the session so named is told
+the nearest among the rows open to every cell, and never one chosen
+among those of a looser fence. A command below a pi-spawner is told
+its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the
