@@ -252,7 +252,8 @@ fn holder<'a>(
     let mut leading = held.into_iter().filter(|(_, count)| *count == most);
     let first = leading.next().map(|(whose, _)| whose);
     if leading.next().is_some() {
-        owner.or(first)
+        // REDMUT: two holding as many, the first has it
+        first.or(owner)
     } else {
         first
     }
