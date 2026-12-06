@@ -459,8 +459,10 @@ async fn take_clients<S: Store>(
 /// beside this machine, once its trial ends: each is asked to take it
 /// as a person's take asks it ([`Shared::asks_take`]), and which rooms,
 /// in what turn, how often each and for how long is
-/// [`crate::take::passed`]'s to say. A node that started on no build on trial is told of none, and
-/// waits here for as long as it runs.
+/// [`crate::take::passed`]'s to say. A node that started on no build
+/// on trial is told of none, and waits here for as long as it runs.
+/// Nothing ends it as the node is asked to stop: it passes on until
+/// the node is down.
 async fn pass_on<S: Store>(shared: Shared<S>) {
     let take = shared.builds.proved.told().await;
     let moved = shared.said.machines.subscribe();
@@ -9592,25 +9594,29 @@ impl<S: Store> Shared<S> {
     /// What this machine declares of itself, read now: nothing where
     /// no declaration is there, and that it can't be read where one
     /// stands and doesn't read, which is no word that it declares
-    /// nothing. The two are told apart by a look that opens nothing,
-    /// so a node out of descriptors, which a process at its socket
-    /// can bring about, still tells a file that stands from none. Why
-    /// it can't be read is said as the read that failed says it, and
-    /// of a file that read and gave none only that: a file that is
-    /// whole isn't said to need mending.
+    /// nothing. It is read once, and why it can't be is what that one
+    /// read said, so a node out of descriptors, which a process at
+    /// its socket can bring about, still tells a file that stands
+    /// from none, and a file that is whole on a second look is never
+    /// said to give no declaration. Only a file that read and gave
+    /// none is said so.
     fn declares(&self) -> Result<Option<crate::declared::Declared>, crate::take::passed::Unread> {
-        if let Some(declared) = crate::declared::read(&self.declared) {
-            return Ok(Some(declared));
-        }
-        let why = match fs::symlink_metadata(&self.declared) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => error.to_string(),
-            Ok(_) => match fs::read(&self.declared) {
-                Err(error) => error.to_string(),
-                Ok(_) => "it stands, and a read of it gave no declaration".to_owned(),
-            },
+        let unread = |why: String| Err(crate::take::passed::Unread(why));
+        let text = match fs::read(&self.declared) {
+            Ok(text) => text,
+            // A name that leads nowhere stands, and says nothing.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return match fs::symlink_metadata(&self.declared) {
+                    Err(none) if none.kind() == io::ErrorKind::NotFound => Ok(None),
+                    _ => unread(error.to_string()),
+                };
+            }
+            Err(error) => return unread(error.to_string()),
         };
-        Err(crate::take::passed::Unread(why))
+        match serde_json::from_slice(&text) {
+            Ok(declared) => Ok(Some(declared)),
+            Err(_) => unread("it stands, and a read of it gave no declaration".to_owned()),
+        }
     }
 
     /// Why a take asked at this socket of `machine` is refused, where
