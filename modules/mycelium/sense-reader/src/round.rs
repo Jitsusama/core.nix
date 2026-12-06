@@ -554,7 +554,8 @@ impl Round<'_> {
     /// round's end, `ran` after its start: the next round comes a wait
     /// after that end, so a round that ran long lets no silence go by
     /// its own length. Where that can't be kept no silence is taken as
-    /// a start, as where the count couldn't be kept at all.
+    /// a start, as where the count couldn't be kept at all: said as
+    /// taken back only where this round had taken one so.
     fn silences_end(
         &self,
         mut met: Silent,
@@ -567,9 +568,14 @@ impl Round<'_> {
         }
         let file = silent::file(self.state);
         if let Err(why) = met.keep(&file) {
+            let after_all = if outcome.starting.is_empty() {
+                ""
+            } else {
+                " after all"
+            };
             notes.say(format_args!(
                 "{} couldn't be kept as the round ended, so no node's silence is taken as a \
-                 start after all: {why}",
+                 start{after_all}: {why}",
                 file.display()
             ));
             outcome.starting.clear();
