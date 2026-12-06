@@ -68,24 +68,30 @@ type Listed = (
 pub const COMMAND_PATIENCES: u32 = 5;
 
 /// What a thaw came to: the scopes thawed, in order; each the manager
-/// refused to thaw and still calls frozen, or wouldn't say, with its
-/// refusal; each it refused but calls running or no longer has, with
-/// its refusal, kept as the daemon keeps one since the refusal is the
-/// only sign a thaw was tried if systemd's word proves wrong; and the
-/// ask the manager left unanswered, which ended the thaw, if one did.
+/// refused to thaw and may still have frozen, with its refusal; each it
+/// refused but calls running or no longer has, with its refusal, kept
+/// as the daemon keeps one since the refusal is the only sign a thaw was
+/// tried if systemd's word proves wrong; the ask the manager left
+/// unanswered, which ended the thaw, if one did; and the scopes sorted
+/// after that ask, which were never asked.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Thawing {
     pub thawed: Vec<String>,
     pub unthawed: Vec<(String, String)>,
     pub not_frozen: Vec<(String, String)>,
     pub unanswered: Option<String>,
+    pub unasked: Vec<String>,
 }
 
 /// Whether a scope in `state`, or gone where `None`, is known not to be
-/// frozen: running, or on its way there. Any state else, one this code
-/// never names among them, counts as frozen, as a thaw is its remedy.
+/// frozen: only one systemd calls running. Any state else counts as
+/// frozen, one this code never names included, as a thaw is its remedy:
+/// thawing is a thaw under way, or stuck where the kernel keeps a frozen
+/// parent's cgroup frozen, and asking again costs one more thaw that
+/// then meets running, where read as done it would hide a writer still
+/// stopped.
 fn known_unfrozen(state: Option<&str>) -> bool {
-    matches!(state, None | Some("running" | "thawing"))
+    matches!(state, None | Some("running"))
 }
 
 /// Thaws every scope the guard made, over the service manager `dial`
@@ -108,12 +114,14 @@ pub fn thaw_by(
 /// after it would wait out a patience too, so it ends the thaw, as the
 /// daemon's look stops at its first unanswered ask; what was answered
 /// before it is kept, so a retry that meets the same silence still
-/// learns of a scope refused.
+/// learns of a scope refused, and the scopes after it are named as
+/// never asked, so none listed is in no list.
 pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
     let mut units = freezer.ours()?;
     units.sort();
     let mut thawing = Thawing::default();
-    for unit in units {
+    let mut units = units.into_iter();
+    for unit in units.by_ref() {
         let refused = match freezer.thaw(&unit) {
             Ok(()) => {
                 thawing.thawed.push(unit);
@@ -137,6 +145,7 @@ pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
             }
         }
     }
+    thawing.unasked = units.collect();
     Ok(thawing)
 }
 
@@ -155,6 +164,10 @@ impl Freeze for Freezer {
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
         Freezer::frozen(self, unit).map_err(|error| error.to_string())
+    }
+
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        Freezer::may_be_frozen(self, unit).map_err(|error| error.to_string())
     }
 
     fn ours(&mut self) -> Result<Vec<String>, String> {
@@ -255,6 +268,10 @@ impl Freeze for Session {
         self.with(|freezer| freezer.frozen(unit))
     }
 
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        self.with(|freezer| freezer.may_be_frozen(unit))
+    }
+
     fn ours(&mut self) -> Result<Vec<String>, String> {
         self.with(Freezer::ours)
     }
@@ -279,10 +296,11 @@ impl Freezer {
     /// Freezes `unit` where it stands, asking again while systemd cancels.
     /// Given up on, a unit systemd calls frozen or freezing counts as
     /// frozen, as a freeze slower than the guard's patience still lands,
-    /// and thawing it would undo it every time. Any other is thawed: the
-    /// kernel may finish a freeze systemd called cancelled, which would
-    /// stop the writer with nothing saying so and nothing ever thawing it,
-    /// where running it can be tried again.
+    /// and thawing it would undo it every time. Any other is thawed, one
+    /// thawing among them, which is on its way to running: the kernel may
+    /// finish a freeze systemd called cancelled, which would stop the
+    /// writer with nothing saying so and nothing ever thawing it, where
+    /// running it can be tried again.
     pub fn freeze_in_place(&self, unit: &str) -> zbus::Result<()> {
         let mut tries = 1;
         loop {
@@ -333,12 +351,23 @@ impl Freezer {
         self.manager("ThawUnit", &unit)
     }
 
-    /// Whether `unit` is frozen, or on its way there. One systemd no longer
-    /// has, as a scope whose processes all ended, isn't: any other failure
-    /// says nothing either way.
+    /// Whether `unit` is frozen, or on its way there, which a freeze and
+    /// an adoption ask. One systemd no longer has, as a scope whose
+    /// processes all ended, isn't: any other failure says nothing either
+    /// way.
     pub fn frozen(&self, unit: &str) -> zbus::Result<bool> {
         let state = self.state(unit)?;
         Ok(state.is_some_and(|state| state == "frozen" || state == "freezing"))
+    }
+
+    /// Whether `unit` may be frozen, which a refused thaw asks: in any
+    /// state but running, as the command's thaw reads one, so a scope
+    /// thawing, or in a state this code never names, is kept and thawed
+    /// again rather than let go frozen for good. One systemd no longer has
+    /// isn't: any other failure says nothing either way.
+    pub fn may_be_frozen(&self, unit: &str) -> zbus::Result<bool> {
+        let state = self.state(unit)?;
+        Ok(!known_unfrozen(state.as_deref()))
     }
 
     /// `unit`'s freezer state as systemd names it, or `None` for one it no
