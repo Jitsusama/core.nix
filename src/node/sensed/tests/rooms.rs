@@ -44,7 +44,7 @@ const ROOMS: [&str; 5] = ["wren", "heron", "dipper", "plover", "siskin"];
 /// asks it, whose table says `table` and whose links reach each of
 /// [`ROOMS`]. It stands in for those links, so it is made in a
 /// runtime.
-fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
+pub(super) fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
     shared.sensing.tray.opened(&opening(dir, table));
@@ -471,6 +471,18 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
         why.contains("is no unit of threads"),
         "and a unit of another source asked beside it refuses the ask: {why}"
     );
+    // The room's node, whose table says the source alike and whose
+    // cell senses the room.
+    let far = tempfile::tempdir().expect("a folder");
+    let rooms = asked_under(far.path(), &table);
+    rooms.sensing.tray.stand(&one(&[room]), 3_000);
+    let taken = rooms.sensing.tray.found("threads", &line, 4_000);
+    assert_eq!(
+        taken.map(|found| (found.moved, found.refused)),
+        Ok((1, 0)),
+        "and the line told is one that source's reader may say, so the room's node \
+         takes it as it takes its own reader's"
+    );
 }
 
 #[tokio::test]
@@ -485,10 +497,12 @@ async fn a_unit_only_a_room_asks_of_is_kept_as_it_is_said_and_told_to_the_room()
     );
     let shut = |unit: String| json!({"unit": unit, "fields": {"draft": "no"}});
     let (skiffs, ospreys) = (shut(format!("{SKIFF}/3")), shut(format!("{OSPREY}/4")));
-    assert_eq!(
-        told_to(&shared, "heron", &[SKIFF, OSPREY], 0),
-        [json!(null); 0],
-        "and skiff and osprey are shut to a room"
+    let heron = asks_as(&shared, "heron", "changes", &[SKIFF, OSPREY], 0);
+    let both = vec![OSPREY.to_owned(), SKIFF.to_owned()];
+    assert!(
+        matches!(&heron, Ok(Response::RoomSensed { lines, shut, .. })
+            if lines.is_empty() && *shut == both),
+        "and skiff and osprey are answered shut to a room: {heron:?}"
     );
 
     let said = found(
@@ -681,8 +695,9 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_rooms_alone() {
         assert_eq!(found(tray, &lines, 2).moved, 1024, "the tray fills");
     }
     told(&shared, &[TERN], 0);
-    // The cell turns to skiff, so only a room senses any change of tern.
-    tray.stand(&one(&[SKIFF]), 3_000);
+    // The cell turns to skiff and to one change of tern, so only a
+    // room senses any other change of tern.
+    tray.stand(&one(&[SKIFF, &format!("{TERN}/1")]), 3_000);
     let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
 
     let said = found(tray, &[skiffs], 4);
@@ -693,9 +708,9 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_rooms_alone() {
         "what a room asks of is let go for no cell's unit"
     );
     assert!(
-        said.why[0].contains("4096 of them for rooms alone"),
+        said.why[0].contains("4095 of them for rooms alone"),
         "so why the cell's unit isn't kept says how much is held for rooms and no cell \
-         of this machine: {:?}",
+         of this machine, the one change a cell senses left out: {:?}",
         said.why
     );
 }

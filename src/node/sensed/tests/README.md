@@ -20,10 +20,14 @@ a module of `tests.rs` that shares its helpers:
   its log says of it, on the helpers of `rooms.rs`. A room no link
   of the node's process reaches is told and kept nothing, with no
   name back; an ask from another process is said once a process,
-  for sixteen at most; a tray lanes say into says so once a run,
-  naming the room and the file the mark rests in, and keeps nothing
-  of the ask; and an ask past what the rooms may ask of between
-  them is said once a run, naming the room and no unit.
+  for sixteen at most, the sixteenth saying it is the last; a tray
+  lanes say into says so once a run, naming the room and the file
+  the mark rests in, and keeps nothing of the ask; and an ask past
+  what the rooms may ask of between them, over every source
+  together, or past one room's share, is refused with no count of
+  the others back, takes no place of what its room asked of before,
+  and is said once an hour at most, naming the room, no unit, and
+  what each room asks of, the most first.
 - `rest.rs`: what a node takes up again of a file that rested. A count
   past what a node reaches is said and never counted on from, and a
   change that rested as said after now is held as said now, at a
@@ -35,6 +39,10 @@ a module of `tests.rs` that shares its helpers:
   together each take their own, a unit two records take moves at
   the count of the last, a move no record took wakes no wait, and
   counts that rest as no map of whole numbers are counts of none.
+- `taken.rs`: that a line a room is told is one its source's reader
+  may say, on the helpers of `rooms.rs`. A change its reader ended
+  while it was held open is told in a line that reader takes, and
+  the node taking it holds the change as ended.
 - `rooms.rs`: what a room is told of the units its own cells sense.
   Only the node's own process is answered, as a link it keeps asks,
   the refusal saying which link that is; a room is told each held
