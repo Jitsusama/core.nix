@@ -98,6 +98,10 @@ mod tests {
     fn an_open_ask_of_joel_slowed_is_told_again_once_an_hour_is_worse_than_any_told() {
         let mut ledger = Vec::new();
         assert_eq!(hour(&mut ledger, slowed(3.0), 0).len(), 1, "never asked");
+        // The question it was first asked in, three days before the worse
+        // hour: an ask held to a fix shown stays open that long.
+        let first = format!("{}-CADENCE-1-a", (NOW + HOUR - 3 * DAY) * 1000);
+        mark_asked(&mut ledger, "OWNER", NOW, &first);
         let worse = hour(&mut ledger, slowed(9.0), 1);
         let [(owner, text)] = worse.as_slice() else {
             panic!("an hour worse than the one asked of told {worse:?}");
@@ -130,10 +134,11 @@ mod tests {
                 NOW + DAY,
                 0,
                 true,
-                ["the-second-question".to_owned()].as_slice(),
+                [first, "the-second-question".to_owned()].as_slice(),
             ),
             "the ask closed, lost its figure, took a new day, reopened, kept its old words, \
-             or didn't keep the question it was told again in"
+             or didn't keep the question it was first asked in beside the one it was told \
+             again in, so a reply to either is heard"
         );
         // An hour no worse than one told wakes nobody, however often.
         for (minutes, hours) in [(5.0, 2), (9.0, 3)] {

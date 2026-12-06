@@ -98,7 +98,8 @@ pub struct Entry {
     /// The ids of the questions its owner was asked it in, the latest
     /// last, each kept for `ASKED_FOR`, so each question of the two days
     /// the mesh is read over is known as the hour's, and a reply to one
-    /// read as its owner's word of the fix (`shown`).
+    /// read as its owner's word of the fix (`shown`). An ask told again
+    /// as it grows keeps each whatever its age (`put::mark_asked`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asked: Vec<String>,
     /// What the hour's line named as its owner's, each cell, file, miss
