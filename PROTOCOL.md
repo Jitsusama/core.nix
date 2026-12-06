@@ -1015,7 +1015,11 @@ The lines are:
     agent's; otherwise it refuses. Its `quest`, where it says one, is
     the quest of the session the asking node proved asks, handed on as
     said; the node running it takes it only for a quest it shares with
-    the asking machine. A run saying `asked_by` is asked
+    the asking machine. Its `proven` is dropped as it is heard:
+    only the end that hands a run to its node says it, and only of
+    a sibling room's run it let (see what a worker is asked,
+    below). A run
+    saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
     outside the node. Either way it answers `{"Ran": {"ask", "ran"}}` a line for
@@ -1905,11 +1909,11 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room steers, updates, runs or
+  a worker by its way in alone. So no room steers, updates or
   ends anything on another room, follows its talks, holds its
   sessions, or speaks as a session it holds no presence for there.
-  A start is the one thing a room is asked by a sibling, and two
-  are taken. One, once each machine has said it declares itself a
+  A start and a run are all a room is asked by a sibling. Two
+  starts are taken. One, once each machine has said it declares itself a
   worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
   of this holds. Its command is word for word what a carry gives
@@ -1986,8 +1990,35 @@ Three seams shape a link:
   by them alone, so a link that came in to a room takes a sibling's
   start whole whatever gates that room answers. A sibling no
   pinned key proved is refused its start, told that, and a start
-  that opens as an arrival is weighed as an arrival alone. Each
-  steer, update, run and end is refused as before. What such an end
+  that opens as an arrival is weighed as an arrival alone. A run
+  is weighed as a sibling's once each machine has said it declares
+  itself a worker, and taken where all of this holds. A pinned key
+  proved the sibling, as for its start. The run is an agent's, or
+  says nobody: never the person's, nor one they asked. It needs
+  nothing of a machine, or this one by name, prefers and tolerates
+  nothing, and names no folder. And it names a quest that the
+  machine kept as having made this one said that sibling was
+  given, the record `siblings/<machine>/<quest>/given` (see A
+  Shared Quest): its maker's word, never the asking room's, and
+  not the wider word that the sibling reaches the quest. Where no
+  such record is kept, or the link shares no quests, none is
+  taken. Such a run is handed to this machine's node as a strictly
+  fenced agent's whatever fence it said, declaring none, pinned to
+  this machine, its `from` the sibling and its quest as said, and
+  marked `proven`, by which a node can tell it from any other run
+  asked from another machine; the log names the room, the quest
+  and how the command begins. One that misses any of these is
+  refused saying which, a record that can't be read said only as
+  that with the fault in the log, and none is run narrower. No
+  node reads `proven` yet. Where no person works, as on every
+  room its maker made, a node runs nothing asked from another
+  machine, so there this rule lets nothing run until that node
+  takes the mark; a machine that declares itself a worker where a
+  person works runs it as any run a proven machine asks,
+  strictly fenced. A run is asked only by the end that dialled
+  (frame 15), so of two rooms only the one that dialled asks the
+  other a run. Each steer, update and end is refused as before.
+  What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
   holds between two machines that keep to it and binds none that
@@ -5064,7 +5095,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |

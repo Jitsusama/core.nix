@@ -718,9 +718,14 @@ pub struct Run {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked. Nothing says it yet,
-    /// and it is neither read nor written with a run.
-    #[serde(skip)]
+    /// as one a room beside this machine asked: a pinned key proved
+    /// that room, and the machine that made this one said the room
+    /// was given the run's quest. Left out where false, so a node
+    /// from before it reads a run as it did. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// No node believes it of any asker yet; one that does must take
+    /// it only of an asker that speaks for a link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
 }
 

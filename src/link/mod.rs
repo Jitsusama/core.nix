@@ -4398,6 +4398,9 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
+            Frame::Run { ask, run } if self.asks_as_a_sibling() => {
+                self.run_for_a_sibling(ask, run);
+            }
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -4537,6 +4540,10 @@ impl<S: Store> End<S> {
             // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
+            // A sibling room's run is judged as it's answered
+            // ([`Self::run_for_a_sibling`]), by the word of the end
+            // that made this machine.
+            Frame::Run { .. } if self.asks_as_a_sibling() => None,
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
                 ask: *ask,
                 ran: Ran::Failed(format!(
@@ -5505,6 +5512,130 @@ impl<S: Store> End<S> {
                 return;
             }
         };
+        self.runs_on(node, ask, run);
+    }
+
+    /// Whether what the other end asks is weighed as a sibling room's:
+    /// each end said its machine declares itself a worker, neither
+    /// made the other, and the other end is no worker of this machine
+    /// by its way in.
+    const fn asks_as_a_sibling(&self) -> bool {
+        !self.worker && self.homed.siblings()
+    }
+
+    /// Answers a run a sibling room asks ([`Self::asks_as_a_sibling`]):
+    /// handed to this machine's node where all [`Self::lets_a_run`]
+    /// names holds, as a strictly fenced agent's whatever fence it
+    /// said, declaring none, and marked `proven`, the word by which a
+    /// node tells this run from any other asked from another machine.
+    /// One that misses any of it is refused saying which, never run
+    /// narrower, and the log says either way, naming the room that
+    /// asked and, where it is let, the quest and how its command
+    /// begins.
+    fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
+        let run = arrived(run, &self.other);
+        let (room, here) = (self.other.clone(), self.here.clone());
+        let node = self.lets_a_run(&run).and_then(|quest| {
+            let node = self.node.clone();
+            let node = node.ok_or_else(|| format!("this link reaches no node of {here}'s"))?;
+            Ok((quest, node))
+        });
+        match node {
+            Ok((quest, node)) => {
+                said!(
+                    "run: let {room}, a sibling room, run for {quest}, which the machine that \
+                     made {here} said it was given: {}",
+                    begins(&run.command)
+                );
+                let strict = crate::wire::By::Agent(crate::declared::Kind::Strict);
+                let run = Run {
+                    by: Some(strict),
+                    proven: true,
+                    work: crate::placement::Work {
+                        fence: None,
+                        ..run.work
+                    },
+                    ..run
+                };
+                self.runs_on(node, ask, run);
+            }
+            Err(why) => {
+                said!("run: refused a run {room}, a sibling room, asked: {why}");
+                let refused = Ran::Failed(format!("{here} runs nothing for {room}: {why}"));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
+            }
+        }
+    }
+
+    /// The quest a sibling room's run is let for, or why it isn't. A
+    /// pinned key proved that room, the key its link came in by or
+    /// this node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]). The run is an agent's, or
+    /// says nobody and so was taken as one ([`arrived`]): never the
+    /// person's, nor one they asked. It needs nothing of a machine or
+    /// this one by name, prefers and tolerates nothing, and names no
+    /// folder, so it runs where this machine's node puts it. And it
+    /// names a quest that the machine kept as having made this one
+    /// said that room was given ([`Places::sibling_given`]): that
+    /// record is its maker's word, kept on this machine's disk, and
+    /// never the asking room's, so a room is run nothing for a quest
+    /// its maker gave it no part in, nor for any where this machine
+    /// keeps no such record or its link shares no quests. Why the
+    /// record couldn't be read goes to the log alone.
+    fn lets_a_run(&self, run: &Run) -> Result<String, String> {
+        use crate::placement::Need;
+        let (room, here) = (&self.other, &self.here);
+        if !self.hears_a_proven_sibling() {
+            return Err(format!(
+                "nothing proved it is {room}, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file"
+            ));
+        }
+        if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
+            let persons = "it is the person's, or one they asked, and only an agent's runs \
+                           for a room beside this one";
+            return Err(persons.to_owned());
+        }
+        let named = |need: &Need| matches!(need, Need::Machine(name) if name == here);
+        if !run.work.needs.iter().all(named) {
+            return Err(format!("it needs more of a machine than that it is {here}"));
+        }
+        if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
+            return Err("it prefers or tolerates something of a machine".to_owned());
+        }
+        if run.folder.is_some() {
+            return Err("it names a folder to run in".to_owned());
+        }
+        let quest = run.quest.as_deref().ok_or("it names no quest")?;
+        if !crate::share::ledger::is_quest(quest) {
+            return Err("the quest it names is no quest's id".to_owned());
+        }
+        let shares = self.exchange.as_ref().map(Exchange::places);
+        let places = shares.ok_or_else(|| {
+            format!("this link shares no quests, so {here} keeps no word of what {room} was given")
+        })?;
+        match places.sibling_given(room, quest) {
+            Ok(true) => Ok(quest.to_owned()),
+            Ok(false) => Err(format!(
+                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+            )),
+            Err(error) => {
+                said!(
+                    "run: what the machine that made {here} said {room} was given can't be \
+                     read: {error}"
+                );
+                Err(format!(
+                    "{here} can't read what the machine that made it said {room} was given"
+                ))
+            }
+        }
+    }
+
+    /// Runs `run`, numbered `ask`, through this machine's node at
+    /// `node`, sending the other end what it says until it ends, the
+    /// other end lets go of it or the link drops.
+    fn runs_on(&mut self, node: PathBuf, ask: u64, run: Run) {
         let window = Arc::new(tokio::sync::Semaphore::new(runs::RUN_WINDOW));
         let (stop, stopped) = oneshot::channel();
         self.runs.here.insert(
@@ -10349,12 +10480,23 @@ fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
 /// `run`, asked over the link from `from`, as this end hands it to its
 /// node: one that doesn't say who asks is taken as a strictly fenced
 /// agent's, and the machine it came from is the one at the other end,
-/// whatever it says.
+/// whatever it says. That a link's end proved it (`proven`) is this
+/// end's word alone, so what the other end said of it is dropped.
 fn arrived(mut run: Run, from: &str) -> Run {
     run.by
         .get_or_insert(crate::wire::By::Agent(crate::declared::Kind::Strict));
     run.from = Some(from.to_owned());
+    run.proven = false;
     run
+}
+
+/// How `command` begins, for a line of the log: its first four words
+/// and 120 of their letters at most, written as Rust writes a string,
+/// so nothing another machine says breaks the line.
+fn begins(command: &[String]) -> String {
+    let words: Vec<&str> = command.iter().take(4).map(String::as_str).collect();
+    let cut: String = words.join(" ").chars().take(120).collect();
+    format!("{cut:?}")
 }
 
 #[cfg(test)]
