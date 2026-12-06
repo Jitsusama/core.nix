@@ -1185,6 +1185,20 @@ fn parked_presence(session: &Session) -> bool {
             == Some("parked")
 }
 
+/// `session` as a carry knows it, and the one quest among `quests`
+/// whose record holds it ([`ordered::quest_of`]); none where its
+/// presence names no session, or no one record holds it.
+fn recorded_quest<'a>(
+    session: &'a Session,
+    quests: &[serde_json::Value],
+) -> Option<(ordered::Known<'a>, String)> {
+    let known = ordered::Known {
+        session: crate::carry::session_id(session)?,
+        address: &session.address,
+    };
+    Some((known, ordered::quest_of(known, quests).ok()?))
+}
+
 /// Where `sessions`, and the sessions other machines ran that were let go
 /// here as `gone`, are seen, for judging carries: each running or parked,
 /// by its pi session's id where its presence names one, on its machine;
@@ -9775,9 +9789,10 @@ impl<S: Store> Shared<S> {
     /// the person asked of this machine from another, and only of an
     /// asker that speaks for a link ([`link_end::speaks_for_a_link`]),
     /// which no session or fenced process here is, where sessions run
-    /// as an account of their own, so none of them opens this socket
-    /// to say a link proved what it didn't, as a relayed start's mark
-    /// is held ([`Self::opens_nothing`]). The mark is the request's
+    /// as an account of their own (`starts_apart`, the one clause of
+    /// [`Self::opens_nothing`] a carry is held to, since it opens
+    /// nothing of the fence's), so none of them opens this socket to
+    /// say a link proved what it didn't. The mark is the request's
     /// own, never a word inside what is said, which a session could be
     /// handed to pass on, and it carries nothing but where the carry
     /// goes: the person's words stay their own login's to say. And
@@ -9857,7 +9872,11 @@ impl<S: Store> Shared<S> {
     /// and each says what it will of who works there, so only the
     /// record of its making tells this one which machine is home.
     fn carried_home(&self, said: &serde_json::Value) -> Option<bool> {
-        let to = said.get("to").and_then(serde_json::Value::as_str)?;
+        self.is_home(said.get("to").and_then(serde_json::Value::as_str)?)
+    }
+
+    /// As [`Self::carried_home`], of the machine `to`.
+    fn is_home(&self, to: &str) -> Option<bool> {
         let maker = self.shares.as_ref()?.maker().ok().flatten()?;
         (maker == to).then(|| {
             (self.store.machines().iter())
@@ -10639,25 +10658,11 @@ impl<S: Store> Shared<S> {
         let Some(to) = to.filter(|to| *to != self.machine) else {
             return unkept("it names no other machine to go to");
         };
-        let quests: Vec<serde_json::Value> = self
-            .served
-            .records("quest")
-            .map(|records| records.into_values().collect())
-            .unwrap_or_default();
-        let Some((known, quest, fence)) = sessions
-            .iter()
-            .filter(|session| self.told_here(session))
-            .find_map(|session| {
-                let known = ordered::Known {
-                    session: crate::carry::session_id(session)?,
-                    address: &session.address,
-                };
-                let quest = ordered::quest_of(known, &quests).ok()?;
-                Some((known, quest, self.carried_in(Some(session))))
-            })
-        else {
+        let quests = self.served_quests();
+        let Some((session, known, quest)) = self.kept_of_a_tell(sessions, &quests) else {
             return unkept("no quest's record holds a session of it running here");
         };
+        let fence = self.carried_in(Some(session));
         let kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
             "by": "person",
@@ -10675,6 +10680,58 @@ impl<S: Store> Shared<S> {
         self.said.sessions_said();
         self.tell_carries();
         Ok(())
+    }
+
+    /// The quests' records the node serves, as a carry's quest is read
+    /// of them; none where they can't be read.
+    fn served_quests(&self) -> Vec<serde_json::Value> {
+        self.served
+            .records("quest")
+            .map(|records| records.into_values().collect())
+            .unwrap_or_default()
+    }
+
+    /// The session a carry told to the address `sessions` go by keeps
+    /// a line of, with the quest it is kept in: the first of them told
+    /// here that one quest's record holds, one line a tell however
+    /// many go by that address.
+    fn kept_of_a_tell<'a>(
+        &self,
+        sessions: &'a [Session],
+        quests: &[serde_json::Value],
+    ) -> Option<(&'a Session, ordered::Known<'a>, String)> {
+        (sessions.iter())
+            .filter(|session| self.told_here(session))
+            .find_map(|session| {
+                let (known, quest) = recorded_quest(session, quests)?;
+                Some((session, known, quest))
+            })
+    }
+
+    /// Whether a carry told now would keep the line
+    /// [`Self::told_home_as_the_persons`] finds of `arrives`, as
+    /// [`Self::keep_persons_carry`] keeps it. A carry tells each
+    /// session here whose presence names its quest, by its address,
+    /// and each tell keeps one line ([`Self::kept_of_a_tell`]): so
+    /// some session told here names the quest `arrives` in, and the
+    /// line a tell of its address keeps is of the session arriving,
+    /// in that quest. A quest's own trees are held to any such line.
+    fn tell_would_keep_the_persons(&self, arrives: &crate::carry::Arrives<'_>) -> bool {
+        let own = arrives.session == arrives.quest;
+        let quests = self.served_quests();
+        let sessions = self.lock().state.sessions();
+        let mut found = sessions.iter().filter(|session| {
+            self.told_here(session) && session.quest.as_deref() == Some(arrives.quest)
+        });
+        found.any(|told| {
+            let by_its_address: Vec<Session> = (sessions.iter())
+                .filter(|one| one.address.eq_ignore_ascii_case(&told.address))
+                .cloned()
+                .collect();
+            (self.kept_of_a_tell(&by_its_address, &quests)).is_some_and(|(_, known, quest)| {
+                (own || known.session == arrives.session) && quest == arrives.quest
+            })
+        })
     }
 
     /// Whether `session` runs here, or is parked here by its presence,
@@ -13153,8 +13210,8 @@ impl<S: Store> Shared<S> {
         if let Some(why) = start_names_cores(&asked.work) {
             return Err(why);
         }
-        let asked = self.brought_back_declaring(asked);
-        let (by, _, charged) = self.judged_declaring(asked.work.fence).await?;
+        let mut asked = self.brought_back_declaring(asked);
+        let (by, _, charged) = self.judged_arriving(&mut asked, None).await?;
         self.counted((by, charged), asked, waits, Whither::Placed, None)
             .await
     }
@@ -14777,8 +14834,11 @@ impl<S: Store> Shared<S> {
         // realm's machines.
         let there = self.as_carried(self.others());
         for one in &asked.starts {
-            let one = &self.declaring_back(one.clone(), true);
-            let judged = match self.judged_declaring(one.work.fence).await {
+            let mut one = self.declaring_back(one.clone(), true);
+            let marked = asked.proven && !asked.ordered;
+            let judged = self.judged_arriving(&mut one, Some(marked)).await;
+            let one = &one;
+            let judged = match judged {
                 Ok((by, asks, charged)) => {
                     // An ordered carry, or a session's of itself, is told
                     // next by this node, whose own look judges it then,
@@ -16979,6 +17039,139 @@ impl<S: Store> Shared<S> {
     ) -> Result<(By, By, Option<String>), String> {
         let (by, _, charged) = self.judged_charging().await?;
         Ok((asker::declaring(by, declared), by, charged))
+    }
+
+    /// Who asks `asked`, a start or the look ahead of one, as
+    /// [`Self::judged_declaring`] tells it by the fence it declares:
+    /// but the person, where this node tells every asker an agent's and
+    /// `asked` is the arrival of a carry home it takes on its link's
+    /// word ([`Self::arrives_home_on_a_links_word`]). `marked` is the
+    /// look's own mark, and none for a start, which says nothing of
+    /// it and is held to the carry this node kept as it was told; the
+    /// log says each start so taken, the one record of it. The
+    /// judgement before a declaration raised it comes second, as
+    /// there. A session so brought has `asked` declare the agent
+    /// fence at least: where no person works none ran looser, so one
+    /// whose presence claims no fence, which no process of its own
+    /// proved, isn't started at home unfenced on that claim, as the
+    /// strict fence every asker here starts in kept it before. Its
+    /// quest's own trees start no agent, and declare what they did.
+    /// What is so taken is the person's in all that follows: charged
+    /// to no cell, uncounted, marked a carry, and one that may cost,
+    /// as the person's start naming a machine is.
+    async fn judged_arriving(
+        &self,
+        asked: &mut Start,
+        marked: Option<bool>,
+    ) -> Result<(By, By, Option<String>), String> {
+        let (by, claims, charged) = self.judged_charging().await?;
+        if by != By::Person && self.arrives_home_on_a_links_word(asked, &claims, marked) {
+            let arrives = crate::carry::unordered_arrival(&asked.command);
+            let (session, quest) = arrives.map_or(("", ""), |one| (one.session, one.quest));
+            let (session, own) = (session.to_owned(), session == quest);
+            if marked.is_none() {
+                // Quoted, since its asker names it.
+                said!(
+                    "the start that brings {session:?} home is taken as the person's: its \
+                     carry was told here on the word of this machine's end of a link"
+                );
+            }
+            if !own {
+                let floor = Some(crate::declared::Kind::Fence);
+                asked.work.fence = declaring_at_least(asked.work.fence, floor);
+            }
+            return Ok((By::Person, By::Person, charged));
+        }
+        Ok((asker::declaring(by, asked.work.fence), by, charged))
+    }
+
+    /// Whether `asked` is the arrival of a carry home that this node,
+    /// where no person works, takes as the person's on the word of its
+    /// own end of a link, as it takes the tell of that carry
+    /// ([`Self::told_by_its_link`]) and by the same clauses: an asker
+    /// that speaks for a link, where sessions run as an account of
+    /// their own, and an arrival bound for the machine that made this
+    /// one, which says a person works there ([`Self::is_home`]). It is
+    /// word for word the start a carry nobody ordered asks of a
+    /// session, or of its quest's own trees, leaving here
+    /// ([`crate::carry::arriving`]), apart from the fence this node
+    /// read for it and the name it is asked once under, so no other
+    /// work rides on the word. A start says nothing of the word, and
+    /// is taken where the newest carry this node kept of its session
+    /// is the person's, told from here to that machine in that quest
+    /// within [`crate::carry::ORDERED_ARRIVES_WITHIN`], which on such
+    /// a machine only a tell taken on a link's word keeps. A look
+    /// says the word itself (`marked`), and promises no more than
+    /// the start after it is given: it is taken where that line is
+    /// kept already, or the tell between them would keep it
+    /// ([`Self::tell_would_keep_the_persons`]). So a session whose
+    /// tell keeps no line is looked at as an agent's, and refused
+    /// where home's strict fence holds none, before any is told.
+    /// The tell and the look are held to the end of the link to the
+    /// machine that made this one, by their mark; the start is held
+    /// to the line instead, so any end that speaks for a link here
+    /// asks it, and it is the start that carry asked, word for word.
+    fn arrives_home_on_a_links_word(
+        &self,
+        asked: &Start,
+        claims: &[String],
+        marked: Option<bool>,
+    ) -> bool {
+        if !self.processes.is_unattended() || !self.starts_apart {
+            return false;
+        }
+        let Some(arrives) = crate::carry::unordered_arrival(&asked.command) else {
+            return false;
+        };
+        let [Need::Machine(to)] = asked.work.needs.as_slice() else {
+            return false;
+        };
+        let one = crate::carry::Done {
+            session: arrives.session.to_owned(),
+            started_before: None,
+        };
+        let mut bare = crate::carry::arriving(arrives.quest, &self.machine, to, &one, None);
+        bare.work.fence = asked.work.fence;
+        bare.once.clone_from(&asked.once);
+        if bare != *asked || self.is_home(to) != Some(true) {
+            return false;
+        }
+        let kept = || self.told_home_as_the_persons(&arrives, to);
+        let taken = match marked {
+            None => kept(),
+            Some(marked) => marked && (kept() || self.tell_would_keep_the_persons(&arrives)),
+        };
+        taken
+            && link_end::speaks_for_a_link(
+                self.client,
+                self.client_started,
+                claims,
+                &self.processes,
+            )
+    }
+
+    /// Whether the newest carry this node kept of the session that
+    /// `arrives` is the person's, told from here to `to` in its quest
+    /// within [`crate::carry::ORDERED_ARRIVES_WITHIN`] and never dated
+    /// ahead of now. A quest's own trees arrive held to the newest
+    /// such carry of any of its sessions, as an ordered carry's do
+    /// ([`Self::carried_by_order`]).
+    fn told_home_as_the_persons(&self, arrives: &crate::carry::Arrives<'_>, to: &str) -> bool {
+        let own = arrives.session == arrives.quest;
+        let now = jiff::Timestamp::now();
+        let since = now
+            .checked_sub(crate::carry::ORDERED_ARRIVES_WITHIN)
+            .unwrap_or(now);
+        settle::newest_each(self.carries_looked_at())
+            .into_iter()
+            .any(|carry| {
+                (since..=now).contains(&carry.at)
+                    && (own || carry.said("session") == arrives.session)
+                    && carry.said("by") == "person"
+                    && carry.said("from") == self.machine
+                    && carry.said("to") == to
+                    && carry.said("quest") == arrives.quest
+            })
     }
 
     /// Starts a watch: its first events are the whole state, taken under
@@ -50743,7 +50936,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, true).await;
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (true, true)).await;
         // Kite, as a room beside this one declares itself: paid for,
         // its node saying a person works there, as every room's does.
         person_reaches(&store, "kite", |one| {
@@ -50763,13 +50956,32 @@ esac
         a_mark_is_believed_of_a_bare_carry_a_links_end_says(&socket).await;
         let kept = socket.with_file_name("carries.jsonl");
         assert!(!kept.exists(), "and none of them kept a carry");
+        let (told, untold) = (
+            "is told as the person's: this machine's end of a link says its key proved",
+            "on the word of this machine's end of a link, wasn't told",
+        );
+        assert!(
+            !node_said("", told) && !node_said("", untold),
+            "nor did the log say a link's word was taken for any"
+        );
         asks_as_a_links_end(&socket);
+        // The look a carry home makes before it tells: its arrival on
+        // the machine that made this one is taken of a link's end.
+        let home = takes_carried(&socket, "s-harbour", "tern").await;
+        assert!(
+            matches!(&home, Ok(Response::Placement(Placement::Placed { .. }))),
+            "the look before the tell is taken of home: {home:?}"
+        );
         // The carry that tells it found its session here, so the word
         // tells no session of another machine.
         let away = steered(&socket, "PELICN", carried_to("tern"), true).await;
         assert!(
             matches!(&away, Err(why) if why.contains("PELICN runs on kite now, not on skiff")),
             "a session elsewhere is told nothing on that word: {away:?}"
+        );
+        assert!(
+            node_said("PELICN", untold) && !node_said("", told),
+            "and the log says whose word was taken, and that it wasn't told"
         );
         let proven = steered(&socket, "HARBOR", carried_to("tern"), true).await;
         assert!(
@@ -50785,18 +50997,38 @@ esac
             (&json!("person"), &json!("s-harbour"), &json!("tern")),
             "kept as the person's, so the trees it leaves are let go: {line}"
         );
+        assert!(
+            node_said("HARBOR", told) && !node_said("HARBOR", untold),
+            "and the log says this node took a link's word for the person"
+        );
         a_mark_is_believed_only_where_sessions_run_apart(dir.path()).await;
         a_mark_changes_nothing_where_a_person_works(dir.path()).await;
     }
 
+    /// Whether a line this thread's node said holds `address` and
+    /// `words`.
+    fn node_said(address: &str, words: &str) -> bool {
+        (crate::lines::said().iter()).any(|line| line.contains(address) && line.contains(words))
+    }
+
+    /// Where the room whose node listens at `socket` keeps the record
+    /// of the machine that made it.
+    fn record_of_its_making(socket: &Path) -> PathBuf {
+        socket
+            .with_file_name("places")
+            .join("state")
+            .join("made-by")
+    }
+
     /// Skiff as a room, HARBOR and the others on it: no person works
-    /// there, it keeps the record of the machine that made it in
-    /// `places/state` beside `socket`, and its sessions run as an
-    /// account of their own where `apart`, as its node's where not.
+    /// there where `unattended`, it keeps the record of the machine
+    /// that made it in `places/state` beside `socket`, and its sessions
+    /// run as an account of their own where `apart`, as its node's
+    /// where not.
     async fn harbour_on_a_room(
         store: &Memory,
         socket: &Path,
-        apart: bool,
+        (apart, unattended): (bool, bool),
     ) -> (
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<io::Result<()>>,
@@ -50806,7 +51038,9 @@ esac
         DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700)
             .create(folder)
             .expect("its folder");
-        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        if unattended {
+            fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        }
         let places = sharing_harbor(&folder.join("places"));
         fs::create_dir_all(&places.state).expect("made");
         let mut given = given_beside(socket, None, Some(places));
@@ -50850,10 +51084,7 @@ esac
     /// and the machine named is believed only once it says one does.
     /// It leaves skiff made by tern, where a person works.
     async fn a_mark_is_believed_of_a_carry_home_alone(socket: &Path, store: &Memory) {
-        let made_by = socket
-            .with_file_name("places")
-            .join("state")
-            .join("made-by");
+        let made_by = record_of_its_making(socket);
         let bound = "believed only of a carry bound for the machine that made this one";
         let told = |to: &'static str| steered(socket, "HARBOR", carried_to(to), true);
         fs::write(&made_by, "\n").expect("a record that names none");
@@ -50909,12 +51140,21 @@ esac
             "a mark inside what is said is none: {within:?}"
         );
         // Only a carry, and nothing beside where it goes: the person's
-        // words stay the person's own login's to say.
-        let words = told(json!({"from": "person", "text": "go on"}), true).await;
-        assert!(
-            refused_the_person(&words, ""),
-            "a mark carries no words of the person's: {words:?}"
-        );
+        // words stay the person's own login's to say. A mark on what
+        // is no carry is read by nobody, so its refusal is silent of
+        // it, as bare as a carry or not.
+        for other in [
+            json!({"from": "person", "text": "go on"}),
+            json!({"act": "park", "to": "tern", "from": "person"}),
+            json!({"to": "tern", "from": "person"}),
+        ] {
+            let words = told(other.clone(), true).await;
+            assert!(
+                refused_the_person(&words, "")
+                    && !matches!(&words, Err(why) if why.contains("it came")),
+                "a mark carries nothing of the person's but a carry, {other}: {words:?}"
+            );
+        }
         let mut laden = carried_to("tern");
         laden["text"] = json!("go on");
         let laden = told(laden, true).await;
@@ -50946,12 +51186,8 @@ esac
     async fn a_mark_is_believed_only_where_sessions_run_apart(folder: &Path) {
         let socket = folder.join("shared").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, false).await;
-        let made_by = socket
-            .with_file_name("places")
-            .join("state")
-            .join("made-by");
-        fs::write(&made_by, "tern\n").expect("made by tern");
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (false, true)).await;
+        fs::write(record_of_its_making(&socket), "tern\n").expect("made by tern");
         let mut tern = fenced("tern", &["remote"]);
         tern.attended = facts::Attended::ByAPerson;
         store.put_machine(&tern).expect("what it said is kept");
@@ -50967,12 +51203,16 @@ esac
     /// login, marked or not, so the mark changes nothing there: a carry
     /// of a session on another machine is answered as an unmarked one
     /// is, sent on towards that machine, never held to the sessions of
-    /// this machine alone.
+    /// this machine alone. Every other clause a mark is held to is met
+    /// here, so only that a person works here keeps it unread.
     async fn a_mark_changes_nothing_where_a_person_works(folder: &Path) {
         let socket = folder.join("attended").join("work.sock");
         let store = Memory::default();
-        let (_stop, _node, _client) =
-            harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", UNFENCED)).await;
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (true, false)).await;
+        fs::write(record_of_its_making(&socket), "kite\n").expect("made by kite");
+        person_reaches(&store, "kite", |one| {
+            one.attended = facts::Attended::ByAPerson;
+        });
         store.start_elsewhere("s-pelican", "kite", listening("s-pelican", &["PELICN"]));
         listed(socket.clone(), "s-pelican").await;
         asks_as_a_links_end(&socket);
@@ -50986,6 +51226,662 @@ esac
             marked, plain,
             "where a person works a marked carry is answered as an unmarked one"
         );
+    }
+
+    // #1199 took the tell of a carry home on a link's word and left
+    // its arrival an agent's: the look before the tell and the start
+    // after it are asked by that same end of the link, which a room's
+    // node tells an agent in the strict fence, so the session arrived
+    // strictly fenced whatever it ran in, and nowhere at all where
+    // home's strict fence holds no session of an agent's. KP0L6A
+    // b705c805 (6 December): the look is taken on the request's own
+    // mark, by the clauses the tell is held to; a start says no mark,
+    // so it is held to the carry this node kept as it was told.
+    #[tokio::test]
+    async fn a_carry_home_told_on_a_links_word_arrives_as_the_persons() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _held = a_room_made_by_tern(&store, &socket).await;
+        a_marked_look_at_a_carry_home_is_the_persons(&socket).await;
+        a_marked_look_is_held_to_who_asks_and_where_it_leaves(&socket, &store).await;
+        let home = || arrival_of("s-harbour", "tern");
+        let before = booked_by(&socket, home(), "before").await;
+        assert!(
+            before.is_object(),
+            "a start no carry was told ahead of is an agent's: {before}"
+        );
+        let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(told.is_ok(), "the carry home is told: {told:?}");
+        let taken = "home is taken as the person's: its carry was told here on the word";
+        assert!(!node_said("", taken), "no start was taken so yet");
+        let unmarked = looks_at(&socket, home(), (false, false)).await;
+        assert!(
+            matches!(&unmarked, Err(why) if why.contains("its asker runs strictly fenced")),
+            "a look that says no mark is an agent's, its carry kept or not: {unmarked:?}"
+        );
+        let (sent, booked_home) = asked_and_booked(&socket, home(), "home").await;
+        assert_eq!(
+            booked_home["by"],
+            json!("Person"),
+            "its arrival is the person's"
+        );
+        assert_eq!(
+            (sent, &booked_home["declared"]["kind"]),
+            (Err("no link reaches tern now".to_owned()), &json!("fence")),
+            "sent on towards home, declaring the fence it ran in: {booked_home}"
+        );
+        assert!(
+            node_said("\"s-harbour\"", taken),
+            "and the log says whose start was taken so"
+        );
+        let trees = booked_by(&socket, arrival_of("QEST-20261115-HARBOR", "tern"), "trees").await;
+        assert_eq!(trees, json!("Person"), "as its quest's own trees' is");
+        a_start_is_held_to_the_carry_home_kept(&socket, &store).await;
+        a_start_is_held_to_the_newest_carry_kept(&socket).await;
+        an_arrival_is_an_agents_where_sessions_run_as_the_node(dir.path(), &socket).await;
+    }
+
+    /// A room's node at `socket`, where no person works and sessions
+    /// run as an account of their own, made by tern, with this
+    /// machine's end of a link asking: HARBOR's session runs there,
+    /// held by its quest's record, and tern and kite each say a
+    /// person works there and keep the fence an arrival declares.
+    async fn a_room_made_by_tern(
+        store: &Memory,
+        socket: &Path,
+    ) -> (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+        Speaking,
+    ) {
+        let held = harbour_on_a_room(store, socket, (true, true)).await;
+        fs::write(record_of_its_making(socket), "tern\n").expect("made by tern");
+        for name in ["tern", "kite"] {
+            keeps_an_arrivals_fence(store, name, facts::Attended::ByAPerson);
+        }
+        asks_as_a_links_end(socket);
+        held
+    }
+
+    /// Keeps in `store` what `name` said, as [`person_reaches`] keeps
+    /// it: attended as `attended` says, an arrival keeping the fence it
+    /// declares there, and its strict fence holding no session of an
+    /// agent's, so what an agent in the strict fence asks to start
+    /// there is refused and what the person asks is placed.
+    fn keeps_an_arrivals_fence(store: &Memory, name: &str, attended: facts::Attended) {
+        person_reaches(store, name, |one| {
+            one.declared = fenced_each_way(name, true).declared;
+            one.attended = attended;
+            one.arrival_fence = true.into();
+        });
+    }
+
+    /// The arrival of `session`, carried in HARBOR's quest from skiff
+    /// to `to` at nobody's order.
+    fn arrival_of(session: &str, to: &str) -> Start {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        crate::carry::arriving("QEST-20261115-HARBOR", "skiff", to, &one, None)
+    }
+
+    /// What the node at `socket` answers a look at `arrival`, said
+    /// `ordered` or not and marked `proven` or not.
+    async fn looks_at(socket: &Path, arrival: Start, (ordered, proven): (bool, bool)) -> Reply {
+        let taking = Taking {
+            starts: vec![arrival],
+            ordered,
+            proven,
+        };
+        ask(socket.to_owned(), Request::Takes(taking)).await
+    }
+
+    /// Who the node at `socket` booked a start of `arrival` as asked
+    /// by, as [`asked_and_booked`] reads its line.
+    async fn booked_by(socket: &Path, arrival: Start, once: &str) -> Value {
+        asked_and_booked(socket, arrival, once).await.1["by"].clone()
+    }
+
+    /// What the node at `socket` answered a start of `arrival`, named
+    /// `once` so none joins another, and the line it booked of it;
+    /// nothing where it booked none.
+    async fn asked_and_booked(socket: &Path, mut arrival: Start, once: &str) -> (Reply, Value) {
+        let book = socket.with_file_name("starts.jsonl");
+        let lines = || fs::read_to_string(&book).unwrap_or_default();
+        let before = lines().lines().count();
+        arrival.once = Some(once.to_owned());
+        let answered = ask(socket.to_owned(), Request::Start(arrival)).await;
+        let after = lines();
+        let line = after.lines().nth(before).unwrap_or("null");
+        let line = serde_json::from_str(line).expect("the line is the book's");
+        (answered, line)
+    }
+
+    /// The arrival of `s-harbour` in HARBOR's quest at tern, said to
+    /// leave kite, a room beside this one.
+    fn leaving_kite() -> Start {
+        let one = crate::carry::Done {
+            session: "s-harbour".to_owned(),
+            started_before: None,
+        };
+        crate::carry::arriving("QEST-20261115-HARBOR", "kite", "tern", &one, None)
+    }
+
+    /// A marked look is the person's only of a link's end and of a
+    /// home that says a person works there: a mark is the request's
+    /// own, so an agent's own process says it as easily. One that
+    /// leaves another machine isn't this node's to refuse, marked or
+    /// not, and is left to placement, which a mark changes nothing
+    /// of.
+    async fn a_marked_look_is_held_to_who_asks_and_where_it_leaves(socket: &Path, store: &Memory) {
+        let agents = |answered: &Reply| {
+            !matches!(answered, Ok(Response::Placement(Placement::Placed { .. })))
+        };
+        let home = || arrival_of("s-harbour", "tern");
+        let unmarked = looks_at(socket, leaving_kite(), (false, false)).await;
+        let elsewhere = looks_at(socket, leaving_kite(), (false, true)).await;
+        assert_eq!(
+            elsewhere, unmarked,
+            "a mark changes nothing of one that leaves another machine"
+        );
+        for attended in [facts::Attended::Untold, facts::Attended::ByNone] {
+            keeps_an_arrivals_fence(store, "tern", attended);
+            let unsaid = looks_at(socket, home(), (false, true)).await;
+            assert!(
+                agents(&unsaid),
+                "a home that doesn't say a person works there: {unsaid:?}"
+            );
+        }
+        keeps_an_arrivals_fence(store, "tern", facts::Attended::ByAPerson);
+        asks_below(socket, 7003);
+        let below = looks_at(socket, home(), (false, true)).await;
+        assert!(
+            agents(&below),
+            "an agent's own process marking its look: {below:?}"
+        );
+        asks_as_a_links_end(socket);
+        let again = looks_at(socket, home(), (false, true)).await;
+        assert!(!agents(&again), "and with each as it was: {again:?}");
+    }
+
+    // The first head of this change took a marked look on the mark
+    // alone, while the start after it needs the line the tell in
+    // between keeps: a session no quest's record holds passed its
+    // look, was told, ended, and arrived an agent's, nowhere at all
+    // where home's strict fence holds none (round 000038, F1 and
+    // F16). Refusing that tell instead stranded whichever session of
+    // the same carry was told before it (round 000040, F1). So the
+    // look promises what the start is given and no more, and such a
+    // carry is refused before any session is told, as it was.
+    #[tokio::test]
+    async fn a_marked_look_is_the_persons_only_where_its_start_would_be() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _held = a_room_made_by_tern(&store, &socket).await;
+        store.start_here("s-dory", dory_unfenced(), true);
+        listed(socket.clone(), "s-dory").await;
+        let harbours = "QEST-20261115-HARBOR";
+        let marked =
+            |quest: &'static str, session: &'static str| marked_look(&socket, quest, session);
+        let persons = is_placed;
+        // HARBOR's record holds its session running here, so its tell
+        // keeps the line its start is held to. Dory claims that quest
+        // and no record holds it; s-weigh is held in another quest's;
+        // and s-gone runs nowhere.
+        let look = marked(harbours, "s-harbour").await;
+        assert!(persons(&look), "one a record holds: {look:?}");
+        for unheld in ["s-dory", "s-weigh", "s-gone"] {
+            let look = marked(harbours, unheld).await;
+            assert!(
+                !persons(&look),
+                "{unheld}, whose tell keeps no line: {look:?}"
+            );
+        }
+        a_look_asks_what_the_tell_would_keep(&store, &socket).await;
+        // A quest's own trees start no agent, so home places an
+        // agent's as it does the person's, until its strict fence
+        // runs nothing: then only the person's are placed, which they
+        // are where a session of that quest's would be told here.
+        person_reaches(&store, "tern", |tern| {
+            tern.declared = fenced_each_way("tern", true).declared;
+            (tern.attended, tern.arrival_fence) = (facts::Attended::ByAPerson, true.into());
+            let fences = tern.declared.as_mut().and_then(|said| said.fence.as_mut());
+            let strict = fences.and_then(|fences| fences.get_mut(&crate::declared::Kind::Strict));
+            strict.expect("its strict fence").runs.clear();
+        });
+        let look = marked(harbours, harbours).await;
+        assert!(persons(&look), "trees of a quest told here: {look:?}");
+        let nobodys = "QEST-20260101-NOSUCH";
+        let look = marked(nobodys, nobodys).await;
+        assert!(!persons(&look), "trees no session here is of: {look:?}");
+        keeps_an_arrivals_fence(&store, "tern", facts::Attended::ByAPerson);
+        // Its tell is taken all the same, as it was (#1199), where home
+        // holds an agent's session; and its start is an agent's, as
+        // its look said.
+        let told = steered(&socket, "DORY", carried_to("tern"), true).await;
+        assert!(told.is_ok(), "a carry that keeps no line is told: {told:?}");
+        let kept = socket.with_file_name("carries.jsonl");
+        assert!(!kept.exists(), "and keeps none");
+        let dory = booked_by(&socket, arrival_of("s-dory", "tern"), "dory").await;
+        assert!(dory.is_object(), "so its start is an agent's: {dory}");
+        // A line kept already is what the start is held to, whether
+        // or not its session still runs here to be told again.
+        let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(told.is_ok(), "the carry home is told: {told:?}");
+        let mut gone = carry_kept(&socket);
+        gone["session"] = json!("s-gone");
+        fs::write(&kept, format!("{gone}\n")).expect("a carry of one since ended is kept");
+        let look = marked(harbours, "s-gone").await;
+        assert!(persons(&look), "one whose line is kept: {look:?}");
+    }
+
+    /// What the node at `socket` answers a look, marked as the tell
+    /// is, at the arrival of `session`, carried in `quest` from
+    /// skiff to tern at nobody's order.
+    async fn marked_look(socket: &Path, quest: &str, session: &str) -> Reply {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let arrival = crate::carry::arriving(quest, "skiff", "tern", &one, None);
+        looks_at(socket, arrival, (false, true)).await
+    }
+
+    /// Whether `answered` places what a look asked after.
+    fn is_placed(answered: &Reply) -> bool {
+        matches!(answered, Ok(Response::Placement(Placement::Placed { .. })))
+    }
+
+    /// Has `session` say its presence in `store` again with each of
+    /// `fields` changed, and answers once the node at `socket` lists
+    /// it so.
+    async fn says_again(store: &Memory, socket: &Path, session: &'static str, fields: Value) {
+        let fields = fields.as_object().expect("fields").clone();
+        let said = |presence: &Value| fields.iter().all(|(name, said)| presence[name] == *said);
+        let mut body = (*listed(socket.to_owned(), session).await.presence).clone();
+        for (name, changed) in &fields {
+            body[name.as_str()] = changed.clone();
+        }
+        store.start_here(session, body, true);
+        // Nothing tells a test when the node has read a presence, so
+        // it asks again every few milliseconds until it has.
+        let listed_so = async {
+            while !said(&listed(socket.to_owned(), session).await.presence) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        (tokio::time::timeout(PATIENCE, listed_so).await).expect("the node lists what it said");
+    }
+
+    /// Starts s-keel beside the room's sessions in `store`, a session
+    /// OSPHT4's record comes to hold with s-weigh: its pi began in no
+    /// fence and it claims the agent fence, as HARBOR's does, so the
+    /// node never sees it strictly fenced, whenever it looks, where it
+    /// sees s-weigh so two seconds in (round 000043, F6). Home places
+    /// it for the person and for no agent, and this answers once the
+    /// node does: once it serves the record that holds it.
+    async fn keel_runs_in_the_agent_fence(store: &Memory, socket: &Path) {
+        let weighs = "QEST-20261108-OSPHT4";
+        let mut quests = orchestrations();
+        quests["quests"][1]["sessions"] = json!(["s-weigh", "s-keel"]);
+        let beside = socket.with_file_name(".quests.json.new");
+        fs::write(&beside, quests.to_string()).expect("written");
+        fs::rename(&beside, socket.with_file_name("quests.json")).expect("renamed into place");
+        pi_runs(socket, 7005, UNFENCED);
+        holds_log(socket, 7005, "s-keel");
+        let presence = json!({
+            "session": "s-keel", "addresses": ["KEEL01"], "groups": [], "busy": false,
+            "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": weighs, "fence": "fence",
+            "owner": {"pid": 7005, "startTicks": started_at(7005)},
+        });
+        store.start_here("s-keel", presence, true);
+        listed(socket.to_owned(), "s-keel").await;
+        // Nothing tells a test when the node serves a record written
+        // again, so it looks every few milliseconds until it does.
+        let held = async {
+            while !is_placed(&marked_look(socket, weighs, "s-keel").await) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        (tokio::time::timeout(PATIENCE, held).await).expect("one held in the quest it names");
+    }
+
+    /// A look asks what the tell would keep, not what a record holds
+    /// alone (round 000041, F3, F7, F9 and F16): a carry finds a
+    /// session by the quest its presence names and tells its address,
+    /// and each tell keeps one line, of the first by that address a
+    /// record holds where it is told here, in that record's quest. A
+    /// look at several starts is refused whole where one is.
+    async fn a_look_asks_what_the_tell_would_keep(store: &Memory, socket: &Path) {
+        let (harbours, weighs) = ("QEST-20261115-HARBOR", "QEST-20261108-OSPHT4");
+        // OSPHT4's record holds s-keel, which runs in the agent fence,
+        // so home places it for the person.
+        keel_runs_in_the_agent_fence(store, socket).await;
+        says_again(store, socket, "s-keel", json!({"quest": harbours})).await;
+        let look = marked_look(socket, harbours, "s-keel").await;
+        assert!(
+            !is_placed(&look),
+            "one another quest's record holds: {look:?}"
+        );
+        let look = marked_look(socket, weighs, "s-keel").await;
+        assert!(
+            !is_placed(&look),
+            "one no carry of that quest finds: {look:?}"
+        );
+        let shared = json!({"quest": weighs, "addresses": ["HARBOR"]});
+        says_again(store, socket, "s-keel", shared).await;
+        let look = marked_look(socket, weighs, "s-keel").await;
+        assert!(!is_placed(&look), "the second by one address: {look:?}");
+        says_again(store, socket, "s-keel", json!({"addresses": ["KEEL01"]})).await;
+        let look = marked_look(socket, weighs, "s-keel").await;
+        assert!(is_placed(&look), "and the first by its own: {look:?}");
+        // HARBOR's session stands on kite, as one carried there since:
+        // no tell here keeps a line of it.
+        let harbour = listed(socket.to_owned(), "s-harbour").await.presence;
+        store.start_elsewhere("s-harbour", "kite", (*harbour).clone());
+        listed_as(socket.to_owned(), "s-harbour", |one| one.machine == "kite").await;
+        let look = marked_look(socket, harbours, "s-harbour").await;
+        assert!(!is_placed(&look), "one that isn't told here: {look:?}");
+        store.start_here("s-harbour", (*harbour).clone(), true);
+        listed_as(socket.to_owned(), "s-harbour", |one| one.machine == "skiff").await;
+        let look = marked_look(socket, harbours, "s-harbour").await;
+        assert!(is_placed(&look), "and told here again: {look:?}");
+        for first in [0, 1] {
+            let mut starts = vec![
+                arrival_of("s-harbour", "tern"),
+                arrival_of("s-dory", "tern"),
+            ];
+            starts.rotate_left(first);
+            let (ordered, proven) = (false, true);
+            let taking = Taking {
+                starts,
+                ordered,
+                proven,
+            };
+            let look = ask(socket.to_owned(), Request::Takes(taking)).await;
+            assert!(look.is_err(), "a carry holding one is refused: {look:?}");
+        }
+    }
+
+    /// A look declares the fence its start will: a session claiming
+    /// none is weighed in the agent fence, so a home that starts none
+    /// held in it refuses the look, as it would the start (round
+    /// 000041, F8).
+    async fn a_look_declares_the_floor_its_start_does(store: &Memory, socket: &Path) {
+        let harbours = "QEST-20261115-HARBOR";
+        says_again(store, socket, "s-harbour", json!({"fence": "none"})).await;
+        for fences_held in [true, false] {
+            person_reaches(store, "tern", |tern| {
+                tern.declared = fenced_each_way("tern", true).declared;
+                (tern.attended, tern.arrival_fence) = (facts::Attended::ByAPerson, true.into());
+                tern.system = Some("macos".to_owned());
+                tern.fences_held = fences_held;
+            });
+            let look = marked_look(socket, harbours, "s-harbour").await;
+            assert_eq!(
+                is_placed(&look),
+                fences_held,
+                "a Mac fencing held starts, {fences_held}: {look:?}"
+            );
+        }
+        keeps_an_arrivals_fence(store, "tern", facts::Attended::ByAPerson);
+        says_again(store, socket, "s-harbour", json!({"fence": "fence"})).await;
+    }
+
+    // A presence claiming no fence is its session's own word, and the
+    // person's start declares what it is given: so a room's session
+    // claiming none would have started at home unfenced, where the
+    // strict fence of every asker here held it before (round 000038,
+    // F12).
+    #[tokio::test]
+    async fn a_session_claiming_no_fence_arrives_home_in_the_agent_fence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _held = a_room_made_by_tern(&store, &socket).await;
+        a_look_declares_the_floor_its_start_does(&store, &socket).await;
+        store.start_here("s-dory", dory_unfenced(), true);
+        listed(socket.clone(), "s-dory").await;
+        let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+        assert!(told.is_ok(), "the carry home is told: {told:?}");
+        a_session_claiming_no_fence_arrives_in_the_agents(&socket, &store).await;
+    }
+
+    /// Where no person works no session ran looser than the agent
+    /// fence, so one whose presence claims none, which no process of
+    /// its own proved, arrives declaring the agent fence at least;
+    /// its quest's own trees, which start no agent, declare what they
+    /// did.
+    async fn a_session_claiming_no_fence_arrives_in_the_agents(socket: &Path, store: &Memory) {
+        let kept = socket.with_file_name("carries.jsonl");
+        let line = carry_kept(socket);
+        let mut dorys = line.clone();
+        for (field, said) in [
+            ("session", "s-dory"),
+            ("address", "DORY"),
+            ("fence", "none"),
+        ] {
+            dorys[field] = json!(said);
+        }
+        dorys["at"] = json!(jiff::Timestamp::now().to_string());
+        fs::write(&kept, format!("{line}\n{dorys}\n")).expect("Dory's carry is kept too");
+        let listed = store.presences();
+        let claims = listed.iter().find(|one| one.session == "s-dory");
+        assert_eq!(
+            claims.map(|one| &one.body["fence"]),
+            Some(&json!("none")),
+            "Dory is listed still, claiming no fence"
+        );
+        let (_, dory) = asked_and_booked(socket, arrival_of("s-dory", "tern"), "dory").await;
+        assert_eq!(
+            (&dory["by"], &dory["declared"]["kind"]),
+            (&json!("Person"), &json!("fence")),
+            "one claiming no fence arrives the person's, in the agent fence: {dory}"
+        );
+        let trees = arrival_of("QEST-20261115-HARBOR", "tern");
+        let (_, trees) = asked_and_booked(socket, trees, "dorys-trees").await;
+        assert_eq!(
+            (&trees["by"], &trees["declared"]),
+            (&json!("Person"), &Value::Null),
+            "its quest's trees start no agent, and declare none: {trees}"
+        );
+        // What the start declares is read of the carry kept before
+        // who asks is judged, so the person's judgement lowers none.
+        dorys["fence"] = json!("strict");
+        fs::write(&kept, format!("{line}\n{dorys}\n")).expect("kept as told strictly fenced");
+        let (_, strict) = asked_and_booked(socket, arrival_of("s-dory", "tern"), "strict").await;
+        assert_eq!(
+            (&strict["by"], &strict["declared"]["kind"]),
+            (&json!("Person"), &json!("strict")),
+            "one told strictly fenced arrives so, and the person's: {strict}"
+        );
+        fs::write(&kept, format!("{line}\n")).expect("the carry is kept as it was");
+    }
+
+    /// The carry a start is held to is the newest kept of its session,
+    /// never one dated ahead of now; a quest's own trees are held to a
+    /// carry of their quest; and the start is of a session leaving
+    /// this machine, as its own command says.
+    async fn a_start_is_held_to_the_newest_carry_kept(socket: &Path) {
+        let agents = |by: Value, what: &str| assert!(by.is_object(), "{what} is an agent's: {by}");
+        let home = || arrival_of("s-harbour", "tern");
+        let kept = socket.with_file_name("carries.jsonl");
+        let line = carry_kept(socket);
+        for (field, said) in [("by", "HARBOR"), ("to", "kite")] {
+            let mut later = line.clone();
+            later[field] = json!(said);
+            later["at"] = json!(jiff::Timestamp::now().to_string());
+            fs::write(&kept, format!("{line}\n{later}\n")).expect("a later carry is kept");
+            let by = booked_by(socket, home(), &format!("later-{field}")).await;
+            agents(by, &format!("one carried since with another {field}"));
+        }
+        let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let mut ahead = line.clone();
+        ahead["at"] = json!(soon.to_string());
+        fs::write(&kept, format!("{ahead}\n")).expect("a carry dated ahead is kept");
+        agents(
+            booked_by(socket, home(), "ahead").await,
+            "one whose carry is dated ahead of now",
+        );
+        let mut others = line.clone();
+        others["quest"] = json!("QEST-20261007-WCJQSG");
+        fs::write(&kept, format!("{others}\n")).expect("another quest's carry is kept");
+        let trees = arrival_of("QEST-20261115-HARBOR", "tern");
+        agents(
+            booked_by(socket, trees, "others-trees").await,
+            "a quest's trees, where the carry kept is another quest's",
+        );
+        fs::write(&kept, format!("{line}\n")).expect("the carry is kept as it was");
+        agents(
+            booked_by(socket, leaving_kite(), "left-kite").await,
+            "an arrival that leaves another machine",
+        );
+    }
+
+    /// The look before a carry home: an agent's, refused where home's
+    /// strict fence holds none of an agent's, unless the request is
+    /// marked, the arrival is bound for the machine that made this one
+    /// and is the carry's own start word for word, and nobody ordered
+    /// it.
+    async fn a_marked_look_at_a_carry_home_is_the_persons(socket: &Path) {
+        let strict = "its asker runs strictly fenced, and starts nothing looser";
+        let refused = |answered: &Reply| matches!(answered, Err(why) if why.contains(strict));
+        let home = || arrival_of("s-harbour", "tern");
+        let plain = looks_at(socket, home(), (false, false)).await;
+        assert!(refused(&plain), "an unmarked look is an agent's: {plain:?}");
+        let marked = looks_at(socket, home(), (false, true)).await;
+        assert!(
+            matches!(
+                &marked,
+                Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "tern"
+            ),
+            "a look a link's end marks is the person's: {marked:?}"
+        );
+        let beside = looks_at(socket, arrival_of("s-harbour", "kite"), (false, true)).await;
+        assert!(
+            refused(&beside),
+            "a room beside this one isn't home: {beside:?}"
+        );
+        // Anything more than the carry's own start, and other work
+        // would ride on the word.
+        let mut laden = home();
+        laden.command.push("and more".to_owned());
+        let laden = looks_at(socket, laden, (false, true)).await;
+        assert!(refused(&laden), "nothing rides on the word: {laden:?}");
+        let mut costly = home();
+        costly.may_cost = true;
+        let costly = looks_at(socket, costly, (false, true)).await;
+        assert!(refused(&costly), "nor a start that may cost: {costly:?}");
+        let unmarked = looks_at(socket, home(), (true, false)).await;
+        let ordered = looks_at(socket, home(), (true, true)).await;
+        assert_eq!(
+            ordered, unmarked,
+            "a mark changes nothing of an ordered carry"
+        );
+        let made_by = record_of_its_making(socket);
+        fs::write(&made_by, "\n").expect("a record that names none");
+        let unmade = looks_at(socket, home(), (false, true)).await;
+        assert!(refused(&unmade), "a record naming no maker: {unmade:?}");
+        fs::write(&made_by, "tern\n").expect("made by tern");
+    }
+
+    /// A start says no mark, so each clause is read again as it is
+    /// asked, and the carry it is held to is the newest this node kept
+    /// of its session: the person's, told from here to home in its
+    /// quest within the hour.
+    async fn a_start_is_held_to_the_carry_home_kept(socket: &Path, store: &Memory) {
+        let agents = |by: Value, what: &str| assert!(by.is_object(), "{what} is an agent's: {by}");
+        let home = || arrival_of("s-harbour", "tern");
+        let other = booked_by(socket, arrival_of("s-weigh", "tern"), "other").await;
+        agents(other, "a session no carry was told of");
+        let beside = booked_by(socket, arrival_of("s-harbour", "kite"), "beside").await;
+        agents(beside, "an arrival on a room beside this one");
+        let mut titled = home();
+        titled.title = Some("more".to_owned());
+        agents(
+            booked_by(socket, titled, "titled").await,
+            "a start saying more",
+        );
+        let kept = socket.with_file_name("carries.jsonl");
+        let line = carry_kept(socket);
+        let long_ago = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
+        // A session going by PERSON keeps a carry of its own under
+        // that address, which only its case tells from the person's.
+        let cases = [
+            ("by", json!("HARBOR")),
+            ("by", json!("PERSON")),
+            ("from", json!("kite")),
+            ("to", json!("kite")),
+            ("quest", json!("QEST-20261007-WCJQSG")),
+            ("session", json!("s-weigh")),
+            ("at", json!(long_ago.to_string())),
+        ];
+        for (case, (field, said)) in cases.into_iter().enumerate() {
+            let mut other = line.clone();
+            other[field] = said;
+            fs::write(&kept, format!("{other}\n")).expect("another carry is kept");
+            let by = booked_by(socket, home(), &format!("{field}{case}")).await;
+            agents(
+                by,
+                &format!("one whose carry was kept with another {field}"),
+            );
+        }
+        fs::write(&kept, format!("{line}\n")).expect("the carry is kept as it was");
+        for attended in [facts::Attended::Untold, facts::Attended::ByNone] {
+            keeps_an_arrivals_fence(store, "tern", attended);
+            let by = booked_by(socket, home(), &format!("{attended:?}")).await;
+            agents(
+                by,
+                "one bound for a home that doesn't say a person works there",
+            );
+        }
+        keeps_an_arrivals_fence(store, "tern", facts::Attended::ByAPerson);
+        // An agent's own process, a command below HARBOR's pi, asks
+        // the start as easily as a link's end does.
+        asks_below(socket, 7003);
+        agents(
+            booked_by(socket, home(), "below").await,
+            "an agent's own ask",
+        );
+        asks_as_a_links_end(socket);
+        // The line isn't spent by a start it freed: a carry taken
+        // again before its session started asks the same start anew.
+        let again = booked_by(socket, home(), "again").await;
+        assert_eq!(
+            again,
+            json!("Person"),
+            "and with each as it was, the person's"
+        );
+    }
+
+    /// On a room whose sessions run as its node's own account any of
+    /// them opens this socket as a link's end does, so neither a marked
+    /// look nor a start is taken as the person's there, though the
+    /// carry kept beside `told` is kept there too.
+    async fn an_arrival_is_an_agents_where_sessions_run_as_the_node(folder: &Path, told: &Path) {
+        let socket = folder.join("shared").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_on_a_room(&store, &socket, (false, true)).await;
+        fs::write(record_of_its_making(&socket), "tern\n").expect("made by tern");
+        keeps_an_arrivals_fence(&store, "tern", facts::Attended::ByAPerson);
+        fs::copy(
+            told.with_file_name("carries.jsonl"),
+            socket.with_file_name("carries.jsonl"),
+        )
+        .expect("the carry is kept there too");
+        asks_as_a_links_end(&socket);
+        let home = || arrival_of("s-harbour", "tern");
+        let marked = looks_at(&socket, home(), (false, true)).await;
+        assert!(
+            matches!(&marked, Err(why) if why.contains("its asker runs strictly fenced")),
+            "a marked look there is an agent's: {marked:?}"
+        );
+        let by = booked_by(&socket, home(), "shared").await;
+        assert!(by.is_object(), "and a start there is an agent's: {by}");
     }
 
     /// The desk's read of 5 December, where wren says no person works
