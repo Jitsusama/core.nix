@@ -1811,6 +1811,30 @@ mod tests {
         );
     }
 
+    // Round 000097: readings missed here and there thin the ten as one
+    // silence does. A watch whose node misses one reading in four is
+    // left seven each fourth reading, so its count begins again before
+    // it reaches ten, and it names no machine while that lasts.
+    #[test]
+    fn a_watch_missing_one_reading_in_four_names_no_machine() {
+        let skiff_goes = packing_without("skiff");
+        let mut followed = Followed::seasoned();
+        let mut held_off = 0;
+        for _ in 0..8 {
+            // One minute nobody read, then three read.
+            followed.minute += 1;
+            for _ in 0..3 {
+                let held = followed.held(&skiff_goes);
+                assert_eq!(held["verdict"], Value::Null, "it names none: {held}");
+                held_off += usize::from(held.get("taken").is_some());
+            }
+        }
+        assert!(
+            held_off > 0,
+            "and says, in each line it holds one off in, how short its count is"
+        );
+    }
+
     // A pass wrote its file whatever the machine held to go was named,
     // and the node reading it turns away a file naming what could be
     // no machine's name: so the loop said each pass that it cordoned a
