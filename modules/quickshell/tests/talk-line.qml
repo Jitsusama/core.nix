@@ -620,6 +620,20 @@ QtObject {
                     holding([onLine("let-go", "A1"), onLine("routed", "B1")])],
                 [[alpha, alpha], [null, beta], [null, beta], [null, beta], [alpha, alpha],
                     [null, null], [null, null], [null, null], [null, beta]]);
+            // A line taken up as the void writes one, its owner named, as each of the 196 on
+            // Joel's machine is on 6 December; this one word for word, its text cut.
+            const wroteTaken = { line: "2026-12-06 01:07", msg: "6bdc2d59", re: "08185cac",
+                owner: "WCJQSG", who: "Your orchestrator", event: "taken", at: "01:08",
+                text: "WCJQSG: taken up at 01:08 EST." };
+            const ownedTaken = threadEvents.map(event => (event.event === "taken"
+                ? Object.assign({}, event, { owner: "WCJQSG" }) : event));
+            Expect.same("a line taken up is followed to whoever took it, until it's let go",
+                [Thread.followed("2026-12-06 01:07", [wroteTaken], hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30",
+                        ownedTaken.filter(event => event.event !== "let-go"), hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", ownedTaken, hereAre(["WCJQSG"]))],
+                [{ address: "WCJQSG", who: "Orchestration" },
+                    { address: "WCJQSG", who: "Orchestration" }, null]);
             Expect.same("a line let go since is followed only to a cell begun from it",
                 [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
                     Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG", "T1HE7S"]))],
@@ -658,13 +672,43 @@ QtObject {
                 Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
                     .steps.map(step => [step.text, step.side, step.answer]),
                 [["Delta deploy began from it", "20:35", false]]);
+            // Go To's reach as Agents answers it, over a stand-in holding the void and two
+            // sessions, one with no title.
+            const heldHere = { VOID: { title: "Void Quest" },
+                LISTEN: { title: "Listening Quest" }, BARE: { title: "" } };
+            const agents = { isVoid: address => address === "VOID",
+                heldAt: address => heldHere[address] ?? null };
+            Expect.same("Go To reaches a session still here by its title, never the void",
+                [Thread.reachedBy(null, "LISTEN"), Thread.reachedBy(agents, "VOID"),
+                    Thread.reachedBy(agents, "GONE"), Thread.reachedBy(agents, "BARE"),
+                    Thread.reachedBy(agents, "LISTEN")],
+                [null, null, null, "BARE", "Listening Quest"]);
+            // Go To's telling waits while the launcher is up, so the key is offered only in
+            // an open thread with the launcher neither open nor opening.
+            const launcherAt = (open, opening) => ({ open, opening });
+            Expect.same("Ctrl+] is offered only in an open thread with the launcher down",
+                [Thread.followable(null, launcherAt(false, false)),
+                    Thread.followable({ key: "k" }, launcherAt(true, false)),
+                    Thread.followable({ key: "k" }, launcherAt(false, true)),
+                    Thread.followable({ key: "k" }, launcherAt(false, false))],
+                [false, false, false, true]);
             Expect.same("in a thread that follows somewhere, the foot says Ctrl+] goes there",
-                [footed({ threadOpen: true, typing: false, follows: "Delta deploy" }),
-                    footed({ threadOpen: true, follows: "Your orchestrator" }),
-                    footed({ threadOpen: false, opens: true, follows: "Delta deploy" })],
-                [[["-", "back to the lines"], ["Ctrl+]", "goes to Delta deploy"]],
-                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "goes to your orchestrator"]],
+                [footed({ threadOpen: true, typing: false, follows: "Delta Deploy" }),
+                    footed({ threadOpen: true, follows: "Your Honour's Brief" }),
+                    footed({ threadOpen: false, opens: true, follows: "Delta Deploy" })],
+                [[["-", "back to the lines"], ["Ctrl+]", "goes to Delta Deploy"]],
+                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "goes to Your Honour's Brief"]],
                     [["\u21b5", "opens it"]]]);
+            // A session sets its own title, so the foot holds it to one line it has room for.
+            const named = follows => footed({ threadOpen: true, typing: false, follows })
+                .slice(-1)[0][1];
+            Expect.same("the foot names a long title by its first words, on one line",
+                [named("A Launcher That Fits Joel Brains"),
+                    named("A Launcher That Fits Joel's Brain and Every Machine"),
+                    named("Supercalifragilisticexpialidocious-and-more"), named("Two\nLines")],
+                ["goes to A Launcher That Fits Joel Brains",
+                    "goes to A Launcher That Fits Joel's\u2026",
+                    "goes to Supercalifragilisticexpialidoci\u2026", "goes to Two Lines"]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

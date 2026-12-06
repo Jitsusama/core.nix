@@ -4270,6 +4270,7 @@ def answers_written(key: str, clock: str, events: list[Json]) -> None:
         file.writelines(json.dumps({"line": key, "at": clock} | one) + "\n" for one in events)
 
 
+@pytest.mark.usefixtures("said_over")
 def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_from_it(
     shell: Shell,
 ) -> None:
@@ -4279,17 +4280,22 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     16:11). The foot names the cell by its session's own title while typing, as Esc Ctrl+],
     and once out of typing as Ctrl+]. The cell runs in no window the sandbox can reach, so
     Go To says so, which shows the key went to it; raising a window is the desktop VM tests'.
+    The launcher opens to say it by itself, which it does only once the line is down.
     """
-    at = datetime.now().astimezone()
+    # Minutes before the cases either side of it, so its thread holds its own events alone.
+    at = datetime.now().astimezone() - timedelta(minutes=7)
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is tern's fix begun?"
     talk_laid(at, asked)
     # The cell in small letters, as an owner may write it, and named as the void names it,
-    # which the foot never says (the void's spawned line of 4 December's shape).
+    # which the foot never says (the void's spawned line of 4 December's shape). The
+    # orchestrator takes it up after, so the line still waits on somebody and stays listed.
     events = [
         {"msg": "f1", "owner": "WCJQSG", "who": "Your orchestrator", "event": "routed"},
         {"event": "spawned", "cell": "listen", "who": "Tern's fix", "by": "WCJQSG"},
+        {"msg": "f2", "re": "f1", "owner": "WCJQSG", "who": "Your orchestrator",
+         "event": "taken", "text": "On it."},
     ]  # fmt: skip
     answers_written(key, clock, events)
 
@@ -4324,11 +4330,11 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
                 shown["line"]["mode"] == "normal" and goes_to(shown["line"]["footKeys"], "Ctrl+]")
             )
         )
+        since = shell.mark()
         shell.send_key("ctrl-bracketright")
         shell.launcher_until(lambda shown: not shown["line"]["up"])
-        # Go To's why it couldn't go, said on the launcher's next opening, by the session's name.
-        if not shell.showing()["open"]:
-            shell.as_account(shell.ipc("collection", "agents"))
+        # Go To's why it couldn't go, said as the launcher opens by itself, by the session's
+        # name; with the line still up as Go To answered, it would wait unsaid.
         shell.launcher_ready()
         shell.launcher_until(
             lambda shown: any(
@@ -4336,6 +4342,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
                 for said in shown["saying"]
             )
         )
+        # The journal says the key went nowhere, by the address alone.
+        deadline = time.monotonic() + 10
+        journal = "talk line: couldn't go from a thread to LISTEN"
+        while journal not in launcher_on_niri.logged_since(shell, since):
+            assert time.monotonic() < deadline, launcher_on_niri.logged_since(shell, since)
+            time.sleep(0.1)
     finally:
         if shell.showing()["line"]["up"]:
             shell.as_account(line)

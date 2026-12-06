@@ -165,11 +165,51 @@ function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) 
     return keys;
 }
 
-// Ctrl+] as the foot offers it, naming whom it goes to, or none where it goes nowhere.
+// Ctrl+] as the foot offers it, naming whom it goes to by the session's own title, as
+// the launcher's rows do, or none where it goes nowhere.
 function followKeys(follows, typing, words) {
-    const who = String(follows ?? "");
+    const who = footName(String(follows ?? ""));
     return who === "" ? []
-        : [[typing ? "Esc Ctrl+]" : "Ctrl+]", Said.worded(words, "goesTo", Said.midSentence(who))]];
+        : [[typing ? "Esc Ctrl+]" : "Ctrl+]", Said.worded(words, "goesTo", who)]];
+}
+
+// A session's title as the foot holds it beside its other keys, on one line: its whole
+// words to FOOT_NAME_LONGEST characters, an ellipsis after them, or a first word longer
+// still cut inside it. A session sets its own title, so nothing else bounds it.
+const FOOT_NAME_LONGEST = 32;
+function footName(who) {
+    const name = who.replace(/\s+/gu, " ").trim();
+    if ([...name].length <= FOOT_NAME_LONGEST) {
+        return name;
+    }
+    let kept = "";
+    for (const word of name.split(" ")) {
+        const longer = kept === "" ? word : `${kept} ${word}`;
+        if ([...longer].length >= FOOT_NAME_LONGEST) {
+            break;
+        }
+        kept = longer;
+    }
+    const cut = kept === "" ? [...name].slice(0, FOOT_NAME_LONGEST - 1).join("") : kept;
+    return `${cut}\u2026`;
+}
+
+// Whether the thread may offer Ctrl+] at all: a thread open, and the launcher neither open
+// nor opening, since Go To's telling waits while it's up (Launcher.qml's inUse).
+function followable(thread, launcher) {
+    return (thread ?? null) !== null && !(launcher.open || launcher.opening);
+}
+
+// The name Go To goes to `address` by, as Agents' goToFor asks it (TalkTo.goesTo): never
+// the void, which has no window to go to, and only a session still here, running or
+// parked, by its own title, else its address; null where there's none, or no Agents.
+// Whether that session has a window is Go To's to say as it goes, as from its own rows.
+function reachedBy(agents, address) {
+    if ((agents ?? null) === null || agents.isVoid(address)) {
+        return null;
+    }
+    const session = agents.heldAt(address) ?? null;
+    return session === null ? null : String(session.title || address);
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
@@ -177,7 +217,7 @@ function followKeys(follows, typing, words) {
 // here says; else to whoever has the line now, where they're here; else nowhere. A cell
 // named may have ended since, and the void writes no line saying so (8GYNJ6 [d7c2c7b0]).
 // `reach` gives the name Go To would go to an address by, the session's own title, or null
-// where it can't (the void, or nobody here), so the foot names where the key truly goes
+// where it can't (the void, or nobody still here; reachedBy), so the foot names where it goes
 // and never the void's words for it. With no thread, `key` "", nothing is read; with one,
 // `reach` is asked once an address, since each asking walks every session, however often
 // the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, or null.
