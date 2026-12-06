@@ -236,10 +236,11 @@ struct Held {
     /// read ([`Holdings::watch_left`]).
     watches_left: watch::Left,
     /// When it last said a presence stands as its connection closes,
-    /// and one that stood is let go as another session presents, each
-    /// at its own pace ([`stands`]).
+    /// one that stood is let go as another presents, and one kept for
+    /// a parked hold isn't taken up, each at its own pace ([`stands`]).
     stood_said: watch::Left,
     presented_said: watch::Left,
+    refused_said: watch::Left,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -580,7 +581,7 @@ impl<S: Store> Present<'_, S> {
             .presences()
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
-            .filter(|other| other.lives || parked(&other.body))
+            .filter(|other| other.lives || stands::holds_parked(other, &holding.session))
             .find_map(|other| {
                 let name = names(&other.session, &other.body)
                     .into_iter()
@@ -624,8 +625,8 @@ impl<S: Store> Present<'_, S> {
             ] {
                 fields.remove(kept);
             }
-            if let Some(wake) = wake {
-                fields.insert("wake".to_owned(), Value::String(wake));
+            if let Some(wake) = &wake {
+                fields.insert("wake".to_owned(), Value::String(wake.clone()));
             }
         }
         if body.get("groups").is_some() {
@@ -649,6 +650,7 @@ impl<S: Store> Present<'_, S> {
                 // the account may not write gives, ends nothing.
                 self.unlease(&session);
                 self.holdings.restore(self.id, None);
+                stands::unmark(wake.as_deref(), &session);
                 said!("a worker's hold of {session} ended: {error}");
             } else {
                 // Any other refusal says nothing of whose the session
@@ -658,6 +660,9 @@ impl<S: Store> Present<'_, S> {
             }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
+        // Woken and kept as its program says it, it is none kept for a
+        // park: a mark spent before this left a park no node took up.
+        stands::unmark(wake.as_deref(), &session);
         if let Some(was) = was.filter(|was| was.session != session) {
             self.unlease(&was.session);
             if let Err(error) = self.shared.store.remove_own_presence(&was.session) {
@@ -753,12 +758,6 @@ fn names(session: &str, body: &Value) -> Vec<String> {
     let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
     names.push(session.to_owned());
     names
-}
-
-/// Whether a presence says its session is parked, to be started again
-/// for what is sent it.
-fn parked(body: &Value) -> bool {
-    body.get("state").and_then(Value::as_str) == Some("parked")
 }
 
 // Declared where their code stood, apart from the modules below, which

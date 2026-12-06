@@ -159,7 +159,11 @@ enum Action {
         #[command(flatten)]
         here: Here,
         /// The machine whose key this is.
-        #[arg(long, required_unless_present = "acts", conflicts_with = "acts")]
+        #[arg(
+            long,
+            required_unless_present_any = ["acts", "runs"],
+            conflicts_with_all = ["acts", "runs"]
+        )]
         from: Option<String>,
         /// Lists each kind of act a key so pinned reaches here, a line
         /// each: the asks it may make, the kinds of frame its link may
@@ -167,6 +171,12 @@ enum Action {
         /// what each carries.
         #[arg(long)]
         acts: bool,
+        /// Prints the build this program runs as, its path whole, and
+        /// does nothing else: what a link's far end asks of the
+        /// `mycelium` its search path names, before it ends for
+        /// another build installed in its place.
+        #[arg(long, conflicts_with = "acts")]
+        runs: bool,
     },
     /// Shares a quest with every machine this one links with.
     ///
@@ -3552,6 +3562,18 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         writeln!(io::stdout().lock(), "{}", mycelium::ssh::acts().join("\n"))?;
         return Ok(ExitCode::SUCCESS);
     }
+    // Nor is the build this runs as any realm's: a far end asks it of
+    // the program its search path names, with what a login sets and
+    // nothing else of its environment.
+    if matches!(action, Action::Ssh { runs: true, .. }) {
+        let program = install::running()
+            .ok_or_else(|| io::Error::other("this program can't say which build it runs as"))?;
+        // Its bytes as they are, since a path need be no text.
+        let mut out = io::stdout().lock();
+        out.write_all(std::os::unix::ffi::OsStrExt::as_bytes(program.as_os_str()))?;
+        out.write_all(b"\n")?;
+        return Ok(ExitCode::SUCCESS);
+    }
     // A link key's pinned line is no asker's words: its dialler passes the
     // code on, so a realm it gets wrong fails rather than being asked
     // wrongly, as a host its client asks for does.
@@ -3637,7 +3659,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             ..
         } => return run_asked(here, realm, socket, from),
         Action::Ssh { from: None, .. } => {
-            unreachable!("clap asks --from unless --acts, which is answered before the realm")
+            unreachable!("clap asks --from unless --acts or --runs, each answered before the realm")
         }
         Action::Share(sharing) => share(sharing, realm, &socket),
         Action::Unshare(unsharing) => unshare(unsharing, realm),
