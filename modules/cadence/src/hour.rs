@@ -170,14 +170,21 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
 
 /// The owner lines the hour lays by: those it was `given`, or, given
 /// none, those the machine's settings keep in the config folder of
-/// `home`, so a look by hand names whom the timer's hour asks.
+/// `home`, so a look by hand names whom the timer's hour asks. Kept
+/// lines that can't be read are said, and the look lays by none.
 fn owning_here(given: &[(String, String)], home: &Path) -> Vec<(String, String)> {
-    if given.is_empty() {
-        let config = config_home(home, std::env::var_os("XDG_CONFIG_HOME"));
-        measures::owner_lines(&config.join(measures::OWNER_LINES))
-    } else {
-        given.to_vec()
+    if !given.is_empty() {
+        return given.to_vec();
     }
+    let config = config_home(home, std::env::var_os("XDG_CONFIG_HOME"));
+    let file = config.join(measures::OWNER_LINES);
+    measures::owner_lines(&file).unwrap_or_else(|err| {
+        eprintln!(
+            "cadence: the owner lines in {} couldn't be read, so this look lays by none: {err}",
+            file.display()
+        );
+        Vec::new()
+    })
 }
 
 /// Lays `measures` by the owner `lines`, telling the journal each a line

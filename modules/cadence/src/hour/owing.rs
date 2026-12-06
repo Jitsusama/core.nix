@@ -3683,6 +3683,11 @@ mod tests {
                 .contains("opening `None: ab12` and then why, in words"),
             "the ask didn't say a None needs its reason in words: {told:?}"
         );
+        // A close costs one reader, so the ask sends the None to no group.
+        assert!(
+            told[0].1.contains("send one address") && !told[0].1.contains("send #"),
+            "the ask sends a None for a finding to the whole group: {told:?}"
+        );
         // Another of the same owner's, past a day while the first is open.
         found
             .behind

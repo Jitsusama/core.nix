@@ -5,6 +5,7 @@
 //! name one for it ([`laid`]), whatever the program that wrote its figure
 //! or a constant here says.
 
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use super::Measure;
@@ -31,13 +32,19 @@ pub fn line(said: &str) -> Option<(String, String)> {
 
 /// The owner lines `file`, the machine's [`KEPT`], holds: what a run
 /// given no `--owner` lays by, so a look by hand names whom the timer's
-/// hour asks. A machine naming no owner writes no file, and one that
-/// can't be read gives none either, as the look had before.
-#[must_use]
-pub fn kept(file: &Path) -> Vec<(String, String)> {
-    std::fs::read_to_string(file)
-        .map(|text| text.lines().filter_map(line).collect())
-        .unwrap_or_default()
+/// hour asks.
+///
+/// # Errors
+///
+/// Where the file is there and can't be read, since read as none it
+/// would pass for a machine naming no owner.
+pub fn kept(file: &Path) -> io::Result<Vec<(String, String)>> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => Ok(text.lines().filter_map(line).collect()),
+        // A machine naming no owner writes no file, which holds no line.
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(err),
+    }
 }
 
 /// The owner line that names `key` for the hour, its prefix and its
@@ -310,8 +317,12 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("owners.txt");
         assert!(
-            kept(&file).is_empty(),
-            "a machine with no owner lines gave some"
+            kept(&file).is_ok_and(|none| none.is_empty()),
+            "a machine with no owner lines gave some, or an error"
+        );
+        assert!(
+            kept(folder.path()).is_err(),
+            "owner lines that can't be read read as a machine naming no owner"
         );
         std::fs::write(
             &file,
@@ -319,8 +330,8 @@ mod tests {
         )
         .expect("the lines");
         assert_eq!(
-            kept(&file),
-            lines(&["hour:apps:launcher=SPEED", "crashes=KEEPER"]),
+            kept(&file).ok(),
+            Some(lines(&["hour:apps:launcher=SPEED", "crashes=KEEPER"])),
             "the kept lines weren't read as the flags are"
         );
     }

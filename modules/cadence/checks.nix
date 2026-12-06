@@ -174,6 +174,44 @@ onLinux {
         spares "askMisses" "SWITCHED_OFF" "cadence/misses-asks-off"
         && spares "askDates" "DATES_OFF" "cadence/dates-asks-off"
       );
+  # An owner line goes whole into each unit's command, which no shell
+  # reads, and to owners.txt, a line each: a bare `hour:` would name every
+  # measure of the hour's, a `%` or `$` systemd would expand, and an `=`
+  # in a prefix or a newline would split one line into what was never
+  # typed. Each is refused, by its own line's assertion, and plain lines,
+  # one with no address among them, are not.
+  cadence-refuses-owner-lines-it-would-misread =
+    let
+      refused =
+        owners:
+        let
+          laptop = exampleLaptop.extendModules {
+            modules = [ { home-manager.users.joel.jitsusama.cadence.owners = owners; } ];
+          };
+        in
+        lib.length (
+          lib.filter (
+            check: !check.assertion && lib.hasPrefix "jitsusama.cadence.owners:" check.message
+          ) laptop.config.home-manager.users.joel.assertions
+        );
+    in
+    holds "cadence-refuses-owner-lines-it-would-misread"
+      "An owner line that is a bare `hour:`, or holds a `%` or `$` systemd would expand, an `=` in its prefix or a newline, isn't refused, or a plain one is."
+      (
+        refused {
+          "hour:" = "ADDRESS";
+          "hour:apps:100%" = "ADDRESS";
+          "crashes" = "$ADDRESS";
+          "unit:a=b" = "ADDRESS";
+          "switch." = "ADDRESS\n";
+        } == 5
+        &&
+          refused {
+            "hour:apps:launcher" = "ADDRESS";
+            "hour:apps:call" = "";
+            "crashes" = "A=B";
+          } == 0
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole
