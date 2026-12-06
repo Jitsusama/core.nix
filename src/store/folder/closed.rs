@@ -15,7 +15,10 @@
 //! wrote still reads, and another account's never does. That leaves an
 //! account that may write such a file in place, or give it another
 //! name the mark allows, able to: it closes once no end writes without
-//! a copy.
+//! a copy. Whoever closes a folder may judge a file by more than its
+//! mark, reading it as it stands ([`Folder::stands_within`]) and keeping a
+//! copy of what it takes ([`Folder::keep`]); nothing here vouches for
+//! a file read so.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -25,7 +28,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use rustix::fs::{AtFlags, Mode};
+use rustix::fs::{AtFlags, Mode, RenameFlags};
+use rustix::io::Errno;
 
 use super::{Folder, Kind, whole, wide};
 
@@ -48,7 +52,7 @@ impl std::fmt::Display for Laid {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{:?} is no file of this node's account's that says what its kind does",
+            "{:?} is no file of this node's account's alone to write that says what its kind does",
             self.0
         )
     }
@@ -67,6 +71,11 @@ fn laid(name: &str) -> io::Error {
 fn uncopied(name: &str, error: &io::Error) -> io::Error {
     let why = format!("this node's own copy of {name} couldn't be written: {error}");
     io::Error::new(error.kind(), why)
+}
+
+/// Whether `bytes` read as a record at all, whatever it says.
+fn record(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(bytes).is_ok()
 }
 
 /// Whether a file or folder of the owner and mode given is this
@@ -117,6 +126,15 @@ impl Folder {
         Self(self.0, Some(Closing { own, marked }))
     }
 
+    /// The folder `name` in this one, closed as this one is.
+    pub fn folder_closed(&self, name: &str) -> io::Result<Self> {
+        let folder = self.folder(name)?;
+        Ok(match &self.1 {
+            Some(closing) => folder.closed_by(Arc::clone(&closing.own), closing.marked),
+            None => folder,
+        })
+    }
+
     /// Whether a folder of this account's alone closes this one.
     pub const fn closed(&self) -> bool {
         self.1.is_some()
@@ -150,6 +168,209 @@ impl Folder {
     /// the name; none where no copy is kept.
     pub fn kept(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         self.copied().map_or(Ok(None), |own| own.read(name))
+    }
+
+    /// Keeps `bytes` as the copy of `name`, and nothing else: what
+    /// stands here under the name is left as it is. So a file taken
+    /// once, as whoever closed the folder judged it, is read from
+    /// then on as it was that once. It says whether it kept them: not
+    /// where a copy stands already, which is left as it is, since a
+    /// copy written with its file ([`Self::write_copied`]) is this
+    /// account's own word and goes before any it judged. Nothing is
+    /// kept where no folder closes this one.
+    pub fn keep(&self, name: &str, bytes: &[u8]) -> io::Result<bool> {
+        self.keep_by(name, bytes, false)
+    }
+
+    /// Keeps a copy as [`Self::keep`] does on a file system that
+    /// renames nothing without replacing, for a test, which runs on
+    /// one that does.
+    #[cfg(test)]
+    pub fn keep_by_link(&self, name: &str, bytes: &[u8]) -> io::Result<bool> {
+        self.keep_by(name, bytes, true)
+    }
+
+    /// Keeps a copy as [`Self::keep`] says, `linked` where the file
+    /// system is taken to rename nothing without replacing.
+    fn keep_by(&self, name: &str, bytes: &[u8], linked: bool) -> io::Result<bool> {
+        let Some(own) = self.copied() else {
+            return Ok(false);
+        };
+        let staged = own.staged(name, bytes)?;
+        let (from, named) = (staged.as_str(), &own.0);
+        let renamed = if linked {
+            Err(Errno::NOSYS)
+        } else {
+            rustix::fs::renameat_with(named, from, named, name, RenameFlags::NOREPLACE)
+        };
+        // A file system that renames nothing without replacing is
+        // asked for a second name instead, which none gives where one
+        // stands. Until the staged name is let go the copy has two
+        // names and reads as none, as it does for good where the
+        // writer dies between the two: so a write left staged goes
+        // within hours ([`Self::copies`] passes over it meanwhile).
+        let placed = match renamed {
+            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
+                rustix::fs::linkat(named, from, named, name, AtFlags::empty())
+            }
+            placed => placed,
+        };
+        // Renamed, the staged name is gone already.
+        own.unstaged(&staged);
+        match placed {
+            Ok(()) => Ok(true),
+            Err(Errno::EXIST) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Hands `each` every plain file of one name standing in this very
+    /// folder, by its name, and says how many it couldn't open for a
+    /// fault that says nothing of what they are. What is no plain file
+    /// of one name is passed over: this account vouches for none.
+    fn each_standing(&self, mut each: impl FnMut(&str, fs::File)) -> io::Result<usize> {
+        let mut unopened = 0;
+        for entry in rustix::fs::Dir::read_from(&self.0)? {
+            let entry = entry?;
+            let Ok(name) = entry.file_name().to_str() else {
+                continue;
+            };
+            // Opened as a file is read here: never through a link.
+            match self.opened(name) {
+                Ok(Some(file)) => each(name, file),
+                Ok(None) => {}
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => {}
+                Err(_) => unopened += 1,
+            }
+        }
+        Ok(unopened)
+    }
+
+    /// Takes the group's and every other account's leave to write from
+    /// each plain file of this account's standing in this very folder
+    /// that bears the folder's mark under the name it stands by, and
+    /// says how many it took it from and how many it couldn't, one it
+    /// couldn't open or read among them. For the files an end from
+    /// before the folder was closed wrote and writes again in place,
+    /// once: from then on a file of this account's that another may
+    /// write in place is none it vouches for ([`Self::vouched`]), and
+    /// those would read as none. One that bears no such mark, or reads
+    /// as no record at all, is left as it is, so none is given a name
+    /// or words it could bear only later. Nothing where no folder
+    /// closes this one.
+    pub fn tightens(&self) -> io::Result<(usize, usize)> {
+        let Some(closing) = &self.1 else {
+            return Ok((0, 0));
+        };
+        let loose = Mode::WGRP | Mode::WOTH;
+        let (mut taken, mut left) = (0, 0);
+        let unopened = self.each_standing(|name, file| {
+            let Ok(found) = rustix::fs::fstat(&file) else {
+                left += 1;
+                return;
+            };
+            let mode = Mode::from_raw_mode(found.st_mode);
+            if !this_accounts(found.st_uid, wide(found.st_mode)) || !mode.intersects(loose) {
+                return;
+            }
+            match whole(&file, name) {
+                Ok(bytes) if (closing.marked)(name, &bytes) && record(&bytes) => {}
+                Ok(_) => return,
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => return,
+                Err(_) => {
+                    left += 1;
+                    return;
+                }
+            }
+            match rustix::fs::fchmod(&file, mode.difference(loose)) {
+                Ok(()) => taken += 1,
+                Err(_) => left += 1,
+            }
+        })?;
+        Ok((taken, left + unopened))
+    }
+
+    /// Keeps a copy of what each plain file standing in this very
+    /// folder holds, this account's where `ours` and every other
+    /// account's where not, where no copy is kept of its name, it
+    /// bears the folder's mark under that name and `taken` says so of
+    /// the name; and says how many it kept and how many it couldn't,
+    /// one it couldn't open or read among them, and another account's
+    /// that holds more than `most` bytes. For the files a folder held
+    /// before it was closed, once: each is read from then on as it
+    /// stood then, whatever is written to it since, through a name or
+    /// through what was held open. Nothing where no folder closes
+    /// this one.
+    pub fn takes(
+        &self,
+        ours: bool,
+        most: u64,
+        taken: impl Fn(&str) -> bool,
+    ) -> io::Result<(usize, usize)> {
+        let Some(closing) = &self.1 else {
+            return Ok((0, 0));
+        };
+        let (mut kept, mut left) = (0, 0);
+        let unopened = self.each_standing(|name, file| {
+            if !taken(name) {
+                return;
+            }
+            let Ok(found) = rustix::fs::fstat(&file) else {
+                left += 1;
+                return;
+            };
+            if this_accounts(found.st_uid, wide(found.st_mode)) != ours {
+                return;
+            }
+            if !ours && u64::try_from(found.st_size).is_ok_and(|holds| holds > most) {
+                left += 1;
+                return;
+            }
+            let bytes = match (self.kept(name), whole(&file, name)) {
+                (Ok(None), Ok(bytes)) => bytes,
+                (Ok(Some(_)), _) => return,
+                (_, Err(error)) if error.kind() == io::ErrorKind::InvalidData => return,
+                _ => {
+                    left += 1;
+                    return;
+                }
+            };
+            if !(closing.marked)(name, &bytes) {
+                return;
+            }
+            match self.keep(name, &bytes) {
+                Ok(true) => kept += 1,
+                Ok(false) => {}
+                Err(_) => left += 1,
+            }
+        })?;
+        Ok((kept, left + unopened))
+    }
+
+    /// Lets go the copy kept of `name`, leaving what stands here under
+    /// the name as it is: for a copy that reads as none of its kind,
+    /// as one cut short as it was written does.
+    pub fn unkeep(&self, name: &str) -> io::Result<()> {
+        self.copied().map_or(Ok(()), |own| own.remove(name))
+    }
+
+    /// What the plain file `name` standing in this very folder holds,
+    /// whoever's it is and whatever copy is kept of the name, where it
+    /// holds no more than `most` bytes; none where no file is there.
+    /// For whoever closed the folder to judge a file by more than its
+    /// kind's mark: it vouches for nothing. One that holds more is
+    /// refused unread, as a file too large is, so what another account
+    /// lays costs no more to turn away than to open.
+    pub fn stands_within(&self, name: &str, most: usize) -> io::Result<Option<Vec<u8>>> {
+        let Some(file) = self.opened(name)? else {
+            return Ok(None);
+        };
+        let most = u64::try_from(most).unwrap_or(u64::MAX);
+        if file.metadata()?.len() > most {
+            let why = format!("{name:?} holds more than {most} bytes");
+            return Err(io::Error::new(io::ErrorKind::FileTooLarge, why));
+        }
+        whole(file, name).map(Some)
     }
 
     /// `names`, this folder's listing, with each copy kept: a plain
@@ -227,8 +448,9 @@ impl Folder {
 
     /// The plain file `name` in this closed folder that no copy is
     /// kept of, and what it holds, read once, where this account
-    /// vouches for it: it is this account's and bears its kind's
-    /// mark. None where no file is there; any other file of the name
+    /// vouches for it: it is this account's, one no other account
+    /// may write in place, and bears its kind's mark. None where no
+    /// file is there; any other file of the name
     /// is refused ([`laid`]), and another account's before it is
     /// opened, whatever else it is. One of this account's that is no
     /// plain file of one name, or holds more than any file here does,
@@ -243,7 +465,7 @@ impl Folder {
                 return Err(laid(name));
             }
             Ok(_) => {}
-            Err(rustix::io::Errno::NOENT) => return Ok(None),
+            Err(Errno::NOENT) => return Ok(None),
             Err(error) => return Err(error.into()),
         }
         // What it is, not what couldn't be done with it, is laid.
@@ -256,6 +478,12 @@ impl Folder {
         };
         let found = file.metadata()?;
         if !this_accounts(found.uid(), found.mode().into()) {
+            return Err(laid(name));
+        }
+        // One another account may write in place says nothing of who
+        // wrote its words: this account's file, written before, may
+        // have been given them since and a name to go with them.
+        if found.mode() & 0o022 != 0 {
             return Err(laid(name));
         }
         let bytes = whole(&file, name).map_err(as_laid)?;

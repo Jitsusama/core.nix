@@ -395,12 +395,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// milliseconds since the epoch.
     fn message_ids(&self, since: i64) -> Vec<String>;
 
-    /// The message `id` as its sender wrote it.
+    /// The message `id` as it was put: as its sender wrote it, less a
+    /// `session` of its own.
     fn message(&self, id: &str) -> Option<Value>;
 
     /// Keeps the message `id`, unless it is already held; answers whether
     /// it was kept now, so what follows only a message's first arrival
-    /// (a wake) never follows it again.
+    /// (a wake) never follows it again. A `session` the message says of
+    /// itself is left out, in every store: a presence and a holding say
+    /// one and no message does, which is how a file is known for one
+    /// where its folder says nothing of who wrote it.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
 
     /// Tidies the messages held as files, as of `now` in milliseconds

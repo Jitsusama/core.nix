@@ -16,22 +16,20 @@ use crate::store::folder::Folder;
 /// system that renames nothing without replacing has it kept, and says
 /// whether it kept them.
 fn keep_by_link(folder: &Folder, name: &str, bytes: &[u8]) -> io::Result<bool> {
-    folder.write_whole(name, bytes).map(|()| true)
+    folder.keep_by_link(name, bytes)
 }
 
 /// What judging `bytes`, found as another account's file of the
 /// message `id` with no copy kept of it, takes them as: whatever was
 /// kept since they were found.
 fn judged_late(store: &Folders, id: &str, bytes: &[u8]) -> Option<Value> {
-    _ = bytes;
-    store.message(id)
+    store.judged_late(id, bytes)
 }
 
 /// Whether another account's file of the message `id`, saying `said`,
 /// is stamped to be taken at `now`.
 fn timely(id: &str, said: &Value, now: i64) -> bool {
-    _ = (id, said, now);
-    true
+    Folders::timely(id, said, now)
 }
 
 /// The names in the folder at `path`, in order.

@@ -1,0 +1,76 @@
+//! A put into the closed `messages/`: what says a message was said
+//! already, and what is written over.
+
+use std::io;
+
+use serde_json::Value;
+
+use super::LAID_MOST;
+use crate::store::folder::Folder;
+use crate::store::folders::{Folders, day_of, sent_at, write_in};
+
+impl Folders {
+    /// Puts `body` as the message `id`, whose file is `file`, in the
+    /// closed folder `messages`, and says whether it was new: not
+    /// where a copy is kept of it, nor where an end from before the
+    /// copies wrote it, at the top or in its day's folder, nor where a
+    /// file there with no copy says these very words: that one is kept
+    /// as its copy, the words vouched for now by whoever put them, so
+    /// a message a room held before its folder was closed, sent again
+    /// by a far end, wakes nobody a second time, one whose file says
+    /// a `session` at its top besides among them. Anything else under
+    /// its name is written over, and says nothing of whether the
+    /// message was said.
+    ///
+    /// Only this account's own copy can fail the put for what it
+    /// reads as. Whatever stands in the shared folder that can't be
+    /// read for what it is, the day's folder among it, says nothing:
+    /// any account that may write there can lay such a thing, under
+    /// a day's name for every message of that day, and a put that
+    /// failed for it would keep no message at all. Read as nothing, a
+    /// message held already may be put again and wake its session
+    /// twice, which is the lesser harm.
+    pub(in crate::store::folders) fn put_closed(
+        &self,
+        messages: &Folder,
+        id: &str,
+        file: &str,
+        body: &Value,
+    ) -> io::Result<bool> {
+        if Self::copy_of(messages, id, file)?.is_some() {
+            return Ok(false);
+        }
+        let day = sent_at(id)
+            .and_then(day_of)
+            .and_then(|day| messages.folder_closed(&day).ok());
+        let folders = || std::iter::once(messages).chain(day.as_ref());
+        let own = |folder: &Folder| matches!(folder.read(file), Ok(Some(_)));
+        if folders().any(own) {
+            return Ok(false);
+        }
+        // One that holds more than any laid file may says no words.
+        // A `session` at its top is none of them: what is put never
+        // says one, so an end from before that wrote one for a far
+        // end wrote these words but for it.
+        let same = |folder: &Folder| {
+            let laid = folder.stands_within(file, LAID_MOST).ok().flatten();
+            let laid = laid.and_then(|laid| serde_json::from_slice::<Value>(&laid).ok());
+            laid.is_some_and(|mut laid| {
+                if let Some(words) = laid.as_object_mut() {
+                    words.remove("session");
+                }
+                laid == *body
+            })
+        };
+        let new = !folders().any(same);
+        if new {
+            write_in(messages, file, body)?;
+        } else {
+            let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
+            messages.keep(file, &bytes)?;
+        }
+        self.forgets(id);
+        self.hourly();
+        Ok(new)
+    }
+}

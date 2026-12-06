@@ -16,13 +16,13 @@ use crate::store::folder::Folder;
 
 /// Takes the hour between two lettings-go of the copies as passed.
 pub(super) fn hour_passes(store: &Folders) {
-    _ = store;
+    store.hour_passes();
 }
 
 /// Keeps `bytes` as the copy of `name` in a closed `folder`, and says
 /// whether it kept them.
 fn keep(folder: &Folder, name: &str, bytes: &[u8]) -> io::Result<bool> {
-    folder.write_whole(name, bytes).map(|()| true)
+    folder.keep(name, bytes)
 }
 
 /// Says the presence of `session`, held here, answering to `address`
