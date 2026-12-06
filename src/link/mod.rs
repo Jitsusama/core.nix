@@ -19599,15 +19599,17 @@ mod tests {
     /// the runs', as the far end of `link` asks a start and a run
     /// numbered `asks`; and that link, to ask over again. Each says
     /// of itself that skiff's maker asked it, the start beside its
-    /// ask and within it, as a far end may and none is believed. The
-    /// node refuses each, so both are answered once it was asked.
+    /// ask and within it, as a far end may and none is believed; the
+    /// run says too that a link proved it, which this end alone says,
+    /// and of no run it hands on as any machine's. The node refuses
+    /// each, so both are answered once it was asked.
     async fn made_said(
         (mut lines, mut far_writing): (FarLines, WriteHalf<DuplexStream>),
         heard: &mut mpsc::UnboundedReceiver<crate::wire::Request>,
         asks: [u64; 2],
     ) -> ((Vec<bool>, Vec<bool>), (FarLines, WriteHalf<DuplexStream>)) {
         let start = json!({"work": {}, "command": ["pi"], "made": true});
-        let run = json!({"work": {}, "command": ["true"], "made": true});
+        let run = json!({"work": {}, "command": ["true"], "made": true, "proven": true});
         let said = [
             json!({"Start": {"ask": asks[0], "made": true, "start": start}}),
             json!({"Run": {"ask": asks[1], "run": run}}),
@@ -19631,7 +19633,10 @@ mod tests {
         while let Ok(request) = heard.try_recv() {
             match request {
                 crate::wire::Request::Relayed { made, .. } => starts.push(made),
-                crate::wire::Request::Run(run) => runs.push(run.made),
+                crate::wire::Request::Run(run) => {
+                    assert!(!run.proven, "what a far end says a link proved is dropped");
+                    runs.push(run.made);
+                }
                 _ => {}
             }
         }
