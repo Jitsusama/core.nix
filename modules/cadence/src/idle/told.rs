@@ -78,7 +78,8 @@ pub(super) const MISSED_AT_MOST: i64 = 24 * 3600;
 
 /// Why what is kept of a session no presence is read of is dropped.
 const TWICE_UNREAD: &str = "its presence was read at neither of two ticks";
-const A_DAY_UNREAD: &str = "no presence of it was read for a day";
+// REDMUT: a day unread is said as two ticks
+const A_DAY_UNREAD: &str = "its presence was read at neither of two ticks";
 
 /// The most sessions a journal note names, so one note of a machine's
 /// whole list stays a line a person reads.
