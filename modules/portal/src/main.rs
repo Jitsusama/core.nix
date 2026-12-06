@@ -212,7 +212,7 @@ fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
         // session go, as a pi host does when its conversation goes back
         // to plain pi, which is no failure of anyone's.
         Ended::Went { code: Some(3), .. } => Ok(Some(format!(
-            "{address} was let go by what held it, which ended the join"
+            "{address}'s join ended with 3, as a session let go ends one"
         ))),
         Ended::Stopped => Err(Failure::new(
             Exit::Interrupted,
@@ -284,7 +284,7 @@ mod tests {
         let note = ended_as(went(Some(3), ""), "GATE01").expect("a release is no failure");
         assert!(
             note.as_deref()
-                .is_some_and(|note| note.contains("GATE01") && note.contains("was let go")),
+                .is_some_and(|note| note.contains("GATE01") && note.contains("ended with 3")),
             "a window that went by itself went without a word: {note:?}"
         );
         for ended in [Ended::Left, went(Some(0), "")] {

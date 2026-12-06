@@ -4,8 +4,6 @@
 
 mod support;
 
-use std::fs::Permissions;
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -70,9 +68,20 @@ fn opened(session: serde_json::Value) -> Running {
     let home = Folder::new();
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
-    std::fs::write(tools.join("mycelium"), MYCELIUM).expect("the stand-in written");
-    std::fs::set_permissions(tools.join("mycelium"), Permissions::from_mode(0o755))
-        .expect("the stand-in made to run");
+    // A shell writes the stand-in, so the file is never open for writing
+    // in this process, where a join another test starts just then could
+    // take the open file with it and have the stand-in refused as busy.
+    let written = Command::new("sh")
+        .args([
+            "-c",
+            "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+            "sh",
+        ])
+        .arg(MYCELIUM)
+        .arg(tools.join("mycelium"))
+        .status()
+        .expect("a shell to write the stand-in");
+    assert!(written.success(), "the stand-in wasn't written");
     let path = std::env::var("PATH").expect("a path to find a shell on");
     // Once the portal has gone, the shell it ran under says whether the
     // terminal reads a line at a time and echoes again, as one given
@@ -279,7 +288,7 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     assert_eq!(released.ended(), Some(0), "a release ended it as a failure");
     let said = released.rows().join("\n");
     assert!(
-        said.contains("GATE01 was let go by what held it"),
+        said.contains("GATE01's join ended with 3"),
         "a window that went by itself went without a word: {said}"
     );
     let gone = running("exit 69");

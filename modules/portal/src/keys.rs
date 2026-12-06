@@ -377,6 +377,17 @@ mod tests {
                 None,
                 "{chord} was given a byte"
             );
+            // And what the cell is sent for it is no one byte either,
+            // but with Super, which the oldest spellings can't say and
+            // the encoder drops: a desktop keeps those chords itself.
+            let sent = typed(&key(KeyCode::Char(pressed), modifiers), TermMode::empty());
+            assert!(
+                modifiers.contains(KeyModifiers::SUPER)
+                    || sent
+                        .as_ref()
+                        .is_none_or(|sent| sent.len() != 1 || sent[0] >= 0x20),
+                "{chord} reached the cell as a control: {sent:?}"
+            );
         }
     }
 

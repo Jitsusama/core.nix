@@ -873,6 +873,11 @@ mod tests {
         // once this one has looked, since the window's own is left set
         // by a thread that panicked.
         let before = panic::take_hook();
+        // What stands in for the hook that says a panic notes that it
+        // was asked to, so the window's is seen to hand it on.
+        let spoken = Arc::new(AtomicBool::new(false));
+        let speaks = Arc::clone(&spoken);
+        panic::set_hook(Box::new(move |_| speaks.store(true, Ordering::SeqCst)));
         let (tell, told) = mpsc::channel();
         let broke = panic::catch_unwind(|| {
             let _hooked = Hooked::set(tell);
@@ -880,15 +885,37 @@ mod tests {
         });
         let said = told.try_recv();
         panic::set_hook(before);
-        let broke = broke.expect_err("the panic never reached the one waiting on the window");
-        assert_eq!(
-            broke.downcast_ref::<&str>().copied(),
-            Some("the window's thread broke, as this test means it to"),
-            "what broke wasn't what was said"
+        assert!(
+            broke.is_err(),
+            "the panic never reached the one waiting on the window"
+        );
+        assert!(
+            spoken.load(Ordering::SeqCst),
+            "what broke was never said: the hook before the window's wasn't asked"
         );
         assert!(
             matches!(said, Ok(Told::Broke)),
             "the window wasn't told a thread broke"
+        );
+    }
+
+    #[test]
+    fn a_line_wrapped_past_three_rows_is_read_in_parts_and_a_wide_letter_once() {
+        // Two hundred letters fill three of the window's rows of sixty
+        // and twenty squares of a fourth; the letters after them are
+        // each two squares wide.
+        let long = "z".repeat(200);
+        let script = format!("echo {long}; echo '\u{65e5}\u{672c}\u{8a9e} ok'; sleep 30");
+        let mut opened = opened(&script);
+        opened.until("ok");
+        assert_eq!(
+            opened.window.last_said(),
+            format!(
+                "{}; {}; \u{65e5}\u{672c}\u{8a9e} ok",
+                &long[..180],
+                &long[180..]
+            ),
+            "a line had no end, or a wide letter was read twice"
         );
     }
 
