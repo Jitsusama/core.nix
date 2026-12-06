@@ -3045,9 +3045,13 @@ Three seams shape a link:
   node started is left. And one that says more than 16 MiB on
   its two outputs together, or goes two hours, is stopped and
   its asker told which as its end, as it is stopped once its link
-  drops. What it started and left going in that group as it
-  ended is killed with it; what left the group is its fence's to
-  end.
+  drops. What it started and left going in that group is killed
+  as the process the node started ends, whether or not it holds
+  the run's outputs still; what left the group is its fence's to
+  end. What of the group the node's account may not signal, as
+  another account's, is not killed: it is waited out, its place
+  kept. The dead no parent reaps keep a place ten seconds past
+  the kill at most, twenty past the word to stop.
   Either end asks a run (frame 15), so each of
   two rooms asks the other, whichever dialled. One end is taken of
   a sibling: of a start, for the
