@@ -462,7 +462,7 @@ fn changed(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>) -> bool 
 
 /// The least time, in wall seconds, between a producer's runs that its
 /// news alone sets off.
-const NEWS_REST: f64 = 3600.0;
+const NEWS_REST: f64 = 300.0;
 
 /// Whether a producer has news to run on: what it watches said something
 /// new, and it last ran `NEWS_REST` or more before `now`. On a workstation
