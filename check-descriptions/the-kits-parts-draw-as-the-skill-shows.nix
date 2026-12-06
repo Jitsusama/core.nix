@@ -13,6 +13,6 @@
   and over them on a phone, the skill's floor probe and the width half of its pixels probe
   answer nothing at a phone's width while each names a part planted for it, and a case shows
   each way a page is refused: a face spoiled, a face that never arrives, the thread's numbers'
-  face held apart from its names', a file the kit isn't served, an address elsewhere and words
-  in no face of the kit's
+  face held apart from its names', a file the kit isn't served, an address elsewhere, words in
+  no face of the kit's, a page that never says its faces settled and a wait of no length
 ''
