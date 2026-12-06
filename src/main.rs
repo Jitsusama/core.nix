@@ -8014,6 +8014,50 @@ mod tests {
         assert_eq!(open("personal"), Err(ErrorKind::PermissionDenied));
     }
 
+    // The end that answers a dial keeps a copy of each file it writes, so
+    // as it opens its store it marks that one of its build has answered
+    // on this machine, which turns the stricter close on there for every
+    // process of the node's account: without it no room would ever close
+    // at its strictest. What an end from before wrote until then is taken
+    // as it stood before the mark is laid.
+    #[test]
+    fn a_dialled_links_end_marks_that_its_build_keeps_copies() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        mycelium::place::settle_realm(state, "work").expect("its node settled it");
+        let messages = state.join("mesh").join("messages");
+        std::fs::create_dir_all(&messages).expect("the folder");
+        let mode = std::fs::Permissions::from_mode;
+        std::fs::set_permissions(&messages, mode(0o770)).expect("shared");
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let line = format!("{}-HERON001-1-m1", now.expect("a clock").as_millis());
+        let said = serde_json::json!({"id": line, "from": "HERON001",
+                                      "intent": "fyi", "text": "held"});
+        let file = messages.join(format!("{line}.json"));
+        std::fs::write(&file, said.to_string()).expect("an end from before wrote it");
+        std::fs::set_permissions(&file, mode(0o660)).expect("for its group to write");
+
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let claims = state.join("claims");
+        assert!(!claims.join("ends.keep-copies").exists(), "no end yet");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(
+            claims.join("ends.keep-copies").is_file(),
+            "the end marks that one of its build has answered here"
+        );
+        assert!(
+            claims
+                .join("messages-own")
+                .join(format!("{line}.json"))
+                .is_file(),
+            "having taken what stood as it stood"
+        );
+    }
+
     // A link SSH starts is given no name, so it goes by the one its node
     // records. A node records it before its realm, so a link that waited
     // finds it at its first look; where one of the machine's own commands

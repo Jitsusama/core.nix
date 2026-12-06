@@ -10,16 +10,6 @@
 
 use super::*;
 
-/// Lays `said` as the file `name` in `folder` with `mode`, staged and
-/// renamed in: no bit of it that any may execute, so it is the node's
-/// account's as a test's build reads one.
-fn lay_as(folder: &Path, name: &str, said: &Value, mode: u32) {
-    let staged = folder.join(format!(".{name}.tmp"));
-    fs::write(&staged, said.to_string()).expect("staged");
-    fs::set_permissions(&staged, fs::Permissions::from_mode(mode)).expect("its mode");
-    fs::rename(&staged, folder.join(name)).expect("laid");
-}
-
 /// What a presence of `session` says, answering to `address`.
 fn present(session: &str, address: &str) -> Value {
     json!({"session": session, "addresses": [address], "groups": [],
@@ -92,14 +82,15 @@ fn a_file_the_accounts_group_may_write_is_not_taken_as_its_own() {
     );
 }
 
-/// The cost of the close on a room whose answering end is from before
-/// it. That end runs as the node's account at every dial and writes
-/// each line home relays for its group to write, keeping no copy, and
-/// nothing in the folder tells such a file from one a seat wrote in
-/// place. So after the first opening a line from a sender held
-/// elsewhere is left unread and out of the listing, and the log says
-/// what wrote it: such a room must not take this build before its
-/// answering end follows the take.
+/// What an end from before writes once the stricter close stands, as
+/// where a machine falls back to its image's build for a while. That
+/// end runs as the node's account and writes each line home relays
+/// for its group to write, keeping no copy, and nothing in the folder
+/// tells such a file from one a seat wrote in place. So a line from a
+/// sender held elsewhere is left unread and out of the listing, so
+/// home sends it again, and the log says what wrote it. Where no end
+/// of a build that keeps copies has answered, its twin in `marks.rs`
+/// holds: the line is read.
 #[test]
 fn a_line_an_end_from_before_relays_after_the_first_opening_is_left_unread() {
     let (_dir, store, messages, own) = room();
@@ -257,10 +248,9 @@ fn what_stood_as_no_message_at_the_first_start_is_none_brought_in_after() {
 
     let store = Folders::open(&mesh, &claims).expect("the folders open");
     assert!(sessions_of(&store).is_empty(), "the presences opened");
-    assert_eq!(
-        store.message_ids(0),
-        std::slice::from_ref(&ahead),
-        "and the messages, where the one ahead is still to judge"
+    assert!(
+        store.message_ids(0).is_empty(),
+        "and the messages: what others may write in place is in no listing"
     );
     fs::rename(messages.join("parked.json"), messages.join(file(&ids[0]))).expect("named");
     fs::rename(hoard.join(file(&ids[1])), messages.join(file(&ids[1]))).expect("named");

@@ -26,6 +26,7 @@ use crate::store::folders::Folders;
 
 mod bounds;
 mod edges;
+mod marks;
 mod modes;
 mod reach;
 
@@ -52,7 +53,9 @@ fn room() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
 }
 
 /// A worker machine's mesh as [`room`] makes one, which no store has
-/// opened yet: its folder, and the claims'.
+/// opened yet: its folder, and the claims'. An answering end of a
+/// build that keeps copies has answered on it, as its mark among the
+/// claims says, so its folders are closed at their strictest.
 fn unopened() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mesh = dir.path().join("mesh");
@@ -66,6 +69,7 @@ fn unopened() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let claims = dir.path().join("claims");
     fs::create_dir_all(&claims).expect("the claims");
     fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
+    fs::write(claims.join("ends.keep-copies"), "0").expect("its end's mark");
     (dir, mesh, claims)
 }
 
@@ -101,6 +105,16 @@ fn lay_bytes(folder: &Path, id: &str, bytes: &[u8], anothers: bool) {
     let mode = if anothers { 0o645 } else { 0o644 };
     fs::set_permissions(&staged, fs::Permissions::from_mode(mode)).expect("its mode");
     fs::rename(&staged, folder.join(format!("{id}.json"))).expect("laid");
+}
+
+/// Lays `said` as the file `name` in `folder` with `mode`, staged and
+/// renamed in: no bit of it that any may execute, so it is the node's
+/// account's as a test's build reads one.
+fn lay_as(folder: &Path, name: &str, said: &Value, mode: u32) {
+    let staged = folder.join(format!(".{name}.tmp"));
+    fs::write(&staged, said.to_string()).expect("staged");
+    fs::set_permissions(&staged, fs::Permissions::from_mode(mode)).expect("its mode");
+    fs::rename(&staged, folder.join(name)).expect("laid");
 }
 
 /// The folder of the day the message `id` says it was sent on, in
