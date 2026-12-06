@@ -350,6 +350,49 @@ mod tests {
         );
     }
 
+    // A sweep that takes more than a second is heard as several words
+    // and kept as several lots, and a quest may share more than its
+    // kept files are held to: held to that size by the last lot alone,
+    // the lots kept seconds before it of the same sweep went as it was
+    // made (council 000006 of 6 December). So a lot kept within the
+    // hour before the one just made stays with it, as one made after
+    // it by another link does, whatever the size.
+    #[test]
+    fn a_lot_kept_within_the_hour_before_the_one_just_kept_stays_with_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = dir.path().join("before-share/deleted").join(QUEST);
+        let (before, hour, within) = ("20261231T225959Z", "20261231T230000Z", "20261231T230001Z");
+        let (new, after, unread) = ("20270101T000000Z", "20270101T000001Z", "kept");
+        for stamp in [before, hour, within, new, after, unread] {
+            let folder = quest.join(stamp).join("scratch/notes");
+            fs::create_dir_all(&folder).expect("made");
+            fs::write(folder.join("a.md"), "a\n").expect("written");
+        }
+
+        let taken = held_to(&quest, new, (1, u64::MAX)).expect("held");
+
+        let left = |stamp: &str| quest.join(stamp).exists();
+        // By hand: with only the lot just kept staying, this fails; so
+        // it does with one kept the hour before to the second staying,
+        // with one made after it going, and with one whose name is no
+        // stamp staying.
+        assert_eq!(
+            (taken, left(within), left(new), left(after)),
+            (
+                vec![
+                    (before.to_owned(), 1),
+                    (hour.to_owned(), 1),
+                    (unread.to_owned(), 1),
+                ],
+                true,
+                true,
+                true,
+            ),
+            "what was kept an hour before or more goes, as does a lot whose name \
+             says no time; one kept within the hour stays, as does one made after"
+        );
+    }
+
     #[test]
     fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");

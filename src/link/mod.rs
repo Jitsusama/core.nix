@@ -15699,6 +15699,10 @@ mod tests {
         skiff
             .put_presence("wren01", "kestrel", &stub("wren01", "QEST-WRENS", "wren"))
             .expect("kestrel's word of one living through another of its links is kept");
+        let parked = json!({"session": "park01", "quest": "QEST-PARKED", "state": "parked"});
+        skiff
+            .put_presence("park01", "kestrel", &parked)
+            .expect("kestrel's word of one parked there is kept");
         // Kestrel says skiff's own session back, and tern's.
         let own = skiff.put_presence("skif01", "kestrel", &stub("skif01", "QEST-SKIFFS", "skiff"));
         let terns = skiff.put_presence("tern01", "kestrel", &stub("tern01", "QEST-TERNS", "tern"));
@@ -15712,12 +15716,14 @@ mod tests {
         };
 
         // By hand: with every session held counted, whichever machine
-        // it is held under, this fails.
+        // it is held under, this fails; so it does with a session
+        // parked there counted as one living.
         assert_eq!(
             living(),
             quests(&["QEST-KESTRELS", "QEST-WRENS"]),
             "kestrel's own session counts, and one known through kestrel alone; \
-             skiff's own and tern's, said back, count for nothing"
+             skiff's own and tern's, said back, count for nothing, and nor does \
+             one parked there, which runs nothing that could delete a file"
         );
         assert!(
             living_through(&skiff.presences(), "tern") == quests(&["QEST-TERNS"]),
@@ -18915,7 +18921,8 @@ mod tests {
         let quest = "QEST-20261013-4UHC5Q";
         let (ours, theirs) = (here.quests.join(quest), there.quests.join(quest));
         std::fs::create_dir_all(ours.join("attachments")).expect("the quest made");
-        for name in ["README.md", "attachments/a.md", "attachments/b.md"] {
+        let files = ["attachments/a.md", "attachments/b.md", "attachments/c.md"];
+        for name in ["README.md"].into_iter().chain(files) {
             std::fs::write(ours.join(name), "kept\n").expect("written");
         }
         here.ledgers()
@@ -18934,7 +18941,9 @@ mod tests {
         let _near = sharing_end(&skiff, "skiff", near, Some(here));
         let _far = sharing_end(&kestrel, "kestrel", far, Some(there));
         until_file(&theirs.join("attachments/a.md"), "kept\n").await;
-        until_file(&theirs.join("attachments/b.md"), "kept\n").await;
+        for name in files {
+            until_file(&theirs.join(name), "kept\n").await;
+        }
 
         std::fs::remove_file(theirs.join("attachments/a.md")).expect("removed");
         until_gone(&ours.join("attachments/a.md")).await;
@@ -18953,6 +18962,18 @@ mod tests {
         assert!(
             !kept("record/attachments/b.md"),
             "a session of the quest lives there now, so its word takes the file away"
+        );
+
+        let ended = json!({"session": "kest01", "quest": quest});
+        kestrel.start_here("kest01", ended, false);
+        until(&skiff, |store| !lives_on(store, "kest01", "kestrel")).await;
+        std::fs::remove_file(theirs.join("attachments/c.md")).expect("removed");
+        until_gone(&ours.join("attachments/c.md")).await;
+        // By hand: with the link telling its share only of sessions
+        // that begin, and never of one that ended, this fails.
+        assert!(
+            kept("record/attachments/c.md"),
+            "the session ended, so what goes at kestrel's word is kept again"
         );
     }
 
