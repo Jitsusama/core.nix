@@ -327,10 +327,29 @@ pub(crate) fn has_a_line(key: &str, owners: &BTreeMap<String, String>) -> bool {
     line_for(key, owners).is_some()
 }
 
-/// Whether the lines of `owners` keep `key` from every owner: its
-/// longest names no address. A key no line is for is kept from none.
+/// Whether the lines of `owners` keep `key` from every owner: the line
+/// that speaks for it, its own longest or, where none is for it, the
+/// one for the unit it is of, names no address, as [`lined`] reads
+/// them. A key no line speaks for is kept from none. Asked of the key's
+/// own lines alone, a blank `unit:` line left a unit's open finding with
+/// the wider `unstamped:` line's owner, while one newly opened had none.
 fn kept_out(key: &str, owners: &BTreeMap<String, String>) -> bool {
-    line_for(key, owners).is_some_and(|address| address.trim().is_empty())
+    let spoken = has_a_line(key, owners)
+        || unit_of(key).is_some_and(|unit| holders::spoken_for(unit, owners));
+    spoken && lined(key, owners).is_none()
+}
+
+/// Whether `entry` is with the session its unit's name carries, as
+/// [`holder`] gives a unit no line names an owner for.
+fn held_by_name(entry: &Entry) -> bool {
+    let carried = |had: &String| {
+        let unit = unit_of(&entry.key)?;
+        holders::address(unit, &BTreeSet::from([had.clone()]))
+    };
+    entry
+        .owner
+        .as_ref()
+        .is_some_and(|had| carried(had).is_some())
 }
 
 /// Who holds `key`: its owner line, or, for a unit that failed or
@@ -453,18 +472,28 @@ pub fn update(
     // now keeps it from every owner takes it from the one it had, or
     // the wider line's owner went on being asked of what the line was
     // written to keep from it, for as long as the finding stayed open.
+    // Such a line takes nothing from the session a unit's name carries,
+    // which holds the unit under it: where that session holds it no
+    // longer it has left the mesh, or the mesh read empty once, and the
+    // finding keeps whom it had as one under no line does.
     for entry in ledger
         .iter_mut()
         .filter(|e| e.open && e.kind.is_none() && e.hub.is_none())
     {
         let owner = holder(&entry.key, owners, known);
-        let taken = owner.is_some() || kept_out(&entry.key, owners);
-        if taken && owner != entry.owner {
-            entry.owner = owner;
+        let barred = kept_out(&entry.key, owners) && !held_by_name(entry);
+        if owner == entry.owner || (owner.is_none() && !barred) {
+            continue;
+        }
+        // A new owner has a day of its own to answer. One that goes to
+        // nobody keeps its dates, so one already late isn't given a
+        // fresh day before it is put to a hub's holder.
+        if owner.is_some() {
             entry.due = day.to + DAY;
-            entry.told = None;
             entry.late = false;
         }
+        entry.owner = owner;
+        entry.told = None;
     }
     // Two runs a day apart without it, with a little slack for a timer
     // that fired late; a run again the same evening closes nothing. A
@@ -1218,6 +1247,49 @@ pub(crate) mod tests {
             [(None, None), (Some("C"), Some("d1"))],
             "a finding open under a line that now names no address stayed with the \
              wider line's owner, or one whose line was taken away lost its owner"
+        );
+    }
+
+    /// A unit's finding no line is for is held by the line for its unit,
+    /// so a blank line for the unit keeps an open one from every owner as
+    /// it keeps one newly opened.
+    #[test]
+    fn a_blank_line_for_its_unit_takes_an_open_finding_from_the_wider_owner() {
+        let mut ledger = Vec::new();
+        let mut lines = owners();
+        lines.insert("unstamped:google.service".to_owned(), "OTHER1".to_owned());
+        let worse = [found("failed:google.service")];
+        update(&mut ledger, &day("d1", DAY), &worse, &lines);
+        lines.insert("unit:google.service".to_owned(), String::new());
+        let opened = ledger[0].owner.clone();
+        update(&mut ledger, &day("d2", 2 * DAY), &[], &lines);
+        assert_eq!(
+            (opened.as_deref(), ledger[0].owner.as_deref()),
+            (Some("OTHER1"), None),
+            "a unit's finding wasn't opened with its unit's line's owner, or stayed with \
+             it once a blank line for the unit kept it from every owner"
+        );
+    }
+
+    /// A blank line for a unit leaves it with the session its name
+    /// carries, so a mesh that reads empty once takes nothing from that
+    /// session: taken and handed back, it was asked twice more.
+    #[test]
+    fn a_unit_held_by_its_names_session_keeps_it_when_the_mesh_reads_empty_once() {
+        let mut ledger = Vec::new();
+        let unit = [found("failed:garbage-bound-mon-2af2dh.service")];
+        let mut lines = owners();
+        lines.insert("failed:garbage-".to_owned(), String::new());
+        update(&mut ledger, &day("d1", DAY), &unit, &lines);
+        tell(&mut ledger, "d1", Some("W"));
+        let none = BTreeSet::new();
+        super::update(&mut ledger, &day("d2", 2 * DAY), &unit, &lines, &none);
+        let entry = &ledger[0];
+        assert_eq!(
+            (entry.owner.as_deref(), entry.told.as_deref(), entry.due),
+            (Some("2AF2DH"), Some("d1"), 2 * DAY),
+            "a unit under a blank line wasn't held by the session its name carries, or \
+             lost it, its day or its telling to a mesh that read empty once"
         );
     }
 

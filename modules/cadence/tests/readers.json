@@ -1,0 +1,5 @@
+{
+  "reader": ["READER", " READER7 ", "R2345678"],
+  "none": ["", " "],
+  "refused": ["reader", "READ-ER", "READE", "READER789", "123456", "A B", "#group", "READ"]
+}

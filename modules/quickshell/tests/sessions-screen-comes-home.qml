@@ -160,6 +160,15 @@ ShellRoot {
             movedHome(14).every(output => output === "Virtual-2"), JSON.stringify(Niri.acts));
         Expect.expect("the one niri gave back is left there", movedHome(10).length === 0,
             JSON.stringify(Niri.acts));
+        // Its focus of the workspace sent home, and of Joel's window again,
+        // carried out, is none of his: the window a walk left the keys in
+        // stays its own.
+        Sessions.leftOwn = [90];
+        Niri.current = 91;
+        Niri.current = 90;
+        Expect.expect("bringing a workspace home leaves the walk's last window its own",
+            Sessions.leftOwn.length === 1, JSON.stringify(Sessions.focusingAlone));
+        Sessions.leftOwn = [];
         console.log("a screen niri is late to name still takes its workspaces back");
         // niri moves it, and a second monitor alike the first comes on
         // Virtual-3 with a workspace of its own.

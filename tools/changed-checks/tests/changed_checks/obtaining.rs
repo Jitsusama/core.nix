@@ -17,6 +17,10 @@ fn flake(stand_in: &StandIn, rev: Option<&str>) -> String {
     format!("git+file://{}{rev}#checks.x86_64-linux", repo.display())
 }
 
+/// How a build once more is asked for: as any build here is, and to
+/// say which derivations it built.
+const AGAIN: &str = "--no-link --max-silent-time 3600 --keep-going -L --json";
+
 /// What a run that builds said, having passed.
 fn passed(stand_in: &StandIn) -> String {
     let ran = stand_in.run(&BUILDING);
@@ -34,6 +38,29 @@ fn built_once_more(named: &str) -> String {
          they are built once more from the tree as it stands now, which has changes no commit \
          holds: {named}\n"
     )
+}
+
+/// The line a run says of the checks, `named`, that a build once more
+/// built as other derivations than the run compared.
+fn moved_since(named: &str) -> String {
+    format!(
+        "changed-checks: built once more, they came to other derivations than this run \
+         compared, so the tree has moved since and the run fails though that build passed: \
+         {named}\n"
+    )
+}
+
+/// A stand-in whose changed check `a` Nix can't obtain from its file,
+/// so a build once more builds it from the flake.
+fn lost_a(test: &str) -> StandIn {
+    let stand_in = kept_as_files(test, &[]);
+    let changed = stand_in.path("a2.drv");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+    stand_in
 }
 
 // The look for the file is a moment before Nix reads it, and a file
@@ -57,7 +84,7 @@ fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_fla
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {flake}.a\n",
+            "{BUILT} {new}^* {}^*\n{AGAIN} {new}^* {flake}.a\n",
             changed.display(),
             new = new.display()
         ),
@@ -93,7 +120,7 @@ fn a_check_built_once_more_in_a_tree_that_was_its_commit_is_built_at_that_commit
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {new}^* {}^*\n{BUILT} {new}^* {}.a\n",
+            "{BUILT} {new}^* {}^*\n{AGAIN} {new}^* {}.a\n",
             changed.display(),
             flake(&stand_in, Some("fedcba9876543210fedc")),
             new = new.display()
@@ -136,7 +163,7 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_say
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.a\n",
+            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.a\n",
             changed.display()
         ),
         "the failed build was built again, or the one Nix couldn't obtain wasn't: {said}"
@@ -145,7 +172,7 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_say
     assert!(
         said.contains(
             "changed-checks: what was built once more passed, and the run stays failed, as Nix \
-             also said: error: builder for '/nix/store/new.drv' failed with exit code 1\n"
+             also said: error: Cannot build '/nix/store/new.drv'.\n"
         ),
         "why the run stayed failed once a was built wasn't said: {said}"
     );
@@ -179,7 +206,7 @@ fn a_flake_that_fails_in_nixs_words_of_a_file_handed_over_passes_nothing_unbuilt
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
             changed.display()
         ),
         "every check wasn't handed to Nix again: {said}"
@@ -245,7 +272,7 @@ fn a_file_gone_before_the_build_once_more_is_built_from_the_flake_beside_it() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^* {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            "{BUILT} {}^* {}^*\n{AGAIN} {flake}.new {flake}.a\n",
             new.display(),
             changed.display()
         ),
@@ -319,7 +346,7 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^*\n{BUILT} {}^*\n{BUILT} {}.new\n",
+            "{BUILT} {}^*\n{BUILT} {}^*\n{AGAIN} {}.new\n",
             changed.display(),
             new.display(),
             flake(&stand_in, None)
@@ -400,7 +427,7 @@ fn every_flake_word_of_a_tree_that_was_its_commit_names_that_commit() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
             changed.display()
         ),
         "a flake word of a tree that was its commit didn't name the commit, in the first \
@@ -434,10 +461,188 @@ fn a_file_gone_before_the_build_once_more_is_built_at_the_trees_commit_too() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^* {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            "{BUILT} {}^* {}^*\n{AGAIN} {flake}.new {flake}.a\n",
             new.display(),
             changed.display()
         ),
         "a file gone since the first build wasn't built at the commit the run compared: {said}"
+    );
+}
+
+// A flake's word reads the tree as it stands when Nix evaluates it, a
+// whole build after the run compared it, and a tree with changes no
+// commit holds can be pinned to nothing. Nix says which derivations a
+// build built, so the build once more is asked, and one that built
+// another derivation for a check than the run compared passed what
+// the run never compared: the run fails, and says of which checks.
+#[test]
+fn a_build_once_more_of_a_tree_that_moved_since_it_was_compared_fails_the_run() {
+    let stand_in = lost_a("obtaining-moved");
+    fs::write(stand_in.path("moved"), "a\n").expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run passed by a build of a derivation it never compared: {said}"
+    );
+    assert_eq!(
+        said.matches(&moved_since("a")).count(),
+        1,
+        "that a was built as another derivation than was compared wasn't said once: {said}"
+    );
+    assert_eq!(
+        stand_in.built().lines().count(),
+        2,
+        "a tree that moved was built a third time, or never once more: {said}"
+    );
+    assert_eq!(stand_in.runs()[0]["built"]["passed"], false);
+}
+
+// Every check the build once more builds is held to what was compared,
+// and not the lost alone: a file gone between the two builds is built
+// from the flake too, and a check the first build built from the flake
+// is evaluated a second time beside them, each in the tree as it
+// stands by then.
+#[test]
+fn every_check_built_once_more_is_held_to_the_derivation_compared_for_it() {
+    for (test, new_is) in [
+        ("obtaining-moved-gone-since", "collected-later"),
+        ("obtaining-moved-carried", "invalid"),
+    ] {
+        let stand_in = lost_a(test);
+        let new = stand_in.path("n.drv");
+        fs::write(stand_in.path(new_is), format!("{}\n", new.display())).expect("written");
+        fs::write(stand_in.path("moved"), "new\n").expect("written");
+
+        let ran = stand_in.run(&BUILDING);
+
+        let said = text(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains(&moved_since("new")),
+            "a run passed by another derivation of new than it compared, new's file being \
+             listed in {new_is}, or didn't say so: {said}"
+        );
+    }
+}
+
+// A derivation not written as the store writes a path is asked of
+// nowhere and built from the flake, and Nix names what it built as the
+// store writes it, which is no word of the run's. Such a check is held
+// to nothing, rather than failed for how its derivation was spelled.
+#[test]
+fn a_check_whose_derivation_isnt_written_as_the_store_writes_it_is_held_to_nothing() {
+    let stand_in = lost_a("obtaining-elsewhere");
+    let changed = stand_in.path("a2.drv");
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "{}", "b": "b.drv", "new": "n.drv", "vm-x": "v2.drv"}}"#,
+            changed.display()
+        ),
+    );
+
+    let said = passed(&stand_in);
+
+    let flake = flake(&stand_in, None);
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            changed.display()
+        ),
+        "new wasn't built from the flake by both builds: {said}"
+    );
+}
+
+// Where another build failed, a build once more that passed is said to
+// have, beside why the run stays failed. One that built another
+// derivation than was compared isn't: "passed" would be said of what
+// the run never compared.
+#[test]
+fn a_build_once_more_that_moved_beside_a_failed_build_isnt_said_to_have_passed() {
+    let stand_in = lost_a("obtaining-moved-beside");
+    let new = stand_in.path("n.drv");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    fs::write(stand_in.path("failing"), "new\n").expect("written");
+    fs::write(stand_in.path("moved"), "a\n").expect("written");
+
+    let ran = stand_in.run(&BUILDING);
+
+    let said = text(&ran.stderr);
+    assert!(!ran.status.success(), "a build that failed passed: {said}");
+    assert!(
+        said.contains(&moved_since("a")) && !said.contains("what was built once more passed"),
+        "a build once more of another derivation than was compared was said to have passed, \
+         or wasn't said to have moved: {said}"
+    );
+}
+
+// A Nix that words what it built otherwise, or says nothing of it, has
+// told nothing of what the build once more built, and a run that
+// passed on its word would pass whatever the tree had become. The run
+// fails, and says that it wasn't told and of which checks.
+#[test]
+fn a_build_once_more_nix_didnt_name_the_derivations_of_fails_the_run() {
+    for (test, json) in [
+        ("obtaining-unsaid-nothing", ""),
+        (
+            "obtaining-unsaid-otherwise",
+            "[{\"path\": \"/nix/store/x\"}]\n",
+        ),
+        (
+            "obtaining-unsaid-no-list",
+            "{\"drvPath\": \"/nix/store/x.drv\"}\n",
+        ),
+    ] {
+        let stand_in = lost_a(test);
+        fs::write(stand_in.path("json-said"), json).expect("written");
+
+        let ran = stand_in.run(&BUILDING);
+
+        let said = text(&ran.stderr);
+        assert!(
+            !ran.status.success(),
+            "a run passed by a build Nix named no derivation of, saying {json:?}: {said}"
+        );
+        assert!(
+            said.contains(
+                "changed-checks: Nix didn't say which derivations the build once more built, \
+                 so whether they are the ones this run compared isn't known, and the run fails \
+                 though that build passed: new, a\n"
+            ),
+            "that Nix named no derivation it built, saying {json:?}, wasn't said: {said}"
+        );
+    }
+}
+
+// Nix says what it built on its standard output once every build has
+// ended, its log's pipe still open, and a gate's checks make more of it
+// than a pipe holds. Read only once the log ended, a build once more
+// would wait on Nix for good, and Nix on it. It is read beside the
+// log, and none of it is passed on as changed-checks' own.
+#[test]
+fn what_a_build_once_more_built_is_read_beside_its_log_however_much_it_is() {
+    let stand_in = lost_a("obtaining-says-much");
+    fs::write(stand_in.path("says-much"), "").expect("written");
+
+    let mut running = stand_in.started(&BUILDING, &[]);
+    let by = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while running.try_wait().expect("asked of").is_none() {
+        if std::time::Instant::now() >= by {
+            let _ = running.kill();
+            let _ = running.wait();
+            panic!("a build once more that said more than a pipe holds never ended");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let ran = running.wait_with_output().expect("it ended");
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert!(
+        !text(&ran.stdout).contains("drvPath"),
+        "what Nix said it built was passed on as changed-checks' own"
     );
 }
