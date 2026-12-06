@@ -217,10 +217,27 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// what `referrers` lists, once a test writes it, and else nothing; and,
 /// once asked of the copy of the source `nix store add` names, what
 /// `copy-referrers` lists too. Asked where a source with a NAR hash sits,
-/// it says `fixed.<hash>`, once a test writes it.
+/// it says `fixed.<hash>`, once a test writes it. Asked whether it holds
+/// paths as valid, it holds each but those `invalid` lists, once a test
+/// writes it, saying of one it doesn't what Nix says, and records what
+/// it was asked of in `validity-asked`, a line an ask. Once a test
+/// writes `store-down`, it can't be asked that, and says so as Nix does.
 const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
   cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
+  exit 0
+fi
+if [ "$1" = --check-validity ]; then
+  shift
+  echo "$@" >> "$STAND_IN/validity-asked"
+  if [ -e "$STAND_IN/store-down" ]; then
+    echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket'" >&2; exit 1
+  fi
+  for path in "$@"; do
+    if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null; then
+      echo "error: path '$path' is not valid" >&2; exit 1
+    fi
+  done
   exit 0
 fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1

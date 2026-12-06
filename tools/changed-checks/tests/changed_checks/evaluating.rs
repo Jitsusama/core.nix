@@ -37,6 +37,103 @@ fn it_builds_each_check_from_the_derivation_it_evaluated_rather_than_evaluating_
     );
 }
 
+// On 6 December a train's gate ended red with no build failed: Nix said
+// it didn't know how to build a check's derivation, built the other 151
+// of 152, and ended "failed to obtain derivation of" it. A file in the
+// store's folder isn't a path the store holds: the store says which it
+// holds, and asked to build one it doesn't, Nix can't.
+#[test]
+fn a_derivation_whose_file_is_there_but_the_store_doesnt_hold_is_built_from_the_flake() {
+    let stand_in = StandIn::new("unheld");
+    let held = stand_in.path("n.drv");
+    let unheld = stand_in.path("a2.drv");
+    let gone = stand_in.path("c.drv");
+    fs::write(&held, "").expect("a derivation");
+    fs::write(&unheld, "").expect("a derivation");
+    fs::write(stand_in.path("invalid"), format!("{}\n", unheld.display())).expect("written");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "{}", "b": "b.drv", "c": "{}", "new": "{}", "vm-x": "v2.drv"}}"#,
+            unheld.display(),
+            gone.display(),
+            held.display()
+        ),
+    );
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {flake}.c {}^* {flake}.a\n", held.display()),
+        "a derivation the store doesn't hold was asked of Nix, which can't obtain it"
+    );
+    assert!(
+        text(&ran.stderr).contains(&format!(
+            "changed-checks: a's derivation {} is a file the store doesn't say it holds, so a \
+             is built from the flake",
+            unheld.display()
+        )),
+        "the run didn't say which derivation the store didn't hold: {}",
+        text(&ran.stderr)
+    );
+    assert!(
+        !text(&ran.stderr).contains("error:"),
+        "what the store said of a path it doesn't hold reached the run's log, where a \
+         reader of a red takes a line beginning so for the build's: {}",
+        text(&ran.stderr)
+    );
+    // The store is asked of the files that are there, together, and of
+    // each alone only once it says it doesn't hold them all.
+    assert_eq!(
+        fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked"),
+        format!(
+            "{held} {unheld}\n{held}\n{unheld}\n",
+            held = held.display(),
+            unheld = unheld.display()
+        ),
+        "the store wasn't asked as it should be"
+    );
+}
+
+// A store that can't be asked holds nothing as far as a run knows, so
+// each check is built from the flake, which always can be.
+#[test]
+fn a_store_that_cant_be_asked_has_each_check_built_from_the_flake() {
+    let stand_in = StandIn::new("unasked");
+    let new = stand_in.path("n.drv");
+    fs::write(&new, "").expect("a derivation");
+    fs::write(stand_in.path("store-down"), "").expect("written");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &format!(
+            r#"{{"a": "a2.drv", "b": "b.drv", "new": "{}", "vm-x": "v2.drv"}}"#,
+            new.display()
+        ),
+    );
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let repo = stand_in.path("repo");
+    let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {flake}.new {flake}.a\n"),
+        "a derivation the store couldn't be asked of was asked of Nix"
+    );
+    assert!(
+        !text(&ran.stderr).contains("error:"),
+        "what a store that couldn't be asked said reached the run's log: {}",
+        text(&ran.stderr)
+    );
+}
+
 #[test]
 fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
     // A run sent to a builder whose store was new built again what an
