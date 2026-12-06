@@ -233,6 +233,7 @@ mod tests {
             "a day with no landing wasn't said as one"
         );
         let one = [landing("2026-12-06T11:59:30.000Z", "core.nix#2", None)];
+        let run = format!("GATE01   core.nix  {}1  #2", " ".repeat(9));
         let lines = [
             "Landed in the last day",
             "1 change, 0 with something for you to see; at most 2 in a row may give you none",
@@ -240,7 +241,7 @@ mod tests {
             "none of them gave you something to see",
             "",
             "SESSION  REPOSITORY  IN A ROW  CHANGES",
-            &format!("GATE01   core.nix  {}1  #2", " ".repeat(9)),
+            run.as_str(),
             "",
         ];
         assert_eq!(

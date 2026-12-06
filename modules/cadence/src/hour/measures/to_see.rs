@@ -10,9 +10,11 @@
 //! What it gave him follows the words `For the person:`. A line without
 //! them, or whose words there are `none` or open `nothing he can see`,
 //! gave him nothing. A machine passing on a line said on another opens
-//! it with where it was said, in brackets, which is no part of the line:
-//! of 118 landing lines on 6 December, 114 opened so, and were read as
-//! landed by nobody.
+//! it with where it was said, in brackets, which is no part of the line
+//! (`own_words`): of 118 landing lines on 6 December, 114 opened so, and
+//! a reader taking a line's first word as who landed read them as landed
+//! by nobody. Here who landed is the word before `landed`, wherever in
+//! the line it comes.
 //!
 //! The mesh's line names who merged. A line a session says itself names
 //! whose change it was, as one merging for others says it, so it is taken
@@ -90,8 +92,7 @@ struct Said<'a> {
 /// Each landing `note` says: wherever an address is followed by `landed`
 /// and a change, through to the next, so a train's line says each of its
 /// riders.
-fn said(note: &str) -> Vec<Said<'_>> {
-    let text = own_words(note);
+fn said(text: &str) -> Vec<Said<'_>> {
     let opens: Vec<(usize, &str, &str)> = text
         .match_indices(" landed ")
         .filter_map(|(at, word)| {
@@ -352,6 +353,16 @@ mod tests {
                 ),
             ],
             "a line a room's machine passed on wasn't read, or one said here wasn't"
+        );
+        assert_eq!(
+            own_words(&room),
+            mesh(
+                "DEF456",
+                "core.nix#2",
+                Some("The launcher opens sooner"),
+                false
+            ),
+            "a passed-on line's own words weren't the line as it was said"
         );
         assert_eq!(
             own_words("[said by nobody] ABC123 landed core.nix#1"),
