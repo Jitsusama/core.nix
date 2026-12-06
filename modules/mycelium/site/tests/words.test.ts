@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { toldApart } from "../labels.ts";
 import {
   allCells,
   type Builder,
@@ -29,7 +30,6 @@ import {
   spends,
   spentOf,
   spentWords,
-  toldApart,
 } from "../words.ts";
 
 /** A cell on kestrel, quiet with nothing waiting, but for what `more` says. */

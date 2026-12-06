@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { labelsApart, type Named, toldApart } from "../words.ts";
+import { labelsApart, type Named, toldApart } from "../labels.ts";
 
 // The map's room for a name, in characters (view.js's NAME_ROOM).
 const ROOM = 40;

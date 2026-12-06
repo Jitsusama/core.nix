@@ -100,10 +100,9 @@ import {
   spends,
   spentOf,
   cellsOn as machineCells,
-  labelsApart,
-  toldApart,
   waitingWords,
 } from "./words.js";
+import { labelsApart, toldApart } from "./labels.js";
 import { agoWords as agoWordsAt, atWords as atWordsAt, clock } from "./when.js";
 import {
   ageOf as ageOfAt,
