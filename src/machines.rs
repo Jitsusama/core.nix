@@ -3,10 +3,19 @@
 //! a line beneath for what about one is worth a look. One machine or
 //! builder by its name is a few lines of what it is.
 //!
+//! Where a machine in reach says it links others itself, its row says
+//! how many and its own lines name them, and under the rows one line
+//! says how many of the rooms in reach link another room themselves:
+//! the net as this node holds it, which is a hub's and its spokes'
+//! only where that line counts none.
+//!
 //! Long because its tests sit beside it, drawing the tables at each width
 //! they keep to, until they move to a file of their own.
 
+use std::path::Path;
+
 use crate::builders::Builder;
+use crate::declared::Declared;
 use crate::disk::Band;
 use crate::facts::{Machine, Readiness};
 use crate::room::Limit;
@@ -44,6 +53,14 @@ const MACHINE_COLUMNS: [&str; 7] = [
     "updated",
 ];
 
+/// What the column of how many machines each links itself is headed,
+/// drawn only where a machine in reach says it links one.
+const LINKS: &str = "links";
+
+/// Where that column stands: after a machine's name and state, so a
+/// terminal too narrow for a whole row still shows it.
+const LINKS_AT: usize = 2;
+
 /// What each builder's row says, column by column.
 const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
 
@@ -55,8 +72,25 @@ pub fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String 
     if machines.is_empty() {
         out.push_str("No machine of the realm has said what it is.\n");
     } else {
-        let rows: Vec<Vec<String>> = machines.iter().map(|each| row(each, look)).collect();
-        out.push_str(&columns(&MACHINE_COLUMNS, &rows, look));
+        let mut headings = MACHINE_COLUMNS.to_vec();
+        let mut rows: Vec<Vec<String>> = machines.iter().map(|each| row(each, look)).collect();
+        if machines.iter().any(|each| !linked(each).is_empty()) {
+            headings.insert(LINKS_AT, LINKS);
+            for (row, machine) in rows.iter_mut().zip(machines) {
+                let links = linked(machine).len();
+                let said = if links == 0 {
+                    String::new()
+                } else {
+                    links.to_string()
+                };
+                row.insert(LINKS_AT, said);
+            }
+        }
+        out.push_str(&columns(&headings, &rows, look));
+        if let Some(net) = net(machines) {
+            out.push('\n');
+            out.push_str(&wrapped(&net, "", HANGING, look.width));
+        }
         let worth: Vec<String> = machines
             .iter()
             .flat_map(|each| worth_a_look(each, look))
@@ -113,7 +147,9 @@ pub fn one(machine: &Machine, look: &Look) -> String {
         ("power", power(machine)),
         ("health", health(machine)),
         ("reaches", reaches.join(", ")),
+        ("links", linked(machine).join(", ")),
         ("updated", updated(machine, look)),
+        ("taken", taken(machine, look)),
         (
             "measured",
             look.when(&machine.measured_at).unwrap_or_default(),
@@ -219,6 +255,49 @@ fn row(machine: &Machine, look: &Look) -> Vec<String> {
         power(machine),
         updated(machine, look),
     ]
+}
+
+/// The machines `machine` says it links itself, where it is in reach:
+/// what one out of reach last said, it links none of now.
+fn linked(machine: &Machine) -> &[String] {
+    if machine.state == Readiness::Ready {
+        &machine.links
+    } else {
+        &[]
+    }
+}
+
+/// Whether `machine` is a room: a worker by the way this node reached
+/// it, or by what it declares of itself, as a room is told from a
+/// person's own machine where a build is passed on
+/// ([`crate::take::passed::whom`]).
+fn is_room(machine: &Machine) -> bool {
+    machine.worker || machine.declared.as_ref().is_some_and(Declared::is_worker)
+}
+
+/// How many of the rooms among `machines` in reach link another of
+/// them themselves, of how many, as one line; nothing where no room is
+/// in reach. A room that names only itself, a machine that is no room
+/// or one out of reach is not counted as linking.
+fn net(machines: &[Machine]) -> Option<String> {
+    let rooms: Vec<&Machine> = machines
+        .iter()
+        .filter(|each| each.state == Readiness::Ready && is_room(each))
+        .collect();
+    if rooms.is_empty() {
+        return None;
+    }
+    let beside = |room: &Machine, name: &String| {
+        *name != room.name && rooms.iter().any(|other| other.name == *name)
+    };
+    let linking = rooms
+        .iter()
+        .filter(|room| room.links.iter().any(|name| beside(room, name)))
+        .count();
+    Some(format!(
+        "Rooms in reach that link another room themselves: {linking} of {}.",
+        rooms.len()
+    ))
 }
 
 /// `machine`'s name as its row says it: marked where it is a worker, so
@@ -368,6 +447,33 @@ fn updated(machine: &Machine, look: &Look) -> String {
         Some(when) => format!("{step} {when}"),
         None => step.to_owned(),
     }
+}
+
+/// How `machine`'s last take of a signed build ended, and when: the
+/// build by its name in the store, which is what its node runs where
+/// the take stood, then why where it didn't.
+fn taken(machine: &Machine, look: &Look) -> String {
+    let Some(taken) = machine.taken.as_ref() else {
+        return String::new();
+    };
+    let Some(path) = taken["path"].as_str() else {
+        return String::new();
+    };
+    let build = Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path);
+    let ended = taken["ended"].as_str().unwrap_or("said");
+    let when = taken["at"]
+        .as_str()
+        .and_then(|at| look.when(at))
+        .map(|when| format!(" {when}"))
+        .unwrap_or_default();
+    let why = taken["why"]
+        .as_str()
+        .map(|why| format!(": {why}"))
+        .unwrap_or_default();
+    format!("{build}, {ended}{when}{why}")
 }
 
 /// How `machine` stands as its own health daemon says, with each part
