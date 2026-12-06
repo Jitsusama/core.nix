@@ -320,14 +320,6 @@ QtObject {
                 SearchStands.placeTurns([sourceless, { row: { from: {} } }]),
                 SearchStands.placeTurns([null, {}])],
             [null, null, null, null]);
-        // A call for the report adds the link's counters to its answer, the report
-        // as it was made left whole.
-        const made = JSON.stringify({ open: true, held: ["Emoji"], placeSearch: stands });
-        expect("the call's answer is the report with the place's link at its end",
-            [JSON.parse(SearchStands.withPlaceLink(made, [emoji])),
-                JSON.parse(SearchStands.withPlaceLink(made, []))],
-            [{ open: true, held: ["Emoji"], placeSearch: stands, placeLink: linked },
-                { open: true, held: ["Emoji"], placeSearch: stands, placeLink: null }]);
         // With reports on the report is a binding, made again when anything it read
         // moves, as `report` here is of the same turns: lines heard, asks sent and
         // finds awaited with no turn make none, and a turn makes exactly one.
@@ -346,16 +338,16 @@ QtObject {
         expect("and a daemon that can't search one more",
             [reports.made - before, JSON.parse(report).searchless], [2, true]);
         // The launcher's own source, which the check copies beside this file, since
-        // only the running launcher makes the report and answers the call: the
-        // report says the turns, the call adds the link, and the report reads none
-        // of the link. And ReadyRows' own, whose state is these two parts.
+        // only the running launcher makes the report: it says the turns and reads
+        // none of the link, whose counters the searching call alone says. And
+        // ReadyRows' own, whose state is these two parts.
         const view = Beside.text(Qt.resolvedUrl("launcher-view.txt"));
-        expect("the launcher's report says the held place's turns, its call adds the link,"
-            + " and nothing else of it reads the link",
+        expect("the launcher's report says the held place's turns and reads none of its"
+            + " link, which the searching call alone says",
             [view.includes("\n            placeSearch: SearchStands.placeTurns(root.held),\n"),
-                view.includes("            return Held.answered(() => "
-                    + "SearchStands.withPlaceLink(root.showing(), root.held),\n"),
-                ["link(", "turns(", "placed("]
+                view.includes("            return JSON.stringify("
+                    + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"),
+                ["link(", "turns("]
                     .filter(part => view.includes(`SearchStands.${part}`)),
                 view.split(".searchState").length], [true, true, [], 2]);
         expect("a ReadyRows says its search's state from the same two parts",

@@ -8,12 +8,13 @@
 // search's state from these, and the launcher says the held place's.
 //
 // In two parts, since they move at different paces. A search's turns move
-// at most once an ask, an answer or a loss, so the showing report says
-// them: with reports on the report is a binding, made again when anything
-// it read moves. Its link's counters move with every line the daemon says,
-// so only a call for the report says those; read by the report, each line
-// inside a place would make the whole report again and say it again with
-// nothing shown changed.
+// once an ask, an answer or a loss, so the showing report says them: with
+// reports on the report is a binding, made again when anything it read
+// moves. A line that moves a row while an answer is held lets the answer
+// go and asks again, so it is two turns. Its link's counters move with
+// every line the daemon says, so only the launcher's searching call says
+// those; read by the report, each line inside a place would make the whole
+// report again and say it again with nothing shown changed.
 
 // A search's turns, of the ReadyRows it goes through: what's asked, the
 // words of the answer held, how many keys it held and how many the daemon
@@ -50,26 +51,14 @@ function link(rows) {
     };
 }
 
-// What `say` gives of the rows the held place searches through: the place
-// is the deepest step held whose source names some (Provider.qml's
-// searchedThrough), since what's typed inside one of its rows, or in a
-// step beneath it that searches no daemon, is still its search. Null at
-// home and where no step held searches one.
-function placed(held, say) {
+// The held place's turns, for the showing report, of the rows it searches
+// through: the place is the deepest step held whose source names some
+// (Provider.qml's searchedThrough), since what's typed inside one of its
+// rows, or in a step beneath it that searches no daemon, is still its
+// search. Null at home and where no step held searches one.
+function placeTurns(held) {
     const searched = held
         .map(holding => holding?.row?.from?.searchedThrough ?? null)
         .filter(rows => rows !== null);
-    return searched.length === 0 ? null : say(searched[searched.length - 1]);
-}
-
-// The held place's turns, for the showing report.
-function placeTurns(held) {
-    return placed(held, turns);
-}
-
-// What a call for the showing report answers: the report the launcher
-// made, one object as JSON, with the held place's link added at its end
-// as placeLink, so the report itself reads none of it.
-function withPlaceLink(report, held) {
-    return `${report.slice(0, -1)},"placeLink":${JSON.stringify(placed(held, link))}}`;
+    return searched.length === 0 ? null : turns(searched[searched.length - 1]);
 }

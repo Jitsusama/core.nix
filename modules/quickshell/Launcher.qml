@@ -9546,11 +9546,8 @@ Scope {
 
         // What the launcher shows, or, where reading it threw, what threw,
         // its kind and where but never its message (Held.js's answered).
-        // With it, the counters of the held place's link to its daemon, or
-        // null at home, added to this answer alone: they move with every
-        // line, so the report itself reads none (SearchStands.js).
         function showing(): string {
-            return Held.answered(() => SearchStands.withPlaceLink(root.showing(), root.held),
+            return Held.answered(() => root.showing(),
                 threw => console.warn(`launcher: showing threw: ${threw}`));
         }
 
@@ -11146,10 +11143,12 @@ Scope {
             held: root.held.map(step => step.row.chip ?? step.row.name),
             // How the held place's own search of its daemon stands, by its
             // turns alone, or null at home (SearchStands.placeTurns), so a
-            // check whose rows never came inside a place says why. It can
-            // hold words typed earlier in the same opening, asked again or
-            // lost with the daemon, which the searching call already gives
-            // of any source by its name.
+            // check whose rows never came inside a place says why. Its
+            // link's counters move with every line, so only the searching
+            // call says those. It can hold words typed earlier, asked again
+            // or lost with the daemon, and for a source that never ends its
+            // search as the launcher shuts, those of the opening before:
+            // the searching call already gives the same by a source's name.
             placeSearch: SearchStands.placeTurns(root.held),
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
