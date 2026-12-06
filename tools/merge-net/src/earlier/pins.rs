@@ -30,8 +30,13 @@
 //! on 6 December nix 2.35.6, having evaluated a lock that named a commit
 //! with another source's hash, gave that hash for the commit on every
 //! prefetch after, with `--refresh` too, and the commit's own only when
-//! its cache was an empty folder. A lock that names no hash is held to
-//! nothing, and two hashes of Nix's that differ are no answer. A branch,
+//! its cache was an empty folder. It reads `NIX_CACHE_HOME` before the
+//! variable that names that folder, and so asked gave the other hash
+//! still, leaving the folder empty: that variable is dropped, and an
+//! answer that left the folder empty is refused, since Nix writes its
+//! cache there on every prefetch. A lock that names no hash or time is
+//! held to nothing, and two hashes of Nix's that differ are no answer. A
+//! branch,
 //! a pull request's head, a commit from a fork, a commit pushed straight
 //! to the trunk or a pin back to an older commit needs a round. A node
 //! added, removed or renamed, an input that follows another, or a source
@@ -42,11 +47,13 @@
 //! was read by a round of ours, which the repo's own merge gate keeps,
 //! not this one.
 
+use std::env;
+use std::fs::{self, DirBuilder};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::{self, Command};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
-use std::{env, fs};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
@@ -143,8 +150,9 @@ impl Asks for Live {
     }
 }
 
-/// What `run` says of Nix's prefetch of `rev` of `repo`, a stand-in that
-/// hands it `parent` for a cache and none made for the ask.
+/// What `run` says of Nix's prefetch of `rev` of `repo`, the command it
+/// is handed carrying a cache made under `parent` for this one ask: the
+/// one place the folder made meets the command run.
 fn asked_afresh(
     parent: &Path,
     repo: &str,
@@ -152,63 +160,91 @@ fn asked_afresh(
     within: Duration,
     run: impl FnOnce(Command) -> Result<String, String>,
 ) -> Result<String, String> {
-    run(prefetch(repo, rev, within, parent))
+    with_its_own_cache(parent, |cache| run(prefetch(repo, rev, within, cache)))
 }
 
 /// Nix asked to prefetch `rev` of `repo` `within`, its caches under
 /// `cache` and not the user's. The user's fetcher cache ties a commit to
 /// the source a lock evaluated here named for it, right or wrong, and
 /// Nix answers from that tie without fetching; `--refresh` doesn't make
-/// it fetch, so none is passed.
+/// it fetch, so none is passed. Nix reads `NIX_CACHE_HOME` before
+/// `XDG_CACHE_HOME`, so it goes: left set, it sends Nix back to the
+/// user's cache. With an empty cache Nix would also fetch its global
+/// flake registry from another host on every ask, which a ref naming its
+/// repo never reads, so none is named.
 fn prefetch(repo: &str, rev: &str, within: Duration, cache: &Path) -> Command {
     let mut nix = Command::new("timeout");
     nix.arg(seconds(within))
         .args(["nix", "flake", "prefetch", "--json"])
+        .args(["--option", "flake-registry", ""])
         .arg(format!("github:{repo}/{rev}"))
-        .env("XDG_CACHE_HOME", cache);
+        .env("XDG_CACHE_HOME", cache)
+        .env_remove("NIX_CACHE_HOME");
     nix
 }
 
 /// What `ask` says, given an empty folder made under `parent` for it
-/// alone and removed after. A folder that can't be made or removed is a
-/// refusal that says why: an ask without one could be answered from the
-/// user's cache, and one left behind would be found by a later ask.
+/// alone and removed after (`in_a_cache_at`). Its name holds the time as
+/// well as the process, so a folder a killed run left is never met by a
+/// later process of its number.
 fn with_its_own_cache(
     parent: &Path,
     ask: impl FnOnce(&Path) -> Result<String, String>,
 ) -> Result<String, String> {
     static MADE: AtomicU32 = AtomicU32::new(0);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
     let cache = parent.join(format!(
-        "merge-net-prefetch-{}-{}",
+        "merge-net-prefetch-{}-{}-{now}",
         process::id(),
         MADE.fetch_add(1, Ordering::Relaxed)
     ));
     in_a_cache_at(&cache, ask)
 }
 
-/// What `ask` says, given the folder `cache`, made for it and removed
-/// after, as it was before this was told apart from its naming.
+/// What `ask` says, given the folder `cache`, made for it, its user's
+/// alone, and removed after. Each way it can't be held to that folder is
+/// a refusal that says why, never an answer:
+/// - one that can't be made, a folder or link already at its name
+///   included, since an ask without it is answered from the user's cache
+///   or from whatever was planted there;
+/// - one `ask` answered from and left empty, since Nix writes its cache
+///   on every prefetch, so it kept its cache elsewhere and answered from
+///   there;
+/// - one that can't be removed, since it holds a copy of the pinned repo
+///   and every ask after would leave another unseen. A later ask is never
+///   served from it, as its name isn't made again.
 fn in_a_cache_at(
     cache: &Path,
     ask: impl FnOnce(&Path) -> Result<String, String>,
 ) -> Result<String, String> {
-    // `create_dir` fails on a folder already there, so none is shared.
-    fs::create_dir(cache).map_err(|why| {
+    // Others may not write a cache into it before Nix opens it.
+    DirBuilder::new().mode(0o700).create(cache).map_err(|why| {
         format!(
             "a fetcher cache of its own couldn't be made at {}: {why}",
             cache.display()
         )
     })?;
     let said = ask(cache);
-    let removed = fs::remove_dir_all(cache);
-    let said = said?;
-    removed.map_err(|why| {
+    let used = fs::read_dir(cache).is_ok_and(|mut held| held.next().is_some());
+    let left = fs::remove_dir_all(cache).err().map(|why| {
         format!(
             "its own fetcher cache at {} couldn't be removed: {why}",
             cache.display()
         )
-    })?;
-    Ok(said)
+    });
+    match (said, left) {
+        (Err(why), Some(left)) => Err(format!("{why}; and {left}")),
+        (Err(why), None) => Err(why),
+        (Ok(_), Some(left)) => Err(left),
+        (Ok(_), None) if !used => Err(format!(
+            "Nix answered without using the cache made for it at {}, so what it said may be \
+             the user's cache's",
+            cache.display()
+        )),
+        (Ok(said), None) => Ok(said),
+    }
 }
 
 /// `within` as `timeout` takes it, in whole seconds, at least one.
@@ -402,8 +438,15 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
     let (old, new) = (short(&pin.old), short(&pin.new));
     let Some(mine) = hash(pin.locked.get("narHash")) else {
         return Err(format!(
-            "its lock for {repo} at {new} names no narHash, so nothing holds Nix to the source \
-             it takes for that commit"
+            "its lock for {repo} at {new} names no narHash of the shape Nix writes, so nothing \
+             holds Nix to the source it takes for that commit"
+        ));
+    };
+    let field = "lastModified";
+    let Some(locked) = pin.locked.get(field).and_then(Value::as_u64) else {
+        return Err(format!(
+            "its lock for {repo} at {new} names no {field}, a number of seconds, so nothing \
+             holds the time Nix gives that commit"
         ));
     };
     // What's left for the next ask, capped at LIMIT, or why there's none.
@@ -462,13 +505,11 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
              {hashed_at}"
         ));
     }
-    let field = "lastModified";
-    let Some(then) = fetched.get(field) else {
+    let Some(then) = fetched.get(field).and_then(Value::as_u64) else {
         return Err(format!(
             "Nix's prefetch of {repo} at {new} gave no {field} to compare with, in its `locked`"
         ));
     };
-    let locked = pin.locked.get(field).unwrap_or(&Value::Null);
     if locked != then {
         return Err(format!(
             "its {field} for {repo} at {new}, {locked}, isn't what Nix makes of that commit, \
@@ -478,12 +519,18 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
     Ok(hashed_at)
 }
 
-/// `value` as a hash: a string that isn't empty. A null, a number or an
-/// empty string is no hash, so two of them never agree.
+/// `value` as a hash, if it has the shape Nix writes one in: `sha256-`
+/// and then base64's letters, 64 at most. A null, a number, an empty
+/// string or any other text is no hash, so two of them never agree, and
+/// a refusal that says a hash back says nothing a lock's author chose
+/// the words of.
 fn hash(value: Option<&Value>) -> Option<&str> {
-    value
-        .and_then(Value::as_str)
-        .filter(|hash| !hash.is_empty())
+    let hash = value?.as_str()?;
+    let digest = hash.strip_prefix("sha256-")?;
+    let letters = digest
+        .bytes()
+        .all(|letter| letter.is_ascii_alphanumeric() || b"+/=".contains(&letter));
+    ((1..=64).contains(&digest.len()) && letters).then_some(hash)
 }
 
 /// The hash Nix's prefetch gave for the source it fetched, and where in

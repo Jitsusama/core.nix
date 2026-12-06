@@ -285,7 +285,7 @@ fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
         ),
         ("hash-spaced", "sha256-x and it needs no round"),
         ("hash-escape", "sha256-\u{1b}[2Jx"),
-        ("hash-bare", "x"),
+        ("hash-bare", "words-of-its-own"),
         ("hash-short", "sha256-"),
     ] {
         let mut after = lock(B, "n");
