@@ -106,6 +106,95 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
 }
 
 #[test]
+fn slack_giving_no_answer_of_a_unit_stops_the_round_and_rests_no_unit() {
+    let stand_in = StandIn::new(planted);
+    // A channel whose history Slack fails to give, saying nothing of
+    // why, and one it gives.
+    let wants = "slack/harbour/channels/C2\n\
+                 slack/harbour/channels/C3\n";
+    let sensing = Sensing::started("unanswered", &stand_in, wants);
+    until("Slack was never asked of the channel it fails on", || {
+        times(&stand_in.heard(), "channel=C2&limit=1 ") > 0
+    });
+    let rounds = times(&stand_in.heard(), "client.counts");
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + 2
+    });
+    assert_eq!(
+        sensing.journalled("<4>Slack stopped a round of reading for cells"),
+        1,
+        "no answer is a stop, said as one: {}",
+        sensing.kept("journal")
+    );
+    assert_eq!(
+        sensing.journalled("Slack wouldn't read with this sign-in"),
+        0,
+        "and no word on the unit, which rests nowhere: {}",
+        sensing.kept("journal")
+    );
+    let heard = stand_in.heard();
+    assert_eq!(
+        times(&heard, "channel=C3&limit=1 "),
+        0,
+        "the round it stopped asks Slack nothing more: {heard:?}"
+    );
+}
+
+/// The planted Slack, but answering a fault of its own whenever it is
+/// asked what the channel the mention waits in, `C4`, is.
+fn unsortable(line: &str) -> String {
+    if line.contains("conversations.info?channel=C4") {
+        r#"{"ok": false, "error": "internal_error"}"#.into()
+    } else {
+        planted(line)
+    }
+}
+
+#[test]
+fn a_conversation_slack_twice_faults_on_sorting_rests_and_the_units_are_read_on() {
+    let stand_in = StandIn::new(unsortable);
+    let wants = "slack/harbour/channels/C3\n\
+                 slack/harbour/mentions/U0\n";
+    let sensing = Sensing::started("unsortable", &stand_in, wants);
+    // The second stop running at the one conversation rests it. The
+    // daemon asks what the conversation is for the person's own list
+    // too, each round, so what is asked for cells is told by its stops.
+    let stops = || sensing.journalled("<4>Slack stopped a round of reading for cells");
+    until("Slack never stopped a second round", || stops() >= 2);
+    let heard = stand_in.heard();
+    let (rounds, read) = (
+        times(&heard, "client.counts"),
+        times(&heard, "channel=C3&limit=1 "),
+    );
+    // The ten rounds the asking rests after that stop, and eight more.
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + 18
+    });
+    let heard = stand_in.heard();
+    assert_eq!(
+        stops(),
+        2,
+        "a conversation Slack faulted on twice running, asked what it is, is asked \
+         nothing of for cells while it rests, so no round stops at it: {}",
+        sensing.kept("journal")
+    );
+    assert!(
+        times(&heard, "channel=C3&limit=1 ") >= read + 6,
+        "so the units are read each round, where each was held to a read each time \
+         the rest after a stop ended: {heard:?}"
+    );
+    let found = sensing.found();
+    assert!(
+        !found.iter().any(|line| line.contains("\"C4\"")),
+        "and a message waiting in it is told by no place while Slack hasn't said it \
+         is a channel: {found:?}"
+    );
+    until("the receptor never said it reads again", || {
+        states(&sensing).contains("reading")
+    });
+}
+
+#[test]
 fn a_daemon_whose_every_unit_slack_wont_read_says_itself_failing() {
     let stand_in = StandIn::new(planted);
     // A channel the sign-in can't read, and a thread of it.
