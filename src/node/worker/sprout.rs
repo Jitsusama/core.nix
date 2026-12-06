@@ -1,12 +1,13 @@
 //! A lane a worker's session sprouts below the hold it runs in: asked on
 //! the worker socket with words alone, started as any strict lane on this
-//! machine, counted toward the cell that asked, and ended once the hold
-//! above it is gone. One that names a room beside this one
-//! ([`siblings`]) is asked of that room instead, in a tree it cuts for
-//! the zone named, and is no sprout of a hold here. Which hold that is, the node keeps in its book of
-//! starts and, for as long as the sprout is held, in a file of its own
-//! beside that book ([`kept_by`]), so the book letting its line go never
-//! parts a sprout from its family.
+//! machine, or at a room's fence level where this machine is a room
+//! ([`fenced_as`]), counted toward the cell that asked, and ended once
+//! the hold above it is gone. Which hold that is, the node keeps in its
+//! book of starts and, for as long as the sprout is held, in a file of
+//! its own beside that book ([`kept_by`]), so the book letting its line
+//! go never parts a sprout from its family. One that names a room
+//! beside this one ([`siblings`]) is asked of that room instead, in a
+//! tree it cuts for the zone named, and is no sprout of a hold here.
 //!
 //! Who asks is never what the ask says. The kernel names the asking
 //! process, the node's own record of the holds names the one it runs
@@ -114,6 +115,27 @@ fn siblings<S: Store>(shared: &Shared<S>) -> Result<Vec<String>, String> {
     Ok(beside)
 }
 
+/// The fence a lane sprouted from `hold` declares, begun `beside` on
+/// another room or here. Strict wherever a person's things may be, as
+/// a child of an agent's session always is. A room's image starts no
+/// session strict, its fence level being a lane's there, so a lane
+/// that begins on a room declares the agent fence: beside, where the
+/// room asked keeps it only as a room opening nothing of the person's
+/// over a link its key proved and holds it strict, so refuses it,
+/// anywhere else; and here, where no person works on this machine and
+/// its agent fence opens nothing of theirs
+/// ([`Shared::opens_nothing`]). A hold this node said it started
+/// strict still sprouts only a strict lane, so none is looser than
+/// its asker's.
+fn fenced_as<S: Store>(shared: &Shared<S>, hold: &str, beside: bool) -> FenceKind {
+    let a_room = || shared.processes.is_unattended() && shared.opens_nothing();
+    if crate::hold::fenced_in(&shared.held, hold) != Some(Kind::Strict) && (beside || a_room()) {
+        FenceKind::Fence
+    } else {
+        FenceKind::Strict
+    }
+}
+
 /// Where the sprout `asked` from `hold` begins: in the folder it names
 /// within that hold's tree here ([`folder_within`]); or, where it names
 /// a room beside this one ([`siblings`]), in a tree that room cuts for
@@ -172,14 +194,16 @@ fn begins<S: Store>(shared: &Shared<S>, hold: &str, asked: &Sprouting) -> Result
 }
 
 /// Starts the lane `asked` sprouts below the hold process `pid` runs in,
-/// as a bare `pi` in the strict fence on this machine, through the
+/// as a bare `pi` in the strict fence on this machine, or the agent
+/// fence where it is a room ([`fenced_as`]), through the
 /// node's own start, so its limits, the person's stop and the machine's
 /// most sessions hold it as they hold any agent's start; or why not, in
 /// one line. It waits for no room: one refused now is refused. One that
 /// names a room beside this one ([`begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
-/// it, saying which cell asked; it is kept as no sprout of the hold
-/// here, since that room's sweep knows nothing of this one's holds.
+/// it, saying which cell asked and declaring the agent fence; it is
+/// kept as no sprout of the hold here, since that room's sweep knows
+/// nothing of this one's holds.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     pid: i32,
@@ -217,6 +241,16 @@ pub(super) async fn sprout<S: Store>(
         }
     };
     let beside = on != shared.machine;
+    let fence = fenced_as(shared, &hold, beside);
+    let first = first_words(&session.address, words);
+    // A room keeps a fence looser than strict only for a session it
+    // can tell, as it can a sprout's own command word for word, whose
+    // guard ends it where it would begin in that room's home.
+    let command = if beside {
+        crate::sprout::command(&first, None)
+    } else {
+        vec!["pi".to_owned(), first]
+    };
     let start = Start {
         work: Work {
             needs: vec![Need::Machine(on)],
@@ -225,13 +259,13 @@ pub(super) async fn sprout<S: Store>(
             may_wait: false,
             lasts: None,
             fence: Some(DeclaredFence {
-                kind: FenceKind::Strict,
+                kind: fence,
                 from: FenceFrom::Spawn,
             }),
         },
         folder,
         strict: true,
-        command: vec!["pi".to_owned(), first_words(&session.address, words)],
+        command,
         may_cost: false,
         carries: false,
         once: None,
@@ -246,7 +280,7 @@ pub(super) async fn sprout<S: Store>(
     node.client = None;
     node.client_started = None;
     node.vouched = Some(Arc::new(Vouched {
-        by: By::Agent(Kind::Strict),
+        by: By::Agent(fence.into()),
         charged: Some(session.id.clone()),
         unfenced: None,
         sprouted_from: Some(hold.clone()),

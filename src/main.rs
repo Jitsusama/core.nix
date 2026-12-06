@@ -641,8 +641,11 @@ enum Action {
     /// A link alone is its seed, and words after -- may start with a
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
-    /// a strict lane on its own machine below its own hold, in its tree
-    /// or a folder within it, taking its words and --in alone.
+    /// a lane on its own machine below its own hold, in its tree or a
+    /// folder within it, or with --on a lane on a room beside its own,
+    /// in a tree that room cuts for the zone --in names; strict, or at
+    /// the fence level where it begins on a room. It takes its words,
+    /// --in and --on alone.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
     /// Forks a session of this machine into a new one.
@@ -7514,10 +7517,18 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         ));
     }
     let ask = if let Some(on) = asked.on {
-        let zone = asked.folder.map(|named| match named.to_str() {
-            Some(place) => PathBuf::from(place.strip_prefix("//").unwrap_or(place)),
-            None => named,
-        });
+        // A zone is plain words, so one that isn't text is refused here
+        // rather than sent as what it isn't.
+        let zone = match asked.folder.as_deref().map(Path::to_str) {
+            Some(Some(place)) => Some(place.strip_prefix("//").unwrap_or(place).to_owned()),
+            Some(None) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "--in names a zone with --on, a path of plain parts, and this one isn't text",
+                ));
+            }
+            None => None,
+        };
         serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
     } else {
         let folder = asked.folder.map(std::path::absolute).transpose()?;
