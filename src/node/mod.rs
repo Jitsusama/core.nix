@@ -28145,6 +28145,37 @@ esac
             "the seat the first gave is the one the second's sessions write home \
              through, so the first, refused before any start, leaves it: {answered}"
         );
+        shares.take_back("osprey", QUEST).expect("taken back");
+
+        // By hand (g24): with an ask dropped with no answer counted
+        // as one that landed nowhere, this leg fails. The second is
+        // dropped where the seat's mark can't be read or written, so
+        // its carry is refused before anything is asked of tern.
+        let first = tern.asks_carry(6, "osprey").await;
+        let mark = shares.state.join("given/osprey").join(QUEST);
+        let mode = |mode| {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&mark, fs::Permissions::from_mode(mode)).expect("its mode");
+        };
+        mode(0o000);
+        if fs::read(&mark).is_ok() {
+            // Root reads it all the same, so nothing here is dropped.
+            return;
+        }
+        let asking = json!({"id": 7, "ask": "carry", "quest": QUEST, "to": "osprey"});
+        tern.client.ask(asking).await;
+        let dropped = tern.client.next().await;
+        mode(0o644);
+        assert!(
+            message(&dropped).contains("nothing is asked of tern"),
+            "the second is refused before it is asked, and so dropped: {dropped}"
+        );
+        let answered = tern.answers(first, failed("find")).await;
+        assert!(
+            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            "what an ask dropped beside it found can't be told, so the first, \
+             refused before any start, leaves the seat it gave: {answered}"
+        );
     }
 
     // Council 000007 of 6 December: the seat an ask gave and one a
