@@ -408,7 +408,8 @@ impl Told {
                 if let Some(from) = counted {
                     unread.insert(session.clone(), from);
                 }
-                missed.insert(session, now);
+                // REDMUT: a tick that can't look counts the day on
+                missed.insert(session, before.unwrap_or(now));
             } else {
                 let first = before.filter(|first| *first <= now).unwrap_or(now);
                 let (twice, from) = found_twice(counted, now);
