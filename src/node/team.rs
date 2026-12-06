@@ -420,8 +420,7 @@ mod tests {
         }
     }
 
-    /// The teams of `sessions`, by id, titled as `titles` says, with
-    /// `parked` parked.
+    /// The teams of `sessions` by id, titled as `titles` says, `parked` parked.
     fn worked_out(
         sessions: &[Session],
         titles: &[(&str, &str)],

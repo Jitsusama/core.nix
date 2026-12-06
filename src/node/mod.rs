@@ -30519,6 +30519,56 @@ esac
         assert_eq!(listed.title.as_deref(), Some("pi - lane"), "{listed:?}");
     }
 
+    // For the map (Joel, 2026-12-05, "the map should show which cells
+    // create which cells"): a session's record names who asked for its
+    // cell, as the newest line of this node's book for its hold says it,
+    // so a map draws a cell by its maker and not by the hand that ran its
+    // start. A hold started again by one that names none names none.
+    #[tokio::test]
+    async fn a_sessions_record_names_who_its_newest_start_said_asked_for_it() {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let line = |after: i64, by: Value, maker: Option<Value>| {
+            let mut line = json!({
+                "at": at + after, "by": by, "machine": "tern", "held": "5e551011",
+            });
+            if let Some(maker) = maker {
+                line["made_by"] = maker;
+            }
+            line.to_string()
+        };
+        let hand = || json!({"Agent": "fence"});
+        let a_cell = || Some(json!({"cell": "7WRKR1"}));
+        let the_person = || Some(json!("person"));
+        let mut listed = None;
+        for (book, named) in [
+            (vec![line(0, hand(), a_cell())], a_cell()),
+            (vec![line(0, json!("Person"), the_person())], the_person()),
+            (
+                vec![line(0, hand(), a_cell()), line(1, hand(), the_person())],
+                the_person(),
+            ),
+            (vec![line(0, hand(), a_cell()), line(1, hand(), None)], None),
+        ] {
+            let lines = json!(book.join("\n"));
+            let one =
+                skiff_lists_what_it_relayed_to_tern(Some(&lines), |one| one.held.is_some()).await;
+            let record = serde_json::to_value(&one).expect("a record is said");
+            assert_eq!(
+                record.get("made_by"),
+                named.as_ref(),
+                "after {book:?}: {record}"
+            );
+            listed = Some(record);
+        }
+        // A later build may say a maker in a shape this one can't read,
+        // which costs a reader of its record that word and not the record.
+        let mut later = listed.expect("the last of them was listed");
+        later["made_by"] = json!({"crew": ["7WRKR1"]});
+        let read: Session = serde_json::from_value(later).expect("the record still reads");
+        let said = serde_json::to_value(&read).expect("a record is said");
+        assert_eq!(said.get("made_by"), None, "{said}");
+    }
+
     #[tokio::test]
     async fn the_machine_a_start_landed_on_shows_its_title_too() {
         let dir = tempfile::tempdir().expect("a temporary folder");
