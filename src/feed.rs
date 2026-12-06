@@ -1381,6 +1381,31 @@ mod tests {
             None,
             "a reviews file holding an author was read"
         );
+        // Nor one holding a call's event, or a change kept for another
+        // reason, where the same file with its change alone is read.
+        let since = now.to_string();
+        let sound = json!({"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+            "since": since});
+        written["items"] = json!([sound]);
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
+            Some(1),
+            "a reviews file holding its change alone wasn't read"
+        );
+        for planted in [
+            json!({"event": "abc123defghi", "reason": "summary-written", "since": since}),
+            json!({"repo": "jsama/tern", "number": 12, "reason": "summary-written",
+                "since": since}),
+        ] {
+            written["items"] = json!([sound, planted]);
+            fs::write(&file, written.to_string()).expect("planted");
+            assert_eq!(
+                read(state.path(), Source::Reviews, "work", now),
+                None,
+                "a reviews file holding {planted} was read"
+            );
+        }
     }
 
     #[test]

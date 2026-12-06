@@ -62,7 +62,20 @@ fn reviews_names_a_change_asking_review_and_never_an_author_or_an_event() {
     assert_eq!(kept[0]["repo"], "jsama/kestrel");
     assert_eq!(kept[0]["number"], 12);
     assert_eq!(kept[0]["reason"], "review-asked");
-    assert!(kept[0].get("by").is_none(), "{kept:?}");
+    let mut fields: Vec<&str> = kept[0]
+        .as_object()
+        .expect("an item")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        ["number", "reason", "repo", "since"],
+        "an item holds what points at its change, why and since when, and no other field"
+    );
+    let record = dir.path().join("receptors").join("reviews.json");
+    let stood = fs::read(&record).expect("its record");
     assert!(
         !dir.path()
             .join("receptors")
@@ -99,6 +112,11 @@ fn reviews_names_a_change_asking_review_and_never_an_author_or_an_event() {
         assert_eq!(said.status.code(), Some(64), "{wrong:?}: {refusal}");
         assert!(refusal.contains(why), "{wrong:?}: {refusal}");
         assert_eq!(items(), kept, "{wrong:?} left its items as they stood");
+        assert_eq!(
+            fs::read(&record).expect("its record"),
+            stood,
+            "{wrong:?} left its record as it stood"
+        );
     }
 
     let said = reviews(&["--owner", "jsama"]);
