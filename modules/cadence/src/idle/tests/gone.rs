@@ -134,3 +134,29 @@ fn a_day_of_ticks_that_read_no_presence_at_all_forgets_nobody() {
         "a session unread for a day since a tick last couldn't look is kept still: {told:?}"
     );
 }
+
+#[test]
+fn one_tick_unread_a_day_after_a_tick_that_couldnt_look_forgets_nobody() {
+    // A tick that read no presence at all, then no tick for a day, the
+    // machine asleep: the first tick back, reading the others and not
+    // it, found its day ended, counted from the tick that couldn't
+    // look, and dropped it whole though no tick had missed it before.
+    let mut told = Told::default();
+    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+    let from = NOW + 3600;
+    ticks(&mut told, &[], &[from]);
+    let back = from + MISSED_AT_MOST + 300;
+    seen(&mut told, &[other()], back);
+    assert_eq!(
+        (told.woken.len(), told.heard.len(), told.unread.get("s-1")),
+        (1, 1, Some(&back)),
+        "one tick unread, a day after a tick that couldn't look, dropped a session, or \
+         didn't count it unread"
+    );
+    // Unread at the next tick too, it is gone, as ever.
+    seen(&mut told, &[other()], back + 300);
+    assert!(
+        emptied(&told),
+        "unread at the tick after as well, it is kept still: {told:?}"
+    );
+}

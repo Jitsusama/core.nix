@@ -376,7 +376,11 @@ impl Told {
     /// session. Nor does it bring the day's end: it couldn't look, so
     /// the day a session may go unread begins anew at it. Counted on
     /// through such ticks, a folder unlistable for a day dropped every
-    /// record at one of them, the same forgetting a day late. The
+    /// record at one of them, the same forgetting a day late. And the
+    /// day's end takes only a session a tick that could look had missed
+    /// before: begun at a tick that couldn't, with no tick for a day
+    /// after, it took one at the first tick back to read others and not
+    /// it, which one presence being written is enough for. The
     /// journal is told too whose wake is dropped, since a
     /// session asked twice of one step otherwise shows two asks and
     /// nothing between them.
@@ -410,7 +414,7 @@ impl Told {
                 let (twice, from) = found_twice(counted, now);
                 if twice {
                     gone.insert(session, TWICE_UNREAD);
-                } else if now - first >= MISSED_AT_MOST {
+                } else if counted.is_some() && now - first >= MISSED_AT_MOST {
                     gone.insert(session, A_DAY_UNREAD);
                 } else {
                     unread.insert(session.clone(), from);
