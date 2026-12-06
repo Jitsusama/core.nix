@@ -83,6 +83,9 @@ ShellRoot {
             case "behind":
                 root.behind();
                 break;
+            case "unsaid":
+                root.unsaid();
+                break;
             }
         } catch (error) {
             Expect.fail(error.message);
@@ -240,8 +243,16 @@ ShellRoot {
             JSON.stringify([root.placesFocused, root.focusedId]));
         root.placesFocused = [];
         root.handOverKept(1, "behind", "s-54", [90, 92]);
+        root.listElsewhere();
+    }
+
+    // Window 92 on another workspace niri lists, past the laptop's empty
+    // last, as the monitor still lists none to keep the place on.
+    function listElsewhere() {
         Niri.windows = Object.assign({}, Niri.windows, { "92": { id: 92, pid: 920,
             "workspace_id": 14, opened: "kitty", layout: { "pos_in_scrolling_layout": [1, 1] } } });
+        Niri.workspaces = Object.assign({}, Niri.workspaces, { "14": { id: 14, idx: 3,
+            output: "Virtual-1", "is_focused": false } });
     }
 
     // The same behind an ask of the window the keys are in, spent as one
@@ -261,6 +272,27 @@ ShellRoot {
         Expect.expect("and is said once, as niri tells its own asks bring the keys back",
             JSON.stringify(root.placesFocused) === '["niri told its last column"]'
                 && root.focusedId === "s-54",
+            JSON.stringify([root.placesFocused, root.focusedId]));
+        root.placesFocused = [];
+        root.handOverKept(1, "unsaid", "s-55", [90, 92]);
+        root.listElsewhere();
+    }
+
+    // The same, its earlier ask never told, as when its window closes on
+    // the way: given up on, the wait says its landing as it ends.
+    function unsaid() {
+        const waiting = Sessions.reopening?.waiting;
+        if (!waiting)
+            return;
+        Expect.expect("behind an ask niri never tells, it's told but not said yet",
+            waiting.landsOn?.told === true && root.placesFocused.length === 0,
+            JSON.stringify([waiting, root.placesFocused]));
+        Sessions.patienceTimer.stop();
+        Sessions.patienceTimer.triggered();
+        Expect.expect("and is said as its wait ends",
+            JSON.stringify(root.placesFocused)
+                === '["the keys there already, said as its wait ended"]'
+                && root.focusedId === "s-55",
             JSON.stringify([root.placesFocused, root.focusedId]));
         Qt.exit(0);
     }
@@ -872,6 +904,17 @@ ShellRoot {
         Expect.expect("and one asked alone and by the walk next, too",
             told() && Sessions.reopening.focusing.length === 0
                 && Sessions.focusingAlone.length === 0, JSON.stringify(Sessions.reopening));
+        front(10);
+        Niri.current = 91;
+        Sessions.focusingAlone = [95, 95];
+        Sessions.reopening.focusing = [95];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        front(14);
+        Niri.current = 95;
+        Expect.expect("and one asked alone twice running, then by the walk",
+            told() && Sessions.reopening.focusing.length === 0
+                && Sessions.focusingAlone.length === 0, JSON.stringify(Sessions.reopening));
         // Asked after focuses on other screens, it lands on the screen of
         // the last niri carries out, or where the keys are if it carries
         // out none, so it's the walk's on any of them: here one earlier
@@ -1011,10 +1054,19 @@ ShellRoot {
         // One niri no longer lists, and one at the head for the window the
         // keys are in, are asks niri tells nothing for, so none is waited on.
         Niri.windows = listed;
-        Sessions.focusingAlone = [91, 93, 95];
+        Sessions.focusingAlone = [93, 91, 95];
         Expect.expect("those niri tells nothing for are left out of what it waits on",
             JSON.stringify(Sessions.landsOnFor(2, Sessions.reopening).before) === "[95,91,96]",
             JSON.stringify(Sessions.landsOnFor(2, Sessions.reopening)));
+        // An empty workspace's focus, asked as null (comeHome), is carried
+        // out by niri taking the keys nowhere, so it's waited on.
+        const focusing = Sessions.reopening.focusing;
+        Sessions.focusingAlone = [null, 91];
+        Sessions.reopening.focusing = [];
+        Expect.expect("an empty workspace's focus is waited on, and the window after it",
+            JSON.stringify(Sessions.landsOnFor(2, Sessions.reopening).before) === "[null,91,96]",
+            JSON.stringify(Sessions.landsOnFor(2, Sessions.reopening)));
+        Sessions.reopening.focusing = focusing;
         Sessions.leftWhenFocused = { to: 95, own: [] };
         Sessions.reopening.focusing = [];
         Sessions.focusingAlone = [95];

@@ -1170,6 +1170,7 @@ Singleton {
                 root.openedForWalk(reopening, entry.id);
             reopening.behind.push({ entry, waiting });
             root.besideKept(entry.id, waiting.kept);
+            root.landingLeft(reopening);
             reopening.waiting = null;
             reopenPatience.stop();
             reopenSoon();
@@ -1204,6 +1205,7 @@ Singleton {
             return;
         }
         root.besideKept(entry.id, waiting.kept);
+        root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
         reopenSoon();
@@ -1662,6 +1664,16 @@ Singleton {
         on.said = true;
         root.landingSaid(going.waiting.id, how);
     }
+    // A landing told but not yet said as its wait ends, said now, as an
+    // ask before it niri never told (its window closed on the way) would
+    // otherwise leave it unsaid; the line says it was said late.
+    function landingLeft(going) {
+        const on = going?.waiting?.landsOn ?? null;
+        if (on === null || on.told !== true || on.said === true)
+            return;
+        on.said = true;
+        root.landingSaid(going.waiting.id, `${on.how}, said as its wait ended`);
+    }
     // The one saying of how session `id`'s landing ended, from here or as
     // reopenNext asks it, so the cases hear the line the journal gets.
     function landingSaid(id, how) {
@@ -1777,6 +1789,8 @@ Singleton {
     // left out of the asks it waits on, as niri tells nothing for them: one
     // niri no longer lists, and one at the head for the window the keys are
     // in (pastRepeats), so one told as asked behind them is said at once.
+    // A null ask, an empty workspace's (comeHome), is kept, as niri carries
+    // it out by taking the keys nowhere.
     // Null with no screen in use known.
     function landsOnFor(workspace, going) {
         const output = Niri.workspace()?.output ?? null;
@@ -1786,10 +1800,10 @@ Singleton {
         const end = root.leftWhenFocused?.to ?? null;
         const before = root.pastRepeats((end === null
             || asked.some(id => String(id) === String(end)) ? asked : asked.concat([end]))
-            .filter(id => Niri.windows[id] !== undefined));
+            .filter(id => id === null || Niri.windows[id] !== undefined));
         const outputs = [output];
         for (const id of before) {
-            const window = Niri.windows[id];
+            const window = id === null ? undefined : Niri.windows[id];
             const there = window === undefined ? null
                 : Niri.workspace(window.workspace_id)?.output ?? null;
             if (there !== null && !outputs.includes(there))
@@ -3466,6 +3480,8 @@ Singleton {
     // and placed if it comes later (reopenedWindow). One whose window opened
     // but couldn't be placed yet, as while its screen is away, is left to
     // the check once the last is placed.
+    // Read by its case, that a wait given up on says its landing.
+    readonly property alias patienceTimer: reopenPatience
     Timer {
         id: reopenPatience
         interval: 30000
@@ -3479,8 +3495,10 @@ Singleton {
             else if (waiting && waiting.at !== null)
                 root.reopening.placed.push({ id: waiting.opened, at: waiting.at,
                     away: waiting.away });
-            if (root.reopening)
+            if (root.reopening) {
+                root.landingLeft(root.reopening);
                 root.reopening.waiting = null;
+            }
             root.reopenNext();
         }
     }
@@ -4121,6 +4139,7 @@ Singleton {
             return;
         console.info(`sessions: ${waiting.id}'s viewer waited on no more, as ${why}`);
         reopening.begun = reopening.begun.filter(id => id !== waiting.id);
+        root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
         reopenSoon();

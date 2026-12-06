@@ -228,8 +228,9 @@ ShellRoot {
         } catch (error) {
             resumeThrew = error.message;
         }
-        Expect.expect("a resume of an id that's no text is taken as its JSON", resumeThrew === null,
-            String(resumeThrew));
+        Expect.expect("a resume of an id that's no text is taken as its JSON",
+            resumeThrew === null && Sessions.beginning.includes('{"toString":0}'),
+            `${resumeThrew} ${JSON.stringify(Sessions.beginning)}`);
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
             JSON.stringify(root.leftBegun.slice(2))
                 === '["s-saved reopened","s-saved resumed"]',

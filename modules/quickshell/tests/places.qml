@@ -1452,13 +1452,15 @@ QtObject {
         const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\ufe0f", "\u{1D172}",
             "\u{1D17B}", "\u034e", "\u0350", "\u115e", "\u1161", "\u17b3", "\u17b6", "\u180a",
             "\u1810", "\u3163", "\u3165", "\uff9f", "\uffa1", "\uffef", "\u{DFFFF}", "\u{F0000}",
-            "\u{1BC9F}", "\u{1BCA4}"];
+            "\u{1BC9F}", "\u{1BCA4}", "\u007e", "\u00a0", "\u00ac", "\u00ae", "\u2027", "\u2070",
+            "\ufffc", "\ufffd", "\ufdff", "\ufe10", "\ud7ff", "\ue000"];
         expect("and the marks beside them, that draw, stay whole",
             seen.filter(mark => !Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
                 .map(mark => mark.codePointAt(0).toString(16)), []);
         expect("a selector after the one it changes stays, and one opening or after one goes",
-            [Viewers.wordsSaid("a\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80)],
-            ["\"a\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\""]);
+            [Viewers.wordsSaid("a\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80),
+                Viewers.wordsSaid("\ufe10\ufdff\ufe10\ufe10", 80)],
+            ["\"a\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"", "\"\ufe10\ufdff\ufe10\ufe10\""]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);
