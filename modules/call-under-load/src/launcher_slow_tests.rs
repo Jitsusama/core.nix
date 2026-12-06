@@ -266,17 +266,20 @@ fn a_stall_the_watch_keeps_apart_from_his_pick_s_is_held_to_its_own_numbers() {
             "`{past}` wasn't read by the numbers of the stall its watch keeps apart"
         );
     }
-    // With no pick said, it's held to the line's end, as the head's is.
-    assert_eq!(
-        super::ended(
-            370.0,
+    // With no pick said, it's held to the line's end, as the head's is:
+    // one that ended 2 ms before the line was written, and one a ms
+    // later.
+    for (began, read) in [(228, Ended::Stalled(200.0)), (229, Ended::Before(200.0))] {
+        let past = format!(
             " from the ask, its longest stall 160 ms, 210 ms in: x, closed first; not usable \
-             before 200 ms, after a stall of 140 ms begun 60 ms in"
-        ),
-        Ended::Stalled(200.0),
-        "a stall kept apart that ended before the line was written wasn't one his keys sat \
-         behind"
-    );
+             before 200 ms, after a stall of 140 ms begun {began} ms in"
+        );
+        assert_eq!(
+            super::ended(370.0, &past),
+            read,
+            "`{past}` wasn't held to the line's end by the stall its watch keeps apart"
+        );
+    }
 }
 
 #[test]
