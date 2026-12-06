@@ -846,12 +846,17 @@ impl Places {
     /// quest's folder kept under the machine's name is read as
     /// [`Self::sibling_given`] reads the one it is asked of, so a
     /// name that is no quest's, a folder holding neither mark and
-    /// another word kept there name it not.
+    /// another word kept there name it not. The record is that end's
+    /// last word, of the quests this machine is served or reaches
+    /// alone: a machine it gave only others is kept under none.
     ///
     /// # Errors
     ///
     /// When this machine can't say, as [`Self::sibling_given`], and
     /// when the quests kept under the machine's name can't be listed.
+    /// A record last kept with a fault is one such for every machine,
+    /// kept under a quest or not, until that end next says which
+    /// machines it gave its quests and the keep ends with no fault.
     pub fn sibling_named(&self, machine: &str) -> io::Result<bool> {
         if !sibling_name(machine) || !self.siblings_stand()? {
             return Ok(false);
@@ -870,11 +875,11 @@ impl Places {
         };
         for quest in quests {
             let quest = quest.map_err(|error| named(&error))?.file_name();
-            let Some(quest) = quest.to_str() else {
+            let Some(quest) = quest.to_str().filter(|quest| is_quest(quest)) else {
                 continue;
             };
             for word in [SIBLING_GIVEN, SIBLING_REACHES] {
-                if self.sibling_said(machine, quest, word)? {
+                if self.sibling_marked(machine, quest, word)? {
                     return Ok(true);
                 }
             }
@@ -926,6 +931,14 @@ impl Places {
         if !sibling_name(machine) || !is_quest(quest) || !self.siblings_stand()? {
             return Ok(false);
         }
+        self.sibling_marked(machine, quest, word)
+    }
+
+    /// Whether the mark `word` is kept of `machine` and `quest`, each
+    /// a name the record keeps, in a record that stands
+    /// ([`Self::siblings_stand`]): a file there, in folders that are
+    /// each a folder and no link.
+    fn sibling_marked(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
         let named = |name: &str, error: &io::Error| {
             io::Error::new(error.kind(), format!("{name}: {error}"))
         };
@@ -25738,7 +25751,7 @@ mod tests {
             "another word, a folder that is no quest's, one holding no mark and a mark \
              under no quest name it not"
         );
-        for unfit in ["auk", "../tern", "", "tern/.."] {
+        for unfit in ["auk", "../tern", "", "tern/..", "tern/../tern"] {
             assert!(
                 !named(unfit).expect("read"),
                 "{unfit:?} is kept under no quest, or is no machine's name"
@@ -25746,8 +25759,13 @@ mod tests {
         }
         let unkept = state.join(SIBLINGS_UNKEPT);
         fs::write(&unkept, "").expect("the last keep's fault");
-        let refused = named("tern").expect_err("a record not kept as last said");
-        assert!(refused.to_string().contains(SIBLINGS_UNKEPT), "{refused}");
+        for kept in ["tern", "auk"] {
+            let refused = named(kept).expect_err("a record not kept as last said");
+            assert!(
+                refused.to_string().contains(SIBLINGS_UNKEPT),
+                "{kept}, kept under a quest or not: {refused}"
+            );
+        }
         fs::remove_file(&unkept).expect("kept whole again");
         std::os::unix::fs::symlink(state.join("siblings/tern"), state.join("siblings/coot"))
             .expect("a link where a machine's folder goes");
