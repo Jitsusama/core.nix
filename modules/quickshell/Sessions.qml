@@ -1534,9 +1534,11 @@ Singleton {
             const alone = root.focusingAlone.findIndex(now);
             if (going) {
                 // One asked with no walk running was asked before any of
-                // the walk's, so carrying it out passes none of them.
-                going.focusing = asked >= 0 ? going.focusing.slice(asked + 1)
-                    : alone >= 0 ? going.focusing : [];
+                // the walk's, so carrying it out passes none of them, even
+                // where the walk asked the same window since: niri carries
+                // the first ask out first.
+                going.focusing = alone >= 0 ? going.focusing
+                    : asked >= 0 ? going.focusing.slice(asked + 1) : [];
                 going.unlisted = null;
                 // Back where he began, by his move or a give-back niri
                 // carried out, every focus asked before is spent: only
@@ -1572,6 +1574,10 @@ Singleton {
             // may still be his, as it was before there were landings.
             if ((ended || asked >= 0 || alone >= 0) && going)
                 root.askCarriedOut(going);
+            // A focus in neither list, nor the last walk's end, ends them,
+            // and with them what a landing waits on before its own asks.
+            else if (going?.waiting?.landsOn)
+                going.waiting.landsOn.before = [];
             if (asked >= 0 || alone >= 0)
                 return;
             // The walk's own focus of a place, as niri tells it, is none of
@@ -1595,9 +1601,10 @@ Singleton {
         // keys do.
         function onRevisionChanged() {
             const going = root.reopening;
+            if (!going || (going.waiting?.landsOn ?? null) === null)
+                return;
             const keys = Niri.focused ?? Niri.workspace()?.active_window_id ?? null;
-            if (going && keys === null
-                && root.walksLanding(going) === "last")
+            if (keys === null && root.walksLanding(going) === "last")
                 root.landingTold(going, "niri told its empty workspace", true);
         }
     }
@@ -1616,7 +1623,6 @@ Singleton {
         if (before >= 0) {
             on.before = on.before.slice(before + 1);
             on.told = root.landingAt(on) === "last";
-            on.said = on.said === true && on.told;
         } else if (on.told !== true && root.landingAt(on) === "last") {
             on.told = true;
         }
@@ -1627,16 +1633,20 @@ Singleton {
     // landing that took his move from one spent before the walk's own.
     // Told by niri carrying out its own asks, or one after them, every ask
     // before them is `spent` too, so none of them carried out later can
-    // open it again.
+    // open it again. Told while asks before it are still to come, it may
+    // open again as they move the keys, so it's said only once none are,
+    // and the cases hear it (placeFocused).
+    signal placeFocused(string id, string how)
     function landingTold(going, how, spent) {
         const on = going.waiting.landsOn;
         on.told = true;
         if (spent)
             on.before = [];
-        if (on.said === true)
+        if (on.said === true || on.before.length > 0)
             return;
         on.said = true;
         console.info(`sessions: ${going.waiting.id}'s place focused, ${how}`);
+        root.placeFocused(String(going.waiting.id), how);
     }
     // Where Joel goes while a walk can't take it from its joins and its
     // settling, as one kept idle, one begun in the window the last left the
@@ -1698,7 +1708,8 @@ Singleton {
         const window = Niri.current === null ? null : Niri.windows[Niri.current] ?? null;
         const space = Niri.current === null ? Niri.workspace()
             : window !== null ? Niri.workspace(window.workspace_id) : null;
-        if (!space || space.output !== on.output || space.idx !== root.landingIdx(on))
+        if (!space || !(on.outputs ?? [on.output]).includes(space.output)
+            || space.idx !== root.landingIdx(on, space.output))
             return null;
         if (window === null)
             return "last";
@@ -1716,9 +1727,9 @@ Singleton {
     // empty one niri keeps there. Read from the workspaces as niri tells
     // the focus, not as it was asked, since a screen just gone may still be
     // moving its workspaces onto this one then.
-    function landingIdx(on) {
+    function landingIdx(on, output) {
         const listed = Object.values(Niri.workspaces)
-            .filter(one => one.output === on.output && Number.isInteger(one.idx))
+            .filter(one => one.output === (output ?? on.output) && Number.isInteger(one.idx))
             .map(one => one.idx);
         return listed.length === 0 ? null : Math.min(on.workspace, Math.max(...listed));
     }
@@ -1730,7 +1741,11 @@ Singleton {
     // (askCarriedOut): those asked with no walk running first, then the
     // walk's, a window asked twice kept twice. The last walk's end is
     // asked into one of those lists (reopenDone), so it's added only where
-    // neither holds it. Null with no screen in use known.
+    // neither holds it. niri focuses the number on the screen the keys are
+    // on as it comes to the landing's asks: the one in use, or the last
+    // ask's, where niri lists that window, since niri may carry it out
+    // first or find nothing to do for it, so it may land on either. Null
+    // with no screen in use known.
     function landsOnFor(workspace, going) {
         const output = Niri.workspace()?.output ?? null;
         if (output === null)
@@ -1739,9 +1754,13 @@ Singleton {
         const end = root.leftWhenFocused?.to ?? null;
         const before = end === null || asked.some(id => String(id) === String(end)) ? asked
             : asked.concat([end]);
-        const on = { output, workspace, before, told: false };
+        const lastAsked = before.length === 0 ? undefined : Niri.windows[before[before.length - 1]];
+        const there = lastAsked === undefined ? null
+            : Niri.workspace(lastAsked.workspace_id)?.output ?? null;
+        const outputs = there === null || there === output ? [output] : [output, there];
+        const on = { output, outputs, workspace, before, told: false };
         on.told = root.landingAt(on) === "last";
-        on.said = on.told;
+        on.said = on.told && before.length === 0;
         return on;
     }
     // A session Joel asked for by itself, opened in time or late, is where
