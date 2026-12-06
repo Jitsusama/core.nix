@@ -1430,7 +1430,18 @@ Three seams shape a link:
   More machines over SSH may be named in `--ssh-file PATH`, a
   destination a line as `--ssh` takes it, each dialled with the node's
   `--ssh-option`s and `--remote-command`, so machines beside each other
-  link to each other without the node starting again. It is read,
+  link to each other without the node starting again. The flag may be
+  given more than once, so each file may have a writer of its own. The
+  files are read in the order given, and a destination two of them
+  name is dialled once, for the one given first: give first the file
+  whose word is to stand, as a room gives the one written from its
+  maker's list before the one written from the ways it holds. A
+  destination a later file was dialled for stays that file's until it
+  names it no longer. Once the file a destination was dialled for
+  names it no longer its link ends, and the read after dials it afresh
+  for another file that names it. A file that isn't there, or can't be
+  read, is said once in the node's log and passed over until a read
+  finds it, and holds up no other file's links. Each is read,
   refused and taken out of as a `--vias-file` is (below), and a line
   starting `-` or holding a space is said once and never dialled, since
   SSH could read it as a flag of its own. A line's machine is held to
