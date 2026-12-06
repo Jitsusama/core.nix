@@ -131,3 +131,86 @@ fn while_the_fault_stands_an_unclosed_runs_rider_stays_aboard_until_its_fall_is_
     );
     fs::remove_dir_all(&root).unwrap();
 }
+
+/// Whether a change may merge beside the run of the train under
+/// `root`, and whether its landing is kept, where its mark holds
+/// `mark` and can be neither taken away nor emptied.
+fn kept_by(root: &Path, mends: &impl Fn(bool), mark: &[u8]) -> (bool, bool) {
+    fs::write(folder(root).join("beside"), mark).unwrap();
+    mends(false);
+    let open = runs_beside(root, 160).is_some();
+    let kept = landing(root, |_| ()).is_err();
+    mends(true);
+    (open, kept)
+}
+
+// A mark that can be neither taken away nor emptied kept every
+// landing, whatever run it named: one a run long ended left, on a
+// file since made unwritable, refused each landing after it, and
+// every rider fell told to mend a folder that gave no change leave
+// to merge. `ready` heeds a mark only where it names the run the
+// train marks, so only such a mark keeps a landing: not one that
+// names another run, nor one beside no marked run, as a search's
+// candidate lands, nor beside a mark of the run that names none.
+// Where what marks the run can't be read, nothing says the mark
+// names another, and the landing is kept.
+#[test]
+fn a_stuck_mark_keeps_a_landing_only_where_it_names_the_run_the_train_marks() {
+    let (root, mends) = stuck("beside-unclosed-another");
+    let runs = folder(&root).join("runs");
+    let rows = [
+        ("100\n", Some("100\n"), (true, true)),
+        ("90\n", Some("100\n"), (false, false)),
+        ("40", Some("100\n"), (false, false)),
+        ("100\n", Some("the run\n"), (false, false)),
+        ("100\n", None, (false, false)),
+    ];
+    for (mark, marked, wanted) in rows {
+        match marked {
+            Some(marked) => fs::write(&runs, marked).unwrap(),
+            None => fs::remove_file(&runs).unwrap(),
+        }
+        assert_eq!(
+            kept_by(&root, &mends, mark.as_bytes()),
+            wanted,
+            "whether a change may merge beside the run, and whether the landing was kept, \
+             of a stuck mark {mark:?} where {marked:?} marks the run"
+        );
+    }
+    fs::create_dir(&runs).unwrap();
+    assert_eq!(
+        kept_by(&root, &mends, b"100\n"),
+        (false, true),
+        "a stuck mark that names a run didn't keep the landing where what marks the run \
+         couldn't be read"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// A stuck mark that couldn't be read was closed as it stood, however
+// the read failed: a folder in its place can never name a run, but a
+// read refused or failed by the disk may be read by the `ready` that
+// asks next, and the mark names its run then, mid-landing. Only a
+// mark that can never read as a run is closed unread: a folder, and
+// words that are no text. Any other keeps the landing.
+#[test]
+fn a_stuck_mark_that_cant_be_read_keeps_a_landing_unless_it_can_never_name_a_run() {
+    let (root, mends) = stuck("beside-unclosed-unread");
+    let mark = folder(&root).join("beside");
+    mends(false);
+    fs::set_permissions(&mark, fs::Permissions::from_mode(0o000)).unwrap();
+    let unread = fs::read_to_string(&mark).map_err(|why| why.kind());
+    let kept = landing(&root, |_| ()).is_err();
+    mends(true);
+    assert!(
+        unread == Err(io::ErrorKind::PermissionDenied) && kept,
+        "a stuck mark whose read was refused, which names a run once it reads, didn't \
+         keep the landing: read as {unread:?}"
+    );
+    assert_eq!(
+        kept_by(&root, &mends, b"\xff\xfe100\n"),
+        (false, false),
+        "a stuck mark that is no text, so reads as no run to anyone, kept the landing"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
