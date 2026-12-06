@@ -15,7 +15,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use super::super::hyphae::far;
+use super::super::hyphae::{far, unnamed};
 use super::far::{LATER, PLAN, asking, dialled, handed, hanging, heard, read_of, record_of, said};
 use crate::link::starts::Asks;
 use crate::share::exchange::Places;
@@ -292,6 +292,29 @@ async fn rooms_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
         "within the one wait, the machines beside having what was left of it: {:?}",
         began.elapsed()
     );
+
+    // The machines no record names are held to the same one wait:
+    // one that takes the ask and says nothing is waited on no
+    // longer, and is counted as asked; osprey is none of them.
+    let began = tokio::time::Instant::now();
+    let reading = unnamed(&asks, Some("osprey"), (BOTH, None, BY));
+    let mut reading = std::pin::pin!(reading);
+    let (_, terns) = asked_of(&mut tern, &mut reading).await;
+    let (_, _wrens) = asked_of(&mut wren, &mut reading).await;
+    terns
+        .send(Err("tern answers skiff for no such quest".to_owned()))
+        .expect("the node waits on it");
+    assert_eq!(
+        reading.await.expect_err("none answered for the quest"),
+        2,
+        "the one that refused and the one that said nothing were asked"
+    );
+    assert!(
+        began.elapsed() >= waited && began.elapsed() < waited + Duration::from_secs(1),
+        "within the one wait: {:?}",
+        began.elapsed()
+    );
+    assert!(osprey.try_recv().is_err(), "and osprey heard nothing more");
 }
 
 // HBZALA 8d55ded4: what a room may read is bounded by a record this
