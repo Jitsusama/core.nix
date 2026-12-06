@@ -1024,7 +1024,26 @@ The lines are:
    A record that can't be read, or that names none or another, says
    it of none; where none is kept as a link opens, the first end a
    key proved to say it made this machine is kept, as for a carry
-   said `proven`. No node reads `made` yet.
+   said `proven`. A worker's node that keeps such a record reads
+   `made`, whatever it says of who works there: it takes a relay
+   as the person's only where it is said `made`, and starts that as
+   a machine a person works on starts its link's relay, in the fence
+   it declares and no other, booked as relayed from its maker and
+   said in its log. It believes the word only of an asker that may
+   say it: where a person works, its own process or one it judges
+   the person's; where none does, one it can tell speaks for a link
+   (below), its sessions running as another account, and never of a
+   carry's arrival, whose look before it was judged its asker's.
+   Every other relay to such a machine is an agent's, a strictly
+   fenced one where its link's end was judged the person's, and is
+   taken as a machine no person works on takes one (below), a
+   person working there or not: counted, limited, booked and charged
+   there, its declared fence kept only as there. A refusal of one
+   says the link's end didn't say it came from the machine that made
+   this one. A node that keeps no such record, or declares itself no
+   worker, reads nothing in `made`: an end may say first that it
+   made the person's own machine, and that word turns nothing its
+   other machines relay there into an agent's.
    That node takes `"Relayed"` as a linked node's only from its own
    process or one it judges the person's, as a link's end is: none in
    an agent's unit, below a pi or a session's claim, or barred or
@@ -1218,7 +1237,12 @@ The lines are:
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
     record and the test a start it relays is said `made` by (frame
-    8), and no node reads it yet. A run
+    8). A worker's node that keeps that record reads it as it
+    reads a start's: a run said `made` runs as that machine's node
+    judged it, the person's as theirs and an agent's in its fence,
+    where no person works too; a run any other machine asks runs
+    strictly fenced where a person works, whoever it says asked,
+    and not at all where none does. A run
     saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
@@ -2384,7 +2408,8 @@ Three seams shape a link:
   that with the fault in the log, and none is run narrower. No
   node reads `proven` yet. Where no person works, as a node
   started `--unattended` says, a node runs nothing asked from another
-  machine, so there this rule lets nothing run until that node
+  machine but the one that made it (frame 15), so there this rule
+  lets nothing run until that node
   takes the mark; a machine that declares itself a worker where a
   person works runs it as any run a proven machine asks,
   strictly fenced. A run is asked only by the end that dialled
@@ -6005,11 +6030,12 @@ faking a link.
 
 Its `arrives_as_declared` is `true` where its node could start a
 carried session's arrival, relayed over a link its key proved, in the
-fence the arrival declares: a machine a person works at, where the
-link's end relays it as the person's, and one where no person works
-that keeps a proven relay's fence (see The Socket), whose kernel can
-prove a link's end and whose record of the fences its sessions were
-seen in can be read. It is absent where the node would start every
+fence the arrival declares: a machine a person works at that keeps
+none as having made it, where the link's end relays it as the
+person's, and one where no person works, or that keeps which machine
+made it, that keeps a proven relay's fence (see The Socket), whose
+kernel can prove a link's end and whose record of the fences its
+sessions were seen in can be read. It is absent where the node would start every
 arrival strict, and from a node too old to say. It says what the node
 could do, not what it will: an arrival is still started strict where
 it declares no fence on a machine no person works at, and raised
@@ -8894,7 +8920,9 @@ before any session ends unless the session claims and has shown no
 fence and was never seen stricter, and the
 Mac's `none` fence is still judged as firm as here. The person's start is
 relayed as theirs, but a machine no person works at, or one where the
-link's end can't be named, judges it an agent's, so there it needs that
+link's end can't be named, judges it an agent's, unless that machine is
+a worker that keeps which one made it and its link's end says that one
+relayed it ([A Link](#a-link), frame 8), so there it needs that
 machine's launcher too, and a refusal of any start judged so says it
 was, and why. A machine made from a basin is one no person works at,
 and an offer is screened for `runs` only for an agent's start, so the
@@ -10580,14 +10608,16 @@ placed on another machine is, its line naming the hold it was asked
 from as `sprouted_from`. The room asked is the judge, as of any
 start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
-and its agent fence opens no forge and no secret, and begins the
-lane there behind the cut of a tree of its own for the zone.
+or it keeps which machine made it, and its agent fence opens no
+forge and no secret, and begins the lane there behind the cut of a
+tree of its own for the zone.
 A room that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
 whose node says a person works there or says neither, judges
 nothing of it while its build takes every relay of its link as the
-person's: it begins the lane in the fence the start declares,
+person's, as one from before a worker read its maker's record does
+(see The Socket): it begins the lane in the fence the start declares,
 counts it toward no cell's starts and charges none there, and books
 it as the person's, relayed from this machine where its link's key
 proved it. So there every bound on the lane is the asking node's:
