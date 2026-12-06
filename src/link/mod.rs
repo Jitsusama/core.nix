@@ -2715,6 +2715,11 @@ struct Sensing {
     within: Duration,
     /// What the log said of asks refused or dropped, each once.
     told: HashSet<String>,
+    /// The other way about: the asks of what this machine, a room,
+    /// senses that its node made of an end that never said it tells
+    /// one, after the first, which was told so; none until that first
+    /// ([`End::too_old`]).
+    unheard: Option<Vec<oneshot::Sender<Reply>>>,
 }
 
 impl Sensing {
@@ -2727,6 +2732,7 @@ impl Sensing {
             held: HashMap::new(),
             within: SENSES_WITHIN,
             told: HashSet::new(),
+            unheard: None,
         }
     }
 
@@ -3278,6 +3284,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         ),
         Asked::End { .. } => (said.ends, "end held sessions"),
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
+        Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
     };
     (!carries).then_some(cannot)
 }
@@ -5603,6 +5610,35 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Answers `asked`, which the other end is too old to carry,
+    /// with `why`, save an ask of what a room senses after the first
+    /// over this link to be told so. That first is answered why,
+    /// which the log says; each after it is held unanswered until the
+    /// link ends or its asker gives up. So this machine's node is
+    /// told once a link, and asks again of the link that opens after,
+    /// the only one that can bring an end that says the word. An ask
+    /// whose asker had gone tells nobody, and so isn't that first.
+    fn too_old(&mut self, asked: &Asked, why: String, answer: oneshot::Sender<Reply>) {
+        if !matches!(asked, Asked::Senses { .. }) {
+            // The asker may have given up; then nobody hears it.
+            let _ = answer.send(Err(why));
+            return;
+        }
+        if let Some(held) = &mut self.sensing.unheard {
+            // Those whose askers gave up are let go as the next waits.
+            held.retain(|asker| !asker.is_closed());
+            held.push(answer);
+            return;
+        }
+        if answer.send(Err(why.clone())).is_ok() {
+            said!(
+                "senses: {why}; each later ask waits unanswered until this link ends or its \
+                 asker gives up"
+            );
+            self.sensing.unheard = Some(Vec::new());
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -5611,11 +5647,8 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
-            // The asker may have given up; then nobody hears it.
-            let _ = ask.answer.send(Err(format!(
-                "{}'s mycelium is too old to {cannot}",
-                self.other
-            )));
+            let why = format!("{}'s mycelium is too old to {cannot}", self.other);
+            self.too_old(&ask.asked, why, ask.answer);
             return Ok(());
         }
         let id = self.next_ask;
@@ -5676,6 +5709,16 @@ impl<S: Store> End<S> {
                 document,
                 by,
             },
+            Asked::Senses {
+                source,
+                units,
+                after,
+            } => Frame::Senses(Senses {
+                ask: id,
+                source,
+                units,
+                after,
+            }),
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
@@ -36319,6 +36362,136 @@ mod tests {
                 "what tern answers is the node's answer, where it is a quest's or a refusal"
             );
         }
+    }
+
+    // KP0L6A's a74e5f48 and 6b75f718, 5 and 6 December 2026: the end of
+    // a room's home answers what the room asks to be told of a source,
+    // and nothing let a room's node ask it.
+    #[tokio::test]
+    async fn what_a_rooms_node_asks_to_be_told_of_a_source_crosses_its_link_and_is_answered() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far_writing, asks) =
+            skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+        let refused: Reply = Err("tern senses nothing for skiff: its node refused it".to_owned());
+        let units = vec![SENSED.to_owned()];
+        // The refusal last and of a source of its own, so neither ask
+        // waits on the other's end.
+        for (source, said) in [("threads", Ok(sensed())), ("changes", refused)] {
+            let mut asking = std::pin::pin!(asks.senses("tern", source, units.clone(), 7));
+            let asked = tokio::select! {
+                biased;
+                asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Senses(_))) => asked,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            let Some(Frame::Senses(Senses {
+                ask,
+                source: named,
+                units: of,
+                after,
+            })) = asked.last()
+            else {
+                panic!("the ask crosses as a room's senses: {asked:?}");
+            };
+            assert_eq!(
+                (named.as_str(), of, *after),
+                (source, &units, 7),
+                "the source, the units and the count cross as they were asked"
+            );
+            let started = Frame::Started {
+                ask: *ask,
+                reply: said.clone(),
+            };
+            says(&mut far_writing, &[started]).await;
+            assert_eq!(
+                tokio::time::timeout(PATIENCE, asking).await,
+                Ok(said),
+                "{source}: what tern answers is the node's answer"
+            );
+        }
+    }
+
+    // KP0L6A's 6b75f718: an asker whose home's end lacks the word is
+    // told so once, not each ask. Each ask after the first waits for
+    // the link to end, since only a link that opens anew can bring an
+    // end that says the word.
+    #[tokio::test]
+    async fn a_node_is_told_once_a_link_that_its_home_is_too_old_to_tell_it_of_a_source() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let older = Hello {
+            senses: false,
+            ..realm("tern").hello()
+        };
+        let (mut lines, mut far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+        let before = crate::lines::said().len();
+        let too_old = "tern's mycelium is too old to tell a room what it senses";
+        // An asker gone before the end read its ask is told nothing, so
+        // that ask isn't the link's one telling.
+        {
+            let mut gone = std::pin::pin!(asks.senses("tern", "sourcea", Vec::new(), 0));
+            tokio::select! {
+                biased;
+                told = &mut gone => panic!("the end hasn't read it yet: {told:?}"),
+                () = std::future::ready(()) => {}
+            }
+        }
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asks.senses("tern", "threads", Vec::new(), 0)).await,
+            Ok(Err(too_old.to_owned())),
+            "the first ask over the link whose asker waits is told why"
+        );
+        // The next is held, asked of another source so it waits no
+        // turn: a steer said after it is the next ask tern hears, and
+        // is answered while it waits.
+        let mut held = std::pin::pin!(asks.senses("tern", "changes", Vec::new(), 0));
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let steered = async {
+            let steering = asks.steer("tern", steer);
+            let heard = async {
+                let heard =
+                    heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+                let Some(Frame::Steer { ask, .. }) = heard.last() else {
+                    panic!("the steer crosses: {heard:?}");
+                };
+                let started = Frame::Started {
+                    ask: *ask,
+                    reply: Ok(Response::Carrying),
+                };
+                says(&mut far_writing, &[started]).await;
+                heard
+            };
+            tokio::join!(steering, heard).1
+        };
+        let heard = tokio::select! {
+            biased;
+            told = &mut held => panic!("the node is told again: {told:?}"),
+            heard = steered => heard,
+        };
+        assert!(
+            !heard.iter().any(|frame| matches!(frame, Frame::Senses(_))),
+            "no ask of senses was written to an end too old to read one: {heard:?}"
+        );
+        let said = crate::lines::said().into_iter().skip(before);
+        let told: Vec<String> = said.filter(|line| line.contains(too_old)).collect();
+        assert_eq!(
+            told,
+            [format!(
+                "senses: {too_old}; each later ask waits unanswered until this link ends or \
+                 its asker gives up"
+            )],
+            "and the log says so once, and what becomes of each ask after"
+        );
+        // The link's end ends the wait, so its node asks the link that
+        // opens after it.
+        drop((lines, far_writing));
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, held).await,
+            Ok(Err("the link to tern dropped before it answered".to_owned())),
+            "an ask held is let go as its link ends"
+        );
     }
 
     // An end older than the frame skips it as one it can't read, and its
