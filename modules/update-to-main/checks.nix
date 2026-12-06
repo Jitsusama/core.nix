@@ -59,6 +59,26 @@ let
         };
       }
     ]).config.jitsusama.update-to-main.refuseWhile;
+  # The same, going once the person is away by the shell's mark, with a
+  # cap past the hour.
+  awayHere =
+    (bareNixos [
+      self.nixosModules.update-to-main
+      settings
+      {
+        jitsusama.update-to-main.switchesWhileHere = {
+          enable = true;
+          spares = [ "niri.service" ];
+          away = {
+            mark = "quickshell-away";
+            says = "away";
+            seconds = 600;
+          };
+          waitsAtMost = 3 * 60 * 60;
+        };
+      }
+    ]).config.jitsusama.update-to-main.refuseWhile;
+  someoneHere = lib.findFirst (refusal: refusal.why == "someone is at the machine") null;
   # What a Mac's daemon reads of each, from the config it serves by.
   servesOnAMac =
     why:
@@ -241,17 +261,19 @@ in
   # slice, or one of its own checks says wait; everything it can't read
   # whole waits; nobody there, by swayidle's mark and the shell's lock, it
   # reads nothing; a kept unit that hands itself over counts as
-  # restarted; a list is kept a minute and said to the journal once
-  # (while-here-test.sh). The script a
-  # machine runs is the one tested with its path filled in, and the
-  # settings it's given hold the keys it reads.
+  # restarted; a list is kept a minute and said to the journal once;
+  # with away set, one naming what it spares goes once each unlocked
+  # session's account has said it is away by its mark for away's seconds,
+  # with no swayidle mark beside it, and anything else waits
+  # (while-here-test.sh). The script a machine runs is the one tested
+  # with its path filled in, and the settings it's given hold the keys
+  # it reads, away's among them, as Nix writes them.
   update-to-main-reads-what-a-switch-stops =
     let
-      inherit ((lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere))
-        command
-        ;
+      inherit (someoneHere whileHere) command;
       script = builtins.elemAt command 1;
       given = builtins.elemAt command 2;
+      givenAway = builtins.elemAt (someoneHere awayHere).command 2;
     in
     pkgs.runCommandLocal "update-to-main-reads-what-a-switch-stops"
       {
@@ -261,15 +283,16 @@ in
         ];
       }
       ''
-        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${./someone-is-here.sh} ${script} ${given}
+        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${./someone-is-here.sh} ${script} ${given} ${givenAway}
         touch $out
       '';
   # With switchesWhileHere, the wait for someone at the machine is
-  # while-here.sh's, its why kept, still bounded at 45 minutes; without
-  # it, the marks alone hold the switch, by one script and no why.
+  # while-here.sh's, its why kept, bounded at 45 minutes unless
+  # waitsAtMost says otherwise; without it, the marks alone hold the
+  # switch, by one script and no why.
   update-to-main-switches-while-here-by-what-it-stops =
     holds "update-to-main-switches-while-here-by-what-it-stops"
-      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why; or one with it off does."
+      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound, the waitsAtMost it was given or its why; or one with it off does."
       (
         lib.any (
           refusal:
@@ -285,6 +308,7 @@ in
           && lib.hasSuffix "while-here.sh" (builtins.elemAt refusal.command 1)
           && lib.hasSuffix "update-to-main-while-here.json" (builtins.elemAt refusal.command 2)
         ) whileHere
+        && (someoneHere awayHere).followerWaitsAtMost == 3 * 60 * 60
       );
   # launchd gives a job 256 open files unless it says otherwise, and git
   # opens every pack it reads: on 16 November a Mac's update failed with
