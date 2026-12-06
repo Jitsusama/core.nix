@@ -99,8 +99,9 @@ const SAID_AT_MOST: usize = 300;
 /// seen names either, so what the train has always read stands. An
 /// asker that names a repository of its own beside its state folder, as
 /// a shell proving the net may, gets a train that reads its folder's
-/// riders and asks the manager's repository of them: such a shell
-/// starts its train by hand, as `ready` can't start one for it.
+/// riders and asks the manager's repository of them. Nothing here
+/// stops that, and none was seen: such an asker's riders would be
+/// ones the repository asked doesn't hold.
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
 /// The programs the user's manager is reached by, whose manager it is
