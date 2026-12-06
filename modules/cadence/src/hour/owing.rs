@@ -797,7 +797,8 @@ fn routed(m: &Measure) -> bool {
 /// last part of a clean measure's key, each with what its lines are.
 const OF_MERGES: [(&str, &str); 3] = [
     ("edit-to-merge", "changes"),
-    ("files-per-change", "changes"),
+    // REDMUT: the changes behind a median are called files
+    ("files-per-change", "files"),
     ("shared-files", "files"),
 ];
 
