@@ -53,6 +53,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -5241,18 +5242,28 @@ def test_a_cell_made_by_the_cell_it_stood_by_through_talk_gains_its_made_line(
 NEAR_PX = 2
 
 
+@contextmanager
+def drawn_before_the_ties(
+    browser: Browser, tied_late: tuple[Served, StandIn], address: str
+) -> Iterator[tuple[Page, StandIn]]:
+    """Open the map at `address` and give its page once drawn, the ties not yet heard."""
+    (root, _), node = tied_late
+    opened = Opened(browser, f"{root}mycelium/{address}", SIZES[-1], "dark")
+    try:
+        the_map_counts(opened.page, COUNTED, "the map didn't draw before the ties were heard")
+        yield opened.page, node
+    finally:
+        opened.close()
+
+
 # A link to a cell brings the view close up on it, and the view follows
 # nothing after. The reading that first says who talks with whom seats
 # the cell elsewhere, and the view is brought to it again.
 def test_a_cell_opened_by_its_address_stays_in_view_when_late_ties_seat_it_elsewhere(
     browser: Browser, tied_late: tuple[Served, StandIn]
 ) -> None:
-    (root, _), node = tied_late
     key = "c:HERON2"
-    opened = Opened(browser, f"{root}mycelium/#cell=HERON2", SIZES[-1], "dark")
-    try:
-        page = opened.page
-        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
+    with drawn_before_the_ties(browser, tied_late, "#cell=HERON2") as (page, node):
         page.wait_for_timeout(REDRAWN_MS)
         seat, shown = page.evaluate(EACH_CELL_SEATED)[key], page.evaluate(EACH_CELL_PLACED)[key]
         node.answer("tie")
@@ -5261,14 +5272,13 @@ def test_a_cell_opened_by_its_address_stays_in_view_when_late_ties_seat_it_elsew
         assert all(abs(now - was) <= NEAR_PX for now, was in zip(still, shown, strict=True)), (
             f"the cell was brought to {shown} and is at {still} once the ties seated it"
         )
-    finally:
-        opened.close()
 
 
-# How far Shift and an arrow move the map, in pixels (view.js `PAN`).
-PAN_PX = 80
 # How far the wheel is turned to zoom the map, in pixels.
 WHEELED_PX = 240
+# How far a pointer held down draws the map aside, in pixels: well past
+# the few a press that is no drag may wander.
+DRAGGED_PX = 60
 # The map's view itself: how far it is moved and how close it is, as the
 # page sets them on the map, which no seat of any cell moves.
 VIEW = "document.getElementById('world').getAttribute('transform')"
@@ -5280,6 +5290,13 @@ def view_of(page: Page) -> list[float]:
     return [float(number) for number in re.findall(r"-?\d+(?:\.\d+)?", said)]
 
 
+def middle_of_the_map(page: Page) -> tuple[float, float]:
+    """Give where the middle of the map is on the page."""
+    box = page.locator("#map-view").bounding_box()
+    assert box is not None, "the map has no place on the page"
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
 def pan_by_key(page: Page) -> None:
     """Move the map as Shift and an arrow do."""
     page.locator("#map-view").focus()
@@ -5288,15 +5305,35 @@ def pan_by_key(page: Page) -> None:
 
 def zoom_by_wheel(page: Page) -> None:
     """Bring the map closer as the wheel does, turned over its middle."""
-    box = page.locator("#map-view").bounding_box()
-    assert box is not None, "the map has no place on the page"
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.move(*middle_of_the_map(page))
     page.mouse.wheel(0, -WHEELED_PX)
 
 
+def drag_by_pointer(page: Page) -> None:
+    """Draw the map aside as a pointer pressed on it and moved does."""
+    across, down = middle_of_the_map(page)
+    page.mouse.move(across, down)
+    page.mouse.down()
+    page.mouse.move(across + DRAGGED_PX, down, steps=4)
+    page.mouse.up()
+
+
 HIS_HAND = pytest.mark.parametrize(
-    "by_hand", [pan_by_key, zoom_by_wheel], ids=["a key that pans", "the wheel that zooms"]
+    "by_hand",
+    [pan_by_key, zoom_by_wheel, drag_by_pointer],
+    ids=["a key that pans", "the wheel that zooms", "a pointer that drags"],
 )
+
+
+def moved_by_hand(page: Page, by_hand: Callable[[Page], None]) -> list[float]:
+    """Move the map by `by_hand` once it rests, and give the view he left it at."""
+    page.wait_for_timeout(REDRAWN_MS)
+    brought = view_of(page)
+    by_hand(page)
+    page.wait_for_timeout(REDRAWN_MS)
+    his = view_of(page)
+    assert his != brought, f"his hand didn't move the map: its view is still {his}"
+    return his
 
 
 # The view is brought back only while it is where the link left it. Once
@@ -5307,25 +5344,24 @@ HIS_HAND = pytest.mark.parametrize(
 def test_a_map_he_moved_is_left_where_he_put_it_when_late_ties_seat_its_cell_elsewhere(
     browser: Browser, tied_late: tuple[Served, StandIn], by_hand: Callable[[Page], None]
 ) -> None:
-    (root, _), node = tied_late
     key = "c:HERON2"
-    opened = Opened(browser, f"{root}mycelium/#cell=HERON2", SIZES[-1], "dark")
-    try:
-        page = opened.page
-        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
-        page.wait_for_timeout(REDRAWN_MS)
-        seat, brought = page.evaluate(EACH_CELL_SEATED)[key], view_of(page)
-        by_hand(page)
-        page.wait_for_timeout(REDRAWN_MS)
-        his = view_of(page)
-        assert his != brought, f"his hand didn't move the map: its view is still {his}"
+    with drawn_before_the_ties(browser, tied_late, "#cell=HERON2") as (page, node):
+        seat = page.evaluate(EACH_CELL_SEATED)[key]
+        his = moved_by_hand(page, by_hand)
         node.answer("tie")
         assert seats(page, talk=len(TALKING))[key] != seat, "the ties seated the cell where it sat"
         assert view_of(page) == his, (
             f"the view he moved to {his} was brought back to the cell: it is {view_of(page)}"
         )
-    finally:
-        opened.close()
+
+
+def the_ground_awaited_opens(page: Page, node: StandIn) -> None:
+    """Let the ties be heard, and wait until the ground awaited is open and at rest."""
+    node.answer("tie")
+    expect(
+        page.locator("#panel-body"), "the ground never opened once the ties were heard"
+    ).to_contain_text("A cell with 1 cell standing by it", timeout=PACE_MS)
+    page.wait_for_timeout(REDRAWN_MS)
 
 
 # An address naming a ground that is none yet is awaited, the cell's own
@@ -5336,28 +5372,29 @@ def test_a_map_he_moved_is_left_where_he_put_it_when_late_ties_seat_its_cell_els
 def test_a_map_he_moved_is_left_where_he_put_it_when_the_ground_awaited_opens(
     browser: Browser, tied_late: tuple[Served, StandIn], by_hand: Callable[[Page], None]
 ) -> None:
-    (root, _), node = tied_late
-    opened = Opened(browser, f"{root}mycelium/#net=cell.HERON1", SIZES[-1], "dark")
-    try:
-        page = opened.page
-        the_map_counts(page, COUNTED, "the map didn't draw before the ties were heard")
+    with drawn_before_the_ties(browser, tied_late, "#net=cell.HERON1") as (page, node):
         the_drawer_is(page, HEADED["HERON1"], why="the cell's drawer wasn't open meanwhile")
-        page.wait_for_timeout(REDRAWN_MS)
-        brought = view_of(page)
-        by_hand(page)
-        page.wait_for_timeout(REDRAWN_MS)
-        his = view_of(page)
-        assert his != brought, f"his hand didn't move the map: its view is still {his}"
-        node.answer("tie")
-        expect(
-            page.locator("#panel-body"), "the ground never opened once the ties were heard"
-        ).to_contain_text("A cell with 1 cell standing by it", timeout=PACE_MS)
-        page.wait_for_timeout(REDRAWN_MS)
+        his = moved_by_hand(page, by_hand)
+        the_ground_awaited_opens(page, node)
         assert view_of(page) == his, (
             f"the view he moved to {his} was taken to the ground: it is {view_of(page)}"
         )
-    finally:
-        opened.close()
+
+
+# The other half of the same choice: with no hand on the map, the ground
+# awaited takes the view once it opens, from the cell it was close up on
+# to the whole ground, as a link to a ground that stands already does.
+def test_a_map_he_left_alone_is_taken_to_the_ground_awaited_once_it_opens(
+    browser: Browser, tied_late: tuple[Served, StandIn]
+) -> None:
+    with drawn_before_the_ties(browser, tied_late, "#net=cell.HERON1") as (page, node):
+        the_drawer_is(page, HEADED["HERON1"], why="the cell's drawer wasn't open meanwhile")
+        page.wait_for_timeout(REDRAWN_MS)
+        on_the_cell = view_of(page)
+        the_ground_awaited_opens(page, node)
+        assert view_of(page) != on_the_cell, (
+            f"the ground opened and the view stayed on the cell, at {on_the_cell}"
+        )
 
 
 # Told within one page, so both layouts come of one hearing of the realm:
