@@ -7530,10 +7530,16 @@ to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have; but a start whose
-`strict` is set and that is in its home for want of a folder, naming
+`strict` is set, or that the node judged an agent's, and that is in
+its home for want of a folder, naming
 no `folder` or one that isn't there, has nowhere else to begin, so
 its command isn't run and it ends non-zero, that line its last words,
-at its first run and at each after a park alike. A start whose tree
+at its first run and at each after a park alike. An agent's is one an
+agent asked of this node, one this node placed in a fence, or a relay
+it took as an agent's; a relay taken as the person's, a room's
+maker's among them, begins where it would have whatever fence it
+declares, since nothing a start says tells a room an agent's from the
+person's own. A start whose tree
 is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
@@ -9877,7 +9883,29 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
-A room passes on a build of mycelium it proved. **It passes only from
+A build a room proved stays with that room. **A build goes onward only
+where its take asked for that, and a take has no word to ask it with**:
+a node that proves a build is told nothing of the proof, asks no room,
+and says once in its log `take passed on no further: mycelium at PATH,
+which this node proved: its take asked for no passing, and a build goes
+onward only where its take asks`. A take that says nothing of a passing
+is so a take of the one machine, whoever asked it. Each room gets its
+builds from the machine that made it, which asks each, or by following
+its records (`mycelium follow`).
+
+That hold is the taken build's own. A node that restarts on a build from
+before it still passes that build on, and a room still takes what such a
+room passes it, held to its own key and floor as before. So a build from
+before it, asked of one room, still reaches each room that hears a room
+beside it, until each runs a build that holds it. A room that runs one
+refuses an older build by its floor, and passes to no room what it takes
+from a room that runs none.
+
+The rest of this section, down to the mark, says what a node told of a
+proof does. No node is told one, so on a build that holds this none of
+it happens: it is kept as it was, for a take's word to turn on.
+
+A node told of a proof passes the build on. **It passes only from
 the room that dialled to the room it dialled**: a take crosses a link
 only from the end that dialled it, so the passing node refuses the other
 half of each pair itself, saying that the room dialled this machine and
@@ -9886,9 +9914,9 @@ room and the build. A build first proved on a room that every other room
 dialled reaches no room by the rooms, and one first proved on the room
 that dialled them all reaches each.
 
-A node that starts on a build it took and proves it by its own health,
-so that its take ends `took`, asks the rooms beside it to take the same
-build, as its own node's `"Take"`. A room beside it is a machine it
+A node told that its own health proved a build it took, so that its
+take ended `took`, asks the rooms beside it to take the same build, as
+its own node's `"Take"`. A room beside it is a machine it
 reaches that declares itself a worker, where this machine does too, and
 that says the kind of system and the architecture this machine is, since
 a build is one kind's and a room of another would fetch it whole to
@@ -10014,7 +10042,7 @@ Only one that isn't there holds nothing, which a session
 that may write the files of the node's account can bring about. It holds
 nothing that runs as the node or holds its key, nor a take of the room
 itself, which any process at its socket may ask: a build that is signed,
-above the floor and healthy there is proved and passed on as any is. And
+above the floor and healthy there is proved as any is. And
 a passing goes by the records the node keeps of the machines beside it:
 which of them are rooms, that a room's trial of the build failed, and
 how a room that restarted on it says its take ended. Whoever may write
@@ -10059,15 +10087,19 @@ and a machine that links to a room can end a build's passing there by
 saying so, where it can have nothing taken; the machine that made the
 rooms still asks each to take it.
 
-A build is held to one room by a mark: while `links/mycelium.alone`
-stands beside the node's link as its proof ends, the build is passed to
-no room, and the log says so once and by which file. The mark is read
-then and only then: one laid while the build is on trial holds, and one
-taken away later passes nothing, since only a proof's end passes a
-build. A mark that is no file, or that can't be looked at, holds too.
-The hold is the passer's alone: a room nobody marked passes on a build
-another room holds, so whoever holds a build back marks each room that
-takes it first, before its take. The mark stands in the node's own
+A room says its own no to passing by a mark: while
+`links/mycelium.alone` stands beside the node's link as its proof ends,
+the build is passed to no room whatever its take asked, and the log
+gives the mark as the reason, once and by which file, in place of the
+take's. The mark is read then and only then: one laid while the build is
+on trial holds, and one taken away later changes nothing, since a build
+could go on only as its proof ends. A mark that is no file, or that
+can't be looked at, holds too. The mark holds a build from going out of
+the room it stands on and nothing from coming in: a marked room is still
+asked by a room beside it that passes a build on, and takes it and
+restarts on it. So whoever holds a build back from rooms that pass one
+on marks each room that takes it first, before its take. The mark stands
+in the node's own
 state: on a room, where the node runs as an account of its own whose
 state no session's account may write, only that account or root lays it
 or lifts it, so a session on a room can neither lay the mark nor lift
@@ -10615,8 +10647,14 @@ its lender stands, whatever that lender answers. Each machine asked
 judges for itself: a room lends a room beside it of what it was handed,
 as below, and any other refuses. One that refuses, says nothing
 before its link ends, or can't be asked at all, as one too old to
-lend, is passed over for the next. One whose link ended after it took
-the lend may have asked it upstream, so the next may ask it again, as
+lend, is passed over for the next. One that has said nothing of the
+lend when a link reaches the lender again is let go there: no machine
+after it is asked, and the lender is, as it is whenever a link to it
+stands. The lender is looked for each quarter second from when the
+machine was asked, never at once, since a link that has ended reads
+as reaching it for a moment after. One let go so, or whose link
+ended after it took the lend,
+may have asked it upstream, so the next asked may ask it again, as
 pi asking again would. A link's end asks a lend only of an end whose
 name a pinned key or a dialled line proved, whatever that end says or
 declares it is, and never of a worker of its own machine: it refuses
@@ -10625,8 +10663,9 @@ for the lender too, so a borrower whose lender's link nothing proved
 borrows nothing. So a lender's node restarting, which ends every link
 to it for a few seconds, borrows beside it for that gap, bounded by
 the part of its day a room lends the rooms beside it. Where none
-lends, or its lender's link ends before the lender said anything of it, the node
-asks its lender again every quarter second for up to two minutes; it
+lends, or its lender's link ends before the lender said anything of
+it, the node asks its lender again every quarter second for up to two
+minutes, not counting the time the machines beside it were asked; it
 then refuses it 503, saying too what each machine asked beside it
 said, or that no link reaches one. Its journal says once that lends go
 to the rooms beside it, and once that they go to its lender again,
@@ -12369,8 +12408,16 @@ the presences its link tells say, busy or idle and in the hold the
 room began: within two minutes of the room's answer and three more
 for its cut, so in seconds where that room's tree is warm and in
 minutes where it is cold. A lane no session of which is present by
-then is ended by nothing: this node sees that room's sessions only
-as its link tells them, so one it can't see may live. The asker is
+then is ended by nothing here: this node sees that room's sessions
+only as its link tells them, so one it can't see may live. The room
+itself, as any machine a sprout is relayed to, watches each lane a
+sprout's command began on it, whoever sprouted it, and ends one
+where no session of its hold showed there,
+in any state, within ten minutes of its start, its journal saying
+once `the lane held as HOLD that MACHINE sprouted here showed no
+session within 600s of its start, so` and what came of ending it. A
+lane whose program ended by itself is its holder's to let go, and a
+node started again watches none it began before. The asker is
 refused in one line saying where it started and as which hold,
 that no session of it was present within 300 seconds, that it may
 yet be, that asking again under its name waits again, and that
@@ -12378,9 +12425,9 @@ yet be, that asking again under its name waits again, and that
 Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
-of this one's holds, so it ends by itself, by the person or by the
-cell that sprouted it, never because the hold it was asked from is
-gone.
+of this one's holds, so it ends by itself, by the person, by the
+cell that sprouted it or by that room where no session of it ever
+showed, never because the hold it was asked from is gone.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted on a room beside this one, as

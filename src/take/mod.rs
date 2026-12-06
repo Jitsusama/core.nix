@@ -275,8 +275,9 @@ pub struct Given {
     /// Told once the node takes clients, having read its store, which a
     /// build on trial's health is timed from ([`started::prove`]).
     pub taking: Arc<tokio::sync::Notify>,
-    /// Told the build this node's own health proved, as its trial ends,
-    /// which the node passes on to the rooms beside it ([`passed`]).
+    /// Told the build this node's own health proved, which the node
+    /// then passes on to the rooms beside it ([`passed`]). A trial's
+    /// end tells it nothing ([`passed::proved`]), so none is passed.
     pub proved: passed::Proved,
 }
 
