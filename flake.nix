@@ -21,38 +21,60 @@
       each = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # The command linked in whole against musl, so it runs on a Linux machine
       # with no Nix, such as a provider's sandbox. Where no musl is named for a
-      # system, there is none. Its tests run as it builds, since it is the
-      # only build musl's branches of them get and core.nix never takes it,
-      # so nothing fetches it in place of building it. The command is built
-      # as release and its tests in Cargo.toml's `tested` profile, which
-      # builds them in minutes where release took 21, and it fails unless
-      # cargo left its tests in the tested folder.
+      # system, there is none. It runs no test as it builds, as the package
+      # a machine takes runs none (nix/package.nix): a machine that takes
+      # it builds it, and on 6 December 2026 that build spent ten of its
+      # twenty minutes building every crate a second time for the tests
+      # and running them, on a tree whose tests the gate had passed.
       musl = {
         x86_64-linux = "musl64";
         aarch64-linux = "aarch64-multiplatform-musl";
       };
-      static =
-        pkgs:
+      linkedWhole =
+        pkgs: gateTests:
         (pkgs.pkgsCross.${musl.${pkgs.stdenv.hostPlatform.system}}.callPackage ./nix/package.nix {
-          gateTests = true;
-          inherit revision;
+          inherit gateTests revision;
         }).overrideAttrs
           (old: {
-            cargoCheckType = "tested";
-            postCheck = ''
-              quick=0
-              for built in target/*/tested/deps/mycelium-*; do
-                if [ -e "$built" ]; then quick=1; fi
-              done
-              if [ "$quick" = 0 ]; then
-                echo "no test of the static mycelium's was left in a tested folder"
-                exit 1
-              fi
-            '';
             env = (old.env or { }) // {
               RUSTFLAGS = "-C target-feature=+crt-static";
             };
           });
+      static = pkgs: linkedWhole pkgs false;
+      # The static command's tests, in a derivation of their own, which
+      # the `mycelium-needs-no-libraries` check asks for beside the command
+      # (nix/checks.nix): the only build musl's branches of the tests get.
+      # It is built with the flags the command is, in Cargo.toml's
+      # `tested` profile, which builds the tests in minutes where release
+      # took 21. It builds no command to ship, only what the tests ask
+      # for, and fails unless cargo left its tests in the tested folder
+      # and none in release.
+      staticTested =
+        pkgs:
+        (linkedWhole pkgs true).overrideAttrs {
+          pname = "mycelium-static-tests-pass";
+          cargoCheckType = "tested";
+          dontBuild = true;
+          postCheck = ''
+            quick=0
+            for built in target/*/tested/deps/mycelium-*; do
+              if [ -e "$built" ]; then quick=1; fi
+            done
+            if [ "$quick" = 0 ]; then
+              echo "no test of the static mycelium's was left in a tested folder"
+              exit 1
+            fi
+            for built in target/*/release/deps/mycelium-*; do
+              if [ -e "$built" ]; then
+                echo "the static tests were built for release, in one unit, which takes 21 minutes"
+                exit 1
+              fi
+            done
+          '';
+          installPhase = ''
+            touch $out
+          '';
+        };
       hasStatic = pkgs: musl ? ${pkgs.stdenv.hostPlatform.system};
       # The time of the commit built from, which a take reads as the build's
       # revision (nix/package.nix). A tree with no commit to time, as a path
@@ -65,7 +87,10 @@
         {
           default = pkgs.callPackage ./nix/package.nix { inherit revision; };
         }
-        // nixpkgs.lib.optionalAttrs (hasStatic pkgs) { static = static pkgs; }
+        // nixpkgs.lib.optionalAttrs (hasStatic pkgs) {
+          static = static pkgs;
+          static-tested = staticTested pkgs;
+        }
       );
 
       checks = each (
@@ -74,6 +99,7 @@
           inherit pkgs;
           package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
           static = self.packages.${pkgs.stdenv.hostPlatform.system}.static or null;
+          staticTested = self.packages.${pkgs.stdenv.hostPlatform.system}.static-tested or null;
           source = ./.;
         }
       );

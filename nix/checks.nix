@@ -5,8 +5,10 @@
 {
   pkgs,
   package,
-  # The command linked in whole, or null on a system with no musl.
+  # The command linked in whole, and its tests in a derivation of their
+  # own, or null on a system with no musl.
   static,
+  staticTested,
   source,
 }:
 let
@@ -320,14 +322,19 @@ let
   }
   // pkgs.lib.optionalAttrs (static != null) {
     # The command linked in whole needs no library, so it runs where no Nix
-    # is. Its tests pass as it builds (flake.nix), as the `mycelium` check's
-    # do: it is the only build their musl branches get, so the gate fails
-    # to evaluate when it runs none. Those tests drive a command built as
-    # `tested`, so the one shipped, built as release, is run here once and
-    # must name its acts: the one run any check gives a command as shipped.
+    # is. It runs no test as it builds, so a machine that builds it to take
+    # it builds the command alone; its tests pass in a derivation of their
+    # own (flake.nix), which this asks for by name, so main is green only
+    # once they passed: it is the only build their musl branches get, so
+    # the gate fails to evaluate when the command runs tests or that
+    # derivation none. Those tests drive a command built as `tested`, so
+    # the one shipped, built as release, is run here once and must name
+    # its acts: the one run any check gives a command as shipped.
     mycelium-needs-no-libraries =
-      assert static.doCheck;
+      assert !static.doCheck;
+      assert staticTested.doCheck;
       pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; } ''
+        test -e ${staticTested}
         said=$(file --brief --dereference ${static}/bin/mycelium)
         case $said in
           *"static-pie linked"* | *"statically linked"*) ;;
