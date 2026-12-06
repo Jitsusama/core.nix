@@ -11521,9 +11521,10 @@ A connection may open with `{"Run": {"on", "command"}}`, a command run
 on a room beside this one. `mycelium run` asks it where no socket is
 named with `--socket`, the node's own isn't there,
 `MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
-needs one machine by name and nothing else, would rather nothing, may
-not wait and names no folder: `mycelium run --need machine=ROOM --
-COMMAND`. Any other run asks the node's own socket as ever. Any other
+needs one machine by name and nothing else, would rather and
+tolerates nothing, may not wait, says no time it lasts and names no
+folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
+asks the node's own socket as ever. Any other
 field refuses the ask, so it names no folder, quest, fence or need. It
 is refused, in one line, with nothing placed or counted and no machine
 asked, where the command is empty, or longer than 8 KiB with its words
@@ -11562,9 +11563,11 @@ in which hold, of which room and for which quest, in a line of its own
 beside the line the record of runs keeps, which holds the command as
 any run's does. A run on a connection holding a presence is refused.
 `mycelium run` asked so prints what the run writes and ends with its
-code, or 255, saying why, where the node took none, the room ran none
-or the node hung up before it ended; of a node from before it took a
-run there, it says to restart it.
+code, or 255, saying why, where the node answered that it took none,
+the room ran none, or the node hung up once it said the run began; of
+a node from before it took a run there, it says to restart it. Where
+the worker socket can't be reached, or hangs up with no answer, it
+fails as it does where no node's socket answers.
 
 ### A Worker's Gate
 

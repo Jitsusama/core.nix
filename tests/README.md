@@ -158,8 +158,10 @@ reader.
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
-  where that socket refuses it the realm's; and another realm than the
-  one it was told never asked of that socket
+  where that socket refuses it the realm's; another realm than the
+  one it was told never asked of that socket; and a run it asks of a
+  room beside its own, asked of that socket where it names the room
+  and nothing else, ending 255 with why where it never ran
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a

@@ -7052,8 +7052,9 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
 
 /// The room `asked` names where it is a run a room's seat asks of the
 /// room beside its own: one that needs that machine and nothing else,
-/// would rather nothing, may not wait and names no folder, which is
-/// all a node takes of a run on its worker socket.
+/// would rather and tolerates nothing, may not wait, says no time it
+/// lasts and names no folder, which is all a node takes of a run on
+/// its worker socket.
 fn seats_room(asked: &Running) -> Option<String> {
     let work = &asked.work;
     let plain = work.prefers.is_empty()
