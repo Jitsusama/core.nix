@@ -63,14 +63,31 @@ Nothing on it acts on the network.
   cell it talks with, their arc is the line between them, drawn however
   faint, and nothing else joins the two; so is the strongest arc of a
   cell that only talks. Of the rest, the 400 strongest that are still
-  warm are drawn. The one other line is a receptor's feeding, drawn
-  only while it lasts.
+  warm are drawn. Between two rings the rest of the talk gathers into
+  one strand, as a mycelium binds hyphae that run the same way: one line
+  from the edge of one ring's ground to the edge of the other's, wider
+  each time what it carries doubles, so the busiest way between two
+  families reads from the whole map and a hundred arcs cover no cell.
+  A pair that is the only talk between its rings keeps its own arc, and
+  so does the tie a ring's head stands by, beside the strand. A cell
+  with no ring, each cell gathered as standing alone and each receptor at
+  the edge is no ring but its own end: a ring's talk with one gathers
+  into a strand that ends at that cell, and talk between two of them
+  stays the arc it was. A strand is as wide as the talk the map draws
+  between its two ends, so on a day with more warm talk than the 400
+  arcs drawn it is as wide as the strongest of it. A message's
+  dot still flies from its cell straight to the cell it went to, beside
+  a strand and not along it, since a message is one cell's to another.
+  The one other line is a receptor's feeding, drawn only while it
+  lasts.
 - **A line opens what it carries.** Pointed at, a line thickens and the
   pointer becomes a hand; a click on a made line opens the cell that was
   made. A made line inside a ground, from the cell at its middle to one
   standing by it, does neither: there a click opens the ground, and the
   cell opens by its own mark. A talk arc opens what passed between the two: who sent what kind
-  of message to whom and when, never the words.
+  of message to whom and when, never the words. A strand opens its
+  strongest pair, with every pair it gathers drawn beside it from
+  cell to cell, and opening a cell draws that cell's own talk so.
 - **Lines thin as the map steps out past its own size.** What each line
   carries past a hairline thins with the zoom, as the cells shrink with
   it, so the cells read first: a heavier line still reads heavier than a

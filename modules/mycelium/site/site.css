@@ -797,6 +797,19 @@ body {
   stroke-width: 4;
 }
 
+/* A strand: the talk between two grounds gathered into one line from the
+   edge of one to the edge of the other, as wide as all it carries
+   (strands.ts), and whole however quiet, since it stands for several. */
+.m-talk.m-strand {
+  stroke-dasharray: none;
+}
+
+/* In the legend a strand is drawn at a width the map might carry, since
+   there the canvas sets it by what the strand holds. */
+.legend .m-talk.m-strand {
+  stroke-width: 5;
+}
+
 /* Talk the choice doesn't touch: faint and thinner, still as thick as it
    is warm, so the cells read first and no talk is lost. */
 .m-talk.faint {

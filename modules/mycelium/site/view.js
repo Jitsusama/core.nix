@@ -81,6 +81,7 @@ import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, sharedWordOf, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
+import { gathered, gatherKey, groundFor, leaves, strandWidth } from "./strands.js";
 import { drawnOf, familiesOf, saidOf, weaveAfter } from "./weave.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
 import {
@@ -856,6 +857,9 @@ import {
   let cellWidestCarried = 0;
   // Each network's ground, [key, x, y, r], so a click on it opens it.
   let groundsAt = [];
+  // Where a strand of talk ends at each ground: its middle and how far
+  // out its edge is, by the ground's key.
+  let groundSpots = new Map();
   const inks = new Map();
   // A cell's inks depend on its own classes too (chosen, far, hovered),
   // so its probe wears them on a parent group, as the marks once did.
@@ -1054,6 +1058,20 @@ import {
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
+    // The pair each talk line opens when chosen, in the order of `talks`.
+    talkOpens: talkLayer.map((t) => t.e),
+    // How wide each strand is drawn, in the px it carries.
+    strands: talkLayer.filter((t) => t.w).map((t) => t.w),
+    // Where each end of a talk line that ends at a ground is drawn: how
+    // far from the ground's middle, over how far out its edge is, so 1
+    // is the edge and 0 the head at its middle.
+    talkReach: talkLayer.flatMap((t) =>
+      t.ends.flatMap((end, at) => {
+        const mark = end[0] === "g" ? groundSpots.get(end.slice(2)) : null;
+        const [x, y] = t.run[at];
+        return mark ? [Math.hypot(x - mark.at[0], y - mark.at[1]) / (mark.r + ARC_GAP)] : [];
+      }),
+    ),
     fed: fedLayer.length,
     said: talk.size,
     between: talkBetween,
@@ -1477,10 +1495,16 @@ import {
     // is whose reads at a glance however close two colonies sit.
     const colonies = [];
     groundsAt = [];
+    groundSpots = new Map();
     for (const h of m.hubs.values()) {
       const at = L.at.get(h.key);
       const r = colonyRadius(h) + COLONY_PAD;
       groundsAt.push([h.key, at[0], at[1], r]);
+      // A ring is a ground talk gathers to, folded or not. The cells
+      // standing alone and the receptors' edge are gathered by the map
+      // and not by any cell, and a cell with no ring has no ground but
+      // itself, so the talk of each of those stays its own cell's.
+      if (!(h.gathered || h.edge || h.lone)) groundSpots.set(h.key, { at, r });
       colonies.push({ tag: "circle", ...inked("m-colony", () => near.hubs.has(h.key), `${quiet(h)}${folded.has(h.key) ? " folded" : ""}`), at, r });
       // A network holding others up is ringed round its whole ground, so it
       // reads from the whole map, where a cell's own ring is too small.
@@ -3544,7 +3568,8 @@ import {
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub family"><circle class="m-hub" r="12"/></g><circle class="m-membrane" r="7"/><circle class="m-quiet" r="3.5"/></svg></dt><dd>A cell others stand by: a thin ring round it, and round them the ground they share, which a click opens</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made m-split" d="M-13,0H13"/></svg></dt><dd>Split: the same line in long dashes, to a cell that says its purpose split from that one, which is the cell's word</dd></div>` +
-    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by a cell it talks with</dd></div>`;
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by a cell it talks with</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk m-strand warm2" d="M-13,0H13"/></svg></dt><dd>A strand: the talk between the cells of two rings as one line from ring to ring, wider the more it carries, beside the arc a ring stands by; choosing it draws each two cells that talk</dd></div>`;
   // How the cells stand, counted: by the cell that made them, by the one
   // they talk with most, by no other, and alone; and of how many the node
   // says who made them, since a maker the node doesn't say is not the
@@ -4800,14 +4825,25 @@ import {
 
   // The arc between two marks, leaving the sender's ring and ending at the
   // receiver's. Both ways round share one curve, so a reply retraces it;
-  // a bow of the other sign curves to the other side of the same two.
+  // a bow of the other sign curves to the other side of the same two. An
+  // end that is a ground (`g:` and its key) leaves from the ground's edge.
   const arcOf = (from, to, bow = ARC_BOW) => {
     const [lo, hi] = from < to ? [from, to] : [to, from];
-    const a = spots.get(lo);
-    const b = spots.get(hi);
-    if (!a || !b) return null;
+    const ground = (key) => (key[0] === "g" ? groundSpots.get(key.slice(2)) : null);
+    const [fromGround, toGround] = [ground(lo), ground(hi)];
+    const [first, second] = [fromGround?.at || spots.get(lo), toGround?.at || spots.get(hi)];
+    if (!first || !second) return null;
+    // A ground is left at its edge on the straight way to the other end
+    // (strands.ts), and the line bows between the two edges. Bowed
+    // between the two middles, the end of a wide ground fell past the
+    // bow's own turning point, and the line hooked back over the cells
+    // it was meant to clear.
+    const reach = (mark) => (mark ? mark.r + ARC_GAP : 0);
+    const a = fromGround ? leaves(first, reach(fromGround), second, reach(toGround)) : first;
+    const b = toGround ? leaves(second, reach(toGround), first, reach(fromGround)) : second;
     const c = control(a, b, bow);
     const edge = (at, key) => {
+      if (ground(key)) return at;
       const vx = c[0] - at[0];
       const vy = c[1] - at[1];
       const d = Math.hypot(vx, vy) || 1;
@@ -4926,21 +4962,40 @@ import {
     // warmest pair, so the whole map reads its cells before its talk and
     // keeps every line it had, quieter. Talk within one network, and what
     // the choice touches, runs cell to cell.
+    const ringOf = (address) => {
+      const s = current.byAddress.get(address);
+      return s ? homeOf(s) : undefined;
+    };
     const hubOf = (end) => {
-      // Laid out by who talks with whom, a line runs between the two
-      // cells that talk: one gathered between two families would read as
-      // their heads' talk, which it isn't.
-      if (!BY_QUESTS) return end;
-      const s = end[0] === "c" && current.byAddress.get(end.slice(2));
-      const home = s && homeOf(s);
+      // Laid out by who talks with whom, the talk between two grounds is
+      // one strand from the edge of one to the edge of the other, a
+      // folded ring's as an open one's (strands.ts): a line between
+      // their heads would read as the heads' talk, which it isn't.
+      if (!BY_QUESTS) return groundFor(end, ringOf, (home) => groundSpots.has(home));
+      const home = end[0] === "h" ? end.slice(2) : end[0] === "c" && ringOf(end.slice(2));
       return home && spots.has(`h:${home}`) ? `h:${home}` : end;
     };
+    // The tie a cell stands by is the line that says why it is where it
+    // is, as a made line does, so where it is a ring's head and the tie
+    // crosses to another ground it keeps its own arc beside the strand,
+    // and each of the two opens without the other.
+    const stoodBy = new Set();
+    for (const s of BY_QUESTS ? [] : current.byAddress.values()) {
+      if (s.stem?.by === "talks") stoodBy.add(pairKey(`c:${s.address}`, `c:${s.stem.from}`));
+    }
+    const stem = (e) => stoodBy.has(e);
+    // What a pair is opened with: by cells, the rest of the talk between
+    // its two grounds, and nothing where both its cells stand in one
+    // (strands.ts), so an arc opened inside a ring steps the ring's other
+    // arcs back with the map.
     const gatherOf = (e) => {
+      if (!BY_QUESTS) return gatherKey(e, { placed: endOf, groundOf: hubOf, stem });
       const [a, b] = e.split("|").map(endOf);
       return a && b ? pairKey(hubOf(a), hubOf(b)) : null;
     };
     const opened = chosen?.kind === "talk" ? gatherOf(chosen.id) : null;
     const lifted = (e) => (opened ? gatherOf(e) === opened : !!own && e.split("|").includes(own));
+    const alone = (e) => lifted(e) || stem(e);
     // Each pair is judged by its own two cells, so a gathered line is as
     // bright as the most the choice touches of what it stands for.
     const touched = (e) => {
@@ -4948,7 +5003,16 @@ import {
       return !!near && (own ? ends.includes(own) : ends.every(touches));
     };
     const drawn = new Map();
-    for (const [e, n] of talk) {
+    // A strand is as warm as all it carries and as wide, so the busiest
+    // way between two grounds reads first from the whole map.
+    for (const t of BY_QUESTS ? [] : gathered(talk, { placed: endOf, groundOf: hubOf, alone, touched })) {
+      const [a, b] = t.ends;
+      // Whatever stands for several pairs is told by its two ends, so a
+      // strand and a fold's line beside it over the same pairs stay two.
+      const key = t.strand ? `s:${pairKey(a, b)}` : t.pairs > 1 ? pairKey(a, b) : t.pair;
+      drawn.set(key, { e: t.pair, n: t.strand ? t.carried : t.strongest, a, b, hot: t.hot, w: t.strand ? strandWidth(t.carried) : 0 });
+    }
+    for (const [e, n] of BY_QUESTS ? talk : []) {
       let [a, b] = e.split("|").map(endOf);
       if (!a || !b || a === b) continue;
       if (!lifted(e) && hubOf(a) !== hubOf(b)) [a, b] = [hubOf(a), hubOf(b)];
@@ -4959,7 +5023,7 @@ import {
       else was.hot = hot;
     }
     talkBetween = drawn.size;
-    for (const { e, n, a, b, hot } of drawn.values()) {
+    for (const { e, n, a, b, hot, w } of drawn.values()) {
       // Laid out by who talks with whom, talk is what the map is made of,
       // so it is drawn in full until a choice that doesn't touch it.
       const faint = chosen?.kind === "talk" || hot || (!BY_QUESTS && !near) ? "" : " faint";
@@ -4971,8 +5035,8 @@ import {
       // the rest step back with the map.
       const beside = opened && gatherOf(e) === opened ? "" : " far";
       const open = chosen?.kind === "talk" ? (chosen.id === e ? " lit" : beside) : "";
-      const cls = `m-talk warm${warmLevel(n)}${open}${faint}`;
-      talkLayer.push({ tag: "path", cls, line, ends: [a, b] });
+      const cls = `m-talk${w ? " m-strand" : ""} warm${warmLevel(n)}${open}${faint}`;
+      talkLayer.push({ tag: "path", cls, line, e, ends: [a, b], run: [arc.p, arc.q], ...(w ? { w: faint ? w / 2 : w } : {}) });
     }
     // A receptor's feeding bows off the hyphae as talk does, so it never
     // lies over the marks between, but dot-and-dash and to the other side, so
