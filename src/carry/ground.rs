@@ -784,6 +784,7 @@ mod tests {
             forges: names(forges),
             secrets: names(secrets),
             runs: Vec::new(),
+            runs_beside: Vec::new(),
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         }

@@ -7522,6 +7522,12 @@ kind (`none`, `fence` or `strict`), each with the doors it opens:
 each door by the name the machine's configuration gives it, and with
 `runs`, the words that start a command as that fence runs its
 sessions, such as its launcher and the fence's rules. With
+`runs_beside`, it says the words a command a room beside asked goes
+through in that fence, held to all `runs` is, so its launcher is told
+of every such run and refuses what no room beside starts, a session
+of the realm's agent among them. A machine saying none puts such a
+run through `runs`; one whose `runs_beside` is unfit refuses the run
+and never puts it through `runs`. With
 `accepts`, `{"<machine>": {"secrets": [...]}}`, it names the doors
 another machine may open beyond these for a session in that fence
 carried from here, or run or started there by an agent here, each

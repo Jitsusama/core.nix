@@ -16784,17 +16784,25 @@ impl<S: Store> Shared<S> {
     /// The launcher a run `by` asks goes through here, standing on
     /// `ground` where it was judged, from machine `from`; it keeps in
     /// `started` the folder a judged run entered and what it was spared.
+    /// One a room `beside` asked goes through the words this machine
+    /// declares for such a run, so its launcher is told every one.
     fn launcher(
         &self,
         by: By,
         ground: Option<&spares::Ground>,
         from: &str,
+        beside: bool,
         started: &mut serde_json::Value,
     ) -> Result<Vec<String>, String> {
         let launcher = match by {
             By::Person => Vec::new(),
             By::Agent(kind) => {
-                crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
+                let declared = if beside {
+                    crate::declared::launcher_beside
+                } else {
+                    crate::declared::launcher
+                };
+                declared(&self.declared, kind, &self.runs.declarers)
                     .map_err(|why| {
                         let here = self.here_to(Some(from));
                         format!("this asks as {by}, so it runs {here} only in that fence: {why}")
@@ -16998,7 +17006,7 @@ impl<S: Store> Shared<S> {
                 let other = "the folder it would enter isn't the scratch of its quest itself";
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
+            let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
@@ -23579,6 +23587,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
+            runs_beside: Vec::new(),
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         };
