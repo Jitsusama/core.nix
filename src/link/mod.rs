@@ -36273,6 +36273,17 @@ mod tests {
         hello: Hello,
     ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
         let asks = starts::Asks::default();
+        let (lines, far_writing) = skiff_asking_tern_as(dir, hello, &asks).await;
+        (lines, far_writing, asks)
+    }
+
+    /// Skiff's end of a link to tern, kept by the node whose `asks`
+    /// these are, once that node reaches tern through it.
+    async fn skiff_asking_tern_as(
+        dir: &std::path::Path,
+        hello: Hello,
+        asks: &starts::Asks,
+    ) -> (FarLines, WriteHalf<DuplexStream>) {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let starting = Starting {
             asking: Some(Asking::Kept(asks.clone(), there)),
@@ -36291,7 +36302,69 @@ mod tests {
         })
         .await
         .expect("skiff's node reaches tern through the link");
-        (lines, far_writing, asks)
+        (lines, far_writing)
+    }
+
+    /// Waits until no link reaches tern through `asks`.
+    async fn tern_unreached(asks: &starts::Asks) {
+        tokio::time::timeout(PATIENCE, async {
+            while asks.there("tern").is_some() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the link to tern ends");
+    }
+
+    /// A run to ask of a machine.
+    fn a_run() -> Run {
+        serde_json::from_str(r#"{"work": {}, "command": ["true"]}"#).expect("a run")
+    }
+
+    /// How a run fails where tern's node knows no such request, as
+    /// tern's end of a link says it.
+    const TERN_KNOWS_NO_RUN: &str = "tern refused the run: not a request: unknown variant \
+                                     `Run`, expected one of `Sessions`, `Machine`";
+
+    /// What a run asked of tern is answered while it is kept as a
+    /// machine whose node knows none.
+    fn tern_held() -> Result<(), String> {
+        Err(
+            "tern's node was too old to run a command when last asked; it is asked again \
+             within ten minutes, or once a link this node keeps to it says a different \
+             hello"
+                .to_owned(),
+        )
+    }
+
+    /// A run asked of tern through `asks`, once tern's end hears it:
+    /// its number there, and where what it says comes out.
+    async fn run_tern_hears(
+        asks: &starts::Asks,
+        lines: &mut FarLines,
+    ) -> (u64, mpsc::Receiver<Ran>) {
+        let said = asks.run("tern", a_run()).await.expect("the run is sent");
+        let heard = heard_until(lines, |frame| matches!(frame, Frame::Run { .. })).await;
+        let Some(Frame::Run { ask, .. }) = heard.last() else {
+            panic!("the run crosses: {heard:?}");
+        };
+        (*ask, said)
+    }
+
+    /// Tern's end answers the run `ask` as `failed`, and the run's
+    /// asker hears so.
+    async fn tern_fails(
+        far_writing: &mut WriteHalf<DuplexStream>,
+        (ask, mut said): (u64, mpsc::Receiver<Ran>),
+        failed: &str,
+    ) {
+        let ran = Ran::Failed(failed.to_owned());
+        says(far_writing, &[Frame::Ran { ask, ran }]).await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, said.recv()).await,
+            Ok(Some(Ran::Failed(failed.to_owned()))),
+            "the run's asker hears what tern's end answered"
+        );
     }
 
     // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: an end
@@ -36497,6 +36570,112 @@ mod tests {
             tokio::time::timeout(PATIENCE, held).await,
             Ok(Err("the link to tern dropped before it answered".to_owned())),
             "an ask held is let go as its link ends"
+        );
+    }
+
+    // KP0L6A's e51bd9a7, 6 December 2026: a machine whose link's end
+    // carries runs while its node is older than the request answered
+    // each run "not a request", and a caller asking once a minute had
+    // its node send one each minute for a day, two lines of its
+    // journal each. The node now keeps that answer for the machine.
+    #[tokio::test]
+    async fn a_machine_whose_node_knows_no_run_is_sent_no_other_and_the_log_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+        let before = crate::lines::said().len();
+        // None of these holds a later run: that failure of a run
+        // nobody asked, a refusal of another kind, one that only
+        // quotes those words, as one naming what an asker chose may,
+        // and one that opens with another machine's name.
+        let unasked = Ran::Failed(TERN_KNOWS_NO_RUN.to_owned());
+        says(
+            &mut far_writing,
+            &[Frame::Ran {
+                ask: 4000,
+                ran: unasked,
+            }],
+        )
+        .await;
+        let other = "tern refused the run: nothing here runs an agent's command";
+        let quoted = format!("tern refused the run: no folder is named {TERN_KNOWS_NO_RUN}");
+        let named = TERN_KNOWS_NO_RUN.replacen("tern", "osprey", 1);
+        for failed in [other, quoted.as_str(), named.as_str()] {
+            let run = run_tern_hears(&asks, &mut lines).await;
+            tern_fails(&mut far_writing, run, failed).await;
+        }
+        // Two asked before either is answered both fail so, and the
+        // log says it once.
+        let first = run_tern_hears(&asks, &mut lines).await;
+        let second = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, first, TERN_KNOWS_NO_RUN).await;
+        tern_fails(&mut far_writing, second, TERN_KNOWS_NO_RUN).await;
+        assert_eq!(
+            asks.run("tern", a_run()).await.map(drop),
+            tern_held(),
+            "the next is answered here"
+        );
+        // A steer said after it is the next ask tern hears: no run
+        // was written.
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let steering = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.steer("tern", steer).await }
+        });
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+        assert!(
+            !heard.iter().any(|frame| matches!(frame, Frame::Run { .. })),
+            "no run was written to a machine whose node knows none: {heard:?}"
+        );
+        steering.abort();
+        let said = crate::lines::said().into_iter().skip(before);
+        let told: Vec<String> = said
+            .filter(|line| line.contains("too old to run"))
+            .collect();
+        assert_eq!(told.len(), 1, "and the log says so once: {told:?}");
+    }
+
+    // The hello a link's end says is its build's, and says nothing of
+    // its node: the same hello lets nothing go, and another, as a
+    // newer build's end may say, has the machine sent a run at once.
+    #[tokio::test]
+    async fn a_machine_kept_as_knowing_no_run_is_sent_one_once_its_link_says_another_hello() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) =
+            skiff_asking_tern_as(dir.path(), hello.clone(), &asks).await;
+        let run = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, run, TERN_KNOWS_NO_RUN).await;
+        assert_eq!(asks.run("tern", a_run()).await.map(drop), tern_held());
+        drop((lines, far_writing));
+        tern_unreached(&asks).await;
+        let again = skiff_asking_tern_as(dir.path(), hello.clone(), &asks).await;
+        assert_eq!(
+            asks.run("tern", a_run()).await.map(drop),
+            tern_held(),
+            "a link that says the same hello lets nothing go"
+        );
+        drop(again);
+        tern_unreached(&asks).await;
+        let newer = Hello {
+            senses: !hello.senses,
+            ..hello
+        };
+        let (mut lines, _far_writing) = skiff_asking_tern_as(dir.path(), newer, &asks).await;
+        let _said = asks
+            .run("tern", a_run())
+            .await
+            .expect("a run is sent again");
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Run { .. })).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Run { .. })),
+            "a link that says another hello is sent the run: {heard:?}"
         );
     }
 

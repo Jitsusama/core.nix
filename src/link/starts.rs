@@ -647,6 +647,14 @@ impl Asks {
         Some(links.by_machine.get(machine)?.there.clone())
     }
 
+    /// A stub: keeps nothing, and it is never news.
+    pub(super) fn runless(&self, _machine: &str, _hello: &str) -> bool {
+        false
+    }
+
+    /// A stub: lets nothing go.
+    pub(super) fn says(&self, _machine: &str, _hello: &str) {}
+
     /// Keeps `there` as how a command runs on `machine`, as a dial that
     /// reached it says, whether or not its link goes on to carry starts.
     pub(super) fn know(&self, machine: &str, there: There) {
@@ -1447,5 +1455,110 @@ mod tests {
                 "one {answered} is followed {next:?} after its answer: {waited:?}"
             );
         }
+    }
+
+    /// A run to ask of a machine.
+    fn a_run() -> Run {
+        serde_json::from_str(r#"{"work": {}, "command": ["true"]}"#).expect("a run")
+    }
+
+    /// What a run asked of kestrel is answered while it is kept as a
+    /// machine whose node knows none.
+    fn kestrel_held() -> Result<(), String> {
+        Err(
+            "kestrel's node was too old to run a command when last asked; it is asked \
+             again within ten minutes, or once a link this node keeps to it says a \
+             different hello"
+                .to_owned(),
+        )
+    }
+
+    // KP0L6A's e51bd9a7, 6 December 2026: a machine whose node knows
+    // no run was sent one each minute for a day. What its node
+    // answered is kept ten minutes, or until a link says another
+    // hello, which a newer build's end may.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_kept_as_knowing_no_run_is_sent_one_after_ten_minutes_or_another_hello() {
+        let asks = Asks::default();
+        let unreached = Err("no link reaches kestrel now".to_owned());
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            unreached,
+            "a machine never kept so is asked"
+        );
+        assert!(asks.runless("kestrel", "a hello"), "kept first, it is news");
+        assert_eq!(asks.run("kestrel", a_run()).await.map(drop), kestrel_held());
+        // A run that crossed before may answer late, and over a link
+        // that said another hello: one kept already stays as kept.
+        tokio::time::advance(Duration::from_secs(300)).await;
+        assert!(
+            !asks.runless("kestrel", "a later hello"),
+            "kept already, it is no news"
+        );
+        asks.says("kestrel", "a hello");
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            kestrel_held(),
+            "the hello it was kept under lets nothing go"
+        );
+        assert_eq!(
+            asks.run("osprey", a_run()).await.map(drop),
+            Err("no link reaches osprey now".to_owned()),
+            "another machine is asked as ever"
+        );
+        tokio::time::advance(Duration::from_secs(299)).await;
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            kestrel_held(),
+            "none is sent within ten minutes of the first"
+        );
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            unreached,
+            "ten minutes after, it is asked again"
+        );
+        assert!(
+            !asks.runless("kestrel", "a hello"),
+            "answering so again, it is kept anew and is no news"
+        );
+        assert_eq!(asks.run("kestrel", a_run()).await.map(drop), kestrel_held());
+        asks.says("kestrel", "another hello");
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            unreached,
+            "a link that says another hello is asked at once"
+        );
+    }
+
+    // A machine asked each minute answers so again as each wait ends,
+    // and is said once. One that went as long again as its wait
+    // without answering so is let go, so what it answers after is
+    // news and is kept its own ten minutes.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_that_knows_no_run_is_news_again_once_it_went_a_wait_more_unkept() {
+        let asks = Asks::default();
+        assert!(asks.runless("kestrel", "a hello"), "kept first, it is news");
+        tokio::time::advance(Duration::from_secs(1199)).await;
+        assert!(
+            !asks.runless("kestrel", "a hello"),
+            "kept again within as long as its wait after it, it is no news"
+        );
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            kestrel_held(),
+            "and it is sent none for ten minutes more"
+        );
+        tokio::time::advance(Duration::from_secs(1200)).await;
+        assert!(
+            asks.runless("kestrel", "a hello"),
+            "kept after going a wait more unkept, it is news again"
+        );
+        tokio::time::advance(Duration::from_secs(599)).await;
+        assert_eq!(
+            asks.run("kestrel", a_run()).await.map(drop),
+            kestrel_held(),
+            "and it is sent none within its own ten minutes"
+        );
     }
 }
