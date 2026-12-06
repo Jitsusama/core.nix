@@ -48045,6 +48045,112 @@ exec sleep 30 >/dev/null 2>&1
             .expect("this machine's declaration is written");
     }
 
+    /// Relays `start` to `link` from tern over a link its key proved,
+    /// and holds what it started for real: the hold, and its holder's
+    /// and its program's pids, each let go as `let_go` is dropped.
+    async fn relayed_and_held(
+        link: &Shared<Memory>,
+        start: Start,
+        let_go: &mut LetGo,
+    ) -> (String, u32, u32) {
+        let started = link.relayed_over("tern", start, true).await;
+        let Ok(Response::Started(started)) = started else {
+            panic!("it starts here: {started:?}");
+        };
+        let (holder, program) = holds_for_real(&link.held, &started.held);
+        let_go.0.extend([holder, program]);
+        (started.held, holder, program)
+    }
+
+    /// Says the session `id` shows on `skiff` as `address`, and of
+    /// its hold what `of_its_hold` holds: its state, and the pid that
+    /// owns it or the file that wakes it, by which a node tells what
+    /// holds it.
+    fn shows_of_a_hold(skiff: &Shared<Memory>, (id, address): (&str, &str), of_its_hold: Value) {
+        let mut presence = json!({"session": id, "addresses": [address], "groups": [],
+                                  "busy": false,
+                                  "at": jiff::Timestamp::now().to_string()});
+        let (Some(all), Value::Object(said)) = (presence.as_object_mut(), of_its_hold) else {
+            panic!("what a presence says of its hold is an object");
+        };
+        all.extend(said);
+        skiff.store.start_here(id, presence, true);
+        skiff.read_sessions();
+    }
+
+    // KP0L6A 16eb34fd (6 December): a lane sprouted beside that never
+    // came up stayed held, since its asker's wait ends nothing and the
+    // node that asked sees none of the room's sessions it wasn't told.
+    // The room that holds it ends it: its own node sees its own.
+    #[tokio::test]
+    async fn a_room_ends_a_sprouts_lane_no_session_of_which_ever_shows() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        link.held = dir.path().join("held");
+        let sprout = Start {
+            command: sprout::command("hello", None),
+            ..fenced.clone()
+        };
+        let mut let_go = LetGo::default();
+        // A start that is no sprout's is none of this, shown or not.
+        let (_, _, plain) = relayed_and_held(&link, fenced, &mut let_go).await;
+        // A lane whose program ended by itself is its holder's to let
+        // go, which says how it ended.
+        let (ended, _, by_itself) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let outcome = hold::outcome::Outcome {
+            id: ended,
+            command: vec!["pi".to_owned()],
+            since: "2026-12-06T19:00:00Z".to_owned(),
+            at: "2026-12-06T19:00:01Z".to_owned(),
+            code: Some(127),
+            signal: None,
+            tail: vec!["pi: not found".to_owned()],
+            asked: false,
+            typed: false,
+        };
+        hold::outcome::write(&link.held, &outcome).expect("how it ended is kept");
+        // One a session of which shows came up, running or parked.
+        let (_, _, came_up) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let runs_it = json!({"state": "listening", "owner": {"pid": came_up}});
+        shows_of_a_hold(&link, ("s-runs", "RUNS01"), runs_it);
+        let (parks, _, parked) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let wakes_it = json!({"state": "parked", "wake": hold::wake(&link.held, &parks)});
+        shows_of_a_hold(&link, ("s-parks", "PARK01"), wakes_it);
+        // One no session of which shows is ended, and the log says so,
+        // naming the machine it was sprouted from.
+        let before = crate::lines::said().len();
+        let (never, holder, program) = relayed_and_held(&link, sprout, &mut let_go).await;
+        let says = format!("the lane held as {never} that \"tern\" sprouted here");
+        let said = || {
+            let lines = crate::lines::said();
+            lines[before..]
+                .iter()
+                .find(|line| line.contains(&says))
+                .cloned()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while said().is_none() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the log says the lane never shown was ended");
+        let logged = said().unwrap_or_default();
+        assert!(logged.ends_with("so it was ended"), "{logged}");
+        assert!(
+            !runs(holder) && !runs(program),
+            "nothing of it left running"
+        );
+        for (pid, which) in [
+            (plain, "a start that is no sprout's"),
+            (by_itself, "a lane whose program ended by itself"),
+            (came_up, "a lane a session of which runs"),
+            (parked, "a lane a session of which is parked"),
+        ] {
+            assert!(runs(pid), "{which} is left be");
+        }
+    }
+
     // The person's sprout to the cloud, and a harness's held spawn, each
     // open a new session of a bare pi, as a room's kit finds it: over a
     // proven link, the room keeps the agent fence each declares, rather
