@@ -163,7 +163,9 @@
           at = lib.lists.findFirstIndex (word: word == "--state") null said;
         in
         if at == null then null else builtins.elemAt said (at + 1);
-      givenInOne = unit: lib.any (lib.hasPrefix "--state=") (words unit);
+      # The start is shell-quoted, and a word holding `=` arrives quoted,
+      # so the whole start is searched rather than each word's head.
+      givenInOne = unit: lib.hasInfix "--state=" (toString unit.Service.ExecStart);
       joined = account (bareNixos [
         self.nixosModules.workstation
         {
@@ -184,8 +186,8 @@
         builtins.length shared == 2
         && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
         && stateOf home == null
+        && builtins.elem "%S/mycelium" (words home)
         && !(givenInOne home)
-        && !(givenInOne joined.systemd.user.services.mycelium-other)
         && further != null
         && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]

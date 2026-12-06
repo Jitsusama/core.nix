@@ -352,9 +352,13 @@ fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
         let ledger = home.ledgers.join(format!("{quest}.json"));
         notes.noted.get(&ledger).map(|note| note.tail.clone())
     };
-    let short_tail = tail(short);
-    assert!(short_tail.is_some(), "it wasn't noted: {notes:?}");
-    assert_eq!(short_tail, tail(long), "the place was said: {notes:?}");
+    let short_tail = tail(short).unwrap_or_default();
+    let says = short_tail.contains("(missing field `files`)");
+    assert!(says, "it doesn't say what's wrong: {notes:?}");
+    let place = short_tail.contains(" at line ");
+    assert!(!place, "it says where: {short_tail}");
+    let long_tail = tail(long).unwrap_or_default();
+    assert_eq!(short_tail, long_tail, "the place was said: {notes:?}");
 }
 
 // A note is said once, and said again only once its ledger is seen mended
