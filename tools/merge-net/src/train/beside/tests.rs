@@ -9,6 +9,8 @@ use super::super::tests::{aboard, based, git_in, root};
 use super::*;
 use crate::state::short;
 
+mod unclosed;
+
 /// Commit `writes`, each file with its words, and the removal of each
 /// of `removes`, in `repo` on `from`, giving the commit.
 fn commit(repo: &Path, from: &str, writes: &[(&str, &str)], removes: &[&str]) -> String {

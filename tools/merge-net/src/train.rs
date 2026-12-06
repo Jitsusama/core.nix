@@ -870,7 +870,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         // merged alone would send back to run again, and ends with it.
         // No change merges beside it from before its first look at
         // main, and a run that can't be closed so lands nothing.
-        let landing = beside::landing(&root, |closed| {
+        let landing = landed_closed(&root, |closed| {
             let hub = GitHub { slug: slug.clone() };
             let (cut, merged) = (&turn.takes, &done.merged);
             land(
@@ -882,11 +882,17 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 cut,
                 merged,
             )
-        })
-        .unwrap_or_else(Landing::Refused);
+        });
         after_landing(&root, landing, &run, &mut splitting);
         say!("merge-net: the landing of {} ends", short(&candidate));
     }
+}
+
+/// A stand-in for the red: what `land` makes of the run of the train
+/// under `root`, closed first, as the ride made it in a line no case
+/// drove.
+fn landed_closed(root: &Path, land: impl FnOnce(&beside::Closed) -> Landing) -> Landing {
+    beside::landing(root, land).unwrap_or_else(Landing::Refused)
 }
 
 /// A turn of the ride: every rider it could cut (`known`), those of them
