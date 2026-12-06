@@ -901,6 +901,72 @@ mod tests {
         );
     }
 
+    // A session on a room asks its node's worker socket, and its own
+    // account keeps nothing of a link. Read as a store that kept
+    // nothing, a link that dropped all day said it never dropped, one
+    // refused read as only out of reach, and one down as never having
+    // stood (council 000039, F1). A read with no store says it kept
+    // none and each link only as the node holds its machine.
+    #[test]
+    fn a_read_with_no_store_says_so_and_each_link_only_as_its_node_holds_it() {
+        let mut wren = machine("wren", Readiness::Stopped);
+        wren.stopped = Some(crate::facts::Stopped {
+            since: 1_794_470_000,
+            said: 1_794_470_000,
+            by: "TERMINATED".to_owned(),
+        });
+        let mut skiff = machine("skiff", Readiness::Ready);
+        skiff.kit = Some(crate::facts::Kit {
+            path: "/home/someone/kit".to_owned(),
+            tools: Vec::new(),
+            refused: Some("its bin may be written by others".to_owned()),
+        });
+        let machines = [
+            skiff,
+            machine("tern", Readiness::Ready),
+            machine("osprey", Readiness::Unreachable),
+            wren,
+        ];
+        let busy = json!({"state": "busy", "busy": true});
+        let sessions = [
+            session("a", "skiff", "busy", &busy),
+            session("e", "tern", "ended", &busy),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &sessions,
+            slowest: Duration::from_millis(7_900),
+        };
+        assert_eq!(
+            line_unkept(&read),
+            json!({
+                "realm": "work",
+                "at": 1_794_470_400,
+                "kept": false,
+                "links": [
+                    {"machine": "osprey", "state": "down"},
+                    {"machine": "tern", "state": "up"},
+                    {
+                        "machine": "wren", "state": "stopped", "since": 1_794_470_000,
+                        "by": "TERMINATED",
+                    },
+                ],
+                "sessions": {
+                    "skiff": {"busy": 1, "idle": 0, "parked": 0, "ended": 0, "unreachable": 0},
+                    "tern": {"busy": 0, "idle": 0, "parked": 0, "ended": 1, "unreachable": 0},
+                },
+                "deadPresences": 1,
+                "slowestAsk": 8,
+                "kitRefused": "its bin may be written by others",
+            }),
+            "no drops, time down or bytes sent, which a store alone keeps; what the node \
+             said of its machines and sessions, whole"
+        );
+    }
+
     #[test]
     fn a_kit_this_machine_refused_says_why() {
         let why = "its bin may be written by others";
