@@ -181,8 +181,8 @@ fn a_file_waited_on_beside_joels_word_is_done_as_it_comes() {
     );
     // As its unit runs it: Joel's word is kept in the folder the
     // verdicts are written in, which is heard for the shell of his
-    // word's file, and for a to-do of every other but the two names
-    // the daemon writes by.
+    // word's file, and, while a to-do waits toward it, for a to-do of
+    // every other but the two names the daemon writes by.
     let daemon = served(dir);
     let stands = |how: &str| stands(daemon.folder(), "QEST-2:f").as_deref() == Some(how);
     daemon_client::until("the to-do never waited", || stands("waiting"));
