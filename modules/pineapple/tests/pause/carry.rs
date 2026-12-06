@@ -456,7 +456,10 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
     let mut at = 10;
 
     for (failing, how) in [("refusing", "failed here"), ("dropped", "began there")] {
-        // Backed off out of reach first, so each kind has a wait to cut.
+        // Backed off out of reach first, so each kind has a wait to cut; the
+        // fake answers a refusal before a run out of reach, so none is left.
+        here.refusing = None;
+        here.dropped = None;
         here.unreached = Some("machine=mac");
         let mut waits = Vec::new();
         for _ in 0..3 {
