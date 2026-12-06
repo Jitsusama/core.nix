@@ -2156,7 +2156,8 @@ The lines are:
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
-    process a run, naming it, for sixteen processes at most. And it
+    process a run, naming it, for sixteen processes at most, the
+    sixteenth said as the last. And it
     answers only for a machine a link it keeps in its own process
     reaches as the ask comes, by the name that link took, whoever
     carries the node's asks of that machine meanwhile: `room` is
@@ -2176,7 +2177,11 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. Every field is told whole, a change's
+    first and each once. A change held as ended with its state
+    still open, as one its reader ended with no state is, is told
+    without `state`: that reader says none both open and ended, so
+    the asking end's would refuse the line. Every field is told
+    whole, a change's
     failed checks by name among them: which cell of the room wants
     what isn't asked, so the room's node cuts what each of its cells
     is told as it takes the line, as it does a line of its own
@@ -2189,15 +2194,26 @@ The lines are:
     that count having begun again. The node refuses, saying why and
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
-    1,024 units, one naming what is no unit of the source, and one
-    that would have its rooms ask of more than 4,096 units between
-    them; and a node whose own tray lanes say into refuses every
-    such ask, a line carrying no mark of whose word it is. The log
-    says each of those last two once a run, naming the room: the
-    bound, and the lanes' mark with the file it rests in. What a
+    1,024 units, one naming what is no unit of the source, one
+    that would have its room ask of more than 1,024 units over all
+    its sources, and one that would have its rooms ask of more
+    than 4,096 between them, over every source together; and a
+    node whose own tray lanes say into refuses every such ask, a
+    line carrying no mark of whose word it is. A room past a bound
+    is told the bound and never how many are asked of, which would
+    tell it of other rooms, and its refused ask takes no place of
+    what it asked of before, which lapses as it would have. The
+    log says the lanes' mark once a run, naming the room and the
+    file the mark rests in; and each bound when an ask is refused
+    by it an hour or longer after it last said that bound, naming
+    the room and how many would be asked of, and of the rooms'
+    bound what each room asks of, the most first. What a
     room asks of a source that the table opens to it
     the node keeps for five minutes past the ask, in place of what
-    the room asked of that source before. A line a receptor says of
+    the room asked of that source before; of two asks of one room
+    and source it keeps the one that reaches it last, whichever
+    was sent first, the room's next ask mending it. A line a
+    receptor says of
     a unit so kept is held as one a cell senses is, and tells no
     cell; a tray with no room left lets it go no sooner than what a
     cell senses, and says, where it keeps a unit out for want of
@@ -2213,11 +2229,14 @@ The lines are:
     held. Nothing of a room rests. No
     receptor is asked yet to read a unit only a room senses; and as
     yet the node answers at once, holding no ask, so an asking end
-    is to wait before it asks again. Nothing
-    of a source is sent a room unasked, and nothing is kept for a
-    machine out of reach: while the machine that reads a source
-    sleeps, or its link is down, a room is told nothing of that
-    source, and nothing queues for it.
+    is to wait before it asks again; the five minutes run from
+    the ask's arrival, and a node that comes to hold an ask is to
+    run them from that ask's end. Nothing
+    of a source is sent a room unasked, and nothing queues for a
+    room: while the machine that reads a source sleeps, or its
+    link is down, a room is told nothing of that source, and it
+    is told what moved meanwhile only as it next asks. What it
+    asked of stays kept its five minutes though its link ends.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -13457,7 +13476,10 @@ its presence, which no node but its own machine's gathers, and each
 node answers its own machine's cells from its own tray. What a room
 is told over its link (`Senses`, above) is the one word of a source
 that crosses: lines of a source by its name, as the answering node's
-table says them. So a node that asks another of a source is to take
+table says them. The ask crosses the other way, with the units the
+room's cells sense though none of their terms, and the answering
+node keeps those units as said there, refusing a source its table
+doesn't say. So a node that asks another of a source is to take
 its lines only as its own table says that source, and the two tables
 are to say it alike; of every other source two nodes of unlike
 builds never have to agree.
