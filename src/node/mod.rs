@@ -17759,6 +17759,8 @@ mod tests {
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
     mod carried;
+    // Kept apart for the same reason: a node given a cordon file.
+    mod cordoned;
     mod from_demand;
     // Kept apart for the same reason: a line that reached nobody.
     mod nowhere;

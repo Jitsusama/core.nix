@@ -24,7 +24,11 @@ use crate::link::dial::Program;
 use crate::made::{Book, Doubt, Made, Marks, Via};
 use crate::offer::Costs;
 
+#[cfg(test)]
+mod cordon;
 mod taints;
+#[cfg(test)]
+mod tests;
 
 use taints::Taints;
 pub use taints::{Tainted, taint, taints_said};
@@ -119,6 +123,9 @@ pub struct Given {
     pub makes_within: Option<PathBuf>,
     /// The file `--vias-taints` names.
     pub taints: Option<PathBuf>,
+    /// The file `--cordon` names.
+    #[cfg(test)]
+    pub cordon: Option<PathBuf>,
 }
 
 /// Each `--via-marks` given, by the name its `--via` machine's dial learns
@@ -162,6 +169,14 @@ impl Demand {
     #[must_use]
     pub fn tainted(&self) -> Tainted {
         self.taints.read()
+    }
+
+    /// Stands in till the cordon file's reader is written: names no
+    /// machine.
+    #[cfg(test)]
+    #[must_use]
+    pub fn cordoned(&self, now: jiff::Timestamp) -> cordon::Cordoned {
+        cordon::Cordon::at(None).read(now)
     }
 
     /// Why no machine may be made now, where the taints file has never
@@ -778,23 +793,5 @@ fn dollars(billionths: u128) -> String {
         format!("{}", billionths / 1_000_000_000)
     } else {
         format!("{}.{part}", billionths / 1_000_000_000)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn amounts_read_in_billionths_without_rounding() {
-        assert_eq!(nanos("0.12"), Some(120_000_000));
-        assert_eq!(nanos("2"), Some(2_000_000_000));
-        assert_eq!(nanos(".5"), Some(500_000_000));
-        assert_eq!(nanos("1.0000000001"), None, "finer than a billionth");
-        assert_eq!(nanos("1.5000000000"), Some(1_500_000_000));
-        assert_eq!(nanos("one"), None);
-        assert_eq!(nanos("."), None);
-        assert_eq!(dollars(1_500_000_000), "1.5");
-        assert_eq!(dollars(2_000_000_000), "2");
     }
 }
