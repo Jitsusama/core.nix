@@ -230,6 +230,69 @@ mod tests {
         );
     }
 
+    // The council on the cell's maker (6 December 2026): the networks
+    // read a session made lean for them, and the lean one left out who
+    // asked, so no cell the node made ever said it.
+    #[test]
+    fn the_nodes_cell_says_who_asked_for_it_as_its_sessions_record_names_them() {
+        let asked = |address: &str, made_by: Value| -> Session {
+            serde_json::from_value(json!({
+                "id": format!("019a0000-0000-7000-8000-0000000000{}", &address[4..]),
+                "address": address,
+                "machine": "kestrel",
+                "groups": [],
+                "state": "busy",
+                "started_by": "HAND09",
+                "made_by": made_by,
+                "at": "2026-11-15T15:50:00Z",
+            }))
+            .expect("a session")
+        };
+        let sessions = [
+            asked("CELL01", json!({"cell": "OAR002"})),
+            asked("PERS03", json!("person")),
+            asked("NONE04", Value::Null),
+        ];
+        let none = BTreeMap::new();
+        let dir = tempfile::tempdir().expect("a folder");
+        let formed = Formed::at(dir.path().join("formed.json"));
+        let held = Holding {
+            machine: "kestrel",
+            teams: &none,
+            sessions: &sessions,
+            machines: &none,
+            receptors: &none,
+            builders: &none,
+            formed: &formed,
+            woven: &[],
+        };
+        let made = made(&held, &|_: &Session| Some("running"));
+        let said = |address: &str| {
+            let cell = (made.mycelium.cells.iter())
+                .find(|cell| cell.name == address)
+                .expect("its cell");
+            json_of(cell)
+        };
+        assert_eq!(
+            (&said("CELL01")["made_by"], &said("CELL01")["started_by"]),
+            (&json!({"cell": "OAR002"}), &json!("HAND09")),
+            "the cell that asked, apart from the hand that ran its start"
+        );
+        assert_eq!(said("PERS03")["made_by"], json!("person"), "the person");
+        assert_eq!(
+            said("NONE04").get("made_by"),
+            None,
+            "none where none is named"
+        );
+        // A start's line is kept once its holder answers, which may be
+        // after its session is first judged, so the word comes to a
+        // cell that lives.
+        assert!(
+            super::super::cell::LIVE.contains(&"made_by"),
+            "a watcher is told it changes while a cell lives"
+        );
+    }
+
     #[test]
     fn the_node_draws_a_session_here_dormant_on_its_own_word_and_one_elsewhere_on_its_presences() {
         let ended = |address: &str, machine: &str| -> Session {

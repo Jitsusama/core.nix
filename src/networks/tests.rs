@@ -1622,6 +1622,7 @@ fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
             }),
         ),
         saying("CREW01", 7, json!({"made_by": {"crew": ["OAR001"]}})),
+        saying("LOUD01", 8, json!({"made_by": {"cell": "loud01"}})),
     ];
     let mycelium = Mycelium::of("work", &[], &sessions, &[]);
     let lines = mycelium.lines();
@@ -1641,10 +1642,19 @@ fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
         json!("person"),
         "the person, said apart from none"
     );
+    for only in ["PERS01", "ODDS01"] {
+        assert_eq!(
+            line(only).get("started_by"),
+            None,
+            "who asked stands in for no hand: {}",
+            line(only)
+        );
+    }
     for (none, why) in [
         ("NONE01", "a record naming none says none"),
         ("ODDS01", "a cell that could be no address is no maker"),
         ("SELF01", "no cell asks for itself"),
+        ("LOUD01", "nor under its own address in another case"),
         ("ALSO01", "by any address it goes by, in any case"),
         (
             "CREW01",
