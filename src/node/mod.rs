@@ -6017,19 +6017,22 @@ fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
 }
 
 /// The receptors the node judges in `folder`, if it has one, kept as each
-/// changes and telling `said` so.
+/// changes and telling `said` so, those `sensing` says the node serves
+/// held ahead of any other.
 fn keep_receptors(
     folder: Option<PathBuf>,
     realm: &str,
     said: &Arc<Said>,
+    sensing: &Arc<sensing::Sensing>,
 ) -> (receptor::Held, Option<tokio::task::JoinHandle<()>>) {
     let held = receptor::Held::default();
     let keeping = folder.map(|folder| {
-        let telling = Arc::clone(said);
+        let (telling, serving) = (Arc::clone(said), Arc::clone(sensing));
         tokio::spawn(receptor::keep(
             folder,
             realm.to_owned(),
             Arc::clone(&held),
+            move |source| serving.keeps(source),
             move || telling.receptors_moved(),
         ))
     });
@@ -6159,7 +6162,9 @@ impl<S: Store> Shared<S> {
         let to_read = sharing
             .as_ref()
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
-        let (held, keeping_receptors) = keep_receptors(receptors.clone(), &hello.realm, &said);
+        let sensing = Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref()));
+        let (held, keeping_receptors) =
+            keep_receptors(receptors.clone(), &hello.realm, &said, &sensing);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
@@ -6248,7 +6253,7 @@ impl<S: Store> Shared<S> {
             built: Arc::default(),
             receptors: held,
             stimuli,
-            sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
+            sensing,
             documents: Arc::new(document::Documents::of(quests, Arc::clone(&hyphae))),
             hyphae,
             lends_from: lends_from.map(Into::into),

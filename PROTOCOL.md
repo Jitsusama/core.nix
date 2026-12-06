@@ -11026,8 +11026,11 @@ any other out, as it does every one until it has read its table. One
 left out once the table is read is said in the node's log, a line a
 source for as long as its record stays, since its reader would else
 make its rounds unseen. Of these receptors the node holds at most 17,
-the 16 sources a table may say and `changes`, the first by name, so
-files put in the folder under other names hold it to no more. Such a
+the 16 sources a table may say and `changes`: those it serves first,
+then the first of the rest by name. So files put in the folder under
+other names hold it to no more, and never crowd out one it serves.
+One it comes to serve as it reads its table is so held from its next
+judging, within half a minute. Such a
 receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
