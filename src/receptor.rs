@@ -660,7 +660,8 @@ fn started_as_libproc_says(_pid: u32) -> Option<u64> {
 /// the folder could have the node hold, judge and tell of as many as
 /// there are names. Those `serves` says the node serves are held
 /// first, then the first of the rest by name, so files of names its
-/// table doesn't say never crowd out a receptor it does serve.
+/// table doesn't say never crowd out a receptor it does serve. What
+/// the bound cuts is the keeper's to say ([`keep`]).
 pub fn judged(
     folder: &Path,
     realm: &str,
@@ -668,11 +669,23 @@ pub fn judged(
     living: &impl Living,
     serves: &impl Fn(&Source) -> bool,
 ) -> BTreeMap<Source, Record> {
+    judged_and_cut(folder, realm, now, living, serves).0
+}
+
+/// The receptors [`judged`] holds, and the sources its bound cut, in
+/// the order it would hold them.
+fn judged_and_cut(
+    folder: &Path,
+    realm: &str,
+    now: Timestamp,
+    living: &impl Living,
+    serves: &impl Fn(&Source) -> bool,
+) -> (BTreeMap<Source, Record>, Vec<Source>) {
     let Ok(opened) = opened_folder(folder) else {
-        return BTreeMap::new();
+        return Default::default();
     };
     let Ok(files) = rustix::fs::Dir::read_from(&opened) else {
-        return BTreeMap::new();
+        return Default::default();
     };
     let mut held: BTreeMap<Source, Record> = files
         .flatten()
@@ -694,10 +707,37 @@ pub fn judged(
         .filter(|source| matches!(source, Source::Said(_)))
         .copied()
         .partition(serves);
-    for source in first.into_iter().chain(rest).skip(MOST_SAID) {
-        held.remove(&source);
+    let cut: Vec<Source> = first.into_iter().chain(rest).skip(MOST_SAID).collect();
+    for source in &cut {
+        held.remove(source);
     }
-    held
+    (held, cut)
+}
+
+/// How many of the sources a bound cut a line names, so whatever
+/// writes files to the folder can't lengthen it.
+const CUT_NAMED: usize = 3;
+
+/// The line said as the bound first cuts: how many receptors of
+/// sources a table could say are written, the `held` and the `cut`,
+/// how many of them are left out and the first few by name.
+fn cut_said(held: &BTreeMap<Source, Record>, cut: &[Source]) -> String {
+    let said = (held.keys())
+        .filter(|source| matches!(source, Source::Said(_)))
+        .count();
+    let named: Vec<&str> = cut.iter().take(CUT_NAMED).map(Source::name).collect();
+    let more = match cut.len().saturating_sub(CUT_NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(
+        "mycelium: {} receptors of sources a table could say are written here, more than \
+         the {MOST_SAID} a node holds, so {} {} in no record, cell or network: {}{more}",
+        said + cut.len(),
+        cut.len(),
+        if cut.len() == 1 { "is" } else { "are" },
+        named.join(", "),
+    )
 }
 
 /// The daemon interface's records of `receptors`, those of `machine`, by
@@ -750,7 +790,13 @@ const SETTLED_AFTER: Duration = Duration::from_millis(20);
 /// this. A receptor `serves` says the node serves is held ahead of the
 /// others ([`judged`]), asked anew at each judging, and they are judged
 /// at once each time `anew` is told, as the node is as it reads its
-/// table, so one it comes to serve then is held from then.
+/// table, so one it comes to serve then is held from then. Files the
+/// bound cuts are said in one line of the log as it first cuts, and
+/// again only once a judging has cut none: a file past the bound is
+/// in no record, so its reader would else make its rounds unseen, and
+/// a line each judging would let whatever writes files fill the log.
+/// The line names those cut as that judging found them, which the
+/// table's reading and each file's coming and going may move.
 pub async fn keep(
     folder: PathBuf,
     realm: String,
@@ -784,14 +830,19 @@ pub async fn keep(
     // run beside the table's reading.
     let first = tokio::time::Instant::now() + JUDGED_EVERY;
     let mut rounds = tokio::time::interval_at(first, JUDGED_EVERY);
+    let mut cutting = false;
     loop {
         let (reading, of, serves) = (folder.clone(), realm.clone(), Arc::clone(&serves));
         let read = tokio::task::spawn_blocking(move || {
-            judged(&reading, &of, Timestamp::now(), &Here, &*serves)
+            judged_and_cut(&reading, &of, Timestamp::now(), &Here, &*serves)
         });
         // A judging that panicked leaves the receptors as last judged,
         // to be judged again next round.
-        if let Ok(now) = read.await {
+        if let Ok((now, cut)) = read.await {
+            if !cut.is_empty() && !cutting {
+                said!("{}", cut_said(&now, &cut));
+            }
+            cutting = !cut.is_empty();
             let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
             if *held != now {
                 *held = now;

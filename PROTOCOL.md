@@ -11423,8 +11423,13 @@ One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
 doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
-record and, once so judged, no line of the log: one the judging the
-table's reading asks for is about to drop may be said first. Such a
+record and, once so judged, no line of its own: one the judging the
+table's reading asks for is about to drop may be said first. That
+files are past the 17 is said in one line of the log as the node
+first leaves one out, and again only once it has left none out: how
+many such receptors are written, how many of them it leaves out, and
+three of those by name as it then judged them. So what writes files
+there lengthens neither the line nor the log. Such a
 receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.
