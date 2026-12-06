@@ -3921,6 +3921,150 @@ onLinux {
         && !refused "changes/a/b/c/d/e/f/g/h"
       );
 
+  # A source no build of the node knows is said to it in the same table,
+  # by the module that reads it: the shapes its units take and the fields
+  # a reader may say of one. The table holds `sources` only where the
+  # machine says one, since a mycelium from before it read the word takes
+  # no table holding it, and saying a source opens nothing. A source the
+  # node would refuse is refused as the machine is built, each fault by
+  # its name, since the node takes a table whole or shuts every unit.
+  mycelium-node-is-told-the-sources-a-machine-says =
+    holds "mycelium-node-is-told-the-sources-a-machine-says"
+      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, or a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is."
+      (
+        let
+          opened = {
+            open = [ "threads/harbour/rooms" ];
+            fenced = [ ];
+            unfenced = [ ];
+          };
+          threads = {
+            units = [
+              [
+                [ "harbour" ]
+                [ "rooms" ]
+                "id"
+              ]
+              [
+                [ "harbour" ]
+                [ "rooms" ]
+                "id"
+                "stamp"
+              ]
+            ];
+            fields = {
+              latest = "stamp";
+              replies = "count";
+              state = [
+                "open"
+                "shut"
+              ];
+            };
+          };
+          # A machine whole, for its own pkgs, with `senses` as its table.
+          machineOf =
+            senses:
+            bareNixos [
+              self.nixosModules.workstation
+              {
+                home-manager.users.someone.jitsusama.mycelium = both // {
+                  inherit senses;
+                };
+              }
+            ];
+          machine = machineOf (opened // { sources = { inherit threads; }; });
+          plain = machineOf opened;
+          words = service: lib.splitString " " (toString service.Service.ExecStart);
+          given =
+            said:
+            let
+              at = lib.lists.findFirstIndex (word: word == "--senses") null said;
+            in
+            if at == null then null else builtins.elemAt said (at + 1);
+          services = (account machine).systemd.user.services;
+          holding = from: table: "${from.pkgs.writeText "mycelium-senses.json" (builtins.toJSON table)}";
+          saying =
+            senses:
+            linux (
+              both
+              // {
+                inherit senses;
+              }
+            );
+          # Whether a machine saying `sources` is refused, by the assertion
+          # that names each of `faults`.
+          refused =
+            sources: faults:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.senses.sources says what mycelium takes no table" check.message
+              && lib.all (fault: lib.hasInfix fault check.message) faults
+            ) (saying (opened // { inherit sources; })).assertions;
+          shape = "says a shape of unit mycelium takes none of";
+          field = "says a field mycelium takes none of";
+          name = "is no name a table may say a source by";
+          # `threads` with one of its parts said otherwise.
+          with' = part: { threads = threads // part; };
+          levels = count: lib.genList (_: "id") count;
+        in
+        given (words services.mycelium) == holding machine (opened // { sources = { inherit threads; }; })
+        && given (words services.mycelium-other) == given (words services.mycelium)
+        # The table every build of the node reads, where no source is said.
+        && given (words (account plain).systemd.user.services.mycelium) == holding plain opened
+        # Saying a source opens nothing, and a table opening nothing is none.
+        && given (words (saying { sources = { inherit threads; }; }).systemd.user.services.mycelium) == null
+        && !refused { inherit threads; } [ ]
+        && !refused (with' { units = [ (levels 8) ]; }) [ ]
+        # A name the node keeps for itself, one of other than lowercase
+        # letters, and one past 16 of them.
+        && refused { changes = threads; } [ "changes ${name}" ]
+        && refused { Threads = threads; } [ "Threads ${name}" ]
+        && refused { abcdefghijklmnopq = threads; } [ "abcdefghijklmnopq ${name}" ]
+        # No shape, a shape of no level, a ninth level, a kind no level
+        # is of, a word of capitals and a word said twice.
+        && lib.all (units: refused (with' { inherit units; }) [ "threads ${shape}" ]) [
+          [ ]
+          [ [ ] ]
+          [ (levels 9) ]
+          [ [ "count" ] ]
+          [ [ [ "Harbour" ] ] ]
+          [
+            [
+              [
+                "rooms"
+                "rooms"
+              ]
+            ]
+          ]
+        ]
+        # No field, the field a sense's own word is, a kind the node has
+        # none of, and a field of no word.
+        && lib.all (fields: refused (with' { inherit fields; }) [ "threads ${field}" ]) [
+          { }
+          { on = "count"; }
+          { latest = "text"; }
+          { state = [ ]; }
+        ]
+        # Each fault is named, not only the first.
+        &&
+          refused
+            {
+              threads = threads // {
+                units = [ ];
+              };
+              node = threads;
+            }
+            [
+              "threads ${shape}"
+              "node ${name}"
+            ]
+        # A seventeenth source.
+        && refused (lib.genAttrs (lib.genList (
+          at: "source${lib.elemAt (lib.stringToCharacters "abcdefghijklmnopq") at}"
+        ) 17) (_: threads)) [ "more than 16 sources" ]
+      );
+
   # What reads each host's changes is the machine's to say, in a shape the
   # repositories built on core set, so the shape is held: a host names its
   # programs and may name a credential and how often it is read, a round is
