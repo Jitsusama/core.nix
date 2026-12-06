@@ -119,24 +119,24 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Whether a key is nobody's. While a cell is being opened every
-    /// key is but Escape: what's typed ahead of the node's answer was
-    /// meant for neither the cell being left nor one not yet read, so
-    /// it reaches neither, and asks nothing new. Otherwise it's the
-    /// key that gave a cell the keys or asked for one, or the last
-    /// pressed while one opened, still held.
+    /// Whether a key or a paste is nobody's. While a cell is being
+    /// opened each is but Escape: what's typed ahead of the node's
+    /// answer was meant for neither the cell being left nor one not
+    /// yet read, so it reaches neither, and asks nothing new.
+    /// Otherwise it's the key that gave a cell the keys or asked for
+    /// one, still held, or what's typed on from before the answer.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
         if self.opening.is_none() {
             return self.modes.still_held(event, at);
         }
-        let Event::Key(key) = event else {
-            return false;
-        };
-        if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release {
-            self.modes.called_off();
-            return false;
+        match event {
+            Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
+                self.modes.called_off();
+                return false;
+            }
+            Event::Key(_) | Event::Paste(_) => self.modes.waited(event, at),
+            _ => return false,
         }
-        self.modes.waited(event, at);
         true
     }
 

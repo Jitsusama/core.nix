@@ -1143,6 +1143,60 @@ mod tests {
     }
 
     #[test]
+    fn escape_read_just_after_a_cell_opens_sends_it_nothing_typed_on_and_shift_takes_the_keys() {
+        // A paste made while the cell opened, and what's typed on from
+        // it past the answer; or a paste just after the answer, then
+        // Escape, pressed a moment late to call the opening off, and
+        // what he typed on for the cell he was in.
+        let paste = Event::Paste("p\nq\n".to_owned());
+        for ahead in [true, false] {
+            let (mut opened, now) = chose_the_mirror_long_ago();
+            let (pasted, typed) = if ahead {
+                (
+                    now,
+                    [KeyCode::Char('s'), KeyCode::Char('i'), KeyCode::Enter],
+                )
+            } else {
+                (
+                    now + Duration::from_millis(100),
+                    [KeyCode::Esc, KeyCode::Char('i'), KeyCode::Enter],
+                )
+            };
+            let hears_pasted = |opened: &mut Opened| {
+                let pasted = Told::Terminal(paste.clone(), pasted);
+                opened.window.hear(pasted).expect("it hears");
+            };
+            if ahead {
+                hears_pasted(&mut opened);
+            }
+            opened.hears_joined("MIRROR", TWICE);
+            if !ahead {
+                hears_pasted(&mut opened);
+            }
+            for (nth, code) in (2..).zip(typed) {
+                opened.pressed_at(code, now + Duration::from_millis(100) * nth);
+            }
+            // A minute on, by the keys' clock, the cell has what he
+            // types and nothing from before.
+            opened.pressed_at(KeyCode::Char('a'), now + Duration::from_secs(60));
+            opened.press(KeyCode::Enter, KeyModifiers::NONE);
+            opened.type_in("b");
+            opened.press(KeyCode::Enter, KeyModifiers::NONE);
+            opened.until("got [a][b]");
+        }
+        // Shift+Escape reaches no cell, so it's heard whenever it's
+        // read: taken for nothing, what follows would be typed.
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.hears_joined("MIRROR", TWICE);
+        opened.struck_at(
+            KeyCode::Esc,
+            KeyModifiers::SHIFT,
+            now + Duration::from_millis(100),
+        );
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+    }
+
+    #[test]
     fn the_leader_s_n_goes_on_to_the_next_cell_that_needs_him_and_b_back_to_the_one_before() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
