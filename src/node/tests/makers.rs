@@ -125,12 +125,14 @@ async fn ran_on(link: &Shared<Memory>, asked: Run) -> Result<String, String> {
 }
 
 /// A run of [`SAYS_ITS_FENCE`] on skiff asked from `from`, which says
-/// `by` asked it, by an end that says `made` as given.
+/// `by` asked it, by an end that says `made` as given, and lets it as
+/// no room beside's: an end that hands on what a machine asks itself
+/// drops that mark as it hears the run.
 fn run_from(from: &str, by: By, made: bool) -> Run {
     Run {
         from: Some(from.to_owned()),
         by: Some(by),
-        proven: true,
+        proven: false,
         made,
         ..run_of("skiff", SAYS_ITS_FENCE)
     }

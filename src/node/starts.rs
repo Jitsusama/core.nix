@@ -28,6 +28,8 @@ use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
+mod lives;
+
 /// The program whose sessions a start may bring back.
 const PI: &str = "pi";
 
@@ -100,7 +102,9 @@ const HOUR: i64 = 3_600_000;
 /// The most starts held in memory, the newest, which reach back further
 /// than an hour of starts within the limits. One that counts within the
 /// hour is never let go for room, so asking past the limits pushes none
-/// of them out.
+/// of them out. The newest start of a hold that lives is held beside
+/// these once it is let go ([`lives`]), since it alone says who asked
+/// for that hold's cell.
 const KEPT_MOST: usize = 2048;
 
 /// How many bytes the book's file grows by, at least, before it is
@@ -113,7 +117,10 @@ const FAILED_MOST: usize = 512;
 
 /// The longest folder a start keeps, in bytes: a longer one is kept as
 /// none. With [`PROGRAM_MOST`], it keeps the [`KEPT_MOST`] starts held
-/// far under [`WRITTEN_MOST`], so a rewrite always leaves room to grow.
+/// far under [`WRITTEN_MOST`], so a rewrite of those alone always leaves
+/// room to grow. With the starts held past the bound ([`lives`]) a book
+/// can weigh more than that, and its file is then written again only
+/// once it has doubled, so it reaches about twice what the book holds.
 const FOLDER_MOST: usize = 1024;
 
 /// The most characters of a program's name a start keeps.
@@ -607,7 +614,7 @@ pub struct Starts {
     book: Mutex<Book>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default)]
 struct Book {
     kept: VecDeque<Kept>,
     going: Vec<(u64, Kept)>,
@@ -619,14 +626,19 @@ struct Book {
     /// weigh more than [`WRITTEN_MOST`], escaped lines and all, is never
     /// rewritten on every ask.
     whole: u64,
+    /// The newest start of each hold let go for room, while it lives.
+    past: lives::Past,
 }
 
 impl Book {
     /// Holds `start`, letting go of the oldest refused start for room,
     /// else the oldest that no longer counts within the hour, else none.
+    /// One let go that is the newest of its hold is held past the bound
+    /// ([`lives`]).
     fn hold(&mut self, start: Kept) {
         let since = start.at - HOUR;
         let ahead = start.at + HOUR;
+        self.newer(&start);
         self.kept.push_back(start);
         while self.kept.len() > KEPT_MOST {
             let oldest = self
@@ -656,8 +668,8 @@ impl Book {
                                     || one.carried.is_some())
                         })
                 });
-            match oldest {
-                Some(at) => drop(self.kept.remove(at)),
+            match oldest.and_then(|at| Some((at, self.kept.remove(at)?))) {
+                Some((at, gone)) => self.passes(gone, at),
                 None => break,
             }
         }
@@ -697,8 +709,9 @@ fn bounded(mut asked: Kept) -> Kept {
 }
 
 impl Starts {
-    /// The book kept in `file`, read back as far as [`KEPT_MOST`] starts,
-    /// a line it can't read passed over alone.
+    /// The book kept in `file`, read back as far as [`KEPT_MOST`] starts
+    /// and the newest start of each hold before them ([`lives`]), a line
+    /// it can't read passed over alone.
     #[must_use]
     pub fn at(file: PathBuf) -> Self {
         let mut book = Book::default();
@@ -797,7 +810,7 @@ impl Starts {
     /// It keeps, counts and holds nothing as going, so a carry can ask for
     /// all its starts before it tells any session to end.
     pub fn would_refuse(&self, asked: &[Kept], waits: i64) -> Option<(usize, String)> {
-        let mut book = Book::clone(&self.lock());
+        let mut book = self.lock().within();
         let mut gone = i64::MIN;
         for (index, one) in asked.iter().enumerate() {
             let mut one = bounded(one.clone());
@@ -1044,7 +1057,9 @@ impl Starts {
 
     /// Writes `start` in the book, in one write so two kept at once never
     /// interleave, and holds it in `book`; once the file has grown by
-    /// [`WRITTEN_MOST`], writes it again whole from what `book` holds.
+    /// [`WRITTEN_MOST`], or names starts the book let go for being too
+    /// many past its bound, writes it again whole from what `book`
+    /// holds.
     fn keep_line(&self, book: &mut Book, start: Kept) {
         let written = serde_json::to_string(&start)
             .map_err(std::io::Error::other)
@@ -1062,7 +1077,8 @@ impl Starts {
             Err(error) => said!("a start isn't kept in {}: {error}", self.file.display()),
         }
         book.hold(start);
-        if book.written > WRITTEN_MOST.max(book.whole.saturating_mul(2)) {
+        let thinned = book.thinned();
+        if thinned || book.written > WRITTEN_MOST.max(book.whole.saturating_mul(2)) {
             match self.write_whole(book) {
                 Ok(bytes) => {
                     book.written = bytes;
@@ -1087,7 +1103,7 @@ impl Starts {
     /// beside it, so a stop part way leaves the old one whole.
     fn write_whole(&self, book: &Book) -> std::io::Result<u64> {
         let mut text = String::new();
-        for start in &book.kept {
+        for start in book.written_as() {
             text.push_str(&serde_json::to_string(start).map_err(std::io::Error::other)?);
             text.push('\n');
         }
@@ -1104,7 +1120,7 @@ impl Starts {
     #[must_use]
     pub fn starters(&self) -> Starters {
         let mut starters = BTreeMap::new();
-        for one in &self.lock().kept {
+        for one in self.lock().lines() {
             let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
                 continue;
             };
@@ -1126,7 +1142,7 @@ impl Starts {
     #[must_use]
     pub fn named(&self) -> Named {
         let mut named = BTreeMap::new();
-        for one in &self.lock().kept {
+        for one in self.lock().lines() {
             let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
                 continue;
             };
@@ -1149,7 +1165,7 @@ impl Starts {
     #[must_use]
     pub fn sprouted(&self, machine: &str) -> BTreeMap<String, String> {
         let mut sprouted = BTreeMap::new();
-        for one in &self.lock().kept {
+        for one in self.lock().lines() {
             let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
                 continue;
             };
@@ -1167,15 +1183,13 @@ impl Starts {
     /// The machine that relayed the newest start the book keeps as `held`
     /// landed on `here`, where it let that start go ahead as relayed from
     /// there, an agent's or the person's: none for one refused, one that
-    /// landed elsewhere, or one asked here.
+    /// landed elsewhere, or one asked here. Read of `here`'s hold alone:
+    /// a start another machine holds under the id, which a far end may
+    /// choose, says nothing of who may end this one.
     #[must_use]
     pub fn relayed_from(&self, held: &str, here: &str) -> Option<String> {
         self.lock()
-            .kept
-            .iter()
-            .rev()
-            .find(|one| one.held.as_deref() == Some(held))
-            .filter(|one| one.machine.as_deref() == Some(here))
+            .newest_on(here, held)
             .filter(|one| one.refused.is_none())
             .and_then(|one| one.relayed_from.clone())
     }
@@ -1198,8 +1212,7 @@ impl Starts {
             .filter_map(|one| one.held.as_deref())
             .collect();
         self.lock()
-            .kept
-            .iter()
+            .lines()
             .filter(|one| one.refused.is_none() && one.machine.as_deref() == Some(here))
             .filter(|one| {
                 [&one.reopens, &one.resumes, &one.carried]
@@ -1220,14 +1233,12 @@ impl Starts {
     /// The machine the newest start the book keeps as `held` landed on,
     /// if it keeps one: the book is kept on disk, so a node started
     /// again still knows where it started each hold, as far back as
-    /// [`KEPT_MOST`] starts.
+    /// [`KEPT_MOST`] starts and, of a hold that lives, past them
+    /// ([`lives`]).
     #[must_use]
     pub fn landed_on(&self, held: &str) -> Option<String> {
         self.lock()
-            .kept
-            .iter()
-            .rev()
-            .find(|one| one.held.as_deref() == Some(held))
+            .newest_as(held)
             .and_then(|one| one.machine.clone())
     }
 

@@ -215,8 +215,10 @@ impl Fared {
     /// word is out already, one the node didn't take went within
     /// [`SAID_AGAIN_AFTER`], or nothing waits and the last went
     /// within [`SAID_EVERY`]; its answer comes out where
-    /// [`Self::new`] said.
-    pub(super) fn say(&mut self) {
+    /// [`Self::new`] said. The word says it was made at `wall`, the
+    /// clock [`Self::answered`] marks by, so its node counts a line
+    /// held back from then and not from when the word reached it.
+    pub(super) fn say(&mut self, wall: i64) {
         let now = Instant::now();
         if self.saying || self.again.is_some_and(|again| now < again) {
             return;
@@ -242,6 +244,7 @@ impl Fared {
         let word = wire::Fared {
             machine: self.machine.clone(),
             lines,
+            made: Some(wall),
         };
         let answers = self.answers.clone();
         tokio::spawn(async move {
@@ -424,12 +427,49 @@ mod tests {
         fared.note(&went, Fare::Sent, wall);
         fared.note(&stays, Fare::Sent, wall);
         fared.note(&stays, Fare::Held, wall);
-        fared.say();
+        fared.say(wall);
 
         assert_eq!(
             word(&listener).await,
             vec![(went, Fare::Sent), (stays, Fare::Sent)],
             "each line is said as sent, whichever way round it was noted"
+        );
+    }
+
+    // A hand mutant the same go let stand (25): with a line said as
+    // held back noted so again whenever it was judged, no test
+    // failed. A link judges what it holds back at each presence
+    // that moves, so the same lines would go to the node over and
+    // over; one said as held back is said so again only after half
+    // a minute, a quarter of the time the node counts its word for.
+    #[tokio::test]
+    async fn a_line_said_as_held_back_is_not_said_so_again_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("the node listens");
+        let (mut fared, mut answers) = Fared::new(socket, "skiff".to_owned());
+        let store = store::memory::Memory::default();
+        let wall = jiff::Timestamp::now().as_millisecond();
+        let held = format!("{wall}-KES001-1-1");
+        let other = format!("{wall}-KES001-1-2");
+
+        fared.note(&held, Fare::Held, wall);
+        fared.say(wall);
+        assert_eq!(
+            word(&listener).await,
+            vec![(held.clone(), Fare::Held)],
+            "the line is said as held back the once"
+        );
+        let answer = answers.recv().await.expect("the node's answer comes out");
+        fared.answered(answer, &store, wall);
+
+        fared.note(&held, Fare::Held, wall);
+        fared.note(&other, Fare::Sent, wall);
+        fared.say(wall);
+        assert_eq!(
+            word(&listener).await,
+            vec![(other, Fare::Sent)],
+            "judged as held back again at once, it is left out of the next word"
         );
     }
 }

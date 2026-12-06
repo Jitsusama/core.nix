@@ -534,6 +534,9 @@ async fn a_workers_line_whose_path_it_names_is_never_told() {
     far_store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
 
     let named = says(&far_store, "TERN01", &["@WREN01"]);
+    // KP0L6A's go on that change (6d7040e4), row (a): one line for
+    // both, which went on by the path named for the one.
+    let both = says(&far_store, "TERN01", &["@WREN01", "@NOBODY"]);
     let ends_here = says(&far_store, "TERN01", &["@NOBODY"]);
     tokio::time::timeout(A_WHILE, async {
         while naming(&store, &ends_here).is_empty() {
@@ -560,9 +563,17 @@ async fn a_workers_line_whose_path_it_names_is_never_told() {
         naming(&store, &named).is_empty() && naming(&far_store, &named).is_empty(),
         "tern names the line's path, so neither node tells its sender of it: {words}"
     );
+    assert!(
+        store.message(&both).is_some()
+            && naming(&store, &both).is_empty()
+            && naming(&far_store, &both).is_empty(),
+        "a far end a line was sent to stands for the whole of it, so a line for two \
+         addresses, one down a path named and one known nowhere, is told of for neither: {:?}",
+        naming(&store, &both)
+    );
     let line = logged("of its lines went on to wren").await;
     assert!(
-        line.starts_with("skiff takes tern's word that 1 of its lines "),
+        line.starts_with("skiff takes tern's word that 2 of its lines "),
         "the log says whose word it took, of how many lines and for which machines: {line}"
     );
 }
@@ -859,7 +870,9 @@ async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped(
     let far_store = Memory::default();
     let _far = alone(&far_store, "kestrel", &far_socket);
     // Kestrel's end is the end of a link skiff dialled in every way:
-    // it asks back for its node, and holds a store opened apart.
+    // it asks back for its node, as the one holding skiff's claim
+    // there, and holds a store opened apart.
+    holds_claim(&far_socket, "skiff");
     let dial = Piped {
         machine: "kestrel",
         store: far_store.apart(),
@@ -1285,7 +1298,23 @@ fn holds_claim(socket: &Path, machine: &str) -> PathBuf {
 /// answers what the node said, as it wrote it.
 async fn fared(socket: &Path, machine: &str, lines: &[(&str, &str)]) -> Value {
     let lines: Vec<Value> = lines.iter().map(|(id, how)| json!([id, how])).collect();
-    let ask = json!({"Fared": {"machine": machine, "lines": lines}});
+    asked(
+        socket,
+        json!({"Fared": {"machine": machine, "lines": lines}}),
+    )
+    .await
+}
+
+/// Says to the node at `socket`, as [`fared`] does, that the end of
+/// the link with `machine` held the line `id` back, in a word it
+/// made at `made`, by the wall clock in milliseconds.
+async fn held_as_of(socket: &Path, machine: &str, id: &str, made: i64) -> Value {
+    let word = json!({"machine": machine, "lines": [[id, "held"]], "made": made});
+    asked(socket, json!({ "Fared": word })).await
+}
+
+/// What the node at `socket` answers `ask`, as it wrote it.
+async fn asked(socket: &Path, ask: Value) -> Value {
     let socket = socket.to_owned();
     let asked = tokio::task::spawn_blocking(move || {
         use std::io::{BufRead, Write};
@@ -1679,6 +1708,75 @@ async fn a_word_of_a_line_held_back_counts_for_nothing_once_its_end_marked_since
         told(&store, &left).is_empty() && naming(&store, &left).is_empty(),
         "a line held back and sent since its word is told of to nobody: {:?}",
         naming(&store, &left)
+    );
+}
+
+// Council 20261206T140937203-000047 (F3, F7, F19, F26), the first
+// row of the follow-up by KP0L6A's ruling (a216c0a9): a word that a
+// line was held back, still on its way to the node as the end sent
+// that line and marked, was counted as said when the node took it,
+// which is after the mark, so the sender was told that no link sent
+// a line that went. A word says when its end made it, and the node
+// counts it as said then, or as it takes it where that is sooner.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_a_line_held_back_counts_as_said_when_its_end_made_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = skiff_beside_tern(dir.path(), &store).await;
+    holds_claim(&socket, "tern");
+    let wall = jiff::Timestamp::now().as_millisecond();
+    let noted = json!({"Ok": "Noted"});
+    store
+        .mark_apart(wall - 1_000)
+        .expect("a memory store marks");
+
+    let held = says(&store, "OWN001", &["@TERN01"]);
+    let taken = held_as_of(&socket, "tern", &held, wall - 500).await;
+    assert_eq!(taken, noted, "the word is taken");
+    let told_of = told_once(&store, &held).await;
+    assert!(
+        told_of.contains("tern, is in reach and no link has sent it there"),
+        "a word made since the mark counts: {told_of}"
+    );
+
+    // The end made its word, sent the line and marked as it went,
+    // and only then did its node take the word.
+    let left = says(&store, "OWN001", &["@TERN01"]);
+    let taken = held_as_of(&socket, "tern", &left, wall - 2_000).await;
+    assert_eq!(taken, noted, "the word is taken");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &left).is_empty() && naming(&store, &left).is_empty(),
+        "a word made before its end's mark counts for nothing: {:?}",
+        naming(&store, &left)
+    );
+
+    // Council 20261206T181326055-000053 (F1, F6, F12): an end
+    // stamps both by one clock, so a word made in the mark's own
+    // millisecond is the ordinary tie, and it is from before the
+    // mark: the end said it, then sent the line and marked.
+    let tied = says(&store, "OWN001", &["@TERN01"]);
+    let taken = held_as_of(&socket, "tern", &tied, wall - 1_000).await;
+    assert_eq!(taken, noted, "the word is taken");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &tied).is_empty() && naming(&store, &tied).is_empty(),
+        "nor does one made in the mark's own millisecond: {:?}",
+        naming(&store, &tied)
+    );
+
+    // No word counts as said later than its node took it.
+    store
+        .mark_apart(wall + 300_000)
+        .expect("a memory store marks");
+    let ahead = says(&store, "OWN001", &["@TERN01"]);
+    let taken = held_as_of(&socket, "tern", &ahead, wall + 600_000).await;
+    assert_eq!(taken, noted, "the word is taken");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &ahead).is_empty() && naming(&store, &ahead).is_empty(),
+        "nor does one that says a time ahead of its node's: {:?}",
+        naming(&store, &ahead)
     );
 }
 

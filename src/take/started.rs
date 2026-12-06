@@ -295,7 +295,10 @@ pub async fn settle(
     let path = taken.path.display();
     let why = taken.why.as_deref().unwrap_or_default();
     match taken.ended.as_str() {
-        TOOK => said!("mycelium: took {path}, its health passed"),
+        TOOK => {
+            said!("mycelium: took {path}, its health passed");
+            super::passed::proved(given, &take_of(was));
+        }
         POINTED_BACK => {
             said!("mycelium: pointing back from {path} and restarting: {why}");
             (given.restart)();

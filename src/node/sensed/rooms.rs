@@ -15,9 +15,9 @@
 //! is answered only for a machine a link this node keeps in its own
 //! process reaches as it comes, by the name that link took,
 //! whoever carries the node's asks of that machine meanwhile: a
-//! link another process carries to the node is one any client of
-//! the socket may say, so it makes no machine a room, and an ask
-//! naming any other machine is told and kept nothing.
+//! link another process carries to the node proves at most the
+//! end of a link, and never a room, so it makes no machine a room,
+//! and an ask naming any other machine is told and kept nothing.
 //!
 //! A line is told as its source's reader says one, so the room's
 //! node takes it as it takes its own reader's, and every field
@@ -608,9 +608,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// comes ([`Asks::keeps`](crate::link::starts::Asks::keeps)), by
     /// the name that link took, whoever carries the node's asks of
     /// it meanwhile: the ask's own word of its room proves nothing, and a
-    /// link another process carries to the node is one any client of
-    /// its socket may say, so one naming any other machine is told
-    /// and kept nothing, with no name back.
+    /// link another process carries to the node proves at most the
+    /// end of a link, and never a room, so one naming any other
+    /// machine is told and kept nothing, with no name back.
     pub(in crate::node) fn room_senses(
         &self,
         (room, source): (&str, &str),

@@ -43,8 +43,10 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
+use tokio::time::Instant;
 
 use crate::facts::Machine;
 use crate::store::folders::safe;
@@ -216,8 +218,12 @@ fn make(
 /// with its machine.
 #[derive(Debug, Default)]
 pub struct Linked {
-    /// Those this end found last ([`linked`]), which it says.
+    /// Those this end says: each it found last ([`linked`]), and each
+    /// it said before whose leaving waits ([`Self::saying`]).
     pub here: Vec<String>,
+    /// Each machine said still though found no longer, with when it
+    /// was first missed.
+    pub leaving: BTreeMap<String, Instant>,
     /// This end's machine as it last said it, kept only by an end that
     /// says which machines it links, to say again as they move.
     pub said: Option<Box<Machine>>,
@@ -226,6 +232,60 @@ pub struct Linked {
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
+}
+
+impl Linked {
+    /// The machines to say this end links, `found` among its presences
+    /// now ([`linked`]): each of them, and each it said last that is
+    /// found no longer, while this machine's own link with it `stands`
+    /// and it has stayed out for less than `held`; [`MOST`] at most,
+    /// those found first, in the order of their names.
+    ///
+    /// A sibling's end may say its one session ended and say it again
+    /// a moment on, and its machine said gone and back had the node
+    /// that tells stubs send a stub of the session and end it again,
+    /// for every such return. So one that leaves is said gone only
+    /// once it stayed out, and a session of it that truly ended is
+    /// said so that much later, which costs nothing: it has none left
+    /// to be told a stub of. One whose link stands no more is said
+    /// gone at once, whether or not a presence is held through it,
+    /// since for as long as it is said the node that tells stubs tells
+    /// this machine none of its sessions.
+    pub fn saying(
+        &mut self,
+        found: Vec<String>,
+        stands: impl Fn(&str) -> bool,
+        held: Duration,
+    ) -> Vec<String> {
+        let now = Instant::now();
+        let mut leaving = BTreeMap::new();
+        for machine in &self.here {
+            if found.contains(machine) || !stands(machine) {
+                continue;
+            }
+            let since = self.leaving.get(machine).copied().unwrap_or(now);
+            if now.duration_since(since) < held {
+                leaving.insert(machine.clone(), since);
+            }
+        }
+        self.leaving = leaving;
+        // Those found come first at the bound: one with no session
+        // left takes no place from one that has.
+        let room = MOST.saturating_sub(found.len());
+        let said: BTreeSet<String> = (found.into_iter())
+            .chain(self.leaving.keys().take(room).cloned())
+            .collect();
+        said.into_iter().collect()
+    }
+
+    /// Whether a machine said still is due to be said gone: it stayed
+    /// out `held`, or this machine's own link with it `stands` no
+    /// more. No change in presence says either, so a look asks.
+    pub fn leaves_due(&self, stands: impl Fn(&str) -> bool, held: Duration) -> bool {
+        let now = Instant::now();
+        (self.leaving.iter())
+            .any(|(machine, since)| now.duration_since(*since) >= held || !stands(machine))
+    }
 }
 
 /// Keeps of `said`, the machines an end says it links itself, each
@@ -268,6 +328,18 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
         .filter(|machine| *machine != there)
         .collect();
     names.into_iter().take(MOST).map(str::to_owned).collect()
+}
+
+/// The machines a session of which is among `presences` marked out of
+/// reach: no link of this machine's own with one of them stands,
+/// whatever else says so, since a link that ends, or a node that stops
+/// with its links, marks each session held through it.
+pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
+    presences
+        .iter()
+        .filter(|presence| presence.unreachable_since.is_some())
+        .filter_map(|presence| presence.elsewhere.as_deref())
+        .collect()
 }
 
 /// What `there` is told of `reading`'s sessions at `now`, in
@@ -1288,6 +1360,71 @@ mod tests {
             MOST_FROM,
             "wren has more sessions here than a link is told, in reach or not, so \
              each stub told stands through the hold"
+        );
+    }
+
+    /// `count` machines' names that begin with `letter`, in order.
+    fn named(letter: char, count: usize) -> Vec<String> {
+        (0..count).map(|n| format!("{letter}{n:03}")).collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_that_came_back_waits_afresh_the_next_time_it_leaves() {
+        // The round on a room saying a sibling gone once it stayed out:
+        // a sibling on an older build ends and returns many times an
+        // hour, and a wait kept from its last return would be spent
+        // when it next left, so the second return moved what is said.
+        let held = Duration::from_secs(20);
+        let wren = || vec!["wren".to_owned()];
+        let mut linked = Linked::default();
+        linked.here = linked.saying(wren(), |_| true, held);
+        linked.here = linked.saying(Vec::new(), |_| true, held);
+        assert_eq!(linked.here, wren(), "wren left and is said still");
+
+        tokio::time::advance(Duration::from_secs(15)).await;
+        linked.here = linked.saying(wren(), |_| true, held);
+        assert!(linked.leaving.is_empty(), "wren came back, so none waits");
+        linked.here = linked.saying(Vec::new(), |_| true, held);
+        tokio::time::advance(Duration::from_secs(15)).await;
+
+        assert!(
+            !linked.leaves_due(|_| true, held),
+            "wren has been out 15 seconds this time, whatever it was the last"
+        );
+        assert_eq!(
+            linked.saying(Vec::new(), |_| true, held),
+            wren(),
+            "so it is said still"
+        );
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(linked.leaves_due(|_| true, held), "its time is up");
+        assert!(
+            linked.saying(Vec::new(), |_| true, held).is_empty(),
+            "and it is said gone"
+        );
+    }
+
+    #[test]
+    fn a_machine_said_still_takes_no_place_from_one_found_at_the_most_said() {
+        // The same round: what is said was cut to its most by name over
+        // those found and those said still together, so machines with
+        // no session left pushed out ones that had, and their home went
+        // on telling this machine stubs of sessions it holds itself.
+        let held = Duration::from_secs(20);
+        let mut linked = Linked::default();
+        linked.here = linked.saying(named('a', MOST), |_| true, held);
+
+        let found = named('b', MOST);
+        linked.here = linked.saying(found.clone(), |_| true, held);
+        assert_eq!(
+            linked.here, found,
+            "each machine found is said, and none of those that left"
+        );
+
+        linked.here = linked.saying(named('b', MOST - 1), |_| true, held);
+        assert_eq!(
+            linked.here, found,
+            "one that left is said still where there is room for it"
         );
     }
 }

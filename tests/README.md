@@ -19,6 +19,14 @@ reader.
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, and a run's own failure still 1 with its line, marked
   where stderr is the journal's
+- `authored.rs`: `mycelium receptors say github` keeping the login
+  said to have written a change, a say of what is no login ending 64
+  with the items as they stood, a change standing from when it was
+  first said whatever login comes or goes, one naming a change twice
+  and not by one author ending 64 too, a wrong change told what is
+  wrong with it whatever follows its number, a say past what the
+  writer keeps ending 1, and Slack's receptor saying a login ending
+  64 with nothing written
 - `cordoned.rs`: a node given `--cordon` reading the file it names as
   it weighs its machines, its journal saying why one naming two
   machines cordons none
