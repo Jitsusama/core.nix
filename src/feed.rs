@@ -1490,6 +1490,77 @@ mod tests {
         );
     }
 
+    /// What GitHub's items file reads as in `state` once its one change
+    /// says `by` wrote it, whatever JSON `by` is.
+    fn planted_by(state: &Path, source: Source, by: &Value) -> Option<Vec<Item>> {
+        let written = json!({"source": source.name(), "realm": "work", "items": [
+            {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                "since": NOW, "by": by}]});
+        fs::write(file(state, source), written.to_string()).expect("planted");
+        read(state, source, "work", at(NOW))
+    }
+
+    #[test]
+    fn a_login_is_held_to_what_github_gives_an_account() {
+        let state = tempfile::tempdir().expect("a folder");
+        let longest = "a".repeat(39);
+        for by in ["a", "7", longest.as_str(), "osprey-dev-7"] {
+            let kept = planted_by(state.path(), Source::Github, &json!(by));
+            assert_eq!(
+                kept.map(|items| items.len()),
+                Some(1),
+                "{by:?} is a login GitHub could give, and wasn't read as one"
+            );
+        }
+        for (why, by) in [
+            ("a dash before its letters", json!("-osprey")),
+            ("a dash after its letters", json!("osprey-")),
+            ("two dashes together", json!("osprey--dev")),
+            ("only a dash", json!("-")),
+            ("a bot's brackets", json!("dependabot[bot]")),
+            ("no word at all", Value::Null),
+            ("a number", json!(7)),
+            ("a list", json!(["osprey"])),
+        ] {
+            assert_eq!(
+                planted_by(state.path(), Source::Github, &by),
+                None,
+                "an author of {why} was read as a login"
+            );
+        }
+        assert_eq!(
+            planted_by(state.path(), Source::Slack, &Value::Null),
+            None,
+            "an item of Slack's holding `by`, though it says no word, was read"
+        );
+    }
+
+    #[test]
+    fn a_changes_author_reaches_no_cell_and_no_record() {
+        let state = tempfile::tempdir().expect("a folder");
+        let items = planted_by(state.path(), Source::Github, &json!("Osprey-Dev7"))
+            .expect("an item holding a login reads");
+        let mut feeder = Feeder::default();
+        let fed = feeder.feed(
+            &items,
+            &[cell("KSTRL1", &["jsama/tern#12"])],
+            "work",
+            at(NOW),
+        );
+        assert_eq!(fed_cells(&fed), ["KSTRL1"], "its claimant is fed it");
+        assert_eq!(
+            fed[0].item.words(Source::Github),
+            "github: your person's review is asked on jsama/tern#12",
+            "the cell is told the change as it was, and nothing of who wrote it"
+        );
+        let served = serde_json::to_string(&feeder.records(Source::Github, "kestrel", at(NOW)))
+            .expect("json");
+        assert!(
+            !served.to_ascii_lowercase().contains("osprey"),
+            "a feeding's record names who wrote its change: {served}"
+        );
+    }
+
     #[test]
     fn a_file_as_it_was_written_before_events_reads_as_it_did() {
         // An items file byte for byte as GitHub's receptor wrote it

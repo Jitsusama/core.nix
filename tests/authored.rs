@@ -149,6 +149,78 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
 }
 
 #[test]
+fn a_say_at_odds_with_itself_is_refused_and_a_wrong_change_keeps_its_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let said = reading(
+        dir.path(),
+        "github",
+        &[
+            "--owner",
+            "jsama",
+            "--item",
+            "jsama/kestrel#12@osprey-dev",
+            "--item",
+            "jsama/kestrel#12@osprey-dev",
+        ],
+    );
+    assert!(
+        said.status.success(),
+        "a change said twice by one author was refused: {}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let stood = [("jsama/kestrel#12".to_owned(), Some("osprey-dev".to_owned()))];
+    assert_eq!(kept(dir.path()), stood, "and is kept once");
+
+    for twice in [
+        ["jsama/kestrel#12@osprey-dev", "jsama/kestrel#12@wren"],
+        ["jsama/kestrel#12@osprey-dev", "jsama/kestrel#12"],
+        ["jsama/kestrel#12", "jsama/kestrel#12@osprey-dev"],
+        ["jsama/kestrel#12@osprey-dev", "jsama/kestrel#12@Osprey-Dev"],
+    ] {
+        let said = reading(
+            dir.path(),
+            "github",
+            &["--owner", "jsama", "--item", twice[0], "--item", twice[1]],
+        );
+        let words = refusal(&said, "a change said twice with two authors");
+        assert!(
+            words.contains("jsama/kestrel#12 is said twice, and not by one author"),
+            "{twice:?} wasn't refused as at odds with itself: {words}"
+        );
+        assert!(
+            !words.to_ascii_lowercase().contains("osprey") && !words.contains("wren"),
+            "the refusal names a login: {words}"
+        );
+    }
+
+    // What is wrong with a change is said of the change, though an `@`
+    // stands somewhere in it or a login that is none follows it.
+    for (planted, expected) in [
+        ("jsama/kes@trel#12", "names no repository"),
+        ("@jsama/kestrel#12", "names no repository"),
+        ("jsama/kestrel@osprey-dev", "names no change"),
+        ("jsama/kestrel#0@osprey-dev", "has no positive number"),
+        ("tern/skiff#3@osprey dev", "isn't among the owners"),
+    ] {
+        let said = reading(
+            dir.path(),
+            "github",
+            &["--owner", "jsama", "--item", planted],
+        );
+        let words = refusal(&said, planted);
+        assert!(
+            words.contains(expected),
+            "{planted:?} wasn't refused as a change that {expected}: {words}"
+        );
+    }
+    assert_eq!(
+        kept(dir.path()),
+        stood,
+        "each say refused left the items as they stood"
+    );
+}
+
+#[test]
 fn slacks_receptor_says_who_wrote_no_change() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let said = reading(
