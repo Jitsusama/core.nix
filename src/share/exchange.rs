@@ -25604,6 +25604,36 @@ mod tests {
         );
     }
 
+    // Council 20261206T054319627-000037, 6 December 2026: an end
+    // whose name no machine is kept by was refused before the record
+    // was read, so against a record that names a machine it read as
+    // one whose maker can't be told, and its word that it made this
+    // machine stood.
+    #[test]
+    fn a_record_that_names_a_machine_speaks_against_an_end_of_an_unfit_name() {
+        let skiff = Machine::new("skiff");
+        for unfit in ["tern_2", "@tern", "-tern"] {
+            assert!(
+                !sibling_name(unfit),
+                "{unfit} is no name a machine is kept by"
+            );
+            let unkept = skiff.places.made_by(unfit, true);
+            assert!(
+                unkept.is_err() && !skiff.places.state.join(MADE_BY).exists(),
+                "{unfit}: where no record names a machine it is kept as none: {unkept:?}"
+            );
+        }
+        fs::create_dir_all(&skiff.places.state).expect("its state");
+        fs::write(skiff.places.state.join(MADE_BY), "kestrel").expect("its maker kept");
+        for (unfit, proven) in [("tern_2", false), ("@tern", true), ("-tern", false)] {
+            assert_eq!(
+                skiff.places.made_by(unfit, proven).ok(),
+                Some(Maker::Another("kestrel".to_owned())),
+                "{unfit}: the record names kestrel, another than any end of that name"
+            );
+        }
+    }
+
     // The same finding: where no maker is kept, any end whose hello
     // says its way in releases this machine is kept as it, and the
     // log said nothing of whose word that was.

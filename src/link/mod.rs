@@ -13887,11 +13887,13 @@ mod tests {
         );
     }
 
-    // The pin beside it, holding on the code before it: a room's own
-    // session's strip still crosses to its home, where the launcher
-    // reads it, and goes again as it changes.
+    // The pin beside it, holding on the code before it: over a link
+    // that is no worker's, as a room's to its home is, where the
+    // launcher reads it, a session's strip still crosses, and goes
+    // again as it changes. Neither end here declares what it is: the
+    // cut goes by the link's being a worker's alone.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_own_sessions_strip_crosses_to_its_home_and_goes_again_as_it_changes() {
+    async fn a_sessions_strip_crosses_a_link_that_is_no_workers_and_goes_again_as_it_changes() {
         let skiff = Memory::default();
         let lane = |landed: &str| json!({"session": "lane", "strip": strip_of(landed)});
         skiff.start_here("lane", lane("one"), true);
@@ -30747,6 +30749,12 @@ mod tests {
             said.len() == 1 && said[0].starts_with("tern says"),
             "and the log says once that its word is taken as unsaid: {said:?}"
         );
+        // The machine spoken against is told nothing, so this line
+        // is where a hand learns how a wrong record is mended.
+        assert!(
+            said[0].contains("removing `made-by`") && said[0].contains("node stopped"),
+            "and how a record that names the wrong machine is mended: {said:?}"
+        );
     }
 
     /// What the log says of an end whose word that it made this
@@ -35213,26 +35221,24 @@ mod tests {
             declares: Some(false),
             ..ROOM
         };
-        for (name, stood, opening, refused) in [
-            ("beside", ROOM, &room, None),
-            ("neither keyed nor a line", unkeyed, &room, Some(UNKEYED)),
-            ("lasting", lasting, &room, Some(NEITHER)),
-            ("maker", ROOM, &maker, Some(NEITHER)),
-            ("against", ROOM, &maker, None),
-            (
-                "peer",
-                ROOM,
-                &tern_opening(Some(declares(false))),
-                Some(NEITHER),
-            ),
+        let peer = tern_opening(Some(declares(false)));
+        // Each row's last says whether skiff keeps osprey's word of
+        // who was given the quest, and so a record that names osprey.
+        // The one row that keeps none has tern the first that says
+        // it made skiff; said against osprey's, as the row after
+        // says it, the word is unsaid and tern a room beside
+        // ([`weighed`]).
+        for (name, stood, opening, refused, recorded) in [
+            ("beside", ROOM, &room, None, true),
+            ("unkeyed", unkeyed, &room, Some(UNKEYED), true),
+            ("lasting", lasting, &room, Some(NEITHER), true),
+            ("first to say it", ROOM, &maker, Some(NEITHER), false),
+            ("against", ROOM, &maker, None, true),
+            ("peer", ROOM, &peer, Some(NEITHER), true),
         ] {
             let kept = dir.path().join(name);
             let here = room_holding(&kept, &[BOTH]);
-            // The maker's row keeps no word of osprey's, so tern's is
-            // the first that says it made skiff; said against
-            // osprey's, as the row after says it, the word is unsaid
-            // and tern a room beside ([`weighed`]).
-            if name != "maker" {
+            if recorded {
                 maker_says(&here, &[BOTH], &json!({BOTH: ["tern"]}));
             }
             let (mut asks, mut lines, mut far_writing, _end) =
