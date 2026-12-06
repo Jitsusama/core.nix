@@ -87,8 +87,9 @@ pub enum Line {
         path: PathBuf,
         why: &'static str,
     },
-    /// A walk no pass took, `step` naming it (what holds the disks, or the
-    /// builds' marks), how long it took and what it read from disk.
+    /// A walk no pass took, `step` naming it (what holds the disks, the
+    /// builds' marks, or a survey for a clear, producers or ended trees that
+    /// offered nothing), how long it took and what it read from disk.
     Walk {
         at: f64,
         step: &'static str,

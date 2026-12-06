@@ -664,8 +664,8 @@ mod tests {
         drop((reader, writer));
     }
 
-    /// A link in a file's place is not followed, so a watch says nothing
-    /// of what lies outside it.
+    /// A link in a file's place is not followed, so what a watch reads is
+    /// what stands in its own place.
     #[test]
     fn a_link_in_a_files_place_is_not_followed() {
         let dir = tempfile::tempdir().unwrap();

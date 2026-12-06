@@ -80,6 +80,7 @@ impl Guard {
             .offers(tick, Some(&scoped))
             .inspect_err(|_| self.stop_telling(tick))?;
         let mut ended = Ok(());
+        let mut offered = false;
         for (file, ask) in asks {
             // A source's root may be named through a link, and an ask's
             // folder never is.
@@ -92,6 +93,7 @@ impl Guard {
                 })
                 .cloned()
                 .collect();
+            offered |= !inside.is_empty();
             let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
             // Ended whatever the pass did, since one that failed would
             // fail again, each step surveying everything to.
@@ -102,6 +104,10 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
+        // Nor would its start say it was surveyed, but for its walk.
+        if !offered {
+            self.journal_walk(tick.wall, "clear", surveyed, None);
+        }
         self.stop_telling(tick);
         ended?;
         self.remeasure = true;
@@ -140,6 +146,11 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
+        // One that offered nothing runs no pass, so its walk is journalled,
+        // or its start would read as a pass cut short.
+        if offers.is_empty() {
+            self.journal_walk(tick.wall, "producers", surveyed, None);
+        }
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
         self.stop_telling(tick);
@@ -265,6 +276,10 @@ impl Guard {
                     .any(|tree| lies_in(&offer.candidate.path, tree))
             })
             .collect();
+        // A tree with no builds left is common, and runs no pass.
+        if inside.is_empty() {
+            self.journal_walk(tick.wall, "ended", surveyed, None);
+        }
         let cleared = self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan);
         // One that found nothing inside ran no pass to end the telling.
         self.stop_telling(tick);

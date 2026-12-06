@@ -820,6 +820,13 @@ fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
         started.is_some_and(|at| journal[at + 1..].iter().all(|line| line["event"] != "pass")),
         "a producers' pass cut short journalled no start, or a pass after it: {journal:?}"
     );
+    // Told before its survey, so a survey that ends early must end the
+    // telling, or the status says it's at work until another pass.
+    assert!(
+        home.status()["passing"].is_null(),
+        "a producers' pass cut short was still told at work: {}",
+        home.status()["passing"]
+    );
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
@@ -2356,18 +2363,86 @@ fn a_stop_during_the_survey_ends_the_step_taking_nothing() {
     assert_eq!(stepped.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
     assert!(old.exists());
     assert!(home.journal().iter().all(|line| line["event"] != "pass"));
-    // Journalled as its survey began, so a start with no pass says so.
+    // Journalled once, as its survey began, so a start with no pass says
+    // it was cut short.
     let journal = home.journal();
+    let starts: Vec<_> = journal
+        .iter()
+        .filter(|line| line["event"] == "start")
+        .collect();
     assert!(
-        journal
-            .iter()
-            .any(|line| line["event"] == "start" && line["path"].is_string()),
-        "a pass cut short in its survey journalled no start: {journal:?}"
+        matches!(starts[..], [start] if start["path"].is_string()),
+        "a pass cut short in its survey didn't journal one start: {journal:?}"
     );
     let kept = home.memory()["surveyed"].clone();
     assert!(
         kept[0].as_f64() >= Some(tick().wall - 60.0),
         "a survey a stop cut short wasn't kept for the next one's spacing: {kept}"
+    );
+}
+
+/// A pass cut short ended with its step, so the next step's pass on the
+/// same disk journals a start of its own.
+#[test]
+fn a_pass_after_one_cut_short_journals_its_own_start() {
+    let home = Home::new();
+    let mut config = home.config("100%", "100%");
+    // Critically full, so the next survey waits out no spacing.
+    config.bands.nearly_full = Size::Percent(100.0);
+    config.bands.critically_full = Size::Percent(100.0);
+    let mut guard = home.guard(config);
+    guard.stop_when(Box::new(|| true));
+    let stepped = guard.step(&tick(), &CALM);
+    assert_eq!(
+        stepped.map_err(|error| error.kind()).err(),
+        Some(std::io::ErrorKind::Interrupted),
+        "the stop didn't end the step in the survey"
+    );
+    guard.stop_when(Box::new(|| false));
+    guard.step(&tick_at(3700.0), &CALM).unwrap();
+    let journal = home.journal();
+    let count = |event: &str| journal.iter().filter(|line| line["event"] == event).count();
+    assert_eq!(
+        (count("start"), count("pass")),
+        (2, 1),
+        "not a start for each pass begun, the one cut short and the one after: {journal:?}"
+    );
+}
+
+/// A clear that found nothing ran no pass, so the disk's own pass after
+/// it in the same step journals a start of its own, saying why it ran.
+#[test]
+fn a_pass_after_a_clear_that_ran_none_journals_its_own_start() {
+    let home = Home::new();
+    let mut guard = home.guard(home.config("100%", "100%"));
+    let empty = home.root.join("scratch/nothing-here");
+    fs::create_dir_all(&empty).unwrap();
+    disk_guard::clears::ask(&home.root.join("state"), &empty, 3600.0).unwrap();
+    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    let journal = home.journal();
+    let whys = |event: &str| -> Vec<serde_json::Value> {
+        journal
+            .iter()
+            .filter(|line| line["event"] == event)
+            .map(|line| line["why"].clone())
+            .collect()
+    };
+    assert_eq!(
+        (whys("start"), whys("pass")),
+        (vec!["clear".into(), "reach".into()], vec!["reach".into()]),
+        "the clear's start, then the reach's own before its pass, wasn't journalled: \
+         {journal:?}"
+    );
+    // Its walk says it was surveyed, where a start alone was cut short.
+    let clear = journal
+        .iter()
+        .position(|line| line["event"] == "start" && line["why"] == "clear");
+    let walked = journal
+        .iter()
+        .position(|line| line["event"] == "walk" && line["step"] == "clear");
+    assert!(
+        clear.is_some_and(|at| walked > Some(at)),
+        "a clear that found nothing journalled no walk after its start: {journal:?}"
     );
 }
 
@@ -2617,7 +2692,14 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         },
     );
     let mut guard = home.guard(config);
-    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    // A step stamped well before the pass begins, as a step's second disk
+    // is, so its start's two times tell apart.
+    let stepped = Tick {
+        wall: wall() - 600.0,
+        ..tick_at(3600.0)
+    };
+    let before = wall();
+    guard.step(&stepped, &CALM).unwrap();
     let during: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&seen).expect("the producer never ran")).unwrap();
     assert_eq!(
@@ -2635,10 +2717,13 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         lines.iter().any(|line| line["event"] == "start"
             && line["why"] == "reach"
             && line["band"].is_string()
-            && line["began"].is_f64())
+            && line["at"]
+                .as_f64()
+                .is_some_and(|at| (at - stepped.wall).abs() < 1e-3)
+            && line["began"].as_f64().is_some_and(|began| began >= before))
             && lines.iter().all(|line| line["event"] != "pass"),
-        "mid-pass the journal held no start saying its band and when it began, or a pass: \
-         {journal}"
+        "mid-pass the journal held no start saying its band, its step's time and when it \
+         truly began, or held a pass: {journal}"
     );
     assert!(
         home.status()["passing"].is_null(),
@@ -3634,6 +3719,57 @@ fn a_stop_during_an_ended_tree_s_survey_saves_the_tree_noted_itself() {
         home.memory()["ended"][0].as_str(),
         tree.to_str(),
         "a survey a stop cut short left its tree unsaved"
+    );
+    // Told at work from before its survey, so the stop leaves its start
+    // with nothing after it, and the telling ended.
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    assert!(
+        started.is_some_and(|at| journal.len() == at + 1),
+        "an ended tree's pass cut short journalled no start, or more after it: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's pass cut short was still told at work: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A tree whose owner ended with no builds left in it is surveyed and
+/// runs no pass, which its journal says apart from a pass cut short.
+#[test]
+fn an_ended_tree_with_nothing_to_take_journals_its_walk() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(built.parent().unwrap().parent().unwrap()).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "ended");
+    assert!(
+        started.is_some_and(|at| walked > Some(at)),
+        "an ended tree's survey that found nothing journalled no start and walk after it: \
+         {journal:?}"
+    );
+    assert!(
+        journal
+            .iter()
+            .all(|line| line["event"] != "pass" || line["why"] != "ended"),
+        "an ended tree with nothing in it ran a pass: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's survey that found nothing left its telling: {}",
+        home.status()["passing"]
     );
 }
 

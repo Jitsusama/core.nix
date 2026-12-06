@@ -392,7 +392,9 @@ or launchd, and [`home.nix`][2] the account's.
   minutes, and nothing said it was at work until it ended. It's sorted
   by its step's time, as its pass line is, and its `began` says when it
   truly began, as `disk-guard journal` does. One with no pass line after
-  it was cut short, or its disk needed no pass once surveyed. Reading
+  it was cut short, or its disk needed no pass once surveyed; a survey
+  for a clear, producers or an ended tree that offered nothing journals
+  its walk after its start, so a start alone there was cut short. Reading
   what producers watch comes before any start, so a step held there
   journals nothing.
   Judged reads beside the line's end: a pass
