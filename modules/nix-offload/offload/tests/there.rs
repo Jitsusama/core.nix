@@ -7179,9 +7179,9 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
         "the VM test goes to its own builder: {sent:?}"
     );
     assert!(
-        !sent
-            .iter()
-            .any(|(to, command)| to == "nix-offload-vm" && command.contains("#a")),
+        !sent.iter().any(
+            |(to, command)| to == "nix-offload-vm" && command.contains("checks.x86_64-linux.a")
+        ),
         "and nothing else does: {sent:?}"
     );
 }
@@ -7233,12 +7233,18 @@ fn vm_lender_back(vm: &Path) -> std::thread::JoinHandle<()> {
 /// line written at once. A run's parts call ssh at once, so a host and
 /// its command read from `ssh-hosts` and `ssh-commands` by their place
 /// could be another call's, and a long command's line could hold part
-/// of the next.
+/// of the next. A line with no host before its command isn't one the
+/// stand-in wrote whole, the rest of a command holding a newline
+/// among them, so it fails the test rather than being passed over.
 fn sent_whole(bin: &Path) -> Vec<(String, String)> {
     fs::read_to_string(bin.join("ssh-sent"))
         .unwrap_or_default()
         .lines()
-        .filter_map(|line| line.split_once(' '))
+        .map(|line| {
+            line.split_once(' ').unwrap_or_else(|| {
+                panic!("a line of ssh-sent isn't a host and its command: {line:?}")
+            })
+        })
         .map(|(host, command)| (host.to_owned(), command.to_owned()))
         .collect()
 }
