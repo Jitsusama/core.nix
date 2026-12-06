@@ -276,13 +276,15 @@ function unseenCharacter(character) {
     return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
 }
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
-// The units a form is kept behind: the symbols and pictographs from the
-// general punctuation on, emoji's halves among them, and the copyright
-// and registered signs. A letter of any script takes none of these forms
-// but a few Myanmar and Phags-pa bases, which lose only the form, so one
-// behind a letter, a digit or a lookalike is escaped and no run of them
-// carries bytes unseen behind each letter; a keycap's digit is said as
-// its digit.
+// The units a form is kept behind: every unit from the general
+// punctuation on, and the copyright and registered signs. Below U+2000 no
+// letter takes these forms but a few Myanmar and Phags-pa bases, which
+// lose only the form, so one behind a letter, a digit or a lookalike there
+// is escaped; a keycap's digit is said as its digit. From U+2000 on the
+// symbols and pictographs take them, emoji's halves among them, and so do
+// CJK's ideographs; the letters past it, fullwidth and astral lookalikes
+// among them, still keep the first of a run, one of sixteen a letter, cut
+// with the words at what's shown, rather than a table of every base.
 const FORMS_FROM = "\u2000";
 const FORMS_ALSO = ["\u00a9", "\u00ae"];
 function takesForm(unit) {

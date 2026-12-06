@@ -47,7 +47,8 @@ function causeHeardAgain(named, shown) {
 // each: a realm's presences set how many there are, and a line past what
 // the journal takes whole is split where their words are, while every one
 // is still said, since the lines are what tells a far want left off from
-// one never asked. Lines past the first say which they are of how many.
+// one never asked. When there's more than one, each says which it is of
+// how many.
 const ADDRESSES_SAID = 20;
 function addressLines(saying, addresses, shown) {
     const lines = [];
@@ -97,9 +98,11 @@ function startedAgain(id, given, passed, shown) {
     const named = left.filter(name => passed.includes(name)).concat(others.slice(0, NAMES_SAID))
         .map(name => Viewers.wordsSaid(name, shown));
     const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
+    const since = passed.length === 0 ? "since none of it is passed on"
+        : `since only ${passed.join(" and ")}, each a plain word, are passed on`;
     const parts = [
-        left.length === 0 ? "" : `started without ${named.join(", ")}${more} from its record, `
-            + `since only ${passed.join(" and ")}, each a plain word, are passed on`,
+        left.length === 0 ? ""
+            : `started without ${named.join(", ")}${more} from its record, ${since}`,
         fence.as === "" ? "" : `starts ${fence.as}`,
     ].filter(part => part !== "");
     const keptOf = name => (plain.includes(name) ? [`${name}=${given[name]}`] : []);
@@ -111,26 +114,40 @@ function startedAgain(id, given, passed, shown) {
 }
 
 // What a record's fence comes back as, by what the harness made of the
-// value it ran with (its fence-stage.ts askedSandbox, which trims it), so
-// it never comes back looser than it ran: fence and strict as they are;
-// off, which no pi it starts is ever given (its withoutOff, ISXEG8
-// [8599528b]), left out, so it starts as a fresh session would; and any
-// other value, which the harness read as the fence, the fence. An env
-// that's no object can't say what it ran with, so it comes back strict,
-// the one never looser; one naming no fence ran with none asked, and is
-// started so again.
+// value it ran with, so it never comes back looser than it ran. The
+// harness's fence-stage.ts askedSandbox reads it exactly, by three words:
+//     const asked = given.trim();
+//     if (asked === OFF) return {};
+//     if (names.known.includes(asked)) return { name: asked };
+// with fence and strict known, and any other string read as the fence.
+// So fence and strict come back as they are; off, which no pi it starts
+// is ever given (its withoutOff, ISXEG8 [8599528b]), is left out, so it
+// starts as a fresh session would; and any other string comes back as
+// the fence. It's trimmed by ECMAScript's own white space, as the harness
+// trims it, since Qt's engine's trim takes U+0085 too and would make an
+// off of a value the harness ran fenced. An env that's no object, or a
+// fence that's no string, which no process's environment holds, can't
+// say what it ran with, so it comes back strict, the one never looser;
+// one naming no fence ran with none asked, and is started so again.
 const FENCES = ["fence", "strict"];
 const OFF = "off";
+const SPACE = "[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a"
+    + "\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]";
+const TRIMMED = new RegExp(`^${SPACE}+|${SPACE}+$`, "gu");
+const STRICTLY = { kept: [`${FENCE}=strict`],
+    as: "under the strict fence, as its record's env can't say its fence" };
 function fenceAgain(given, shown) {
     if (typeof given !== "object" || Array.isArray(given)) {
-        return { kept: [`${FENCE}=strict`],
-            as: "under the strict fence, as its record's env can't say its fence" };
+        return STRICTLY;
     }
     if (!Object.keys(given).includes(FENCE)) {
         return { kept: [], as: "" };
     }
     const value = given[FENCE];
-    const asked = typeof value === "string" ? value.trim() : null;
+    if (typeof value !== "string") {
+        return STRICTLY;
+    }
+    const asked = value.replace(TRIMMED, "");
     if (FENCES.includes(asked)) {
         return { kept: [`${FENCE}=${asked}`], as: "" };
     }

@@ -1320,8 +1320,9 @@ QtObject {
             + "can't say its fence");
         // The fence comes back as the harness ran it, never looser: fence
         // and strict as they are, trimmed as it trims them; off, which no
-        // pi is started with, left out; any other value, which it read as
-        // the fence, the fence; an env that's no object, strict.
+        // pi is started with, left out; any other string, which it read as
+        // the fence, the fence; a value that's no string, which no process's
+        // environment holds, and an env that's no object, strict.
         const fenceOf = value => SessionLines.startedAgain("A1", { PI_SANDBOX: value },
             ["PI_SANDBOX", "PI_SPAWNER"], 80).kept;
         expect("a record's fence comes back as the harness ran it",
@@ -1329,8 +1330,19 @@ QtObject {
                 null, 0, true, ["none"], JSON.parse('{"toString":0}')].map(fenceOf),
             [["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], [], [],
                 ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
-                ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
-                ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"]]);
+                ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"],
+                ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"]]);
+        // The harness trims by ECMAScript's own white space; Qt's engine's
+        // trim may take more (U+0085 among them), and an off it made of a
+        // value the harness read as the fence would bring that session back
+        // with none.
+        expect("and trims as the harness does, not as this engine might",
+            ["off\u0085", "\u0085off", "strict\u0085", "\u200boff", "\ufeffstrict\u3000",
+                "\u2028off\u00a0", "\u180estrict", "\u2000\u205fstrict\u202f\u1680"]
+                .map(fenceOf),
+            [["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
+                ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], [], ["PI_SANDBOX=fence"],
+                ["PI_SANDBOX=strict"]]);
         expect("and strict for an env that's no object, whatever its shape",
             [["PI_SANDBOX=fence"], "PI_SANDBOX=fence", "PI_SANDBOX", "", true, 0].map(env =>
                 SessionLines.startedAgain("A1", env, ["PI_SANDBOX"], 80).kept),
@@ -1338,8 +1350,12 @@ QtObject {
                 ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"], ["PI_SANDBOX=strict"]]);
         expect("and nothing of a fence when the record names none, or none is passed on",
             [SessionLines.startedAgain("A1", { PI_SPAWNER: "on" }, ["PI_SANDBOX", "PI_SPAWNER"],
-                80), SessionLines.startedAgain("A1", { PI_SANDBOX: "a b" }, [], 80).kept],
-            [{ kept: ["PI_SPAWNER=on"], said: "" }, []]);
+                80), SessionLines.startedAgain("A1", { PI_SANDBOX: "a b" }, [], 80),
+                SessionLines.startedAgain("A1", "PI_SANDBOX=fence", [], 80)],
+            [{ kept: ["PI_SPAWNER=on"], said: "" }, { kept: [], said: "sessions: A1 started "
+                + "without \"PI_SANDBOX\" from its record, since none of it is passed on" },
+                { kept: [], said: "sessions: A1 started without \"PI_SANDBOX=fence\" from its "
+                + "record, since none of it is passed on" }]);
         expect("and the others kept beside it, in the order passed",
             SessionLines.startedAgain("A1", { PI_SPAWNER: "on", PI_SANDBOX: "fence x" },
                 ["PI_SANDBOX", "PI_SPAWNER"], 80).kept, ["PI_SANDBOX=fence", "PI_SPAWNER=on"]);
@@ -1510,12 +1526,23 @@ QtObject {
                 Viewers.wordsSaid("\ud83d\ude00\ufe0f", 80)],
             ["\"\u2764\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"",
                 "\"\ufe10\ufdff\ufe10\ufe10\"", "\"\ud83d\ude00\ufe0f\""]);
-        // No letter of ASCII takes a form, so a selector behind one, or
-        // behind a mark escaped as its digits, is escaped: none rides
-        // whole behind any letter. Only behind a symbol, from U+2000 on,
-        // or the copyright and registered signs, does the first of a run
-        // stay whole, so a lookalike letter or a no-break space carries none.
-        expect("a selector behind a letter, a digit or an escaped mark goes",
+        // No letter below U+2000 takes a form, so a selector behind one,
+        // or behind a mark escaped as its digits (by a class or one by one),
+        // is escaped. Only behind a unit from U+2000 on, or the copyright and
+        // registered signs, does the first of a run stay whole, so a
+        // lookalike letter below it or a no-break space carries none.
+        expect("a selector behind a letter below U+2000, a digit or an escaped mark goes",
+            ["\ufeff\ufe0f", "\ud800\ufe0f", "\udb40\udc41\ufe0f"]
+                .map(words => Viewers.wordsSaid(words, 80)),
+            ["\"\\ufeff\\ufe0f\"", "\"\\ud800\\ufe0f\"", "\"\\udb40\\udc41\\ufe0f\""]);
+        // Past U+2000 a letter keeps the first of a run as a symbol does,
+        // as chosen: CJK's ideographs take forms, and no table of bases is
+        // kept, so a fullwidth or astral lookalike keeps one too.
+        expect("and the first behind a letter past U+2000 stays, as chosen",
+            ["\uff41\ufe0f\ufe0e", "\ud835\udc1a\ufe0f", "\u8fbb\ufe00"]
+                .map(words => Viewers.wordsSaid(words, 80)),
+            ["\"\uff41\ufe0f\\ufe0e\"", "\"\ud835\udc1a\ufe0f\"", "\"\u8fbb\ufe00\""]);
+        expect("and the same behind an ASCII letter, a digit or a mark below it",
             [Viewers.wordsSaid("a\ufe0fb\ufe0e", 80), Viewers.wordsSaid("1\ufe03", 80),
                 Viewers.wordsSaid("\u200b\ufe0f", 80), Viewers.wordsSaid("\u007f\ufe0f", 80),
                 Viewers.wordsSaid("\u00a1\ufe0f", 80), Viewers.wordsSaid("\u00e9\ufe0f", 80),
@@ -1543,7 +1570,11 @@ QtObject {
                 ...SessionLines.noLongerLeftOff([outside], 80),
                 SessionLines.wantBellRung(outside, outside, 80),
                 SessionLines.placeUntold(longId, [], 80),
-                SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80)]
+                SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80),
+                SessionLines.realmUnnamed(longId, 80),
+                ...SessionLines.leftOff([longId, longId], 80),
+                ...SessionLines.noLongerLeftOff([longId], 80),
+                SessionLines.wantBellRung(longId, longId, 80)]
                 .filter(line => line.includes("\n") || line.includes(longId)), []);
         // Each whole, so a builder that drops its word, says another's or
         // swaps its two bounds is seen: a folder past the id's 80 is said
