@@ -1737,13 +1737,29 @@ The lines are:
     that count having begun again. The node refuses, saying why and
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
-    1,024 units, and one naming what is no unit of the source; and
-    a node whose own tray lanes say into refuses every such ask, a
-    line carrying no mark of whose word it is. It
-    holds only the units its own machine's cells sense, so as yet a
-    room is told of none besides; and as yet it answers at once,
-    holding no ask and keeping nothing of it or of the room, so an
-    asking end is to wait before it asks again. Nothing
+    1,024 units, one naming what is no unit of the source, and one
+    that would have its rooms ask of more than 4,096 units between
+    them; and a node whose own tray lanes say into refuses every
+    such ask, a line carrying no mark of whose word it is. What a
+    room asks of a source that the table opens to it
+    the node keeps for five minutes past the ask, in place of what
+    the room asked of that source before. A line a receptor says of
+    a unit so kept is held as one a cell senses is, and tells no
+    cell; a tray with no room left lets it go no sooner than what a
+    cell senses, and says, where it keeps a unit out for want of
+    room, how many it holds for rooms alone. That is all a node
+    keeps of a room: it tells by `after` alone and marks nothing as
+    told, so an answer lost on its way costs the room nothing, the
+    end asking again after the count it holds. What that count
+    doesn't cover is the asking end's to know: one that comes to ask
+    of a unit it didn't ask of before, or whose link opened anew, is
+    to ask after nought, and is told all the node holds of what it
+    asks of. The five minutes pass as time awake does, so an end is
+    to ask more often than that for what it asks of to go on being
+    held. Nothing of a room rests. No
+    receptor is asked yet to read a unit only a room senses; and as
+    yet the node answers at once, holding no ask, so an asking end
+    is to wait before it asks again. Nothing
     of a source is sent a room unasked, and nothing is kept for a
     machine out of reach: while the machine that reads a source
     sleeps, or its link is down, a room is told nothing of that
