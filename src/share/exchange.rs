@@ -894,17 +894,19 @@ impl Places {
 
     /// Which machine is kept as the one that made this one
     /// ([`Self::made_by`]), and none where no end has said it did.
-    /// A record with no name in it is none kept: a build that didn't
-    /// write the name through to the disk before putting it in place
-    /// could leave one so at a power loss, and an empty name is no
-    /// end's, so read as one it would stand for good.
+    /// A record that names no machine ([`sibling_name`]), an empty
+    /// one among them, is none kept: a build that didn't write the
+    /// name through to the disk before putting it in place could
+    /// leave one so at a power loss, [`Self::made_by`] writes no such
+    /// name, and it is no end's, so read as one it would stand for
+    /// good.
     ///
     /// # Errors
     ///
     /// When the record of it can't be read.
     pub fn maker(&self) -> io::Result<Option<String>> {
         match fs::read_to_string(self.state.join(MADE_BY)) {
-            Ok(maker) => Ok(Some(maker.trim().to_owned()).filter(|maker| !maker.is_empty())),
+            Ok(maker) => Ok(Some(maker.trim().to_owned()).filter(|maker| sibling_name(maker))),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
@@ -919,11 +921,13 @@ impl Places {
     /// one that did first. The file is written through to the disk
     /// and then put in place whole, so no reader finds it half
     /// written, a power loss leaves the whole name or no record, and
-    /// two ends that say it at once keep one of them. An empty
-    /// record, which names none ([`Self::maker`]), is written over
-    /// by the first end that says it after; two that say it in the
-    /// same moment over one may each be kept for that link's life,
-    /// and the record keeps the later. The log says which end is
+    /// two ends that say it at once keep one of them. A record
+    /// that names none ([`Self::maker`]) is written over by the
+    /// first end that says it after, and read again, so an end
+    /// written over in that moment is another. Nothing makes that
+    /// first of two as a hard link does: two that write over one
+    /// and read it again in the same instant may each be kept for
+    /// that link's life, and the record keeps the later. The log says which end is
     /// kept as its name is written, since any end can say the word.
     ///
     /// # Errors
@@ -941,9 +945,11 @@ impl Places {
             return Ok(another(maker));
         }
         fs::create_dir_all(&self.state)?;
-        let new = self
-            .state
-            .join(format!("{MADE_BY}.{}.{other}", std::process::id()));
+        // A name of this call's own, so no two links of one process
+        // that hear the same end write through one file.
+        let call = MADE_BY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let new = format!("{MADE_BY}.{}.{call}.{other}", std::process::id());
+        let new = self.state.join(new);
         let written = fs::File::create(&new).and_then(|mut file| {
             io::Write::write_all(&mut file, other.as_bytes())?;
             file.sync_all()
@@ -955,13 +961,17 @@ impl Places {
                 if let Some(maker) = self.maker()? {
                     return Ok(another(maker));
                 }
-                // An empty record stands there and names none: this
-                // name takes its place, whole.
+                // A record stands there that names none: this name
+                // takes its place, whole, unless another's did since.
                 fs::rename(&new, &kept)?;
+                if let Some(maker) = self.maker()?.and_then(another) {
+                    return Ok(Some(maker));
+                }
                 said!(
                     "{other} is kept as the machine that made this one, the first end to \
-                     say its way in releases it since the record of that was found empty, \
-                     as a power loss could leave it"
+                     say its way in releases it since the record of that was found to name \
+                     none, as a power loss could leave it: which machine it named before \
+                     isn't known"
                 );
                 Ok(None)
             }
@@ -2122,6 +2132,10 @@ const SIBLING_REACHES: &str = "reaches";
 /// made this one ([`Places::made_by`]).
 const MADE_BY: &str = "made-by";
 
+/// How many times this process has gone to write that record
+/// ([`Places::made_by`]), which names the file each writes through.
+static MADE_BY_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The file, under the shares' state, that says the record of which
 /// machines were given which quests was last kept with a fault
 /// ([`Places::keep_siblings_given`]).
@@ -2783,18 +2797,25 @@ impl Exchange {
             let ungiven = shares.keys().filter(|id| !given.contains(*id));
             ungiven.map(move |id| (name, id))
         });
+        // The first machine with one past the most, and how many are.
+        let mut from = None;
         for (name, id) in own.chain(theirs) {
             if wanted.len() < MOST_WANTED {
                 wanted.insert((name.clone(), id.clone()));
+            } else if self.reaches_said.4 {
+                // Said already, so the rest aren't counted again.
+                break;
             } else {
+                from.get_or_insert(name);
                 past += 1;
             }
         }
-        if past > 0 && !std::mem::replace(&mut self.reaches_said.4, true) {
+        if let Some(from) = from {
+            self.reaches_said.4 = true;
             said!(
                 "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
-                 {}, and {past} more are never judged: those of the machines last by name, \
-                 which read as reaching nothing",
+                 {}, and {past} more are never judged, from {from}'s on in the order of the \
+                 machines' names: those read as reaching nothing",
                 self.other
             );
         }
