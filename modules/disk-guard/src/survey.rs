@@ -167,6 +167,42 @@ pub struct LedgerNote {
     pub tail: String,
 }
 
+/// What a survey found of mycelium's ledgers: what it noted of each it
+/// couldn't read and each folder of them not there, and each it read
+/// whole or found gone, which mends what was noted of it before.
+#[derive(Debug, Default)]
+pub struct LedgerNotes {
+    /// What it noted, by the ledger or folder of them.
+    pub noted: BTreeMap<PathBuf, LedgerNote>,
+    /// Each ledger it read whole or found gone, and each folder of them
+    /// it found there.
+    pub mended: BTreeSet<PathBuf>,
+}
+
+impl LedgerNotes {
+    /// What of these is new to say, given what was `said` before, which it
+    /// brings up to date. A note is said once, until a survey finds its
+    /// ledger or folder mended or it says something else of it; one a
+    /// survey didn't reach stays said, since a quest's ledger is read only
+    /// when no session works on it and something it left is old enough to
+    /// go, and a quest taken up and left again would be warned of each
+    /// time.
+    #[must_use]
+    pub fn anew(self, said: &mut BTreeMap<PathBuf, LedgerNote>) -> Vec<(PathBuf, LedgerNote)> {
+        for path in &self.mended {
+            said.remove(path);
+        }
+        let mut anew = Vec::new();
+        for (path, note) in self.noted {
+            if said.get(&path) != Some(&note) {
+                said.insert(path.clone(), note.clone());
+                anew.push((path, note));
+            }
+        }
+        anew
+    }
+}
+
 /// What a survey judges by.
 pub struct World<'a> {
     pub processes: &'a [Process],
@@ -200,7 +236,7 @@ pub struct World<'a> {
     /// ledger that can't be read keeps its quest whole, and a folder of
     /// them that isn't there lets what its node shares go by age, and
     /// neither shows otherwise.
-    pub ledger_notes: RefCell<BTreeMap<PathBuf, LedgerNote>>,
+    pub ledger_notes: RefCell<LedgerNotes>,
     /// What the survey's sizes have counted, so blocks several candidates
     /// share, as trees cloned with their builds inside do, count once:
     /// deleting them all frees those once.

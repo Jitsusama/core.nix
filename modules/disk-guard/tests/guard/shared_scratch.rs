@@ -9,7 +9,7 @@ use disk_guard::config::Config;
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::Sizes;
-use disk_guard::survey::{LedgerNote, Offer};
+use disk_guard::survey::{LedgerNote, LedgerNotes, Offer};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -90,7 +90,7 @@ impl Home {
 
     /// What a survey of the workspaces, their quests sharing through each
     /// folder of ledgers in `shared`, notes of the ledgers.
-    fn noted(&self, shared: &[&Path]) -> BTreeMap<PathBuf, LedgerNote> {
+    fn noted(&self, shared: &[&Path]) -> LedgerNotes {
         let none = BTreeMap::new();
         let (.., notes) = surveyed_asking(
             &self.config(shared),
@@ -244,28 +244,99 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let named = "QEST-20200101-NOTENM";
     home.quest(named, "active", &["lab"]);
     home.ledger(named, r#"{"files":{},"scratch":["a\n<0>b/c"]}"#);
+    // One as long as a journal line can hold is said cut short.
+    let long = "QEST-20200101-NOTELG";
+    home.quest(long, "active", &["lab"]);
+    let name = format!("{}/y", "x".repeat(300));
+    home.ledger(long, &format!(r#"{{"files":{{}},"scratch":["{name}"]}}"#));
+    // Each realm's ledger is said, not only the first a quest's reading
+    // meets, and so is a finished quest's, which keeps its whole folder.
+    let both = "QEST-20200101-NOTEBT";
+    home.quest(both, "active", &["lab"]);
+    home.ledger(both, "[{}]");
+    home.further_ledger(both, "[{}]");
+    let ended = "QEST-20200101-NOTEND";
+    home.quest(ended, "concluded", &["lab"]);
+    home.ledger(ended, "[{}]");
     let gone = home.ledgers.with_file_name("gone");
     let notes = home.noted(&[&home.ledgers, &home.further, &gone]);
     let kept = |why: &str| LedgerNote {
         keeps: true,
         tail: format!("can't be read ({why}), so all its quest left is kept until it can"),
     };
+    let list = kept("it isn't a JSON object");
+    let said =
+        |folder: &PathBuf, quest: &str| notes.noted.get(&folder.join(format!("{quest}.json")));
+    for (folder, quest) in [
+        (&home.ledgers, torn),
+        (&home.ledgers, both),
+        (&home.further, both),
+        (&home.ledgers, ended),
+    ] {
+        let why = format!("{quest} in {folder:?}: {notes:?}");
+        assert_eq!(said(folder, quest), Some(&list), "{why}");
+    }
     assert_eq!(
-        notes[&home.ledgers.join(format!("{torn}.json"))],
-        kept("it isn't a JSON object"),
-        "the list wasn't noted as one"
+        said(&home.ledgers, named),
+        Some(&kept(r#"it names "a\n<0>b/c", not a folder's bare name"#)),
+        "the name that isn't bare wasn't noted quoted: {notes:?}"
     );
-    assert_eq!(
-        notes[&home.ledgers.join(format!("{named}.json"))],
-        kept(r#"it names "a\n<0>b/c", not a folder's bare name"#),
-        "the name that isn't bare wasn't noted quoted"
-    );
+    let cut = format!("it names \"{}...", "x".repeat(190));
+    assert_eq!(said(&home.ledgers, long), Some(&kept(&cut)), "{notes:?}");
     let missing = LedgerNote {
         keeps: false,
         tail: "isn't there, so no quest is read as shared through it".to_owned(),
     };
-    assert_eq!(notes[&gone], missing, "the folder not there wasn't noted");
-    assert_eq!(notes.len(), 3, "a ledger read whole was noted: {notes:?}");
+    assert_eq!(notes.noted.get(&gone), Some(&missing), "{notes:?}");
+    let why = format!("a ledger read whole was noted: {notes:?}");
+    assert_eq!(notes.noted.len(), 7, "{why}");
+    let whole = [
+        home.further.join(format!("{shared}.json")),
+        home.ledgers.join(format!("{shared}.json")),
+        home.ledgers.clone(),
+        home.further.clone(),
+    ];
+    for path in whole {
+        let why = format!("{path:?} wasn't read whole: {notes:?}");
+        assert!(notes.mended.contains(&path), "{why}");
+    }
+}
+
+// A note is said once, and said again only once its ledger is seen mended
+// and then fails again, or fails in other words. A survey that doesn't
+// read a ledger, as when a session works on its quest, leaves it said.
+#[test]
+fn a_ledger_note_is_said_once_until_it_is_mended() {
+    let ledger = PathBuf::from("/ledgers/QEST-20200101-ONCEAA.json");
+    let note = |tail: &str| LedgerNote {
+        keeps: true,
+        tail: tail.to_owned(),
+    };
+    let survey = |noted: &[(&Path, &str)], mended: &[&Path]| LedgerNotes {
+        noted: noted
+            .iter()
+            .map(|(path, tail)| (path.to_path_buf(), note(tail)))
+            .collect(),
+        mended: mended.iter().copied().map(Path::to_path_buf).collect(),
+    };
+    let mut said = BTreeMap::new();
+    let torn = [(ledger.as_path(), "torn")];
+    let first = survey(&torn, &[]).anew(&mut said);
+    let torn_note = [(ledger.clone(), note("torn"))];
+    assert_eq!(first, torn_note, "a new note wasn't said");
+    let twice = survey(&torn, &[]).anew(&mut said);
+    assert!(twice.is_empty(), "a note was said twice");
+    let unread = survey(&[], &[]).anew(&mut said);
+    assert!(unread.is_empty(), "a survey not reading it said it");
+    let read_again = survey(&torn, &[]).anew(&mut said);
+    assert!(read_again.is_empty(), "one unread then read was said again");
+    let other = [(ledger.as_path(), "torn otherwise")];
+    let changed = survey(&other, &[]).anew(&mut said);
+    assert_eq!(changed.len(), 1, "a note in other words wasn't said");
+    let mended = survey(&[], &[ledger.as_path()]).anew(&mut said);
+    assert!(mended.is_empty(), "a mend was said");
+    let again = survey(&other, &[]).anew(&mut said);
+    assert_eq!(again.len(), 1, "a ledger mended and torn again wasn't said");
 }
 
 // A quest that's over and still shares its scratch is the share's to take

@@ -9,7 +9,7 @@ use disk_guard::replaced::Uses;
 use disk_guard::shared::Ledgers;
 use disk_guard::sizes::Sizes;
 use disk_guard::snapshots::Boot;
-use disk_guard::survey::{Action, LedgerNote, Offer, World, survey};
+use disk_guard::survey::{Action, LedgerNotes, Offer, World, survey};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -203,7 +203,7 @@ pub fn surveyed_asking(
     ran: &BTreeMap<String, f64>,
     uses: &Uses,
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-) -> (Vec<Offer>, usize, Sizes, BTreeMap<PathBuf, LedgerNote>) {
+) -> (Vec<Offer>, usize, Sizes, LedgerNotes) {
     // As the daemon does before each survey.
     let mut sizes = sizes;
     sizes.began(at);
