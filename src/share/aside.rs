@@ -200,21 +200,26 @@ fn unheld(kept: &Path) -> PathBuf {
 /// it, past the size ([`held_to`]).
 const KEPT_WITH: i64 = 60 * 60;
 
-/// How many times the size what is kept of a quest is held to the
-/// lots kept with the one just made may come to with it
+/// The lots kept with the one just made may come, with it, to this
+/// many times the size a quest's kept files are held to
 /// ([`held_to`]).
-const KEPT_WITH_TIMES: u8 = 4;
+pub const KEPT_WITH_TIMES: u8 = 4;
+
+/// The second the lot named `stamp` was made, where its name reads
+/// as a time. It may under more spellings than the one a lot is
+/// given, a year with its sign among them, so two names don't sort
+/// as the times they read as.
+fn made(stamp: &str) -> Option<i64> {
+    let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", stamp).ok()?;
+    let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
+    Some(at.timestamp().as_second())
+}
 
 /// Whether the lot named `stamp` is kept with the one named
 /// `newest`, just made: itself, one made less than [`KEPT_WITH`]
 /// before it, or one made after it, as another link makes one
 /// meanwhile. One whose name says no time is kept with none.
 fn kept_with(stamp: &str, newest: &str) -> bool {
-    let made = |stamp: &str| {
-        let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", stamp).ok()?;
-        let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
-        Some(at.timestamp().as_second())
-    };
     stamp == newest
         || matches!(
             (made(stamp), made(newest)),
@@ -229,14 +234,21 @@ fn kept_with(stamp: &str, newest: &str) -> bool {
 /// `newest`, the one just made, so what went last is kept whatever its
 /// size, nor one made after it, as another link makes one meanwhile.
 /// One made within the hour before it ([`kept_with`]) goes only once
-/// all older has gone and what is left is past [`KEPT_WITH_TIMES`]
-/// times `files` or `bytes`, the oldest of the hour first: a sweep
+/// all older has gone and what is left, every lot counted, is past
+/// [`KEPT_WITH_TIMES`] times `files` or `bytes`, the oldest of the
+/// hour first, as their names read as times ([`made`]): a sweep
 /// that takes more than a second is heard as several words and kept
 /// as several lots, and held to size by the last alone, the first of
 /// them went as it was made; held to no size, a file cut and written
 /// again each second kept a copy each time, for as long as the disk
-/// had room. Answers each stamp taken away with how many files it
-/// held.
+/// had room. A lot that can't be taken away is left and counted
+/// still, which the log says, and the rest are held all the same:
+/// one such lot ending the pass, nothing after it was ever held.
+/// Answers each stamp taken away with how many files it held.
+///
+/// # Errors
+///
+/// When what is kept of the quest can't be listed or counted.
 pub fn held_to(
     quest: &Path,
     newest: &str,
@@ -255,25 +267,34 @@ pub fn held_to(
         files.saturating_mul(usize::from(KEPT_WITH_TIMES)),
         bytes.saturating_mul(u64::from(KEPT_WITH_TIMES)),
     );
-    let (with, older): (Vec<_>, Vec<_>) = stamps
+    let (mut with, older): (Vec<_>, Vec<_>) = stamps
         .into_iter()
         .partition(|(stamp, ..)| kept_with(stamp, newest));
-    // Each stamp kept with the newest reads as a time, as it does,
-    // so the earlier of two is the lesser.
-    let with = with
-        .into_iter()
-        .filter(|(stamp, ..)| stamp.as_str() < newest);
+    // Those made before the newest, earliest first, by the times
+    // their names read as: so none where the newest reads as none.
+    let before = made(newest);
+    with.retain(|(stamp, ..)| before.is_some() && made(stamp) < before);
+    with.sort_by_key(|(stamp, ..)| made(stamp));
     let older = older.into_iter().map(|lot| (lot, (files, bytes)));
+    let with = with.into_iter().map(|lot| (lot, wide));
     let mut taken = Vec::new();
-    for ((stamp, held, size), (files, bytes)) in older.chain(with.map(|lot| (lot, wide))) {
+    for ((stamp, held, size), (files, bytes)) in older.chain(with) {
         if all <= files && sized <= bytes {
             break;
         }
         let at = quest.join(&stamp);
-        if at.is_dir() {
-            fs::remove_dir_all(at)?;
+        let gone = if at.is_dir() {
+            fs::remove_dir_all(at)
         } else {
-            fs::remove_file(at)?;
+            fs::remove_file(at)
+        };
+        if let Err(error) = gone {
+            said!(
+                "what was kept since {stamp} under {} couldn't be taken away, so what \
+                 is left of it stays, counted still: {error}",
+                quest.display()
+            );
+            continue;
         }
         all -= held;
         sized = sized.saturating_sub(size);

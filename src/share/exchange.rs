@@ -22,7 +22,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
-use super::aside::{Filesystem, KEPT_BYTES, KEPT_FILES, Keeping, Mover, Went, aside, held_to};
+use super::aside::{
+    Filesystem, KEPT_BYTES, KEPT_FILES, KEPT_WITH_TIMES, Keeping, Mover, Went, aside, held_to,
+};
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
@@ -9191,9 +9193,12 @@ impl Deleted {
     }
 
     /// Holds what is kept of quest `id`'s files that went at another
-    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], the oldest
-    /// going first and never those just kept ([`held_to`]), saying
-    /// each lot taken away. Done as a lot is kept, so nothing sweeps.
+    /// machine's word to [`KEPT_FILES`] and [`KEPT_BYTES`], and what
+    /// the hour before those just kept keeps to [`KEPT_WITH_TIMES`]
+    /// times that, the oldest going first and never those just kept
+    /// ([`held_to`]), saying each lot taken away with both sizes,
+    /// since it went for one of them. Done as a lot is kept, so
+    /// nothing sweeps.
     fn hold_kept(&self, id: &str) {
         let Some(aside) = self.aside.as_deref().filter(|_| self.kept > 0) else {
             return;
@@ -9206,8 +9211,9 @@ impl Deleted {
                 for (stamp, files) in taken {
                     said!(
                         "took away the {files} files of {id} kept since {stamp} under {}, the \
-                         oldest, as a quest's are held to {KEPT_FILES} files and {KEPT_BYTES} \
-                         bytes",
+                         oldest that may go, as a quest's are held to {KEPT_FILES} files and \
+                         {KEPT_BYTES} bytes, and to {KEPT_WITH_TIMES} times that within the \
+                         hour before the one just kept",
                         quest.display()
                     );
                 }

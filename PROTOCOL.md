@@ -3920,12 +3920,18 @@ rest is within both, and the log says each that went; nothing else
 sweeps it. The one just made never goes, nor one made after it. One
 made within the hour before it stays past that size, since a sweep
 heard as several words is kept as several, and goes only once all
-older has gone and what is left is past four times it, 32,768 files
-or four gibibytes, the oldest of the hour first: so a file cut and
-written again each second keeps no more of a quest than that, but
-for the lot just made where it alone is more. A file kept is brought
-back by moving it to its place: it is this machine's write then, newer than
-the deletion, and is shared again.
+older has gone and what is left, every lot counted, is past four
+times it, 32,768 files or four gibibytes, the oldest of the hour
+first, each whole, and the log says each with both sizes. So a file
+cut and written again each second keeps no more of a quest than
+that, but for the lot just made and those made after it where they
+alone are more; and of a sweep past it only the last words are
+kept. A lot made after counts so for as long as it reads as made
+after, as one stamped by a clock since set back does until that
+clock passes it. A lot that can't be taken away is left and counted
+still, which the log says, and the rest are held all the same. A
+file kept is brought back by moving it to its place: it is this
+machine's write then, newer than the deletion, and is shared again.
 
 Of a deletion forgotten, the ledger keeps the file's key and every
 version it was last known at, joined, as `forgotten`. A copy offered
