@@ -36,7 +36,7 @@ use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 
 /// The kind of a receptor's records in the daemon interface.
 pub const KIND: &str = "receptor";
@@ -655,15 +655,18 @@ fn started_as_libproc_says(_pid: u32) -> Option<u64> {
 /// three of its rounds `failing`. A file of another realm, a malformed
 /// one or one being written is left out, and a folder that is a link is
 /// left unread. Of `changes` and the sources a table could say, no more
-/// are held than a node could ever serve, [`MOST_SAID`], the first by
-/// name: any name of a source's letters is a file's, so without a bound
-/// whatever writes to the folder could have the node hold, judge and
-/// tell of as many as there are names.
+/// are held than a node could ever serve, [`MOST_SAID`]: any name of a
+/// source's letters is a file's, so without a bound whatever writes to
+/// the folder could have the node hold, judge and tell of as many as
+/// there are names. Those `serves` says the node serves are held
+/// first, then the first of the rest by name, so files of names its
+/// table doesn't say never crowd out a receptor it does serve.
 pub fn judged(
     folder: &Path,
     realm: &str,
     now: Timestamp,
     living: &impl Living,
+    serves: &impl Fn(&Source) -> bool,
 ) -> BTreeMap<Source, Record> {
     let Ok(opened) = opened_folder(folder) else {
         return BTreeMap::new();
@@ -686,13 +689,12 @@ pub fn judged(
             (record.source, record)
         })
         .collect();
-    let past: Vec<Source> = held
+    let (first, rest): (Vec<Source>, Vec<Source>) = held
         .keys()
         .filter(|source| matches!(source, Source::Said(_)))
-        .skip(MOST_SAID)
         .copied()
-        .collect();
-    for source in past {
+        .partition(serves);
+    for source in first.into_iter().chain(rest).skip(MOST_SAID) {
         held.remove(&source);
     }
     held
@@ -745,8 +747,19 @@ const SETTLED_AFTER: Duration = Duration::from_millis(20);
 /// calling `tell` each time they differ. The folder is made, its owner's
 /// alone, where it isn't there, so it can be watched from the start. Each
 /// judging reads the disk off the runtime, so a slow disk holds only
-/// this.
-pub async fn keep(folder: PathBuf, realm: String, held: Held, tell: impl Fn() + Send + 'static) {
+/// this. A receptor `serves` says the node serves is held ahead of the
+/// others ([`judged`]), asked anew at each judging, and they are judged
+/// at once each time `anew` is told, as the node is as it reads its
+/// table, so one it comes to serve then is held from then.
+pub async fn keep(
+    folder: PathBuf,
+    realm: String,
+    held: Held,
+    serves: impl Fn(&Source) -> bool + Send + Sync + 'static,
+    anew: Arc<Notify>,
+    tell: impl Fn() + Send + 'static,
+) {
+    let serves = Arc::new(serves);
     let making = folder.clone();
     let made = tokio::task::spawn_blocking(move || owned(&making).map(drop))
         .await
@@ -765,11 +778,17 @@ pub async fn keep(folder: PathBuf, realm: String, held: Held, tell: impl Fn() + 
             .ok()?;
         Some(watcher)
     });
-    let mut rounds = tokio::time::interval(JUDGED_EVERY);
+    // The first judging is the loop's own and the table's reading asks
+    // the next, so the first round falls due a whole [`JUDGED_EVERY`]
+    // on: one due at once would be a third judging as a node starts,
+    // run beside the table's reading.
+    let first = tokio::time::Instant::now() + JUDGED_EVERY;
+    let mut rounds = tokio::time::interval_at(first, JUDGED_EVERY);
     loop {
-        let (reading, of) = (folder.clone(), realm.clone());
-        let read =
-            tokio::task::spawn_blocking(move || judged(&reading, &of, Timestamp::now(), &Here));
+        let (reading, of, serves) = (folder.clone(), realm.clone(), Arc::clone(&serves));
+        let read = tokio::task::spawn_blocking(move || {
+            judged(&reading, &of, Timestamp::now(), &Here, &*serves)
+        });
         // A judging that panicked leaves the receptors as last judged,
         // to be judged again next round.
         if let Ok(now) = read.await {
@@ -781,6 +800,7 @@ pub async fn keep(folder: PathBuf, realm: String, held: Held, tell: impl Fn() + 
         }
         tokio::select! {
             _ = rounds.tick() => {}
+            () = anew.notified() => {}
             Some(()) = changed.recv() => {
                 tokio::time::sleep(SETTLED_AFTER).await;
                 while changed.try_recv().is_ok() {}
@@ -823,6 +843,19 @@ mod tests {
     /// `record` written as one whose process lives.
     fn write(folder: &Path, realm: &str, record: Record) -> io::Result<PathBuf> {
         super::write(folder, realm, record, &Lives(true))
+    }
+
+    /// What `folder` holds as a node whose table says no source judges
+    /// it: one that serves `changes` alone of those a table could say.
+    fn judged(
+        folder: &Path,
+        realm: &str,
+        now: Timestamp,
+        living: &impl Living,
+    ) -> BTreeMap<Source, Record> {
+        super::judged(folder, realm, now, living, &|source| {
+            source.name() == "changes"
+        })
     }
 
     /// What `folder` holds for the work realm, judged in a thread of its
@@ -955,6 +988,79 @@ mod tests {
             held, kept,
             "so files planted in the folder hold the node to no more than that, the first by \
              name kept, and one of the seven is held whatever is planted beside it"
+        );
+        let last = Source::of("pigeonz").expect("a receptor's source");
+        let read = super::judged(
+            &folder,
+            "work",
+            at("2026-11-15T19:11:00Z"),
+            &Lives(true),
+            &|source| *source == last,
+        );
+        let held: Vec<&str> = read.keys().map(Source::name).collect();
+        let kept: Vec<&str> = std::iter::once("slack")
+            .chain(names.iter().take(most - 1).map(|name| &name[..]))
+            .chain(["pigeonz"])
+            .collect();
+        assert_eq!(
+            held, kept,
+            "one the node serves is held ahead of the rest, however late its name sorts, \
+             and no more are held for it"
+        );
+        // Another folder: as many names ahead of `changes` as a node
+        // holds, then it, and two that sort after every other.
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = super::folder(state.path());
+        let ahead: Vec<String> = ('a'..='z')
+            .map(|letter| format!("a{letter}"))
+            .take(most)
+            .collect();
+        let after = ["changes", "pigeony", "pigeonz"];
+        for name in ahead.iter().map(|name| &name[..]).chain(after) {
+            write(&folder, "work", of(name)).expect("written");
+        }
+        let held = |serves: &dyn Fn(&Source) -> bool| -> Vec<String> {
+            let now = at("2026-11-15T19:11:00Z");
+            super::judged(&folder, "work", now, &Lives(true), &serves)
+                .keys()
+                .map(|source| source.name().to_owned())
+                .collect()
+        };
+        let first = |served: &[&str]| -> Vec<String> {
+            let room = most - served.len();
+            let mut kept: Vec<String> = ahead[..room].to_vec();
+            kept.extend(served.iter().map(|&name| name.to_owned()));
+            kept
+        };
+        assert_eq!(
+            judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true))
+                .keys()
+                .map(Source::name)
+                .collect::<Vec<_>>(),
+            first(&["changes"]),
+            "a node whose table says no source holds its own, `changes`, whatever is \
+             named ahead of it"
+        );
+        assert_eq!(
+            held(&|source| after.contains(&source.name())),
+            first(&after),
+            "each of several it serves is held, and the rest only in the room they leave"
+        );
+        let unserved = &ahead[..after.len()];
+        assert_eq!(
+            held(&|source| !unserved.iter().any(|name| name == source.name())),
+            ahead[after.len()..]
+                .iter()
+                .cloned()
+                .chain(after.map(str::to_owned))
+                .collect::<Vec<_>>(),
+            "where it serves as many as it holds, none it doesn't serve is held at all"
+        );
+        assert_eq!(
+            held(&|_| true),
+            ahead,
+            "and were it to serve more than it could hold, the first of those by name are \
+             held and no more, so the bound stands whatever is served"
         );
     }
 

@@ -36,8 +36,10 @@ use crate::store::Reading;
 
 /// The fields only the person's launcher reads, which go to no worker.
 /// A worker's node reads `hosted` only of its own machine's sessions,
-/// to join a window to one, so none of this machine's.
-pub const LAUNCHER: [&str; 8] = [
+/// to join a window to one, so none of this machine's. `strip` is the
+/// lines a session pins above its window, written at each standing
+/// call: nothing on a worker reads another machine's.
+pub const LAUNCHER: [&str; 9] = [
     "trees",
     "usage",
     "hosted",
@@ -46,6 +48,7 @@ pub const LAUNCHER: [&str; 8] = [
     "questInfo",
     "repo",
     "paused",
+    "strip",
 ];
 
 /// The field no worker is told of this machine's sessions, whole or as
