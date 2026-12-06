@@ -144,6 +144,10 @@ function run(failures, fromRoot) {
             Power.listed("session:awake", seen([], { walked: [sleep], listed: [awake] }), false),
             Power.listed("session:Lock", seen([], { walked: [sleep], listed: [awake] }), false)],
         [true, true, false]);
+    machine("open on other rows, a row a terminal's show walked or listed is listed still",
+        [Power.listed("session:Suspend", seen([awake], { walked: [sleep], listed: [] }), true),
+            Power.listed("session:Suspend", seen([awake], { walked: [], listed: [sleep] }), true)],
+        [true, true]);
     machine("a launcher that says no terminal's show, and no launcher, list none",
         [Power.listed("session:awake", seen([], undefined), false),
             Power.listed("session:awake", null, true)], [false, false]);
