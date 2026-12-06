@@ -20,7 +20,7 @@
 
 use serde_json::Value;
 use std::fs;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -56,9 +56,7 @@ impl Elsewhere {
         let (sockets, mycelium) = (sockets.to_path_buf(), mycelium.to_path_buf());
         // The node's answer holds this machine's own record too, whose call
         // the sorter already hears from the sound server.
-        let here = fs::read("/proc/sys/kernel/hostname")
-            .map(|name| own_name(&name))
-            .unwrap_or_default();
+        let here = own_name(fs::read("/proc/sys/kernel/hostname"));
         let followed = thread::Builder::new()
             .name("calls-elsewhere".into())
             .spawn(move || follow(&sockets, &mycelium, &here, &hearing));
@@ -99,12 +97,16 @@ impl Heard {
     }
 }
 
-/// The name this machine's node goes by, from the kernel's `hostname`: up
-/// to its first dot, read as lossily as mycelium reads it (its
-/// src/place.rs), so a dotted host's own record isn't heard as a call
-/// elsewhere, braking builds past its own call's end.
-fn own_name(hostname: &[u8]) -> String {
-    let whole = String::from_utf8_lossy(hostname);
+/// The name this machine's node goes by, from the kernel's `hostname` as
+/// read: up to its first dot, read lossily, as mycelium's node names
+/// itself and as calls' `judge` holds its own record, so a dotted host's
+/// own record isn't heard as a call elsewhere, braking builds past its own
+/// call's end. None, empty, when it can't be read.
+fn own_name(hostname: io::Result<Vec<u8>>) -> String {
+    let Ok(hostname) = hostname else {
+        return String::new();
+    };
+    let whole = String::from_utf8_lossy(&hostname);
     let whole = whole.trim();
     whole
         .split_once('.')
@@ -114,7 +116,8 @@ fn own_name(hostname: &[u8]) -> String {
 
 /// Whether a node's answer to `mycelium machines` says a call is on on any
 /// machine but `here` whose record was measured within [`FRESH`] of `now`,
-/// in seconds since the epoch. Only a literal `true` under `reached.call`
+/// in seconds since the epoch; an empty `here` is no machine, as when this
+/// one's name can't be read. Only a literal `true` under `reached.call`
 /// counts. The answer is a JSON document a line, its machines' and then
 /// its builders', read up to the first that isn't JSON.
 pub fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
@@ -126,7 +129,7 @@ pub fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
     machines.any(|machine| {
         let measured = machine["measured_at"].as_str().and_then(seconds_of);
         let fresh = measured.is_some_and(|at| (now - FRESH..=now + 60).contains(&at));
-        let elsewhere = machine["name"].as_str() != Some(here);
+        let elsewhere = here.is_empty() || machine["name"].as_str() != Some(here);
         elsewhere && fresh && machine["reached"]["call"] == Value::Bool(true)
     })
 }
@@ -258,6 +261,15 @@ mod tests {
         format!("{{\"Ok\":{{\"Machines\":[{here},{machine}]}}}}\n{builders}\n")
     }
 
+    /// A node's answer listing one machine, `name`, saying at 14:16 that a
+    /// call is on.
+    fn on_a_call(name: &str) -> String {
+        let machine = format!(
+            r#"{{"name":"{name}","measured_at":"2026-11-17T14:16:00Z","reached":{{"call":true}}}}"#
+        );
+        format!("{{\"Ok\":{{\"Machines\":[{machine}]}}}}")
+    }
+
     /// 2026-11-17T14:16:00Z, in seconds since the epoch.
     const AT_0916: i64 = 1_794_924_960;
 
@@ -290,16 +302,41 @@ mod tests {
     fn this_machine_goes_by_its_host_name_up_to_the_first_dot() {
         for (hostname, named) in [
             (&b"cistern\n"[..], "cistern"),
+            (&b"cistern"[..], "cistern"),
             (&b"cistern.lan\n"[..], "cistern"),
             (&b"cistern.lan.example\n"[..], "cistern"),
+            (&b"cist\xffern.lan\n"[..], "cist\u{fffd}ern"),
+            (&b".lan\n"[..], ""),
+            (&b"...\n"[..], ""),
             (&b""[..], ""),
         ] {
             assert_eq!(
-                own_name(hostname),
+                own_name(Ok(hostname.to_vec())),
                 named,
-                "the host name {hostname:?} wasn't known by its node's name"
+                "the host name {} wasn't known by its node's name",
+                hostname.escape_ascii()
             );
         }
+        assert_eq!(
+            own_name(Err(io::ErrorKind::NotFound.into())),
+            "",
+            "a host name that can't be read was taken for one"
+        );
+        // Its own record, written by its node's name, is no call elsewhere
+        // on a dotted host.
+        let here = own_name(Ok(b"cistern.lan\n".to_vec()));
+        assert!(
+            !a_call_in(&on_a_call(HERE), AT_0916 + 30, &here),
+            "a dotted host's own record was heard as a call elsewhere"
+        );
+    }
+
+    #[test]
+    fn a_call_under_no_name_is_heard_when_this_machine_has_none() {
+        assert!(
+            a_call_in(&on_a_call(""), AT_0916 + 30, ""),
+            "a call under no name was taken for this machine's, whose name can't be read"
+        );
     }
 
     #[test]
@@ -313,11 +350,8 @@ mod tests {
             ),
             "a fresh record saying a call is on wasn't heard as one"
         );
-        let own = format!(
-            r#"{{"Ok":{{"Machines":[{{"name":"{HERE}","measured_at":"2026-11-17T14:16:00Z","reached":{{"call":true}}}}]}}}}"#
-        );
         assert!(
-            !a_call_in(&own, now, HERE),
+            !a_call_in(&on_a_call(HERE), now, HERE),
             "this machine's own call, which the sound server already says, was heard as one elsewhere"
         );
         for (said, why) in [

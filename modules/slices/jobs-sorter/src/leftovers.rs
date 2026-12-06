@@ -1394,14 +1394,14 @@ mod tests {
         let [tier, ended, _] = tier(&jobs);
         // The quest gives 1 GiB of its 4 asked, and its stat can't be read
         // after, nor later, so all it can have kept is the 4 GiB inactive,
-        // 5 unmapped, it held. The tier is left 6 GiB inactive and 6.5
-        // unmapped, so its unmapped binds.
+        // 5 unmapped, it held. The tier is left 6 GiB inactive and 8
+        // unmapped, so its inactive binds, where the case of one gone binds
+        // its unmapped.
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
                 fs::write(e.join("memory.stat"), "garbled\n").expect("its stat can be written");
                 cgroup(&t, 8 * GIB, 6 * GIB, 100, false);
-                stat(&t, 8 * GIB, 3 * GIB / 2, 6 * GIB);
                 return Err(io::Error::from(io::ErrorKind::WouldBlock));
             }
             Ok(())
@@ -1411,7 +1411,7 @@ mod tests {
             asks(&asked),
             vec![
                 ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
-                ("jobs-work-tier.slice".to_owned(), 3 * GIB / 2)
+                ("jobs-work-tier.slice".to_owned(), 2 * GIB)
             ],
             "a quest never read after an ask met in part didn't take what it held before off \
              its tier"
@@ -1477,7 +1477,8 @@ mod tests {
             let [tier, ended, _] = tier(&jobs);
             // The quest goes as its ask ends, leaving the tier 6 GiB
             // inactive and 6.5 unmapped: met in part, all it held, 4 GiB
-            // inactive and 5 unmapped, comes off, and the unmapped binds;
+            // inactive and 5 unmapped, comes off, and the unmapped binds,
+            // where the case of one never read after binds its inactive;
             // refused, nothing.
             let (t, e) = (tier.clone(), ended.clone());
             let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
