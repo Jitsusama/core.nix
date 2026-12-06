@@ -94,7 +94,7 @@ pub fn revive(
         let quest = s
             .quest
             .as_ref()
-            .and_then(|q| fs::read_to_string(reviving.quests.join(q).join("README.md")).ok())
+            .and_then(|q| crate::record::readme(&reviving.quests.join(q)))
             .map(|readme| revive::quest(&readme));
         let hold = revive::holding(s, node.as_deref(), is_pi, is_viewer, |counts| {
             held(&s.session, counts)

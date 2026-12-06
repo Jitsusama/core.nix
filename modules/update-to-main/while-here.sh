@@ -32,6 +32,9 @@
 #
 # SETTINGS is JSON: spares, unit names as shell globs; sparesSlices, slice
 # names, each sparing its units and those of the slices under it;
+# handsOver, unit names as shell globs of those an account's dry run lists
+# as kept that then take their new files by a hand-over of their own, so
+# count as restarted, as the shell does (../quickshell/takes-new-files.sh);
 # waitsWhile, a list of {command, why}, each command answering as test
 # does, 0 while the switch waits.
 set -Eeuo pipefail
@@ -66,15 +69,18 @@ waits() {
   exit 0
 }
 
-here=
-for mark in "${runtime}"/*/someone-at-the-machine; do
-  if [[ -e ${mark} ]]; then
-    here=1
-  fi
-done
-if [[ -z ${here} ]]; then
-  goes
-fi
+# Whether someone is there is someone-is-here.sh's, as without
+# switchesWhileHere, so the two never differ on it. It asks logind twice
+# a session, a second at most on a loaded machine, so ten of the 25
+# seconds are ample, and one that hangs is ended rather than left behind
+# once update-to-main kills this.
+here=0
+UPDATE_TO_MAIN_RUNTIME=${runtime} timeout -k 2 10 @here@ || here=$?
+case ${here} in
+  0) ;;
+  1) goes ;;
+  *) waits "it couldn't tell whether someone is at the machine: it ended ${here}" ;;
+esac
 
 system=${UPDATE_TO_MAIN_SYSTEM:-}
 if [[ -z ${system} || ! -d ${system} ]]; then
@@ -83,12 +89,12 @@ fi
 
 shape=$(jq -r '
   if (.spares | type) == "array" and (.sparesSlices | type) == "array"
-    and (.waitsWhile | type) == "array"
+    and (.handsOver | type) == "array" and (.waitsWhile | type) == "array"
     and all(.waitsWhile[]; (.command | type) == "array"
       and (.command | length) > 0 and (.why | type) == "string")
   then "whole" else "short" end' "${settings}")
 if [[ ${shape} != whole ]]; then
-  waits "its settings don't hold spares, sparesSlices and waitsWhile as it reads them"
+  waits "its settings don't hold spares, sparesSlices, handsOver and waitsWhile as it reads them"
 fi
 slices=$(jq '.sparesSlices | length' "${settings}")
 
@@ -160,13 +166,15 @@ listed() {
   grep "^$1 " "${list}" | cut -d' ' -f3- | paste -sd, - || true
 }
 
+# A glob of unit names as jq's regex, its * and ? matched as the shell
+# does and every other character as itself, for each list of globs.
+glob='def pattern: gsub("(?<c>[.+^(){}|\\[\\]\\\\$])"; "\\\(.c)")
+  | gsub("\\*"; ".*") | gsub("\\?"; ".");'
+
 # Prints yes when UNIT is one SETTINGS spares by its name, or by SLICE, a
-# spared slice or one under it, and no when it isn't. A glob's * and ? are
-# matched as the shell does, and every other character as itself.
+# spared slice or one under it, and no when it isn't.
 spared() {
-  jq -r --arg unit "$1" --arg slice "$2" '
-    def pattern: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)")
-      | gsub("\\*"; ".*") | gsub("\\?"; ".");
+  jq -r --arg unit "$1" --arg slice "$2" "${glob}"'
     if any(.spares[]; pattern as $p | $unit | test("^" + $p + "$"))
       or ($slice != "" and any(.sparesSlices[]; . as $spared
         | $slice == $spared
@@ -199,6 +207,26 @@ sort_units() {
   done <<< "${units}"
 }
 
+# Sets kept to the units the kept LINE names that hand over by themselves,
+# comma between, matched as spared matches a unit's name, or says it
+# can't tell of one and waits.
+handed_over() {
+  local unit is listing found=()
+  listing=$(names "${1#*: }")
+  while IFS= read -r unit; do
+    [[ -n ${unit} ]] || continue
+    is=$(jq -r --arg unit "${unit}" "${glob}"'
+      if any(.handsOver[]; pattern as $p | $unit | test("^" + $p + "$"))
+      then "yes" else "no" end' "${settings}")
+    case ${is} in
+      yes) found+=("${unit}") ;;
+      no) ;;
+      *) unread "it couldn't tell whether ${unit} hands itself over" ;;
+    esac
+  done <<< "${listing}"
+  kept=$(IFS=, && printf '%s' "${found[*]}")
+}
+
 # Prints the home-manager generation the unit FILE runs, or nothing.
 generation() {
   grep -o "${store}/[a-z0-9]*-home-manager-generation" "$1" | head -1 || true
@@ -208,7 +236,7 @@ generation() {
 # waits, leaving the list as it was.
 read_list() {
   local out=${list}.reading said=${list}.dry-run empty=${list}.empty
-  local line service escaped account uid old new olds last answer was
+  local line service escaped account uid old new olds last answer was kept
   temporaries+=("${out}" "${said}" "${empty}")
   : > "${out}"
   rm -rf "${empty}"
@@ -294,8 +322,15 @@ read_list() {
         "Stopping units: "* | "Restarting units: "*)
           sort_units "${out}" "${account}" "${line}" "${as[@]}" systemctl --user
           ;;
-        "Keeping old units: "* | "Starting units: "* | "Reloading units: "* | \
-          "Performing dry-run"*) ;;
+        # A kept unit that hands itself over restarts all the same, after
+        # the switch and by its own hand, so it's read as one restarted.
+        "Keeping old units: "*)
+          handed_over "${line}"
+          if [[ -n ${kept} ]]; then
+            sort_units "${out}" "${account}" "handed over: ${kept}" "${as[@]}" systemctl --user
+          fi
+          ;;
+        "Starting units: "* | "Reloading units: "* | "Performing dry-run"*) ;;
         *" units: "*) unread "its dry run for ${account} said what isn't read here: ${line}" ;;
         *) ;;
       esac

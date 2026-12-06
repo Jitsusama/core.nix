@@ -259,6 +259,11 @@ fn a_build_here_goes_through_the_standing_door_where_there_is_one() {
         ),
         "the build named the builders itself, which Nix heeds only from a trusted account"
     );
+    // No derivation here is a file that is there, so nothing is asked.
+    assert!(
+        !stand_in.path("validity-asked").exists(),
+        "the store was asked with no derivation's file to ask of"
+    );
 }
 
 #[test]
