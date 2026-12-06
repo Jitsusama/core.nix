@@ -90,8 +90,8 @@ pub enum Through<'a> {
 /// A page of the quests a node holds, from the first or from after the
 /// quest `after`: `{"records", "more"}`, each record as the node holds
 /// it, and `more` how many it holds past the page; a room's first
-/// page says with them `elsewhere`, each quest its node read from
-/// another machine as `{"from", "record"}`. A machine's node
+/// page says with them `elsewhere` where its node read any, each
+/// quest it read from another machine as `{"from", "record"}`. A machine's node
 /// lists every record it holds in one answer, so its page is whole,
 /// `more` is nought, and those after `after` are picked out of it
 /// here, by the rule a room's node picks them: from after a quest's
@@ -309,11 +309,13 @@ pub fn read_from(answer: &Value) -> Option<&str> {
 const LISTED: [&str; 4] = ["id", "status", "priority", "title"];
 
 /// The most characters drawn of each of those words where a quest
-/// was read from another machine: about what a node's own index says
-/// of one, which cuts a title and holds the rest to a word. Such a
-/// record is that machine's, bounded only in all, and a row is as
-/// wide as the widest word of any, so one long word would bury every
-/// row beside it.
+/// was read from another machine: the id and the title at what a
+/// node's own index holds each to, and the status and priority at
+/// this command's own, tighter 32, where an index says a word of up
+/// to 64 whole. Such a record is that machine's, bounded only in
+/// all, and a row is as wide as the widest word of any, so one long
+/// word would bury every row beside it. The machine's name is not
+/// cut.
 const FAR_LISTED: [usize; 4] = [64, 32, 32, 120];
 
 /// Writes `rows` to `drawn` a line each, every word but a row's last
@@ -343,9 +345,9 @@ fn columns<const N: usize>(drawn: &mut String, rows: &[[String; N]]) {
 /// quests a room's node read from other machines, where its page
 /// says any: a row each, opening with the machine it was last read
 /// from. Those are another machine's words, as its name is to this
-/// command, so each is escaped as a record's are and cut where it
-/// runs long ([`FAR_LISTED`]); one the page says in no such shape is
-/// a row of `-`.
+/// command, so each is escaped as a record's are, and each word of
+/// the record is cut where it runs long ([`FAR_LISTED`]); one the
+/// page says in no such shape is a row of `-`.
 #[must_use]
 pub fn listed(page: &Value, after: Option<&str>) -> String {
     let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
@@ -541,7 +543,6 @@ mod tests {
     // only in all, padded every row beside it to its longest word.
     #[test]
     fn rows_stand_in_columns_those_read_elsewhere_last_and_each_word_of_them_cut() {
-        let long = "x".repeat(200);
         let page = json!({
             "records": [
                 {"id": "QEST-A", "status": "active", "priority": "driving", "title": "Hovers"},
@@ -565,19 +566,33 @@ mod tests {
              -               -        -       -       -\n",
             "each column as wide as its widest word, no title padded, no line forged"
         );
-        let far = json!({"id": "QEST-C", "status": long, "priority": long, "title": long});
-        let page =
-            json!({"records": [], "more": 0, "elsewhere": [{"from": "tern", "record": far}]});
+        // Each bound by its own word and in characters of what is
+        // drawn (our council 000072): an id a letter past its 64, a
+        // status of exactly its 32, a priority a letter past it, and
+        // a title whose escape and two-byte letters make its bytes,
+        // its characters and what is drawn of it three numbers. The
+        // row beside it is padded to the cut words and no further.
+        let id = format!("QEST-{}", "D".repeat(60));
+        let (status, priority) = ("s".repeat(32), "p".repeat(33));
+        let title = format!("\u{1b}{}", "é".repeat(130));
+        let far = json!({"id": id, "status": status, "priority": priority, "title": title});
+        let near = json!({"id": "QEST-C", "status": "paused", "title": "Glides"});
+        let page = json!({"records": [], "more": 0, "elsewhere": [
+            {"from": "tern", "record": far}, {"from": "tern", "record": near}]});
         let drawn = listed(&page, None);
-        let row = drawn.lines().nth(1).expect("the quest's row");
+        let rows: Vec<&str> = drawn.lines().skip(1).collect();
         assert_eq!(
-            row,
-            format!(
-                "tern  QEST-C  {0}...  {0}...  {1}...",
-                &long[..32],
-                &long[..120]
-            ),
-            "a word of another machine's is cut about where a node's own index cuts it"
+            rows,
+            [
+                format!(
+                    "tern  {}...  {status}  {}...  \\u{{1b}}{}...",
+                    &id[..64],
+                    &priority[..32],
+                    "é".repeat(114)
+                ),
+                format!("tern  {:67}  {:32}  {:35}  Glides", "QEST-C", "paused", "-"),
+            ],
+            "a word of another machine's is escaped, then cut past its own most"
         );
     }
 
@@ -604,6 +619,18 @@ mod tests {
         assert_eq!(
             shown(&answer, Some("plans/a.md")).expect_err("a document unsaid"),
             "the node answered QEST-A as read from tern and nothing of plans/a.md"
+        );
+        // What the node holds itself is refused in the words it was
+        // before, with no machine named (our council 000072).
+        let own = json!({"record": record, "document": {"Kept": "Home"}});
+        assert_eq!(
+            shown(&own, Some("plans/a.md")).expect_err("a document kept"),
+            "plans/a.md of QEST-A stays on the machine that holds it: \
+             its quest is marked to keep its documents home"
+        );
+        assert_eq!(
+            shown(&json!({"record": record}), Some("plans/a.md")).expect_err("a document unsaid"),
+            "the node answered QEST-A and nothing of plans/a.md"
         );
     }
 
