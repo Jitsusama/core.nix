@@ -64,20 +64,28 @@
 //! nothing here gives it a turn, so a train elsewhere that runs
 //! without a break keeps this one waiting.
 //!
-//! Holding a change that would merge alone to the refs is `ready`'s,
-//! in a change of its own. A ref up proves nothing of who put it
-//! there, nor that a train goes: a train that was killed, or whose
-//! state folder was lost, leaves one nothing takes back. So a
-//! reader holds a ref only to the age its name gives.
+//! A `ready` reads them as well, once the train of its own state
+//! folder lets its change merge alone: while another train's ref
+//! says a run the change is held, whatever it touches, as nothing
+//! here knows that train's riders, and told the ref, its age and
+//! how it lets go. A listing that fails holds it too. A ref up
+//! proves nothing of who put it there, nor that a train goes: a
+//! train that was killed, or whose state folder was lost, leaves
+//! one nothing takes back. So a reader holds a ref only to the age
+//! its name gives, and a `ready` takes back a ref its own train
+//! left up where no mark of a run stands and that train's unit is
+//! heard not to go. A change told it merges beside the run of its
+//! own train is still held by another's.
 
 use std::collections::hash_map::RandomState;
 use std::fs;
 use std::hash::BuildHasher;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::landing::one_line;
 use super::right_of_way::{self, Ended, LONGEST_RUN, Way};
+use crate::state::short;
 
 /// Git in the train's checkout: what it says, or why it failed.
 type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
@@ -217,19 +225,32 @@ fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)>
     runs.filter(|(began, _)| young(*began)).collect()
 }
 
-/// Why the train under `root` cuts nothing beside `other`, the run
-/// another train says at `now`, its own refs taken back
-/// through `git`: a ref of its own left up would say a run that
-/// isn't cut, and hold that train in turn.
-fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> String {
+/// What `other`, a run another train says, says at `now`: its ref,
+/// and how long ago its name says it went up, or how far ahead of
+/// this machine's clock it is dated.
+fn says((began, other): (u64, &str), now: u64) -> String {
     let minutes = began.abs_diff(now) / 60;
     let when = if began > now {
         format!("dated {minutes} minutes ahead of this machine's clock")
     } else {
         format!("put up {minutes} minutes ago")
     };
-    let said =
-        format!("{other} on the remote, {when}, says a merge train in another checkout runs");
+    format!("{other} on the remote, {when}, says a merge train in another checkout runs")
+}
+
+/// What is said where the runs said couldn't be listed, as `why`
+/// says: nothing then tells whether another train runs.
+fn unread(why: &str) -> String {
+    let why = heard(why);
+    format!("whether another checkout's train runs couldn't be read from the remote: {why}")
+}
+
+/// Why the train under `root` cuts nothing beside `other`, the run
+/// another train says at `now`, its own refs taken back
+/// through `git`: a ref of its own left up would say a run that
+/// isn't cut, and hold that train in turn.
+fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
+    let said = says(other, now);
     match take_back(root, git) {
         Some(left) => format!("{said}; and {left}"),
         None => said,
@@ -244,17 +265,94 @@ fn yields(root: &Path, git: Git, (began, other): (u64, &str), now: u64) -> Strin
 /// does. A ref of the train under `root` holds nothing here; one it
 /// left up is taken back where no mark of its run stands and its
 /// unit is heard not to go (`goes`), which `tell` is told.
-#[cfg(test)]
 fn held_alone(
-    _root: &Path,
-    _head: &str,
-    _now: u64,
-    _git: Git,
-    _goes: impl FnOnce() -> Option<bool>,
-    _tell: &mut dyn FnMut(String),
+    root: &Path,
+    head: &str,
+    now: u64,
+    git: Git,
+    goes: impl FnOnce() -> Option<bool>,
+    tell: &mut dyn FnMut(String),
 ) -> Option<String> {
-    // A stand-in for the red: no run said elsewhere holds a change.
-    None
+    let head = short(head);
+    let said = match up(git) {
+        Ok(said) => said,
+        Err(why) => {
+            return Some(format!(
+                "{}, so {head} doesn't merge alone, which would move main beside a run \
+                 nothing here can hear of: ask merge-net ready again",
+                unread(&why)
+            ));
+        }
+    };
+    // Unread, the file names no ref as this train's, so each ref up
+    // holds as another's would, and none is taken back: the train
+    // says why the file can't be read wherever it reads it itself.
+    let own = kept(root).unwrap_or_default();
+    left_up(root, now, git, (&said, &own), goes, tell);
+    let other = others(&said, &own, now).into_iter().max()?;
+    Some(format!(
+        "{}, so {head} doesn't merge alone and move main beside it: ask merge-net ready \
+         again once that ref is gone. It says a run only until its name is {} hours old, \
+         and where no train put it there `git push origin :{}` takes it away",
+        says(other, now),
+        LONGEST_RUN / 3600,
+        other.1
+    ))
+}
+
+/// Take back through `git` each ref of the train under `root`, the
+/// names it keeps as `own`, that is still `up` with no train behind
+/// it: no mark of a run or of the right of way stands at `now`, and
+/// the train's unit is heard not to go (`goes`). Such a ref says a
+/// run to every other checkout until its age lets go. What came of
+/// it goes to `tell`. The file of names is left as it is, the
+/// train's alone to write: its next ride takes the names from it.
+fn left_up(
+    root: &Path,
+    now: u64,
+    git: Git,
+    (up, own): (&[String], &[String]),
+    goes: impl FnOnce() -> Option<bool>,
+    tell: &mut dyn FnMut(String),
+) {
+    let left: Vec<String> = own
+        .iter()
+        .filter(|name| up.contains(name))
+        .cloned()
+        .collect();
+    let marked = right_of_way::holds(root, now).or(right_of_way::runs(root, now));
+    if left.is_empty() || marked.is_some() || goes() != Some(false) {
+        return;
+    }
+    let names = left.join(", ");
+    tell(match push(git, None, &left) {
+        Ok(()) => format!(
+            "{names} is taken back from the remote: a train here that no longer goes left \
+             it up, where it said a run to every other checkout"
+        ),
+        Err(why) => format!(
+            "{names}, which a train here that no longer goes left on the remote, couldn't \
+             be taken back ({}), so it says a run to every other checkout until its name \
+             is {} hours old",
+            heard(&why),
+            LONGEST_RUN / 3600
+        ),
+    });
+}
+
+/// As `held_alone`, of the change at `head` asked of this state
+/// folder now, through git in the checkout `ready` was asked in.
+pub(super) fn holds_alone(head: &str) -> Option<String> {
+    let root = crate::state::State::from_env().root;
+    let git = |arguments: &[&str]| super::run_git(Path::new("."), arguments);
+    let goes = || {
+        let manager = super::manager::Manager::of_the_user();
+        super::going::going_with(&root, &manager).ok()
+    };
+    let mut tell = |line: String| {
+        let _ = writeln!(io::stderr(), "merge-net: {line}");
+    };
+    held_alone(&root, head, crate::state::now(), &git, goes, &mut tell)
 }
 
 /// What saying a run came to, where the remote answered.
@@ -277,12 +375,7 @@ pub(super) enum Said {
 /// Why the train couldn't say so, for its log: its ref isn't up,
 /// and nothing tells whether another train runs.
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
-    let read = || {
-        up(git).map_err(|why| {
-            let why = heard(&why);
-            format!("whether another checkout's train runs couldn't be read from the remote: {why}")
-        })
-    };
+    let read = || up(git).map_err(|why| unread(&why));
     let said = read()?;
     if let Some(other) = others(&said, &kept(root)?, now).into_iter().min() {
         return Ok(Said::Yields(yields(root, git, other, now)));

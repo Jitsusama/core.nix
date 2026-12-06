@@ -79,9 +79,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::state::short;
-pub use beside::gives_way;
 use right_of_way::Ended;
 pub use right_of_way::yields_by_its_files;
+
+/// What `ready` says of the change at `head`, which would merge
+/// alone, where a train says otherwise: the train of this state
+/// folder, which it boards or merges beside (`beside::gives_way`),
+/// and then any train in another checkout that says on the remote
+/// that it runs, which holds it (`elsewhere::holds_alone`).
+#[must_use]
+pub fn gives_way(head: &str) -> Option<String> {
+    beside::gives_way(head).or_else(|| elsewhere::holds_alone(head))
+}
 
 /// Say a line in the train's log, written rather than printed: `println`
 /// panics when its write fails, and a full disk under the log, which

@@ -80,7 +80,8 @@ fn a_run_said_in_another_checkout_holds_a_lone_merge_to_the_age_its_name_gives()
     }
 }
 
-// Of several runs said the youngest is named, as it lets go last.
+// Of several runs said the youngest is named, as it lets go last,
+// and a name this train keeps that isn't up is no ref to take back.
 // And a listing that fails says nothing of another train, least of
 // all that none runs: the change is held, as by a manager that gave
 // no answer, and told to ask again.
@@ -91,12 +92,20 @@ fn the_youngest_run_said_is_named_and_a_listing_that_fails_holds_the_change() {
     for name in &names {
         git_in(&remote, &["update-ref", name, &main]).unwrap();
     }
+    let gone = format!("{RUNS}{}-0000dead\n", NOW - 30);
+    fs::write(folder(&state).join("runs-up"), gone).unwrap();
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
-    let said = alone(&state, &git, None).0.unwrap_or_default();
+    let (said, told) = alone(&state, &git, Some(false));
+    let said = said.unwrap_or_default();
     assert!(
         said.contains(&names[1]) && said.contains("put up 2 minutes ago"),
         "of three runs said, the youngest wasn't the one named: {said:?}"
+    );
+    assert!(
+        asked.borrow().len() == 1 && told.is_empty(),
+        "a kept name that isn't up was taken back, or told of: {:?}, {told:?}",
+        asked.borrow()
     );
     let silent = asking(&state, &asked, reaches);
     asked.borrow_mut().clear();
@@ -123,23 +132,26 @@ fn the_youngest_run_said_is_named_and_a_listing_that_fails_holds_the_change() {
 // the train's to write, so the name stays kept for its next ride.
 #[test]
 fn a_trains_own_ref_is_taken_back_by_a_ready_only_where_no_train_goes_here() {
-    // Whether the unit goes, the right of way is held and the
-    // remote takes the push; then whether the ref is taken back,
-    // and how many lines tell of it.
+    // Whether the unit goes, which mark of the train stands and
+    // whether the remote takes the push; then whether the ref is
+    // taken back, and how many lines tell of it.
     let rows = [
-        (Some(true), false, true, false, 0),
-        (None, false, true, false, 0),
-        (Some(false), true, true, false, 0),
-        (Some(false), false, true, true, 1),
-        (Some(false), false, false, false, 1),
+        (Some(true), "", true, false, 0),
+        (None, "", true, false, 0),
+        (Some(false), "way", true, false, 0),
+        (Some(false), "run", true, false, 0),
+        (Some(false), "", true, true, 1),
+        (Some(false), "", false, false, 1),
     ];
-    for (row, (goes, held, takes, taken, tells)) in rows.into_iter().enumerate() {
+    for (row, (goes, marked, takes, taken, tells)) in rows.into_iter().enumerate() {
         let (remote, state, main) = cloned(&format!("elsewhere-alone-own-{row}"));
         let asked = RefCell::new(Vec::new());
         let puts = asking(&state, &asked, |_| false);
         let up = put_up(&state, &puts, &main, NOW - 60).unwrap();
-        if held {
-            right_of_way::give(&state, NOW);
+        match marked {
+            "way" => right_of_way::give(&state, NOW),
+            "run" => right_of_way::run_begins(&state, NOW, &state.join("run.log")),
+            _ => {}
         }
         let git = asking_as(&state, &asked, |words| !takes && words[0] == "push", DENIED);
         asked.borrow_mut().clear();
@@ -149,13 +161,12 @@ fn a_trains_own_ref_is_taken_back_by_a_ready_only_where_no_train_goes_here() {
             "a train's own ref held a change of its own checkout: {said:?}"
         );
         let pushes: Vec<String> = asked.borrow().iter().skip(1).cloned().collect();
-        let tried = goes == Some(false) && !held;
+        let tried = goes == Some(false) && marked.is_empty();
         let wanted = tried.then(|| format!("push --quiet --atomic origin :{up}"));
         assert!(
             pushes.iter().eq(wanted.iter()) && names_up(&remote).is_empty() == taken,
-            "with the unit heard as {goes:?} and the right of way {}, the train's own ref \
-             was {}, or more was asked than the one push that names it: {pushes:?}",
-            if held { "held" } else { "not held" },
+            "with the unit heard as {goes:?} and the mark {marked:?} standing, the train's \
+             own ref was {}, or more was asked than the one push that names it: {pushes:?}",
             if taken { "left up" } else { "taken back" }
         );
         assert!(
