@@ -165,6 +165,7 @@ fn leave(asked: &Asked, every: u64) {
         now: 0,
         patience: Patience::default(),
         kept: None,
+        ran: None,
     }
     .leave(
         Kept {
@@ -217,6 +218,7 @@ fn round(asked: &Asked) -> Result<(), Failure> {
             every,
             keeper: std::os::unix::process::parent_id(),
         }),
+        ran: None,
     }
     .make(&mut io::stderr().lock());
     if outcome.answered.is_empty() {

@@ -1,5 +1,8 @@
 //! Rounds made against a stand-in mycelium and stand-in programs, each a
 //! script in a folder of the test's own that keeps what it was asked.
+//! Long because every case makes its round on the one stand-in machine
+//! built here, its mycelium and its programs, which a split would have
+//! to pass from file to file.
 
 mod common;
 
@@ -58,6 +61,10 @@ struct Machine {
     /// What keeps its rounds coming, where a case is of the reader
     /// saying itself.
     kept: Option<Kept>,
+    /// How long each round is taken to have run: no time at all, so
+    /// what is said of how often is the wait alone however loaded the
+    /// builder, unless a case is of a slow round.
+    ran: Duration,
 }
 
 impl Machine {
@@ -72,6 +79,7 @@ impl Machine {
             },
             reading: Patience::default().reading,
             kept: None,
+            ran: Duration::ZERO,
         }
     }
 
@@ -125,6 +133,7 @@ impl Machine {
                 ..Patience::default()
             },
             kept: self.kept,
+            ran: Some(self.ran),
         }
         .make(&mut notes);
         (outcome, String::from_utf8(notes).expect("notes are text"))
@@ -673,6 +682,28 @@ fn a_reader_told_what_keeps_its_rounds_says_each_realm_how_it_stands() {
     assert!(
         !machine.at("state/unsaid.json").exists(),
         "so nothing is kept of a refusal"
+    );
+}
+
+#[test]
+fn a_slow_round_says_its_own_length_with_the_wait_so_it_isnt_read_as_late() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 60,
+        keeper: 7,
+    });
+    machine.ran = Duration::from_secs(125);
+    machine.wants("home", &[TERN]);
+    let git = machine.program("git", &[], 0);
+    machine.reads("git.example", vec![git], None);
+
+    machine.round(&["home"], 1000);
+
+    assert_eq!(
+        sayings(&machine),
+        ["--realm home receptors say changes --state reading --every 180 --pid 7"],
+        "a round that ran 125 s, its rounds a minute apart, says its sayings come three \
+         minutes apart: the wait and the round's length in whole tens of seconds"
     );
 }
 

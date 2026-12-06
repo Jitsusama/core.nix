@@ -193,13 +193,18 @@ fn told_how_often_its_rounds_are_made_it_says_itself_by_the_process_that_started
     let machine = Machine::new(0, 0);
     let (code, said) = ends(machine.command().args(["--every", "90"]));
     assert_eq!(code, Some(0), "{said}");
-    assert_eq!(
-        fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself"),
-        format!(
-            "--realm home receptors say changes --state reading --every 90 --pid {}\n",
-            std::process::id()
-        ),
-        "the process that keeps its rounds coming is the one that started it"
+    let itself = fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself");
+    // The round's own length, in whole tens of seconds, is said with
+    // the wait, and here it is the builder's to set: a loaded one adds
+    // to the 90 asked, which the round's own cases hold to the second.
+    let every = itself
+        .strip_prefix("--realm home receptors say changes --state reading --every ")
+        .and_then(|rest| rest.strip_suffix(&format!(" --pid {}\n", std::process::id())))
+        .and_then(|every| every.parse::<u64>().ok());
+    assert!(
+        every.is_some_and(|every| every >= 90 && every % 10 == 0),
+        "the process that keeps its rounds coming is the one that started it, and its \
+         sayings come the wait asked and the round's length apart: {itself}"
     );
 }
 

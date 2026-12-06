@@ -83,6 +83,11 @@ pub struct Round<'a> {
     /// What keeps its rounds coming, where it says itself as the
     /// source's receptor; none says nothing of itself.
     pub kept: Option<Kept>,
+    /// How long the round is taken to have run when it says how it
+    /// stands, where a case fixes it so what is said of how often
+    /// doesn't turn with the machine's load; none reads the clock, as
+    /// every round a machine makes does.
+    pub ran: Option<Duration>,
 }
 
 /// How a round went.
@@ -184,7 +189,8 @@ impl Round<'_> {
         if let Some(kept) = self.kept {
             // The round's own length is part of how far apart its
             // sayings come, so it is taken as late as it can be.
-            let every = stand::said_every(kept.every, started.elapsed());
+            let ran = self.ran.unwrap_or_else(|| started.elapsed());
+            let every = stand::said_every(kept.every, ran);
             self.stand(every, kept.keeper, &wants, &mut outcome, &mut notes);
         }
         outcome
