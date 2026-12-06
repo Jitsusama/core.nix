@@ -1423,7 +1423,12 @@ Three seams shape a link:
   More machines over SSH may be named in `--ssh-file PATH`, a
   destination a line as `--ssh` takes it, each dialled with the node's
   `--ssh-option`s and `--remote-command`, so machines beside each other
-  link to each other without the node starting again. It is read,
+  link to each other without the node starting again. The flag may be
+  given more than once: each file is read by itself, so each may have
+  a writer of its own, and a destination two of them name is dialled
+  once, for the file that named it first; taken out of that file, its
+  link ends and it is dialled afresh for the other at that one's next
+  read. Each is read,
   refused and taken out of as a `--vias-file` is (below), and a line
   starting `-` or holding a space is said once and never dialled, since
   SSH could read it as a flag of its own. A line's machine is held to

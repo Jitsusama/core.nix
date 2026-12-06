@@ -1054,9 +1054,10 @@ struct Node {
     /// destination a line as `--ssh` takes it, each dialled with the
     /// `--ssh-option`s and `--remote-command` given, read again every 30
     /// seconds as `--vias-file` is, so machines beside each other link
-    /// without the node starting again.
+    /// without the node starting again. Given more than once, each file
+    /// is read so, and may have a writer of its own.
     #[arg(long)]
-    ssh_file: Option<PathBuf>,
+    ssh_file: Vec<PathBuf>,
     /// This machine's own way, as a file of one line only root or the
     /// node's account writes: `NAME ADDRESS KIND KEY KIND KEY`, its
     /// name, the address it is dialled at in numbers, the key its
@@ -1445,8 +1446,8 @@ impl Node {
         Filed {
             listed: self.dials(),
             file: self.vias_file.clone(),
-            ssh_file: self.ssh_file.clone().map(|file| SshFile {
-                file,
+            ssh_file: (!self.ssh_file.is_empty()).then(|| SshFile {
+                files: self.ssh_file.clone(),
                 options: self.options.clone(),
                 command: self.remote_command.clone(),
             }),
