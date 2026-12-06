@@ -52,6 +52,14 @@ pub fn derivations(
 
 /// The names of a flake's checks for a system.
 pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
+    // A base got beside its tree holds its lock by now, which every
+    // other run with that base waits on: its side is owed first call
+    // from here, before its chunks are known (`Slots::owe`).
+    SHARED.with_borrow(|shared| {
+        if let Some((slots, true)) = shared {
+            slots.owe();
+        }
+    });
     let checks = format!("{flake}#checks.{system}");
     let naming: [&str; 6] = [
         "eval",
@@ -136,7 +144,16 @@ fn evaluated_sharing(
         at_once,
         || !pressure::memory_stalled(),
         |chunk| {
-            let selecting = checks::selecting(chunk)?;
+            // Said before the place is left, so none that waits takes it:
+            // no chunk of this side's, and where this is the base's no
+            // chunk of the tree's either (`Side::failed`).
+            let said = |why: String| {
+                if let Some(side) = &side {
+                    side.failed();
+                }
+                failed.get_or_init(|| why).clone()
+            };
+            let selecting = checks::selecting(chunk).map_err(said)?;
             // Beside another side, a chunk waits for a place the two share,
             // and has none once the base wasn't had. A stall is asked of
             // there too, as this side's first worker asks nothing of it.
@@ -148,8 +165,6 @@ fn evaluated_sharing(
                 .transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
-            // Said before the place is left, so none that waits takes it.
-            let said = |why: String| failed.get_or_init(|| why).clone();
             let evaluated = run("nix", &pure(&asked)).map_err(said)?;
             let took = began.elapsed();
             let derivations: Derivations = serde_json::from_str(&evaluated)

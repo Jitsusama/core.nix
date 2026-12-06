@@ -240,6 +240,26 @@ fn bounded(stand_in: &StandIn, asked: &[&str], told: &[(&str, &str)]) -> Output 
     ended(stand_in.started(asked, told)).expect("a run that ends, where this one was killed")
 }
 
+/// The base's lock in `stand_in`, held as another run that evaluates
+/// that base holds it.
+fn bases_lock(stand_in: &StandIn) -> fs::File {
+    let cache = stand_in.path("cache/changed-checks");
+    fs::create_dir_all(&cache).expect("made");
+    let lock = fs::File::create(cache.join("0123456789abcdef0123-x86_64-linux.lock"))
+        .expect("the base's lock");
+    lock.lock().expect("held as another run holds it");
+    lock
+}
+
+/// Whether `came` within the ten seconds a stand-in waits for its own.
+fn came_to_pass(came: impl Fn() -> bool) -> bool {
+    (0..200).any(|_| {
+        // Polls: any looks again each 50 ms.
+        std::thread::sleep(Duration::from_millis(50));
+        came()
+    })
+}
+
 /// What a builder made for the run, with `cores` cores and `available`
 /// GiB of memory free, is told as nix-offload tells it, each file it
 /// names written in `stand_in`.
@@ -579,20 +599,52 @@ fn a_bases_chunks_have_first_call_on_the_places_its_tree_shares() {
 // place in turn and evaluated a whole chunk before the failure was said
 // and the tree stopped: for a base that had failed, on a machine that
 // had just killed an evaluation for memory. A chunk that waits as
-// another of its side fails begins nothing.
+// another of its side fails begins nothing. And the place the killed
+// chunk left went to a chunk of the tree's that waited, as did each
+// place a chunk of the base's still under way left, until the base's
+// thread ended: the tree's side takes none from the failure on.
 #[test]
 fn a_base_whose_chunk_fails_begins_no_further_chunk_that_waited_for_a_place() {
-    let stand_in = StandIn::new("base-chunk-fails");
-    // A hundred and fifty checks are four chunks at the base, of which a
-    // builder of 8 cores has two workers for two places; the tree's one
-    // chunk has the first place until the base has failed.
-    stand_in.checks("base", &many(150, ""));
-    stand_in.checks("working", &many(30, "-moved"));
-    fs::write(stand_in.path("base-chunk-fails"), "").expect("written");
-    let told = on_a_builder(&stand_in, 8, 64);
+    // Four chunks at the base, of which two wait for a place as the
+    // first is killed, and two, each under way then.
+    for checks in [150, 80] {
+        a_bases_chunk_fails_beside_a_tree_that_waits(checks);
+    }
+}
 
-    let ran = bounded(&stand_in, &["--system", "x86_64-linux"], &as_told(&told));
+/// A run on a builder of three places whose base has this many `checks`
+/// and whose tree has four chunks. The tree's first has a place until
+/// the base has failed: begun while another run holds the base's lock,
+/// and alone while memory stalls. The base's first chunk is killed once
+/// a second is under way, which is seen out a second and a half more.
+fn a_bases_chunk_fails_beside_a_tree_that_waits(checks: usize) {
+    let stand_in = StandIn::new(&format!("base-chunk-fails-{checks}"));
+    stand_in.checks("base", &many(checks, ""));
+    stand_in.checks("working", &many(150, "-moved"));
+    let stalls = "some avg10=25.10 avg60=18.02 avg300=6.44 total=98123\n";
+    for (file, holds) in [("base-chunk-fails", ""), ("pressure", stalls)] {
+        fs::write(stand_in.path(file), holds).expect("written");
+    }
+    let told = on_a_builder(&stand_in, 12, 64);
+    let lock = bases_lock(&stand_in);
 
+    let started = stand_in.started(&["--system", "x86_64-linux"], &as_told(&told));
+    let went = came_to_pass(|| stand_in.path("tree-began").exists());
+    drop(lock);
+    // The stall ends once the base's names are asked, when its side is
+    // owed first call: the place free then is its first chunk's.
+    let named = came_to_pass(|| {
+        fs::read_to_string(stand_in.path("evaluated"))
+            .is_ok_and(|asked| asked.contains("?rev=0123456789abcdef0123"))
+    });
+    fs::remove_file(stand_in.path("pressure")).expect("the stall ends");
+    let ran = ended(started).expect("a run that ends, where this one was killed");
+
+    assert!(
+        went && named,
+        "the tree began no chunk while its base's lock was held, or the base's names \
+         weren't asked once it was let go"
+    );
     let said = text(&ran.stderr);
     assert!(
         !ran.status.success() && said.contains("the base wasn't had, so the tree's evaluation"),
@@ -601,14 +653,84 @@ fn a_base_whose_chunk_fails_begins_no_further_chunk_that_waited_for_a_place() {
     let begun = chunks_begun(&stand_in);
     let of_the_base = begun.iter().filter(|side| *side == "base").count();
     assert_eq!(
-        of_the_base, 1,
-        "a chunk of the base's that waited for a place began once another had failed: \
-         {begun:?}"
+        (of_the_base, begun.len()),
+        (2, 3),
+        "a chunk that waited for a place began once a chunk of the base's had failed, \
+         the base's own or the tree's, where the base has {checks} checks: {begun:?}"
     );
     let last = said.lines().rev().find(|line| line.contains(" failed: "));
     assert!(
         last.is_some_and(|line| line.contains("?rev=0123456789abcdef0123")),
         "the run didn't fail with its base's own failure: {said}"
+    );
+}
+
+// The base's chunks had first call only once they were counted, which
+// is after its thread has its lock and its names. A tree whose names
+// answered sooner filled every place meanwhile, and the base held its
+// lock, which every other run with that base waits on, for as long as
+// a chunk of the tree's took: a hold a base got first never had. The
+// base's side is owed first call from when its names are asked.
+#[test]
+fn a_base_has_first_call_from_when_its_names_are_asked() {
+    let stand_in = StandIn::new("base-names-first");
+    // Two hundred checks are five chunks a side, on two places.
+    for (side, moved) in [("base", ""), ("working", "-moved")] {
+        stand_in.checks(side, &many(200, moved));
+    }
+    for file in ["base-names-first", "counted"] {
+        fs::write(stand_in.path(file), "").expect("written");
+    }
+    let told = on_a_builder(&stand_in, 8, 64);
+
+    let asked = ["--system", "x86_64-linux", "--name-only"];
+    let ran = bounded(&stand_in, &asked, &as_told(&told));
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let begun = chunks_begun(&stand_in);
+    let first = begun.iter().position(|side| side == "working");
+    // A chunk says it began a moment after it has its place, so the
+    // tree's first may say so before the last two of the base's five.
+    assert!(
+        begun.len() == 10 && first.is_some_and(|first| first >= 3),
+        "a chunk of the tree's began while its base, its lock held, had yet to count \
+         its chunks: {begun:?}"
+    );
+}
+
+// What this was written to cut is the wait for a base another run is
+// evaluating: the tree's ordinary checks go meanwhile. No case held
+// the base's lock, so one that counted the base's chunks ahead before
+// its lock was had, and kept the tree waiting the whole of the other
+// run's evaluation, passed them all. And a base kept by the time its
+// lock is let go evaluates nothing.
+#[test]
+fn a_tree_is_evaluated_while_another_run_holds_its_bases_lock() {
+    let stand_in = StandIn::new("base-locked-elsewhere");
+    stand_in.checks("base", ONE_CHUNK[0]);
+    stand_in.checks("working", &many(100, "-moved"));
+    let told = on_a_builder(&stand_in, 8, 64);
+    let lock = bases_lock(&stand_in);
+
+    let asked = ["--system", "x86_64-linux", "--name-only"];
+    let started = stand_in.started(&asked, &as_told(&told));
+    let went = came_to_pass(|| {
+        fs::read_to_string(stand_in.path("chunks")).is_ok_and(|begun| begun.lines().count() == 3)
+    });
+    let kept = stand_in.path("cache/changed-checks/0123456789abcdef0123-x86_64-linux.json");
+    fs::write(kept, ONE_CHUNK[0]).expect("kept as the other run keeps it");
+    drop(lock);
+    let ran = ended(started).expect("a run that ends, where this one was killed");
+
+    assert!(
+        went,
+        "the tree's three chunks waited for a base another run was evaluating"
+    );
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        evaluated(stand_in.runs().last().expect("the run's line")),
+        ["tree"],
+        "a base another run kept while this one waited on its lock was evaluated again"
     );
 }
 

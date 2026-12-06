@@ -118,7 +118,9 @@ esac
 /// `base-fails`, the base's names fail to evaluate, leaving `base-failed`,
 /// and an evaluation of derivations answers a second after that file is
 /// there; once one writes `slow-base`, the base's derivations take a
-/// second and a half longer. Once a test
+/// second and a half longer; once one writes `base-names-first`, the
+/// tree's names answer only once the base's are asked, which take half a
+/// second. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
@@ -269,30 +271,30 @@ case "$3" in
   *'?rev='*|path:*) side=base ;;
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
+awaited() {
+  tries=0
+  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
 case "$5" in
   builtins.attrNames)
     if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
       echo "the base can't be evaluated" >&2; : > "$STAND_IN/base-failed"; exit 1
     fi
-    if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = base ]; then
-      tries=0
-      until [ -e "$STAND_IN/tree-began" ] || [ "$tries" -ge 200 ]; do
-        tries=$((tries + 1)); sleep 0.05
-      done
+    if [ -e "$STAND_IN/base-names-first" ] && [ "$side" = base ]; then
+      : > "$STAND_IN/base-naming"; sleep 0.5
+    elif [ -e "$STAND_IN/base-names-first" ]; then
+      awaited base-naming
     fi
     cat "$STAND_IN/$side-names.json" ;;
   *)
     echo "$side" >> "$STAND_IN/chunks"
     if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
-      : > "$STAND_IN/tree-began"
-      tries=0
-      until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do
-        tries=$((tries + 1)); sleep 0.05
-      done
-      sleep 0.3
+      : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
     elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
-      sleep 0.5
+      awaited base-second-began; sleep 0.2
       echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+    elif [ -e "$STAND_IN/base-chunk-fails" ]; then
+      : > "$STAND_IN/base-second-began"; awaited base-failed; sleep 1.5
     fi
     if [ -e "$STAND_IN/base-fails" ]; then
       tries=0
