@@ -153,7 +153,12 @@ fn a_groups_direct_message_slack_lists_is_read_for_no_cell_however_it_is_lettere
     assert!(
         !read_for_a_cell(&heard, "C7"),
         "a group's direct message is one by the list Slack gives it in, though it is \
-         lettered as a channel is: {heard:?}"
+         lettered as a channel is and Slack, asked, would say it is one: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, "conversations.info?channel=C7 "),
+        0,
+        "nor is Slack asked what it is, the list having said: {heard:?}"
     );
     assert_eq!(sensing.found(), handed, "and nothing of it was handed on");
 }
