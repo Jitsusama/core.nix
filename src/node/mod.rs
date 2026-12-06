@@ -9273,7 +9273,9 @@ impl<S: Store> Shared<S> {
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
-            Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
+            Request::Lend(_) | Request::LendBeside { .. } => {
+                Err("a lend is answered by `lend`".to_owned())
+            }
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
             Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
@@ -9338,6 +9340,20 @@ impl<S: Store> Shared<S> {
             );
         }
         self.take_hands(from, hands)
+    }
+
+    /// Tells what this machine was handed to lend itself how the
+    /// machine it borrows from is seen, by whether one of this node's
+    /// links reaches it, before anything is lent of it: the first
+    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
+    /// borrowing from none tells it nothing.
+    fn sees_its_lender(&self) {
+        let Some(lender) = self.lends_from.clone() else {
+            return;
+        };
+        let (asks, from) = (self.asks.clone(), lender.clone());
+        self.handed
+            .sees(&lender, move || asks.there(&from).is_some());
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -9432,6 +9448,9 @@ impl<S: Store> Shared<S> {
     /// socket, its held sessions and steer inboxes, and the way to ask its
     /// machine's node to start one there.
     fn starting<D: Dial + 'static>(&self, dial: &Arc<D>, node: &Path) -> Starting {
+        // A link may lend a room beside this one what this machine was
+        // handed before any session here borrows of it.
+        self.sees_its_lender();
         Starting {
             node: node.to_owned(),
             held: self.held.clone(),
@@ -9449,7 +9468,9 @@ impl<S: Store> Shared<S> {
                 let node = self.clone();
                 Arc::new(move || node.measure())
             }),
-            lender: self.lender.clone(),
+            // What it was handed to lend itself, where it lends by no
+            // file: the link lends that to none but a room beside it.
+            lender: (self.lender.clone()).or_else(|| Some(Arc::clone(&self.handed))),
             gates: self.gates.clone(),
             relays: self.relays == Relays::Stubs,
         }
@@ -17621,6 +17642,10 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             hand_on_lend(&shared, lend, lines, writing).await;
             return;
         }
+        if let Ok(Request::LendBeside { from, lend }) = request {
+            lend_beside(&shared, (from, lend), lines, writing).await;
+            return;
+        }
         if let Ok(Request::Watch { groups, recent }) = request {
             keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
@@ -18395,10 +18420,7 @@ async fn hand_on_lend<S: Store>(
         let _ = write(&mut writing, &refused(403, why.to_owned())).await;
         return;
     };
-    let (asks, from) = (shared.asks.clone(), lender.clone());
-    shared
-        .handed
-        .sees(&lender, move || asks.there(&from).is_some());
+    shared.sees_its_lender();
     if shared.handed.lends() {
         let answers =
             crate::lend::lender::answer_handed(&shared.handed, &shared.machine, lend.clone());
@@ -18445,6 +18467,51 @@ async fn hand_on_lend<S: Store>(
             _ = lines.next_line() => return,
         }
     }
+}
+
+/// Lends `from`, a room beside this machine, a lend of what this
+/// machine was handed to lend itself, as the end of the link `from`
+/// dialled asks for it, and writes what its lender answers a line each
+/// until it ends. Only a link's end may ask it: that end's word is all
+/// that says `from` is a room a key or a line proved, so an asker that
+/// speaks for no link is refused 403, the log saying which bar held. It
+/// is lent from that hand alone and never borrowed on from the machine
+/// this one borrows from, and every refusal its lender says stands, so
+/// `from` asks the next room. A client that hangs up lets the lend go.
+async fn lend_beside<S: Store>(
+    shared: &Shared<S>,
+    (from, lend): (String, Lend),
+    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let here = &shared.machine;
+    let no_end = match shared.judged().await {
+        Ok((_, claims)) => link_end::no_links_end_because(
+            shared.client,
+            shared.client_started,
+            &claims,
+            &shared.processes,
+        ),
+        Err(why) => Some(why),
+    };
+    if let Some(cause) = no_end {
+        // Quoted, since its asker names it.
+        said!(
+            "mycelium: a lend of what {here} was handed, asked for {from:?} as a room beside \
+             it, is refused: its asker isn't a link's end, since {cause}"
+        );
+        let why = format!(
+            "{here} lends a room beside it only what the end of that room's link asks, and \
+             this asker isn't a link's end, since {cause}"
+        );
+        // A client that hung up hears nothing.
+        let _ = write(&mut writing, &Lent::Refused { status: 403, why }).await;
+        return;
+    }
+    shared.sees_its_lender();
+    let answers = crate::lend::lender::answer_beside(&shared.handed, here, &from, lend);
+    // One that ends with nothing said is told by the link's end.
+    let _ = lent_here(answers, &mut lines, &mut writing).await;
 }
 
 /// How soon a lend that went unsaid for `why` is asked again, and what pi
@@ -18711,6 +18778,8 @@ mod tests {
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;
+    // And a room's hand lent a room beside it.
+    mod lends_beside;
     // And a line that reached nobody.
     mod nowhere;
     // And a run a room's seat asks to its end on the room beside.
