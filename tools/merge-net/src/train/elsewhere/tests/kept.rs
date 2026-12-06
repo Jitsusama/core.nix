@@ -202,15 +202,19 @@ const HUNG_UP: &str = "fatal: the remote end hung up unexpectedly";
 // there, the name left a ref up that no file named and no ride took
 // back. So only a listing that lacks it lets a name go: unread, it
 // stays kept, and after a second push fails what is up is read once
-// more, where a ref found up is this run's, said and kept.
+// more, where a ref found up is this run's, said and kept. Here a
+// train keeps two names, one up and one gone, so the first push is
+// followed by a second wherever the first listing answers; the
+// names kept after are those no listing lacked.
 #[test]
 fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() {
     for (taken, unread) in [(1, 1), (2, 0), (2, 2)] {
         let (remote, state, main) = room(&format!("elsewhere-lost-{taken}-{unread}"));
         let asked = RefCell::new(Vec::new());
         let takes = asking(&state, &asked, |_| false);
-        let gone = put_up(&state, &takes, &main, 100).unwrap();
-        git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
+        let first = put_up(&state, &takes, &main, 100).unwrap();
+        let gone = format!("{RUNS}50-0000beef");
+        fs::write(folder(&state).join("runs-up"), format!("{first}\n{gone}\n")).unwrap();
         let (pushes, lists, checkout) = (Cell::new(0), Cell::new(0), checkout_in(&state));
         let git = |arguments: &[&str]| {
             let (count, awry) = match arguments[0] {
@@ -229,11 +233,20 @@ fn a_push_taken_whose_answer_was_lost_keeps_its_name_until_a_listing_lacks_it() 
         let put = put_up(&state, &git, &main, 200);
         let (up, names) = (names_up(&remote), names_kept(&state));
         let whens: Vec<_> = up.iter().filter_map(|name| began(name)).collect();
+        // Unread, the first listing lets no name go; answered, it
+        // lacks the one gone, and the second lacks the first, which
+        // the push that put this run's up took away.
+        let wanted = match (taken, unread) {
+            (1, _) => vec![first, gone],
+            (_, 0) => Vec::new(),
+            _ => vec![first],
+        };
+        let wanted: Vec<_> = wanted.into_iter().chain(up.clone()).collect();
         assert!(
-            whens == [200] && names.contains(&up[0]),
+            whens == [200] && names == wanted,
             "a push the remote took, number {taken} of its put, its answer lost and listing \
-             {unread} unread, left a ref up that no kept name tells of: up {up:?}, kept \
-             {names:?}, {put:?}"
+             {unread} unread, left a ref up that no kept name tells of, or kept other names \
+             than those no listing lacked: up {up:?}, kept {names:?}, {put:?}"
         );
         assert!(
             put.is_ok() == (unread == 0),
