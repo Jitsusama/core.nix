@@ -5930,6 +5930,23 @@ machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
 `aquifer`, and its `leaves_at`, or its make's end, is more than 30 days
 out (Carrying a Quest).
+Where true, `kept` says a machine is never software's to drain or
+stop, as the machine a realm's builds are signed on, or one holding
+work no other machine can take: what weighs whether the machines that
+cost money pack (`mycelium balance`) weighs it as any other, never
+names it the one to go, and names it in its `kept`. A machine that
+runs within another isn't weighed, so its word keeps nothing, which
+its node's log says: its host is kept by the host's own word. A
+machine that says nothing of it isn't kept, and one that says it in
+any shape but `false` or `null` is, so a word a later build wrote
+keeps it no less; a shape that is neither `true` nor those is said on
+its node's log each time it is read. It is the machine's own word and
+crosses to the weighing typed, so its own node, each link's end it
+passes and the command that weighs must each be a build that reads
+it, and one built before the word drops it unsaid: the weighing's
+`kept` names each machine weighed whose word arrived. That weighing is
+its one reader: a node still lets a machine it made go at its `until`,
+or a room once it has stood empty, kept or not.
 Where given, `fence` says the fences an agent session runs in there, by
 kind (`none`, `fence` or `strict`), each with the doors it opens:
 `{"strict": {"builders": [...], "forges": [...], "secrets": [...]}}`,
