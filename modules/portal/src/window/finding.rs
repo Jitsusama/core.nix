@@ -12,7 +12,7 @@ use crossterm::terminal::SetTitle;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 
-use super::{Told, Window};
+use super::{By, Told, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Choice, Shows};
@@ -172,8 +172,7 @@ impl<Out: Write> Window<Out> {
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
-        // Return gives a cell the keys, here as in Normal.
-        self.ask_to_open(cell, true);
+        self.ask_to_open(cell, By::Return);
     }
 
     /// Opens the cell this window showed before the one it shows now,
@@ -187,7 +186,7 @@ impl<Out: Write> Window<Out> {
             return;
         };
         if let Some(cell) = cells::at(&self.held, &before.address) {
-            self.ask_to_open(cell, false);
+            self.ask_to_open(cell, By::Back);
         } else {
             let gone = format!("{} is gone", cut(&before.name, NAMED));
             self.modes.stand(&[&gone]);
@@ -198,9 +197,10 @@ impl<Out: Write> Window<Out> {
     /// place in the order the finder lists them, round to the first
     /// again, so the key pressed over and over visits each, whether or
     /// not the cell left still needs him. Pressed again with nothing
-    /// done between, it goes on from the cell it last asked for, so
-    /// one that couldn't be opened hides none after it. Where no other
-    /// cell needs him it says so. The keys stay the window's, so
+    /// of his done between, it goes on from a cell that couldn't be
+    /// opened, so that one hides none after it. Where no other cell
+    /// needs him it says so, or that the node isn't answering where
+    /// it can't know. The keys stay the window's, so
     /// nothing typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
         let all = cells::sessions(&self.held);
@@ -210,8 +210,8 @@ impl<Out: Write> Window<Out> {
             .filter(|cell| cell.standing == Standing::NeedsYou)
             .filter(|cell| cell.address != self.cell.address)
             .collect();
-        // From the cell next last asked for, as the node names it now,
-        // while nothing else has been done since; else the cell shown.
+        // From the cell it couldn't open, as the node names it now,
+        // while he has done nothing else since; else the cell shown.
         let passed = self.passed.as_deref();
         let from = passed
             .and_then(|address| cells::at(&self.held, address))
@@ -219,21 +219,30 @@ impl<Out: Write> Window<Out> {
         let place = finder::place(&from);
         let after = needing.iter().find(|cell| finder::place(cell) > place);
         match after.or(needing.first()).copied().cloned() {
-            Some(cell) => {
-                self.passed = Some(cell.address.clone());
-                self.ask_to_open(cell, false);
-            }
+            Some(cell) => self.ask_to_open(cell, By::Next),
+            // What a silent node last said is no word on who needs him
+            // now, as the line's counts have it.
+            None if !self.answering => self.modes.stand(&["the node isn't answering"]),
             None => self.modes.stand(&["no other cell needs you"]),
+        }
+    }
+
+    /// Notes a cell next asked for that couldn't be opened, so next
+    /// pressed again goes on from it.
+    fn pass(&mut self, address: &str) {
+        if self.by == By::Next {
+            self.passed = Some(address.to_owned());
         }
     }
 
     /// Asks the node how a cell is joined, which the window hears as
     /// it's answered, and says on the line that it's being opened.
-    /// `gives` is whether the cell gets the keys once it's shown.
-    fn ask_to_open(&mut self, cell: Cell, gives: bool) {
+    /// `by` is what asked, which says whose the keys are once it's
+    /// shown.
+    fn ask_to_open(&mut self, cell: Cell, by: By) {
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.modes.stand(&[&opening]);
-        self.gives = gives;
+        self.by = by;
         self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
@@ -284,6 +293,7 @@ impl<Out: Write> Window<Out> {
                         .flatten()
                         .collect();
                         self.modes.stand(&parts);
+                        self.pass(&cell.address);
                     }
                 }
             }
@@ -317,7 +327,8 @@ impl<Out: Write> Window<Out> {
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;
                 self.last = None;
-                if self.gives {
+                self.passed = None;
+                if self.by == By::Return {
                     // Return, held past here, is still that Return.
                     self.modes.give_back(Some(KeyCode::Enter));
                 } else {
@@ -329,6 +340,7 @@ impl<Out: Write> Window<Out> {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
+                self.pass(&cell.address);
             }
         }
         Ok(())

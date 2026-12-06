@@ -824,11 +824,13 @@ mod tests {
         let mut at = now;
         for wait in [100, 200, 25] {
             at += Duration::from_millis(wait);
-            assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
+            // Asked of in the window's order while a cell opens: b is
+            // still the key that asked when Ctrl+B is first heard.
             assert!(
                 !modes.asked_again(&back, at),
                 "Ctrl+B was taken for b again"
             );
+            assert!(!modes.still_held(&back, at), "Ctrl+B was taken for b held");
             assert_eq!(
                 modes.take(&back, pi(), at),
                 [Does::Scroll(Move::Screen { back: true })]

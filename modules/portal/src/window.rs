@@ -145,18 +145,28 @@ pub struct Window<Out: Write> {
     /// The address of a cell asked for, while the node is asked how
     /// it's joined.
     opening: Option<String>,
-    /// Whether the cell asked for is given the keys once it's shown, as
-    /// the finder's Return asks, or the window keeps them, as the
-    /// leader's ways between cells do.
-    gives: bool,
+    /// What asked for the cell last asked for.
+    by: By,
     /// The cell this window showed before the one it shows now: where
     /// back goes, as an editor's alternate buffer.
     before: Option<Cell>,
-    /// The address of the cell next asked for last, until anything else
-    /// is done: next goes on from it, so a cell that can't be opened
-    /// hides none after it, and one long left is no place to go on
-    /// from.
+    /// The address of a cell next asked for that couldn't be opened,
+    /// until a cell is shown or Joel does anything else: next goes on
+    /// from it, so a cell that can't be opened hides none after it.
     passed: Option<String>,
+}
+
+/// What asked for a cell to be opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum By {
+    /// The finder's Return, which gives the cell the keys once it's
+    /// shown, as Return does in Normal.
+    Return,
+    /// The leader's b, which keeps the keys with the window.
+    Back,
+    /// The leader's n, which keeps them too, and goes on past a cell
+    /// that couldn't be opened.
+    Next,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -209,7 +219,7 @@ impl<Out: Write> Window<Out> {
             asks,
             finding: Finding::default(),
             opening: None,
-            gives: false,
+            by: By::Back,
             before: None,
             passed: None,
         })
@@ -238,10 +248,13 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(event, at) if self.nobody_s(&event, at) => {}
             Told::Terminal(event, at) => {
                 self.moved_on(&event);
+                // What Joel does, and not what the terminal says of its
+                // focus, which the cell shown may or may not ask for.
+                let his = matches!(event, Event::Key(_) | Event::Paste(_));
                 for does in self.modes.take(&event, self.joined.mode(), at) {
-                    // Next goes on from where it last went only while
-                    // nothing else is done between.
-                    if does != Does::Next {
+                    // Next goes on past a cell that couldn't be opened
+                    // only while he does nothing else between.
+                    if his && does != Does::Next {
                         self.passed = None;
                     }
                     match does {
@@ -1254,18 +1267,46 @@ mod tests {
             &mut opened,
             json!([says("NEARBY", "lanes Are Woven", "needs-you")]),
         );
+        // Pressed again before the node has answered, next asks for
+        // the same cell: nothing refused it, so it isn't gone on from.
         opened.leads('n');
         assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.type_in(" n");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
         opened.hears_refused("NEARBY");
-        // Once anything else is done, a scroll here, next is counted
+        // Once he does anything else, a scroll here, next is counted
         // from the cell shown again, and asks for the lanes once more.
         opened.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join NEARBY"]);
         opened.hears_refused("NEARBY");
-        // Pressed again with nothing between, it goes on to the mirror.
+        // Pressed again with nothing of his between, whatever the
+        // terminal says of its focus, it goes on to the mirror.
+        let focus = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(focus).expect("it hears");
         goes(&mut opened, "MIRROR");
+        // A cell shown is the place again: one that comes to need him
+        // between the lanes and the mirror isn't gone back to.
+        hears(
+            &mut opened,
+            json!([says("LISTS1", "Lists Are Edited", "needs-you")]),
+        );
         goes(&mut opened, "GATE01");
+        // A node gone silent may hold cells that need him unheard, so
+        // with none to go to next says that, as the line's counts do.
+        hears(
+            &mut opened,
+            json!([
+                says("NEARBY", "lanes Are Woven", "quiet"),
+                says("MIRROR", "The Mirror Builds", "quiet"),
+                says("LISTS1", "Lists Are Edited", "quiet"),
+            ]),
+        );
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        opened.type_in(" n");
+        said_in_normal(&opened, "the node isn't answering");
+        assert_eq!(opened.asked(), [""; 0], "next asked a silent node");
     }
 
     #[test]
