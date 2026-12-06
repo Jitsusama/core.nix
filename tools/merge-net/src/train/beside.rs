@@ -17,9 +17,9 @@
 //! judges it. It is judged more strictly in two ways, a file both
 //! changed being shared however their lines stand apart, and a head
 //! that moves what every check evaluates (`EVALUATED_BY_ALL`) being
-//! apart from no run; and against every rider aboard, those of the
-//! run and those that boarded since. That second rule is `ready`'s
-//! alone. The landing's recut lands its riders on a main such a
+//! apart from no run, as any head is from a run whose rider moves
+//! it; and against every rider aboard, those of the run and those
+//! that boarded since. That second rule is `ready`'s alone. The landing's recut lands its riders on a main such a
 //! head moved, with no run again, so reverting a run's merges for
 //! one merged between them would buy nothing: there it is judged by
 //! its files.
@@ -90,8 +90,9 @@ const MAIN: &str = "refs/remotes/origin/main";
 /// What says what every check is: the flake's lock, the flake and
 /// the root's list of checks. A change that moves one changes what
 /// each rider's run evaluated, so it stands apart from no run,
-/// though it shares no file with any rider: at `ready`'s door, and
-/// not between the train's merges (`apart`).
+/// though it shares no file with any rider, and a rider that moves
+/// one closes its run to every change: at `ready`'s door, and not
+/// between the train's merges (`apart`).
 const EVALUATED_BY_ALL: [&str; 3] = ["flake.lock", "flake.nix", "checks.nix"];
 
 /// What `ready` says of the change at `head`, which would merge
@@ -479,8 +480,21 @@ fn shared(repo: &Path, ours: &Judged, theirs: &Judged) -> Result<Vec<String>, St
 /// from another is, is fetched from the remote first, and where it
 /// can't be had nothing is judged. A head that moves what every
 /// check evaluates is apart from none, whoever rides, and is told
-/// that: it shares the file with no rider.
+/// that: it shares the file with no rider. Nor is a head apart from
+/// a rider that moves one: that rider's run evaluated every check by
+/// the file as moved, and the head's were built by it as main holds
+/// it, so no run built main as it stands once both merged.
 fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), String> {
+    // Asked before any rider is looked at: the answer holds whoever
+    // rides, and one that waited on a rider that can't be had was
+    // asked for again to no end.
+    let ours = Judged::of(repo, main, head)?;
+    let by_all = |file: &&String| EVALUATED_BY_ALL.contains(&file.as_str());
+    if let Some(file) = ours.change.files.iter().find(by_all) {
+        return Err(format!(
+            "it moves {file}, which every rider's run evaluated"
+        ));
+    }
     // A rider's head is read as it lies in the state folder and goes
     // to git as a word, where one opening with a dash is a flag.
     let named = |rider: &&String| rider.len() == 40 && rider.bytes().all(|b| b.is_ascii_hexdigit());
@@ -514,15 +528,15 @@ fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), S
             )
         })?;
     }
-    let ours = Judged::of(repo, main, head)?;
-    let by_all = |file: &&String| EVALUATED_BY_ALL.contains(&file.as_str());
-    if let Some(file) = ours.change.files.iter().find(by_all) {
-        return Err(format!(
-            "it moves {file}, which every rider's run evaluated"
-        ));
-    }
     for rider in riders {
         let theirs = Judged::of(repo, main, rider)?;
+        if let Some(file) = theirs.change.files.iter().find(by_all) {
+            return Err(format!(
+                "the rider {} moves {file}, by which every check is evaluated, this \
+                 change's among them",
+                short(rider)
+            ));
+        }
         let shared = shared(repo, &ours, &theirs)?;
         if let Some(file) = shared.first() {
             let more = match shared.len() - 1 {
