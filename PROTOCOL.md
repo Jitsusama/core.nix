@@ -9804,13 +9804,22 @@ fence, so on a room a sprout begins in the agent fence instead: a
 machine no person works on, whose sessions run as an account of
 their own through a launcher it declares for that fence, and whose
 agent fence opens no forge and no secret. On every other machine it
-is strict, and a hold the node said it started strict sprouts strict
-on whichever, so no lane is looser than the one that asked for it.
+is strict. It is the agent fence only from a hold the node itself
+said it started looser than strict, taken as a read of the realm
+takes a hold's fence: where sessions run as an account of their own,
+from a file that is the node's word alone. A hold said strict, one
+whose fence was never said or can't be read, and every hold where
+sessions run as the node's own account sprout strict, so no lane is
+looser than the one that asked for it.
 
 Where it names `on`, the lane begins on a room beside this one
 instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
-machine a link here reaches now, whose record declares it a worker,
-and neither this machine nor the one kept as having made it. Any
+machine a link here reaches now, whose record declares it a worker
+and a way to cut a tree, whose node says no person works there, and
+neither this machine nor the one kept as having made it. A machine
+where a person works takes its link's relay as theirs and would keep
+the fence a start declares, so one that says a person works there,
+or says neither, is named by no sprout. Any
 other name is refused with the names it could be, and every name is
 where the record of which machine made this one can't be read; a
 machine keeping no such record, as the person's own keeps none, holds
@@ -9825,8 +9834,11 @@ words as a peer's, that may not cost and carries nothing, with the
 Its command is a sprout's own, word for word, behind the guard that
 ends it where it would begin in home, since a room keeps a fence
 looser than strict only for a session it can tell. It declares the
-agent fence, as a sprout on a room does, and strict only where the
-node started the asking hold strict: so this is the first session a
+agent fence, as a sprout on a room does, and is asked only from a
+hold the node itself says it started looser than strict, as above:
+from any other its lane would be strict, which no room begins in a
+tree it cuts, so it is refused here in a line and no machine is
+asked. So this is the first session a
 seat's words begin on another room, at that room's fence level. It
 is counted and booked here toward that session as an agent's start
 placed on another machine is, its line naming the hold it was asked
@@ -9835,12 +9847,14 @@ start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
 and its agent fence opens no forge and no secret, and begins the
 lane there behind the cut of a tree of its own for the zone.
-Anywhere else it holds the start strict, and a strict start naming
-no folder is refused in a line, since it would begin at home. Where
-that room declares no way to cut a tree, or its cut fails, the lane
-would begin in its sessions' home, and its guard ends it there before
-`pi` starts, its window saying why; the asker is answered
-`Sprouted` all the same: that is open. Nothing of it is kept in
+A room that misses one of these holds the start strict, and a strict
+start naming no folder is refused in a line, since it would begin at
+home. Where that room's cut fails, or it declares none after all,
+the lane would begin in its sessions' home, and its guard ends it
+there before `pi` starts, where that home is the `$HOME` its
+launcher gives the session, its window saying why; the asker is
+answered `Sprouted` all the same: that is open. Nothing of it is
+kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
 of this one's holds, so it ends by itself or by the person, never
 because the hold it was asked from is gone.
