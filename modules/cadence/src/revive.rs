@@ -1582,9 +1582,9 @@ mod tests {
     #[test]
     fn a_defect_goes_to_no_orchestrator_set_as_empty_words() {
         for blank in ["", " "] {
-            let sent = std::cell::RefCell::new(Vec::new());
+            let heard = std::cell::RefCell::new(Vec::new());
             let send = |to: &str, intent: &str, text: String| {
-                sent.borrow_mut().push(format!("{to} {intent} {text}"));
+                heard.borrow_mut().push(format!("{to} {intent} {text}"));
                 Ok::<(), io::Error>(())
             };
             let said = Said {
@@ -1597,7 +1597,7 @@ mod tests {
                 "a line that went to nobody was said to have failed"
             );
             assert_eq!(
-                sent.into_inner(),
+                heard.into_inner(),
                 ["Q finding B is left down"],
                 "a line went to an orchestrator of empty words ({blank:?}), or another was \
                  lost with it"
