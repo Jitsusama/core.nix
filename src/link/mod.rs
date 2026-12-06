@@ -33797,8 +33797,24 @@ mod tests {
     // no room beside them, so none answered them, and every room
     // made after would sort behind those. The machines a link here
     // reaches now are named first, in each of the three cuts alike.
-    #[tokio::test(start_paused = true)]
-    async fn an_end_names_first_the_machines_a_link_of_its_node_reaches_now() {
+    #[test]
+    fn an_end_names_first_the_machines_a_link_of_its_node_reaches_now() {
+        // One thread to block on, kept however long the test takes:
+        // a link looks at its shares there, so what the log said of
+        // them can be read there.
+        let one = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .max_blocking_threads(1)
+            .thread_keep_alive(Duration::from_secs(600))
+            .build()
+            .expect("a runtime");
+        one.block_on(linked_rooms_are_named_first());
+    }
+
+    /// What [`an_end_names_first_the_machines_a_link_of_its_node_reaches_now`]
+    /// holds, on the runtime it makes.
+    async fn linked_rooms_are_named_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Tern is served the child, which more rooms than the most
         // were given.
@@ -33816,7 +33832,6 @@ mod tests {
         held.give("tern", TOP).expect("given to tern");
         let under = under_top(&held, 0);
         given_to_rooms(&held, &under);
-        let before = crate::lines::said().len();
         let mut named = Vec::new();
         for (home, kept) in [(given, "given"), (reached, "reached"), (held, "held")] {
             // Skiff's node keeps a link to the last room by name and
@@ -33845,13 +33860,14 @@ mod tests {
             "the two rooms linked are named, with the first thirty by name of the rest, \
              to a room given the quest, to one that reaches it, and of one it reaches"
         );
-        let cut: Vec<String> = crate::lines::said()[before..]
-            .iter()
-            .filter(|line| {
-                line.contains("told 32: the 2 a link here reaches now, then the first by name")
-            })
-            .cloned()
-            .collect();
+        let said = tokio::task::spawn_blocking(crate::lines::said).await;
+        let cut: Vec<String> = (said
+            .expect("the lines said where the links looked")
+            .into_iter())
+        .filter(|line| {
+            line.contains("told 32: the 2 a link here reaches now, then the first by name")
+        })
+        .collect();
         assert!(
             cut.len() == 3 && cut.iter().all(|line| line.contains("34 machines beside")),
             "and the log says of each cut which were named: {cut:?}"
