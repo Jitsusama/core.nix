@@ -49,10 +49,10 @@
 //! here holds only that stop back from each machine, for the minute,
 //! since nothing was sent and nothing can land: a stop whose record is
 //! too long to pass to `sh -c` fails so for every machine, and holding
-//! the machines would keep every later stop from them too. A give that
-//! landed but couldn't be noted, as on a full disk, is held back the
-//! same way, that stop alone for that machine, so it isn't given again
-//! at every look and the stops after it still reach the machine.
+//! the machines would keep every later stop from them too. What a give
+//! that landed couldn't note, as on a full disk, is kept in memory in
+//! the note's place and written at each look until it can be, so no
+//! machine that took a stop is given it again, nor said to lack it.
 //! A failure here, or of a run that began there, waits a minute and
 //! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
@@ -92,13 +92,14 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::{Plan, Runs, quoted};
 
+mod waits;
+
+pub use waits::WAITS;
+use waits::Waiting;
+
 /// The folder under the state folder where what each machine was given
 /// is kept.
 pub const CARRIED: &str = "carried";
-
-/// The file under the state folder where how long each machine waits is
-/// kept, so a restart takes each wait up where it stood.
-pub const WAITS: &str = "carry-waits.json";
 
 /// How long a machine that couldn't take a stop waits to be tried again
 /// the first time, in milliseconds, and the longest it waits to be given
@@ -162,30 +163,17 @@ pub struct Carrier {
     /// The waits as the state folder last kept them, so an unchanged one
     /// isn't written again at each look.
     on_disk: BTreeMap<String, Waiting>,
-    /// Until when each stop, by machine and name, is held back from that
-    /// machine alone, in milliseconds: one that couldn't start here, or
-    /// that landed but couldn't be noted. Kept in memory only, since a
-    /// restart trying each once more costs a run a machine.
+    /// When each stop, by machine and name, last couldn't start here for
+    /// that machine, in milliseconds: it alone is held back from that
+    /// machine for the minute after. Kept in memory only, since a restart
+    /// trying each once more costs a run a machine.
     alone: BTreeMap<(String, String), u64>,
-}
-
-/// A machine that couldn't take what it was given, waiting to be tried
-/// again.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Waiting {
-    /// When it last failed anything, in milliseconds: nothing is tried
-    /// there within a minute of it, and a standing stop no later.
-    failed_at: u64,
-    /// When it last failed a resume or an end, in milliseconds, which
-    /// the wait for those it has failed counts from.
-    backed_from: u64,
-    /// How long those wait from then, in milliseconds, doubled each time
-    /// one it failed before never runs there again. A stop's failures, a
-    /// minute apart, leave it as it is.
-    wait: u64,
-    /// The stops whose resume or end it has failed, by name, which share
-    /// the wait; one not among them waits only the minute.
-    tried: BTreeSet<String>,
+    /// What each machine holds of each stop whose note couldn't be
+    /// written, by the stop's name, as it would have been noted: none for
+    /// one that couldn't be forgotten. It stands for the note until the
+    /// note can be written. Kept in memory only, so a restart gives each
+    /// once more.
+    unwritten: BTreeMap<String, Vec<(Reached, Value)>>,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -208,92 +196,7 @@ struct Here<'a> {
     at: u64,
 }
 
-impl Waiting {
-    /// The wait as the state folder keeps it, or none where it can't be
-    /// read whole.
-    fn read(kept: &Value) -> Option<Self> {
-        Some(Self {
-            failed_at: kept["failed_at"].as_u64()?,
-            backed_from: kept["backed_from"].as_u64()?,
-            wait: kept["wait"].as_u64()?.clamp(AGAIN_MS, AGAIN_MOST_MS),
-            tried: kept["tried"]
-                .as_array()?
-                .iter()
-                .filter_map(|name| name.as_str().map(str::to_owned))
-                .collect(),
-        })
-    }
-
-    /// The wait as the state folder keeps it.
-    fn kept(&self) -> Value {
-        json!({
-            "failed_at": self.failed_at,
-            "backed_from": self.backed_from,
-            "wait": self.wait,
-            "tried": self.tried,
-        })
-    }
-}
-
 impl Carrier {
-    /// A carrier taking up the waits [`Carrier::keep`] left under `state`,
-    /// so a restart doesn't try every machine gone at once and begin its
-    /// wait again from a minute. A machine whose wait can't be read whole,
-    /// or whose last failure reads later than `at`, as after the clock
-    /// stepped back, waits on nothing, as it would with nothing kept.
-    ///
-    /// # Errors
-    ///
-    /// When the file is there but can't be read, or isn't JSON.
-    pub fn kept(state: &Path, at: u64) -> io::Result<Self> {
-        let text = match fs::read_to_string(state.join(WAITS)) {
-            Ok(text) => text,
-            // None kept yet, as before any machine first failed, is none
-            // waiting.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self::default());
-            }
-            Err(error) => return Err(error),
-        };
-        let kept: Value = serde_json::from_str(&text).map_err(io::Error::other)?;
-        let again: BTreeMap<String, Waiting> = kept["machines"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter_map(|(machine, waiting)| Some((machine.clone(), Waiting::read(waiting)?)))
-            .filter(|(_, waiting)| waiting.failed_at <= at && waiting.backed_from <= at)
-            .collect();
-        Ok(Self {
-            on_disk: again.clone(),
-            again,
-            alone: BTreeMap::new(),
-        })
-    }
-
-    /// Keeps how long each machine waits under `state`, for
-    /// [`Carrier::kept`] to take up after a restart, when it has changed
-    /// since it was last kept.
-    ///
-    /// # Errors
-    ///
-    /// When the file can't be written; it's tried again at the next call.
-    pub fn keep(&mut self, state: &Path) -> io::Result<()> {
-        if self.again == self.on_disk {
-            return Ok(());
-        }
-        let machines: serde_json::Map<String, Value> = self
-            .again
-            .iter()
-            .map(|(machine, waiting)| (machine.clone(), waiting.kept()))
-            .collect();
-        let path = state.join(WAITS);
-        let written = path.with_extension("new");
-        fs::write(&written, format!("{:#}\n", json!({ "machines": machines })))?;
-        fs::rename(&written, &path)?;
-        self.on_disk = self.again.clone();
-        Ok(())
-    }
-
     /// Gives each other machine, from `host`, every live stop under
     /// `state` as its record stands now, and the end of each it was given
     /// that is kept here no longer, at `at` in milliseconds; answers each
@@ -308,7 +211,19 @@ impl Carrier {
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
         let stops = live(&state.join("stops"));
-        let gone = gone(state);
+        let mut gone = gone(state);
+        // A stop whose note couldn't be written is taken away as one
+        // noted is, once it is kept here no longer.
+        let unwritten: Vec<String> = self
+            .unwritten
+            .keys()
+            .filter(|name| {
+                !gone.contains(name) && !state.join("stops").join(format!("{name}.json")).exists()
+            })
+            .cloned()
+            .collect();
+        gone.extend(unwritten);
+        gone.sort();
         let mut listing = Vec::new();
         if plan.mycelium.is_none() || (stops.is_empty() && gone.is_empty()) {
             return (Vec::new(), listing);
@@ -331,7 +246,8 @@ impl Carrier {
         stops.sort_by_key(|(_, record)| !stands(record));
         // A stop held back from one machine alone is let go once its
         // minute is out.
-        self.alone.retain(|_, until| at < *until);
+        self.alone
+            .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -346,17 +262,22 @@ impl Carrier {
     /// again with `gift` of the stop kept under `name`, in milliseconds: a
     /// minute after it last failed anything for a standing stop, or for a
     /// resume or an end it has never failed there, and for one it has
-    /// failed that minute or the shared wait, whichever ends later; none
-    /// once it has taken one, or before it ever failed.
+    /// failed that minute or the shared wait, whichever ends later, and
+    /// at least a minute after the stop last couldn't start here for it;
+    /// none once it has taken one, or before it ever failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
-        self.again.get(machine).map(|waiting| {
+        let waits = self.again.get(machine).map(|waiting| {
             let minute = waiting.failed_at.saturating_add(AGAIN_MS);
             if gift == Gift::Stop || !waiting.tried.contains(name) {
                 return minute;
             }
             minute.max(waiting.backed_from.saturating_add(waiting.wait))
-        })
+        });
+        let alone = self
+            .unstarted_at(machine, name)
+            .map(|failed_at| failed_at.saturating_add(AGAIN_MS));
+        waits.max(alone)
     }
 
     /// How long after its last failure `machine` is tried again with
@@ -364,32 +285,73 @@ impl Carrier {
     /// line says it; none as [`Carrier::again_at`] gives none.
     #[must_use]
     pub fn again_in(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
-        let failed_at = self.again.get(machine)?.failed_at;
-        self.again_at(machine, gift, name)
-            .map(|until| until.saturating_sub(failed_at))
+        let until = self.again_at(machine, gift, name)?;
+        let failed_at = self
+            .again
+            .get(machine)
+            .map(|waiting| waiting.failed_at)
+            .max(self.unstarted_at(machine, name))?;
+        Some(until.saturating_sub(failed_at))
+    }
+
+    /// When the stop kept under `name` last couldn't start here for
+    /// `machine`, in milliseconds; none where it never did.
+    fn unstarted_at(&self, machine: &str, name: &str) -> Option<u64> {
+        self.alone
+            .get(&(machine.to_owned(), name.to_owned()))
+            .copied()
     }
 
     /// Whether `machine` couldn't take what it was given and is still
-    /// waiting out how long it waits for `gift` of `name`, or `name`
-    /// alone is held back from it. Every gift waits at least the minute
-    /// after its last failure, so a machine that failed in this look is
-    /// given nothing more in it.
+    /// waiting out how long it waits for `gift` of `name`. Every gift
+    /// waits at least the minute after its last failure, so a machine
+    /// that failed in this look is given nothing more in it.
     fn waits(&self, machine: &str, at: u64, gift: Gift, name: &str) -> bool {
         self.again_at(machine, gift, name)
             .is_some_and(|until| at < until)
-            || self
-                .alone
-                .get(&(machine.to_owned(), name.to_owned()))
-                .is_some_and(|until| at < *until)
     }
 
     /// Holds the stop kept under `name` back from `machine` alone for the
-    /// minute after `at`, leaving every other stop free to reach it.
+    /// minute after `at`, leaving every other stop free to reach it. Its
+    /// stamp never moves back, as a machine's doesn't.
     fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
-        self.alone.insert(
-            (machine.to_owned(), name.to_owned()),
-            at.saturating_add(AGAIN_MS),
-        );
+        let failed_at = self
+            .alone
+            .entry((machine.to_owned(), name.to_owned()))
+            .or_insert(at);
+        *failed_at = (*failed_at).max(at);
+    }
+
+    /// What each machine holds of the stop kept under `name`: as noted
+    /// under `state`, or as it would have been where that couldn't be
+    /// written.
+    fn given(&self, state: &Path, name: &str) -> Vec<(Reached, Value)> {
+        self.unwritten
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| given(state, name))
+    }
+
+    /// Keeps `noted`, what writing `held` for the stop kept under `name`
+    /// came to: forgotten in memory once it was written, and kept in its
+    /// place while it can't be; answers the line saying it couldn't.
+    fn noted(
+        &mut self,
+        name: &str,
+        gift: Gift,
+        held: Vec<(Reached, Value)>,
+        noted: &io::Result<()>,
+    ) -> Option<Carried> {
+        match noted {
+            Ok(()) => {
+                self.unwritten.remove(name);
+                None
+            }
+            Err(error) => {
+                self.unwritten.insert(name.to_owned(), held);
+                Some(unnoted(name, gift, error))
+            }
+        }
     }
 
     /// Notes whether `machine` took `gift` of the stop kept under `name`,
@@ -444,17 +406,6 @@ impl Carrier {
         waiting
     }
 
-    /// Holds the stop each machine `carried` says took back from it alone
-    /// the minute after `at`, when what each holds couldn't be noted: it
-    /// is given again once the minute is out, not at every look while the
-    /// state folder can't be written, and every other stop still reaches
-    /// it.
-    fn hold_unnoted(&mut self, carried: &[Carried], at: u64) {
-        for one in carried.iter().filter(|one| one.failed.is_none()) {
-            self.hold_alone(&one.machine, &one.name, at);
-        }
-    }
-
     /// Gives the stop `record`, kept here under `name`, to each machine
     /// lacking it as it stands: each of `machines` while it stands, and
     /// each that may hold it already, whatever it has become.
@@ -466,7 +417,7 @@ impl Carrier {
         record: &Value,
         machines: &[Reached],
     ) -> Vec<Carried> {
-        let mut held = given(here.state, name);
+        let mut held = self.given(here.state, name);
         let mut targets: Vec<Reached> = held.iter().map(|(reached, _)| reached.clone()).collect();
         if stands(record) {
             targets.extend(machines.iter().cloned());
@@ -523,11 +474,9 @@ impl Carrier {
                 failed,
             });
         }
-        if (waiting || !carried.is_empty())
-            && let Err(error) = keep_given(here.state, name, &held)
-        {
-            self.hold_unnoted(&carried, answered);
-            carried.push(unnoted(name, gift, &error));
+        if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
+            let noted = keep_given(here.state, name, &held);
+            carried.extend(self.noted(name, gift, held, &noted));
         }
         carried
     }
@@ -536,7 +485,8 @@ impl Carrier {
     /// given to, since it is kept here no longer, and forgets each machine
     /// it was taken from.
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
-        let (mut kept, taking): (Vec<_>, Vec<_>) = given(here.state, name)
+        let (mut kept, taking): (Vec<_>, Vec<_>) = self
+            .given(here.state, name)
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
@@ -563,7 +513,7 @@ impl Carrier {
                 failed,
             });
         }
-        if carried.is_empty() {
+        if carried.is_empty() && !self.unwritten.contains_key(name) {
             return carried;
         }
         let noted = if kept.is_empty() {
@@ -571,10 +521,7 @@ impl Carrier {
         } else {
             keep_given(here.state, name, &kept)
         };
-        if let Err(error) = noted {
-            self.hold_unnoted(&carried, answered);
-            carried.push(unnoted(name, Gift::Removal, &error));
-        }
+        carried.extend(self.noted(name, Gift::Removal, kept, &noted));
         carried
     }
 }
@@ -651,7 +598,8 @@ fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<R
 }
 
 /// What a give answers when what each machine was given couldn't be noted:
-/// it is given again next time, which writes the same record.
+/// it is kept in memory in the note's place, and written at each look
+/// until it can be.
 fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
     Carried {
         name: name.to_owned(),
