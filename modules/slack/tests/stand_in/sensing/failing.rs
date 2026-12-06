@@ -568,3 +568,37 @@ fn once_a_cell_has_wanted_a_unit_the_idle_line_says_nothing_of_the_node() {
         sensing.kept("journal")
     );
 }
+
+#[test]
+fn a_unit_of_another_word_for_the_workspace_leaves_the_idle_line_pointing_at_the_node() {
+    let stand_in = StandIn::new(planted);
+    let sensing = Sensing::started("idle-foreign", &stand_in, "");
+    let (idle, hint) = (
+        "<5>cells sense no unit of Slack",
+        "opens none until its next start",
+    );
+    until("the daemon never said its cells sense nothing", || {
+        sensing.journalled(idle) == 1
+    });
+    // A node started under the machine's earlier word for the workspace
+    // opens that word's units still, and a cell wants one.
+    let wants = sensing.folder.join("wants");
+    std::fs::write(&wants, "slack/quay/channels/C3\n").unwrap();
+    until(
+        "the daemon never said a cell wants a unit it reads none of",
+        || sensing.journalled("none read for the node: 1 of no unit read here") == 1,
+    );
+    std::fs::write(&wants, "").unwrap();
+    until(
+        "the daemon never said its cells sense nothing again",
+        || sensing.journalled(idle) == 2,
+    );
+    assert_eq!(
+        sensing.journalled(hint),
+        2,
+        "a unit of a word this daemon reads nothing of shows only that the node opens \
+         some unit of Slack, as one started before the machine's word changed does, so \
+         the idle line still says where to look: {}",
+        sensing.kept("journal")
+    );
+}
