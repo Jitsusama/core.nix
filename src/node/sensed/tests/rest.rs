@@ -242,3 +242,80 @@ fn a_unit_resting_with_no_count_of_its_own_takes_a_new_one() {
         "a file from before units were counted"
     );
 }
+
+#[test]
+fn units_said_together_each_take_a_count_of_their_own() {
+    let (dir, tray, _) = taken_up(&json!({"seq": 0, "units": []}));
+    // A sense of what failed takes no word of a draft, so each moves
+    // at the next count.
+    tray.stand(&one(&[&format!("{TERN} on=failed")]), 1_000);
+    let said = [12, 13, 14].map(|number| line(number, json!({"draft": "no"})));
+    found(&tray, &said, 2);
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 2), (13, 3), (14, 4)]), 4),
+        "three said in one saying moved at three counts, in the order they were said"
+    );
+}
+
+#[test]
+fn a_unit_two_records_take_moved_at_the_count_of_the_last() {
+    let (dir, tray, _) = taken_up(&json!({"seq": 0, "units": []}));
+    let both = [("aaaaaa", "AAAAAA"), ("bbbbbb", "BBBBBB")];
+    tray.stand(
+        &cells(&both.map(|(kept, at)| (kept, cell(at, &[TERN])))),
+        1_000,
+    );
+    assert_eq!(tray.seq(), 2, "a record each");
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    let mut records = both.map(|(kept, at)| tray.of(kept, at, 0, Proof::Alone)[0]["seq"].as_u64());
+    records.sort_unstable();
+    assert_eq!(
+        records,
+        [Some(3), Some(4)],
+        "each record that took the move did so at a count of its own"
+    );
+    assert_eq!(
+        (moved_at(&dir, &tray), tray.seq()),
+        (of_tern(&[(12, 4)]), 4),
+        "and the unit moved at the last of them, not the first"
+    );
+}
+
+#[test]
+fn a_move_no_record_took_wakes_no_wait() {
+    let tray = tray();
+    tray.stand(&one(&[&format!("{TERN} on=failed")]), 1_000);
+    let waits = tray.told.subscribe();
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    assert_eq!(tray.seq(), 2, "the unit moved, and the count with it");
+    assert!(
+        !waits.has_changed().expect("the tray stands"),
+        "but no record did, so a cell that waits is told nothing"
+    );
+    let fails = json!({"checks": "failing", "failed": ["build"]});
+    found(&tray, &[line(12, fails)], 3);
+    assert!(
+        waits.has_changed().expect("the tray stands"),
+        "a record that moves is a word to it"
+    );
+}
+
+#[test]
+fn counts_that_are_no_map_of_whole_numbers_give_each_unit_a_new_one() {
+    let units = [rested(12, 1_000), rested(13, 1_000)];
+    let mut odd = serde_json::Map::new();
+    odd.insert(format!("{TERN}/12"), json!("4"));
+    odd.insert(format!("{TERN}/13"), json!(4.5));
+    for moved in [json!([4, 5]), json!("4"), Value::Null, odd.into()] {
+        let rested = json!({"seq": 9, "units": units, "moved": moved});
+        let (dir, tray, why) = taken_up(&rested);
+        assert_eq!(why, None, "{moved}: the file is a tray's still");
+        assert_eq!(
+            (moved_at(&dir, &tray), tray.seq()),
+            (of_tern(&[(12, 10), (13, 11)]), 11),
+            "{moved}: what says no whole count of a unit's own says none, so each takes \
+             the node's next"
+        );
+    }
+}
