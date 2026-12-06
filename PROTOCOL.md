@@ -10533,9 +10533,18 @@ a mark names it. So before a room is rolled back to one, its node
 is stopped and each such park is removed by what its own file says,
 not by the marks, which a restart loses and a held program of the
 node's account could have laid: each plain file of the presence
-folder, through no link, that says `state` `parked` and a `wake` in
-the folder of holds, and whose owner's process is the stopped node's
-or none that runs. The `.kept` files are removed after, since an
+folder, through no link, that names no `machine`, says `state`
+`parked` and a `wake` in the folder of holds, and names an `owner`
+that is of another boot than this one, or whose process, by its
+number and when it began, is the stopped node's or has ended, as
+below. A file that names a `machine` is another machine's session
+and one that names no `owner` is no node's park: both are left. The
+step is a room's, where a fence passes a session no wake to name, so
+every park that names one there is a node's. On a machine that also
+holds a program that writes its own presence, that program's park
+reads the same and an older build wakes it as it always did, so
+there only the parks the `.kept` files name are removed so, before
+the marks are. The `.kept` files are removed after, since an
 older build leaves them for the next that reads them.
 While the node that kept one is still ending, the mark waits for the
 next look or presence, as does one whose presence a reading may have
