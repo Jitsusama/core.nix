@@ -228,7 +228,9 @@ pub struct Memory {
     pub starts: BTreeMap<String, Vec<i64>>,
     #[serde(default)]
     pub defects: BTreeMap<String, i64>,
-    /// The hour each session left down in a host was last said in.
+    /// The hour each session left down in a host was last said in, and,
+    /// under `named` and its id, each said to run here against its
+    /// record (see `misnamed`).
     #[serde(default)]
     pub stranded: BTreeMap<String, i64>,
 }

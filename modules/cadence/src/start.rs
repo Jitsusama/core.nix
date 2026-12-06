@@ -54,6 +54,40 @@ fn remembered(path: &Path, bytes: &[u8]) -> Memory {
     })
 }
 
+/// The quest of `s` as its record under `quests` has it, read with what
+/// was left out of it: a record short a file is one `judge` starts
+/// nothing on (see `revive::Quest::partial`). None where it names no
+/// quest, or its quest's README is missing or can't be read.
+fn recorded(quests: &Path, s: &Seen) -> Option<revive::Quest> {
+    let record = crate::record::read(&quests.join(s.quest.as_ref()?)).ok()??;
+    Some(revive::Quest {
+        partial: !record.left.is_empty(),
+        ..revive::quest(&record.readme)
+    })
+}
+
+/// The line that says `s` runs on `here` while its quest's record has it
+/// on another machine (see `revive::misnamed`), where the hour hasn't
+/// said it yet: the one sign that this machine is read under another
+/// name than its sessions' records give it, said in the journal alone.
+fn misnamed(
+    memory: &mut Memory,
+    s: &Seen,
+    quest: Option<&revive::Quest>,
+    here: &str,
+    now: i64,
+) -> Option<String> {
+    let host = revive::misnamed(s, quest, here)?;
+    revive::strand(memory, &format!("named {}", s.session), now).then(|| {
+        format!(
+            "{} runs here, yet its quest's record has it on {host}: if that is this \
+             machine, which cadence reads as {here}, no session whose record names it is \
+             started again.",
+            s.address
+        )
+    })
+}
+
 /// Looks once, starting every watched session that died, one at a time,
 /// and says what it did.
 ///
@@ -93,28 +127,8 @@ pub fn revive(
         {
             memory.homes.insert(s.session.clone(), ws);
         }
-        // Read with what was left out of it: a record short a file is one
-        // `judge` starts nothing on (see `revive::Quest::partial`).
-        let quest = s
-            .quest
-            .as_ref()
-            .and_then(|q| crate::record::read(&reviving.quests.join(q)).ok().flatten())
-            .map(|record| revive::Quest {
-                partial: !record.left.is_empty(),
-                ..revive::quest(&record.readme)
-            });
-        // Said once an hour in the journal: the one sign that this machine
-        // is read under another name than its sessions' records give it.
-        if let Some(host) = revive::misnamed(s, quest.as_ref(), &here)
-            && revive::strand(&mut memory, &format!("named {}", s.session), now)
-        {
-            said.push(format!(
-                "{} runs here, yet its quest's record has it on {host}: if that is this \
-                 machine, which cadence reads as {here}, no session whose record names it \
-                 is started again.",
-                s.address
-            ));
-        }
+        let quest = recorded(&reviving.quests, s);
+        said.extend(misnamed(&mut memory, s, quest.as_ref(), &here, now));
         let hold = revive::holding(s, node.as_deref(), is_pi, is_viewer, |counts| {
             held(&s.session, counts)
         });
