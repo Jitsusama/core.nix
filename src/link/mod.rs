@@ -7279,8 +7279,9 @@ impl<S: Store> End<S> {
     }
 
     /// Answers the arrival of a carried session a sibling room asks
-    /// ([`Self::asks_an_arrival`]): handed to this machine's node as
-    /// any start the other end asks is ([`Self::answer`]), where a
+    /// ([`Self::asks_an_arrival`]): handed to this machine's node
+    /// whole, its mark as the person's carry with it
+    /// ([`Self::hand_on`]), whatever gates this end answers, where a
     /// pinned key proved that room, the key its link came in by or
     /// this node's dial of a line of its SSH file
     /// ([`Self::hears_a_proven_sibling`]), the start is a carry's arrival

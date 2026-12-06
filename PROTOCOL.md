@@ -911,7 +911,10 @@ The lines are:
    session standing as a cell nobody knows. The end passes a start's
    `"carries"` mark only once its link is proven, and clears it
    otherwise, so a carry arrives as its cell only where the leaving
-   machine dialled the arriving one, whose end its key proves. The
+   machine dialled the arriving one, whose end its key proves. A
+   sibling room's arrival of a carry its maker told of keeps the
+   mark over a line the arriving room dialled too (see what a
+   worker is asked, below). The
    node places a relay from its own process or the person's pinned to
    its own machine, so its facts as they are then still refuse it and
    count it as load, and starts it there or nowhere, never elsewhere
@@ -1901,9 +1904,10 @@ Three seams shape a link:
   names the room that asks as the
   machine left, and a pinned key proved that room: the key its
   link came in by or, where this room dialled it, the host key SSH
-  held the far end to over a line of this room's SSH file, as for
-  any other start of a sibling's (below), so either room of a
-  pair can ask the other an arrival. It needs this
+  held the far end to over a line of this room's SSH file, the
+  two proofs any other start of a sibling's goes by (below), so
+  either room of a pair can ask the other an arrival; an end that
+  answers gates lets one all the same. It needs this
   machine by name and nothing else, and says no more of its start
   than a carry does but the fence it declares, whether it starts
   strict and its mark as the person's carry, which go on as they
@@ -1965,7 +1969,8 @@ Three seams shape a link:
   from the ways its node holds, the dialled half holds only by the
   way kept for that name (Discovery). An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
-  by them alone, so a link that came in to a room takes a sibling's
+  by them alone but for the arrival of a carry its maker told of
+  (above), so a link that came in to a room takes a sibling's
   start whole whatever gates that room answers. A sibling no
   pinned key proved is refused its start, told that, and a start
   that opens as an arrival is weighed as an arrival alone. Each
