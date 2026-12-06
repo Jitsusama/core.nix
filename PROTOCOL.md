@@ -870,14 +870,16 @@ The lines are:
    worker that says it links none, as one too old to say, is judged
    as any machine's line is, and so is a line due after the worker
    said it links that machine no longer. Every dialled
-   machine tells nothing of a line bound past its own store, each
-   room among them; the node that dialled it, whose end of the link
-   is its own, tells of one that ends there.
+   machine tells nothing of a line bound past its own store that
+   its end of the link said nothing of (below), each room among
+   them; the node that dialled it, whose end of the link is its
+   own, tells of one that ends there.
 
    A link that drops leaves its far machine's sessions reading out
    of reach, so the presences alone don't say a link apart from the
    node ever stood. Such a link writes the time to `.apart`, beside
-   the claims, as it begins, each minute and as it leaves, and a
+   the claims, as it begins, each minute while its node takes no
+   word of it (below) and as it leaves, and a
    node tells nobody of a line bound past its store that was sent
    since two minutes before that mark. Nor does it tell of a line
    that is due while the presences read short, or of one the far end
@@ -900,6 +902,45 @@ The lines are:
    links after. The sender
    of one that waits past the minute on what an end declares is
    told too, though it may yet go.
+
+   The end of a link that runs apart from its node says to it how
+   each line fared there, on the node's socket and apart from the
+   link's other work: `{"Fared": {"machine", "lines": [[id,
+   fare]]}}`, where `machine` is the link's far end and `fare` is
+   `"sent"`, `"there"` for a line the far end holds already, or
+   `"held"` for one the end held back, as one nobody there answers
+   to. It says a word as it begins and each minute, naming no line
+   where none moved, and one with what is new as soon as the last
+   is answered, 512 lines a word; a line it still holds back is
+   named again every 30 seconds at most, and one whose id says it
+   was sent over ten minutes ago is left out, as a catch-up's are.
+   The link never waits on its node: one word is out at a time, its
+   answer is waited on five seconds, and what moves meanwhile goes
+   in the next, of 4,096 lines at most, the oldest dropped. A word
+   the node doesn't take is lost, and the next goes ten seconds on.
+   The node answers `"Noted"` only to a process that holds its
+   claim on `machine` as it asks, open and locked whole, as the
+   kernel says of the process at the socket's other end and nothing
+   in the word does; any other is refused, and the node's log says
+   so once an hour at most. It notes a line sent or there as a link
+   of its own would, and takes the link as its own for a line that
+   end said it held back within two minutes, while the process
+   that said so holds the claim still and started when it had: so
+   the sender of a line the end held back is told as above, by
+   what else the node knows. Nothing is read from what an end
+   didn't say: a line it named in no word is told of to nobody
+   while that end said anything since two minutes before the line
+   was sent, as under `.apart`, and a word that comes once a line
+   was judged changes nothing told. While its node takes its word
+   the end writes `.apart` no more, and puts back the time it found
+   there where no other link wrote since; it writes it again at
+   once when a word isn't taken, as by a node from before this,
+   which answers `not a request`, and always as it leaves, since
+   its last word may not be heard. Its standard error says once
+   each way its node took no word, and once that it takes them
+   again. The node keeps the words of 64 such ends, of 4,096 lines
+   each, and takes 1,024 lines of a word; an end past those is
+   refused, and a line past them is judged as one no word named.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
@@ -5764,6 +5805,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
+| `{"Fared": {"machine", "lines": [[id, fare]]}}` | `"Noted"`: how lines fared on its link with `machine`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |

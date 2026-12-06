@@ -39,6 +39,12 @@ pub enum Request {
     /// machine under the ids given, for an end of a link to say beside
     /// their presences, as one SSH started runs apart from the node.
     StartedBy(Vec<String>),
+    /// How each line the end of a link judged fared there, said by an
+    /// end that runs apart from this node, as one another machine
+    /// dialled does, whose notes of its far end the node can't read.
+    /// The node takes it only from the process that holds the claim
+    /// on the machine it names, and answers [`Response::Noted`].
+    Fared(Fared),
     /// The shapes of machine this node's providers' programs could make,
     /// each asked now.
     Offers,
@@ -1029,6 +1035,32 @@ pub struct Draft {
     pub proposes: bool,
 }
 
+/// How lines fared on a link with `machine`, as its end on this
+/// machine says to its node ([`Request::Fared`]). An end with nothing
+/// to say of any line still says so, naming none, so its node knows
+/// the link stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fared {
+    /// The link's far end.
+    pub machine: String,
+    /// Each line's id, and how it fared.
+    pub lines: Vec<(String, Fare)>,
+}
+
+/// How a line fared on a link, as that link's end judged it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fare {
+    /// The end sent it to its far end.
+    Sent,
+    /// Its far end holds it already, as one that came from there
+    /// does, or one that is its by another way.
+    There,
+    /// The end held it back, as one its far end can't use: it is not
+    /// delivered there, and is judged by what else the node knows.
+    Held,
+}
+
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
@@ -1192,6 +1224,8 @@ pub enum Response {
     Spawned,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
+    /// How the lines of a link fared is noted ([`Request::Fared`]).
+    Noted,
     /// What was handed is lent from now on.
     Handed,
     /// This machine's own health, or none while it is unknown: one at

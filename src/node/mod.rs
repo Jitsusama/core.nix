@@ -9190,6 +9190,7 @@ impl<S: Store> Shared<S> {
                 self.with_makes_marked(self.as_carried(self.as_heard(self.machines()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
+            Request::Fared(word) => self.fared(word),
             Request::StartedBy(held) => {
                 let sessions = self.lock().state.sessions();
                 let starters = self.starts.starters().but_shared(claims(&sessions));

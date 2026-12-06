@@ -51,6 +51,7 @@ pub mod carried;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
+mod fared;
 pub mod hands;
 mod held_once;
 mod hyphae;
@@ -114,7 +115,7 @@ use crate::record::Intent;
 use crate::share::exchange::{Exchange, Made, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
-use crate::wire::{Draft, Ran, Reply, Response, Run, Start, Started};
+use crate::wire::{Draft, Fare, Ran, Reply, Response, Run, Start, Started};
 use dial::Connection;
 use membership::{Hello, Membership};
 use runs::{RunSaid, RunningHere};
@@ -1607,6 +1608,7 @@ async fn run_paced(
             Housed::InItsNode
         },
         node: starting.map(|starting| starting.node),
+        fared: None,
         handed_on,
         starters,
         answering,
@@ -1655,7 +1657,9 @@ async fn run_paced(
         refusals: Refusals::default(),
         _claim: claim,
     };
-    end.stands_apart();
+    let mut fared_heard = end.fares();
+    end.stands_apart(false);
+    end.say_fared();
 
     // A link that fails as it opens leaves as one failing later does,
     // keeping again what it took up of what waited, which it hasn't
@@ -1694,6 +1698,10 @@ async fn run_paced(
                 }
                 Some(said) = run_said.recv() => end.run_said(said, &mut writing).await,
                 Some(found) = learned.recv() => end.learned(found, &mut writing).await,
+                Some(answer) = next(&mut fared_heard) => {
+                    end.fared_answered(answer);
+                    Ok(())
+                }
                 _ = looking.tick() => end.look(&mut writing).await,
                 () = paced::until(end.pacing.due()) => end.send_presence(&mut writing).await,
                 () = own_health::moved(&mut end.health.told) => {
@@ -1709,6 +1717,7 @@ async fn run_paced(
                     None => break Ok(Ending::Left),
                 },
             };
+            end.say_fared();
             if let Err(error) = step {
                 break Err(error);
             }
@@ -3549,6 +3558,9 @@ struct End<S: Store> {
     awaited_follow: Option<Vec<crate::steer::Talk>>,
     /// Where this end runs, in its node or apart from it.
     housed: Housed,
+    /// What this end has to say to its node of how its lines fare,
+    /// where it runs apart from it ([`Self::fares`]).
+    fared: Option<fared::Fared>,
     /// This machine's node's socket, which starts asked of it go to.
     node: Option<PathBuf>,
     /// What the other end handed this machine last, which goes to its
@@ -4308,9 +4320,9 @@ impl<S: Store> Drop for End<S> {
 impl<S: Store> End<S> {
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended.
-    fn leave(&self, result: io::Result<Ending>) -> io::Result<Ending> {
+    fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = left_now();
-        self.stands_apart();
+        self.stands_apart(true);
         // Had the link died outright, the last minute's mark would stand.
         let _ = self
             .store
@@ -4574,6 +4586,7 @@ impl<S: Store> End<S> {
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
         self.store.note_far_has(&self.other, id, false);
+        self.fared(id, Fare::There);
         let as_receptor = body
             .get("from")
             .and_then(Value::as_str)
@@ -4712,6 +4725,7 @@ impl<S: Store> End<S> {
         }
         for id in &messages {
             self.store.note_far_has(&self.other, id, false);
+            self.fared(id, Fare::There);
         }
         self.has.extend(messages);
         self.catch_up(writing).await
@@ -9206,6 +9220,7 @@ impl<S: Store> End<S> {
                     .held_back
                     .usable(&id, lives, |earlier| store.message(earlier));
                 if usable == Some(false) {
+                    self.fared(&id, Fare::Held);
                     continue;
                 }
             }
@@ -9239,6 +9254,7 @@ impl<S: Store> End<S> {
                     if !stops {
                         self.store.note_far_has(&self.other, &id, false);
                     }
+                    self.fared(&id, if stops { Fare::Held } else { Fare::There });
                     self.held_back.let_go(&id);
                     self.has.insert(id);
                     continue;
@@ -9261,6 +9277,7 @@ impl<S: Store> End<S> {
                 let lives = lives.get_or_insert_with(|| self.lives());
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
                 if !usable {
+                    self.fared(&id, Fare::Held);
                     self.held_back.hold(id, aim);
                     continue;
                 }
@@ -9274,6 +9291,7 @@ impl<S: Store> End<S> {
             // nowhere; a write that fails ends the link, and the next
             // sends it again.
             self.store.note_far_has(&self.other, &id, true);
+            self.fared(&id, Fare::Sent);
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
@@ -10081,14 +10099,17 @@ impl<S: Store> End<S> {
             .collect()
     }
 
-    /// Marks that this link stands now, where it runs apart from its
-    /// node: as it begins, at each keep and as it leaves. The node reads
-    /// nothing else this link notes, so by the mark alone it knows that
-    /// a line it kept meanwhile may have left over a link it can't see,
-    /// and tells its sender nothing ([`Store::mark_apart`]).
-    fn stands_apart(&self) {
-        if self.housed == Housed::ApartFromItsNode
-            && let Err(error) = self.store.mark_apart(now())
+    /// Marks, for a link whose end runs apart from its node, that it
+    /// stands: as it begins, at each keep while its node takes no word
+    /// of how its lines fare, at once when one isn't taken, and as it
+    /// is `leaving`. The node reads nothing else this link notes, so by
+    /// the mark it knows that a line it kept meanwhile may have left
+    /// over a link it can't see, and tells its sender nothing
+    /// ([`Store::mark_apart`]); while it takes the end's word it reads
+    /// that in the mark's place ([`fared`]).
+    fn stands_apart(&mut self, leaving: bool) {
+        if let Some(fared) = &mut self.fared
+            && let Err(error) = fared.stand_apart(&self.store, now(), leaving)
         {
             said!(
                 "couldn't mark the link with {} as standing apart from its node: {error}",
@@ -10097,10 +10118,43 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Has this end say to its node how its lines fare, where it runs
+    /// apart from it, and gives where the node's answers come out.
+    fn fares(&mut self) -> Option<mpsc::UnboundedReceiver<fared::Answer>> {
+        let apart = self.housed == Housed::ApartFromItsNode;
+        let node = self.node.clone().filter(|_| apart)?;
+        let (fared, heard) = fared::Fared::new(node, self.other.clone());
+        self.fared = Some(fared);
+        Some(heard)
+    }
+
+    /// Notes how the line `id` fared with the other end, for an end
+    /// apart from its node to say to it.
+    fn fared(&mut self, id: &str, fare: Fare) {
+        if let Some(fared) = &mut self.fared {
+            fared.note(id, fare, now());
+        }
+    }
+
+    /// Says to its node, away from the link's loop, what is noted of
+    /// how lines fared since its last word.
+    fn say_fared(&mut self) {
+        if let Some(fared) = &mut self.fared {
+            fared.say();
+        }
+    }
+
+    /// Keeps what its node answered a word of how lines fared.
+    fn fared_answered(&mut self, answer: fared::Answer) {
+        if let Some(fared) = &mut self.fared {
+            fared.answered(answer, &self.store, now());
+        }
+    }
+
     /// Says again that every session this link carried here still stands,
     /// and marks the link as standing until the other end was last heard.
-    fn keep_carried(&self) -> io::Result<()> {
-        self.stands_apart();
+    fn keep_carried(&mut self) -> io::Result<()> {
+        self.stands_apart(false);
         for session in &self.carried {
             if let Err(error) = self.store.keep_presence(session, &self.other) {
                 said!("couldn't keep {session} from {}: {error}", self.other);

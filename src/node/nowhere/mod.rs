@@ -9,6 +9,10 @@
 //! tells the sender, as a finding answering the line, and says which
 //! it is by what this node knows.
 //!
+//! Long because what the end of a link apart says of its lines is
+//! taken and kept here, beside the telling it is judged for, under
+//! the one lock over both.
+//!
 //! Every node judges for itself, by its own links and the presences
 //! it holds, so the node a line ends at is the one that tells: a node
 //! that sent it on says nothing, and two nodes it ended at each tell
@@ -71,6 +75,22 @@
 //! that read short, which say nothing of the sessions they leave
 //! out.
 //!
+//! So a room, which every machine dials, told its sessions nothing
+//! of a line its link held back. The end of a link apart knows how
+//! each line fared, and says so to its node as it goes
+//! ([`Shared::fared`]): sent, there already, or held back. The node
+//! notes a line sent or there already as a link of its own notes
+//! it, and takes that link as its own for a line its end said it
+//! held back, within [`SAID_WITHIN`] and by a process that still
+//! holds the machine's claim ([`Shared::ends_link_with`]): such a
+//! line is told of where nothing else has it. Nothing is read from
+//! what an end didn't say: a line it said nothing of may have
+//! left over it, as one sent as the end died has, so while that end
+//! said anything within [`APART_WITHIN`] of the line it is judged as
+//! under a link apart's mark, which such an end stops making while
+//! its node takes its word. A word that comes once its line was
+//! judged changes nothing told.
+//!
 //! What is told is bounded, since any session can send to an address
 //! nobody holds. Only a line whose every target is an address, or a
 //! peer's own group, which counts as its address, is watched, from a
@@ -92,7 +112,9 @@
 mod judged;
 mod line;
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -101,12 +123,13 @@ use tokio::time::Instant;
 use self::judged::{maybe_read, past_its_worker, standing_here, why};
 use self::line::{Line, addressed};
 use super::Shared;
+use super::asker::{self, Processes};
 use crate::group::Group;
 use crate::link;
 use crate::mesh;
 use crate::record::Intent;
 use crate::store::{self, Presence, Store};
-use crate::wire::Draft;
+use crate::wire::{self, Draft, Fare, Reply, Response};
 
 /// How long after the node kept a line its sender is told it reached
 /// nobody.
@@ -127,6 +150,30 @@ const STAMPED_WITHIN: i64 = store::NOTED_WITHIN / 2;
 /// marked within a keep of the line's sending, and a second keep is
 /// allowed for a mark that came late.
 const APART_WITHIN: i64 = 2 * 1000 * link::KEEP_EVERY.as_secs().cast_signed();
+
+/// How long the word of an end apart from the node counts for a
+/// line: such an end says again of one it holds back within a keep,
+/// and a second keep is allowed for a word that came late.
+const SAID_WITHIN: Duration = Duration::from_secs(2 * link::KEEP_EVERY.as_secs());
+
+/// The most ends apart whose words are kept at once; the word of one
+/// past them is refused, so it marks that it stands apart instead.
+const ENDS_MOST: usize = 64;
+
+/// How long after its last word an end apart is kept: past when any
+/// line sent within [`APART_WITHIN`] of that word is judged.
+const END_KEPT_FOR: Duration = Duration::from_secs(10 * 60);
+
+/// The most lines one end's words are kept of; of one past them
+/// nothing is kept, so it is judged as one that end said nothing of.
+const SAID_MOST: usize = 4096;
+
+/// The most lines one word names that are taken; the rest are not.
+const WORD_MOST: usize = 1024;
+
+/// How long between two lines in the log saying a word of how lines
+/// fared was refused, since any process can say one.
+const REFUSAL_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// The most lines watched at once; one kept past them is not told.
 const WATCHED_MOST: usize = 1024;
@@ -195,12 +242,91 @@ impl Paced {
     }
 }
 
+/// The end of a link that runs apart from this node, as it last
+/// said how its lines fare ([`Shared::fared`]).
+#[derive(Debug)]
+struct End {
+    /// The process that said so, and when it started, in clock ticks.
+    process: (i32, u64),
+    /// When it last said anything, by the wall clock in milliseconds,
+    /// which is read as a link apart's mark is.
+    stood: i64,
+    /// When it last said anything.
+    last: Instant,
+    /// When it last said of each line that it held it back, where
+    /// it has said nothing else of it since.
+    said: HashMap<String, Instant>,
+}
+
+/// What an end apart said lately of the lines being judged.
+#[derive(Debug)]
+struct Apart {
+    machine: String,
+    /// When it last said anything ([`End::stood`]).
+    stood: i64,
+    /// The lines among them it said of within [`SAID_WITHIN`]; none
+    /// where the process that said so holds the claim no longer.
+    said: HashSet<String>,
+}
+
+/// The machines whose links count as this node's own for `line`,
+/// and whether it may have left over a link apart: its `claimed`
+/// ones and each of `ends` that said of this line, and whether a
+/// link apart `marked` that it stood, or an end that said nothing of
+/// this line said anything, within [`APART_WITHIN`] of its sending.
+fn links_for(
+    line: &Line,
+    claimed: &BTreeSet<String>,
+    marked: Option<i64>,
+    ends: &[Apart],
+) -> (BTreeSet<String>, bool) {
+    let since = line.sent - APART_WITHIN;
+    let mut own = claimed.clone();
+    let mut apart = marked.is_some_and(|until| until >= since);
+    for end in ends {
+        if end.said.contains(&line.id) {
+            own.insert(end.machine.clone());
+        } else if end.stood >= since {
+            apart = true;
+        }
+    }
+    (own, apart)
+}
+
+/// Whether process `pid` in `procs` holds `claim`, the file of a
+/// machine's claim, as a link's end does while it runs: open, and
+/// locked whole through that opening, which the kernel shows for the
+/// one that took the lock and no other that opened the file.
+fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(wanted) = fs::metadata(claim) else {
+        return false;
+    };
+    let process = procs.join(pid.to_string());
+    let Ok(open) = fs::read_dir(process.join("fd")) else {
+        return false;
+    };
+    open.flatten().any(|entry| {
+        let same = |held: fs::Metadata| held.dev() == wanted.dev() && held.ino() == wanted.ino();
+        let locked = |info: String| {
+            (info.lines()).any(|line| line.starts_with("lock:") && line.contains("FLOCK"))
+        };
+        fs::metadata(entry.path()).is_ok_and(same)
+            && fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)
+    })
+}
+
 /// The lines watched, the oldest first, each sender's last telling,
-/// and what was passed over at a bound since the log last said so.
+/// what each end apart last said, and what was passed over at a
+/// bound since the log last said so.
 #[derive(Debug, Default)]
 pub(super) struct Watched {
     lines: VecDeque<Line>,
     paced: HashMap<String, Paced>,
+    /// What the end of each link apart last said, by its far machine.
+    ends: HashMap<String, End>,
+    /// When the log last said a word of how lines fared was refused.
+    refused: Option<Instant>,
     /// Lines kept while [`WATCHED_MOST`] were watched.
     unwatched: usize,
     /// Lines that reached nobody whose sender had no seat among
@@ -303,6 +429,148 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             to,
             seen: None,
         });
+    }
+
+    /// Takes the `word` of the process asking, as the end of a link
+    /// with the machine it names that runs apart from this node, of
+    /// how lines fared there: one sent, or there already, is noted
+    /// as a link of this node's notes it ([`Store::note_far_has`]),
+    /// and when it said of one that it held it back is kept, for
+    /// the line's judging ([`Self::tell_of`]). A word naming no line
+    /// still says the link stands.
+    ///
+    /// # Errors
+    ///
+    /// When the process asking doesn't hold that machine's claim
+    /// ([`Self::ends_link_with`]), which the log says once in
+    /// [`REFUSAL_SAID_EVERY`], or [`ENDS_MOST`] ends said so lately.
+    pub(super) fn fared(&self, word: wire::Fared) -> Reply {
+        let wire::Fared { machine, lines } = word;
+        let now = Instant::now();
+        let mut watched = self
+            .nowhere
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(process) = self.ends_link_with(&machine) else {
+            let named = match store::folders::safe(&machine) {
+                Ok(named) if named.len() <= NAME_MOST => named,
+                _ => "a machine by no mesh name",
+            };
+            let refusal = format!(
+                "the process that said how lines fare with {named} holds no claim on it, as \
+                 the end of its link does, so its word is not taken"
+            );
+            let lately = |said: Instant| now.saturating_duration_since(said) < REFUSAL_SAID_EVERY;
+            if !watched.refused.is_some_and(lately) {
+                watched.refused = Some(now);
+                said!("mycelium: {refusal}; said once an hour, however many are refused");
+            }
+            return Err(refusal);
+        };
+        let ends = &mut watched.ends;
+        ends.retain(|_, end| now.saturating_duration_since(end.last) < END_KEPT_FOR);
+        if ends.len() >= ENDS_MOST && !ends.contains_key(&machine) {
+            return Err(format!(
+                "the ends of {ENDS_MOST} links said how their lines fare within ten minutes, \
+                 so the word of the link with {machine} is not taken"
+            ));
+        }
+        let wall = jiff::Timestamp::now().as_millisecond();
+        let end = ends.entry(machine.clone()).or_insert_with(|| End {
+            process,
+            stood: wall,
+            last: now,
+            said: HashMap::new(),
+        });
+        // Another process holds the claim now, so what the one before
+        // it said of its link's lines is no word of this link's.
+        if end.process != process {
+            end.said.clear();
+        }
+        (end.process, end.stood, end.last) = (process, wall, now);
+        (end.said).retain(|_, said| now.saturating_duration_since(*said) < SAID_WITHIN);
+        for (id, fare) in lines.into_iter().take(WORD_MOST) {
+            if id.len() > ID_MOST || store::folders::safe(&id).is_err() {
+                continue;
+            }
+            if fare != Fare::Held {
+                self.store.note_far_has(&machine, &id, fare == Fare::Sent);
+                end.said.remove(&id);
+            } else if end.said.len() < SAID_MOST || end.said.contains_key(&id) {
+                end.said.insert(id, now);
+            }
+        }
+        Ok(Response::Noted)
+    }
+
+    /// The process at the other end of the connection served, and
+    /// when it started, where it holds this node's claim on `machine`
+    /// as the end of a link with it does while it runs ([`holds`]):
+    /// who says a link's word is proved by that alone, never by a
+    /// word in what is said. It errs towards no: it asks the
+    /// kernel's own folder, so a machine whose processes are told
+    /// some other way, as a Mac's are, proves none; and it reads the
+    /// asker's start again after the claim, so an id another process
+    /// took since it connected is never read in its place. A process
+    /// of this node's account that takes a claim no link holds is
+    /// taken as that link's end, as the claim itself has it.
+    pub(super) fn ends_link_with(&self, machine: &str) -> Option<(i32, u64)> {
+        let process = (self.client?, self.client_started?);
+        self.still_ends(machine, process).then_some(process)
+    }
+
+    /// Whether `process`, by its id and its start, holds this node's
+    /// claim on `machine` now ([`Self::ends_link_with`]).
+    fn still_ends(&self, machine: &str, (pid, ticks): (i32, u64)) -> bool {
+        let Processes::Folder(procs) = self.processes.kernel() else {
+            return false;
+        };
+        (self.claim_on(machine)).is_some_and(|claim| holds(procs, pid, &claim))
+            && asker::started(procs, pid) == Some(ticks)
+    }
+
+    /// The file of this node's claim on `machine`, where it keeps
+    /// its claims, if it said where and that is a machine's name.
+    fn claim_on(&self, machine: &str) -> Option<PathBuf> {
+        let keeps = (*self.keeps).as_ref().ok()?;
+        let name = store::folders::safe(machine).ok()?;
+        Some(keeps.state.join("claims").join(format!("{name}.lock")))
+    }
+
+    /// What each end apart said lately of `lines`, for their judging
+    /// ([`links_for`]): an end whose process holds its machine's
+    /// claim no longer, or started again since, said of none. Each is
+    /// read once a look, after the lock is let go, since it is files.
+    fn ends_apart(&self, lines: &[Line]) -> Vec<Apart> {
+        let now = Instant::now();
+        let lately = |said: &Instant| now.saturating_duration_since(*said) < SAID_WITHIN;
+        let ends: Vec<(Apart, (i32, u64))> = {
+            let watched = self
+                .nowhere
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let apart = |(machine, end): (&String, &End)| {
+                let said = (lines.iter().map(|line| &line.id))
+                    .filter(|id| end.said.get(*id).is_some_and(lately))
+                    .cloned()
+                    .collect();
+                let (machine, stood) = (machine.clone(), end.stood);
+                let apart = Apart {
+                    machine,
+                    stood,
+                    said,
+                };
+                (apart, end.process)
+            };
+            watched.ends.iter().map(apart).collect()
+        };
+        let standing = |(mut end, process): (Apart, (i32, u64))| {
+            if !end.said.is_empty() && !self.still_ends(&end.machine, process) {
+                end.said.clear();
+            }
+            end
+        };
+        ends.into_iter().map(standing).collect()
     }
 
     /// Tells the sender of each watched line that reached nobody, once
@@ -428,15 +696,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// nobody: no link sent it on, nor its worker's own as that
     /// worker said, it is none that stays on this machine, and none
     /// it names is answered to here, holds it already or lies past
-    /// a link this node doesn't run ([`why`], [`past_its_worker`]).
+    /// a link this node doesn't run ([`why`], [`past_its_worker`]),
+    /// where the end of a link apart that said of the line counts as
+    /// run by this node ([`links_for`]).
     /// A sender's lines are told together, in the order given. One
     /// whose far ends the store can't say is passed over, and so
     /// said; one passed over as past its worker is counted for the
     /// log, which says at the next look how many were told of to
     /// nobody by another machine's word.
     fn tell_of(&self, lines: Vec<Line>, presences: &[Presence], standing: &HashSet<String>) {
-        let own = self.store.claimed_here();
-        let apart_until = self.store.apart_until();
+        let claimed = self.store.claimed_here();
+        let marked = self.store.apart_until();
+        let ends = self.ends_apart(&lines);
         let machines = std::cell::OnceCell::new();
         let (mut unsaid, mut past) = (0, 0);
         let mut senders: Vec<(String, Vec<Reached>)> = Vec::new();
@@ -454,7 +725,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
                 continue;
             }
-            let apart = apart_until.is_some_and(|until| until >= line.sent - APART_WITHIN);
+            let (own, apart) = links_for(&line, &claimed, marked, &ends);
             let linked = link::said_on(&body).map_or(&[][..], |worker| {
                 let machines = machines.get_or_init(|| self.store.machines());
                 let said = machines.iter().find(|one| one.name == worker);
