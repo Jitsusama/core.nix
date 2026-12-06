@@ -98,6 +98,8 @@ function walkCases(niri, sessions) {
             // No walk let go before it, whatever the last case left.
             sessions.leftOwn = [];
             niri.current = JOELS;
+            sessions.focusingAlone = [];
+            sessions.leftWhenFocused = null;
         },
         // niri lists window `id` on workspace `workspace` at `place`.
         listsAt(id, workspace, place) {
