@@ -21,6 +21,7 @@ import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
+import "screens-cases.js" as ScreensCases
 
 ShellRoot {
     id: root
@@ -35,22 +36,10 @@ ShellRoot {
     readonly property var twin: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
 
     function workspacesAre(listed) {
-        const now = {};
-        for (const one of listed)
-            now[one.id] = Object.assign({ is_focused: false, active_window_id: null }, one);
-        Niri.workspaces = now;
-        Niri.revision += 1;
+        ScreensCases.workspacesAre(Niri, listed);
     }
-
-    // Answers the oldest look at the screens waiting, with these outputs,
-    // and says whether one was waiting.
     function answerOutputs(outputs) {
-        const waiting = Niri.asked.find(one => one.asking === "Outputs");
-        if (waiting === undefined)
-            return false;
-        Niri.asked = Niri.asked.filter(one => one !== waiting);
-        waiting.answer({ Outputs: outputs });
-        return true;
+        return ScreensCases.answerOutputs(Niri, outputs);
     }
 
     function movedHome(id) {
@@ -85,19 +74,8 @@ ShellRoot {
         }
     }
 
-    // Both screens there, as the shell first learns them. Sessions is made
-    // as it's first named, so it's asked first, to see the workspaces as
-    // they are before any moves.
     function docked() {
-        Sessions.lookAtScreens(() => {});
-        Niri.windows = { "90": { id: 90, pid: 900, workspace_id: 6, opened: "kitty",
-            layout: { pos_in_scrolling_layout: [1, 1] } } };
-        Niri.current = 90;
-        root.workspacesAre([
-            { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
-            { id: 10, idx: 1, output: "Virtual-2" },
-            { id: 14, idx: 2, output: "Virtual-2" }
-        ]);
+        ScreensCases.docked(Sessions, Niri);
         stage = "looked";
     }
 

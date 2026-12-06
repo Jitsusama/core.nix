@@ -1579,6 +1579,10 @@ Singleton {
             }
         }
         reopening.settling = true;
+        // A walk kept for a late window runs again as that window comes,
+        // or the lock lets go of those behind it, with no session joining:
+        // it's no longer done, so one joining now keeps where it began.
+        reopening.done = false;
         // The settled line's rounds and time both count from the last ask.
         reopening.rounds = 0;
         reopening.settledFrom = root.settleClock();

@@ -22,6 +22,7 @@ import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
+import "screens-cases.js" as ScreensCases
 
 ShellRoot {
     id: root
@@ -32,52 +33,27 @@ ShellRoot {
     readonly property var monitor: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
 
     function workspacesAre(listed) {
-        const now = {};
-        for (const one of listed)
-            now[one.id] = Object.assign({ is_focused: false, active_window_id: null }, one);
-        Niri.workspaces = now;
-        Niri.revision += 1;
+        ScreensCases.workspacesAre(Niri, listed);
     }
 
-    // Answers the oldest look at the screens waiting, with these outputs,
-    // and says whether one was waiting.
-    function answerOutputs(outputs) {
-        const waiting = Niri.asked.find(one => one.asking === "Outputs");
-        if (waiting === undefined)
-            return false;
-        Niri.asked = Niri.asked.filter(one => one !== waiting);
-        waiting.answer({ Outputs: outputs });
-        return true;
-    }
-
+    // Both screens there first, as the shell learns them, so a place kept
+    // on the monitor is a place on a screen that's there.
     function check() {
         try {
-            if (stage === "docked")
-                docked();
-            else if (stage === "looked")
+            if (stage === "docked") {
+                ScreensCases.docked(Sessions, Niri);
+                stage = "looked";
+            } else if (stage === "looked") {
                 looked();
+            }
         } catch (error) {
             Expect.fail(error.message);
         }
     }
 
-    // Both screens there, as the shell first learns them, so a place kept
-    // on the monitor is a place on a screen that's there.
-    function docked() {
-        Sessions.lookAtScreens(() => {});
-        Niri.windows = { "90": { id: 90, pid: 900, workspace_id: 6, opened: "kitty",
-            layout: { pos_in_scrolling_layout: [1, 1] } } };
-        Niri.current = 90;
-        root.workspacesAre([
-            { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
-            { id: 10, idx: 1, output: "Virtual-2" },
-            { id: 14, idx: 2, output: "Virtual-2" }
-        ]);
-        stage = "looked";
-    }
-
     function looked() {
-        if (!root.answerOutputs({ "Virtual-1": root.laptop, "Virtual-2": root.monitor }))
+        if (!ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor }))
             return;
         Expect.expect("the shell knows both screens", Sessions.screens["Virtual-2"] === "Gull Wide 2",
             JSON.stringify(Sessions.screens));
@@ -380,9 +356,10 @@ ShellRoot {
 
     // A walk notes the window Joel is in as it begins, and one done but
     // kept for a late window notes it again as sessions join it, so a
-    // wait gives back to where he is now. One still running, begun with
-    // no window focused, keeps beginning nowhere as sessions join it, the
-    // focus then being where its own sessions left it.
+    // wait gives back to where he is now. One still running keeps where
+    // it began as sessions join it, even nowhere, the focus then being
+    // where its own sessions left it: begun with no window focused, or
+    // kept and settling again as its late window comes.
     function beginsWhereHeIs() {
         root.laptopHolds([7, 95, 50]);
         Sessions.reopening = null;
@@ -392,26 +369,53 @@ ShellRoot {
         Expect.expect("a walk notes the window Joel began in",
             Sessions.reopening?.began === 90 && Sessions.reopening?.back === 90,
             JSON.stringify(Sessions.reopening));
-        root.reopened([]);
-        Sessions.reopening.back = null;
-        Sessions.reopening.done = true;
+        root.keptDone();
+        // Screens still being looked at, so a joining opens nothing yet,
+        // and the walk doesn't settle again between the two.
+        Sessions.reopening.looking = [];
         Niri.current = 95;
         Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
         Sessions.settleTimer.stop();
         Expect.expect("and one done notes it again as sessions join it",
             Sessions.reopening?.began === 95 && Sessions.reopening?.back === 95,
             JSON.stringify(Sessions.reopening));
+        Niri.current = 50;
+        Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
+        Sessions.settleTimer.stop();
+        Expect.expect("once, as it runs again from that joining",
+            Sessions.reopening?.began === 95, JSON.stringify(Sessions.reopening));
         root.reopened([]);
         Sessions.reopening.back = null;
         Sessions.reopening.began = null;
         Sessions.reopening.focusedBy = [50];
         Niri.current = 50;
-        const old = root.backs(50);
         Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
         Sessions.settleTimer.stop();
-        root.rounds(2);
         Expect.expect("one running, begun nowhere, isn't begun in a session it opened",
-            Sessions.reopening?.began !== 50 && root.backs(50) === old,
+            Sessions.reopening !== null && Sessions.reopening.began === null,
+            JSON.stringify(Sessions.reopening));
+        root.keptDone();
+        Niri.current = 95;
+        Sessions.reopening.placed = [root.keptAt(7, 1)];
+        Sessions.settleReopened();
+        Sessions.settleTimer.stop();
+        root.rounds(1);
+        Niri.current = 7;
+        Sessions.reopenHere([], () => {}, () => null, "", () => [], false, null);
+        Sessions.settleTimer.stop();
+        Expect.expect("nor one settling its late window again, which runs",
+            Sessions.reopening.began === 90 && Sessions.reopening.back === 95,
+            JSON.stringify(Sessions.reopening));
+    }
+    // A walk begun in Joel's window run to its end with one session's
+    // window yet to come, so it's done and kept for it.
+    function keptDone() {
+        root.reopened([]);
+        Sessions.reopening.late = [{ classed: "pi-session.60", opened: null, id: "s-60",
+            at: null, away: null, quiet: false }];
+        root.rounds(1);
+        Expect.expect("a walk run to its end with a window still to come is done and kept",
+            Sessions.reopening?.done === true && Sessions.reopening.back === null,
             JSON.stringify(Sessions.reopening));
     }
 
