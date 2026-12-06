@@ -339,7 +339,7 @@ Singleton {
     // for `kept`, told as gone.
     function resume(id, quest, folder, gone, kept) {
         if (!Reopening.plainId(id)) {
-            console.info(`sessions: ${JSON.stringify(String(id)).slice(0, wordsShown)} is no `
+            console.info(`sessions: ${Viewers.wordsSaid(id, wordsShown)} is no `
                 + "plain word, so it's resumed as one with no session file");
             resumed({ id: id, quest: quest, folder: folder, gone: gone, kept: kept ?? null }, "");
             return;
@@ -465,8 +465,12 @@ Singleton {
         Report.say(`${fresh ? "started unsaved" : "resumed"} session ${one.id}`);
         return classed;
     }
-    // How much of a word from outside a journal line shows.
+    // How much of a word from outside a journal line shows (Viewers.wordsSaid).
     readonly property int wordsShown: 80
+    // How much of a folder, or a decider's last words, a journal line shows:
+    // more, since those are what a reader goes to look in or acts on, and a
+    // tree's folder passes 80 as a matter of course.
+    readonly property int wholeShown: 512
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
@@ -477,7 +481,7 @@ Singleton {
     function wordable(id, left) {
         if (Reopening.plainId(id))
             return true;
-        console.warn(`sessions: ${JSON.stringify(String(id)).slice(0, wordsShown)} is ${left}, `
+        console.warn(`sessions: ${Viewers.wordsSaid(id, wordsShown)} is ${left}, `
             + "since its id is no plain word and would be said in a shell's words");
         return false;
     }
@@ -496,7 +500,7 @@ Singleton {
             return one.model;
         if (one.model !== undefined && one.model !== null && one.model !== "")
             console.warn(`sessions: ${one.id} opens with no model said, since `
-                + `${JSON.stringify(one.model).slice(0, wordsShown)} is no name`);
+                + `${Viewers.wordsSaid(one.model, wordsShown)} is no name`);
         return "";
     }
     // The words that start `one` again where it left off, as reopened and
@@ -597,21 +601,13 @@ Singleton {
     // it over (its #1345): the fence, PI_SANDBOX and PI_SPAWNER alone, each
     // a plain word, so a fenced session never comes back unfenced (85PKB2,
     // 2026-11-11, after Reopen Them All did so at 11:07). Anything else is
-    // left out, and said, since nothing fails silently.
+    // left out, and said, since nothing fails silently (Viewers.startedAgain).
     readonly property var passedOn: ["PI_SANDBOX", "PI_SPAWNER"]
     function startedWith(one) {
-        const given = one.env;
-        if (given === undefined || given === null)
-            return [];
-        const names = typeof given === "object" && !Array.isArray(given) ? Object.keys(given)
-            : [String(given)];
-        const kept = root.passedOn.filter(name => names.includes(name)
-            && typeof given[name] === "string" && /^[A-Za-z0-9._-]+$/.test(given[name]));
-        const left = names.filter(name => !kept.includes(name));
-        if (left.length > 0)
-            console.warn(`sessions: ${one.id} started without ${left.join(", ")} from its `
-                + "record, since only PI_SANDBOX and PI_SPAWNER, each a plain word, are passed on");
-        return kept.map(name => `${name}=${given[name]}`);
+        const again = Viewers.startedAgain(one.id, one.env, root.passedOn, wordsShown);
+        if (again.said !== "")
+            console.warn(again.said);
+        return again.kept;
     }
 
     // The sessions the last boot's end took away, to reopen after a cold
@@ -2396,10 +2392,10 @@ Singleton {
         const left = listed.filter(one => !whole(one));
         if (left.length > 0) {
             const plain = Reopening.plainId(String(left[0]?.id ?? ""));
-            const gave = JSON.stringify((plain ? left[0]?.cwd : left[0]?.id) ?? null);
+            const gave = (plain ? left[0]?.cwd : left[0]?.id) ?? null;
             console.info(`sessions: ${left.length} of ${listed.length} handed over are left out, `
                 + `the first as its ${plain ? "folder is no whole path" : "id is no plain word"}: `
-                + gave.slice(0, wordsShown));
+                + (gave === null ? "none" : Viewers.wordsSaid(gave, wholeShown)));
         }
         const given = listed.filter(whole)
             .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
@@ -2428,7 +2424,7 @@ Singleton {
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
         const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${Viewers.wordsSaid(cwd, wordsShown)}, is gone`);
+            + `since its folder, ${Viewers.wordsSaid(cwd, wholeShown)}, is gone`);
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2605,7 +2601,8 @@ Singleton {
                     return;
                 settled = true;
                 if (way === "hosted") {
-                    console.info(`sessions: ${one.id} started in pi's host, ${last}`);
+                    console.info(`sessions: ${one.id} started in pi's host, `
+                        + Viewers.wordsSaid(last, root.wholeShown));
                     Report.say(`started session ${one.id} in the background`);
                     return;
                 }
@@ -2613,7 +2610,7 @@ Singleton {
                 const why = last.startsWith("opening ") ? "" : last;
                 const stayed = way === "stayed" ? { stayed: why } : {};
                 console.info(`sessions: ${one.id} opens in a window, since its decider `
-                    + (way === "stayed" ? `kept it out of a host: "${why}"`
+                    + (way === "stayed" ? `kept it out of a host: ${Viewers.wordsSaid(why, root.wholeShown)}`
                         : way === "late" ? "said nothing in time" : "failed"));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
@@ -3000,9 +2997,9 @@ Singleton {
             }
             const id = Places.freshId(Date.now(), Math.random);
             console.info(`sessions: ${next.one.id}'s folder, `
-                + `${Viewers.wordsSaid(next.one.cwd, wordsShown)}, is gone, so `
+                + `${Viewers.wordsSaid(next.one.cwd, wholeShown)}, is gone, so `
                 + `${Viewers.wordsSaid(quest, wordsShown)} starts afresh in `
-                + `${Viewers.wordsSaid(start, wordsShown)}, as ${id}`);
+                + `${Viewers.wordsSaid(start, wholeShown)}, as ${id}`);
             reopening.queue = [Object.assign({}, next, { one: Places.afresh(next.one, start, id) })]
                 .concat(reopening.queue);
             reopenNext();
