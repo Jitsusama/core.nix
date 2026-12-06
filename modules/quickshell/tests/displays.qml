@@ -319,17 +319,20 @@ ShellRoot {
     // launcher's own `wants` reads its `open`, and whose own handler, run
     // before any source hears, moves its row as it opens and as it shuts,
     // as the launcher's moves what it holds, and the steps it holds as it
-    // shuts, once given some to leave.
+    // opens and as it shuts, once given some to enter with or to leave.
     QtObject {
         id: openWants
 
         property bool open: false
         property string row: "other"
         property var held: []
+        property var enters: null
         property var leaves: null
 
         onOpenChanged: {
             row = open ? "first" : "other";
+            if (open && enters !== null)
+                held = enters;
             if (!open && leaves !== null)
                 held = leaves;
         }
@@ -641,13 +644,21 @@ ShellRoot {
         // nothing. And where the launcher's own handler moves the steps as
         // it shuts, the binding says none at once, before its source's turn,
         // and never the steps moved to, as it would reading `launcherOpen`
-        // alone, which still said open then.
+        // alone, which still said open then. Shut, it reads no step at all:
+        // the launcher moving the steps it holds while it's shut, or in its
+        // own handler as it opens, works the binding out no further time, as
+        // one reading the steps ahead of the open would be.
         const heard = [];
         const stepped = heldBelow.createObject(root, { settings: { name: "below" },
             launcher: openWants });
+        const unheldKeys = stepped.keys;
+        const keysUnheld = stepped.worked.times;
         openWants.held = [{ row: { from: stepped, key: "own" } },
-            { row: { from: stepped, key: "a day" } }];
+            { row: { from: stepped, key: "earlier" } }];
+        const keysHeldShut = stepped.worked.times - keysUnheld;
         const shutKeys = stepped.keys;
+        openWants.enters = [{ row: { from: stepped, key: "own" } },
+            { row: { from: stepped, key: "a day" } }];
         stepped.keysChanged.connect(() => heard.push(`keys "${stepped.keys}"`
             + (stepped.launcherTurn.from < 0 ? " before the turn" : "")));
         stepped.launcherOpenChanged.connect(() => heard.push("turned"));
@@ -666,12 +677,16 @@ ShellRoot {
         openWants.open = false;
         stepped.destroy();
         openWants.held = [];
+        openWants.enters = null;
         openWants.leaves = null;
         Expect.expect("a binding asking the steps held below it hears them in its source's turn",
-            shutKeys === "" && heard.join(", ") === 'keys "a day", turned, keys "", turned, '
-                + 'keys "a day", turned, keys "" before the turn, turned'
-                && keysOpening === 1 && keysShutting === 1,
-            `shut "${shutKeys}"; ${heard.join(", ")}; worked out ${keysOpening} times `
+            unheldKeys === "" && shutKeys === ""
+                && heard.join(", ") === 'keys "a day", turned, keys "", turned, '
+                + 'keys "a day", turned, keys "" before the turn, turned',
+            `shut "${unheldKeys}" then "${shutKeys}" with steps held; ${heard.join(", ")}`);
+        Expect.expect("and is worked out once as its source turns, never as the steps move shut",
+            keysHeldShut === 0 && keysOpening === 1 && keysShutting === 1,
+            `worked out ${keysHeldShut} times as the steps moved shut, ${keysOpening} `
                 + `opening, ${keysShutting} shutting`);
         displays.felt("unheard", () => 1);
         theLauncher.open = true;

@@ -481,12 +481,13 @@ impl Asking {
 }
 
 /// What the follower knows of systems built elsewhere between its looks:
-/// why it last asked nothing, said once until it changes, and the system
-/// the daemon last refused, held back at its heads a while.
+/// why it last asked nothing, said once until it changes, the system the
+/// daemon last refused, held back a while, and how long its command held.
 #[derive(Default)]
 struct Elsewhere {
     unbuilt: Option<String>,
     refused: follow::Refused,
+    held: follow::HeldAtTheAsk,
 }
 
 impl Elsewhere {
@@ -555,7 +556,7 @@ impl Elsewhere {
             follow::no_main()
         } else {
             let said = follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN, look);
-            match look.answer(said) {
+            match self.held.heard(look.answer(said), config) {
                 Answer::Named(path) => match follow::built_at(heads, Path::new(&path), runs) {
                     Ok(built) => {
                         let held = if built == *heads {
@@ -563,10 +564,12 @@ impl Elsewhere {
                         } else {
                             self.refused.holding_behind(&path, Instant::now())
                         };
-                        match (held, follow::with_system(&built, &path)) {
+                        let waited = self.held.for_how_long(look, Instant::now());
+                        match (held, follow::with_system(&built, &path, waited)) {
                             (Some(why), _) => why,
                             (None, Some(at)) => {
                                 self.unbuilt = None;
+                                self.held.asked(look);
                                 return Looked::Asks(built, Asking::Elsewhere(at));
                             }
                             (None, None) => follow::no_main(),
@@ -578,7 +581,7 @@ impl Elsewhere {
                     self.unbuilt = None;
                     return Looked::Held;
                 }
-                Answer::Unbuilt(why) => why,
+                Answer::Holds(why) | Answer::Unbuilt(why) => why,
             }
         };
         if self.unbuilt.as_ref() != Some(&why) {

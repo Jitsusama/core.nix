@@ -256,7 +256,11 @@ Provider {
     }
 
     // The rows past the page go, kept only while they're listed, and
-    // Desktop's copies with them, its own rows being let go as it shuts.
+    // Desktop's copies with them, so a copy outlives its row by no more
+    // than an opening. Keeping them past the shut was tried and bought
+    // nothing: the next opening's step into Desktop took as long in the
+    // lab over 668 unread, the launcher laying only the rows it shows
+    // (2026-12-06).
     function pastPageLetGo() {
         desktopKept.copies = Object.create(null);
         for (const state of [whole, pastWhole]) {
@@ -473,7 +477,8 @@ Provider {
     function desktopRows(ids) {
         const rows = ids.map(id => desktop.rowAt(`row:${desktop.place}:${id}`)
             ?? [mixed.rowAt(`row:${mixed.place}:${id}`)].find(row => row?.unread === true));
-        return Notice.linedOnce(desktopKept.copies, rows.filter(row => !!row), provider.holds);
+        return Notice.linedOnce(desktopKept.copies, rows.filter(row => !!row), provider.holds,
+            !launcherShut());
     }
 
     // Whether a text holds a word typed, as the daemon's search finds it,

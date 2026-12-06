@@ -3,5 +3,6 @@
   google daemon tells a row, then hold every document once it opens, made once in the daemon's
   order, and keep them, making none, once it's shut again; and a search, or what's typed inside
   a row, lost as the daemon goes while drawn is asked again once it says hello, still timed from
-  its key, lost again left for the next key
+  its key, lost again left for the next key, its search's state saying each of its sixteen
+  parts
 ''

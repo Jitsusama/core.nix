@@ -566,49 +566,68 @@ fn the_nodes_mend_once_every_one_answers_and_those_past_the_most_never() {
 }
 
 #[test]
-fn the_records_under_no_name_count_once_a_day_a_call_among_them_or_not() {
+fn a_call_under_no_name_counts_apart_from_the_silent_records_once_a_day() {
     let into = tempfile::tempdir().expect("a folder");
     let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC);
     let second = 1_000_000;
-    let errors = |day: &Day| day.things.get(peers::NAMELESS).map(|thing| thing.errors);
-    // A call under no name, which holds every switch, is a fault once
-    // it's stood three minutes.
-    let a_call = calls::elsewhere::Heard {
-        nameless_call: true,
-        ..look(&[], 1, &[])
-    };
-    follower.see_heard(&a_call, NOON);
-    follower.see_heard(&a_call, NOON + 180 * second);
-    assert_eq!(
-        errors(&follower.day),
-        Some(1),
-        "a call under no name for three minutes left nothing in the day"
-    );
-    // Unsaid on a look with every node answering, or said as silent
-    // records, they count nothing again within the day.
+    let errors = |day: &Day, thing: &str| day.things.get(thing).map(|thing| thing.errors);
     let silent = calls::elsewhere::Heard {
         nameless: 2,
         ..look(&[], 1, &[])
     };
-    follower.see_heard(&look(&[], 1, &[]), NOON + 210 * second);
-    follower.see_heard(&silent, NOON + 240 * second);
-    follower.see_heard(&silent, NOON + 420 * second);
+    let a_call = calls::elsewhere::Heard {
+        nameless_call: true,
+        ..look(&[], 1, &[])
+    };
+    follower.see_heard(&silent, NOON);
+    follower.see_heard(&silent, NOON + 180 * second);
+    // A call under no name, which holds every switch, is a fault of its
+    // own once it's stood three minutes, silent records counted or not.
+    follower.see_heard(&a_call, NOON + 210 * second);
+    follower.see_heard(&a_call, NOON + 390 * second);
+    assert_eq!(
+        (
+            errors(&follower.day, peers::NAMELESS),
+            errors(&follower.day, peers::NAMELESS_CALL)
+        ),
+        (Some(1), Some(1)),
+        "a call under no name for three minutes, after silent records, left nothing new"
+    );
+    // Unsaid on a look with every node answering, it counts nothing again
+    // within the day.
+    follower.see_heard(&look(&[], 1, &[]), NOON + 420 * second);
     follower.see_heard(&a_call, NOON + 450 * second);
     follower.see_heard(&a_call, NOON + 630 * second);
     assert_eq!(
-        errors(&follower.day),
+        errors(&follower.day, peers::NAMELESS_CALL),
         Some(1),
-        "the records under no name, unsaid on one look, were counted again"
+        "a call under no name, unsaid on one look, was counted again"
     );
-    // A machine named for them is a machine, and mends only its own.
+    // Nor do the silent records, said again, nor once a machine is named
+    // for them.
+    follower.see_heard(&silent, NOON + 660 * second);
     let named_so = heard_well(look(&[], 1, &[]), &[peers::NAMELESS]);
-    follower.see_heard(&named_so, NOON + 660 * second);
-    follower.see_heard(&silent, NOON + 690 * second);
-    follower.see_heard(&silent, NOON + 870 * second);
+    follower.see_heard(&named_so, NOON + 690 * second);
+    follower.see_heard(&silent, NOON + 720 * second);
+    follower.see_heard(&silent, NOON + 900 * second);
     assert_eq!(
-        errors(&follower.day),
+        errors(&follower.day, peers::NAMELESS),
         Some(1),
-        "a machine named for the records under no name mended them"
+        "the silent records, unsaid or named for, were counted again"
+    );
+
+    // A call under no name alone is no silent record.
+    let apart = tempfile::tempdir().expect("a folder");
+    let mut follower = Follower::new("2026-11-12", apart.path(), TimeZone::UTC);
+    follower.see_heard(&a_call, NOON);
+    follower.see_heard(&a_call, NOON + 180 * second);
+    assert_eq!(
+        (
+            errors(&follower.day, peers::NAMELESS),
+            errors(&follower.day, peers::NAMELESS_CALL)
+        ),
+        (None, Some(1)),
+        "a call under no name alone was counted as silent records"
     );
 }
 
@@ -755,6 +774,7 @@ fn each_machine_and_the_nodes_whose_calls_go_unheard_are_a_thing_apart() {
         unanswered: vec!["one".to_owned(), "two".to_owned()],
         unnamed: 40_000,
         nameless: 3,
+        nameless_call: true,
         ..calls::elsewhere::Heard::default()
     };
     assert_eq!(
@@ -766,25 +786,9 @@ fn each_machine_and_the_nodes_whose_calls_go_unheard_are_a_thing_apart() {
             (peers::NODES.to_owned(), peers::NODE_SILENT),
             (peers::UNNAMED.to_owned(), peers::MACHINES_UNNAMED),
             (peers::NAMELESS.to_owned(), peers::RECORDS_NAMELESS),
+            (peers::NAMELESS_CALL.to_owned(), peers::CALL_NAMELESS),
         ],
         "whose calls go unheard wasn't each a thing of its own"
-    );
-    // A call under no name holds every switch with no machine named, so
-    // it's the records under no name too, and mends nothing.
-    let nameless_call = calls::elsewhere::Heard {
-        nameless_call: true,
-        ..calls::elsewhere::Heard::default()
-    };
-    assert_eq!(
-        (
-            peers::unheard(&nameless_call),
-            peers::mended(&nameless_call)
-        ),
-        (
-            vec![(peers::NAMELESS.to_owned(), peers::RECORDS_NAMELESS)],
-            Vec::new()
-        ),
-        "a call under no name wasn't the records under no name, or mended something"
     );
     assert!(
         peers::unheard(&calls::elsewhere::Heard::default()).is_empty(),

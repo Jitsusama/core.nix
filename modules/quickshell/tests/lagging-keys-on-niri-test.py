@@ -287,3 +287,28 @@ def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell:
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
     # Waited for, since the shell's log may reach its file a moment after the call answers.
     logged_until(shell, mark, re.compile(r"(agents wrapQuietFor refused)"))
+
+
+def test_a_shell_that_doesnt_report_says_no_words_searched(shell: Shell) -> None:
+    """Asked how a source's search stands, a shell with reports off refuses, and its head says none.
+
+    The ask is a case's, to say why a place's rows never came (launcher-on-niri-test.py), and
+    the head's placeSearch says the same of the place held. Programs, Code, Taken and Tabs hold
+    the words last searched past the launcher's shut, so said by a shell that doesn't report, as
+    Joel's, either would tell any process of his those words long after.
+    """
+    mark = shell.mark()
+    answered = shell.as_account(shell.ipc("searching", "applications")).strip()
+    assert answered == "refused", f"a shell with reports off took the ask: {answered}"
+    logged_until(shell, mark, re.compile(r"(launcher: searching refused)"))
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("programs", selecting="Programs")
+    shell.step_in()
+    shell.launcher_until(lambda shown: bool(shown["held"]))
+    inside = shell.showing()
+    shell.close_launcher()
+    assert inside["placeSearch"] is None, (
+        f"a shell with reports off said the search of the place it held, {inside['held']}:"
+        f" {inside['placeSearch']}"
+    )
