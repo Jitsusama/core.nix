@@ -32179,13 +32179,21 @@ mod tests {
         connection
     }
 
-    /// A connection as a provider's program makes one it dialled:
-    /// pinned to a name as a line of the SSH file is, over a way the
-    /// program keeps.
-    fn dialled_by_a_program(connection: Connection) -> Connection {
+    /// A connection pinned to a name as a line of the SSH file is,
+    /// but over a way a program keeps, which no such line is.
+    fn pinned_over_a_way(connection: Connection) -> Connection {
         Connection {
             way: Some("a provider's".to_owned()),
             ..dialled_by_a_line(connection)
+        }
+    }
+
+    /// A connection as a provider's program makes one it dialled:
+    /// over a way it keeps, to a machine this one releases.
+    fn dialled_by_a_program(connection: Connection) -> Connection {
+        Connection {
+            releases: true,
+            ..pinned_over_a_way(connection)
         }
     }
 
@@ -32413,8 +32421,9 @@ mod tests {
     // held who is a machine beside: a lasting machine that came to
     // hold a record, the end that made this one, a peer that declares
     // no worker. Only a room, asked over a link that came in by the
-    // asker's own key, answers one beside it. 20JEF4 85e24afc: a link
-    // this machine dialled proves an address and no name.
+    // asker's own key, answers one beside it, or over one it dialled
+    // by a line of its SSH file, which the test under this one
+    // holds: the row here that is refused as unproven is neither.
     #[tokio::test]
     async fn only_a_room_asked_by_a_room_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
@@ -32436,7 +32445,7 @@ mod tests {
         };
         for (name, stood, opening, refused) in [
             ("beside", ROOM, &room, None),
-            ("unkeyed", unkeyed, &room, Some(UNKEYED)),
+            ("neither keyed nor a line", unkeyed, &room, Some(UNKEYED)),
             ("lasting", lasting, &room, Some(NEITHER)),
             ("maker", ROOM, &maker, Some(NEITHER)),
             (
@@ -32467,7 +32476,7 @@ mod tests {
 
     /// What skiff tells a room beside it that nothing proved.
     const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in by \
-                           that machine's own key, or one skiff dialled by a line of its SSH \
+                           that machine's own key, or one it dialled by a line of its SSH \
                            file, and this one with tern is neither";
 
     // KP0L6A 08e261f9: of two rooms the one with the larger name
@@ -32476,41 +32485,67 @@ mod tests {
     // pair read nothing from the other. A line of its SSH file that
     // this node dialled is proof too, the one word a sibling's start
     // is let in by (3FF1KI's #1140). The record still bounds what is
-    // answered, and a dial a program made proves nothing.
+    // answered, and who is a machine beside is judged as over a key:
+    // what the far end says of itself over such a line makes it no
+    // more (our council 000075). The dial proves a place: the name
+    // is the one the far end says first, here tern's.
     #[tokio::test]
     async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const ALONE: &str = "QEST-20261124-ALONE1";
+        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
+                               made, and tern is neither";
+        const NOT_YET: &str = "skiff answers tern, a machine beside it, once its own node says \
+                               what it declares; ask again";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = tern_opening(Some(declares(true)));
-        let unkeyed = Stood {
+        let lasting = tern_opening(Some(declares(false)));
+        let mut maker = room.clone();
+        if let Some(Frame::Hello(hello)) = maker.first_mut() {
+            hello.releases = true;
+        }
+        let dialled = Stood {
             keyed: false,
+            shaped: dialled_by_a_line,
             ..ROOM
         };
-        let dialled = Stood {
-            shaped: dialled_by_a_line,
-            ..unkeyed
+        let over_a_way = Stood {
+            shaped: pinned_over_a_way,
+            ..dialled
         };
         let a_programs = Stood {
             shaped: dialled_by_a_program,
-            ..unkeyed
-        };
-        let lasting = Stood {
-            declares: Some(false),
             ..dialled
         };
-        let neither = "skiff answers a quest only for its workers and the machines it made, \
-                       and tern is neither";
-        for (name, stood, refused) in [
-            ("a line", dialled, None),
-            ("a program's dial", a_programs, Some(UNKEYED)),
-            ("a lasting machine's line", lasting, Some(neither)),
+        let undeclared = Stood {
+            declares: None,
+            ..dialled
+        };
+        // Answered, refused in these words, or refused in whatever
+        // words skiff's own marks give a machine it made.
+        for (name, stood, opening, refused) in [
+            ("a line", dialled, &room, None),
+            (
+                "a way a program keeps",
+                over_a_way,
+                &room,
+                Some(Some(UNKEYED)),
+            ),
+            ("a program's dial", a_programs, &room, Some(None)),
+            ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
+            ("its maker", dialled, &maker, Some(Some(NEITHER))),
+            (
+                "skiff yet to declare",
+                undeclared,
+                &room,
+                Some(Some(NOT_YET)),
+            ),
         ] {
             let kept = dir.path().join(name);
             let here = room_holding(&kept, &[BOTH, ALONE]);
             maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
             let (mut asks, mut lines, mut far_writing, _end) =
-                skiff_linked_by_tern(&kept, here, stood, &room).await;
+                skiff_linked_by_tern(&kept, here, stood, opening).await;
             let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
             let Some(why) = refused else {
                 assert!(
@@ -32526,7 +32561,16 @@ mod tests {
                 assert!(asks.try_recv().is_err(), "{name}: the node hears no more");
                 continue;
             };
-            assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+            match (why, answer) {
+                (Some(why), answer) => {
+                    assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+                }
+                (None, Some(Err(why))) => assert!(
+                    why != UNKEYED && why != BESIDE,
+                    "{name} is judged by skiff's own marks, never as one beside: {why}"
+                ),
+                (None, answer) => panic!("{name} is refused: {answer:?}"),
+            }
             assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
         }
     }
