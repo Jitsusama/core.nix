@@ -70,8 +70,8 @@ page that makes a case from drawings.
   "Missing". A reader learns the labels on the first row and scans the rest. A
   row that needs a third sentence is two rows, or a fold.
 - **A change says what it retires**, named and counted: "nine timers that carry
-  lines by hand". A change that retires nothing is an addition, and is said as
-  one or dropped.
+  lines by hand" (the count is made up here, as the study's are). A change
+  that retires nothing is an addition, and is said as one or dropped.
 - **"Known when" is something a person could watch happen.** Never "works" or
   "is improved": "A line from one room reaches another, and the laptop's
   record never holds it."
