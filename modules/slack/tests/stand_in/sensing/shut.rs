@@ -89,6 +89,40 @@ fn what_waits_on_the_person_costs_slack_one_ask_of_what_a_conversation_is_once()
     );
 }
 
+/// The planted Slack, but answering of the channel `C9` when asked
+/// what `C3` is.
+fn astray(line: &str) -> String {
+    if line.contains("conversations.info?channel=C3") {
+        planted(&line.replace("channel=C3", "channel=C9"))
+    } else {
+        planted(line)
+    }
+}
+
+#[test]
+fn a_conversation_slack_answers_of_another_for_is_shut_and_said_by_its_id() {
+    let stand_in = StandIn::new(astray);
+    let sensing = Sensing::started("astray", &stand_in, "slack/harbour/channels/C3\n");
+    until("the daemon never said its round's counts", || {
+        sensing.journalled("1 Slack wouldn't read or kept failing on") == 1
+    });
+    let heard = stand_in.heard();
+    assert!(
+        !read_for_a_cell(&heard, "C3"),
+        "an answer naming another conversation than was asked of is Slack's word for \
+         neither, so nothing of the one asked is read for a cell: {heard:?}"
+    );
+    assert_eq!(
+        sensing.journalled(
+            "<4>Slack, asked what the conversation C3 is, answered of another or named none"
+        ),
+        1,
+        "and it is said by the id asked, before the count that holds it with every \
+         other reason, so a Slack whose answers changed shape shows as that: {}",
+        sensing.kept("journal")
+    );
+}
+
 #[test]
 fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
     // More rounds than a unit Slack wouldn't read rests.

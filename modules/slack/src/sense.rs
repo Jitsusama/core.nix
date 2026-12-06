@@ -391,6 +391,7 @@ impl Sense {
                 handed.insert(0, (unit, fields));
             }
         }
+        self.sorts.tells(notes);
         let lines: String = handed
             .into_iter()
             .map(|(unit, fields)| {

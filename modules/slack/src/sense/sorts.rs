@@ -24,14 +24,18 @@
 //! stops one round each time its rest ends and no more; a rest
 //! running is neither cut short nor made longer by a stop. Slack's
 //! answer is its word for a conversation only where it names the one
-//! asked of.
+//! asked of; the first that names another, or none, is said in the
+//! journal by the id asked, since were Slack's answer to change its
+//! shape every conversation would go so, and a count wouldn't show
+//! why.
 
 use std::collections::BTreeMap;
+use std::io::Write;
 
 use serde_json::Value;
 
 use super::unit::{Listed, Sort, sort_of};
-use super::{RESTS_UNREAD, Short, short};
+use super::{RESTS_UNREAD, Short, say, short};
 use crate::{Account, Slack};
 
 /// The asking rounds a conversation Slack wouldn't say the sort of is
@@ -63,6 +67,11 @@ pub struct Sorts {
     /// old. A stop ends its asking round, so no more are held than
     /// that many.
     stopped: BTreeMap<String, u32>,
+    /// The first conversation Slack, asked of it, answered of another
+    /// or named none, until it is said ([`Sorts::tells`]).
+    astray: Option<String>,
+    /// Whether one has been said since the daemon started.
+    told_astray: bool,
 }
 
 impl Sorts {
@@ -120,7 +129,13 @@ impl Sorts {
                 return Err(Short::Stop);
             }
             Some(Some(_)) => None,
-            Some(None) => said.filter(|said| is_of(said, id)).and_then(sort_of),
+            Some(None) => {
+                let of = said.filter(|said| is_of(said, id));
+                if of.is_none() && !self.told_astray {
+                    self.astray.get_or_insert_with(|| id.to_owned());
+                }
+                of.and_then(sort_of)
+            }
         };
         self.stopped.remove(id);
         let Some(sort) = sort else {
@@ -130,6 +145,25 @@ impl Sorts {
         self.unsaid.remove(id);
         self.learn(id, sort);
         Ok(sort)
+    }
+
+    /// Says in `notes` the first conversation Slack answered of another
+    /// than asked, by the id asked, once while the daemon runs: it
+    /// rests as any with no sort said, which the round's count holds
+    /// with every other reason.
+    pub fn tells(&mut self, notes: &mut dyn Write) {
+        if let Some(id) = self.astray.take() {
+            self.told_astray = true;
+            say(
+                notes,
+                &format!(
+                    "<4>Slack, asked what the conversation {id} is, answered of another or \
+                     named none, so it is read for no cell and asked again {RESTS_UNSAID} \
+                     asking rounds on. Where every conversation goes so, Slack's answer has \
+                     changed and this reader no longer follows it. Only the first is said"
+                ),
+            );
+        }
     }
 
     /// Takes that a round asking Slack went by: each rest is one round
