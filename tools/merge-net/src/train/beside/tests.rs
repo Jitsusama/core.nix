@@ -479,10 +479,14 @@ fn a_change_merged_between_the_trains_merges_is_judged_whole_against_each_rider(
 // git couldn't say was taken as nothing shared, at the cost of a run
 // the landing would make again. Here the judge is the landing's last
 // word, and a main no run saw stood on a read that failed: so what
-// can't be read isn't apart.
+// can't be read isn't apart, be it a file's words, the manifest of
+// a crate the change between added or one a rider added. A file a
+// change took away is no failed read: it holds nothing there, and
+// names nothing.
 #[test]
 fn a_change_between_the_trains_merges_that_cant_be_read_isnt_apart() {
-    let (repo, main) = repository("beside-around-unread");
+    let (repo, base) = repository("beside-around-unread");
+    let main = commit(&repo, &base, &[("spare.txt", "spare\n")], &[]);
     let one = commit(&repo, &main, &[("one.txt", "one\n")], &[]);
     let two = commit(&repo, &main, &[("two.txt", "two\n")], &["shared"]);
     let manifest = "[package]\nname = \"theirs\"\n";
@@ -493,31 +497,52 @@ fn a_change_between_the_trains_merges_that_cant_be_read_isnt_apart() {
         &[("theirs/Cargo.toml", manifest), ("theirs/notes.txt", words)],
         &[],
     );
-    let around = Around::of(&repo, &main, [&one, &two], &other);
-    for (file, what) in [
+    let sheds = commit(&repo, &main, &[("kept.txt", "kept\n")], &["spare.txt"]);
+    let shed = Around::of(&repo, &main, [&one, &two], &sheds).judged(&repo);
+    assert!(
+        shed.is_ok(),
+        "a merge that took a file of its own away, beside a rider that took one away \
+         too, wasn't judged apart: {shed:?}"
+    );
+    // A file's words are read only beside a rider that took a path
+    // away, so the manifests are each read beside riders that took
+    // none: their words aren't asked for, and only the crates' read
+    // can say they went unread.
+    let plain = commit(&repo, &main, &[("plain.txt", "plain\n")], &[]);
+    let ours = "[package]\nname = \"ours\"\n";
+    let crated = commit(&repo, &main, &[("ours/Cargo.toml", ours)], &[]);
+    for (second, at, file, held, what) in [
+        (&two, &other, "theirs/notes.txt", words, "words of its own"),
         (
-            "theirs/notes.txt",
-            "a file that may name what a rider took away",
+            &plain,
+            &other,
+            "theirs/Cargo.toml",
+            manifest,
+            "its manifest",
         ),
-        ("theirs/Cargo.toml", "a manifest"),
+        (
+            &crated,
+            &crated,
+            "ours/Cargo.toml",
+            ours,
+            "a rider's manifest",
+        ),
     ] {
+        let around = Around::of(&repo, &main, [&one, second], &other);
+        let whole = around.judged(&repo);
         assert!(
-            around.judged(&repo).is_ok(),
-            "a merge apart from both riders wasn't judged so: {:?}",
-            around.judged(&repo)
+            whole.is_ok(),
+            "a merge apart from both riders wasn't judged so: {whole:?}"
         );
-        let kept = fs::read(repo.join(file)).ok();
-        unreadable(&repo, &around.between, file);
+        unreadable(&repo, at, file);
         let unread = around.judged(&repo);
         assert!(
             unread.is_err(),
-            "a merge was judged apart with {what} of it unread: {unread:?}"
+            "a merge was judged apart with {what} unread: {unread:?}"
         );
         // Written again as it was, the file is the same object.
-        git_in(&repo, &["checkout", "--quiet", "--detach", &main]).unwrap();
-        fs::create_dir_all(repo.join("theirs")).unwrap();
-        fs::write(repo.join(file), kept.unwrap_or_default()).unwrap();
-        git_in(&repo, &["hash-object", "-w", file]).unwrap();
+        fs::write(repo.join(".git/held"), held).unwrap();
+        git_in(&repo, &["hash-object", "-w", ".git/held"]).unwrap();
     }
     fs::remove_dir_all(&repo).unwrap();
 }

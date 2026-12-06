@@ -693,48 +693,31 @@ fn a_change_between_the_trains_own_merges_that_cant_be_judged_reverts_them() {
     }
 }
 
-// A change apart from every rider excuses what it wrote, as it wrote
-// it, and no more. Held by the file's name alone, any words in a file
-// such a change wrote were excused whoever put them there: a merge
-// GitHub worked out otherwise in that very file stood, on a tree no
-// run saw and no judged commit made.
-#[test]
-fn a_merge_that_differs_in_a_file_a_change_apart_wrote_is_reverted() {
-    let landed = landed_by("github-otherwise-in-theirs", |place, origin| Fake {
-        merges_otherwise: Some((2, "elsewhere")),
-        moved_before: Some(2),
-        apart: true,
-        ..Fake::of(place, origin)
-    });
-    assert!(
-        matches!(
-            &landed.landing,
-            Landing::Reverted { reverted, kept, why, .. }
-                if *reverted == [(landed.two.clone(), 102), (landed.one.clone(), 101)]
-                    && kept.is_empty()
-                    && why.contains("holds elsewhere otherwise than")
-        ),
-        "a merge holding words of GitHub's own in a file a change apart wrote stood, or \
-         wasn't told so: {:?}",
-        landed.landing
-    );
-}
-
-// A change apart from every rider excuses only what it changed. A
-// merge GitHub works out otherwise than git gives main a tree no run
-// saw whatever else moved it, and is reverted: alone, where nothing
-// but the train's own merges moved main, and beside a change apart,
-// which didn't write the file that differs.
+// A change apart from every rider excuses only what it changed, as
+// it left it. A merge GitHub works out otherwise than git gives main
+// a tree no run saw whatever else moved it, and is reverted: alone,
+// where nothing but the train's own merges moved main; beside a
+// change apart, which didn't write the file that differs; and in the
+// very file that change wrote. Held by the file's name alone, any
+// words in such a file were excused whoever put them there, and that
+// merge stood, on a tree no judged commit made.
 #[test]
 fn a_merge_github_works_out_otherwise_than_git_is_reverted_beside_a_change_apart_too() {
     let alone = "nothing but the train's own merges moved main";
     let beside = "differs from the tree it tested in otherwise";
-    for (name, moved_before, told) in [
-        ("github-otherwise", None, alone),
-        ("github-otherwise-moved-apart", Some(2), beside),
+    let in_theirs = "holds elsewhere otherwise than";
+    for (name, moved_before, file, told) in [
+        ("github-otherwise", None, "otherwise", alone),
+        ("github-otherwise-moved-apart", Some(2), "otherwise", beside),
+        (
+            "github-otherwise-in-theirs",
+            Some(2),
+            "elsewhere",
+            in_theirs,
+        ),
     ] {
         let landed = landed_by(name, |place, origin| Fake {
-            merges_otherwise: Some((2, "otherwise")),
+            merges_otherwise: Some((2, file)),
             moved_before,
             apart: true,
             ..Fake::of(place, origin)

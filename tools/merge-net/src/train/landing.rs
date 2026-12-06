@@ -34,8 +34,8 @@ pub(super) enum Landing {
     },
     /// GitHub refused the rider at `refused`, for `why`, after merging the
     /// riders at `kept`, which stay landed as `landed`, the tree the
-    /// candidate had after them; the riders after the refused one ride
-    /// again.
+    /// candidate had after them, or that and a change apart from every
+    /// rider between them; the riders after the refused one ride again.
     Partly {
         landed: String,
         kept: Vec<String>,
@@ -444,7 +444,11 @@ fn through(
 /// train lands a candidate cut again on such a move with no run
 /// again, so reverting its merges for one bought nothing and cost
 /// each rider a revert of the revert. Main is fetched afresh to judge
-/// it, in `checkout`, and what can't be fetched isn't judged apart.
+/// it, in `checkout`, said first as main stands on a tree neither
+/// kept nor reverted until it answers, and what can't be fetched
+/// isn't judged apart. A fetch may answer short of the merge GitHub
+/// just made, so it is asked again until the checkout holds that
+/// merge, the judging hanging off it and not off main as fetched.
 fn apart(
     checkout: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -452,10 +456,27 @@ fn apart(
     made: &[(&Merging, String)],
     riding: &[Merging],
 ) -> Result<String, String> {
-    main_of(git).ok_or("what moved main between its merges couldn't be fetched to judge")?;
     let merges: Vec<&str> = made.iter().map(|(_, merge)| merge.as_str()).collect();
     let riders: Vec<&str> = riding.iter().map(|rider| rider.head.as_str()).collect();
-    super::beside::moved_apart(checkout, (base, tested), &merges, &riders)
+    let last = merges.last().ok_or("the train made no merge")?;
+    say!(
+        "merge-net: main moved between the train's merges, which stand unjudged while it \
+         fetches main to judge what moved it"
+    );
+    for again in 0..3 {
+        if again > 0 {
+            std::thread::sleep(PAUSE);
+        }
+        main_of(git).ok_or("what moved main between its merges couldn't be fetched to judge")?;
+        if git(&["cat-file", "-e", &format!("{last}^{{commit}}")]).is_ok() {
+            return super::beside::moved_apart(checkout, (base, tested), &merges, &riders);
+        }
+    }
+    Err(format!(
+        "its last merge {} hadn't reached a fetch of main, so what moved main between its \
+         merges couldn't be judged",
+        short(last)
+    ))
 }
 
 /// The candidate, cut on `base`, as it stood before it merged any of

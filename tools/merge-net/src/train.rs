@@ -1375,10 +1375,14 @@ fn slug_of(url: &str) -> String {
 /// own merges where it fetches to judge what moved main.
 const FETCH_WITHIN: [&str; 4] = ["timeout", "-k", "5", "120"];
 
-/// A stand-in for the red: the bound git is run under for
-/// `arguments`, which is none yet.
-fn within(_arguments: &[&str]) -> &'static [&'static str] {
-    &FETCH_WITHIN[..0]
+/// The bound git is run under for `arguments`: a fetch's, and none
+/// for a word that reaches no remote, or for a clone, which may take
+/// as long as the repository is large.
+fn within(arguments: &[&str]) -> &'static [&'static str] {
+    match arguments.first() {
+        Some(&"fetch") => &FETCH_WITHIN,
+        _ => &[],
+    }
 }
 
 /// What git says in `folder`, or why it failed.
@@ -1386,17 +1390,29 @@ fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
     run_git_within(within(arguments), folder, arguments)
 }
 
-/// A stand-in for the red: as `run_git`, under no bound whatever
-/// `_within` is.
-fn run_git_within(_within: &[&str], folder: &Path, arguments: &[&str]) -> Result<String, String> {
-    let ran = Command::new("git")
+/// As `run_git`, git run under the bound `within`, the words of a
+/// `timeout` or none: one stopped at its bound is said to have given
+/// no answer, as it leaves no word of its own.
+fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<String, String> {
+    let bound_then_git = within.iter().chain(&["git"]);
+    let mut words = bound_then_git.copied();
+    let ran = Command::new(words.next().unwrap_or("git"))
+        .args(words)
         .arg("-C")
         .arg(folder)
         .args(arguments)
         .output()
         .map_err(|error| format!("running git: {error}"))?;
+    // `timeout` ends 124 where it stopped what it ran, and 137 where
+    // that took the kill.
+    let stopped = !within.is_empty() && matches!(ran.status.code(), Some(124 | 137));
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
+    } else if stopped {
+        Err(format!(
+            "git {}: gave no answer in time and was stopped",
+            arguments.join(" ")
+        ))
     } else {
         Err(format!(
             "git {}: {}",
