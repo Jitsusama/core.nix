@@ -686,7 +686,7 @@ fn a_via_machine_is_marked_only_by_its_via_marks() {
         demand::Given {
             via_marks: given,
             makes_within: None,
-            taints: None,
+            ..demand::Given::default()
         },
         "work",
     );
@@ -765,7 +765,7 @@ async fn a_via_machine_given_a_cost_is_counted_by_the_budget_once_it_links() {
         demand::Given {
             via_marks: demand::via_marks(&programs, said).expect("each marks a --via"),
             makes_within: Some(dir.path().join("budget.json")),
-            taints: None,
+            ..demand::Given::default()
         },
         "work",
     );
@@ -821,7 +821,7 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
         via_marks: demand::via_marks(std::slice::from_ref(&harbour), vec![via])
             .expect("it marks a --via"),
         makes_within: None,
-        taints: None,
+        ..demand::Given::default()
     };
     let membership = Realm {
         name: "work".to_owned(),
