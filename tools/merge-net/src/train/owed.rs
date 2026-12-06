@@ -199,7 +199,7 @@ pub(super) fn asked(
     owed.heads.extend(before.iter().cloned());
     let rides = |head: &String| aboard.iter().any(|rider| rider.head == *head);
     owed.heads.retain(rides);
-    // A stand-in for the red: a rider that left keeps its wait.
+    owed.unread.retain(|head, _| rides(head));
     let waited = "its train waited on a run said in another checkout with it aboard, and";
     let mut uncut = Vec::new();
     for rider in known {
