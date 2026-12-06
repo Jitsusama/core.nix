@@ -5919,7 +5919,8 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
 
 /// `sessions` named as this node's book of `starts` names them: the cell
 /// that started each, the title its start gave it, the owner its asker
-/// named and the quest its starter worked on, by its machine and hold.
+/// named, the quest its starter worked on and who its asker said asked
+/// for its cell, by its machine and hold.
 /// The book names the starts this node was asked, on this machine or
 /// relayed to another; past it, a session elsewhere keeps the starter
 /// its own machine's book told the link, and its window's name. A hold
@@ -5942,6 +5943,7 @@ fn named_by_book(sessions: &mut [Session], starts: &starts::Starts) {
         session.title = naming.title.or(session.title.take());
         session.owner = naming.owner;
         session.starter_quest = naming.quest;
+        session.made_by = naming.made_by.map(Box::new);
     }
 }
 
@@ -30519,6 +30521,47 @@ esac
         assert_eq!(listed.title.as_deref(), Some("pi - lane"), "{listed:?}");
     }
 
+    // For the map (Joel, 2026-12-05, "the map should show which cells
+    // create which cells"): a session's record names who asked for its
+    // cell, as the newest line of this node's book for its hold says it,
+    // so a map draws a cell by its maker and not by the hand that ran its
+    // start. A hold started again by one that names none names none.
+    #[tokio::test]
+    async fn a_sessions_record_names_who_its_newest_start_said_asked_for_it() {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let line = |after: i64, by: Value, maker: Option<Value>| {
+            let mut line = json!({
+                "at": at + after, "by": by, "machine": "tern", "held": "5e551011",
+            });
+            if let Some(maker) = maker {
+                line["made_by"] = maker;
+            }
+            line.to_string()
+        };
+        let hand = || json!({"Agent": "fence"});
+        let a_cell = || Some(json!({"cell": "7WRKR1"}));
+        let the_person = || Some(json!("person"));
+        for (book, named) in [
+            (vec![line(0, hand(), a_cell())], a_cell()),
+            (vec![line(0, json!("Person"), the_person())], the_person()),
+            (
+                vec![line(0, hand(), a_cell()), line(1, hand(), the_person())],
+                the_person(),
+            ),
+            (vec![line(0, hand(), a_cell()), line(1, hand(), None)], None),
+        ] {
+            let lines = json!(book.join("\n"));
+            let one =
+                skiff_lists_what_it_relayed_to_tern(Some(&lines), |one| one.held.is_some()).await;
+            let record = serde_json::to_value(&one).expect("a record is said");
+            assert_eq!(
+                record.get("made_by"),
+                named.as_ref(),
+                "after {book:?}: {record}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn the_machine_a_start_landed_on_shows_its_title_too() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -30532,6 +30575,7 @@ esac
             "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
             "started_by": "OAR001", "machine": "kestrel", "held": "5e551011",
             "relayed_from": "skiff", "title": "Draws the lane",
+            "made_by": {"cell": "7WRKR1"},
         });
         fs::write(
             socket.with_file_name("starts.jsonl"),
@@ -30547,6 +30591,12 @@ esac
             listed.title.as_deref(),
             Some("Draws the lane"),
             "{listed:?}"
+        );
+        let record = serde_json::to_value(&listed).expect("a record is said");
+        assert_eq!(
+            record.get("made_by"),
+            Some(&json!({"cell": "7WRKR1"})),
+            "and who its start said asked for it: {record}"
         );
     }
 
@@ -30677,9 +30727,12 @@ esac
         }
         let far_store = Memory::default();
         let held = hold_a_session(dir.path(), &far_store);
+        // Its presence names a maker of its own, which no record takes: a
+        // session doesn't say who asked for it, the book does.
         let presence = json!({
             "session": "0e50", "addresses": ["SAK9FZ"], "title": "pi - lane",
             "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+            "made_by": {"cell": "0WN001"},
         });
         far_store.start_here("0e50", presence, true);
         std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
@@ -30729,17 +30782,22 @@ esac
                 .create(dir.path().join(machine))
                 .expect("the node's folder");
         }
-        // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in.
+        // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in,
+        // and that 7WRKR1 was said to have asked for its cell, which
+        // skiff's never says.
         let near = skiffs.unwrap_or("OAR001");
         let books = [(&far_socket, Some("OAR001")), (&near_socket, skiffs)];
         for (socket, by) in books
             .iter()
             .filter_map(|(socket, by)| Some((*socket, (*by)?)))
         {
-            let started = json!({
+            let mut started = json!({
                 "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
                 "started_by": by, "machine": "kestrel", "held": "5e551011",
             });
+            if socket == &far_socket {
+                started["made_by"] = json!({"cell": "7WRKR1"});
+            }
             fs::write(
                 socket.with_file_name("starts.jsonl"),
                 format!("{started}\n"),
@@ -30785,6 +30843,18 @@ esac
             carried.started_by.as_deref(),
             Some(near),
             "the session carried says the starter skiff's own book holds, else kestrel's"
+        );
+        // Who asked for its cell is said by the node whose book names
+        // them alone: no link carries the word, so skiff names none.
+        let own = listed_as(far_socket.clone(), "0e50", |one| one.started_by.is_some()).await;
+        let said = |one: &Session| {
+            let record = serde_json::to_value(one).expect("a record is said");
+            record.get("made_by").cloned()
+        };
+        assert_eq!(
+            (said(&own), said(&carried)),
+            (Some(json!({"cell": "7WRKR1"})), None),
+            "kestrel's record names who its book says asked, and skiff's none"
         );
 
         for (socket, by) in [(&far_socket, "OAR001"), (&near_socket, near)] {
