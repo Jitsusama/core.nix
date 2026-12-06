@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
 use super::super::hyphae::{Unanswered, far, unnamed};
-use super::far::{LATER, PLAN, asking, dialled, handed, hanging, heard, read_of, record_of, said};
+use super::far::{
+    LATER, PLAN, asking, dialled, handed, hanging, hanging_to_wait, heard, read_of, record_of, said,
+};
 use crate::link::starts::Asks;
 use crate::share::exchange::Places;
 use crate::wire::{Hypha, Reply, Response};
@@ -704,7 +706,13 @@ type Room = super::super::super::Shared<crate::store::memory::Memory>;
 /// Skiff as [`hanging`] has it, declaring itself a worker as a room
 /// does, with osprey kept as the machine that made it.
 fn a_room(dir: &std::path::Path) -> Room {
-    let mut room = hanging(dir, "\"fence\"");
+    a_room_to_wait(dir, None)
+}
+
+/// The same, an ask past the two its node asks at once waiting
+/// `wait` for a turn.
+fn a_room_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> Room {
+    let mut room = hanging_to_wait(dir, "\"fence\"", wait);
     let declared = crate::declared::Declared {
         costs_money: true,
         ..Default::default()
@@ -714,6 +722,11 @@ fn a_room(dir: &std::path::Path) -> Room {
     room.declared = file;
     room.shares = Some(Arc::new(shares_in(dir)));
     room
+}
+
+/// What a lasting machine declares of itself, as its file holds it.
+fn lasting() -> Vec<u8> {
+    serde_json::to_vec(&crate::declared::Declared::default()).expect("a declaration")
 }
 
 /// Waits until `room`'s node reaches `machine` through a link, or no
@@ -743,6 +756,21 @@ async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_besi
     let room = a_room(dir.path());
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
     let (mut wren, mut wrens) = dialled(&room, &carry("wren")).await;
+
+    // A lasting machine is no room, and asks none beside it.
+    let declared = fs::read(&room.declared).expect("the declaration");
+    fs::write(&room.declared, lasting()).expect("it is written");
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": LATER}})) => refused,
+    };
+    assert_eq!(
+        refused.expect("the reader's run"),
+        json!({"Err": unlinked(LATER)}),
+        "a machine that is no worker is refused as it was"
+    );
+    fs::write(&room.declared, declared).expect("it is written again");
 
     let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(&mut tern, &mut read).await;
@@ -814,8 +842,8 @@ async fn a_room_whose_maker_no_link_reaches_reads_a_quest_through_the_rooms_besi
     read.abort();
 }
 
-// The same: where no room beside answers, the session is told at
-// once, with how many were asked and no names, since the maker said
+// The same: where no room beside answers, the session is told once
+// each asked has, with how many were asked and no names, since the maker said
 // of none of them that it was given the quest. Eight are out at a
 // time, the next asked as one of those answers. A link whose own end
 // asked nothing, since nothing proves its far end, is none of them;
@@ -905,20 +933,26 @@ async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_besid
         none,
         "a room no link reaches refuses as it did"
     );
-    // A machine that declares nothing is no room, and asks none.
+    // A machine that declares nothing is no room, and asks none;
+    // nor is one that declares itself a lasting machine.
     let declared = fs::read(&room.declared).expect("the declaration");
-    fs::remove_file(&room.declared).expect("it is taken away");
     let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
-    let refused = tokio::select! {
-        biased;
-        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
-        refused = asking(&room, json!({"Hyphae": {"quest": LATER}})) => refused,
-    };
-    assert_eq!(
-        refused.expect("the reader's run"),
-        none,
-        "a machine that declares nothing asks no machine beside it"
-    );
+    for lasting in [None, Some(lasting())] {
+        match lasting {
+            None => fs::remove_file(&room.declared).expect("it is taken away"),
+            Some(lasting) => fs::write(&room.declared, lasting).expect("it is written"),
+        }
+        let refused = tokio::select! {
+            biased;
+            handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
+            refused = asking(&room, json!({"Hyphae": {"quest": LATER}})) => refused,
+        };
+        assert_eq!(
+            refused.expect("the reader's run"),
+            none,
+            "a machine that is no worker asks no machine beside it"
+        );
+    }
     fs::write(&room.declared, declared).expect("it is written again");
 
     let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
@@ -1204,11 +1238,10 @@ async fn a_room_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
         handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
         refused = asking(&room, named) => refused,
     };
-    let refused = refused.expect("the reader's run");
-    let why = refused["Err"].as_str().expect("a refusal");
-    assert!(
-        !why.contains("hangs from no machine") && !why.contains("names a document so"),
-        "a document no record could name is refused as it always was: {why}"
+    assert_eq!(
+        refused.expect("the reader's run"),
+        json!({"Err": "this node holds no such quest"}),
+        "a document no record could name is refused as it always was"
     );
 
     let siblings = dir.path().join("state").join("siblings");
@@ -1224,4 +1257,72 @@ async fn a_room_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
         json!({"Err": "this node's index holds no such quest"}),
         "a record that can't be looked at has no machine asked"
     );
+}
+
+// The same: a room that hangs from no machine keeps its maker's
+// record all the same. Where that names a room a link reaches for a
+// quest, that room is asked and no other, as on a room that hangs
+// from a machine: the maker's word bounds who hears of a quest.
+#[tokio::test]
+async fn a_room_that_hangs_from_none_asks_the_rooms_its_record_names_and_no_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = a_room(dir.path());
+    room.lends_from = None;
+    maker_said_given(&shares_in(dir.path()), "wren", WRENS);
+    let (mut tern, _terns) = dialled(&room, &carry("tern")).await;
+    let (mut wren, mut wrens) = dialled(&room, &carry("wren")).await;
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    let asked = handed(&mut wren, &mut read).await;
+    assert_eq!(
+        asked["asked"]["Hypha"]["quest"],
+        json!(WRENS),
+        "wren, which the record names, is asked"
+    );
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(WRENS)}}});
+    said(&mut wrens, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("wren", &answer),
+        "and its answer is read as wren's"
+    );
+    // Tern heard nothing of that quest: the next it is handed is
+    // its first ask, for a quest the record names no room for.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    let asked = handed(&mut tern, &mut read).await;
+    assert_eq!(
+        (&asked["ask"], &asked["asked"]["Hypha"]["quest"]),
+        (&json!(0), &json!(LATER)),
+        "tern heard nothing of a quest the record names wren for: {asked}"
+    );
+    read.abort();
+}
+
+// The same: a room that hangs from no machine asks the rooms beside
+// it for as many quests at once as any room asks, a session's read
+// past them told to ask again, so what its sessions cost the rooms
+// beside it is bounded.
+#[tokio::test]
+async fn a_room_that_hangs_from_none_asks_the_rooms_beside_it_for_two_quests_at_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = a_room_to_wait(dir.path(), Some(Duration::from_secs(1)));
+    room.lends_from = None;
+    let (mut tern, _terns) = dialled(&room, &carry("tern")).await;
+    let mut first = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    handed(&mut tern, &mut first).await;
+    let mut second = asking(&room, json!({"Hyphae": {"quest": WRENS}}));
+    handed(&mut tern, &mut second).await;
+    let third = tokio::select! {
+        biased;
+        handed = heard(&mut tern) => panic!("a third at once was handed: {handed}"),
+        refused = asking(&room, json!({"Hyphae": {"quest": BOTH}})) => refused,
+    };
+    assert_eq!(
+        third.expect("the reader's run"),
+        json!({"Err": "this node is asking the machines beside it for as many quests as it \
+                       asks at once; ask again"}),
+        "a third that found no turn is told to ask again"
+    );
+    first.abort();
+    second.abort();
 }

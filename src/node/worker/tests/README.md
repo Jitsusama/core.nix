@@ -28,7 +28,10 @@ area, each a module of `tests.rs` that shares its helpers:
   it was asked, a refusal counts those asked and says to ask again
   where one of them did, a machine its own link refused for is none
   of them and the log counts it, and a record that can't be looked
-  at asks none, hang the room from a machine or from none.
+  at asks none, hang the room from a machine or from none. A room
+  that hangs from none asks the rooms its record names and no other,
+  two quests at once, and a machine that declares itself lasting
+  asks none.
 - `elsewhere.rs`: which machine a quest was read from, said to a
   room's session. On the quest's own answer where another machine
   answered it, by the name the link knows that machine by; and in the
