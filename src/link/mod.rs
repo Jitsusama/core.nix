@@ -2706,6 +2706,8 @@ enum Sends {
 /// end that is a worker and for one yet to say: by them this
 /// machine's node knows the other machine was asked nothing
 /// ([`crate::node`]'s worker socket; PROTOCOL.md says them too).
+/// An end and its node may be of two builds, so a rewording keeps
+/// the node reading the old words too until no older end is left.
 pub(crate) const NO_QUEST_ASKED: [&str; 2] = [
     "so no quest is asked of it",
     "so no quest is asked of it yet; ask again",

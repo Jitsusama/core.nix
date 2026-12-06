@@ -1519,7 +1519,11 @@ The lines are:
     copy under the name it says, and a room asks rooms no record
     names. An end started by a build older than this holds none of
     it until it ends, which a newer build's install brings about
-    within a minute or so where the end can say what it runs.
+    within a minute or so where the end can say what it runs. And
+    an end holds whether its machine is a worker as its node last
+    said it, each keep at the latest: one whose machine's
+    declaration couldn't be read, or wasn't yet written, as it was
+    said sends as a lasting machine's until the next.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
@@ -10324,8 +10328,15 @@ in the order of their names: eight are out at once, the next asked as
 one of those answers or refuses, and thirty-two are asked at most, all
 within the ninety seconds that began as the machine hung from was
 asked. One that says nothing holds one of the eight until then, and
-eight that say nothing hold the read. Each answers by its own record
-of what the machine that made it said this room was given or reaches,
+eight that say nothing hold the read; where none answers, the refusal
+comes once each machine asked has answered or been waited on, so one
+that says nothing holds it until the ninety seconds end. A room that
+hangs from none whose record does name machines a link here reaches
+for the quest asks those and no other, and it asks for as many quests
+at once as any node asks, a read past them refused
+`this node is asking the machines beside it for as many quests as it
+asks at once; ask again`. Each answers by its own record of what the
+machine that made it said this room was given or reaches,
 as it answers any room beside it, so a room that never heard its
 maker, which keeps no record, reads what the rooms beside it hold for
 it. What is read so rests on the word of the room that answers, where
@@ -10341,8 +10352,9 @@ or line doesn't hold it to. An end that takes the name of the machine
 hung from by no key is asked nothing either, and while its link stands
 that machine is one that can't be asked. A machine asked nothing isn't
 counted: one this machine's own link refused for, or whose link
-dropped before it took the ask; the log says how many. The node knows
-the first by the refusal's last words (`so no quest is asked of it`,
+dropped before it took the ask; where none answers, the log says how
+many. The node knows the first by the refusal's last words
+(`so no quest is asked of it`,
 `so no quest is asked of it yet; ask again`,
 `is too old to carry a quest's ask` and
 `is too old to answer a quest asked of it`), which a machine that was
@@ -10350,8 +10362,7 @@ asked could write too: one beside then goes uncounted, and the machine
 hung from is read as asked nothing. Where none answers, the refusal
 ends
 `; nor did any machine beside it that a link here proves answer for
-it: <n> asked`, naming none, since their maker said of none of them
-that it was given the quest, and
+it: <n> asked`, naming none, and
 `, <m> of which said to ask again; ask again` after it where any of
 them can't answer now; where none was asked the refusal is as it was.
 A room that hangs from no machine says
