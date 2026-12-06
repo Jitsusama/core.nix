@@ -8092,6 +8092,51 @@ mod tests {
         );
     }
 
+    // The end waits for another that is laying the mark within what is
+    // left of the wait it gave its node, and none of its own on top,
+    // which would pass what its dialler waits on a hello: with the lock
+    // held and its node settling the realm late, it has joined by the
+    // wait's end, having laid no mark. The next end lays it once the
+    // lock is let go.
+    #[test]
+    fn a_dialled_links_end_waits_for_the_mark_within_what_its_node_left() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        let claims = state.join("claims");
+        std::fs::create_dir_all(&claims).expect("the claims");
+        let own = std::fs::Permissions::from_mode(0o700);
+        std::fs::set_permissions(&claims, own).expect("its own");
+        let lock = claims.join("ends.keep-copies.lock");
+        let laying = std::fs::File::create(lock).expect("the lock");
+        laying.lock().expect("held as another end holds it");
+
+        let waits = (Duration::from_millis(1500), Duration::from_millis(5));
+        let began = Instant::now();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                // As a node that starts late: no change says a link waits.
+                std::thread::sleep(Duration::from_millis(1200));
+                mycelium::place::settle_realm(state, "work").expect("its node settles it");
+            });
+            super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+                .expect("the realm is settled in time, so it joins");
+        });
+        let waited = began.elapsed();
+        assert!(
+            waited < Duration::from_millis(2200),
+            "within the wait it gave its node: {waited:?}"
+        );
+        let mark = claims.join("ends.keep-copies");
+        assert!(!mark.exists(), "having laid no mark");
+        laying.unlock().expect("let go");
+        super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+            .expect("the realm is settled, so it joins");
+        assert!(mark.is_file(), "the next end lays it");
+    }
+
     // A link SSH starts is given no name, so it goes by the one its node
     // records. A node records it before its realm, so a link that waited
     // finds it at its first look; where one of the machine's own commands
