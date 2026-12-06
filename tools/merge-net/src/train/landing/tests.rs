@@ -51,6 +51,9 @@ pub(super) struct Fake {
     moved_after: Option<u64>,
     /// Whether that other change stands apart from every rider.
     apart: bool,
+    /// A pull request before whose merge a change of this file alone
+    /// lands on main too, apart from every rider.
+    also_lands: Option<(u64, &'static str)>,
     /// The pull request GitHub merges otherwise than git does, its
     /// merge holding a file no rider wrote.
     merges_otherwise: Option<u64>,
@@ -83,6 +86,7 @@ impl Fake {
             moved_before: None,
             moved_after: None,
             apart: false,
+            also_lands: None,
             merges_otherwise: None,
             revert_fails: None,
             revert_unopened: None,
@@ -210,6 +214,11 @@ impl Hub for Fake {
             }
             asked_late.get_or_insert_with(|| merging.clone());
             return Err("gh api: gh: Server Error (HTTP 502)".to_owned());
+        }
+        if let Some((before, file)) = self.also_lands
+            && before == number
+        {
+            self.lands(file)?;
         }
         if self.moved_before == Some(number) {
             self.elsewhere()?;
@@ -575,6 +584,33 @@ fn a_change_apart_merged_before_a_refusal_leaves_the_merges_made_landed() {
         ["one", "elsewhere"],
         "main doesn't hold the rider merged and the change before it"
     );
+}
+
+// Each change between the train's own merges is judged, the first
+// and the last: one that shares with a rider reverts the merges
+// whichever change apart from every rider landed beside it.
+#[test]
+fn a_change_that_shares_beside_one_apart_between_the_trains_own_merges_reverts_them() {
+    for (name, shares_before, apart_before) in [
+        ("github-moved-shares-first", 1, 2),
+        ("github-moved-shares-last", 2, 1),
+    ] {
+        let landed = landed_by(name, |place, origin| Fake {
+            moved_before: Some(shares_before),
+            also_lands: Some((apart_before, "another")),
+            ..Fake::of(place, origin)
+        });
+        assert!(
+            matches!(
+                &landed.landing,
+                Landing::Reverted { reverted, why, .. }
+                    if reverted.len() == 2 && why.contains("shares two with the rider")
+            ),
+            "merges around a change that shares with a rider stood, as one apart landed \
+             beside it: {:?}",
+            landed.landing
+        );
+    }
 }
 
 // What moved main between the train's merges is fetched to be judged,

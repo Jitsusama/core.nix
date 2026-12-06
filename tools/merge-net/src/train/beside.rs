@@ -27,10 +27,14 @@
 //! merges each rider on main as it is then, and a merge between the
 //! train's own gives main a tree no run saw, which the train reverts
 //! (`landing::through`): the landing is marked from before its first
-//! look at main until its run ends. A change told it may merge that
-//! merges only once the landing began isn't held by the mark, as one
-//! told so before the run began never was. And where a rider's head
-//! can't be had to judge.
+//! look at main until its run ends. And where a rider's head can't be
+//! had to judge.
+//!
+//! A change told it may merge that merges only once the landing began
+//! isn't held by the mark, and may land between the train's own
+//! merges. The landing judges it then as it was judged here
+//! (`moved_apart`): apart from every rider of the run, the train's
+//! merges stand around it, and else they are reverted as they were.
 
 use std::fs;
 use std::io::Write;
@@ -231,6 +235,68 @@ fn apart(repo: &Path, main: &str, head: &str, riders: &[String]) -> Result<(), S
         }
     }
     Ok(())
+}
+
+/// Whether what moved main between the train's own merges, `made`,
+/// its last last, stands apart from each of `riders`, the heads of
+/// its run, judged in the checkout `repo`, which holds main as it
+/// stands: what moved it, for the train to say, or why its merges
+/// don't stand. `base` is the main the candidate was cut on, and
+/// `tested` the commit whose tree the train tested. A last merge that
+/// differs from that tree in a file no such change wrote is GitHub's
+/// own doing, which nothing here excuses, and what can't be read is
+/// judged as nothing.
+pub(super) fn moved_apart(
+    repo: &Path,
+    (base, tested): (&str, &str),
+    made: &[&str],
+    riders: &[&str],
+) -> Result<String, String> {
+    let last = made.last().ok_or("the train made no merge")?;
+    let since = format!("{base}..{last}");
+    let line = crate::git_at(repo, &["rev-list", "--first-parent", &since])?;
+    let mut moved = Vec::new();
+    for commit in line.lines().filter(|commit| !made.contains(commit)) {
+        let before = format!("{commit}^");
+        moved.push(Change {
+            head: commit,
+            files: crate::touched_in(repo, &before, commit)?,
+            gone: ready::gone_in(repo, &before, commit)?,
+        });
+    }
+    if moved.is_empty() {
+        return Err("nothing but the train's own merges moved main".to_owned());
+    }
+    let wrote = |file: &String| moved.iter().any(|change| change.files.contains(file));
+    if let Some(file) = crate::touched_in(repo, tested, last)?
+        .iter()
+        .find(|file| !wrote(file))
+    {
+        return Err(format!(
+            "its last merge differs from the tree it tested in {}, which nothing else that \
+             moved main changed",
+            super::manager::said_on(file)
+        ));
+    }
+    for ours in &moved {
+        let crates = Crates::at(repo, ours.head);
+        for rider in riders {
+            let theirs = Change::of(repo, base, rider)?;
+            if let Some(file) = shared(repo, &crates, ours, &theirs).first() {
+                return Err(format!(
+                    "{}, merged between the train's own merges, shares {} with the rider {}",
+                    short(ours.head),
+                    super::manager::said_on(file),
+                    short(rider)
+                ));
+            }
+        }
+    }
+    let moved: Vec<&str> = moved.iter().map(|change| short(change.head)).collect();
+    Ok(format!(
+        "{} moved main between the train's own merges and shares nothing with any rider",
+        moved.join(", ")
+    ))
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! Landing a passed candidate: its riders merged through the hub once
 //! main is still its base, the train's last merge held to the candidate's
-//! tree, and the merges reverted when it isn't.
+//! tree, and the merges reverted when it isn't, unless all that differs
+//! is a change between them that stands apart from every rider.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -80,7 +81,7 @@ pub(super) fn land(
             if let Some(spoke) = &spoke {
                 say!("merge-net: {}", cut_again_said(&base, &going, spoke));
             }
-            return through(git, hub, &base, &going, &riding);
+            return through(checkout, git, hub, (&base, &going), &riding);
         }
         let whole = cut(git, &main, &riding).is_ok_and(|again| again.merged.len() == merged.len());
         let Ok(head) = git(&["rev-parse", "HEAD"]) else {
@@ -331,7 +332,8 @@ fn thrice<T>(ask: impl Fn() -> Result<T, String>) -> Result<T, String> {
 /// candidate's. GitHub merges each on main as it is when asked, so one
 /// that landed meanwhile, or a merge GitHub works out otherwise than git,
 /// gives main a tree no gate ran; then each merge made is reverted, the
-/// newest first. A merge GitHub refuses stops it short, and the merges
+/// newest first, unless what landed meanwhile stands apart from every
+/// rider (`apart`). A merge GitHub refuses stops it short, and the merges
 /// before it stay, held to the tree the candidate had after them: each
 /// passed its own checks, and on 19 November reverting two of them for a
 /// draft behind them cost both their owners a revert of the revert. When
@@ -342,10 +344,10 @@ fn thrice<T>(ask: impl Fn() -> Result<T, String>) -> Result<T, String> {
 /// stops it at once, keeping every merge and saying so, as reverting
 /// under one that stands would leave main a tree nobody wrote.
 fn through(
+    checkout: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     hub: &dyn Hub,
-    base: &str,
-    candidate: &str,
+    (base, candidate): (&str, &str),
     riding: &[Merging],
 ) -> Landing {
     let mut made: Vec<(&Merging, String)> = Vec::new();
@@ -391,11 +393,23 @@ fn through(
         .and_then(|at| git(&["rev-parse", &format!("{at}^{{tree}}")]).map(|tree| (at, tree)));
     let landed_as_tested = |why: String| match (thrice(|| hub.tree(last)), &tested) {
         (Ok(merged), Ok((_, tree))) if merged == *tree => Ok(()),
-        (Ok(_), Ok((at, _))) => Err(format!(
-            "{why}GitHub's merge {} doesn't hold the tree the train tested at {}",
-            short(last),
-            short(at)
-        )),
+        (Ok(_), Ok((at, _))) => {
+            let unheld = format!(
+                "{why}GitHub's merge {} doesn't hold the tree the train tested at {}",
+                short(last),
+                short(at)
+            );
+            match apart(checkout, git, (base, at), &made, riding) {
+                Ok(moved) => {
+                    say!(
+                        "merge-net: {unheld}, as {moved}: the train's merges stand, and its \
+                         run speaks for them as for a candidate cut again"
+                    );
+                    Ok(())
+                }
+                Err(not) => Err(format!("{unheld}, and {not}")),
+            }
+        }
         (Ok(_), Err(error)) => Err(format!(
             "{why}the train couldn't say which tree it tested: {error}"
         )),
@@ -419,6 +433,29 @@ fn through(
         Ok(()) => Landing::Landed(last.clone()),
         Err(why) => reverted(hub, &made, why),
     }
+}
+
+/// Whether what moved main between the merges `made`, whose last
+/// doesn't hold the tree tested at `tested`, stands apart from each of
+/// `riding`, the riders of the run cut on `base`: what moved it, or
+/// why the merges don't stand. A change `ready` judged apart from
+/// every rider merges beside a run (`beside`), and one told so before
+/// the landing began may merge between the train's own merges. The
+/// train lands a candidate cut again on such a move with no run
+/// again, so reverting its merges for one bought nothing and cost
+/// each rider a revert of the revert. Main is fetched afresh to judge
+/// it, in `checkout`, and what can't be fetched isn't judged apart.
+fn apart(
+    checkout: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    (base, tested): (&str, &str),
+    made: &[(&Merging, String)],
+    riding: &[Merging],
+) -> Result<String, String> {
+    main_of(git).ok_or("what moved main between its merges couldn't be fetched to judge")?;
+    let merges: Vec<&str> = made.iter().map(|(_, merge)| merge.as_str()).collect();
+    let riders: Vec<&str> = riding.iter().map(|rider| rider.head.as_str()).collect();
+    super::beside::moved_apart(checkout, (base, tested), &merges, &riders)
 }
 
 /// The candidate, cut on `base`, as it stood before it merged any of
