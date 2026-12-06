@@ -10,12 +10,14 @@
 # switch waited 45 minutes for someone to step away, though what it
 # restarted was polkit and the disk guard, which nobody sees.
 #
-# One naming a unit it spares still goes, with away set, once each
-# account with a manager running has had no key or pointer for away's
-# seconds, as its shell's mark says: the compositor's own idle, which a
-# screen kept awake doesn't stop, unlike logind's. On 6 December a
-# screen kept awake for a week held every such switch its whole 45
-# minutes, the person asleep. A mark that isn't there, is a link, says
+# One naming a unit it spares still goes, with away set, once the
+# account of each unlocked session on the screens has a mark of its
+# shell's that has said it is away for away's seconds, and no swayidle
+# mark beside it: the compositor's own idle, which a screen kept awake
+# doesn't stop, unlike logind's. On 6 December a screen kept awake for a
+# week held every such switch its whole 45 minutes, the person asleep.
+# The seconds count from the mark saying away, which the shell says ten
+# minutes after the last key. A mark that isn't there, is a link, says
 # anything else or was written within those seconds waits. What let a
 # switch go, nobody there, the person away or none it spares, opens the
 # journal's line saying it went; update-to-main says its own cap.
@@ -118,15 +120,21 @@ say() {
 }
 
 # Says, once a pair, that the switch goes as nobody is at the machine,
-# when a system is named and the cache can be written, so it says it of
-# a pair it can't read and of a cache it can't write nothing, and goes.
+# when a system is named and what was said can be kept in the cache.
+# Nothing in it can fail, so nobody there goes, as it always has.
 nobody_there() {
-  local named=${UPDATE_TO_MAIN_SYSTEM:-} running key
-  [[ -n ${named} && -d ${named} && -d ${cache} && -w ${cache} ]] || return 0
+  local named=${UPDATE_TO_MAIN_SYSTEM:-} running key said line last=
+  [[ -n ${named} && -d ${named} ]] || return 0
   running=$(readlink -f "${current}") || return 0
   key=$(printf '%s %s\n' "${running}" "${named}" | sha256sum | cut -c1-32) || return 0
-  list=${cache}/while-here-${key}
-  say went "update-to-main: the switch to ${named} goes, as nobody is at the machine: its screens are locked, or nobody is signed in"
+  said=${cache}/while-here-${key}.said-went
+  line="update-to-main: the switch to ${named} goes, as nobody is at the machine: its screens are locked, or nobody is signed in"
+  if [[ -f ${said} ]]; then
+    last=$(< "${said}") || last=
+  fi
+  [[ ${line} != "${last}" ]] || return 0
+  { printf '%s\n' "${line}" > "${said}"; } 2> /dev/null || return 0
+  systemd-cat -t update-to-main-while-here printf '%s\n' "${line}" || true
 }
 
 # Whether someone is there is someone-is-here.sh's, as without
@@ -156,8 +164,9 @@ shape=$(jq -r '
       and (.command | length) > 0 and (.why | type) == "string")
     and (.away == null or ((.away | type) == "object"
       and (.away.mark | type) == "string" and (.away.mark | test("^[A-Za-z0-9._-]+$"))
-      and (.away.says | type) == "string" and (.away.seconds | type) == "number"
-      and .away.seconds == (.away.seconds | floor) and .away.seconds > 0))
+      and (.away.says | type) == "string" and (.away.says | test("^[A-Za-z0-9._-]+$"))
+      and (.away.seconds | type) == "number"
+      and (.away.seconds | tostring | test("^[1-9][0-9]{0,8}$"))))
   then "whole" else "short" end' "${settings}")
 if [[ ${shape} != whole ]]; then
   waits "its settings don't hold spares, sparesSlices, handsOver, waitsWhile and away as it reads them"
@@ -181,39 +190,91 @@ fi
 # clock's future is no one away. Its words name no count, so a wait it
 # causes reads the same each second and is said once.
 away_enough() {
-  local bus folder mark says seconds now written word found=
+  local mark says seconds now uids uid folder written word
   away_for=
   not_away=
   mark=$(jq -r '.away.mark // ""' "${settings}")
   [[ -n ${mark} ]] || return 0
   says=$(jq -r '.away.says' "${settings}")
   seconds=$(jq -r '.away.seconds' "${settings}")
+  uids=$(at_the_screens)
+  if [[ ${uids} == *"?"* ]]; then
+    not_away="it couldn't ask logind whose sessions are on the screens"
+    return 0
+  fi
+  if [[ -z ${uids} ]]; then
+    not_away="no unlocked session on the screens has a mark to say it is away"
+    return 0
+  fi
   now=$(date +%s)
-  for bus in "${runtime}"/*/bus; do
-    [[ -e ${bus} ]] || continue
-    folder=${bus%/bus}
-    if [[ -L ${folder}/${mark} || ! -f ${folder}/${mark} ]]; then
-      not_away="account ${folder##*/} has no ${mark} to say whether a key or pointer came"
+  while IFS= read -r uid; do
+    folder=${runtime}/${uid}
+    # swayidle's mark is up for two minutes from a key or touch, which an
+    # honest mark long away can't stand beside: one a hung shell left is.
+    if [[ -e ${folder}/someone-at-the-machine ]]; then
+      not_away="account ${uid} pressed a key or touched within two minutes, by swayidle's mark"
       return 0
     fi
-    word=$(head -c 64 "${folder}/${mark}" | head -n 1 | LC_ALL=C tr -cd 'A-Za-z0-9 ._-') || word=
+    if [[ -L ${folder}/${mark} || ! -f ${folder}/${mark} ]]; then
+      not_away="account ${uid} has no ${mark} to say it is away"
+      return 0
+    fi
+    # Read with no lock held and a time of its own, so a mark swapped for
+    # a pipe holds nothing; what it says is never said back, so a mark
+    # swapped for a link tells its account nothing of what root read.
+    word=$(timeout -k 1 2 head -c 64 "${folder}/${mark}" 9>&- | head -n 1 \
+      | LC_ALL=C tr -cd 'A-Za-z0-9 ._-') || word=
     if [[ ${word} != "${says}" ]]; then
-      not_away="account ${folder##*/}'s ${mark} says ${word:-nothing}, not ${says}"
+      not_away="account ${uid}'s ${mark} doesn't say ${says}"
       return 0
     fi
     written=$(stat -c %Y "${folder}/${mark}")
-    if ((written > now || now - written < seconds)); then
-      not_away="a key or pointer came within ${seconds} s by account ${folder##*/}'s ${mark}"
+    # Only a comparison that holds is away: one bash can't make waits.
+    if ! ((written <= now && now - written >= seconds)); then
+      not_away="account ${uid}'s ${mark} has said ${says} for under ${seconds} s"
       return 0
     fi
-    found=1
-  done
-  if [[ -z ${found} ]]; then
-    not_away="no account has a manager running to say whether a key or pointer came"
+  done <<< "${uids}"
+  away_for=${seconds}
+}
+
+# Prints the accounts, by id, of each unlocked local graphical session,
+# those someone-is-here.sh counts as someone at the machine, once each,
+# or a ? when logind can't say. Wall-clock time counts a sleep as time
+# away, but a session going to sleep locks first, and a locked one counts
+# as nobody there.
+at_the_screens() {
+  local sessions id uid said key value class type remote locked found=
+  budget
+  if ! sessions=$(timeout -k 2 "${left}" loginctl list-sessions --no-legend 9>&-); then
+    echo '?'
     return 0
   fi
-  away_for=${seconds}
-  not_away=
+  while read -r id uid _; do
+    [[ -n ${id} ]] || continue
+    budget
+    if ! said=$(timeout -k 2 "${left}" loginctl show-session "${id}" \
+      -p Class -p Type -p Remote -p LockedHint 9>&-); then
+      echo '?'
+      return 0
+    fi
+    class='' type='' remote='' locked=''
+    while IFS='=' read -r key value; do
+      case ${key} in
+        Class) class=${value} ;;
+        Type) type=${value} ;;
+        Remote) remote=${value} ;;
+        LockedHint) locked=${value} ;;
+        *) ;;
+      esac
+    done <<< "${said}"
+    [[ ${class} == user && ${remote} == no && ${locked} == no ]] || continue
+    case ${type} in
+      wayland | x11 | mir) found+="${uid}"$'\n' ;;
+      *) ;;
+    esac
+  done <<< "${sessions}"
+  printf '%s' "${found}" | sort -u
 }
 
 # Keeps why the list couldn't be read, so it's read again only once that's
@@ -458,7 +519,7 @@ if [[ -n ${named} ]]; then
     say list "update-to-main: the switch to ${system} would stop or restart ${named}, which it spares, so it waits for nobody at the machine; the rest it would: ${rest:-none}"
     waits "the switch would stop or restart ${named}, which it spares${not_away:+, and ${not_away}}"
   fi
-  say list "update-to-main: the switch to ${system} would stop or restart ${named}, which it spares, so it goes with someone at the machine only after ${away_for} s with no key or pointer, once none of its checks waits; the rest it would: ${rest:-none}"
+  say list "update-to-main: the switch to ${system} would stop or restart ${named}, which it spares, so it goes with someone at the machine only once each account at the screens has been away ${away_for} s by its mark, and none of its checks waits; the rest it would: ${rest:-none}"
 else
   say list "update-to-main: the switch to ${system} would stop or restart only ${rest:-nothing}, none it spares, so it goes with someone at the machine once none of its checks waits"
 fi
@@ -480,12 +541,11 @@ for ((check = 0; check < count; check++)); do
   esac
 done
 
-if [[ ! -e ${list}.went ]]; then
-  touch "${list}.went"
-  if [[ -n ${named} ]]; then
-    say went "update-to-main: the switch to ${system} goes, as no key or pointer came for ${away_for} s, though it would stop or restart ${named}, which it spares, and none of its checks waits"
-  else
-    say went "update-to-main: the switch to ${system} goes with someone at the machine: it would stop or restart none it spares, and none of its checks waits"
-  fi
+# Said once while it's the last said of this pair, so a pair that goes a
+# second time for another reason says that reason too.
+if [[ -n ${named} ]]; then
+  say went "update-to-main: the switch to ${system} goes, as each account at the screens has said it is away for ${away_for} s by its mark, though it would stop or restart ${named}, which it spares, and none of its checks waits"
+else
+  say went "update-to-main: the switch to ${system} goes with someone at the machine: it would stop or restart none it spares, and none of its checks waits"
 fi
 goes

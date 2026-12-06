@@ -13,7 +13,11 @@
 # what they were asked, and refusing what a real one would do harm with.
 # Someone is at it while swayidle's mark is up, or the shell's lock says
 # anything but locked (someone-is-here.sh, the script it's given). A unit
-# the dry run keeps that hands itself over counts as one restarted.
+# the dry run keeps that hands itself over counts as one restarted. With
+# away set, one naming what it spares goes once each unlocked session's
+# account has a mark saying away for its seconds and no swayidle mark,
+# and any other mark waits. Nobody there, it goes and says so, even with
+# nowhere to keep that it said it.
 #
 #   while-here-test.sh WHILE-HERE SOMEONE-IS-HERE
 set -euo pipefail
@@ -70,7 +74,8 @@ cat > "${work}/bin/id" << EOF
 case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
 EOF
 # loginctl lists the test's sessions file, a line a session as "ID CLASS
-# TYPE REMOTE LOCKED [STATE [ACTIVE]]", and the ids in listed-only, and
+# TYPE REMOTE LOCKED [STATE [ACTIVE [UID]]]", its account 1000 unless
+# it says, and the ids in listed-only, and
 # says each one's properties as logind does, leaving out one written as
 # -, taking a session with no state as active and one with no word of
 # its seat as the active one, and failing for an id the sessions file
@@ -80,7 +85,7 @@ cat > "${work}/bin/loginctl" << EOF
 #!${BASH}
 [ ! -e ${work}/loginctl-fails ] || { echo 'Failed to connect to bus' >&2; exit 1; }
 case "\$1" in
-  list-sessions) awk '{ print \$1, 1000, "someone", "seat0", 1, \$2, "tty1", "no", "-" }' \
+  list-sessions) awk '{ print \$1, (\$8 == "" ? 1000 : \$8), "someone", "seat0", 1, \$2, "tty1", "no", "-" }' \
     ${work}/sessions ${work}/listed-only ;;
   show-session) awk -v id="\$2" -f ${work}/show-session.awk ${work}/sessions ;;
   *) echo "loginctl: asked \$*" >&2; exit 3 ;;
@@ -519,11 +524,14 @@ again
   || fail "a check that left a process holding its error stream held it $((SECONDS - began)) s: ${said}"
 rm "${work}/leaves"
 
-# With away set, a switch naming what it spares goes once each account
-# with a manager running has a mark saying its word, written at least its
-# seconds ago, and its checks don't wait; a mark too new, saying another
-# word, missing, a link or from the clock's future waits, as does an
-# account without one. Its journal line opens with what let it go.
+# With away set, a switch naming what it spares goes once the account of
+# each unlocked session on the screens has a mark saying its word, written
+# at least its seconds ago, with no swayidle mark beside it, and its
+# checks don't wait; an account with a manager and no such session isn't
+# asked. A mark too new, saying another word, missing, a link or from the
+# clock's future waits, as does a swayidle mark beside an old one, any
+# one account's, or no unlocked session to ask. Its journal line opens
+# with what let it go.
 away_set() {
   cat > "${settings}" << EOF
 {"spares": ["niri.service"], "sparesSlices": [], "handsOver": [],
@@ -535,56 +543,106 @@ EOF
 away_set
 printf 'would restart the following units: niri.service\n' > "${work}/system-said"
 : > "${work}/user-said"
+# Someone there by two unlocked sessions of two accounts, and a third
+# account with a manager running and no session.
+rm "${work}/run/1000/someone-at-the-machine"
+printf '2 user wayland no no active yes 1000\n3 user wayland no no active yes 1001\n' > "${sessions}"
+mkdir -p "${work}/run/1002"
+touch "${work}/run/1002/bus"
 now=$(date +%s)
 long=$((now - 700))
-for account in 1000 1001; do
-  echo away > "${work}/run/${account}/away"
-  touch -d "@${long}" "${work}/run/${account}/away"
-done
+away() {
+  printf '%s\n' "$2" > "${work}/run/$1/away"
+  touch -d "@$3" "${work}/run/$1/away"
+}
+away 1000 away "${long}"
+away 1001 away "${long}"
 run
-[[ ${answer} == 1 ]] || fail "a switch restarting niri.service waited after ten minutes away: ${said}"
-grep -q "switch to ${work}/new-${count} goes, as no key or pointer came for 600 s, though it would stop or restart niri.service" "${journal}" \
+[[ ${answer} == 1 ]] || fail "a switch restarting niri.service waited with both accounts away: ${said}"
+grep -q "switch to ${work}/new-${count} goes, as each account at the screens has said it is away for 600 s by its mark, though it would stop or restart niri.service" "${journal}" \
   || fail "the journal didn't say being away let it go: $(< "${journal}")"
 echo 0 > "${work}/check"
 run
 [[ ${answer} == 0 && ${said} == *"apps are pressed"* ]] || fail "being away let it go past a check saying wait: ${said}"
 echo 1 > "${work}/check"
-touch -d "@$((now - 100))" "${work}/run/1001/away"
+touch "${work}/run/1000/someone-at-the-machine"
 run
-[[ ${answer} == 0 && ${said} == *"which it spares, and a key or pointer came within 600 s by account 1001's away"* ]] \
-  || fail "a mark written 100 s ago let it go: ${said}"
+[[ ${answer} == 0 && ${said} == *"account 1000 pressed a key or touched within two minutes"* ]] \
+  || fail "an old mark beside swayidle's let it go: ${said}"
+rm "${work}/run/1000/someone-at-the-machine"
+away 1000 here "${long}"
+run
+[[ ${answer} == 0 && ${said} == *"account 1000's away doesn't say away"* ]] \
+  || fail "the first account's mark saying here let it go, the second's away: ${said}"
+if [[ ${said} == *"says here"* ]]; then
+  fail "it said back what the mark holds: ${said}"
+fi
+away 1000 away "${long}"
+away 1001 away $((now - 500))
+run
+[[ ${answer} == 0 && ${said} == *"which it spares, and account 1001's away has said away for under 600 s"* ]] \
+  || fail "a mark written 500 s ago let it go: ${said}"
 touch -d '+1 hour' "${work}/run/1001/away"
 run
-[[ ${answer} == 0 && ${said} == *"came within 600 s"* ]] || fail "a mark from the clock's future let it go: ${said}"
-echo here > "${work}/run/1001/away"
-touch -d "@${long}" "${work}/run/1001/away"
-run
-[[ ${answer} == 0 && ${said} == *"1001's away says here, not away"* ]] || fail "a mark saying here let it go: ${said}"
+[[ ${answer} == 0 && ${said} == *"has said away for under 600 s"* ]] || fail "a mark from the clock's future let it go: ${said}"
 rm "${work}/run/1001/away"
 run
-[[ ${answer} == 0 && ${said} == *"account 1001 has no away"* ]] || fail "an account with no mark let it go: ${said}"
+[[ ${answer} == 0 && ${said} == *"account 1001 has no away to say it is away"* ]] || fail "an account with no mark let it go: ${said}"
 echo away > "${work}/away-elsewhere"
 touch -d "@${long}" "${work}/away-elsewhere"
 ln -s "${work}/away-elsewhere" "${work}/run/1001/away"
 run
 [[ ${answer} == 0 && ${said} == *"account 1001 has no away"* ]] || fail "a mark that is a link let it go: ${said}"
-rm "${work}/run/1001/away" "${work}/run/1000/away"
-# A mark named with a slash, or seconds that aren't whole, isn't read.
-sed -i 's|"mark": "away"|"mark": "../away"|' "${settings}"
+rm "${work}/run/1001/away"
+away 1001 away "${long}"
+# Someone there by swayidle's mark alone, with every session locked: no
+# account at the screens to ask, so it waits.
+printf '2 user wayland no yes active yes 1000\n' > "${sessions}"
+touch "${work}/run/1000/someone-at-the-machine"
 run
-[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "a mark named with a slash was read: ${said}"
-away_set
-sed -i 's|"seconds": 600|"seconds": 0.5|' "${settings}"
-run
-[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "seconds that aren't whole were read: ${said}"
-# Nobody at the machine, the journal says that is what let it go.
+[[ ${answer} == 0 && ${said} == *"no unlocked session on the screens"* ]] \
+  || fail "with no unlocked session to ask, it went: ${said}"
 rm "${work}/run/1000/someone-at-the-machine"
+printf '2 user wayland no no active yes 1000\n3 user wayland no no active yes 1001\n' > "${sessions}"
+# A mark named with a slash, a word it can't read, or seconds that aren't
+# a plain whole number, isn't read.
+for broken in 's|"mark": "away"|"mark": "../away"|' 's|"says": "away"|"says": "a/way"|' \
+  's|"says": "away"|"says": ""|' 's|"seconds": 600|"seconds": 0.5|' \
+  's|"seconds": 600|"seconds": 600.0|'; do
+  away_set
+  sed -i "${broken}" "${settings}"
+  run
+  [[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings changed by ${broken} were read: ${said}"
+done
+away_set
+# Nobody at the machine, the journal says that is what let it go; one it
+# can't say it to still goes.
+: > "${sessions}"
 run
 [[ ${answer} == 1 ]] || fail "nobody at the machine, with away's settings unread, it ended ${answer}"
 grep -q "switch to ${work}/new-${count} goes, as nobody is at the machine" "${journal}" \
   || fail "the journal didn't say nobody there let it go: $(< "${journal}")"
+count=$((count + 1))
+system "new-${count}" "bbbb${count}"
+running=$(readlink -f "${work}/current")
+key=$(printf '%s %s\n' "${running}" "${work}/new-${count}" | sha256sum | cut -c1-32)
+mkdir "${work}/cache/while-here-${key}.said-went"
+again
+[[ ${answer} == 1 ]] || fail "nobody at the machine, a journal line it couldn't keep held it: ${said}"
+answer=0
+said=$(UPDATE_TO_MAIN_SYSTEM=${work}/new-${count} UPDATE_TO_MAIN_RUNTIME=${work}/run \
+  UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/missing \
+  UPDATE_TO_MAIN_STORE=${store} "${work}/while-here" "${settings}" 2>&1) || answer=$?
+[[ ${answer} == 1 ]] || fail "nobody at the machine, a cache it couldn't write held it: ${said}"
+rm -f "${work}/run/1000/away" "${work}/run/1001/away" "${work}/run/1002/bus"
 touch "${work}/run/1000/someone-at-the-machine"
 plain
+# A clean list for the next case to date forward.
+printf 'would restart the following units: polkit.service\n' > "${work}/system-said"
+run
+[[ ${answer} == 1 ]] || fail "a list naming nothing it spares waited: ${said}"
+kept=("${work}/cache/"while-here-????????????????????????????????)
+[[ -e ${kept[0]} ]] || fail "no list was kept to date forward"
 
 # A kept list from the clock's future is read again.
 touch -d '+1 hour' "${work}/cache/"while-here-*

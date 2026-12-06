@@ -247,12 +247,15 @@ jitsusama.update-to-main.switchesWhileHere = {
 
 A screen something keeps awake never locks, so a switch naming a unit it
 spares waited its whole 45 minutes while the person slept. With `away`,
-such a switch goes once every account with a manager running has a mark
-in its runtime folder saying `says`, written at least `seconds` ago, as
-the shell's `quickshell-away` says `away` after ten minutes with no key
-or pointer, a screen kept awake or not; a call or a video holds it at
-`here`. A mark missing, a link or newer waits. `waitsAtMost` raises the
-45 minutes, since such a switch no longer needs the cap to go overnight.
+such a switch goes once the account of each unlocked session on the
+screens has a mark in its runtime folder saying `says`, written at least
+`seconds` ago, and no swayidle mark beside it. The shell's
+`quickshell-away` says `away` ten minutes after the last key or pointer,
+a screen kept awake or not, so `seconds = 600` goes twenty minutes after
+it; a call or a video holds it at `here`. A mark missing, a link, saying
+another word or newer waits. `waitsAtMost` raises the 45 minutes, and
+past the hour the whole wait runs as long, since such a switch no longer
+needs the cap to go overnight.
 The journal's line saying a switch went opens with what let it: nobody
 there, the person away, or none it spares:
 

@@ -153,14 +153,21 @@ in
               '';
             };
             says = lib.mkOption {
-              type = lib.types.str;
+              type = lib.types.strMatching "[A-Za-z0-9._-]+";
               example = "away";
-              description = "The word the mark says once nothing is typed or moved.";
+              description = ''
+                The word the mark says once nothing is typed or moved, of
+                the characters the mark is read by.
+              '';
             };
             seconds = lib.mkOption {
-              type = lib.types.ints.positive;
+              type = lib.types.ints.between 1 999999999;
               example = 600;
-              description = "How long the mark must have said it, by the time it was written.";
+              description = ''
+                How long the mark must have said it, by the time it was
+                written: the shell's says away ten minutes after the last
+                key, so 600 goes twenty minutes after it.
+              '';
             };
           };
         }
@@ -168,11 +175,12 @@ in
       default = null;
       description = ''
         A mark that lets a switch naming a unit it spares go with someone at
-        the machine, once every account with a manager running has had no
-        key or pointer for its seconds, and none of waitsWhile's commands
-        waits. The shell's own idle (../quickshell/Away.qml) holds through
-        a screen kept awake, which logind's lock doesn't, so a person
-        asleep with it on is no longer read as there.
+        the machine, once the account of each unlocked session on the
+        screens has one saying its word for its seconds, with no swayidle
+        mark beside it, and none of waitsWhile's commands waits. The
+        shell's own idle (../quickshell/Away.qml) holds through a screen
+        kept awake, which logind's lock doesn't, so a person asleep with it
+        on is no longer read as there. Read only with enable set.
       '';
     };
     waitsAtMost = lib.mkOption {
@@ -181,9 +189,10 @@ in
       example = 3 * 60 * 60;
       description = ''
         Seconds a switch the follower asked for waits at most while someone
-        is at the machine, after which it goes once nothing else refuses it.
-        A machine whose away lets a spared switch go may wait longer for
-        the rest.
+        is at the machine, after which it goes once nothing else refuses it;
+        past the hour, the whole wait runs as long. A machine whose away
+        lets a spared switch go may wait longer for the rest. Read only
+        with enable set.
       '';
     };
   };
