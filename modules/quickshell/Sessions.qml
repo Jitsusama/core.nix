@@ -1410,8 +1410,9 @@ Singleton {
         // out (settleWaitMs). Only a move that asked niri something is
         // waited for: one that asked nothing, as a window already in the
         // column it'd be moved to, would wait in vain.
-        entry.moved = root.askedNiri ? { workspace: workspace.id, idx: workspace.idx, column,
-            to: into, at: Date.now() } : undefined;
+        entry.moved = root.askedNiri ? { workspace: workspace.id, column,
+            tile: window.layout.pos_in_scrolling_layout[1], to: into, at: Date.now() }
+            : undefined;
         return "moved";
     }
     // Whether moveTo or moveQuietly asked niri for anything.
@@ -1439,9 +1440,7 @@ Singleton {
                 root.askNiri({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
                     focus: true } });
             }
-            if (into !== workspace.id || workspace.idx !== where.index)
-                root.askNiri({ MoveWorkspaceToIndex: { index: where.index,
-                    reference: { Id: into } } });
+            root.askNiri({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
             return into;
         }
         if (workspace.id === where.join) {
@@ -1501,9 +1500,8 @@ Singleton {
         if (into !== workspace.id)
             root.askNiri({ MoveWindowToWorkspace: { window_id: window.id,
                 reference: { Id: into }, focus: false } });
-        if (where.make && (into !== workspace.id || workspace.idx !== where.index))
-            root.askNiri({ MoveWorkspaceToIndex: { index: where.index,
-                reference: { Id: into } } });
+        if (where.make)
+            root.askNiri({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
         return into;
     }
     // The workspace a window given one of its own goes to: the one it's on
@@ -1547,6 +1545,8 @@ Singleton {
         id: reopenSettling
         onTriggered: root.settleNextReopened()
     }
+    // Read by its case, that a wait brings its own next round.
+    readonly property alias settleTimer: reopenSettling
     readonly property int settleTries: 3
     // How long a window moved is waited for while niri still lists it
     // where the move found it, before it's taken as left there. niri slow
@@ -1557,21 +1557,29 @@ Singleton {
     // on the wrong screen (screens-keep-places, 5 Dec, at 1b76ffc7eb21: its
     // kin moved three times from one place in three seconds, and sat on
     // its own screen by the test's end). It's a span rather than a count
-    // of rounds, since any window's change brings a round 150 ms on.
+    // of rounds, since any window's change brings a round 150 ms on. Only
+    // one wait of a window's runs it out: a window niri didn't move in that
+    // span is taken as one it won't, and its later tries come a round
+    // apart, as before, so one stuck holds settling about ten seconds.
     readonly property int settleWaitMs: 8000
-    // Whether niri still lists a window where its move found it: on the
-    // workspace it was on, by niri's id so a renumbering doesn't read as
-    // a move, in the column it was in, and, for a workspace moved to
-    // another place on its screen, at the place it was at.
+    // Whether niri still lists a window where its move found it, and could
+    // yet carry the move out: on the workspace it was on, by niri's id so a
+    // renumbering doesn't read as a move, in the column and tile it was in,
+    // with the workspace it was sent to still there.
     function unmoved(entry) {
         const moved = entry.moved;
         const window = Niri.windows[entry.id];
-        if (!moved || !window)
+        if (!moved || !window || !Niri.workspace(moved.to))
             return false;
-        return window.workspace_id === moved.workspace
-            && window.layout?.pos_in_scrolling_layout?.[0] === moved.column
-            && (moved.to !== moved.workspace
-                || Niri.workspace(moved.workspace)?.idx === moved.idx);
+        const place = window.layout?.pos_in_scrolling_layout;
+        return window.workspace_id === moved.workspace && place?.[0] === moved.column
+            && place?.[1] === moved.tile;
+    }
+    // Whether one kept after `at` in `ordered` is still to be judged, so
+    // a window's last try is waited for to judge it beside where it goes.
+    function judgedAfter(ordered, at) {
+        return ordered.slice(at + 1)
+            .some(one => !one.landed && (one.tries ?? 0) < root.settleTries);
     }
     function settleNextReopened() {
         const going = reopening;
@@ -1590,15 +1598,23 @@ Singleton {
             const entry = ordered[at];
             // One moved that niri hasn't moved yet is waited for, so those
             // after it are judged beside where it goes: on its last try
-            // only while one comes after it.
+            // only while one after it is still to be judged. Joel's window
+            // has the focus back meanwhile, so what he types goes to it
+            // rather than to the session's. A wait longer than the span, as
+            // when the clock is set back, is taken as run out.
             const spent = (entry.tries ?? 0) >= root.settleTries;
-            if (root.unmoved(entry) && (!spent || at < ordered.length - 1)) {
+            if (!entry.stuck && root.unmoved(entry)
+                && (!spent || root.judgedAfter(ordered, at))) {
                 const left = entry.moved.at + root.settleWaitMs - Date.now();
-                if (left > 0) {
+                if (left > 0 && left <= root.settleWaitMs) {
+                    if (!entry.moved.gaveBack && going.back !== null && going.focused)
+                        Niri.act({ FocusWindow: { id: going.back } });
+                    entry.moved.gaveBack = true;
                     reopenSettling.interval = Math.min(1000, left);
                     reopenSettling.restart();
                     return;
                 }
+                entry.stuck = true;
                 console.info(`sessions: window ${entry.id} still sits at `
                     + `${root.sitsSaid(entry.id)} ${root.settleWaitMs / 1000} s after `
                     + "it was moved");

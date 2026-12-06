@@ -15,11 +15,12 @@ pragma ComponentBehavior: Bound
 // are, comes and goes: its workspace waits while only the first is there, and
 // goes to it once it's back, on a connector of its own, and isn't noted away
 // again as niri moves it. Last, two sessions reopened while the monitor was
-// gone: the first is moved back to it, and each try is waited for 8 s while
-// niri still lists it where it was, however many of niri's events come, the
-// second judged only once niri has moved the first, and beside it; one niri
-// never moves is given up on after three. It exits 0 once that holds, and
-// otherwise 1, saying what didn't.
+// gone: the first is moved back to it and waited for while niri still lists
+// it where it was, however many of niri's events come, the second judged only
+// once niri has moved the first, and beside it. One niri never moves has
+// Joel's window focused while it's waited for, and after 8 s its later tries
+// come a round apart; one whose move asks niri nothing isn't waited for. It
+// exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -338,29 +339,20 @@ ShellRoot {
             root.movesOf(7) === before + 1 && first.tries === 1 && first.moved !== undefined,
             said());
         // niri hasn't carried it out: rounds within the wait move nothing,
-        // however many niri's events bring, nor judge the one after it.
+        // however many niri's events bring, nor judge the one after it, and
+        // the wait brings its own next round within a second.
         root.rounds(20);
-        first.moved.at -= 7000;
+        first.moved.at -= 5000;
+        Sessions.settleTimer.stop();
         root.rounds(1);
-        Expect.expect("for 7 s, while niri still lists it where it was, nothing more is moved",
-            root.movesOf(7) === before + 1 && root.askedOf(8) === asked, said());
-        // niri never did: the round after 9 s moves it again, and that
-        // move is waited for as the first was.
-        first.moved.at -= 2000;
-        root.rounds(6);
-        Expect.expect("once 8 s are past, it's moved again, and that move is waited for too",
-            root.movesOf(7) === before + 2 && first.tries === 2 && root.askedOf(8) === asked,
-            said());
-        first.moved.at -= 9000;
-        root.rounds(1);
-        // Its last try is waited for too, since one is kept after it.
-        first.moved.at -= 7000;
-        root.rounds(3);
-        Expect.expect("its third and last try is waited for, the one after it unjudged",
-            root.movesOf(7) === before + 3 && first.tries === 3 && root.askedOf(8) === asked,
-            said());
-        // niri carries it out: the second goes beside it on the monitor,
-        // not beside where it was on the laptop's screen.
+        Expect.expect("for 5 s, while niri still lists it where it was, nothing more is moved",
+            root.movesOf(7) === before + 1 && root.askedOf(8) === asked
+                && Sessions.reopening?.settling === true, said());
+        Expect.expect("a wait brings its own next round within a second",
+            Sessions.settleTimer.running && Sessions.settleTimer.interval <= 1000,
+            `${Sessions.settleTimer.running} ${Sessions.settleTimer.interval}`);
+        // niri carries it out: it holds, and the second goes beside it on
+        // the monitor, not beside where it was on the laptop's screen.
         Niri.windows = Object.assign({}, Niri.windows, { "7": Object.assign({}, Niri.windows["7"],
             { workspace_id: 14, layout: { pos_in_scrolling_layout: [1, 1] } }) });
         root.workspacesAre([
@@ -371,8 +363,9 @@ ShellRoot {
         root.rounds(1);
         const joined = Niri.acts.filter(act => act.MoveWindowToWorkspace?.window_id === 8
             && act.MoveWindowToWorkspace.reference?.Id === 14).length;
-        Expect.expect("once niri has moved the first, the second is sent beside it",
-            joined === 1 && root.movesOf(7) === before + 3, `${joined} joined, ${said()}`);
+        Expect.expect("once niri has moved the first, it holds and the second is sent beside it",
+            first.landed === true && joined === 1 && root.movesOf(7) === before + 1,
+            `${joined} joined, ${said()}`);
         Niri.windows = Object.assign({}, Niri.windows, { "8": Object.assign({}, Niri.windows["8"],
             { workspace_id: 14, layout: { pos_in_scrolling_layout: [2, 1] } }) });
         Niri.revision += 1;
@@ -381,26 +374,65 @@ ShellRoot {
             second.landed === true && Sessions.reopening?.settling !== true,
             `${JSON.stringify(second)} ${JSON.stringify(Sessions.reopening)}`);
         root.givesUp();
+        root.asksNothing();
         console.log("a session niri is slow to move is waited for, and its kin judged after it");
     }
 
-    // One session alone that niri never moves: moved three times, 8 s
-    // apart, and given up on at once after its last, since none is kept
-    // after it to be judged beside where it goes.
+    // One that niri never moves, kept before one that opened where it
+    // goes: Joel's window has the focus back while it's waited for, and
+    // once 8 s are past its later tries come a round apart and it's given
+    // up on at once, since the one after it needs no judging.
     function givesUp() {
-        root.laptopHolds([7]);
-        const alone = root.keptAt(7, 1);
-        root.reopened([alone]);
+        root.laptopHolds([7, 8]);
+        const stuck = root.keptAt(7, 1);
+        const landed = Object.assign(root.keptAt(8, 2), { landed: true });
+        root.reopened([stuck, landed]);
+        Sessions.reopening.back = 90;
         const before = root.movesOf(7);
+        const backs = () => Niri.acts.filter(act => act.FocusWindow?.id === 90).length;
+        const backsBefore = backs();
+        const said = () => `${root.movesOf(7) - before} moves, ${backs() - backsBefore} backs, `
+            + JSON.stringify(Sessions.reopening);
+        root.rounds(5);
+        Expect.expect("while it's waited for, Joel's window has the focus back, asked once",
+            root.movesOf(7) === before + 1 && backs() === backsBefore + 1, said());
+        stuck.moved.at -= 9000;
         root.rounds(1);
-        alone.moved.at -= 9000;
-        root.rounds(1);
-        alone.moved.at -= 9000;
+        Expect.expect("after 9 s it's moved again", root.movesOf(7) === before + 2, said());
         root.rounds(2);
-        Expect.expect("one niri never moves is moved three times and given up on, settling ending",
-            root.movesOf(7) === before + 3 && alone.tries === 3
-                && Sessions.reopening?.settling !== true,
-            `${root.movesOf(7) - before} moves, ${JSON.stringify(Sessions.reopening)}`);
+        Expect.expect("its later tries come a round apart, and settling ends after the last",
+            root.movesOf(7) === before + 3 && stuck.tries === 3
+                && Sessions.reopening?.settling !== true, said());
+    }
+
+    // One already in the column of the one it goes after, stacked under
+    // it, which moveTo asks niri nothing to move: it isn't waited for, and
+    // its three tries come a round apart, as before.
+    function asksNothing() {
+        Niri.windows = {
+            "90": { id: 90, pid: 900, workspace_id: 6, opened: "kitty",
+                layout: { pos_in_scrolling_layout: [1, 1] } },
+            "7": { id: 7, pid: 70, workspace_id: 14, opened: "pi-session.7",
+                layout: { pos_in_scrolling_layout: [1, 1] } },
+            "8": { id: 8, pid: 80, workspace_id: 14, opened: "pi-session.8",
+                layout: { pos_in_scrolling_layout: [1, 2] } }
+        };
+        root.workspacesAre([
+            { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
+            { id: 14, idx: 1, output: "Virtual-2", active_window_id: 7 },
+            { id: 10, idx: 2, output: "Virtual-2", active_window_id: 91 }
+        ]);
+        const under = root.keptAt(8, 2);
+        root.reopened([Object.assign(root.keptAt(7, 1), { landed: true }), under]);
+        const asked = root.askedOf(8);
+        root.rounds(1);
+        Expect.expect("a move that asks niri nothing is not waited for",
+            under.tries === 1 && under.moved === undefined && root.askedOf(8) === asked,
+            JSON.stringify(under));
+        root.rounds(3);
+        Expect.expect("its three tries come a round apart and settling ends",
+            under.tries === 3 && Sessions.reopening?.settling !== true,
+            `${JSON.stringify(under)} ${JSON.stringify(Sessions.reopening)}`);
     }
 
     // Every step waits on a timer of Sessions' own, so each is looked at

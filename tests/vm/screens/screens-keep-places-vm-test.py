@@ -56,8 +56,8 @@ def opened_focused(booted: Screens, title: str) -> int:
     while not (ids := [w["id"] for w in niri_json(booted, "windows") if w["title"] == title]):
         assert time.monotonic() < deadline, f"{title} never opened"
         time.sleep(1)
-    machine.succeed(booted.in_niri(f"niri msg action focus-window --id {ids[0]}"))
     while not any(w["is_focused"] for w in niri_json(booted, "windows") if w["id"] == ids[0]):
+        machine.succeed(booted.in_niri(f"niri msg action focus-window --id {ids[0]}"))
         assert time.monotonic() < deadline, f"{title} never took the focus"
         time.sleep(1)
     return int(ids[0])
