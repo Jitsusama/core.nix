@@ -168,7 +168,7 @@ fn machines_past_the_most_are_said_to_go_unnamed() {
             "machines declaring no call probe, so a call on them goes unseen: {}",
             all.join(", ")
         )],
-        "the 64 machines kept weren't all named in one line"
+        "the 64 machines kept weren't all named in one line: {told:?}"
     );
 }
 
@@ -208,7 +208,7 @@ fn machines_alike_are_named_together_in_a_line_a_kind() {
              them goes unseen: punt, sloop",
         ],
         "the machines whose calls go unseen weren't named in one line a kind, in the words \
-         one is named in"
+         one is named in: {told:?}"
     );
 }
 
