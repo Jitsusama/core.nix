@@ -70,15 +70,20 @@ async fn heard_of_both(mut said: mpsc::Receiver<Ran>) -> (usize, Ran) {
     }
 }
 
-/// Waits until the process a run wrote the id of to `kept` is gone.
-async fn gone(kept: &Path) {
+/// The process a run wrote the id of to `kept`.
+fn left(kept: &Path) -> rustix::process::Pid {
     let pid = fs::read_to_string(kept).expect("the run kept its process id");
     let pid = pid
         .trim()
         .parse()
         .ok()
         .and_then(rustix::process::Pid::from_raw);
-    let pid = pid.expect("a process id");
+    pid.expect("a process id")
+}
+
+/// Waits until the process a run wrote the id of to `kept` is gone.
+async fn gone(kept: &Path) {
+    let pid = left(kept);
     let going = async {
         while rustix::process::test_kill_process(pid).is_ok() {
             tokio::task::yield_now().await;
@@ -593,6 +598,15 @@ async fn a_room_besides_run_leaves_nothing_going_as_it_ends() {
     let leaves = "sleep 60 > /dev/null 2>&1 & echo $! > pid";
     let said = taken(&link, handed_on(BESIDE, leaves)).await;
     assert_eq!(heard(said).await.1, Ran::Exited(0), "it ends at once");
+    // Here the dead answer for their group until they are reaped, so
+    // a run heard to have ended was waited out, and nothing of it
+    // is left by then. A Mac may answer for the dead a moment more.
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        rustix::process::test_kill_process(left(&kept)),
+        Err(rustix::io::Errno::SRCH),
+        "and what it left going is gone by then"
+    );
     // Long before it would end by itself.
     gone(&kept).await;
     // What it left going may hold the run's outputs open, as work
@@ -629,14 +643,7 @@ async fn a_room_besides_run_has_ended_though_its_dead_are_never_reaped() {
         .join("pid");
     let mut said = taken(&link, handed_on(BESIDE, LEAVES)).await;
     let ended = tokio::time::timeout(run::GRACE * 2, said.recv()).await;
-    let left = fs::read_to_string(&kept).expect("the one that left said so");
-    let left = left
-        .trim()
-        .parse()
-        .ok()
-        .and_then(rustix::process::Pid::from_raw);
-    let left = left.expect("a process id");
-    let ends = rustix::process::kill_process(left, rustix::process::Signal::KILL);
+    let ends = rustix::process::kill_process(left(&kept), rustix::process::Signal::KILL);
     assert!(
         matches!(ended, Ok(Some(Ran::Exited(0)))),
         "it has ended though its dead are there still: {ended:?}"
