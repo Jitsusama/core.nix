@@ -18609,6 +18609,7 @@ mod tests {
             worker: false,
             named: None,
             way: None,
+            reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         }
     }
@@ -32501,6 +32502,7 @@ esac
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         }
     }
 

@@ -1012,13 +1012,20 @@ The lines are:
     the link, which then ends the wait.
 15. `{"Run": {"ask", "run"}}`: run a command on the other end's machine,
     as a `"Run"` request says it. The other end takes it only if its
-    membership proved which machine asked, as for an update, and hands
-    it to its own node's socket pinned to its machine, its `from` the
-    asking machine and, where it says no `by`, as a strictly fenced
-    agent's; otherwise it refuses. Its `quest`, where it says one, is
+    membership proved which machine asked, as for an update, or, for
+    a run a room takes of a sibling room, once this node's own dial
+    of a line of its SSH file reached that room (see what a worker
+    is asked, below). It hands it to its own node's socket pinned to
+    its machine, its `from` the asking machine and, where it says no
+    `by`, as a strictly fenced agent's, a sibling room's so whatever
+    it says; otherwise it refuses. Its `quest`, where it says one, is
     the quest of the session the asking node proved asks, handed on as
     said; the node running it takes it only for a quest it shares with
-    the asking machine. A run saying `asked_by` is asked
+    the asking machine. Its `proven` is dropped as it is heard:
+    only the end that hands a run to its node says it, and only of
+    a sibling room's run it let (see what a worker is asked,
+    below). A run
+    saying `asked_by` is asked
     only of an end saying `plain_runs`. Only the end that dialled asks a
     run: the dialled end refuses one its node asks, since its link runs
     outside the node. Either way it answers `{"Ran": {"ask", "ran"}}` a line for
@@ -1446,8 +1453,11 @@ Three seams shape a link:
   maker's list before the one written from the ways it holds. A
   destination a later file was dialled for stays that file's until it
   names it no longer. Once the file a destination was dialled for
-  names it no longer its link ends, and the read after dials it afresh
-  for another file that names it. A file that isn't there, or can't be
+  names it no longer, it is the first other file's that names it at
+  that read, its link going on, and the log says whose. A file that
+  can't be read then takes none. Where no file takes it its link
+  ends, and should a file come to name it, the next read dials it
+  afresh. A file that isn't there, or can't be
   read, is said once in the node's log and passed over until a read
   finds it, and holds up no other file's links. Each is read,
   refused and taken out of as a `--vias-file` is (below), and a line
@@ -1927,11 +1937,12 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room steers, updates, runs or
+  a worker by its way in alone. So no room steers, updates or
   ends anything on another room, follows its talks, holds its
   sessions, or speaks as a session it holds no presence for there.
-  A start is the one thing a room is asked by a sibling, and two
-  are taken. One, once each machine has said it declares itself a
+  A start, a run and a quest it was given (frame 22) are all a
+  room is asked by a sibling. Two
+  starts are taken. One, once each machine has said it declares itself a
   worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
   of this holds. Its command is word for word what a carry gives
@@ -1999,19 +2010,64 @@ Three seams shape a link:
   not a name: the name is the one that line's far end first said,
   held to its line after, and SSH holds a far end to a told host key
   only as the options the node dials with say, which it neither sets
-  nor checks. It rests on that line being the word
-  of whoever made the room, as every line is today, its host key
-  told by the same hand: a line written from a way another machine
-  passed on would read the same, so once a room's lines are written
-  from the ways its node holds, the dialled half holds only by the
-  way kept for that name (Discovery). An end that answers gates for
+  nor checks. A line may be the word of whoever made the room, its
+  host key told by the same hand, or be written from a way another
+  machine passed on, with the address and host key of the one machine
+  that way names. So the name a line's far end says is held, as its
+  link opens, to the ways the node keeps (Discovery): the dialled
+  half holds where the way kept under that name is at the address
+  dialled, whatever other name's way is there too, and where no way
+  is kept under that name or at that address, the line being then
+  its writer's word alone. Where a way kept says otherwise, the
+  name's at another address or, the name having none, another
+  name's at that one, or the name's way can't be taken, the far end
+  is a sibling nothing proved, and the node's log says which. It is
+  linked on under the name it said, but no way it says over that
+  link is kept, since its own word of its way would prove it at its
+  next dial. A way a day unsaid is none kept, and another name's way
+  that can't be taken is passed over as at no address. An address is
+  held by its numbers, so a line that names a host by name is at no
+  way's address. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone but for the arrival of a carry its maker told of
   (above), so a link that came in to a room takes a sibling's
   start whole whatever gates that room answers. A sibling no
   pinned key proved is refused its start, told that, and a start
-  that opens as an arrival is weighed as an arrival alone. Each
-  steer, update, run and end is refused as before. What such an end
+  that opens as an arrival is weighed as an arrival alone. A run
+  is weighed as a sibling's once each machine has said it declares
+  itself a worker, and taken where all of this holds. A pinned key
+  proved the sibling, as for its start: the key its link came in
+  by proves its name, and this node's dial of a line of its SSH
+  file proves the place reached and no name, so there the name
+  the record below is read under is the far end's own first
+  word. The run is an agent's, or
+  says nobody: never the person's, nor one they asked. It needs
+  nothing of a machine, or this one by name, prefers and tolerates
+  nothing, and names no folder; whether it `may_wait` and how long
+  it `lasts` go on as said. And it names a quest that the
+  machine kept as having made this one said that sibling was
+  given, the record `siblings/<machine>/<quest>/given` (see A
+  Shared Quest): its maker's word, never the asking room's, and
+  not the wider word that the sibling reaches the quest. Where no
+  such record is kept, or the link shares no quests, none is
+  taken. Such a run is handed to this machine's node as a strictly
+  fenced agent's whatever fence it said, declaring none, pinned to
+  this machine, its `from` the sibling and its quest as said, and
+  marked `proven`, by which a node can tell it from any other run
+  asked from another machine; the log names the room, the quest
+  and how the command begins as the run is handed on, whatever
+  the node then answers. One that misses any of these is
+  refused saying which, a record that can't be read said only as
+  that with the fault in the log, and none is run narrower. No
+  node reads `proven` yet. Where no person works, as a node
+  started `--unattended` says, a node runs nothing asked from another
+  machine, so there this rule lets nothing run until that node
+  takes the mark; a machine that declares itself a worker where a
+  person works runs it as any run a proven machine asks,
+  strictly fenced. A run is asked only by the end that dialled
+  (frame 15), so of two rooms only the one that dialled asks the
+  other a run. Each steer, update and end is refused as before.
+  What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
   holds between two machines that keep to it and binds none that
@@ -2270,8 +2326,10 @@ Three seams shape a link:
   they were heard from changed, so a time there may be older than the
   one kept. The node dials none of them and lets none in: what keeps
   the machine's links and its let-in keys reads the file and judges
-  each way itself. The node keeps its own way there too, under its
-  own name and written again every ten minutes, and each of its
+  each way itself. The node goes by them only to hold what a line of
+  its SSH file reached to the name it says (A Link). The node keeps
+  its own way there too, under its own name and written again every
+  ten minutes, and each of its
   links says the ways held there to the machine it reaches and keeps
   those that machine says, by the rules of a `Ways` frame, above. So
   a machine that can't reach the one that made it still hears of a
@@ -3058,8 +3116,13 @@ looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
 many wait. A look that judged 4,096 took about a third of a second
 where it was measured, on an unoptimised build over a few hundred
-quests three deep, and the looks between judge none. A link judges
-anew from its start, so where there are more
+quests three deep, and the looks between judge none. An end holds at
+most 16,384 to judge for a link, four such looks' worth: the worker's
+own first, then each machine's in the order of their names. One past
+that is never judged and reads as reaching nothing, and the log says
+once a link how many and from which machine's on, so marks of machines
+long gone can be taken back. A link judges anew from its start, so where
+there are more
 than 4,096 to judge, a link that opens again first says fewer than
 the last did, and the machine made keeps those alone until the rest
 are judged. What a worker is told so is ids and names alone, of quests
@@ -3086,7 +3149,17 @@ Any end can say `releases` in its hello, so a machine keeps the first
 that does as the one that made it, by name, in `made-by` under the
 same state, and takes `given` by that machine's word alone after: an
 end that says it later is one that made no machine, and the log says
-whose word is kept as its link opens. The name is as good as the way
+whose word is kept as its link opens. The name is written through to
+the disk before it is put in place, and the log says which end is kept
+as it is written. A record that names no machine, an empty one among
+them, as a power loss could leave one an older build wrote, is none
+kept: the first end to say `releases` after is kept in its place, and
+until one does nothing is answered or asked by the record. That first
+is whichever end dials first once the machine is up, and two that
+write over such a record in the same instant may each be kept until
+their links end, the record keeping the later; so the log's line says
+the record was found to name none, and a wrong name there is mended by
+removing `made-by` with the node stopped. The name is as good as the way
 in that proved it: where each machine is let in by a key pinned to its
 name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
@@ -5091,7 +5164,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
@@ -9247,8 +9320,14 @@ asking session's one turn: as soon as the machine the node hangs from
 is known to say nothing of the quest, and after ten seconds where it
 has said nothing at all. It says nothing of the quest where no link
 reaches it, its link drops, it or its link refuses as one that can't
-answer now and says to `ask again`, or its link here is too old to
-carry a quest's ask. What that machine answers or refuses of the
+answer now and says to `ask again`, its link here is too old to
+carry a quest's ask, or it answers no quest at all: its own mycelium
+is too old to answer one, or its end holds no node to answer by. A
+node knows those two by the words their refusals end in,
+`is too old to answer a quest asked of it` and
+`answers no quest over this link`, the second written by the other
+machine's build, so neither is reworded without the other end's read.
+What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
 quest's own record is taken, though that machine might yet have said
