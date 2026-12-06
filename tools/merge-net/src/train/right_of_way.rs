@@ -182,8 +182,12 @@ fn why_heard(
 /// beside such a train (`boarding.rs`).
 #[must_use]
 pub fn yields_by_its_files() -> Option<String> {
-    let (root, now) = (crate::state::State::from_env().root, crate::state::now());
-    why_heard(&root, now, || Ok(true)).map(|(why, _)| since(&why, now))
+    yields_at(&crate::state::State::from_env().root, crate::state::now())
+}
+
+/// As `yields_by_its_files`, of the train under `root` at `now`.
+fn yields_at(root: &Path, now: u64) -> Option<String> {
+    why_heard(root, now, || Ok(true)).map(|(why, _)| since(&why, now))
 }
 
 /// What `ready` says of the change at `head`, which would merge alone,

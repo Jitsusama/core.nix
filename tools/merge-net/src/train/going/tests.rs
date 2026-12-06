@@ -429,9 +429,10 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
     };
     assert!(
         said.contains("stays on the train")
-            && said.contains("the user's manager gave no answer")
+            && said.contains("gave no answer or was asked nothing (timeout -k 1 0.3 /bin/sh ")
+            && said.contains("systemctl gave no answer in time and was stopped), so")
             && said.contains("ask merge-net ready again"),
-        "a rider that stays wasn't told it does, and to ask again: {said}"
+        "a rider that stays wasn't told it does, why, and to ask again: {said}"
     );
     assert_eq!(
         (
@@ -514,6 +515,7 @@ fn a_rider_whose_asker_no_door_reaches_stays_and_is_told_to_ask_from_a_shell_tha
     assert!(
         said.contains("stays on the train")
             && said.contains("no door reached the user's manager from this shell")
+            && said.contains(REFUSED)
             && said.contains("ask merge-net ready from a shell that reaches the user's manager")
             && !said.contains("gave no answer")
             && !said.contains("ready again"),
@@ -522,6 +524,40 @@ fn a_rider_whose_asker_no_door_reaches_stays_and_is_told_to_ask_from_a_shell_tha
     assert!(
         rider_at(&root.0, "aaaa").is_some() && stand_ins.heard().is_empty(),
         "a rider was taken off, or a train started, through doors that refused"
+    );
+}
+
+// A shell that finds `systemctl` and may not run it is such a shell,
+// under the bound each ask runs in as without one: `timeout` ends
+// 126 there at every ask, which was read as a silence, and a rider
+// and a head that boards were told to ask again with nothing to end
+// it. The rider is told the step that does end it, and the head is
+// refused, so it runs its own as it always has.
+#[test]
+fn a_shell_that_may_not_run_systemctl_is_one_no_door_reaches_under_its_bound_too() {
+    let root = Root::new("may-not-run");
+    let found = format!("{}-systemctl", root.0.display());
+    fs::write(&found, "").unwrap();
+    let manager = Manager {
+        within: &["timeout", "-k", "1", "3"],
+        stops_within: &[],
+        systemctl: &[&found],
+        systemd_run: &[&found],
+        user: None,
+        named: nothing,
+    };
+    aboard(&root.0, "aaaa");
+    aboard(&root.0, "bbbb");
+    let stayed = rides(&root.0, "aaaa", true, &manager);
+    let new = rides(&root.0, "bbbb", false, &manager);
+    fs::remove_file(&found).unwrap();
+    assert!(
+        matches!(&stayed, Rides::Stays(said)
+            if said.contains("systemctl couldn't be run: ")
+                && said.contains("ask merge-net ready from a shell that reaches"))
+            && matches!(&new, Rides::Unheard(Failed::Refused(_))),
+        "a shell that may not run systemctl wasn't told as one no door reaches: \
+         {stayed:?}, {new:?}"
     );
 }
 
