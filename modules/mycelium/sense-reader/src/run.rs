@@ -34,6 +34,9 @@ const GRACE: Duration = Duration::from_secs(2);
 /// How long after a program ends its output is still listened to.
 const LINGER: Duration = Duration::from_millis(250);
 
+/// The most of what a program said that is said on, in bytes.
+const MOST_SAID_ON: usize = 200;
+
 /// How a program's run ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ran {
@@ -136,6 +139,44 @@ fn ended(mut child: Child, within: Duration) -> io::Result<(ExitStatus, bool)> {
     }
     tell(Signal::KILL);
     Ok((ended.recv().map_err(|_| gone())??, true))
+}
+
+/// Whether a run did all it was asked: it ended 0 and wasn't stopped.
+pub fn ended_well(ran: &Ran) -> bool {
+    ran.code == Some(0) && !ran.stopped
+}
+
+/// How a run that fell short ended, and what it said, as one plain
+/// line: the first line of its output, where mycelium counts what it
+/// took, then of its error output, where it gives its reason, each
+/// without its control characters and cut short. Every reader's journal
+/// says mycelium's words through here, so what reaches one is cut and
+/// stripped in one place.
+pub fn said_on(ran: &Ran) -> String {
+    let ended = match ran.code {
+        _ if ran.stopped => "it was stopped at its time".to_owned(),
+        Some(code) => format!("it ended {code}"),
+        None => "a signal ended it".to_owned(),
+    };
+    [&ran.said, &ran.erred]
+        .into_iter()
+        .filter_map(|said| first_line(said))
+        .fold(ended, |all, line| format!("{all}: {line}"))
+}
+
+/// The first line of `said` that holds anything, without its control
+/// characters and cut short.
+fn first_line(said: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(said);
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let plain: String = line.chars().filter(|each| !each.is_control()).collect();
+    let cut = plain
+        .char_indices()
+        .map(|(at, each)| at + each.len_utf8())
+        .take_while(|&end| end <= MOST_SAID_ON)
+        .last()
+        .unwrap_or_default();
+    Some(plain[..cut].to_owned())
 }
 
 #[cfg(test)]
