@@ -32472,6 +32472,28 @@ mod tests {
                 }
             }
         }
+        // A room yet to hear what it declares says so, and one that
+        // is no room answers none beside, whatever proved the link:
+        // no test stands a room so over a link, so the judge is
+        // asked itself (our council 000075).
+        for proven in [false, true] {
+            for here in [Here::Asking, Here::Unsaid] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                let why = stands.refusal("skiff", "tern");
+                assert_eq!(stands, Beside::NotYet, "{here:?}, proven {proven}");
+                assert_eq!(
+                    why.as_deref(),
+                    Some(
+                        "skiff answers tern, a machine beside it, once its own node says \
+                         what it declares; ask again"
+                    )
+                );
+            }
+            for here in [Here::Unjudged, Here::Lasting] {
+                let stands = stands_beside((here, super::There::Worker), false, proven);
+                assert_eq!(stands, Beside::Neither, "{here:?}, proven {proven}");
+            }
+        }
     }
 
     /// What skiff tells a room beside it that nothing proved.
@@ -32495,8 +32517,6 @@ mod tests {
         const ALONE: &str = "QEST-20261124-ALONE1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
-        const NOT_YET: &str = "skiff answers tern, a machine beside it, once its own node says \
-                               what it declares; ask again";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = tern_opening(Some(declares(true)));
         let lasting = tern_opening(Some(declares(false)));
@@ -32517,10 +32537,6 @@ mod tests {
             shaped: dialled_by_a_program,
             ..dialled
         };
-        let undeclared = Stood {
-            declares: None,
-            ..dialled
-        };
         // Answered, refused in these words, or refused in whatever
         // words skiff's own marks give a machine it made.
         for (name, stood, opening, refused) in [
@@ -32534,12 +32550,6 @@ mod tests {
             ("a program's dial", a_programs, &room, Some(None)),
             ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
             ("its maker", dialled, &maker, Some(Some(NEITHER))),
-            (
-                "skiff yet to declare",
-                undeclared,
-                &room,
-                Some(Some(NOT_YET)),
-            ),
         ] {
             let kept = dir.path().join(name);
             let here = room_holding(&kept, &[BOTH, ALONE]);
