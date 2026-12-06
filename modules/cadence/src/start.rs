@@ -863,4 +863,70 @@ mod tests {
             "the cgroup isn't the sessions kitty unit's"
         );
     }
+
+    /// What reviving takes of a session's quest and says of its machine:
+    /// a record short a file is marked so, for `judge` to start nothing
+    /// on, and a session running here that its record has on another
+    /// machine is said once an hour.
+    #[test]
+    fn a_record_short_a_file_is_marked_and_a_session_named_elsewhere_is_said_once() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let store = folder.path();
+        let of = |named: &str| Seen {
+            address: "ADDR01".into(),
+            session: "one".into(),
+            orchestrated_by: None,
+            quest: Some(named.into()),
+            title: String::new(),
+            at: "1".into(),
+            running: true,
+            parked: false,
+            this_boot: true,
+            orchestrates: false,
+            ended: None,
+            hosted: None,
+        };
+        let readme = "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    \
+                      status: active\n    process:\n      hostId: room-7\n---\n# Q\n";
+        for named in ["WHOLE", "SHORT"] {
+            let attachments = store.join(named).join("attachments");
+            fs::create_dir_all(&attachments).expect("a quest's folder");
+            fs::write(store.join(named).join("README.md"), readme).expect("its README");
+            if named == "SHORT" {
+                fs::write(
+                    attachments.join("sessions-from-torn.json"),
+                    "{\"sessions\": [",
+                )
+                .expect("a torn file");
+            }
+        }
+        let whole = recorded(store, &of("WHOLE"));
+        let short = recorded(store, &of("SHORT"));
+        assert_eq!(
+            (
+                whole.as_ref().map(|q| (q.partial, q.sessions.len())),
+                short.as_ref().map(|q| (q.partial, q.sessions.len())),
+                recorded(store, &of("ABSENT")),
+            ),
+            (Some((false, 1)), Some((true, 1)), None),
+            "a record short a file wasn't marked so, one read whole was, a session of \
+             either was lost, or a quest with no README was read as one"
+        );
+        let mut memory = Memory::default();
+        let mut said = |now: i64| misnamed(&mut memory, &of("WHOLE"), whole.as_ref(), "desk", now);
+        assert_eq!(
+            said(7200).as_deref(),
+            Some(
+                "ADDR01 runs here, yet its quest's record has it on room-7: if that is this \
+                 machine, which cadence reads as desk, no session whose record names it is \
+                 started again."
+            ),
+            "a session running here that its record has on another machine went unsaid"
+        );
+        assert_eq!(
+            (said(7300), said(10_800).is_some()),
+            (None, true),
+            "it was said twice in one hour, or not again in the next"
+        );
+    }
 }
