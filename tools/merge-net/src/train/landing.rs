@@ -50,6 +50,9 @@ pub(super) enum Landing {
     Moved,
     /// Main refused it for this reason, though main stood still.
     Refused(String),
+    /// Its run couldn't be closed to a change that would merge beside
+    /// it, for this reason, so main was asked nothing.
+    Unclosed(String),
 }
 
 /// Land the passed `candidate`, cut on `base`, through `hub`'s merges of

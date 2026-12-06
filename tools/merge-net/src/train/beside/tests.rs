@@ -10,6 +10,7 @@ use super::*;
 use crate::state::short;
 
 mod evaluated;
+mod unclosed;
 
 /// Commit `writes`, each file with its words, and the removal of each
 /// of `removes`, in `repo` on `from`, giving the commit.
@@ -162,21 +163,29 @@ fn a_head_naming_a_path_a_rider_took_away_or_judged_by_what_one_changed_isnt_apa
     let main = commit(&repo, &based, &files, &[]);
     let took_away = commit(&repo, &main, &[], &["old.sh"]);
     let names = commit(&repo, &main, &[("run.txt", "./old.sh\n")], &[]);
-    for (head, rider, which) in [
-        (&names, &took_away, "a head naming a path a rider took away"),
-        (
-            &took_away,
-            &names,
-            "a head taking away a path a rider names",
-        ),
-    ] {
-        let shared = apart(&repo, &main, head, std::slice::from_ref(rider))
-            .err()
-            .unwrap_or_default();
-        assert!(
-            shared.contains("run.txt"),
-            "{which} was judged apart, or the file naming it wasn't named: {shared:?}"
-        );
+    // `ready` judges in the folder it is asked from, which may be any
+    // of the checkout's: git names a change's files from the top, so
+    // read from a folder below it a file was listed as none, held no
+    // words, and named nothing.
+    for asked_in in [repo.clone(), repo.join("tools/merge-net")] {
+        for (head, rider, which) in [
+            (&names, &took_away, "a head naming a path a rider took away"),
+            (
+                &took_away,
+                &names,
+                "a head taking away a path a rider names",
+            ),
+        ] {
+            let shared = apart(&asked_in, &main, head, std::slice::from_ref(rider))
+                .err()
+                .unwrap_or_default();
+            assert!(
+                shared.contains("run.txt"),
+                "{which} was judged apart, asked in {}, or the file naming it wasn't \
+                 named: {shared:?}",
+                asked_in.display()
+            );
+        }
     }
     let judges = commit(&repo, &main, &[(judge, "{ a = 1; }\n")], &[]);
     let listed = commit(&repo, &main, &[(list, "{\"a\": 1}\n")], &[]);
