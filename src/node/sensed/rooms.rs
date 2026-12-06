@@ -12,7 +12,7 @@
 //! link the other machine dialled runs in a process of its own, so
 //! its end is refused as any client is, and why says which link is
 //! answered. And the room an ask names is its own word too, so it
-//! is answered only for a machine a link this node keeps in that
+//! is answered only for a machine a link this node keeps in its own
 //! process reaches as it comes, by the name that link took,
 //! whoever carries the node's asks of that machine meanwhile: a
 //! link another process carries to the node is one any client of
@@ -376,7 +376,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// a room and read what the table opens. The first such ask of
     /// each process a run is said in the log, naming it, for
     /// [`MOST_STRANGERS`] processes at most. And only for a machine
-    /// a link this node keeps in that process reaches as the ask
+    /// a link this node keeps in its own process reaches as the ask
     /// comes ([`Asks::keeps`](crate::link::starts::Asks::keeps)), by
     /// the name that link took, whoever carries the node's asks of
     /// it meanwhile: the ask's own word of its room proves nothing, and a

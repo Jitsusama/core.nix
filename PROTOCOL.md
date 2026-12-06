@@ -1790,16 +1790,17 @@ The lines are:
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
     process a run, naming it, for sixteen processes at most. And it
-    answers only for a machine a link it keeps in that process
+    answers only for a machine a link it keeps in its own process
     reaches as the ask comes, by the name that link took, whoever
     carries the node's asks of that machine meanwhile: `room` is
     the ask's own word, and a link another process carries to the
     node is one any client of the socket may say, which makes no
-    machine a room and whose hanging up unmakes none, though it
-    leaves the node's own asks of that machine unreached until its
-    link opens anew. So an ask naming any other machine is
-    refused, with no name back, and nothing is kept for it. It
-    tells a room only of a unit
+    machine a room and unmakes none. Such a link still takes the
+    node's own asks of that machine while it stands, and as it
+    hangs up leaves them unreached until the kept link ends and
+    one opens in its place, which nothing here brings about. So an
+    ask naming any other machine is refused, with no name back,
+    and nothing is kept for it. It tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
