@@ -1518,7 +1518,7 @@ async fn run_paced(
             exchange
         }
     });
-    let (exchange, other, against) = weighed(exchange, other);
+    let (exchange, other, against) = weighed(exchange, other, &membership.hello().machine);
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -3062,8 +3062,14 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
 /// standing, which PROTOCOL.md says a machine's making closes. The
 /// last it gives back is whether the record spoke against the word.
 /// The log says how a record that is itself the wrong one is
-/// mended, since the machine it speaks against is told nothing.
-fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello, bool) {
+/// mended, and names `here` as the machine whose record it is: over
+/// a link the other end dialled the line is this process's, which
+/// that end's dial says on in its own log ([`dial`]).
+fn weighed(
+    exchange: Option<Exchange>,
+    other: Hello,
+    here: &str,
+) -> (Option<Exchange>, Hello, bool) {
     if !(exchange.as_ref()).is_some_and(Exchange::made_by_another) {
         return (exchange, other, false);
     }
@@ -3071,7 +3077,8 @@ fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
-         mended by removing `made-by` from this machine's state with its node stopped",
+         mended by writing its maker's name to `made-by` in {here}'s state with its node \
+         stopped, for this link's next opening to be weighed by",
         other.machine
     );
     let other = Hello {

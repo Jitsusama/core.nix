@@ -3357,8 +3357,9 @@ first over a link no such key let in is not kept and made no machine
 either, and the log says so as its link opens: a provider's way in
 must let the maker in by a key pinned to its name for its word to be
 kept: that line says it is kept from its next link once such a key
-lets it in or the record names it, since the record is read once, as
-a link opens. Where the record already names it, such an end is the
+lets it in or the record names it, since the record raises no link
+that stands: it is read again while one does only to end it, as
+below. Where the record already names it, such an end is the
 maker as it was before the first word asked a key, its name as good
 as the way in that let it say so; so a record an older build wrote is
 as good as the first word then was, and is checked against the
@@ -3370,10 +3371,12 @@ an older build wrote, is none kept: the first end a key proved to say
 `releases` after is kept in its place, and until one does nothing is
 answered or asked by the record. That first is whichever such end
 dials first once the machine is up, and two that
-write over such a record in the same instant may each be kept until
-their links end, the record keeping the later; so the log's line says
-the record was found to name none, and a wrong name there is mended by
-removing `made-by` with the node stopped. So this stays open: a
+write over such a record in the same instant may each be kept as
+their links open, the record keeping the later and the other's link
+ending within a minute, as below; so the log's line says the record
+was found to name none, and a wrong name there is mended by writing
+the maker's name in its place with the node stopped, as a machine's
+making does, below. So this stays open: a
 machine beside this one, let in by its own pinned key, that says
 `releases` before the maker has dialled a machine whose record names
 none is kept as the maker; and where the maker's way in is let in by
@@ -3395,10 +3398,15 @@ to its own node (The Socket, below), and it speaks against an end
 that says `releases` where it names another machine: that end's word
 is taken as unsaid
 from the link's opening, and the log says so, and how a record that
-names the wrong machine is mended. A record that names a machine
-names another than any end whose own name no machine is kept by, so
-it speaks against that end too; where it names none, such an end's
-word stands as where the record can't be read. It is weighed by what
+names the wrong machine is mended: by writing its maker's name there
+with the node stopped, which that link is weighed by when it next
+opens. Over a link the other end dialled that line is the answering
+end's, so it is the dialling machine's log that says it, behind the
+link's name, and it names the machine whose record it is. A record
+that names a machine names another than any end whose own name no
+machine is kept by, so it speaks against that end too; where it
+names none, such an end's word stands as where the record can't be
+read. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any
@@ -3415,7 +3423,8 @@ another, so the next one opens weighed by it. A record that can't
 be read then, or names none, ends no link. And one let in by its own
 pinned key that says it first is written as the record, as above:
 from then it is the machine that truly made this one that the record
-speaks against, at every link, with no handover told it and no more
+speaks against, at every link and within a minute on one that stood
+by its word alone, with no handover told it and no more
 shared with it than what it declares earns, until a hand mends the
 record. The same holds of a record a hand wrote with another name
 than the maker's hello says. That is what the gap above costs since

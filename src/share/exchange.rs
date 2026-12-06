@@ -950,8 +950,9 @@ impl Places {
     /// the maker until it is mended ([`Self::left_by_no_hand`]).
     /// Nothing makes that
     /// first of two as a hard link does: two that write over one
-    /// and read it again in the same instant may each be kept for
-    /// that link's life, and the record keeps the later. The log says
+    /// and read it again in the same instant may each be kept as
+    /// its link opens, and the record keeps the later, so the
+    /// other's link ends as it is next weighed. The log says
     /// which end is kept as its name is written, since any end a key
     /// proved can say the word.
     ///
