@@ -4528,8 +4528,17 @@ worker takes carries is the asked node's to judge, so one this node
 reads as taking none is seated all the same. A seat or a gift to
 write that stands is left; a gift to read becomes the seat. The log
 says the gift, and that it stays until the quest
-ends or `mycelium unshare QEST-... --from MACHINE`: it stands though
-the carry is refused or its answer never comes. Nothing is shared
+ends or `mycelium unshare QEST-... --from MACHINE`. A seat given to a
+machine that was given nothing of the quest is taken back where the
+carry can have started no session there: no link took the ask, or
+the asked node's refusal opens as its own of this carry, to this
+machine, at the step `find`, `push` or `share`. A refusal at a later
+step, or worded any other way, and an answer lost once the ask went
+to a link leave the seat, since taking it back would leave there
+what a session that did start writes of the record. The refusal the
+person is answered ends with which it was, and how a seat left is
+taken back; the log says the same. A seat an earlier ask gave, and
+one raised from a gift to read, stand whatever comes. Nothing is shared
 with this node's links again for it, so a sharing the person stopped
 stays stopped. A seat that can't be marked refuses the carry before
 anything is asked. A machine of the person's own is given nothing,

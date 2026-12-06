@@ -364,13 +364,25 @@ impl Asks {
     /// machine's node says only once it saw the person's own login ask. A
     /// carry waits for its sessions to end, so the answer is waited on for
     /// as long as the link stands.
-    pub async fn carry(&self, machine: &str, quest: &str, to: &str, checked: bool) -> Reply {
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked first,
+    /// so what was done for the carry before it was asked can be undone
+    /// only where it never was.
+    pub async fn carry(
+        &self,
+        machine: &str,
+        quest: &str,
+        to: &str,
+        checked: bool,
+    ) -> Result<Reply, Unsent> {
         let asked = Asked::Carry {
             quest: quest.to_owned(),
             to: to.to_owned(),
             checked,
         };
-        self.send(machine, asked, None).await?
+        self.send(machine, asked, None).await
     }
 
     /// Asks `machine` to end the session held there as `held` for good,

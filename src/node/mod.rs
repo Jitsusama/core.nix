@@ -1433,10 +1433,16 @@ fn began_nowhere(answered: &Result<Reply, Unsent>, machine: &str, folder: Option
 
 /// Whether `answered`, another machine's node's answer to a carry of
 /// `quest` to `to` this node asked of it, says no session can have
-/// started on `to`. Nothing yet reads it so.
+/// started on `to`: no link took the ask, or that node refused it at
+/// a step before any start ([`through::landed_nowhere`]). Any other
+/// answer, one lost once the ask went to a link among them, may have
+/// landed one.
 fn carried_nowhere(answered: &Result<Reply, Unsent>, quest: &str, to: &str) -> bool {
-    let _ = (answered, quest, to);
-    false
+    match answered {
+        Err(Unsent { sent, .. }) => !sent,
+        Ok(Err(why)) => through::landed_nowhere(why, quest, to),
+        Ok(Ok(_)) => false,
+    }
 }
 
 /// Why `answered`, a cloud machine's answer within `within` to a start
@@ -9235,6 +9241,10 @@ impl<S: Store> Shared<S> {
     /// it, vouched for as the person's. Answers where its sessions went.
     /// Before it asks another node, `to` is given a seat on the quest
     /// where this node serves it as a worker ([`Self::seat_for_asked`]).
+    /// A seat given so to a machine given nothing of the quest is
+    /// taken back where that node's answer says no session can have
+    /// started there ([`carried_nowhere`]), and left where one may
+    /// have; the refusal answered says which ([`Self::seat_after`]).
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -9245,15 +9255,22 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
-            self.seat_for_asked(quest, &from, to).await?;
+            let seated = self.seat_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
-            if let Ok(Response::Carried(answer)) = &carried {
+            if let Ok(Ok(Response::Carried(answer))) = &carried {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
             self.asking_over(asking);
-            return carried;
+            let nowhere = carried_nowhere(&carried, quest, to);
+            return match carried.map_err(String::from).and_then(|reply| reply) {
+                Err(why) if seated => {
+                    let seat = self.seat_after((quest, &from, to), nowhere).await;
+                    Err(format!("{why}; {seat}"))
+                }
+                carried => carried,
+            };
         }
         let shares = self
             .shares
@@ -9275,13 +9292,14 @@ impl<S: Store> Shared<S> {
     /// the realm. One it doesn't know is given nothing, since nothing
     /// here says it is a worker: where the node asked knows it and
     /// carries there all the same, what a session wrote there stays
-    /// there until the quest is given to it by hand.
-    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<(), String> {
+    /// there until the quest is given to it by hand. Answers whether
+    /// a seat was given where `to` was given nothing of the quest.
+    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<bool, String> {
         let Some(shares) = self.shares.clone() else {
-            return Ok(());
+            return Ok(false);
         };
         let Some(there) = self.others().into_iter().find(|one| one.name == to) else {
-            return Ok(());
+            return Ok(false);
         };
         let asked = (quest.to_owned(), from.to_owned());
         tokio::task::spawn_blocking(move || {
@@ -9289,6 +9307,22 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
+    }
+
+    /// Takes back or leaves the seat on `quest` this node gave `to`
+    /// for a carry asked of `from`'s node that was refused or never
+    /// answered, as landing `nowhere` or not says
+    /// ([`through::seat_after`]), answering which for the person.
+    async fn seat_after(&self, (quest, from, to): (&str, &str, &str), nowhere: bool) -> String {
+        let Some(shares) = self.shares.clone() else {
+            return format!("{to}'s seat on {quest} is left, this machine sharing no quests");
+        };
+        let carry = (quest.to_owned(), from.to_owned(), to.to_owned());
+        tokio::task::spawn_blocking(move || {
+            through::seat_after(&shares, (&carry.0, &carry.1), &carry.2, nowhere)
+        })
+        .await
+        .unwrap_or_else(|error| format!("{to}'s seat on {quest} is left as it stands: {error}"))
     }
 
     /// Tells, with this node's carries, of the carry of `quest` from

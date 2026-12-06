@@ -200,7 +200,10 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// stands is left as it is; a gift to read becomes the seat, which
 /// the log says with how it is taken back. Nothing here shares the quest
 /// with this machine's links again, so a sharing the person stopped
-/// stays stopped, and the seat stands whatever the carry comes to.
+/// stays stopped. Answers whether it gave the seat where `to` was
+/// given nothing of the quest, since only such a seat is taken back
+/// where the carry lands nowhere ([`seat_after`]); any other stands
+/// whatever the carry comes to.
 /// No seat is given on a quest this machine doesn't share or a
 /// worker began ([`unseated`]): the carry is asked all the same, and
 /// the log says that what is written where it lands stays there.
@@ -212,14 +215,14 @@ pub fn seat_for_asked(
     shares: &Places,
     (quest, from): (&str, &str),
     to: &crate::facts::Machine,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let a_room = to.held_for == crate::facts::HeldFor::Agents;
     if !(ground::kept_as_lent(to) || a_room) {
-        return Ok(());
+        return Ok(false);
     }
     let to = &to.name[..];
     if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
-        return Ok(());
+        return Ok(false);
     }
     if let Some(why) = unseated(shares, quest) {
         said!(
@@ -227,9 +230,9 @@ pub fn seat_for_asked(
              {}, since {why}; what a session carried there writes of it stays there",
             crate::declared::controls_escaped(from)
         );
-        return Ok(());
+        return Ok(false);
     }
-    let whole = shares.given_attachments(to, quest);
+    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
     shares.give_a_seat(to, quest).map_err(|error| {
         format!(
             "{quest} couldn't be given to {to} as a seat, so what a session carried \
@@ -244,11 +247,69 @@ pub fn seat_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}, for the carry there asked of \
-         {}{less}; it stays so whatever comes of the carry, until the quest ends or \
+         {}{less}; it stays so{}, until the quest ends or \
          `mycelium unshare {quest} --from {to}`",
+        crate::declared::controls_escaped(from),
+        if read {
+            " whatever comes of the carry"
+        } else {
+            " unless the carry lands nowhere"
+        }
+    );
+    Ok(!read)
+}
+
+/// How the refusal of a carry of `quest` to `to` opens where its step
+/// `step` failed, as [`for_the_person`] answers it.
+fn failed_at(quest: &str, to: &str, step: &str) -> String {
+    format!("{quest} wasn't carried to {to}: its {step} failed: ")
+}
+
+/// Whether `why`, another machine's node's refusal of a carry of
+/// `quest` to `to`, says a step failed before any session was started
+/// on `to` ([`for_the_person`]): finding its sessions, carrying their
+/// work into the handover, or sharing it. It is read whole from its
+/// start, so words a refusal only quotes never match, and one worded
+/// any other way is read as one that may have landed a session.
+#[must_use]
+pub fn landed_nowhere(why: &str, quest: &str, to: &str) -> bool {
+    use super::Step;
+    [Step::Find, Step::Push, Step::Share]
+        .iter()
+        .any(|step| why.starts_with(&failed_at(quest, to, step.name())))
+}
+
+/// What becomes of the seat on `quest` that [`seat_for_asked`] gave
+/// `to`, given nothing of it before, once the carry asked of `from`'s
+/// node was refused or never answered: taken back
+/// ([`Places::take_back`]) where the carry landed `nowhere`, so a room
+/// keeps no seat on a quest no session of which went to it; and left
+/// where a session may have started there, since taking it back would
+/// leave what that session writes of the quest's record there. Says
+/// which in the log, and answers it for the person, with how the seat
+/// is taken back by hand where it stands.
+#[must_use]
+pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, nowhere: bool) -> String {
+    let by_hand = format!("`mycelium unshare {quest} --from {to}`");
+    let said = match nowhere.then(|| shares.take_back(to, quest)) {
+        Some(Ok(())) => format!(
+            "{to}'s seat on {quest}, given for this carry, is taken back, since no \
+             session started there"
+        ),
+        Some(Err(error)) => format!(
+            "{to}'s seat on {quest}, given for this carry, couldn't be taken back \
+             though no session started there, so take it back with {by_hand}: {error}"
+        ),
+        None => format!(
+            "{to} keeps the seat on {quest} given for this carry, since a session may \
+             have started there; if none did, take it back with {by_hand}"
+        ),
+    };
+    said!(
+        "mycelium: the carry asked of {} didn't answer as done: {said}",
         crate::declared::controls_escaped(from)
     );
-    Ok(())
+    said
 }
 
 /// Why no worker is given a seat on `quest` for a carry this node
@@ -567,8 +628,8 @@ pub fn for_the_person(
             .unwrap_or_default()
     };
     Err(format!(
-        "{quest} wasn't carried to {to}: its {} failed: {}",
-        said("step"),
+        "{}{}",
+        failed_at(quest, to, &said("step")),
         said("said")
     ))
 }
