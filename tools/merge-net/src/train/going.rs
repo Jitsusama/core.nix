@@ -33,6 +33,15 @@
 //! beside the train is held the same. But asking again from it never
 //! ends the wait, so it is told what does, to ask from a shell that
 //! reaches the manager, and never that the manager gave no answer.
+//!
+//! A unit still stopping is there, and no train. systemd takes no
+//! start of a unit while one of its name is there, and a train's unit
+//! stops for as long as its gate's ender takes, ten seconds and more
+//! (`manager.rs`). Read as a train that couldn't be started, a
+//! `ready` in that window took a rider off its train and let a change
+//! merge alone beside the right of way. It passes by itself, so it is
+//! kept with the unheard: nothing is started, the rider stays, the
+//! change is held, and each is told to ask again.
 
 use std::fs;
 use std::io::{self, Write};
@@ -52,6 +61,9 @@ enum Goes {
     Ours,
     /// It goes, started in the folder named, which isn't the asker's.
     Anothers(String),
+    /// It is still stopping, whichever folder it went in: no train,
+    /// and no start of one is taken until it has gone.
+    Stopping,
     /// It doesn't go.
     Stopped,
 }
@@ -64,8 +76,10 @@ fn goes(shown: &str, train: &Path) -> Goes {
             .lines()
             .find_map(|line| line.trim().strip_prefix(name)?.strip_prefix('='))
     };
-    if !matches!(field("ActiveState"), Some("active" | "activating")) {
-        return Goes::Stopped;
+    match field("ActiveState") {
+        Some("active" | "activating") => {}
+        Some("deactivating") => return Goes::Stopping,
+        _ => return Goes::Stopped,
     }
     let started_in = field("WorkingDirectory").unwrap_or_default();
     if same(Path::new(started_in), train) {
@@ -94,9 +108,9 @@ fn whole(named: &Path) -> PathBuf {
 /// Why no train was found going, or started, for an asker.
 #[derive(Debug, PartialEq, Eq)]
 enum Kept {
-    /// The user's manager wasn't heard, so whether a train goes isn't
-    /// known: with what kept it unheard, a silence or every door's
-    /// refusal.
+    /// Whether a train goes for the asker isn't known: with what kept
+    /// it so, the manager's silence, every door's refusal or a unit
+    /// still stopping.
     Unheard(Failed),
     /// The manager answered, and no train of the asker's goes or could
     /// be started: with why.
@@ -122,14 +136,15 @@ impl Kept {
 pub(super) enum Rides {
     /// Its train goes, and the head is aboard.
     Goes,
-    /// The manager gave no answer, and the head stays aboard as it
-    /// was: with what its asker is told.
+    /// Whether its train goes isn't known, and the head stays aboard
+    /// as it was: with what its asker is told.
     Stays(String),
-    /// The manager gave no answer of a head that boarded only now: it
-    /// is off the train, and whether one goes isn't known, with what
-    /// kept the manager unheard. What that means is its asker's to
-    /// say: a head that would have merged alone beside the train may
-    /// not, and one behind main isn't sent to rebase for it.
+    /// Whether a train goes isn't known for a head that boarded only
+    /// now: it is off the train, with what kept that unknown, a
+    /// silence, a refusal or a unit still stopping. What that means
+    /// is its asker's to say: a head that would have merged alone
+    /// beside the train may not, and one behind main isn't sent to
+    /// rebase for it.
     Unheard(Failed),
     /// The manager answered, and no train of its asker's goes or could
     /// be started: it is off the train.
@@ -149,13 +164,7 @@ pub(super) fn rides(root: &Path, head: &str, boarded: bool, manager: &Manager) -
         // A rider whose asker no door reaches stays too, told its own
         // step: taken off, it lost its place on a train that may well
         // go, by the word of a shell that couldn't ask.
-        Err(Kept::Unheard(unheard)) if boarded => Rides::Stays(format!(
-            "it stays on the train, {} riders in all, but {}, so whether the train goes \
-             isn't known: {}, and push nothing to this branch meanwhile",
-            riders(root).len(),
-            unheard.of_the_manager(),
-            unheard.step()
-        )),
+        Err(Kept::Unheard(unheard)) if boarded => Rides::Stays(stays_said(root, &unheard)),
         Err(Kept::Unheard(unheard)) => {
             alight(root, head);
             Rides::Unheard(unheard)
@@ -187,10 +196,25 @@ fn told(root: &Path, rode: Rides) -> Option<String> {
     match rode {
         Rides::Goes => Some(rides_said(root)),
         Rides::Stays(said) => Some(said),
-        // A stand-in for the red: a rider answered unheard is told
-        // nothing, as it was.
-        Rides::Unheard(_) | Rides::Off => None,
+        // `rides` answers so of no rider aboard before its ask. Were
+        // it ever to, the rider is kept as one that stays: told
+        // nothing, it was judged as one that never rode, and what
+        // wasn't known took its place away.
+        Rides::Unheard(unheard) => Some(stays_said(root, &unheard)),
+        Rides::Off => None,
     }
+}
+
+/// What a rider that stays on the train under `root` is told, where
+/// `unheard` kept whether its train goes unknown.
+fn stays_said(root: &Path, unheard: &Failed) -> String {
+    format!(
+        "it stays on the train, {} riders in all, but {}, so whether the train goes isn't \
+         known: {}, and push nothing to this branch meanwhile",
+        riders(root).len(),
+        unheard.of_the_manager(),
+        unheard.step()
+    )
 }
 
 /// Whether the train under `root` goes, started if it didn't, as the
@@ -216,14 +240,18 @@ fn goes_or_starts(root: &Path, manager: &Manager) -> Result<(), Kept> {
 ///
 /// # Errors
 ///
-/// Why no train is boarded: the manager gave no answer, a train goes
-/// that isn't the asker's, or the unit couldn't be started.
+/// Why no train is boarded: the manager gave no answer, the unit is
+/// still stopping, a train goes that isn't the asker's, or the unit
+/// couldn't be started.
 fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
     let train = whole(&folder(root));
     let (door, shown) = manager.reached(&SHOWN).map_err(Kept::Unheard)?;
     let off = match goes(&shown, &train) {
         Goes::Ours => return Ok(()),
         Goes::Anothers(started_in) => anothers(&started_in, &train),
+        // No start is tried over a unit still stopping, as it would
+        // only be refused.
+        Goes::Stopping => return Err(stopping()),
         Goes::Stopped => {
             let Err(failed) = start(root, manager, &door) else {
                 return Ok(());
@@ -232,10 +260,14 @@ fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
             match (now.map(|shown| goes(&shown, &train)), failed) {
                 (Some(Goes::Ours), _) => return Ok(()),
                 (Some(Goes::Anothers(started_in)), _) => anothers(&started_in, &train),
+                // A unit found stopping only now was started and
+                // stopped by another since the first ask, and its
+                // name is why the start was refused.
+                (Some(Goes::Stopping), _) => return Err(stopping()),
                 // A start the manager refused is final: the door that
                 // answered the ask is the manager's own, and what it
                 // won't start through that door it starts through none.
-                (Some(Goes::Stopped), Failed::Refused(_)) => {
+                (Some(Goes::Stopped), Failed::Refused(_) | Failed::Stopping(_)) => {
                     format!("the train's unit, {UNIT}, couldn't be started, so no train is boarded")
                 }
                 // A start stopped at its bound was refused nothing,
@@ -258,6 +290,14 @@ fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
         }
     };
     Err(Kept::Off(off))
+}
+
+/// Why nothing is known of a train for an asker whose train's unit
+/// the manager showed still stopping.
+fn stopping() -> Kept {
+    Kept::Unheard(Failed::Stopping(format!(
+        "{UNIT} reads deactivating, and systemd takes a start of it only once it has stopped"
+    )))
 }
 
 /// Why a train that goes, started in `started_in`, boards no change

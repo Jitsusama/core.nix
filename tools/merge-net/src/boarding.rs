@@ -33,10 +33,17 @@ pub enum Off {
     /// The train didn't take it: it fell off at this head, as it says, or
     /// the train wouldn't start.
     Train(Option<String>),
-    /// The user's manager wasn't heard, so whether the train goes isn't
-    /// known: with what kept it unheard, a silence, which asking again
-    /// ends, or every door's refusal, which it never does.
+    /// Whether the train goes isn't known: with what kept it so, a
+    /// silence or a unit still stopping, which asking again ends, or
+    /// every door's refusal, which it never does.
     NoManager(Failed),
+    /// Every door refused, and the train's own files say it holds the
+    /// right of way or runs: with the refusal and what the train does.
+    /// A run of the head's own may well end held beside it.
+    Beside(Failed, String),
+    /// Its place on the train couldn't be written, as it says, so no
+    /// train was asked of.
+    Unwritten(String),
 }
 
 /// What `boarding` asks, each only once the one before it let the head
@@ -92,23 +99,30 @@ pub fn boarding(asks: &Asks) -> Result<String, Off> {
     match (asks.offer)(&branch) {
         Offered::Rides(said) => Ok(said),
         Offered::Unheard(unheard) => {
-            // A stand-in for the red: the train's files are asked of
-            // and nothing is done with the answer, as it was.
-            if matches!(unheard, Failed::Refused(_)) {
-                let _ = (asks.yields)();
-            }
-            Err(Off::NoManager(unheard))
+            // The train's files bear on a refusal alone: a silence
+            // has its own step whatever they say.
+            let train = match unheard {
+                Failed::Refused(_) => (asks.yields)(),
+                Failed::Silent(_) | Failed::Stopping(_) => None,
+            };
+            Err(match train {
+                Some(train) => Off::Beside(unheard, train),
+                None => Off::NoManager(unheard),
+            })
         }
+        Offered::Unwritten(unwritten) => Err(Off::Unwritten(unwritten)),
         Offered::Off => Err(Off::Train((asks.fell)())),
     }
 }
 
 /// The next step for a head kept off by what neither a rebase nor a run
 /// again ends, said whether it sits on main or behind it: a hold, a draft,
-/// a kit reader going first, unheard needs, an unpassed test, no branch
-/// or a manager that gave no answer. Nothing for the rest, which a
-/// rebase or a run again does end: a shell no door reaches the manager
-/// from is among them, as it has always run its own.
+/// a kit reader going first, unheard needs, an unpassed test, no branch,
+/// a manager that gave no answer, a unit still stopping, a place on the
+/// train that couldn't be written, or every door's refusal beside a
+/// train that yields. Nothing for the rest, which a rebase or a run
+/// again does end: a shell no door reaches the manager from is among
+/// them while no train yields, as it has always run its own.
 pub fn own_step(off: &Off) -> Option<String> {
     match off {
         Off::Draft(said) | Off::KitFirst(said) => Some(said.clone()),
@@ -135,11 +149,28 @@ pub fn own_step(off: &Off) -> Option<String> {
         // builds, read as a train that wouldn't start: a head behind
         // main was told to rebase and push, which sends it to the back,
         // and one on main began a run alone the train would have taken.
-        Off::NoManager(unheard @ Failed::Silent(_)) => Some(format!(
+        Off::NoManager(unheard @ (Failed::Silent(_) | Failed::Stopping(_))) => Some(format!(
             "{}, so whether the merge train goes isn't known and it boarded none \
              ({unheard}): {}, and neither rebase nor push meanwhile",
             unheard.of_the_manager(),
             unheard.step()
+        )),
+        // A shell no door reaches runs its own, but beside a train
+        // that holds the right of way or runs, that run may end held
+        // until a shell that reaches the manager asks: a head behind
+        // main rebased, pushed and ran, and only then was told so,
+        // where that shell would have boarded it as it stood.
+        Off::Beside(refused, train) => Some(format!(
+            "{} ({refused}), and the merge train {train}, by its own files, so a run of \
+             its own may well end held beside it, where a shell that reaches the manager \
+             boards it as it stands: {}, and neither rebase nor push meanwhile",
+            refused.of_the_manager(),
+            refused.step()
+        )),
+        Off::Unwritten(unwritten) => Some(format!(
+            "its place on the merge train couldn't be written ({unwritten}), so it boarded \
+             none and no train was asked of: ask merge-net ready again once that folder \
+             can be written, and neither rebase nor push meanwhile"
         )),
         Off::Conflicts | Off::Train(_) | Off::NoManager(Failed::Refused(_)) => None,
     }
@@ -149,9 +180,9 @@ pub fn own_step(off: &Off) -> Option<String> {
 /// since moved `shared` of its files unseen by its run at `checked`, once
 /// it boarded or didn't. A run again at a head behind main would check it
 /// against the same old base, so one that can't board must rebase, unless
-/// what keeps it off is something a rebase doesn't end: a hold, a draft, a
-/// kit reader going first, unheard needs or no branch, each of which says
-/// its own next step and then boards it as it stands.
+/// what keeps it off is something a rebase doesn't end, as `own_step`
+/// lists: each says its own next step, after which it boards as it
+/// stands.
 pub fn behind_said(
     commit: &str,
     main: &str,
@@ -477,6 +508,49 @@ mod tests {
         assert_eq!(boarding(&unread), Err(Off::NoManager(silent.clone())));
     }
 
+    // A place on the train that couldn't be written, and a unit still
+    // stopping, say nothing of whether the train takes the head: read
+    // as a train that wouldn't start, a head behind main was sent to
+    // rebase and one on main began a run alone. Each is told its own
+    // step, and to rebase nothing.
+    #[test]
+    fn a_head_with_no_place_written_or_a_unit_still_stopping_is_told_its_step_and_no_rebase() {
+        let unwritten = "/net/train/riders: No space left on device";
+        let stopping = Failed::Stopping("merge-net-train.service reads deactivating".to_owned());
+        let no_place = |_: &str| Offered::Unwritten(unwritten.to_owned());
+        let still_stopping = |_: &str| Offered::Unheard(stopping.clone());
+        let unread = || -> Option<String> { panic!("the train's files were read for no refusal") };
+        for (offer, why, step) in [
+            (
+                &no_place as &dyn Fn(&str) -> Offered,
+                "couldn't be written (/net/train/riders: No space left on device)",
+                "ask merge-net ready again once that folder can be written, and neither rebase \
+                 nor push meanwhile",
+            ),
+            (
+                &still_stopping,
+                "the user's manager showed the unit still stopping",
+                "ask merge-net ready again, and neither rebase nor push meanwhile",
+            ),
+        ] {
+            let boarded = boarding(&Asks {
+                yields: &unread,
+                ..on(offer)
+            });
+            let on_main = boarded.as_ref().err().and_then(own_step);
+            for said in [on_main.unwrap_or_default(), said(&boarded)] {
+                assert!(
+                    said.contains(why)
+                        && said.ends_with(step)
+                        && !said.contains("must rebase")
+                        && !said.contains("wouldn't start")
+                        && !said.contains("gave no answer"),
+                    "a head kept off by what passes wasn't told its own step: {said}"
+                );
+            }
+        }
+    }
+
     /// What `behind_said` says of a head behind main, `boarded` so.
     fn said(boarded: &Result<String, Off>) -> String {
         let shared = ["flake.nix".to_owned()];
@@ -518,9 +592,10 @@ mod tests {
     }
 
     // A head on main off for one of these was sent to run again, which
-    // ended none of them; only a conflict or the train's refusal is.
+    // ended none of them; only a conflict, the train's refusal and a
+    // shell no door answers, beside no train that yields, are.
     #[test]
-    fn only_a_conflict_or_the_train_has_no_step_of_its_own() {
+    fn only_a_conflict_the_train_or_a_shell_no_door_answers_has_no_step_of_its_own() {
         for off in [
             Off::Held,
             Off::Draft(String::new()),
@@ -528,6 +603,10 @@ mod tests {
             Off::Unheard,
             Off::Unpassed,
             Off::NoBranch,
+            Off::NoManager(Failed::Silent(String::new())),
+            Off::NoManager(Failed::Stopping(String::new())),
+            Off::Beside(Failed::Refused(String::new()), String::new()),
+            Off::Unwritten(String::new()),
         ] {
             assert!(own_step(&off).is_some(), "{off:?} would run again");
         }
@@ -535,6 +614,7 @@ mod tests {
             Off::Conflicts,
             Off::Train(None),
             Off::Train(Some(String::new())),
+            Off::NoManager(Failed::Refused(String::new())),
         ] {
             assert!(own_step(&off).is_none(), "{off:?} wouldn't run again");
         }

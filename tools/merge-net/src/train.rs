@@ -80,7 +80,7 @@ use serde_json::{Value, json};
 
 use crate::state::short;
 use right_of_way::Ended;
-pub use right_of_way::gives_way;
+pub use right_of_way::{gives_way, yields_by_its_files};
 
 /// Say a line in the train's log, written rather than printed: `println`
 /// panics when its write fails, and a full disk under the log, which
@@ -529,10 +529,17 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Offered {
 pub enum Offered {
     /// It rides, or stays aboard: with what its asker is told.
     Rides(String),
-    /// The user's manager wasn't heard, so whether a train goes for it
-    /// isn't known and it boarded none: with what kept the manager
-    /// unheard, a silence or every door's refusal.
+    /// Whether a train goes for it isn't known, and it boarded none:
+    /// with what kept that unknown, the manager's silence, every
+    /// door's refusal or a unit still stopping.
     Unheard(manager::Failed),
+    /// Its place on the train couldn't be written, so it boarded
+    /// none and no manager was asked of a train: with the folder and
+    /// why. Nothing was learned of the train here either, so it is
+    /// kept apart from a train that can't take the change: read as
+    /// one, a change merged alone beside a train holding the right
+    /// of way on a disk that was full.
+    Unwritten(String),
     /// The train can't take it.
     Off,
 }
@@ -561,8 +568,8 @@ fn offered(
                 shares,
                 tell: told::asker(),
             };
-            if board(root, &rider).is_err() {
-                return Offered::Off;
+            if let Err(why) = board(root, &rider) {
+                return Offered::Unwritten(format!("{}: {why}", riders_folder(root).display()));
             }
         }
     }

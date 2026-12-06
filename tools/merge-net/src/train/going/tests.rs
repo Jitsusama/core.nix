@@ -36,7 +36,8 @@ fn active_in(train: &Path) -> String {
 // What the manager shows, read: a train goes while it is active or
 // starting, and is the asker's where it was started in the asker's own
 // train folder. One started in another, or in none the manager shows, is
-// another's, and is neither boarded nor taken for stopped.
+// another's, and is neither boarded nor taken for stopped. One still
+// stopping is told apart from one that has, whichever folder it went in.
 #[test]
 fn a_train_goes_for_its_asker_where_it_was_started_in_the_askers_folder() {
     let train = Path::new("/net/train");
@@ -58,7 +59,8 @@ fn a_train_goes_for_its_asker_where_it_was_started_in_the_askers_folder() {
         ("active", "", Goes::Anothers(String::new())),
         ("inactive", "", Goes::Stopped),
         ("failed", "/net/train", Goes::Stopped),
-        ("deactivating", "/net/train", Goes::Stopped),
+        ("deactivating", "/net/train", Goes::Stopping),
+        ("deactivating", "/other/net/train", Goes::Stopping),
     ] {
         assert_eq!(
             goes(&shown(state, folder), train),
@@ -627,8 +629,9 @@ fn a_rider_stays_aboard_a_train_whose_unit_is_still_stopping_and_is_told_to_ask_
         "a rider that stays wasn't told its train's unit is still stopping: {said}"
     );
     assert!(
-        matches!(&new, Rides::Unheard(kept) if kept.step() == "ask merge-net ready again"
-            && kept.to_string().contains("deactivating")),
+        matches!(&new, Rides::Unheard(kept @ Failed::Stopping(_))
+            if kept.step() == "ask merge-net ready again"
+                && kept.to_string().contains("deactivating")),
         "a head that boarded beside a unit still stopping wasn't told to ask again: {new:?}"
     );
     assert_eq!(
