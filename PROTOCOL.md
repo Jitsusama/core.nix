@@ -9813,7 +9813,19 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
-A room passes on a build of mycelium it proved. **It passes only from
+A build a room proved stays with that room. **A build goes onward only
+where its take asked for that, and a take has no word to ask it with**:
+a node that proves a build is told nothing of the proof, asks no room,
+and says once in its log `take passed on no further: mycelium at PATH,
+which this node proved: its take asked for no passing, and a build goes
+onward only where its take asks`. A take that says nothing of a passing
+is a take of the one machine, whoever asked it and whichever build the
+asker runs. Before this a proof told its node of itself, so one room's
+take went on to every room in its reach, about a room a minute, whatever
+was meant by it. What follows says what a node told of a proof does, and
+none is told one.
+
+A node told of a proof passes the build on. **It passes only from
 the room that dialled to the room it dialled**: a take crosses a link
 only from the end that dialled it, so the passing node refuses the other
 half of each pair itself, saying that the room dialled this machine and
@@ -9822,9 +9834,9 @@ room and the build. A build first proved on a room that every other room
 dialled reaches no room by the rooms, and one first proved on the room
 that dialled them all reaches each.
 
-A node that starts on a build it took and proves it by its own health,
-so that its take ends `took`, asks the rooms beside it to take the same
-build, as its own node's `"Take"`. A room beside it is a machine it
+A node told that its own health proved a build it took, so that its
+take ended `took`, asks the rooms beside it to take the same build, as
+its own node's `"Take"`. A room beside it is a machine it
 reaches that declares itself a worker, where this machine does too, and
 that says the kind of system and the architecture this machine is, since
 a build is one kind's and a room of another would fetch it whole to
@@ -9950,7 +9962,7 @@ Only one that isn't there holds nothing, which a session
 that may write the files of the node's account can bring about. It holds
 nothing that runs as the node or holds its key, nor a take of the room
 itself, which any process at its socket may ask: a build that is signed,
-above the floor and healthy there is proved and passed on as any is. And
+above the floor and healthy there is proved as any is. And
 a passing goes by the records the node keeps of the machines beside it:
 which of them are rooms, that a room's trial of the build failed, and
 how a room that restarted on it says its take ended. Whoever may write
@@ -9995,15 +10007,14 @@ and a machine that links to a room can end a build's passing there by
 saying so, where it can have nothing taken; the machine that made the
 rooms still asks each to take it.
 
-A build is held to one room by a mark: while `links/mycelium.alone`
-stands beside the node's link as its proof ends, the build is passed to
-no room, and the log says so once and by which file. The mark is read
-then and only then: one laid while the build is on trial holds, and one
-taken away later passes nothing, since only a proof's end passes a
-build. A mark that is no file, or that can't be looked at, holds too.
-The hold is the passer's alone: a room nobody marked passes on a build
-another room holds, so whoever holds a build back marks each room that
-takes it first, before its take. The mark stands in the node's own
+A room says its own no by a mark: while `links/mycelium.alone` stands
+beside the node's link as its proof ends, the build is passed to no
+room whatever its take asked, and the log gives the mark as the reason,
+once and by which file, in place of the take's. The mark is read then
+and only then: one laid while the build is on trial holds, and one
+taken away later changes nothing, since a build goes on only as its
+proof ends. A mark that is no file, or that can't be looked at, holds
+too. The mark stands in the node's own
 state: on a room, where the node runs as an account of its own whose
 state no session's account may write, only that account or root lays it
 or lifts it, so a session on a room can neither lay the mark nor lift
