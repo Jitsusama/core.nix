@@ -10,8 +10,11 @@
   while the walk may still find one of that tally's folders gone, else in one of its own, as
   once only a window given up on or the harness's sessions keep the walk, each session once by
   the id it was asked by, whichever list queued it, and told again as a list joins a tally
-  already told of one gone; and words from outside, a hand-over's folder, quest, id or env and a
-  decider's last words, are said in its lines quoted with no line end, control, turn or unseen
-  mark left whole, a value that's no text as its JSON, an env's first five names and how many
-  more, and a long one keeping its head and its tail, whole characters cut from its ends alone
+  already told of one gone; and the builders of its lines say words from outside, a hand-over's
+  folder, quest, id or env and a decider's last words, quoted with no line end, control,
+  direction or shaping mark, zero-width mark, joiner, filler, tag or plane-14 selector left
+  whole, an id bare only where it's a plain word, a value that's no text as its JSON, an env's
+  names left out of what's passed on always and of the rest the first five and how many more,
+  and a long one keeping its head and its tail, whole characters cut from its ends alone; and a
+  viewer's name is taken from outside only whole
 ''

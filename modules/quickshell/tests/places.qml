@@ -1329,7 +1329,7 @@ QtObject {
         // the selectors that pick a glyph's form.
         const marks = [];
         for (const [from, to] of [[0x7f, 0x9f], [0xad, 0xad], [0x61c, 0x61c],
-            [0x180e, 0x180e], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069],
+            [0x180e, 0x180e], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f],
             [0xfeff, 0xfeff], [0xfff9, 0xfffb], [0xd800, 0xd800], [0xdc00, 0xdc00]])
             for (let code = from; code <= to; code++)
                 marks.push(String.fromCharCode(code));
@@ -1418,6 +1418,56 @@ QtObject {
                 + "viewed by that host and id",
                 "sessions: QEST-A starts in a window, since "
                 + "\"quest-workflow.startHost no\\nx\""]);
+        expect("and a quest that's no plain word is quoted in both",
+            [Viewers.unviewedSaid("Q\nsessions: x", "h", "s", 80).split(" in pi's ")[0],
+                Viewers.windowStartSaid("Q\nsessions: x", "no", 80).split(" starts ")[0]],
+            ["sessions: started \"Q\\nsessions: x\"", "sessions: \"Q\\nsessions: x\""]);
+        // A name left out of what's passed on is always said, first, so a
+        // fence dropped after many names is never hidden in the count.
+        const fenced = {};
+        for (let name = 0; name < 6; name++)
+            fenced[`N${name}`] = "a b";
+        fenced.PI_SANDBOX = "fence x";
+        expect("a passed-on name left out is said ahead of the others' count",
+            Viewers.startedAgain("A1", fenced, ["PI_SANDBOX"], 80).said.split(" from ")[0],
+            "sessions: A1 started without \"PI_SANDBOX\", \"N0\", \"N1\", \"N2\", \"N3\", "
+                + "\"N4\" and 1 more");
+        const five = { N0: "a b", N1: "a b", N2: "a b", N3: "a b", N4: "a b" };
+        expect("five left out are all said, with no count",
+            Viewers.startedAgain("A1", five, [], 80).said.split(" from ")[0],
+            "sessions: A1 started without \"N0\", \"N1\", \"N2\", \"N3\", \"N4\"");
+        // Marks from outside the escaped ranges' own list: those that draw
+        // as nothing are escaped, and the spaces and dashes beside them,
+        // and a selector's form of a letter, stay whole.
+        const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u3164",
+            "\uffa0", "\u{E0100}", "\u{E01EF}", "\u{E0FFF}", "\u{1D173}", "\u{1D17A}"];
+        expect("a mark that draws as nothing is escaped, past the tags too",
+            hidden.filter(mark => Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
+                .map(mark => mark.codePointAt(0).toString(16)), []);
+        const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\ufe0f", "\u{1D172}",
+            "\u{1D17B}"];
+        expect("and the marks beside them, that draw, stay whole",
+            seen.filter(mark => !Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
+                .map(mark => mark.codePointAt(0).toString(16)), []);
+        expect("a shown too small for a tail keeps none, and stays bounded",
+            [Viewers.wordsSaid("abcdefgh", 4), Viewers.wordsSaid("abcdefgh", 3),
+                Viewers.wordsSaid("abcdefgh", 0)],
+            ["\"a\"...\"\"", "\"\"...\"\"", "\"\"...\"\""]);
+        expect("a boolean id is none of a hand-over's, so it's left out",
+            [Viewers.handedId(true), Reopening.plainId(Viewers.handedId(true))], [true, false]);
+        // A viewer's name is its session's id after the mark, and only one
+        // whole is taken from outside, so none says more than it carries.
+        expect("a viewer's name is had only whole",
+            [Viewers.viewerNamed("s-a"), Viewers.viewerNamed("-flag"), Viewers.viewerNamed(7),
+                Viewers.aViewersName("pi-hosted.s-a"),
+                Viewers.aViewersName("pi-hosted.x\nsessions: forged"),
+                Viewers.aViewersName("pi-hosted.a.b"), Viewers.aViewersName("pi-hosted."),
+                Viewers.aViewersName("pi-hosted.-x"), Viewers.aViewersName("harbour:JOIN"),
+                Viewers.aViewersName(thrower)],
+            ["pi-hosted.s-a", "", "", true, false, false, false, false, false, false]);
+        expect("and outside words handed on are text, or their JSON",
+            [Viewers.asText("s;worded"), Viewers.asText(thrower), Viewers.asText(7)],
+            ["s;worded", "{\"toString\":0}", "7"]);
         // The marks themselves take an id of any name, whatever a way in
         // asks of one before it words it: marked again, handed back and
         // kept past another's going.

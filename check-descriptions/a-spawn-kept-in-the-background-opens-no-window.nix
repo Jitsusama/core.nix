@@ -1,5 +1,6 @@
 ''
-  one handed over with an id shaped to throw as text is only left out; a fresh session handed
+  a give-up for a name no viewer carries is let be; one handed over with an id shaped to throw
+  as text, or a yes or no for one, is only left out, and the rest are taken; a fresh session handed
   over is asked of the harness's spawn decider first: one it keeps in the
   background opens no window, one it keeps out opens told why, one it says nothing of in three seconds is ended and
   opens, one it fails on opens as before, and a saved one opens at once, never asked; one handed

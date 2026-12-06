@@ -50,6 +50,7 @@ ShellRoot {
     // How each landing's end was said (Sessions.placeFocused), heard from
     // followsHim on.
     property var placesFocused: []
+    property string focusedId: ""
 
     readonly property var laptop: ({ make: "Lark", model: "Book", serial: "1", logical: {} })
     readonly property var monitor: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
@@ -541,6 +542,7 @@ ShellRoot {
         const told = () => Sessions.reopening.waiting.landsOn.told === true;
         Sessions.placeFocused.connect((id, how) => {
             root.placesFocused = root.placesFocused.concat([how]);
+            root.focusedId = id;
         });
         front(19);
         Niri.current = null;
@@ -614,8 +616,10 @@ ShellRoot {
         Expect.expect("a focus it asked landing in its last column ends it", at(96, 96),
             JSON.stringify(Sessions.reopening));
         // One asked before them, still to be carried out with the keys
-        // there as it asks, is where they move from.
+        // there as it asks, is where they move from, and the landing's
+        // end is said only as niri tells it.
         Niri.current = 95;
+        root.placesFocused = [];
         Sessions.reopening.focusing = [91];
         Sessions.reopening.waiting = Object.assign(landing(), {
             landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
@@ -629,6 +633,10 @@ ShellRoot {
         Niri.current = 96;
         Expect.expect("till niri tells its last column", at(96, 96),
             JSON.stringify(Sessions.reopening));
+        Expect.expect("and only then is it said",
+            JSON.stringify(root.placesFocused) === '["niri told its last column"]'
+                && root.focusedId === String(Sessions.reopening.waiting.id),
+            JSON.stringify([root.placesFocused, root.focusedId]));
         // From one empty workspace to another niri tells no focus, so the
         // workspace in front tells that landing.
         Niri.workspaces = Object.assign({}, Niri.workspaces, {
@@ -786,23 +794,89 @@ ShellRoot {
             Sessions.reopening.waiting.landsOn.before.length === 0
                 && Sessions.reopening.focusing.length === 0,
             JSON.stringify(Sessions.reopening));
-        // Asked after a focus on another screen, it may land there, where
-        // niri carries that one out first, or here, where it finds
-        // nothing to do for it; it's the walk's on either.
-        front(6);
-        Niri.current = 90;
-        Sessions.reopening.focusing = [95];
-        const across = Sessions.landsOnFor(2, Sessions.reopening);
-        Expect.expect("a landing asked after a focus on another screen may land on either",
-            JSON.stringify(across.outputs) === JSON.stringify([Niri.workspaces["6"].output,
-                Niri.workspaces["14"].output]), JSON.stringify(across));
-        Sessions.reopening.waiting = Object.assign(landing(), { landsOn: across });
+        // Told while an ask before it was to come, then cut short by a
+        // focus in neither list, it's said as that ends it.
+        front(10);
+        Niri.current = 91;
+        root.placesFocused = [];
+        Sessions.reopening.focusing = [95, 90];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
         front(14);
         Niri.current = 95;
-        Expect.expect("and there it's told in its last column", told(),
+        Expect.expect("one told with an ask before it to come is not said yet",
+            told() && root.placesFocused.length === 0, JSON.stringify(root.placesFocused));
+        front(18);
+        Niri.current = 98;
+        Expect.expect("and is said as a focus in neither list ends it",
+            JSON.stringify(root.placesFocused)
+                === '["a focus the shell asked put the keys there"]',
+            JSON.stringify(root.placesFocused));
+        // A window asked twice running is moved to once: niri tells
+        // nothing for the second, as the keys are there, so it's spent
+        // with the first, in either list or from one into the other.
+        front(10);
+        Niri.current = 91;
+        root.placesFocused = [];
+        Sessions.reopening.focusing = [95, 95];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        front(14);
+        Niri.current = 95;
+        Expect.expect("a window asked twice running is spent as one",
+            told() && Sessions.reopening.focusing.length === 0
+                && JSON.stringify(root.placesFocused)
+                    === '["a focus the shell asked put the keys there"]',
+            JSON.stringify([Sessions.reopening, root.placesFocused]));
+        front(10);
+        Niri.current = 91;
+        Sessions.focusingAlone = [95];
+        Sessions.reopening.focusing = [95];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        front(14);
+        Niri.current = 95;
+        Expect.expect("and one asked alone and by the walk next, too",
+            told() && Sessions.reopening.focusing.length === 0
+                && Sessions.focusingAlone.length === 0, JSON.stringify(Sessions.reopening));
+        // Asked after focuses on other screens, it lands on the screen of
+        // the last niri carries out, or where the keys are if it carries
+        // out none, so it's the walk's on any of them: here one earlier
+        // than the last, which niri finds nothing to do for.
+        front(6);
+        Niri.current = 90;
+        Sessions.reopening.focusing = [98, 91];
+        const last = Sessions.landsOnFor(2, Sessions.reopening);
+        Sessions.reopening.focusing = [91, 98];
+        const across = Sessions.landsOnFor(2, Sessions.reopening);
+        Expect.expect("a landing asked after focuses on other screens may land on any of them",
+            [across, last].every(on => on.outputs.includes(Niri.workspaces["10"].output)
+                && on.outputs.includes(Niri.workspaces["6"].output)),
+            JSON.stringify([across, last]));
+        Sessions.reopening.waiting = Object.assign(landing(), { landsOn: across });
+        const was = JSON.stringify([Sessions.reopening.began, Sessions.reopening.back]);
+        front(10);
+        Niri.current = 91;
+        front(14);
+        Niri.current = 96;
+        Niri.current = 95;
+        Expect.expect("and niri telling it there is the walk's",
+            told() && JSON.stringify([Sessions.reopening.began, Sessions.reopening.back]) === was,
             JSON.stringify(Sessions.reopening));
         Niri.current = 96;
         Expect.expect("so his move after is his", at(96, 96), JSON.stringify(Sessions.reopening));
+        // A number past the screen's last lands on that screen's own last.
+        front(6);
+        Niri.current = 90;
+        Sessions.reopening.focusing = [91];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(4, Sessions.reopening) });
+        front(10);
+        Niri.current = 91;
+        front(21);
+        Niri.current = null;
+        Expect.expect("one past the screen's last is told on that screen's own last", told(),
+            JSON.stringify(Sessions.reopening));
         Sessions.reopening.waiting = null;
         // The empty thirds go, as a place is taken from the monitor's first.
         const workspaces = Object.assign({}, Niri.workspaces);

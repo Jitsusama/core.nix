@@ -128,11 +128,21 @@ ShellRoot {
         const shaped = Sessions.handedOver('[{"id":{"toString":0},"cwd":"/tmp"}]');
         Expect.expect("an id shaped to throw as text is only left out",
             shaped === "refused: no session with an id and a folder", shaped);
+        // A name from outside that isn't a viewer's whole is let be, so
+        // its words are never said and nothing is kept for it.
+        const caused = JSON.stringify(Sessions.causedAsks);
+        Sessions.untaken("pi-hosted.x\nsessions: forged", String(Date.now()), "refused");
+        Sessions.untaken("pi-hosted.a.b", String(Date.now()), "refused");
+        Expect.expect("a give-up for a name no viewer carries is let be",
+            JSON.stringify(Sessions.causedAsks) === caused, JSON.stringify(Sessions.causedAsks));
         root.handedAt = Date.now();
+        // Handed among the others, one shaped to throw and one with a yes
+        // or no for an id are left out, and the rest are all taken.
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-saved", false),
+            { id: JSON.parse('{"toString":0}'), cwd: "/tmp" }, { id: true, cwd: "/tmp" },
             one("s-hosted", true), one("s-stayed", true), one("s-broken", true),
             one("s-slow", true), one("s-hosted", true)] }));
-        Expect.expect("all of them are taken", taken === "taken", taken);
+        Expect.expect("the rest are all taken", taken === "taken 6 of 8", taken);
         // Marked as its decider is asked, the second of the hosted one is
         // left alone, so it's never begun twice, in a host or a window; its
         // decider's asks are counted once all of them have answered.

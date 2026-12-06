@@ -4,11 +4,12 @@
   taking the keys from every window focused before it too; a session he asked for keeps it, a
   wait gives back to it, and he's followed out of it and back, to an empty workspace too, but
   not as niri tells the walk's own focus of a place, on that workspace, or the screen's last
-  for a number past it as niri lists them then, on the screen in use or the last focus asked
-  before it's, up to its last column, no floating window with one told further right, an
-  empty workspace from another or the shell's own focus carried out there, every focus asked
-  before, in turn, twice where asked twice and one asked alone and by the walk as each,
-  spent once niri tells it or a focus in neither list comes, how it ended said once, unless
+  for a number past it as that screen's niri lists them then, on the screen in use or any of
+  the focuses' asked before it, up to its last column, no floating window with one told further
+  right, an empty workspace from another or the shell's own focus carried out there, every
+  focus asked before, in turn, twice where asked twice with another between, once where asked
+  twice running, and one asked alone and by the walk as each, spent once niri tells it or a
+  focus in neither list comes, how it ended said once, as the last of those ends it, unless
   the keys were there as it asked, however the wait ends, with no window counting only on
   that workspace; nor behind the lock, nor into a window niri hasn't listed until it's listed as
   none of the walk's; niri carrying out the walk's own focus, a give-back spending every focus

@@ -236,31 +236,39 @@ function controlCharacter(c) {
 // whole that a terminal or a reader could take for more than a letter:
 // JSON escapes the controls under a space, and here DEL and the C1
 // controls (as controlCharacter counts them), the Unicode line ends, the
-// marks that turn text's direction, those that draw as nothing (the
-// zero-width ones, the soft hyphen, and the tags a model reads as
-// letters), and a half of a pair left alone are escaped too, each unit
-// of a character as its own. Pairs are matched unit by unit, as Qt's
-// engine reads even a u-marked class, so a pair drawn as a letter stays
-// whole. The selectors that pick a glyph's form stay whole, since they
-// change only how a letter is drawn, and lookalike letters do too, being
-// letters.
+// marks that turn text's direction or switch how it's shaped, those that
+// draw as nothing (the zero-width ones, the joiners, the soft hyphen, the
+// Hangul fillers, the musical format marks, and the whole of plane 14:
+// the tags and the later selectors, which can carry any bytes after one
+// letter for a model to read), and a half of a pair left alone are
+// escaped too, each unit of a character as its own. Pairs are matched
+// unit by unit, as Qt's engine reads even a u-marked class, so a pair
+// drawn as a letter stays whole. The sixteen selectors that pick an
+// emoji's or a letter's form stay whole, since they change only how the
+// one before is drawn, and lookalike letters do too, being letters.
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2069]/g;
+const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]|\u034f/g;
+// biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
+const UNSEEN_FORMAT = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g;
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
 const UNSEEN_OR_PAIRED = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff\ufeff\ufff9-\ufffb]/g;
 // biome-ignore lint/style/useUnicodeRegex: pairs are matched by unit, as Qt's engine reads them.
-const TAG = /^\udb40[\udc00-\udc7f]$/;
+const UNSEEN_PAIR = /^(?:[\udb40-\udb43][\udc00-\udfff]|\ud834[\udd73-\udd7a])$/;
 function quoted(words) {
     return JSON.stringify(words)
         .replace(UNSEEN, unitsEscaped)
+        .replace(UNSEEN_FORMAT, unitsEscaped)
         .replace(UNSEEN_OR_PAIRED, mark =>
-            mark.length === 2 && !TAG.test(mark) ? mark : unitsEscaped(mark),
+            mark.length === 2 && !UNSEEN_PAIR.test(mark) ? mark : unitsEscaped(mark),
         );
 }
+// A unit as JSON escapes it: four hexadecimal digits.
+const HEX = 16;
+const UNIT_DIGITS = 4;
 function unitsEscaped(mark) {
     return mark
         .split("")
-        .map(unit => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
+        .map(unit => `\\u${unit.charCodeAt(0).toString(HEX).padStart(UNIT_DIGITS, "0")}`)
         .join("");
 }
 
@@ -275,17 +283,21 @@ function unitsEscaped(mark) {
 // String() would and throw on one that's no function. A character is at
 // most two units, so words past twice `shown` units are cut from as many
 // units at each end as could hold their characters, and the cost of a
-// long one doesn't grow with it.
+// long one doesn't grow with it. A `shown` too small for a tail keeps
+// none, since a slice from -0 would keep everything. The head is a
+// quarter of what's shown, as a folder's end names it.
+const HEAD_SHARE = 4;
+const CUT = "...";
 function wordsSaid(words, shown) {
     const text = typeof words === "string" ? words : shapeSaid(words);
     if (text.length <= 2 * shown && charactersOf(text).length <= shown) {
         return quoted(text);
     }
-    const head = Math.floor(shown / 4);
-    const tail = shown - head - 3;
+    const head = Math.max(Math.floor(shown / HEAD_SHARE), 0);
+    const tail = Math.max(shown - head - CUT.length, 0);
     const front = charactersOf(text.slice(0, 2 * head)).slice(0, head);
-    const back = charactersOf(text.slice(-2 * tail)).slice(-tail);
-    return `${quoted(front.join(""))}...${quoted(back.join(""))}`;
+    const back = tail === 0 ? [] : charactersOf(text.slice(-2 * tail)).slice(-tail);
+    return `${quoted(front.join(""))}${CUT}${quoted(back.join(""))}`;
 }
 
 // Each character of `text` whole, a surrogate pair as one: Qt's engine
@@ -309,6 +321,29 @@ function shapeSaid(value) {
 // (Reopening.plainId), as the line's own words are, and quoted otherwise.
 function idSaid(id, shown) {
     return Reopening.plainId(id) ? id : wordsSaid(id, shown);
+}
+
+// Outside words handed on as text: a string as it came, and anything
+// else as its JSON, never through its own toString (Sessions's resume).
+function asText(value) {
+    return typeof value === "string" ? value : shapeSaid(value);
+}
+
+// The app id of the viewer of session `id`, or "" for an id no app id
+// could carry, or one beginning with a dash, which mycelium's
+// `--session` could take for a flag; and whether a name is one of those
+// whole, so a name given from outside says nothing it doesn't carry.
+const VIEWER_WORD = /^[A-Za-z0-9][A-Za-z0-9-]*$/u;
+const VIEWER = "pi-hosted.";
+function viewerNamed(id) {
+    return typeof id === "string" && VIEWER_WORD.test(id) ? `${VIEWER}${id}` : "";
+}
+function aViewersName(named) {
+    return (
+        typeof named === "string" &&
+        named.startsWith(VIEWER) &&
+        viewerNamed(named.slice(VIEWER.length)) === named
+    );
 }
 
 // A hand-over's id as text: a number as its digits, as main took one,
@@ -349,24 +384,29 @@ function decidedSaid(id, way, words, shown) {
 // said, or put in a window since its last words.
 function unviewedSaid(quest, host, id, shown) {
     return (
-        `sessions: started ${quest} in pi's host ` +
+        `sessions: started ${idSaid(quest, shown)} in pi's host ` +
         `${host === undefined ? "unnamed" : idSaid(host, shown)}, ` +
         `as ${id === undefined ? "no id" : idSaid(id, shown)}, ` +
         "but it can't be viewed by that host and id"
     );
 }
 function windowStartSaid(quest, words, shown) {
-    return `sessions: ${quest} starts in a window, since ${wordsSaid(words, shown)}`;
+    return (
+        `sessions: ${idSaid(quest, shown)} starts in a window, ` +
+        `since ${wordsSaid(words, shown)}`
+    );
 }
 
 // What of a session's record's `env` it's started with again (Sessions's
 // startedWith): each name in `passed` whose value is a plain word, as
 // NAME=value, and the journal line saying what was left out, or "" when
 // nothing was. The names left out come from the record as the harness
-// wrote it, so the line says them quoted (wordsSaid), cut at `shown`,
-// the first NAMES_SAID of them and how many more, so a record of many
-// can't make one line past what the journal takes whole. An env that's
-// no object names only itself, said as its JSON, never its toString.
+// wrote it, so the line says them quoted (wordsSaid), cut at `shown`.
+// Those `passed` names, a fence among them, are always said, first, so
+// one that didn't survive is never hidden; of the rest, the first
+// NAMES_SAID and how many more, so a record of many can't make one line
+// past what the journal takes whole. An env that's no object names only
+// itself, said as its JSON, never its toString.
 const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
 const NAMES_SAID = 5;
 function startedAgain(id, given, passed, shown) {
@@ -382,8 +422,12 @@ function startedAgain(id, given, passed, shown) {
             PLAIN_VALUE.test(given[name]),
     );
     const left = names.filter(name => !kept.includes(name));
-    const named = left.slice(0, NAMES_SAID).map(name => wordsSaid(name, shown));
-    const more = left.length > NAMES_SAID ? ` and ${left.length - NAMES_SAID} more` : "";
+    const others = left.filter(name => !passed.includes(name));
+    const named = left
+        .filter(name => passed.includes(name))
+        .concat(others.slice(0, NAMES_SAID))
+        .map(name => wordsSaid(name, shown));
+    const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
     const said =
         left.length === 0
             ? ""
