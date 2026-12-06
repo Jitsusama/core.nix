@@ -6,8 +6,11 @@
 //! Where a machine in reach says it links others itself, its row says
 //! how many and its own lines name them, and under the rows one line
 //! says how many of the rooms in reach link another room themselves:
-//! the net as this node holds it, which is a hub's and its spokes'
-//! only where that line counts none.
+//! the net as this node holds it. A machine names another only while a
+//! session of that one's lives with it by that one's own word
+//! ([`crate::facts::Machine::links`]), so two rooms whose link stands
+//! with no session between them count for nothing there, and a line
+//! that counts none is no proof of a hub and its spokes.
 //!
 //! Long because its tests sit beside it, drawing the tables at each width
 //! they keep to, until they move to a file of their own.
@@ -64,8 +67,9 @@ const LINKS_AT: usize = 2;
 /// What each builder's row says, column by column.
 const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
 
-/// `machines`, then `builders`, drawn as `look` says: a heading, a row
-/// each, and beneath its row what about each is worth a look.
+/// `machines`, this machine's own first as its node answers them, then
+/// `builders`, drawn as `look` says: a heading, a row each, the net's
+/// line ([`net`]), and beneath them what about each is worth a look.
 #[must_use]
 pub fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String {
     let mut out = String::new();
@@ -276,15 +280,24 @@ fn is_room(machine: &Machine) -> bool {
 }
 
 /// How many of the rooms among `machines` in reach link another of
-/// them themselves, of how many, as one line; nothing where no room is
-/// in reach. A room that names only itself, a machine that is no room
-/// or one out of reach is not counted as linking.
+/// them themselves, of how many, as one line. A room that names only
+/// itself, a machine that is no room or one out of reach is not counted
+/// as linking.
+///
+/// Nothing where fewer than two rooms are in reach, which make no net,
+/// nor where the first of `machines`, this machine's own, is a room
+/// itself: only a link's end says what a machine links, so a room's
+/// node holds neither its own links nor any room's link with it, and
+/// the count it could make would leave out every link it is an end of.
 fn net(machines: &[Machine]) -> Option<String> {
+    if machines.first().is_some_and(is_room) {
+        return None;
+    }
     let rooms: Vec<&Machine> = machines
         .iter()
         .filter(|each| each.state == Readiness::Ready && is_room(each))
         .collect();
-    if rooms.is_empty() {
+    if rooms.len() < 2 {
         return None;
     }
     let beside = |room: &Machine, name: &String| {
@@ -449,31 +462,40 @@ fn updated(machine: &Machine, look: &Look) -> String {
     }
 }
 
-/// How `machine`'s last take of a signed build ended, and when: the
-/// build by its name in the store, which is what its node runs where
-/// the take stood, then why where it didn't.
+/// How `machine`'s last take of a signed build ended: what it took,
+/// by its kind and the build's name in the store, then how the take
+/// ended, when, and why where it didn't stand. A build of mycelium
+/// whose take stood is the one its node runs. Each part the fact
+/// leaves out is left out here, and a fact holding none says nothing.
 fn taken(machine: &Machine, look: &Look) -> String {
     let Some(taken) = machine.taken.as_ref() else {
         return String::new();
     };
-    let Some(path) = taken["path"].as_str() else {
+    let word = |part: &str| taken[part].as_str().filter(|word| !word.is_empty());
+    let build = word("path").map(|path| {
+        Path::new(path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(path)
+    });
+    let what: Vec<&str> = [word("kind"), build].into_iter().flatten().collect();
+    let ended = word("ended");
+    if what.is_empty() && ended.is_none() {
         return String::new();
-    };
-    let build = Path::new(path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or(path);
-    let ended = taken["ended"].as_str().unwrap_or("said");
-    let when = taken["at"]
-        .as_str()
+    }
+    let when = word("at")
         .and_then(|at| look.when(at))
         .map(|when| format!(" {when}"))
         .unwrap_or_default();
-    let why = taken["why"]
-        .as_str()
+    let why = word("why")
         .map(|why| format!(": {why}"))
         .unwrap_or_default();
-    format!("{build}, {ended}{when}{why}")
+    let how = format!("{}{when}{why}", ended.unwrap_or("ended"));
+    if what.is_empty() {
+        how
+    } else {
+        format!("{}, {how}", what.join(" "))
+    }
 }
 
 /// How `machine` stands as its own health daemon says, with each part
