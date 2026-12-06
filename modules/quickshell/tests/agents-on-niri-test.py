@@ -71,6 +71,10 @@ PARKS = STATE / "pi/agentic-harness.pi/park-workflow/parked"
 NODE = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
 # Where the agents daemon serves Agents' rows, as its unit's socket is.
 ROWS = Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / "agents.sock"
+# The realm's map as the daemon is told of it, as the account's unit tells it where local-sites
+# serves one, and where the check's stand-in for xdg-open writes each link it's asked to open.
+MAP = "http://sites.localhost:8484/mycelium/"
+OPENED = Path(os.environ["XDG_RUNTIME_DIR"]) / "opened"
 RESTORE = STATE / "pi/restore.json"
 # Where the last boot's two sessions to reopen ran: one still there, one given back.
 KEPT = Path.home() / "harbour"
@@ -368,7 +372,8 @@ def shell() -> Iterator[Shell]:
              "--restore", str(RESTORE),
              "--kept", str(STATE / "agents/reopen.json"),
              "--landed", str(STATE / "agents/landed.json"), "--steer", str(STEER),
-             "--shells", str(STATE / "quickshell/by-shell"), "--socket", str(ROWS)],
+             "--shells", str(STATE / "quickshell/by-shell"), "--map", MAP,
+             "--socket", str(ROWS)],
             stdout=log, stderr=log,
         )  # fmt: skip
     while not ROWS.exists():
@@ -495,10 +500,90 @@ def test_a_listening_sessions_return_asks_what_to_say_and_its_acts_stay_inside(
     shell.close_launcher()
     found(shell, "listening quest", "Listening Quest")
     shell.step_in("ctrl-bracketright")
-    # Its acts are its drawer's, as the agents daemon serves them: one held here has a
-    # window to go to, its kitty's, so Go To comes first.
-    shell.launcher_until(lambda shown: shown["rows"][:3] == ["Go To", "Talk", "Pause"])
+    # Its acts are as the agents daemon serves them: one held here has a window to go to,
+    # its kitty's, so Go To comes first, and the daemon was told of the realm's map, so its
+    # place there comes after Talk, here and not on its drawer's line.
+    shell.launcher_until(lambda shown: shown["rows"][:4] == ["Go To", "Talk", "Map", "Pause"])
     assert not shell.showing()["asking"], shell.showing()
+
+
+def opened_before() -> list[str]:
+    """Give the links the check's stand-in for xdg-open has been asked to open, a line each."""
+    return OPENED.read_text().splitlines() if OPENED.exists() else []
+
+
+def opened_since(before: list[str]) -> list[str]:
+    """Give the links asked to be opened since `before` was read, once any is."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while opened_before() == before:
+        assert time.monotonic() < deadline, "nothing was asked to open its place on the map"
+        time.sleep(launcher_on_niri.POLL)
+    return opened_before()[len(before) :]
+
+
+def test_a_sessions_map_act_a_step_inside_opens_its_place_there_and_closes_the_launcher(
+    shell: Shell,
+) -> None:
+    """A session's Map act, a step inside, opens the link its row was served, and closes.
+
+    Joel, 2026-12-05: "go from it to the web or a terminal (most likely a terminal) easily".
+    The link is the daemon's, whole, the session's address after the map's `#cell=`; the
+    check's stand-in for xdg-open writes each link it's asked to open, a line each. Its
+    drawer's line of acts leaves Map to the step inside: a fifth act there took a second line
+    from the drawer's prose, where its turn is read (Y2YBTS, 2026-12-05).
+    """
+    before = opened_before()
+    found(shell, "listening quest", "Listening Quest")
+    # Waited for whole, since the drawer follows the row found once the letters rest, and the
+    # orchestration's is out until then.
+    shell.launcher_until(
+        lambda shown: shown["drawer"]["acts"] == ["Go To", "\u21b5 Talk", "Pause", "Close"]
+    )
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: "Map" in shown["rows"])
+    shell.down_to("Map")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: not shown["open"])
+    assert opened_since(before) == [f"{MAP}#cell=LISTEN"]
+
+
+def test_an_orchestrations_map_is_a_row_inside_it_that_opens_its_place_there(
+    shell: Shell,
+) -> None:
+    """Inside an orchestration Map is a row among its acts, served as a link the row opens.
+
+    Its drawer names what's inside it but Map, so its acts lie as they did
+    (test_an_orchestrators_acts_split_evenly_none_alone_on_a_line).
+    """
+    before = opened_before()
+    opened(shell)
+    lined = ["\u21b5 Talk", "Go To", "Pause", "Stop", "Close", FOLD]
+    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == lined)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["rows"][:3] == ["Talk", "Go To", "Map"])
+    shell.down_to("Map")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: not shown["open"])
+    assert opened_since(before) == [f"{MAP}#cell=BOSSES"]
+
+
+def test_a_folded_sessions_drawer_leaves_its_map_to_the_step_inside(shell: Shell) -> None:
+    """A session in its orchestration's fold names no Map on its drawer's line; its step does.
+
+    Its row there is the daemon's, its acts named on its drawer as they're served, so the line
+    leaves Map out by the one rule a session's own row does (SessionRow.lined). Return there
+    does what it did before the map was offered, the first of its acts, and the drawer's mark
+    is on that one: the daemon serves its Map last, since Go To and Talk are left out there
+    and Map, which follows Talk, would lead.
+    """
+    names = into_the_fold(shell)
+    shell.down_to(names[0])
+    shell.launcher_until(rested_on(names[0]))
+    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == ["\u21b5 Pause", "Close"])
+    returns = shell.showing()["selected"]["told"][:1]
+    assert returns == ["\u21b5 pause"], f"Return on a session in the fold: {returns}"
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: "Map" in shown["rows"] and "Pause" in shown["rows"])
 
 
 def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(

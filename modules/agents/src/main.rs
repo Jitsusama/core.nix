@@ -128,6 +128,7 @@ fn help() -> Help {
         .option("--clone FOLDER", "core's bare clone, with --switched")
         .option("--harness FOLDER", "where the harness is installed")
         .option("--switches FILE", "the switches made, with --clone")
+        .option("--map URL", "the realm's map, where the machine serves one")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -160,6 +161,7 @@ struct Args {
     clone: Option<PathBuf>,
     harness: Option<PathBuf>,
     switches: Option<PathBuf>,
+    map: Option<String>,
     socket: PathBuf,
 }
 
@@ -169,10 +171,11 @@ struct Args {
 ///
 /// Asked wrongly, 64, naming the first flag it needs and wasn't given.
 fn args(args: &[String]) -> Result<Args, Failure> {
-    let named = |flag: &str| {
+    let said = |flag: &str| {
         let at = args.iter().position(|one| one == flag)?;
-        args.get(at + 1).map(PathBuf::from)
+        args.get(at + 1).cloned()
     };
+    let named = |flag: &str| said(flag).map(PathBuf::from);
     let needed = |flag: &str| {
         named(flag).ok_or_else(|| {
             Failure::new(Exit::Usage, format!("agents needs {flag}")).try_this("agents --help")
@@ -194,6 +197,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         clone: named("--clone"),
         harness: named("--harness"),
         switches: named("--switches"),
+        map: said("--map"),
         socket: needed("--socket")?,
     })
 }
@@ -602,6 +606,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         Failure::new(Exit::Failed, "agents can't hear the files it reads").because(why.to_string())
     })?;
     let mut inputs = started(words, &paths, keeping);
+    // Told of no map, or of an empty one, it offers none to open.
+    inputs.map = args.map.filter(|map| !map.is_empty());
     let mut served = Served::default();
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();

@@ -16,8 +16,11 @@
 onLinux {
   # The daemon's tests run as it builds: a session stands as its presence
   # says, in the one order every list keeps, and offers the acts that
-  # order gives it, Return doing the harmless one; one not live never
-  # looks live; Close says what stays; sessions sit under their
+  # order gives it, Return doing the harmless one, its place on the
+  # realm's map among them only where the daemon was told of a map, as a
+  # link said whole that asks the daemon nothing, an orchestration's a
+  # row inside it; one not live never looks live; Close says what stays;
+  # sessions sit under their
   # orchestrators, never more than two deep, an orchestration standing
   # where its most urgent row would and its waiting members folded; a row
   # says how it stands and what it spent, a tier 2 figure leading past
@@ -128,7 +131,9 @@ onLinux {
   # sessions there are to reopen. It reads what of core runs from
   # update-to-main's answer and cadence's clone, so a try waits for its
   # switch, and the integration's record of switches, so a landing says
-  # since when the machine has had it.
+  # since when the machine has had it. It's told of the realm's map only
+  # where the account serves one, so no session offers a place on a map
+  # that isn't there.
   agents-runs-in-each-account =
     let
       home = account (bareNixos [
@@ -143,11 +148,29 @@ onLinux {
       alone = lib.concatStringsSep " " (
         lib.toList (account graphical).systemd.user.services.agents.Service.ExecStart
       );
+      # The same account serving the local sites, the realm's map among
+      # them.
+      mapped = lib.concatStringsSep " " (
+        lib.toList
+          (account (bareNixos [
+            self.nixosModules.workstation
+            self.nixosModules.graphical
+            {
+              home-manager.users.someone = {
+                imports = [ self.homeModules.local-sites ];
+                jitsusama.mycelium.realm = "harbour";
+              };
+            }
+          ])).systemd.user.services.agents.Service.ExecStart
+      );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source or its socket, outlives a switch, or a realm's node."
+      "The agents daemon lacks a source, its socket, a realm's node or map, or outlives a switch."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
+        && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
+        && !lib.hasInfix "--map" started
+        && !lib.hasInfix "--map" alone
         && lib.hasInfix "--to-do %t/daemons/to-do.sock" started
         && lib.hasInfix "--windows %t/daemons/windows.sock" started
         && lib.hasInfix "-words.json" started

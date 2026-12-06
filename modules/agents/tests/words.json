@@ -497,6 +497,14 @@
       }
     },
     {
+      "id": "verb:agent:map",
+      "command": "open",
+      "in": "agents",
+      "name": "Map",
+      "verb": "open",
+      "glyph": "web"
+    },
+    {
       "id": "verb:agent:pause",
       "command": "pause",
       "in": "agents",
