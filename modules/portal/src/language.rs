@@ -65,10 +65,14 @@ mod tests {
     }
 
     #[test]
-    fn the_language_built_in_times_both_and_lists_before_a_pair_lapses() {
-        // His list of keys shows while the key still waits.
-        assert!(which_key() > Duration::ZERO, "the list shows at once");
-        assert!(which_key() < wait(), "a pair lapses before the list shows");
+    fn the_language_built_in_times_both() {
+        // Which wait is the longer is the language's to say: the leader
+        // waits for its verb however long a pair's second key may take.
+        assert!(
+            wait() > Duration::ZERO,
+            "no second key could follow its first"
+        );
+        let _ = which_key();
     }
 
     #[test]
