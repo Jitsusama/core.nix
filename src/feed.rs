@@ -4,8 +4,10 @@
 //! A receptor keeps what it read beside its counts, in a file of
 //! their own, `<state>/receptors/<source>.items.json`, written whole and
 //! renamed into place, its owner's alone, and never served or carried
-//! across a link: what reaches anyone of an item is the words this node
-//! makes of it, and only for the cell that claims it. An item points at
+//! across a link: what reaches a cell of an item is the words this node
+//! makes of it, and only for the cell that claims it. The reviews
+//! receptor's file the node feeds to nobody yet: it is kept for a
+//! reader on its own machine, which reads the file itself. An item points at
 //! one thing and says why it is there, a word from a short list:
 //! GitHub's, Slack's and reviews' at a change, by its repository, as
 //! `owner/name`, and its number, and calls' at the calendar event a call

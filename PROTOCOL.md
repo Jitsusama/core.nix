@@ -13933,22 +13933,27 @@ nothing of it: judging the folder it opens the file as it opens every
 is kept for a reader on its own machine, as the person's own list of
 what waits on them is, and that reader owes it what the node holds
 GitHub's to: never read through a link, a plain file of at most 64 KiB
-and 200 items, its source the one asked for, each item of the shape
-above, and none first said thirty days ago or more. A receptor that
-stopped leaves its file as last written, so a reader that mustn't
-show what a stopped receptor last named reads the record beside the
-file too, as the node does, and takes nothing once it reads `off`. A
+and 200 items, its source and its realm the ones asked for, each item
+of the shape above, and none first said thirty days ago or more, or
+after the reader's own clock. A receptor that stopped, as one killed
+does, leaves its file as last written and its record still saying it
+reads, so a reader that mustn't show what a stopped receptor last
+named judges the record beside the file as the node judges it, by its
+process and that process's start, and takes the items only where a
+sound record of its realm stands there and, so judged, isn't `off`. A
 review still asked thirty days on leaves the file for one say and is
 kept as new by the next.
 
 A `mycelium` from before this refuses a reviews say naming an owner,
 its record too, and ends as asked wrongly, so a reviews receptor names
 an owner only to a `mycelium` that takes one. Told to one that
-doesn't, its record is never written again and it reads `failing`
-once three rounds old, though it reads well. Before `mycelium` goes
-back, the receptor says once more with its owner and no item, which
-empties the file; where it didn't, the file stands as last written,
-since nothing older writes it, and is removed by hand.
+doesn't, its record is never written again, though it reads well: the
+record it last wrote reads `failing` once three rounds old while that
+process lives and `off` once it doesn't, and a receptor that never
+wrote one is held as none. Before `mycelium` goes back, the receptor
+says once more with its owner and no item, which empties the file;
+where it didn't, the file stands as last written, since nothing older
+writes it, and is removed by hand.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a
