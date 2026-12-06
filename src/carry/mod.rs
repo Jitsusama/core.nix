@@ -1136,7 +1136,11 @@ fn find(
         .map(|one| arriving(quest, here, to, &one, None))
         .collect();
     hands
-        .takes(&Taking { starts, ordered })
+        .takes(&Taking {
+            starts,
+            ordered,
+            proven: false,
+        })
         .map_err(|untaken| match untaken {
             Untaken::Refused(why) => format!("{quest}'s sessions can't start on {to} now: {why}"),
             Untaken::Unasked(why) => format!(

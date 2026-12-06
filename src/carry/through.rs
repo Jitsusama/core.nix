@@ -303,6 +303,7 @@ impl Hands for Through {
         let asked = Request::Steer {
             address: address.to_owned(),
             steer,
+            proven: false,
         };
         match self.ask(&asked)? {
             Response::Steered {
@@ -1260,6 +1261,7 @@ mod tests {
         let line = serde_json::to_string(&Request::Takes(Taking {
             starts: Vec::new(),
             ordered: false,
+            proven: false,
         }))
         .expect("a line");
         let error = serde_json::from_str::<Old>(&line).expect_err("unknown to it");
