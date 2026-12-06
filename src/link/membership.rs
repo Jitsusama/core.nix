@@ -146,6 +146,13 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub hyphae: bool,
+    /// Whether it answers what a room asks to be told of an outside
+    /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
+    /// or refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so the asker would wait on an
+    /// answer that never comes, and none is asked of it.
+    #[serde(default)]
+    pub senses: bool,
     /// Whether it says the ways its machine holds to machines like its
     /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
     /// an end older than this skips the frame, as one it can't read, so
@@ -385,6 +392,7 @@ impl Membership for Realm {
             patches: true,
             takes: true,
             hyphae: true,
+            senses: false,
             ways: true,
             many: true,
         }
