@@ -20664,6 +20664,28 @@ esac
     }
 
     #[tokio::test]
+    async fn hello_names_what_a_nodes_book_says_among_what_changes_while_a_record_lives() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        // A start's line is kept once its holder answers, which may be
+        // after its session is first judged, and is let go later, so
+        // what the book names comes to a living record and leaves one.
+        let named = |kind: &str, fields: &[&str]| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| fields.iter().all(|field| live.contains(&json!(field))))
+        };
+        assert!(
+            named("cell", &["started_by", "started_by_from", "made_by"])
+                && named("session", &["started_by", "owner", "starter_quest"])
+                && named("session", &["made_by"]),
+            "in a cell's record and in its session's: {hello}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_client_opening_with_hello_is_answered_in_the_daemon_interface() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -30858,7 +30880,8 @@ esac
             "kestrel's record names who its book says asked, and skiff's none"
         );
 
-        for (socket, by) in [(&far_socket, "OAR001"), (&near_socket, near)] {
+        let booked = Some(json!({"cell": "7WRKR1"}));
+        for (socket, by, maker) in [(&far_socket, "OAR001", booked), (&near_socket, near, None)] {
             let (mut client, _hello) = Speaking::hello(socket).await;
             client
                 .ask(json!({"id": 2, "ask": "watch", "kind": "cell"}))
@@ -30871,9 +30894,11 @@ esac
             )
             .await
             .unwrap_or_else(|_| panic!("{} says SAK9FZ's starter in time", socket.display()));
+            let asked = cell.get("made_by").filter(|maker| !maker.is_null());
             assert_eq!(
-                cell["started_by"], by,
-                "each machine's cell record says its starter, from its book: {cell}"
+                (&cell["started_by"], asked),
+                (&json!(by), maker.as_ref()),
+                "each machine's cell says its starter, and who asked where its own book does: {cell}"
             );
         }
     }

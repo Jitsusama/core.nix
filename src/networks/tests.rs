@@ -1623,6 +1623,8 @@ fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
         ),
         saying("CREW01", 7, json!({"made_by": {"crew": ["OAR001"]}})),
         saying("LOUD01", 8, json!({"made_by": {"cell": "loud01"}})),
+        saying("LONE01", 9, json!({"made_by": {"cell": "OAR001"}})),
+        saying("FOLD01", 10, json!({"made_by": {"cell": "oar001"}})),
     ];
     let mycelium = Mycelium::of("work", &[], &sessions, &[]);
     let lines = mycelium.lines();
@@ -1642,14 +1644,28 @@ fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
         json!("person"),
         "the person, said apart from none"
     );
-    for only in ["PERS01", "ODDS01"] {
-        assert_eq!(
+    assert_eq!(
+        line("LONE01")["made_by"],
+        json!({"cell": "OAR001"}),
+        "a cell that asked, where no hand is named"
+    );
+    for only in ["PERS01", "ODDS01", "LONE01"] {
+        let hand = (
             line(only).get("started_by"),
-            None,
+            line(only).get("started_by_from"),
+        );
+        assert_eq!(
+            hand,
+            (None, None),
             "who asked stands in for no hand: {}",
             line(only)
         );
     }
+    assert_eq!(
+        line("FOLD01")["made_by"],
+        json!({"cell": "OAR001"}),
+        "a cell named in another case is said as a cell's name is, upper-cased"
+    );
     for (none, why) in [
         ("NONE01", "a record naming none says none"),
         ("ODDS01", "a cell that could be no address is no maker"),

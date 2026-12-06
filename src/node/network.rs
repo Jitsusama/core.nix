@@ -285,12 +285,79 @@ mod tests {
             None,
             "none where none is named"
         );
-        // A start's line is kept once its holder answers, which may be
-        // after its session is first judged, so the word comes to a
-        // cell that lives.
-        assert!(
-            super::super::cell::LIVE.contains(&"made_by"),
-            "a watcher is told it changes while a cell lives"
+    }
+
+    // The council on the node's cell (6 December 2026): the lean
+    // session is a second list of what the networks read, kept by hand
+    // beside the fields a client asks for, and nothing held it to the
+    // whole record, so a field one list gained went missing from the
+    // node's cells alone.
+    #[test]
+    fn the_nodes_cell_is_the_cell_its_sessions_whole_record_makes() {
+        let session: Session = serde_json::from_value(json!({
+            "id": "019a0000-0000-7000-8000-000000000001",
+            "address": "REEF01",
+            "machine": "kestrel",
+            "title": "Reads the reef",
+            "working_on": "the reef's edge",
+            "groups": ["reef", "quest-reef01"],
+            "state": "busy",
+            "step": "reading",
+            "since": "2026-11-15T15:40:00Z",
+            "orchestrated_by": "OAR003",
+            "quest": "QEST-20261115-REEF01",
+            "wants": {"kind": "question", "since": "2026-11-15T15:45:00Z",
+                      "said": "Which reef?", "asked": "Which reef?\n\nThe near one or the far."},
+            "doing": {"plan": "PLAN-20261115-8CYRTK", "item": 9,
+                      "next": "Serve the events", "at": "2026-11-15T15:50:00Z"},
+            "started_by": "HAND09",
+            "made_by": {"cell": "OAR002"},
+            "at": "2026-11-15T15:50:00Z",
+            "presence": {
+                "addresses": ["REEF01", "REEF02"], "repo": "skiff",
+                "cwd": "/home/someone/src/skiff", "subjects": ["the reef"],
+                "trees": [{"repo": "jsama/tides", "branch": "oars", "path": "/trees/oars"}],
+                "usage": {"turns": {"today": 12}},
+            },
+        }))
+        .expect("a session");
+        let none = BTreeMap::new();
+        let dir = tempfile::tempdir().expect("a folder");
+        let formed = Formed::at(dir.path().join("formed.json"));
+        let sessions = [session];
+        let held = Holding {
+            machine: "kestrel",
+            teams: &none,
+            sessions: &sessions,
+            machines: &none,
+            receptors: &none,
+            builders: &none,
+            formed: &formed,
+            woven: &[],
+        };
+        let made = made(&held, &|_: &Session| Some("running"));
+        let mut whole = json_of(&sessions[0]);
+        whole["standing"] = json!("running");
+        whole["here"] = json!(true);
+        let read = Mycelium::of("", &[], &[whole], &[]);
+        let cells = |mycelium: &Mycelium| -> Vec<Value> {
+            (mycelium.cells.iter())
+                .filter(|cell| cell.name == "REEF01")
+                .map(json_of)
+                .collect()
+        };
+        assert_eq!(
+            cells(&made.mycelium),
+            cells(&read),
+            "each field the networks read of a session reaches the node's cell"
+        );
+        assert_eq!(
+            cells(&read)
+                .iter()
+                .map(|cell| (&cell["made_by"], &cell["started_by"]))
+                .collect::<Vec<_>>(),
+            [(&json!({"cell": "OAR002"}), &json!("HAND09"))],
+            "and the record makes one cell to hold it to, which says what its book names"
         );
     }
 
