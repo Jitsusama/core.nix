@@ -68,7 +68,13 @@
 //! folder lets its change merge alone: while another train's ref
 //! says a run the change is held, whatever it touches, as nothing
 //! here knows that train's riders, and told the ref, its age and
-//! how it lets go. A listing that fails holds it too. A ref up
+//! how it lets go. It boards the train of its own state folder
+//! instead, which reads the same ref and lands the change once it
+//! is gone, so nobody has to watch a ref and ask again. Where it
+//! can't board, as on no branch or with a manager that gave no
+//! answer, it is told the step that ends its wait and still
+//! doesn't merge alone. A listing that fails holds it too, and
+//! boards it on no train, as that says nothing of a run. A ref up
 //! proves nothing of who put it there, nor that a train goes: a
 //! train that was killed, or whose state folder was lost, leaves
 //! one nothing takes back. So a reader holds a ref only to the age
@@ -261,10 +267,12 @@ fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
 
 /// What `ready` says of the change at `head`, which would merge
 /// alone at `now`, while a train in another checkout says through
-/// `git` that it runs: that the change waits, with the ref that
-/// holds it, its age and how it lets go. Nothing where none says
-/// so. A listing that fails holds the change, as an unheard manager
-/// does. A ref of the train under `root` holds nothing here; one it
+/// `git` that it runs: that the change doesn't, with the ref that
+/// holds it, its age and how it lets go, and how boarding the train
+/// of its own state folder ended (`board`, asked only then).
+/// Nothing where none says so. A listing that fails holds the
+/// change, as an unheard manager does, and boards it on no train.
+/// A ref of the train under `root` holds nothing here; one it
 /// left up is taken back where no mark of its run stands and its
 /// unit is heard not to go (`goes`), which `tell` is told.
 fn held_alone(
@@ -276,8 +284,6 @@ fn held_alone(
     tell: &mut dyn FnMut(String),
     board: impl FnOnce() -> Option<Offered>,
 ) -> Option<String> {
-    // A stand-in for the red: the change boards no train.
-    let _ = board;
     let head = short(head);
     let said = match up(git) {
         Ok(said) => said,
@@ -295,14 +301,53 @@ fn held_alone(
     let own = kept(root).unwrap_or_default();
     left_up(root, now, git, (&said, &own), goes, tell);
     let other = others(&said, &own, now).into_iter().max()?;
-    Some(format!(
-        "{}, so {head} doesn't merge alone and move main beside it: ask merge-net ready \
-         again once that ref is gone. It says a run only until its name is {} hours old, \
-         and where no train put it there `git push origin :{}` takes it away",
-        says(other, now),
-        LONGEST_RUN / 3600,
-        other.1
-    ))
+    Some(boarded(head, &says(other, now), other.1, board()))
+}
+
+/// What the change at `head` is told while `said` holds it, a run
+/// another train says in the ref `other`, by how boarding the train
+/// of its own state folder `ended`, none where it was asked on no
+/// branch. It rides that train, which reads the same ref and cuts
+/// nothing while it is up, or it is told what kept it off and the
+/// step that ends its wait: it never merges alone beside the run.
+/// Each way it is told how the ref lets go, which is what it or
+/// its train waits on.
+fn boarded(head: &str, said: &str, other: &str, ended: Option<Offered>) -> String {
+    let lets_go = format!(
+        "It says a run only until its name is {} hours old, and where no train put it \
+         there `git push origin :{other}` takes it away",
+        LONGEST_RUN / 3600
+    );
+    match ended {
+        Some(Offered::Rides(rides)) => format!(
+            "{said}, so {head} rides this checkout's train rather than merge alone and \
+             move main beside it, and that train cuts nothing while the ref is up: \
+             {rides}. {lets_go}"
+        ),
+        Some(Offered::Unheard(unheard)) => format!(
+            "{said}, and {}, so no train here could be asked of or started ({unheard}): \
+             {head} neither merges alone, which would move main beside that run, nor \
+             boards; {}. {lets_go}",
+            unheard.of_the_manager(),
+            unheard.step()
+        ),
+        Some(Offered::Unwritten(unwritten)) => format!(
+            "{said}, and a place on this checkout's train couldn't be written \
+             ({unwritten}): {head} neither merges alone, which would move main beside \
+             that run, nor boards; ask merge-net ready again once that folder can be \
+             written. {lets_go}"
+        ),
+        Some(Offered::Off) => format!(
+            "{said}, so {head} doesn't merge alone and move main beside it, and this \
+             checkout's train can't take it: ask merge-net ready again once that ref is \
+             gone. {lets_go}"
+        ),
+        None => format!(
+            "{said}, so {head} doesn't merge alone and move main beside it. It would \
+             board this checkout's train, but this was asked on no branch: ask merge-net \
+             ready from a checkout on its pull request's branch. {lets_go}"
+        ),
+    }
 }
 
 /// Take back through `git` each ref of the train under `root`, the
@@ -358,9 +403,11 @@ fn boarding(
     kit_held: impl FnOnce() -> bool,
     branch: impl FnOnce() -> String,
 ) -> Option<Offered> {
-    // A stand-in for the red: no train takes the change.
-    let _ = (root, manager, head, kit_held, branch);
-    [Offered::Off].into_iter().next()
+    if kit_held() {
+        return Some(Offered::Off);
+    }
+    let branch = branch();
+    (!branch.is_empty()).then(|| super::offered(root, manager, head, &branch, false))
 }
 
 /// As `held_alone`, of the change at `head` asked of this state
