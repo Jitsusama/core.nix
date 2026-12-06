@@ -227,11 +227,15 @@ impl<'a> Judged<'a> {
     }
 }
 
-/// What `file` holds at `at` in the checkout `repo`: nothing where it
-/// is no file there, as one its change took away, and why not where
-/// git couldn't say.
+/// What `file`, named from the checkout's top, holds at `at` in the
+/// checkout `repo`: nothing where it is no file there, as one its
+/// change took away, and why not where git couldn't say. `ready`
+/// asks in whatever folder it was asked from, and `ls-tree` lists
+/// from the folder it is asked in unless told the whole tree: from
+/// one below the top every file was listed as none, and named
+/// nothing (`ready/built.rs` met the same).
 fn words(repo: &Path, at: &str, file: &str) -> Result<String, String> {
-    let listed = crate::git_at(repo, &["ls-tree", at, "--", file])?;
+    let listed = crate::git_at(repo, &["ls-tree", "--full-tree", at, "--", file])?;
     if !listed
         .split('\t')
         .next()
