@@ -292,6 +292,25 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     );
 }
 
+// Council 000035 (F38): who asks is the kernel's word, as for a
+// sprout: a process the node places below none of its holds asks no
+// run, whatever the sessions listed here say.
+#[tokio::test]
+async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.running_as("tern", Vec::new());
+    // The kernel's word of this process, as its stand-in keeps it: a
+    // child of the first process, and of no program a hold keeps.
+    let own = dir.path().join("proc").join(std::process::id().to_string());
+    fs::write(own.join("status"), "Name:\tpi\nPPid:\t1\n").expect("its status is written");
+    assert_eq!(
+        refused(&room, on("tern")).await,
+        "this process runs in no hold here"
+    );
+    assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
+}
+
 // KP0L6A a8024482: nothing on main bounds how many runs one asker
 // holds open, so a hold has four going beside at once, refused in one
 // line that names the bound.

@@ -1,7 +1,8 @@
 //! What a session on a room reads of its realm, as its own process with
 //! no node's socket to open: each read asked of the worker socket its
 //! node named to it, and the cells of its own machine alone where that
-//! socket refuses it the realm's.
+//! socket refuses it the realm's. And what it runs on a room beside its
+//! own, asked of that socket too where the run names the room alone.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -28,7 +29,7 @@ const RAN: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}
 /// since a node answers so once its link has the run, and why it ran
 /// nothing.
 const UNRUN: &str = r#"{"Ok":{"Running":{"machine":"wren"}}}
-{"Failed":"wren runs nothing for skiff: it names no quest"}"#;
+{"Failed":"wren runs nothing for skiff: wren keeps no word of the machine that made it that skiff was given QEST-20261106-KP0L6A"}"#;
 
 /// What it answers a run it took, before anything of it is said.
 const RUNNING: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}"#;
@@ -626,11 +627,13 @@ fn a_session_with_no_node_socket_asks_its_run_of_the_worker_socket() {
         serde_json::json!({"Run": {"on": "tern", "command": ["echo", "hi"]}}),
         "the room and the command, and nothing else"
     );
+    no_seats_run_asks_the_nodes_own_socket(home.path(), &worker, &asked);
 }
 
-// Council 000034 (F10, F27): a run that never ran, or never ended,
-// ends 255 and says why, however far the node got with it: the room
-// asked refuses most runs after the node here said it began.
+// Council 000034 (F10, F27): a run the node answered and that never
+// ran, or never ended, ends 255 and says why: the room asked refuses
+// a run it wasn't given the quest of after the node here said it
+// began, in the words its own end says.
 #[test]
 fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
     let tern = ["run", "--need", "machine=tern", "--", "echo", "hi"];
@@ -644,7 +647,8 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
         (
             Node::Whole,
             wren,
-            "mycelium: wren runs nothing for skiff: it names no quest\n",
+            "mycelium: wren runs nothing for skiff: wren keeps no word of the machine that \
+             made it that skiff was given QEST-20261106-KP0L6A\n",
         ),
         (
             Node::Breaks,
@@ -675,11 +679,9 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
 // nothing else, asked of the realm its process is held in, is a
 // seat's. Any other asks the node's own socket as it did, so a
 // session where the person works, told a worker socket too, is
-// answered as before while its node is away.
-#[test]
-fn a_run_that_is_no_seats_asks_the_nodes_own_socket_as_it_did() {
-    let home = tempfile::tempdir().expect("a home");
-    let (worker, asked) = worker(home.path(), true);
+// answered as before while its node is away. Checked beside the
+// seat's own run, since it holds on the code from before one too.
+fn no_seats_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mutex<Vec<String>>) {
     for more in [
         &[][..],
         &["--need", "system=linux"],
@@ -695,7 +697,7 @@ fn a_run_that_is_no_seats_asks_the_nodes_own_socket_as_it_did() {
             .chain(more.iter().copied())
             .chain(["--", "true"])
             .collect();
-        let (ran, printed) = read(home.path(), &worker, &args);
+        let (ran, printed) = read(home, worker, &args);
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
             !ran.status.success() && printed.is_empty() && said.contains("no node answers at"),
@@ -704,8 +706,8 @@ fn a_run_that_is_no_seats_asks_the_nodes_own_socket_as_it_did() {
     }
     let seats = ["run", "--need", "machine=tern", "--", "true"];
     for ran in [
-        mycelium(home.path(), &worker, "home", &seats),
-        told(home.path(), &worker, None, &seats),
+        mycelium(home, worker, "home", &seats),
+        told(home, worker, None, &seats),
     ] {
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
@@ -713,9 +715,5 @@ fn a_run_that_is_no_seats_asks_the_nodes_own_socket_as_it_did() {
             "one held in another realm, or told none, asks the node's own too: {ran:?}"
         );
     }
-    assert_eq!(
-        taken(&asked),
-        [""; 0],
-        "and the worker socket is asked none"
-    );
+    assert_eq!(taken(asked), [""; 0], "and the worker socket is asked none");
 }
