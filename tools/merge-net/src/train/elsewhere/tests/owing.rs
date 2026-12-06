@@ -322,3 +322,48 @@ fn a_ride_says_which_rounds_it_asks_by_and_when_they_arent_there() {
         "a ride didn't say its rounds folder isn't there: {said}"
     );
 }
+
+// The wait for a rider's rounds to read is counted through one stay
+// aboard. A rider that left the train and boarded again half an
+// hour on waits afresh: with the time kept from its first stay, it
+// fell at its first ask, told its rounds couldn't be read for 30
+// minutes, most of which it wasn't aboard for.
+#[test]
+fn a_rider_that_left_and_boarded_again_waits_afresh_for_its_rounds_to_read() {
+    let (remote, state, [first, _]) = cloned_with_riders("elsewhere-owing-again");
+    let second = second_aboard(&remote, &state);
+    let (kept, rounds) = rounds_with("owing-again", "not a list");
+    let again = |rider: &Merging| held_aboard("owner/name", &rounds, rider);
+    let clock = Cell::new(NOW);
+    let (now, pause) = (|| clock.get(), |_: Duration| ());
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    let mut unsaid = Unsaid::by(&now, &pause, &again);
+    let (both, alone) = (turn_with_the_second(&[&first, &second]), turn_of(&[&first]));
+    let mut cut_after = |after: u64, turn: &Turn| {
+        clock.set(NOW + after);
+        let yielded = yielded_once((&remote, &state), &git, turn, &mut unsaid);
+        let cut = cut_for_a_run(&state, &git, turn, &mut unsaid, &mut Splitting::default());
+        (yielded, merged_by(&cut))
+    };
+    let stayed = cut_after(0, &both);
+    let file = folder(&state).join("riders").join(format!("{second}.json"));
+    fs::remove_file(file).unwrap();
+    let away = cut_after(60, &alone);
+    aboard(&state, &second);
+    let back = cut_after(UNTAKEN_FOR, &both);
+    let cuts = [&stayed, &away, &back];
+    assert!(
+        cuts.iter()
+            .all(|(yielded, cut)| *yielded && cut.iter().eq([&first]))
+            && rider_at(&state, &second).is_some()
+            && fell(&state, &second).is_none(),
+        "a rider that left the train and boarded again was cut unasked, or fell at its \
+         first ask for the time its rounds couldn't be read in its first stay: cuts \
+         {cuts:?}, fell as {:?}",
+        fell(&state, &second)
+    );
+    for folder in [&remote, &state, &kept] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
