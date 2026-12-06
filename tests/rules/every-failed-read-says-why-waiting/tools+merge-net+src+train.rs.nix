@@ -1,1 +1,1 @@
-{ "tools/merge-net/src/train.rs" = 3; }
+{ "tools/merge-net/src/train.rs" = 2; }

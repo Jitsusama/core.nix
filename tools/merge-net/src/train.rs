@@ -97,6 +97,7 @@ mod apart;
 mod excused;
 mod flaky;
 mod gated;
+mod going;
 mod hub;
 mod installed;
 mod landed;
@@ -108,6 +109,7 @@ mod splitting;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
+use going::{Rides, rides};
 use hub::GitHub;
 pub use installed::install;
 use installed::{build, hand_over, handed, newer};
@@ -515,9 +517,43 @@ const DESCRIBED: &str = "merge-net's train merges the changes that passed togeth
 #[must_use]
 pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
     let root = crate::state::State::from_env().root;
-    let boarded = rider_at(&root, head).is_some();
-    match seat(boarded, fell(&root, head)) {
-        Seat::Fell(_) => return None,
+    let manager = manager::Manager::of_the_user();
+    match offered(&root, &manager, head, branch, shares) {
+        Offered::Rides(said) => Some(said),
+        // A head that runs again alone moves main nowhere, so one the
+        // manager said nothing of runs alone as one no train takes.
+        Offered::Unheard(_) | Offered::Off => None,
+    }
+}
+
+/// How an offer of a change to the train ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Offered {
+    /// It rides, or stays aboard: with what its asker is told.
+    Rides(String),
+    /// The user's manager gave no answer, so whether a train goes for
+    /// it isn't known and it boarded none: with what kept the manager
+    /// unheard.
+    Unheard(String),
+    /// The train can't take it.
+    Off,
+}
+
+/// As `offer`, of the train under `root` and the manager `manager`
+/// reaches, keeping a manager that gave no answer apart from a train
+/// that can't take the change: beside a train that holds main still, a
+/// change that would merge alone may not on the first, and may on the
+/// second (`right_of_way.rs`).
+fn offered(
+    root: &Path,
+    manager: &manager::Manager,
+    head: &str,
+    branch: &str,
+    shares: bool,
+) -> Offered {
+    let boarded = rider_at(root, head).is_some();
+    match seat(boarded, fell(root, head)) {
+        Seat::Fell(_) => return Offered::Off,
         Seat::Rides => {}
         Seat::Board => {
             let rider = Rider {
@@ -527,44 +563,44 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
                 shares,
                 tell: told::asker(),
             };
-            board(&root, &rider).ok()?;
+            if board(root, &rider).is_err() {
+                return Offered::Off;
+            }
         }
     }
-    if !goes_or_starts(&root) {
-        // One that boarded only now waited on no train, so only a rider
-        // already aboard keeps its wait.
-        if boarded {
-            leave(&root, head, Left::Off);
-        } else {
-            alight(&root, head);
-        }
-        return None;
+    match rides(root, head, boarded, manager) {
+        Rides::Goes => {}
+        Rides::Stays(said) => return Offered::Rides(said),
+        Rides::Unheard(unheard) => return Offered::Unheard(unheard),
+        Rides::Off => return Offered::Off,
     }
-    let others = riders(&root).len().saturating_sub(1);
-    Some(format!(
+    let others = riders(root).len().saturating_sub(1);
+    Offered::Rides(format!(
         "merge-net put {} on the merge train with {others} others, which merge to main \
          together once one run of changed-checks over all of them passes, its words going \
          to {}; merge-net started the train, so push nothing to this branch until it lands; \
          a pull request the train merged and then reverted reads merged too, so its fell \
          folder says so, by head, when one does",
         short(head),
-        folder(&root).display()
+        folder(root).display()
     ))
 }
 
 /// What `ready` says of the change at `head` while it rides, the train
 /// started again if it stopped; nothing when it doesn't ride. Judged as if
 /// it didn't, a rider behind a main that moved its files would be told to
-/// rebase, and the push would take it off the train and to its back.
+/// rebase, and the push would take it off the train and to its back. So
+/// a rider stays aboard where the user's manager gave no answer, which
+/// says nothing of its train.
 #[must_use]
 pub fn riding(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
     rider_at(&root, head)?;
-    if !goes_or_starts(&root) {
-        leave(&root, head, Left::Off);
-        return None;
+    match rides(&root, head, true, &manager::Manager::of_the_user()) {
+        Rides::Goes => Some(rides_said(&root)),
+        Rides::Stays(said) => Some(said),
+        Rides::Unheard(_) | Rides::Off => None,
     }
-    Some(rides_said(&root))
 }
 
 /// What `ready` says of a rider asked of again, among the riders under
@@ -594,72 +630,6 @@ fn way(root: &Path, ended: &Ended) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
         say!("merge-net: {said}");
     }
-}
-
-/// Whether the train under `root` goes, started if it didn't. Two readies
-/// at once may both find it stopped, and the one whose start loses the
-/// race to the other's finds it going after all, rather than being sent
-/// off the train.
-///
-/// The user's manager is asked and the unit started through the door
-/// that answers, the machine's where the asker's own bus is fenced off;
-/// where no door answers there is no train to go.
-fn goes_or_starts(root: &Path) -> bool {
-    let Some((door, state)) = manager::reached(&SHOWN) else {
-        return false;
-    };
-    goes(&state) || start(root, &door) || door.asked(&SHOWN).is_some_and(|state| goes(&state))
-}
-
-/// What the user's manager is asked of the train's unit.
-const SHOWN: [&str; 3] = ["show", UNIT, "--property=ActiveState"];
-
-/// Whether the train's unit goes, as the user's manager says through the
-/// door that answers.
-fn going() -> bool {
-    manager::reached(&SHOWN).is_some_and(|(_, state)| goes(&state))
-}
-
-/// Whether the train's unit goes, by the state the manager `shown` it in.
-fn goes(shown: &str) -> bool {
-    let state = shown
-        .trim()
-        .strip_prefix("ActiveState=")
-        .unwrap_or_default();
-    state == "active" || state == "activating"
-}
-
-/// Start the train's unit through `door`, beside the asker in its slice:
-/// whether systemd took it.
-fn start(root: &Path, door: &manager::Door) -> bool {
-    let Some(merge_net) = build(root, std::env::current_exe()) else {
-        return false;
-    };
-    let train = folder(root);
-    if fs::create_dir_all(&train).is_err() {
-        return false;
-    }
-    let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
-    let path = std::env::var("PATH").unwrap_or_default();
-    door.started(&[
-        "--quiet".to_owned(),
-        "--collect".to_owned(),
-        "--no-block".to_owned(),
-        format!("--unit={UNIT}"),
-        format!("--description={DESCRIBED}"),
-        format!("--slice={slice}"),
-        format!("--working-directory={}", train.display()),
-        format!("--setenv=PATH={path}"),
-        "--property=UnsetEnvironment=SSH_AUTH_SOCK".to_owned(),
-        format!(
-            "--property=StandardOutput=append:{}",
-            train.join("train.log").display()
-        ),
-        "--property=StandardError=inherit".to_owned(),
-        merge_net.display().to_string(),
-        "ride".to_owned(),
-    ])
 }
 
 /// How many times a passed candidate is cut again on a main that moved
