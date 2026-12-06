@@ -33,13 +33,15 @@ let
   };
   # Each word a unit can say of itself by which systemd has another
   # unit's stop or start stop it, or stops it once nothing wants it
-  # (systemd.unit(5)). What another unit says of this one, as its
+  # (systemd.unit(5)); `RequiresMountsFor` is among them, requiring
+  # a path's mounts. What another unit says of this one, as its
   # `Conflicts` or `PropagatesStopTo`, is in that unit's words and
   # read by nothing here.
   stoppedWithAnother = [
     "PartOf"
     "BindsTo"
     "Requires"
+    "RequiresMountsFor"
     "Requisite"
     "Conflicts"
     "StopPropagatedFrom"
@@ -4419,6 +4421,7 @@ onLinux {
         && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
         && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
         && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        && !stays (stands.Unit // { RequiresMountsFor = [ "/mnt" ]; })
         && !stays (stands.Unit // { Requisite = [ "other.service" ]; })
         && !stays (stands.Unit // { Conflicts = [ "other.service" ]; })
         && !stays (stands.Unit // { StopPropagatedFrom = [ "other.service" ]; })
@@ -5329,6 +5332,7 @@ onLinux {
         && unkept (unit: unit // { X-RestartIfChanged = true; })
         && unkept (unit: unit // { X-Restart-Triggers = [ "/nix/store/lend" ]; })
         && unkept (unit: unit // { Requires = [ "mover.service" ]; })
+        && unkept (unit: unit // { RequiresMountsFor = [ "/mnt" ]; })
         && unkept (unit: unit // { PartOf = [ "mover.service" ]; })
         && unkept (unit: unit // { BindsTo = [ "mover.service" ]; })
         && unkept (unit: unit // { Requisite = [ "mover.service" ]; })
