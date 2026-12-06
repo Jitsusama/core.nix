@@ -1790,10 +1790,16 @@ The lines are:
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
     process a run, naming it, for sixteen processes at most. And it
-    answers only for a machine a link reaches through it as the ask
-    comes, by the name that link took: `room` is the ask's own
-    word, so one naming any other machine is refused, with no name
-    back, and nothing is kept for it. It tells a room only of a unit
+    answers only for a machine a link it keeps in that process
+    reaches as the ask comes, by the name that link took, whoever
+    carries the node's asks of that machine meanwhile: `room` is
+    the ask's own word, and a link another process carries to the
+    node is one any client of the socket may say, which makes no
+    machine a room and whose hanging up unmakes none, though it
+    leaves the node's own asks of that machine unreached until its
+    link opens anew. So an ask naming any other machine is
+    refused, with no name back, and nothing is kept for it. It
+    tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
@@ -5972,7 +5978,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |

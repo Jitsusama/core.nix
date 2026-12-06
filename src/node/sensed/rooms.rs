@@ -12,9 +12,12 @@
 //! link the other machine dialled runs in a process of its own, so
 //! its end is refused as any client is, and why says which link is
 //! answered. And the room an ask names is its own word too, so it
-//! is answered only for a machine a link reaches through this node
-//! as it comes, by the name that link took: one naming any other
-//! is told and kept nothing.
+//! is answered only for a machine a link this node keeps in that
+//! process reaches as it comes, by the name that link took,
+//! whoever carries the node's asks of that machine meanwhile: a
+//! link another process carries to the node is one any client of
+//! the socket may say, so it makes no machine a room, and an ask
+//! naming any other machine is told and kept nothing.
 //!
 //! A line is told as its source's reader says one, so the room's
 //! node takes it as it takes its own reader's, and every field
@@ -373,11 +376,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// a room and read what the table opens. The first such ask of
     /// each process a run is said in the log, naming it, for
     /// [`MOST_STRANGERS`] processes at most. And only for a machine
-    /// a link reaches through this node as the ask comes
-    /// ([`Asks::there`](crate::link::starts::Asks::there)), by the name that
-    /// link took: the ask's own word of its room proves nothing, so
-    /// one naming any other is told and kept nothing, with no name
-    /// back.
+    /// a link this node keeps in that process reaches as the ask
+    /// comes ([`Asks::keeps`](crate::link::starts::Asks::keeps)), by
+    /// the name that link took, whoever carries the node's asks of
+    /// it meanwhile: the ask's own word of its room proves nothing, and a
+    /// link another process carries to the node is one any client of
+    /// its socket may say, so one naming any other machine is told
+    /// and kept nothing, with no name back.
     pub(in crate::node) fn room_senses(
         &self,
         (room, source): (&str, &str),
@@ -407,7 +412,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        if self.asks.there(room).is_none() {
+        if !self.asks.keeps(room) {
             return Err(
                 "this node keeps no link in its own process to the machine this ask names \
                  as its room, so it tells and keeps nothing for it"
