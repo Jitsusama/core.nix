@@ -183,13 +183,24 @@ fn a_runs_ref_follows_the_right_of_way_out_of_its_run() {
 #[test]
 fn a_killed_trains_ref_is_taken_back_by_the_next_ride_there() {
     let (remote, state, main) = room("elsewhere-killed");
-    let asked = RefCell::new(Vec::new());
-    let git = asking(&state, &asked, |_| false);
+    let (asked, kept_as_pushed) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+    let git = asking(&state, &asked, |arguments| {
+        if arguments[0] == "push" {
+            *kept_as_pushed.borrow_mut() = kept(&state);
+        }
+        false
+    });
     let put = put_up(&state, &git, &main, 100);
+    assert!(
+        put.is_ok() && put.as_ref().ok() == kept_as_pushed.borrow().first(),
+        "the name of a run's ref wasn't kept by the time it was pushed, so a train killed \
+         between the two leaves a ref nothing takes back: {put:?}, kept then {:?}",
+        kept_as_pushed.borrow()
+    );
     begin(&state, true);
     assert!(
-        put.is_ok() && names_up(&remote).len() == 1 && kept(&state) == names_up(&remote),
-        "a ride handed over from another took back the ref that one put up: {put:?}, {:?}",
+        names_up(&remote).len() == 1 && kept(&state) == names_up(&remote),
+        "a ride handed over from another took back the ref that one put up: {:?}",
         names_up(&remote)
     );
     begin(&state, false);
@@ -199,50 +210,65 @@ fn a_killed_trains_ref_is_taken_back_by_the_next_ride_there() {
         names_up(&remote),
         kept(&state)
     );
-    for folder in [remote, state] {
+    for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();
     }
 }
 
 // A kept name whose ref is already gone, as after the command a
-// held change is told, makes git refuse the whole push that would
-// take it away. The train would then put no ref up again, and cut
-// nothing, for good. So what is up is read once a push is refused,
-// and a name gone is forgotten. With nothing left to take away git
-// is asked for no push at all: one that names no ref pushes the
-// branch checked out.
+// held change is told. Git's own remote takes its removal with a
+// warning; one that refuses it refuses the whole push, and the
+// train would then put no ref up again, and cut nothing, for good.
+// So what is up is read once a push is refused, and a name gone is
+// forgotten. With nothing left to take away git is asked for no
+// push at all: one that names no ref pushes the branch checked out.
 #[test]
 fn a_kept_name_already_gone_refuses_no_push_and_asks_for_none_that_names_nothing() {
-    let (remote, state, main) = room("elsewhere-gone");
-    let asked = RefCell::new(Vec::new());
-    let git = asking(&state, &asked, |_| false);
-    let first = put_up(&state, &git, &main, 100).unwrap_or_default();
-    git_in(&remote, &["update-ref", "-d", &first]).unwrap();
-    let second = put_up(&state, &git, &main, 200);
-    assert!(
-        second.is_ok() && second.as_ref() != Ok(&first) && names_up(&remote) == kept(&state),
-        "a kept name already gone from the remote kept the next run's ref from going up: \
-         {second:?}, up {:?}, kept {:?}",
-        names_up(&remote),
-        kept(&state)
-    );
-    git_in(&remote, &["update-ref", "-d", &second.unwrap_or_default()]).unwrap();
-    asked.borrow_mut().clear();
-    let said = follow(&state, &Ended::Otherwise, &git);
-    let pushes: Vec<String> = asked
-        .borrow()
-        .iter()
-        .filter(|ask| ask.starts_with("push"))
-        .cloned()
-        .collect();
-    assert!(
-        said.is_none() && kept(&state).is_empty() && pushes.len() == 1 && pushes[0].contains(RUNS),
-        "a name already gone wasn't forgotten quietly, or git was asked for a push that \
-         names no ref: {said:?}, kept {:?}, {pushes:?}",
-        kept(&state)
-    );
-    for folder in [remote, state] {
-        fs::remove_dir_all(folder).unwrap();
+    for refuses in [false, true] {
+        let (remote, state, main) = room(&format!("elsewhere-gone-{refuses}"));
+        let asked = RefCell::new(Vec::new());
+        // A remote that refuses a push taking away a ref it lacks.
+        let lacked = |arguments: &[&str]| {
+            let takes = arguments.iter().filter_map(|word| word.strip_prefix(':'));
+            let up = names_up(&remote);
+            takes
+                .into_iter()
+                .any(|name| !up.iter().any(|held| held == name))
+        };
+        let git = asking(&state, &asked, |arguments| refuses && lacked(arguments));
+        let first = put_up(&state, &git, &main, 100).unwrap_or_default();
+        let second = put_up(&state, &git, &main, 200).unwrap_or_default();
+        fs::write(
+            folder(&state).join("runs-up"),
+            format!("{first}\n{second}\n"),
+        )
+        .unwrap();
+        let third = put_up(&state, &git, &main, 300);
+        assert!(
+            third.is_ok() && names_up(&remote) == kept(&state) && kept(&state).len() == 1,
+            "with a remote that {} the removal of a ref it lacks, a kept name already gone \
+             kept the next run's ref from going up alone: {third:?}, up {:?}, kept {:?}",
+            if refuses { "refuses" } else { "takes" },
+            names_up(&remote),
+            kept(&state)
+        );
+        git_in(&remote, &["update-ref", "-d", &third.unwrap_or_default()]).unwrap();
+        asked.borrow_mut().clear();
+        let said = follow(&state, &Ended::Otherwise, &git);
+        let asks = asked.borrow();
+        let pushes: Vec<&String> = asks.iter().filter(|ask| ask.starts_with("push")).collect();
+        assert!(
+            said.is_none()
+                && kept(&state).is_empty()
+                && pushes.len() == 1
+                && pushes[0].contains(RUNS),
+            "a name already gone wasn't forgotten quietly, or git was asked for a push that \
+             names no ref: {said:?}, kept {:?}, {pushes:?}",
+            kept(&state)
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
     }
 }
 
