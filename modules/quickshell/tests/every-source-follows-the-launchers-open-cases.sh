@@ -230,6 +230,9 @@ handed
 # A function waits only while a binding calls it as a reader of the
 # launcher's open: look, which none calls, waits for nothing.
 says 'place/Source.qml look waits 1 times, and 0 bindings call it' 'place/Source.qml look 1'
+# One waiting in a file that is gone, or a source no longer, is told too.
+says 'place/Gone.qml look waits 1 times, and 0 bindings call it' 'place/Gone.qml look 1'
+says 'place/Surface.qml look waits 1 times, and 0 bindings' 'place/Surface.qml look 1'
 
 # A bound function reading the launcher's open passes while it waits as
 # many times as bindings call it, and fails waiting fewer or more.

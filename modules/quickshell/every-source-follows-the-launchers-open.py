@@ -277,6 +277,7 @@ def main(folder: Path, waiting: dict[str, int]) -> int:
     # theirs is, and no source is judged by what it was misread to hand on.
     handed, lost = given(texts)
     judged = [] if lost else sources
+    waits = {} if lost else waiting
     own: list[str] = []
     beside: list[str] = []
     called: dict[str, list[str]] = {}
@@ -289,9 +290,9 @@ def main(folder: Path, waiting: dict[str, int]) -> int:
         beside.extend(found[1])
         for where, function in found[2]:
             called.setdefault(f"{name} {function}", []).append(where)
-    # Nothing is said of what waits in a file that couldn't be read.
-    kept = [name for name, _ in judged if name not in lost]
-    read = {entry: count for entry, count in waiting.items() if entry.rsplit(" ", 1)[0] in kept}
+    # Nothing is said of what waits in a file that couldn't be read; what
+    # waits in a file that is gone, or a source no longer, still waits too long.
+    read = {entry: count for entry, count in waits.items() if entry.rsplit(" ", 1)[0] not in lost}
     over, under = owed(called, read)
     slipped = [f"{name}:{line}" for name, line in lost.items()]
     said = [
