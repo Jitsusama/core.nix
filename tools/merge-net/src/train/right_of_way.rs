@@ -16,7 +16,8 @@
 //!
 //! Apart from the right of way, a train running a candidate with riders
 //! aboard takes a change `ready` would merge alone too (`yields`), since
-//! that merge would move main beside its run. It does so only while the
+//! that merge would move main beside its run, unless the change shares
+//! nothing with any rider (`beside`). It does so only while the
 //! run is clear, searching no red and waiting on no builder, as
 //! `train/runs` says from when it began, and for `RIGHT_OF_WAY` of the
 //! run at most: a change boarding a red's search could fall for a red not

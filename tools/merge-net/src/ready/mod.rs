@@ -181,6 +181,27 @@ pub fn when_same<T>(
     then(base)
 }
 
+/// The paths renamed or deleted from `base` to `head` in the repo at
+/// `repo`, by their old names.
+pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, String> {
+    let said = crate::git_at(
+        repo,
+        &[
+            "diff",
+            "--name-status",
+            "-M",
+            "--diff-filter=DR",
+            base,
+            head,
+        ],
+    )?;
+    Ok(said
+        .lines()
+        .filter_map(|line| line.split('\t').nth(1))
+        .map(str::to_owned)
+        .collect())
+}
+
 /// One side of a rebase: the files it changed, the paths it renamed or
 /// deleted, and what a file holds on that side.
 pub struct Side<'a> {

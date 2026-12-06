@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::super::tests::{based, git_in, root};
-use super::super::{Rider, board, folder};
+use super::super::folder;
+use super::super::tests::{aboard, based, git_in, root};
 use super::*;
 use crate::state::short;
 
@@ -31,18 +31,6 @@ fn repository(name: &str) -> (PathBuf, String) {
     let repo = root(name);
     let main = based(&repo);
     (repo, main)
-}
-
-/// Put a rider at `head` on the train under `root`.
-fn aboard(root: &Path, head: &str) {
-    let rider = Rider {
-        head: head.to_owned(),
-        branch: format!("jitsusama/{head}"),
-        at: 1,
-        shares: false,
-        tell: None,
-    };
-    board(root, &rider).unwrap();
 }
 
 // The train lands a candidate cut again on a main that moved, with no
@@ -75,11 +63,20 @@ fn a_head_sharing_no_file_with_a_rider_is_apart_and_one_sharing_a_file_isnt() {
         Ok(()),
         "a head beside no rider wasn't apart from them all"
     );
+    let other = commit(&repo, &main, &[("other.txt", "another rider's\n")], &[]);
+    let behind = apart(&repo, &main, &same, &[other, rider.clone()])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        behind.contains(short(&rider)),
+        "a head sharing a file with the second rider aboard was judged apart: {behind:?}"
+    );
 }
 
 // The landing judges a move in a crate a rider's crate reads, or is
 // read by, as the rider's own: no run saw the two together. So does
-// this, for a head whose files no rider touches.
+// this, for a head whose files no rider touches, and by each side's
+// own manifests, as a crate one of them adds is in no other's.
 #[test]
 fn a_head_in_a_crate_beside_a_riders_isnt_apart() {
     let (repo, based) = repository("beside-crates");
@@ -108,6 +105,36 @@ fn a_head_in_a_crate_beside_a_riders_isnt_apart() {
         apart(&repo, &main, &alone, &riders),
         Ok(()),
         "a head in a crate no rider's crate reads wasn't judged apart"
+    );
+    let reading = |crate_: &str, read: &str| {
+        let manifest = format!(
+            "[package]\nname = \"{crate_}\"\n\n[dependencies]\n{read} = {{ path = \"../{read}\" }}\n"
+        );
+        let files = [
+            (format!("{crate_}/Cargo.toml"), manifest),
+            (format!("{crate_}/src/lib.rs"), String::new()),
+        ];
+        let files: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(file, words)| (file.as_str(), words.as_str()))
+            .collect();
+        commit(&repo, &main, &files, &[])
+    };
+    let rider_adds = [reading("d", "c")];
+    let shared = apart(&repo, &main, &alone, &rider_adds)
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains("c/src/lib.rs"),
+        "a head in a crate read by one a rider adds was judged apart: {shared:?}"
+    );
+    let head_adds = reading("e", "a");
+    let shared = apart(&repo, &main, &head_adds, &riders)
+        .err()
+        .unwrap_or_default();
+    assert!(
+        shared.contains("e/"),
+        "a head adding a crate that reads a rider's was judged apart: {shared:?}"
     );
 }
 
@@ -165,7 +192,7 @@ fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart(
     git_in(&remote, &["branch", "rider", &rider]).unwrap();
     let own = commit(&asker, &main, &[("own.txt", "its own\n")], &[]);
     assert_eq!(
-        apart(&asker, &main, &own, &[rider.clone()]),
+        apart(&asker, &main, &own, std::slice::from_ref(&rider)),
         Ok(()),
         "a rider the remote holds wasn't fetched and judged"
     );
@@ -174,7 +201,7 @@ fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart(
         "a rider judged apart was never in the checkout that judged it"
     );
     let nowhere = "0123456789abcdef0123456789abcdef01234567".to_owned();
-    let unjudged = apart(&asker, &main, &own, &[nowhere.clone()])
+    let unjudged = apart(&asker, &main, &own, std::slice::from_ref(&nowhere))
         .err()
         .unwrap_or_default();
     assert!(
