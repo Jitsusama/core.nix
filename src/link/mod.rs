@@ -2492,8 +2492,9 @@ async fn asked_of(
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             let (asked, reaching) = asks.reach(machine, there.clone());
+            let kept = asks.keep(machine);
             let handing = hands::to_node(starting.node.clone(), machine, handed);
-            (Some(asked), Some(Box::new((reaching, handing))))
+            (Some(asked), Some(Box::new((reaching, kept, handing))))
         }
         Some(Asking::Dialled) => {
             let (asked, carrying, taken) =

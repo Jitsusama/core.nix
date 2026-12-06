@@ -15,7 +15,7 @@ const OSPREY: &str = "changes/git.example/jsama/osprey";
 
 /// The table `said`, read as a node reads it from a folder of its
 /// own under `dir`.
-fn opening(dir: &Path, said: &Value) -> Open {
+pub(super) fn opening(dir: &Path, said: &Value) -> Open {
     let folder = dir.join("table");
     fs::create_dir(&folder).expect("its folder");
     let file = folder.join("senses.json");

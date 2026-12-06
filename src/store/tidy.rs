@@ -83,7 +83,7 @@ const RECENT: i64 = 6 * 60 * 60 * 1000;
 
 /// How long a message is kept at all, in milliseconds: a week, which
 /// outlives any hold, any catch-up and any thread still answered into.
-const KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
+pub(super) const KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
 
 /// How often the node tidies.
 const EVERY: Duration = Duration::from_secs(60 * 60);
@@ -234,7 +234,7 @@ fn is_misnamed(name: &str) -> bool {
 
 /// When the message file `name` says it was sent, where it is named
 /// as a message is: by an id of the mesh's shape.
-fn stamped(name: &str) -> Option<(&str, i64)> {
+pub(super) fn stamped(name: &str) -> Option<(&str, i64)> {
     let id = name
         .strip_suffix(".json")
         .filter(|_| is_record_name(name))?;
