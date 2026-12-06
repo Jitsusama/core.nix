@@ -1,12 +1,13 @@
 //! Whether the realm's machines that cost money could carry their work
 //! on one fewer, or want one more, said in every reading of its balance
 //! beside what they carry ([`super::Paid`]). A reading says it and
-//! nothing acts on it: whatever drains a machine or has one made reads
-//! the lines `balance --follow` keeps each minute and holds a verdict
-//! over several before it moves, so a verdict here is of its minute
-//! alone. A node's own reading as it eases itself carries the part too,
-//! made before it marks the machines it hasn't heard again as out of
-//! reach, so the two may differ and the lines kept are the ones to read.
+//! nothing here acts on it. A verdict is of its minute alone, so a
+//! watch holds the one said now and in most of the last ([`Verdicts`])
+//! for whatever drains a machine or has one made, which reads the
+//! lines `balance --follow` keeps. A node's own reading as it eases
+//! itself carries the part too, made before it marks the machines it
+//! hasn't heard again as out of reach, so the two may differ and the
+//! lines kept are the ones to read.
 //!
 //! It weighs the machines that cost money and take work, but for one
 //! that runs within another: its cores and memory are its host's, and
@@ -39,9 +40,11 @@
 //! Long because its tests, two thirds of it, each set out the figures
 //! of a few machines beside the verdict they should give.
 
+use std::collections::VecDeque;
+
 use serde::{Deserialize, Serialize};
 
-use super::{Load, ROOM_MEMORY, STALE_SECONDS};
+use super::{HELD_FROM, Load, ROOM_MEMORY, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
 use crate::placement;
 use crate::record::{Session, State};
@@ -96,6 +99,43 @@ pub struct VerdictHeld {
     pub machine: Option<String>,
     /// In how many of the last readings it was said.
     pub readings: usize,
+}
+
+/// What each of the last [`WINDOW`] readings said of the pack: its
+/// verdict and, where that is one fewer, the machine that would go
+/// first; none where it said no verdict.
+#[derive(Debug, Default)]
+pub struct Verdicts(VecDeque<Option<(Verdict, Option<String>)>>);
+
+impl Verdicts {
+    /// Takes in what a reading's `pack` says, answering the verdict
+    /// held now: the one it says, where at least [`HELD_FROM`] of the
+    /// last [`WINDOW`] readings, this one among them, said it, and,
+    /// where it is one fewer, named the same machine to go first. A
+    /// reading that says no verdict, as one with a machine unsaid or
+    /// with no machine that costs money, counts for none, so nothing is
+    /// held on a guess. Nothing lingers as a flag does: a verdict the
+    /// newest reading doesn't say isn't held, since what acts on one
+    /// changes the machines it was said of.
+    pub fn take(&mut self, pack: Option<&Pack>) -> Option<VerdictHeld> {
+        let said = pack.and_then(|pack| {
+            let verdict = pack.verdict?;
+            let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
+            Some((verdict, goes.filter(|_| verdict == Verdict::OneFewer)))
+        });
+        self.0.push_back(said);
+        while self.0.len() > WINDOW {
+            self.0.pop_front();
+        }
+        let (verdict, machine) = self.0.back()?.clone()?;
+        let same = |one: &&(Verdict, Option<String>)| one.0 == verdict && one.1 == machine;
+        let readings = self.0.iter().flatten().filter(same).count();
+        (readings >= HELD_FROM).then_some(VerdictHeld {
+            verdict,
+            machine,
+            readings,
+        })
+    }
 }
 
 /// Where the overhead's number is from.

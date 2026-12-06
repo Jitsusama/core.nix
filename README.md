@@ -164,8 +164,16 @@ The harness mesh's messages and presence, carried between machines:
   lacking for good where no queue's record is read there or its node
   is too old to pass them on, and otherwise until its room is heard
   again or a run in hand that named no cores is done. Nothing acts on
-  it: it is one minute's word, kept in each line `--follow` writes for
-  whatever drains a machine or has one made to hold over several. A
+  it here, and a verdict is one minute's word, which one run starting
+  or ending turns. So in each line `--follow` writes, the pack's
+  `held` says the verdict where it is said that minute and in at
+  least eight of the last ten, as `{"verdict": "one_fewer", "machine":
+  "skiff", "readings": 9}`: `machine` is the emptiest, said only with
+  `one_fewer`, which is held only of the one machine named in each of
+  those `readings`. A minute that says no verdict counts for none, so
+  nothing is held on a guess, and where none is held `held` is left
+  out, as it is in a reading that isn't followed. Whatever drains a
+  machine or has one made reads `held` in the latest line. A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads

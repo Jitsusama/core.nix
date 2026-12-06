@@ -25,7 +25,8 @@
 //! them ([`Paid`]), which is no part of a machine's load, so the measures
 //! keep their name; a line kept before it was said lacks it. It says
 //! too whether those machines could carry their work on one fewer, or
-//! want one more ([`Pack`]), which nothing here acts on.
+//! want one more ([`Pack`]), which nothing here acts on; a watch holds
+//! that verdict too, for whatever does.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -379,6 +380,7 @@ fn deviation(values: &[f64]) -> f64 {
 pub struct Watch {
     seen: VecDeque<Vec<Flag>>,
     held: BTreeSet<Flag>,
+    packs: pack::Verdicts,
 }
 
 impl Watch {
@@ -405,9 +407,14 @@ impl Watch {
     }
 
     /// Takes `reading` in and writes into it what is held now: its
-    /// flags ([`Watch::take`]).
+    /// flags ([`Watch::take`]) and, in its pack where it has one, the
+    /// verdict ([`pack::Verdicts::take`]).
     pub fn hold(&mut self, reading: &mut Reading) {
         reading.held = Some(self.take(reading));
+        let held = self.packs.take(reading.pack.as_deref());
+        if let Some(pack) = reading.pack.as_mut() {
+            pack.held = held;
+        }
     }
 }
 
