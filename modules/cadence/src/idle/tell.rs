@@ -86,7 +86,8 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
         .filter(|id| sayable(id))
         .map(|id| format!("{started}:{id}"))
         .collect();
-    let left = running.jobs.len().saturating_sub(kept.len());
+    // REDMUT: none is counted left out
+    let left = 0;
     (kept, left)
 }
 
