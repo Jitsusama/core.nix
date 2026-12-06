@@ -38318,6 +38318,175 @@ mod tests {
         }
     }
 
+    /// Says `far`'s machine to skiff over `writing` and waits until
+    /// skiff keeps it as said of a person working there. Each is
+    /// said and waited for by itself: a presence said after it is
+    /// heard ahead of it, and of two machines waiting the older is
+    /// left out ([`next_waiting`]).
+    async fn says_its_machine(skiff: &Memory, writing: &mut WriteHalf<DuplexStream>, far: Far) {
+        says(writing, &[far.declaring()]).await;
+        let attended: facts::Attended = far.attended.into();
+        until(skiff, |store| {
+            (store.machines().iter()).any(|one| one.name == far.machine && one.attended == attended)
+        })
+        .await;
+    }
+
+    /// A line skiff's own session says to wren's, the `n`th, held
+    /// back from the far end of `lines` by the time this answers: a
+    /// line said after it for an address nobody answers to has gone.
+    async fn own_held(
+        skiff: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        n: usize,
+    ) -> String {
+        let (own, after) = (recent(1_000, "TIDE01", n), recent(0, "TIDE01", n + 100));
+        said(skiff, &own, "@WREN09");
+        said(skiff, &after, "@N0B0DY");
+        let early = heard_until(lines, |frame| message_of(frame, &after)).await;
+        assert!(
+            !went(&early, &[&own]),
+            "a word for a room beside went to an end it isn't told whole: {early:?}"
+        );
+        own
+    }
+
+    // Council 20261206T064625345-000038 (F16): the far end chooses
+    // what it says of a person working there, and each time that
+    // word came back every file held back was read again, at its
+    // pace and on the thread each link shares. The first reading on
+    // a link comes with the word; a later one waits for a keep.
+    #[tokio::test(start_paused = true)]
+    async fn a_far_word_that_comes_and_goes_has_what_is_held_read_again_at_a_keep_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let skiff = skiff_among_rooms();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let unattended = Far {
+            attended: Some(false),
+            ..DESK
+        };
+        says_its_machine(&skiff, &mut writing, unattended).await;
+        let own = own_held(&skiff, &mut lines, 0).await;
+        let read = skiff.messages_read();
+        for far in [DESK, unattended, DESK, unattended, DESK] {
+            says_its_machine(&skiff, &mut writing, far).await;
+        }
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what is held was read again as the far end's word came back"
+        );
+        let heard = through_keeps(&mut lines, 1).await;
+        assert_eq!(
+            times(&heard, &own),
+            1,
+            "a keep after the word came back said what was held other than once: {heard:?}"
+        );
+    }
+
+    // The same round (F23): whether a room's lines reach where the
+    // person reads hangs on three words no log showed, so a home on
+    // an older build, a room whose node is slow and a desk reached
+    // as a worker all looked alike. The log says each move.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_as_an_end_comes_to_be_sent_each_line_and_as_it_stops() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let (_end, _lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        says_its_machine(&skiff, &mut writing, unattended).await;
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff sends tern "))
+            .collect();
+        let wanted = [
+            "skiff sends tern each line its own sessions say, since a person works there, and \
+             judges again the 1 it held back",
+            "skiff sends tern what its own sessions say as it sends any end, no longer each \
+             line: tern says no person works there",
+        ];
+        assert_eq!(said, wanted);
+    }
+
+    // The same round (F6, F24): a room's node can be slow to say
+    // what it declares, so the far end's word that a person works
+    // there comes first. What was held goes at the keep after this
+    // machine says it is a worker, and no word of the far end's is
+    // waited for.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_that_comes_to_declare_a_worker_sends_what_it_held_at_its_next_keep() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, false), HOME).await;
+        let early = until_kept_as_held(&skiff, &mut lines, ("tern", &own)).await;
+        assert!(
+            !went(&early, &[&own]),
+            "a lasting machine sent its home a word for a room beside: {early:?}"
+        );
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times(&heard, &own),
+            1,
+            "what was held went other than once after this machine declared a worker: {heard:?}"
+        );
+    }
+
+    // The same round (F9): the far end's word is its node's last.
+    // One untold, as while that node is slow to answer, moves
+    // nothing; one that no person works there stops the telling.
+    #[tokio::test(start_paused = true)]
+    async fn the_far_ends_last_word_of_a_person_rules_and_one_untold_moves_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let skiff = skiff_among_rooms();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let untold = Far {
+            attended: None,
+            ..HOME
+        };
+        says_its_machine(&skiff, &mut writing, untold).await;
+        let still = recent(1_000, "TIDE01", 0);
+        said(&skiff, &still, "@WREN09");
+        heard_until(&mut lines, |frame| message_of(frame, &still)).await;
+
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        says_its_machine(&skiff, &mut writing, unattended).await;
+        own_held(&skiff, &mut lines, 1).await;
+    }
+
+    // The same round (F3, F8): what is held is read again once as
+    // an end comes to be told whole, and never at a later keep: the
+    // link kept what each is aimed at so that no file is read while
+    // it waits.
+    #[tokio::test(start_paused = true)]
+    async fn what_stays_held_from_an_end_told_whole_is_read_at_no_later_keep() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let skiff = skiff_among_rooms();
+        let (wrens, body) = line_to(0, "GU11ED", "@WREN09");
+        skiff.send_here(&wrens, said_on_worker(body, "gull"));
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
+        let read = skiff.messages_read();
+        through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "a word held from an end told whole was read again at a later keep"
+        );
+    }
+
     // 259FDF08 on the mark (1a110a3f): a word that waits while an end
     // has yet to say what it declares is held as any held word is, and
     // goes or is let go once both have said. Our re-read (-000052 F1,
