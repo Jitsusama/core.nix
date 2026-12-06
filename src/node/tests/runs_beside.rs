@@ -557,27 +557,60 @@ async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_room_sharing(dir.path());
     assert_eq!(says_beside(&link), Value::Null, "none taken, none said");
+    let facts = serde_json::to_value(link.measure()).expect("its facts write");
+    assert!(facts.get("beside").is_none(), "nor said as null: {facts}");
+    // One refused once its place was counted never began, so it is
+    // none taken: a quest this room doesn't share begins nowhere.
+    let unshared = Run {
+        quest: Some("QEST-20261206-UNSHRD".to_owned()),
+        ..handed_on(BESIDE, GOES_ON)
+    };
+    refused(&link, unshared.clone()).await;
+    assert_eq!(
+        says_beside(&link),
+        Value::Null,
+        "one refused as it would begin is none taken"
+    );
     let (_, going) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
     assert_eq!(
         says_beside(&link),
         json!({"going": {BESIDE: 1}, "ran": 1}),
         "one goes for the room that asked"
     );
+    // Each room's are counted as its own, two rooms at once.
+    let (_, second) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
+    let (_, third) = (link.run(handed_on(OTHERS[1], GOES_ON)).await).expect("it is taken");
+    assert_eq!(
+        says_beside(&link),
+        json!({"going": {BESIDE: 2, OTHERS[1]: 1}, "ran": 3}),
+        "two go for one room and one for another"
+    );
     let (_, quick) = (link.run(handed_on(OTHERS[0], "true")).await).expect("it is taken");
     let (_, ended) = heard(quick).await;
     assert_eq!(ended, Ran::Exited(0), "another room's ran to its end");
-    says_beside_in_time(&link, &json!({"going": {BESIDE: 1}, "ran": 2})).await;
-    drop(going);
-    says_beside_in_time(&link, &json!({"ran": 2})).await;
-    // One refused is none taken.
+    says_beside_in_time(
+        &link,
+        &json!({"going": {BESIDE: 2, OTHERS[1]: 1}, "ran": 4}),
+    )
+    .await;
+    drop(second);
+    says_beside_in_time(
+        &link,
+        &json!({"going": {BESIDE: 1, OTHERS[1]: 1}, "ran": 4}),
+    )
+    .await;
+    drop((going, third));
+    says_beside_in_time(&link, &json!({"ran": 4})).await;
+    // One refused is none taken, before its place is counted or after.
     let unlet = Run {
         quest: None,
         ..handed_on(BESIDE, "true")
     };
     refused(&link, unlet).await;
+    refused(&link, unshared).await;
     assert_eq!(
         says_beside(&link),
-        json!({"ran": 2}),
+        json!({"ran": 4}),
         "one refused isn't counted"
     );
 }

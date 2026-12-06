@@ -588,6 +588,64 @@ mod tests {
             !one(&kestrel(), &look(200)).contains("beside"),
             "one that says none of it says none"
         );
+        // What it runs now is said only of a machine a link reaches:
+        // one out of reach or stopped keeps what it last said.
+        for state in [Readiness::Unreachable, Readiness::Stopped] {
+            let mut far = running.clone();
+            far.state = state;
+            let drawn = [
+                table(std::slice::from_ref(&far), &[], &look(200)),
+                one(&far, &look(200)),
+            ]
+            .concat();
+            assert!(!drawn.contains("beside"), "none of one unreached: {drawn}");
+        }
+        // Another machine's word is bounded where it is read: a room
+        // with none going, one not named as a machine is and any past
+        // sixteen are left out.
+        let mut rooms = serde_json::Map::new();
+        for room in 10..40 {
+            rooms.insert(format!("r{room}"), json!(1));
+        }
+        rooms.insert("quiet".to_owned(), json!(0));
+        rooms.insert("../up\u{1b}[2J".to_owned(), json!(1));
+        let many = kestrel_running(&json!({"going": rooms, "ran": 40}));
+        let drawn = one(&many, &look(400));
+        assert!(
+            drawn.contains("kestrel runs 16 commands") && drawn.contains("(r10 1, r11 1,"),
+            "sixteen rooms at most: {drawn}"
+        );
+        assert!(
+            drawn.contains("r25 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
+            "and only rooms named as machines with one going: {drawn}"
+        );
+        let none_going = kestrel_running(&json!({"going": {"osprey": 0}, "ran": 7}));
+        assert_eq!(
+            one(&none_going, &look(200)),
+            one(&idle, &look(200)),
+            "a room said with none going is none going"
+        );
+        // A word that doesn't read is none, and costs no machine.
+        for unread in [
+            json!({"going": {"osprey": -1}, "ran": 7}),
+            json!({"going": {"osprey": 1}, "ran": "7"}),
+            json!("soon"),
+        ] {
+            let drawn = one(&kestrel_running(&unread), &look(200));
+            assert!(!drawn.contains("beside"), "{unread} reads as none: {drawn}");
+        }
+        // Its name is its own word too, held to one line here as
+        // every line under a machine is.
+        for said in [&running, &idle] {
+            let mut odd = said.clone();
+            odd.name = "kes\u{1b}]0;x\u{7}trel\r".to_owned();
+            let drawn = one(&odd, &look(200));
+            assert!(
+                drawn.contains("for the rooms beside it")
+                    && !drawn.contains(['\u{1b}', '\u{7}', '\r']),
+                "its escape reached a page: {drawn:?}"
+            );
+        }
     }
 
     #[test]
