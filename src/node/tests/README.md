@@ -40,5 +40,5 @@ module of its `tests` that shares its helpers:
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
-  lines a minute for each machine, and the answer is the same with
-  them and without.
+  lines a minute for each machine, the log saying why where it leaves
+  them out, and the answer is the same with them and without.

@@ -115,13 +115,22 @@ fn line(shared: &Shared<Memory>, named: &str) -> String {
     format!("mycelium: {asker}{named} asked for {QUEST}'s record, which was sent")
 }
 
-/// A runtime with one thread to block on, which is where a node reads
-/// its store and says what it was asked, so a test can read what was
-/// said there.
+/// The line the log says of `shared`'s asker naming who asked where
+/// it is no link's end, and `why` it isn't.
+fn left(shared: &Shared<Memory>, why: &str) -> String {
+    let asks = line(shared, "");
+    let asker = asks.split(" asked for ").next().unwrap_or_default();
+    format!("{asker} names who asked, which this log leaves out: {why}")
+}
+
+/// A runtime with one thread to block on, kept however long a test
+/// takes, which is where a node reads its store and says what it was
+/// asked, so a test can read what was said there.
 fn reading_on_one() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .max_blocking_threads(1)
+        .thread_keep_alive(Duration::from_secs(600))
         .build()
         .expect("a runtime")
 }
@@ -132,6 +141,14 @@ async fn told() -> Vec<String> {
     let said = tokio::task::spawn_blocking(crate::lines::said).await;
     (said.expect("its lines").into_iter())
         .filter(|line| line.contains(" asked for "))
+        .collect()
+}
+
+/// The lines the log said of names it left out, in order, on this
+/// thread, where a node judges who asks.
+fn left_out() -> Vec<String> {
+    (crate::lines::said().into_iter())
+        .filter(|line| line.contains(" names who asked"))
         .collect()
 }
 
@@ -149,25 +166,41 @@ fn a_nodes_log_names_the_machine_and_session_a_links_end_says_asked() {
             matches!(alone, Answer::Ok(Response::Hypha(_))),
             "the quest's record is answered: {alone:?}"
         );
-        assert_eq!(
-            asked(&shared, None, TERNS).await,
-            alone,
-            "who is said to have asked changes nothing of what is answered"
-        );
+        // Asked twice within the minute, it is said once.
+        for _again in 0..2 {
+            assert_eq!(
+                asked(&shared, None, TERNS).await,
+                alone,
+                "who is said to have asked changes nothing of what is answered"
+            );
+        }
         // Said in a shape this build doesn't read, it is nobody: the
         // ask is answered all the same, and said as it always was.
         for misshapen in [json!("tern"), json!({"machine": "tern"}), json!(null)] {
             let said = json!({"Hypha": {"quest": QUEST, "asked_by": misshapen}});
             assert_eq!(heard(&shared, said.clone()).await, alone, "{said}");
         }
+        // Nor does it change what is answered of a document.
         assert_eq!(
-            told().await,
-            [
-                line(&shared, ""),
-                line(&shared, &format!(", for \"5e551011\" of \"tern\" {WORD}")),
-            ],
+            asked(&shared, Some(README), TERNS).await,
+            asked(&shared, Some(README), None).await,
+        );
+        let told = told().await;
+        assert_eq!(
+            told.get(..2),
+            Some(
+                [
+                    line(&shared, ""),
+                    line(&shared, &format!(", for \"5e551011\" of \"tern\" {WORD}")),
+                ]
+                .as_slice()
+            ),
             "an ask that says nobody asked is said as it always was, and one a link's end \
-             hands over names the machine and session that end says asked"
+             hands over names the machine and session that end says asked: {told:?}"
+        );
+        assert!(
+            told.len() == 4 && told[2].contains(WORD) && !told[3].contains(WORD),
+            "and the document's two asks are a line each, the first naming who: {told:?}"
         );
     });
 }
@@ -185,14 +218,17 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
         let named = line(&shared, &format!(", for \"5e551011\" of \"tern\" {WORD}"));
         let answer = asked(&shared, None, TERNS).await;
         let own = shared.client_user.expect("this account");
-        let mut unnamed = Vec::new();
+        let (mut unnamed, mut why_not) = (Vec::new(), Vec::new());
+        let other = "it is no process of this node's account";
+        let person = "a person works here, where only this node's own process is believed";
         // A process of another account, one of none the kernel names,
-        // and one of this account that is neither the node's own nor
-        // told by the kernel at all, as a session's is no person's.
-        for (client, uid) in [
-            (shared.client, Some(own + 1)),
-            (shared.client, None),
-            (Some(31), Some(own)),
+        // and one of this account that isn't the node's own, as a
+        // session's is and the end SSH started: nothing the kernel
+        // tells of it is weighed there, since a session may shed it.
+        for (client, uid, why) in [
+            (shared.client, Some(own + 1), other),
+            (shared.client, None, other),
+            (Some(31), Some(own), person),
         ] {
             (shared.client, shared.client_user) = (client, uid);
             assert_eq!(
@@ -201,6 +237,7 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
                 "an asker that is no link's end is answered alike: {client:?} {uid:?}"
             );
             unnamed.push(line(&shared, ""));
+            why_not.push(left(&shared, why));
         }
         assert_eq!(
             told().await,
@@ -208,6 +245,7 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
             "what any other asker says of who asked is dropped, and its line reads as it \
              would have without"
         );
+        assert_eq!(left_out(), why_not, "and the log says why of each");
     });
 }
 
@@ -230,12 +268,17 @@ fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         (room.client, room.client_started) = (Some(50), Some(500));
         assert_eq!(asked(&room, None, TERNS).await, answer);
         let sessions = line(&room, "");
+        let barred = left(&room, "it is barred from gaining privileges");
         // Nor is the end itself where sessions run as the node's own
         // account, since any of them could then say its word: what it
         // asks for there is the quest's document, so its line is new.
         (room.client, room.client_started) = (Some(31), Some(310));
         room.starts_apart = false;
         asked(&room, Some(README), TERNS).await;
+        let shared = left(
+            &room,
+            "sessions here run as this node's account, so any could say it",
+        );
         let told = told().await;
         assert_eq!(
             told.get(..2),
@@ -245,6 +288,11 @@ fn a_rooms_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         assert!(
             told.len() == 3 && !told[2].contains(WORD),
             "nor is anybody where sessions run as the node's account: {told:?}"
+        );
+        let left_out = left_out();
+        assert!(
+            left_out.len() == 2 && left_out[0].starts_with(&barred) && left_out[1] == shared,
+            "and the log says what marks each: {left_out:?}"
         );
     });
 }
@@ -289,6 +337,10 @@ fn a_machine_has_thirty_lines_a_minute_that_name_who_its_end_says_asked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff(dir.path());
         let past = ", for one of \"tern\" past 30 lines a minute by its link's end's word,";
+        // A line said takes one place however often it is asked for.
+        for _again in 0..2 {
+            asked(&shared, None, Some(("tern", "lane 0"))).await;
+        }
         // Thirty sessions each ask for the record, the README and a
         // document the quest doesn't name, twice over.
         for _round in 0..2 {
@@ -315,9 +367,14 @@ fn a_machine_has_thirty_lines_a_minute_that_name_who_its_end_says_asked() {
         asked(&shared, None, Some(("osprey", "lane 0"))).await;
         let ospreys = line(&shared, &format!(", for \"lane 0\" of \"osprey\" {WORD}"));
         assert_eq!(self::told().await.last(), Some(&ospreys));
-        // And tern's is again once its minute is over.
+        // Tern's isn't while its minute lasts, and is once it is over.
         tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(61)).await;
+        tokio::time::advance(Duration::from_secs(50)).await;
+        tokio::time::resume();
+        asked(&shared, None, Some(("tern", "lane 30"))).await;
+        assert_eq!(self::told().await.len(), 34, "fifty seconds on");
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(11)).await;
         tokio::time::resume();
         asked(&shared, None, Some(("tern", "lane 30"))).await;
         let terns = line(&shared, &format!(", for \"lane 30\" of \"tern\" {WORD}"));
