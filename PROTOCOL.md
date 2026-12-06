@@ -5433,7 +5433,8 @@ placed as any work is and onto ground as firm, ground that isn't left
 out before placing: on the person's own machines first, and only
 where none of them takes it, on the best of the workers, each named
 so placement lets it take the work and ranked as placement ranks
-machines. A worker takes no strict
+machines: by tier, then one not `cordoned`, which is being emptied,
+then the most headroom, then by name. A worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,
 on the person's screen, written in by the person (its presence says

@@ -1023,9 +1023,12 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
-/// ranked as placement ranks machines: by tier, then by headroom, then by
-/// name, with how placement judged it. Why each that doesn't take it
-/// doesn't is added to `refused`.
+/// ranked as placement ranks machines: by tier, then those not cordoned
+/// ([`placement::CORDONED`]), then by headroom, then by name, with how
+/// placement judged it. One cordoned is being emptied, so it takes a
+/// session only where no machine ranked as well isn't, and still before
+/// any ranked worse. Why each that doesn't take it doesn't is added to
+/// `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
@@ -1050,6 +1053,7 @@ fn best_alone(
     taking.into_iter().min_by(|one, other| {
         tier(one)
             .cmp(&tier(other))
+            .then_with(|| one.cordoned.cmp(&other.cordoned))
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.machine.cmp(&other.machine))
     })
