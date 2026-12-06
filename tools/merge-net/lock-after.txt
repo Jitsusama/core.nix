@@ -43,10 +43,7 @@
 # first won't revert, and a test it broke is quarantined, owned by its PR.
 # A route of omni's written onto a bump holds it in the same way: with
 # the route on main the bump's revert fails omni's check, so such a route
-# merges only once the net's round over the bump has passed. So does
-# the change moving an act the bump reaches from the link key check's
-# coming into its named (modules/mycelium/checks.nix), whose revert of
-# the bump would then fail that check.
+# merges only once the net's round over the bump has passed.
 # One test still runs first, named by must-run.txt's `lock:mycelium`: on
 # 4 December a bump redrew the window a person types in as a session
 # moved, and the net said so only after the merge.
