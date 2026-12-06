@@ -112,18 +112,29 @@ const FOUND_UNRUN: i32 = 126;
 
 /// How each line `timeout` says of itself opens: its name as it was
 /// run, which no language changes, and it is run here by this name
-/// (`WITHIN`). A program may end 125 or 126 itself, as one that wraps
-/// another does where it can't invoke what it wraps, and the ending
-/// doesn't tell whose it was. An ask's last line does: one that
-/// doesn't open so is its program's, which ran, and is that
-/// program's refusal as any other ending of it is. That is taken
-/// knowingly for a wrapper too, which ends 126 in its own words
-/// where its own start of what it wraps failed for no memory, a want
-/// that passes: a wrapper's other endings for that want were always
-/// its refusal, and a hold nothing ends is the worse of the two. An
+/// (`WITHIN`, `STOPS_WITHIN`). One line of GNU's doesn't open so,
+/// the hint after words it won't take, "Try 'timeout --help' for
+/// more information.", as 9.12 said on 6 December: it ends a 125
+/// that stands, so it is read as the refusal it should be, and the
+/// words given here it takes. A program may end 125 or 126 itself,
+/// as one that wraps another does where it can't invoke what it
+/// wraps, and the ending doesn't tell whose it was. An ask's last
+/// line does: one that doesn't open so is its program's, which ran,
+/// and is that program's refusal as any other ending of it is. That
+/// is taken knowingly for a wrapper too, which ends 126 in its own
+/// words where its own start of what it wraps failed for no memory,
+/// a want that passes. Its asker goes on to the machine's door.
+/// Refused there too, it may be told to ask from another shell.
+/// Answered there, as an asker no fence keeps from its own bus may
+/// be, its train is started through that door and told its
+/// temporary folder and git configuration (`CARRIED`), which
+/// `reached` keeps from such an asker's unit where the plain door
+/// was only slow. A wrapper's other endings for that want always
+/// went those two ways, and a hold nothing ends is the worse. An
 /// ask that said nothing is held, as nothing shows whose ending it
 /// was, and so is one whose program's last line opens as the
-/// bound's does. A start's
+/// bound's does, as a wrapper's that bounds what it wraps with
+/// `timeout` itself. A start's
 /// words go to its asker's own standard error, unread here, so a
 /// start is read by its ending alone: systemd 262's manual gives a
 /// `systemd-run` that waits on no unit, as none here does, its own
@@ -471,12 +482,13 @@ fn trial(program: &[&str]) -> Option<Command> {
     Some(asked)
 }
 
-/// Start `program` as a try of it, and end it at once. Whether it
-/// can be started is all that is wanted, and the start alone says
-/// so: what it does is never waited on, so a program that hangs
-/// when asked its version holds no asker here. The start itself is
-/// waited on, under no bound: its bound's start of the same file
-/// failed at once a moment before.
+/// Start `program` as a try of it, and end it at once, giving how
+/// it ended where that was heard. Whether it can be started is all
+/// that is wanted, and the start alone says so: what it does is
+/// never waited on, so a program that hangs when asked its version
+/// holds no asker here. The start itself is waited on, under no
+/// bound: its bound's start of the same file failed at once a
+/// moment before.
 ///
 /// # Errors
 ///
@@ -491,9 +503,7 @@ fn tried(program: &[&str]) -> io::Result<Option<ExitStatus>> {
     // became another user: the wait after it, which leaves no child
     // behind, is then as long as that program runs.
     let _ = started.kill();
-    let _ = started.wait();
-    // A stand-in for the red: how the try ended isn't given yet.
-    Ok(None)
+    Ok(started.wait().ok())
 }
 
 /// How an ask or a start failed whose program, `asked`, couldn't be
