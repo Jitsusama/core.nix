@@ -36985,18 +36985,22 @@ mod tests {
     }
 
     /// What skiff says over `lines` through two of its keeps and on,
-    /// two more at most, until its record of what it holds back from
-    /// `far` names `id`. A keep writes that record before it says
-    /// its machine, and a machine is said between keeps too, as its
-    /// node answers, so two of them need not hold a keep: two runs in
-    /// a hundred read the record before any had.
+    /// an hour of them at most, until its record of what it holds
+    /// back from `far` names `id`. A keep writes that record before
+    /// it says its machine, and a machine is said apart from a keep
+    /// too: as its node answers, and each minute a share's act takes
+    /// in a keep's place. That act runs on a thread of its own, by
+    /// the real clock, while this moves the link's clock on, so no
+    /// count of machines said bounds the keeps among them: two runs
+    /// in a hundred read the record after two with no keep, and one
+    /// in the next hundred, under load, after four.
     async fn until_kept_as_held(
         skiff: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         (far, id): (&str, &str),
     ) -> Vec<Frame> {
         let mut heard = through_keeps(lines, 2).await;
-        for _ in 0..2 {
+        for _ in 0..60 {
             if skiff.held_back(far, 0).contains(id) {
                 break;
             }
