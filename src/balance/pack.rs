@@ -1604,7 +1604,7 @@ mod tests {
     fn one_fewer_isnt_held_of_a_machine_any_of_the_last_readings_kept() {
         let skiff_goes = packing_without("skiff");
         let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
-        let mut followed = Followed::default();
+        let mut followed = Followed::seasoned();
         assert_eq!(
             followed.held_after(HELD_FROM, &skiff_goes),
             goes("skiff", HELD_FROM),
@@ -1628,6 +1628,158 @@ mod tests {
         );
     }
 
+    // A follower started again has none of the readings its last run
+    // took, so it held one fewer of a machine in eight of its own
+    // though one before them, which it never saw, kept that machine.
+    // It names no machine until it has taken ten itself, as many as
+    // it looks back over, and each line it holds one off in says how
+    // many it has taken.
+    #[test]
+    fn a_watch_names_no_machine_until_it_has_taken_ten_readings_itself() {
+        let skiff_goes = packing_without("skiff");
+        let held_off = |taken: usize| json!({"verdict": null, "readings": taken, "taken": taken});
+        let mut followed = Followed::default();
+        for seen in 1..HELD_FROM {
+            assert_eq!(
+                followed.held(&skiff_goes),
+                unheld(seen),
+                "said in only {seen}, one fewer is held off by nothing but that"
+            );
+        }
+        for taken in HELD_FROM..WINDOW {
+            assert_eq!(
+                followed.held(&skiff_goes),
+                held_off(taken),
+                "said in {taken}, all it has taken, it names no machine and says why"
+            );
+        }
+        assert_eq!(
+            followed.held(&skiff_goes),
+            goes("skiff", WINDOW),
+            "and names it once it has taken ten"
+        );
+        assert_eq!(
+            Followed::seasoned().held_after(HELD_FROM, &skiff_goes),
+            goes("skiff", HELD_FROM),
+            "ten that said no verdict are its own no less"
+        );
+        // What names no machine is held as it was.
+        assert_eq!(
+            Followed::default().held_after(HELD_FROM, &wanting_more("skiff")),
+            json!({"verdict": "one_more", "readings": HELD_FROM}),
+            "one more names no machine, so a watch new to its run holds it"
+        );
+        // Held off for another cause, the line says nothing of this.
+        let mut followed = Followed::default();
+        followed.held(&keeping(packing_without("skiff"), &["skiff"]));
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            unheld(HELD_FROM),
+            "one fewer of a machine a reading kept isn't held, however many it has taken"
+        );
+        // A count begun again is of a watch that has taken none.
+        let mut followed = Followed::seasoned();
+        followed.held_after(2, &skiff_goes);
+        followed.minute -= 4;
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            held_off(HELD_FROM),
+            "after a reading dated before the one it follows, it takes its ten again"
+        );
+        let no_sessions: [Session; 0] = [];
+        let mut timeless = read(&skiff_goes, &no_sessions, now());
+        timeless.at = "no time".to_owned();
+        let mut followed = Followed::seasoned();
+        followed.watch.hold(&mut timeless);
+        assert_eq!(
+            followed.held_after(HELD_FROM, &skiff_goes),
+            held_off(HELD_FROM),
+            "and after one of no time it says"
+        );
+        // A line that holds one off reads back saying the same, and a
+        // pass acts on it as on any that holds none.
+        let mut followed = Followed::default();
+        followed.held_after(HELD_FROM - 1, &skiff_goes);
+        let reading = followed.reading(&skiff_goes);
+        let line = serde_json::to_value(&reading).expect("a reading");
+        let kept: Reading = serde_json::from_value(line.clone()).expect("a line kept");
+        assert_eq!(
+            (
+                line["pack"]["held"].clone(),
+                serde_json::to_value(&kept).expect("a reading")
+            ),
+            (held_off(HELD_FROM), line),
+            "a line that holds one off reads back saying the same"
+        );
+        let at = reading.at.parse().expect("a time");
+        let act = act(Some(&kept), &alike(), &Standing::None, at);
+        assert_eq!(
+            (act.cordoned, act.why, act.file),
+            (None, Why::NoneHeld, None),
+            "and a pass cordons nothing on it"
+        );
+    }
+
+    // A pass wrote its file whatever the machine held to go was named,
+    // and the node reading it turns away a file naming what could be
+    // no machine's name: so the loop said each pass that it cordoned a
+    // machine no node kept work off. It names none such, and says why.
+    #[test]
+    fn a_pass_names_no_machine_whose_name_the_nodes_reader_would_refuse() {
+        let (reading, at) = held_of("skiff");
+        let named = |name: &str, standing: &Standing| {
+            let mut reading = reading.clone();
+            let pack = reading.pack.as_mut().expect("a pack");
+            for weighed in &mut pack.weighed {
+                if weighed == "skiff" {
+                    name.clone_into(weighed);
+                }
+            }
+            pack.held.as_mut().expect("held").machine = Some(name.to_owned());
+            let stands = [
+                stood("osprey", Some(2), true, true),
+                stood(name, Some(2), true, true),
+                stood("tern", Some(1), true, true),
+            ];
+            let act = act(Some(&reading), &stands, standing, at);
+            let why = serde_json::to_value(act.why).expect("a word");
+            (act.cordoned, why, act.file)
+        };
+        let longest = "s".repeat(64);
+        assert_eq!(
+            named(&longest, &Standing::None),
+            (
+                Some(longest.clone()),
+                json!("held"),
+                Some(Cordon::of(&longest, at))
+            ),
+            "a name of 64 bytes is one the reader takes, so it is cordoned"
+        );
+        let refused = [
+            "s".repeat(65),
+            "skiff one".to_owned(),
+            "skiff/one".to_owned(),
+            "ski\u{fb00}".to_owned(),
+            String::new(),
+        ];
+        for name in &refused {
+            assert_eq!(
+                named(name, &Standing::None),
+                (None, json!("name_refused"), None),
+                "{name:?} is no name the reader takes, so no file names it"
+            );
+        }
+        assert_eq!(
+            named("skiff one", &cordoning("osprey", at, 60)),
+            (
+                None,
+                json!("name_refused"),
+                Some(Cordon::lifting(Some("osprey"), at))
+            ),
+            "and a cordon that stood is lifted, as on any pass that names none"
+        );
+    }
+
     // The watch spares the machine a reading kept and no other: a
     // realm whose signing machine is kept in every reading still
     // holds one fewer of the emptiest of the rest.
@@ -1635,7 +1787,7 @@ mod tests {
     fn one_fewer_is_held_of_another_machine_while_one_is_kept() {
         let skiff_kept = keeping(packing_without("skiff"), &["skiff"]);
         assert_eq!(
-            Followed::default().held_after(HELD_FROM, &skiff_kept),
+            Followed::seasoned().held_after(HELD_FROM, &skiff_kept),
             goes("osprey", HELD_FROM),
             "held of the emptiest of the rest, which no reading kept"
         );
@@ -1813,6 +1965,17 @@ mod tests {
             serde_json::to_value(&reading).expect("a reading")["pack"]["held"].clone()
         }
 
+        /// A watch that has taken ten readings, each of a realm paying
+        /// for no machine, so saying no verdict: one well into its
+        /// run, which names a machine as soon as one fewer is held.
+        fn seasoned() -> Self {
+            let mut followed = Self::default();
+            for _ in 0..WINDOW {
+                followed.reading(&[]);
+            }
+            followed
+        }
+
         /// The same, after `times` readings of `machines`, the last
         /// among them.
         fn held_after(&mut self, times: usize, machines: &[Machine]) -> Value {
@@ -1842,7 +2005,7 @@ mod tests {
             machine("osprey", 12, 0.0, 40, 1),
             machine("skiff", 0, 0.0, 40, 1),
         ];
-        let mut followed = Followed::default();
+        let mut followed = Followed::seasoned();
         for seen in 1..HELD_FROM {
             assert_eq!(
                 followed.held(&fewer),
@@ -2033,7 +2196,7 @@ mod tests {
     #[test]
     fn a_verdict_is_held_of_the_ten_minutes_to_its_reading_by_their_times() {
         let osprey_goes = packing_without("osprey");
-        let mut followed = Followed::default();
+        let mut followed = Followed::seasoned();
         followed.held_after(HELD_FROM - 1, &osprey_goes);
         // Two minutes nobody read: the first is nine minutes back.
         followed.minute += 2;
@@ -2093,7 +2256,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let day: jiff::civil::Date = "2026-11-15".parse().expect("a day");
         let mut watch = Watch::default();
-        for minute in 1..=HELD_FROM {
+        for minute in 1..=WINDOW {
             let mut reading = read(&fewer, &no_sessions, now());
             let minutes = i64::try_from(minute).expect("a few minutes");
             reading.at = (now() + jiff::SignedDuration::from_mins(minutes)).to_string();
@@ -2111,7 +2274,7 @@ mod tests {
             .collect();
         let latest = std::fs::read_to_string(folder.path().join("now.json")).expect("the latest");
         let latest: Value = serde_json::from_str(&latest).expect("a reading");
-        let newest = lines.last().expect("eight lines").clone();
+        let newest = lines.last().expect("ten lines").clone();
         assert_eq!(
             (
                 lines.len(),
@@ -2120,7 +2283,7 @@ mod tests {
                 newest["held"].is_array(),
                 latest == newest,
             ),
-            (HELD_FROM, unheld(1), goes("skiff", HELD_FROM), true, true),
+            (WINDOW, unheld(1), goes("skiff", WINDOW), true, true),
             "each line says what the watch held then, beside the flags, and the latest is the newest"
         );
         let kept: Reading = serde_json::from_value(newest.clone()).expect("a line kept with it");
@@ -2174,7 +2337,7 @@ mod tests {
     /// The reading a follower keeps once its watch holds one fewer of
     /// `first` among osprey, skiff and tern, and when it was read.
     fn held_of(first: &str) -> (Reading, jiff::Timestamp) {
-        let mut followed = Followed::default();
+        let mut followed = Followed::seasoned();
         let machines = packing_without(first);
         for _ in 1..HELD_FROM {
             followed.reading(&machines);
@@ -2931,8 +3094,11 @@ mod tests {
         let no_sessions: [Session; 0] = [];
         let day = jiff::civil::date(2026, 11, 15);
         let mut at = now();
-        for minute in 0..HELD_FROM {
-            at = now() + jiff::SignedDuration::from_mins(i64::try_from(minute).expect("few"));
+        // Ten readings, as a watch takes before it names a machine, the
+        // first two from before the rooms were heard.
+        for minute in 0..WINDOW {
+            let minutes = i64::try_from(minute).expect("few") - 2;
+            at = now() + jiff::SignedDuration::from_mins(minutes);
             let mut reading = read(&machines, &no_sessions, now());
             reading.at = at.to_string();
             let unkept = follow(&mut watch, &balance, &mut reading, day).expect("followed");
