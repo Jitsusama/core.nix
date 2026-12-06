@@ -144,6 +144,41 @@ impl Open {
             .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
     }
 
+    /// Whether the table names `unit`, or a unit it is beneath, in any
+    /// of its lists: whether it is open to some cell, whatever fence
+    /// that cell runs in. Where it is and [`Self::opens`] says no of a
+    /// cell, that cell's fence is what shuts it.
+    #[must_use]
+    pub fn names(&self, unit: &Unit) -> bool {
+        self.units.iter().any(|(_, open)| open.holds(unit))
+    }
+
+    /// The row nearest `unit` among those of its source open to a cell
+    /// whose strictest fence is `fence`, and none where no row of that
+    /// source is open to it. It is for saying beside a unit no row
+    /// holds, which is most often one spelt another way than its row.
+    /// So the nearest is the row agreeing with it in the most places,
+    /// part for part from the first; among those, the one whose first
+    /// part to differ opens with the most bytes of the unit's; and
+    /// among those, the first the table names. A row shut to `fence`
+    /// is never it, so naming it says nothing of what is open to
+    /// another cell.
+    #[must_use]
+    pub fn nearest(&self, unit: &Unit, fence: Kind) -> Option<&Unit> {
+        let mut nearest: Option<(&Unit, (usize, usize))> = None;
+        let rows = self
+            .units
+            .iter()
+            .filter(|(strictest, row)| fence <= *strictest && row.source() == unit.source());
+        for (_, row) in rows {
+            let alike = alike(row, unit);
+            if nearest.is_none_or(|(_, most)| alike > most) {
+                nearest = Some((row, alike));
+            }
+        }
+        nearest.map(|(row, _)| row)
+    }
+
     /// Whether the table opens no unit, whatever sources it says: a
     /// source said opens nothing, so every sense under it is shut.
     #[must_use]
@@ -157,6 +192,22 @@ impl Open {
     pub fn sources(&self) -> &Sources {
         &self.sources
     }
+}
+
+/// How alike `row` and `unit` are, the greater the more: in how many
+/// places they hold the same part, then how many bytes the first two
+/// parts to differ open with alike, none where no place differs.
+fn alike(row: &Unit, unit: &Unit) -> (usize, usize) {
+    let places = row.parts().iter().zip(unit.parts());
+    let agreeing = places.clone().filter(|(one, other)| one == other).count();
+    let opening = places
+        .clone()
+        .find(|(one, other)| one != other)
+        .map_or(0, |(one, other)| {
+            let bytes = one.bytes().zip(other.bytes());
+            bytes.take_while(|(one, other)| one == other).count()
+        });
+    (agreeing, opening)
 }
 
 #[cfg(test)]

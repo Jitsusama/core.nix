@@ -12,7 +12,11 @@
 //! is judged by ([`fenced`]) is the strictest of what its presence
 //! claims, what its process shows at this gathering and the strictest
 //! it was ever seen in; where any of the three can't be told, it is
-//! judged as strictly fenced, and its refusals say which. The look is
+//! judged as strictly fenced, and its refusals say which. A refusal
+//! names the fence only where the fence is what refuses, a row opening
+//! the unit to a looser cell; a unit no row holds is shut to every
+//! cell, most often by how it is spelt, and its refusal names the row
+//! nearest it among those open to its own cell ([`shut_to`]). The look is
 //! made again at every gathering, so a presence that names a session
 //! another process owns, or one two presences claim, is never judged by
 //! an earlier look; a fence it shows is raised into the node's record
@@ -320,7 +324,24 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
             }
             continue;
         }
-        let why = match fence {
+        let why = shut_to(unit, open, fence);
+        cell.refused.push(Refused { id: wanted.id, why });
+    }
+    cell
+}
+
+/// Why `unit`, which `open` opens to no cell judged by `fence`, isn't
+/// open to one. Where a row opens it to a looser cell, the fence is
+/// what shuts it and is named, so its cell learns of a unit it named
+/// itself that a looser cell may sense it, and nothing of any other.
+/// Where no row holds it, it is shut to every cell, so no fence is
+/// named: the row nearest it is ([`Open::nearest`]), among those open
+/// to this cell alone, since such a unit is most often one spelt
+/// another way than its row; or, where no row of its source is open to
+/// this cell, that none is.
+fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> String {
+    if open.names(unit) {
+        return match fence {
             Fence::Told(kind) => {
                 format!("{unit} isn't open on this machine to a cell that runs {kind}")
             }
@@ -328,9 +349,18 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
                 "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
             ),
         };
-        cell.refused.push(Refused { id: wanted.id, why });
     }
-    cell
+    match open.nearest(unit, fence.kind()) {
+        Some(row) => format!(
+            "{unit} isn't open on this machine to any cell: the nearest unit open to this one \
+             is {row}"
+        ),
+        None => format!(
+            "{unit} isn't open on this machine to any cell, and no unit of {} is open to this \
+             one",
+            unit.source()
+        ),
+    }
 }
 
 /// Why the source of what `wanted` senses can never answer it, where

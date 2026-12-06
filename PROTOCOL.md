@@ -11179,8 +11179,15 @@ every sense is lowered, which is said once, so a cell whose fence
 rose meanwhile doesn't go on sensing what is shut to it.
 
 Each sense it reads is taken where its unit is open to its cell's
-fence and otherwise refused by its id, saying the unit isn't open to a
-cell so fenced. For that fence the node looks at its cells' processes
+fence and otherwise refused by its id. Where a row of the table opens
+the unit to a looser cell, the fence is what refuses, and the refusal
+says the unit isn't open to a cell so fenced. Where no row holds it,
+it is shut to every cell, most often by how it is spelt, so the
+refusal names no fence: it names the row nearest the unit among those
+of its source open to its own cell, the one agreeing with it in the
+most places, or says that no unit of that source is open to it. A
+refusal never names a row its cell's fence shuts. For a cell's fence
+the node looks at its cells' processes
 at every gathering, once for them all, and the senses it judges are
 those of the very presences the look's claims were made from, so a
 presence saying another's session is never judged by a look made of
