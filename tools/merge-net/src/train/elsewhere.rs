@@ -252,16 +252,21 @@ fn unread(why: &str) -> String {
 /// How `other`, a run another train says, lets go, as said at `now`
 /// to whoever waits on it. A ref up proves no run and no train, so
 /// the wait is given its end, and what ends it sooner: the name
-/// says a run only to its age, a train that still runs replaces it,
-/// and the push that takes it away is for a ref whose train is
-/// gone, since against a live train's it opens main beside a run.
+/// says a run only to its age, and a train that still runs replaces
+/// it. The push that takes it away is said last and behind what
+/// tells that its train is gone, as whoever is held acts on these
+/// words, a session among them, and against a running train's ref
+/// that push opens main beside its run. Every ref that holds was
+/// put there by a train, so who put it there tells nothing.
 fn lets_go((began, other): (u64, &str), now: u64) -> String {
     let until = began.saturating_add(LONGEST_RUN);
     let left = until.saturating_sub(now).div_ceil(60);
     format!(
-        "that name says so for at most {left} more minutes, a train still running puts up \
-         a younger one, and where its train was killed or its state folder lost `git push \
-         origin :{other}` takes it away"
+        "that name says so for at most {left} more minutes, and a train still running puts \
+         up a younger one in its place. Only whoever knows that train was killed, or lost \
+         its state folder, removes the ref sooner: a merge-net ready asked in that train's \
+         checkout takes it back where its unit no longer goes, and where its unit reads \
+         stopped and no such checkout is left, `git push origin :{other}` takes it away"
     )
 }
 
@@ -319,11 +324,9 @@ fn held_alone(
     let other = others(&said, &own, now).into_iter().max()?;
     Some(format!(
         "{}, so {head} doesn't merge alone and move main beside it: ask merge-net ready \
-         again once that ref is gone. It says a run only until its name is {} hours old, \
-         and where no train put it there `git push origin :{}` takes it away",
+         again once that ref is gone; {}",
         says(other, now),
-        LONGEST_RUN / 3600,
-        other.1
+        lets_go(other, now)
     ))
 }
 
