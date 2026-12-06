@@ -403,6 +403,13 @@ fn a_conversation_slack_twice_faults_on_sorting_rests_and_the_units_are_read_on(
         "once it has rested, a single stop rests it again, so each of its rests costs \
          the units one stopped round and not two: rounds {on:?} of {read:?}"
     );
+    let said = "<4>Slack stopped the asking again at the conversation C4, so every unit";
+    assert!(
+        sensing.journalled(said) >= 2,
+        "each stop that rests the conversation says it by its id, the second and the \
+         one after its rest: {}",
+        sensing.kept("journal")
+    );
     let found = sensing.found();
     assert!(
         !found.iter().any(|line| line.contains("\"C4\"")),
