@@ -919,7 +919,9 @@ The lines are:
    machine, while no link stood is sent over the next link or named
    in the other end's `Have`; one stamped more than ten minutes
    before the other end was last heard crosses no link, unless the
-   last link held it back. A link whose other
+   last link held it back. An end of a build that reaches back one
+   minute is sent again, as each link opens, what it holds of the
+   nine before, and keeps each once. A link whose other
    end fell silent
    stands for minutes before it ends, so what was sent into it is
    offered again. A link that drops again before the other end is heard
@@ -2689,7 +2691,9 @@ Three seams shape a link:
   time begun again. So does one let go in those minutes for want of
   a presence, which may be taken then; one refused in them is
   refused and logged again, and its sender is told again where the
-  new link has written no telling for that name yet. One whose name
+  new link has written no telling for that name yet. A link that
+  drops again before it has stood a minute leaves the reach where it
+  was, so the next brings all of that again. One whose name
   a session elsewhere has taken since it
   came
   waits on, within its time, until a session of the worker's is kept

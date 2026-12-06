@@ -22916,11 +22916,13 @@ mod tests {
         assert_eq!(taken.count(), 1, "it was taken once, as one that waited");
     }
 
-    // A worker says a message once to a link, and its next link says
-    // again only what it sent in its last minute. So one that waited
-    // longer than that as its link dropped was lost with most of its
-    // two minutes left, though its sender's presence came at once over
-    // the next link. What waits is kept for the worker's next link,
+    // A worker says a message once to a link, and its next link said
+    // again, when this was written, only what it sent in its last
+    // minute. So one that waited longer than that as its link dropped
+    // was lost with most of its two minutes left, though its sender's
+    // presence came at once over the next link. A link reaches ten
+    // minutes back now, and the far end here is written by hand and
+    // says none again. What waits is kept for the worker's next link,
     // which takes it unsaid, by the time it first came; and one no
     // link comes for in its time is let go and said, once, as its own
     // time comes and no sooner.
