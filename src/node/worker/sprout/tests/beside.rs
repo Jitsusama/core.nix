@@ -26,7 +26,9 @@ use crate::wire::Maker;
 /// skiff itself, which say the same; and osprey, which declares itself none and says a person
 /// works there. What it starts here goes
 /// through a stand-in holder that writes what it was given to the
-/// file answered, beside the book of its starts.
+/// file answered, beside the book of its starts. A session is present
+/// in the hold each test has tern, wren and kestrel begin a lane in
+/// ([`lane_present`]), so a sprout there is answered at once.
 pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
@@ -62,6 +64,13 @@ pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBu
         };
         store.put_machine(&one).expect("its record is kept");
     }
+    for (machine, held) in [
+        ("tern", "7e7e7e7e"),
+        ("wren", "3e3e3e3e"),
+        ("kestrel", "0f0f0f0f"),
+    ] {
+        lane_present(&store, machine, held, false);
+    }
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("the shares' state");
     fs::write(state.join("made-by"), "kestrel").expect("who made the room");
@@ -83,6 +92,19 @@ pub(super) fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBu
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
     room.read_sessions();
     (room, given, book)
+}
+
+/// Stands in `store` a session of the lane `machine` holds as `held`,
+/// as the link from that room tells one: present, or `parked`.
+pub(super) fn lane_present(store: &Memory, machine: &str, held: &str, parked: bool) {
+    let session = format!("lane-{machine}-{held}");
+    let address = format!("{}{}", &machine[..1], &held[..5]).to_ascii_uppercase();
+    let mut lane = presence(&session, &address);
+    lane[crate::mesh::HELD_AS] = json!(held);
+    if parked {
+        lane["state"] = json!("parked");
+    }
+    store.start_elsewhere(&session, machine, lane);
 }
 
 /// `name` as a room, its node in `dir`: no person works there, its

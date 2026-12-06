@@ -94,6 +94,8 @@ enum Asked {
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
     Sprout(sprout::Sprouting),
+    /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
+    EndStarted(sprout::EndStarted),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
@@ -177,6 +179,8 @@ enum Said {
     Parked,
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
+    /// The lane its cell sprouted beside ended, as its room answered.
+    Ended(sprout::Ended),
     /// The builder it borrows is being lent, as the machine it borrows
     /// from started the lend.
     Started(Started),
@@ -420,11 +424,7 @@ pub(super) async fn serve<S: Store>(
                 groups,
                 since,
             };
-            let recent = recent.unwrap_or(if watch.since.is_some() {
-                SINCE_AT_MOST
-            } else {
-                0
-            });
+            let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
             watch.keep(&shared, &holdings, recent, lines, writing).await;
         }
         Ok(Asked::EndOwn {}) => {
@@ -447,6 +447,7 @@ pub(super) async fn serve<S: Store>(
                 });
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
@@ -532,10 +533,11 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(
                         Asked::Sprout(_)
+                        | Asked::EndStarted(_)
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
-                    ) => Err("a sprout, lend or naming asks a connection of its own".to_owned()),
+                    ) => Err("a sprout, its end, a lend or naming opens a connection".to_owned()),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
