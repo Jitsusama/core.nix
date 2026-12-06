@@ -9790,10 +9790,14 @@ Scope {
         // source nobody sees makes none, the list refreshes no sooner than
         // its pace lets, and an arrow takes no change as its own, composes
         // nothing and draws no row afresh. The last rows each source made
-        // (lately) say which a count past its bar was.
+        // (lately) say which a count past its bar was, only where reports
+        // are read: a row is said by its key or its name, which may be what
+        // Joel searched for or opened, long after the launcher shut, and a
+        // shell that doesn't report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"), lately: root.tallies("lately"),
+                sought: root.tallies("sought"),
+                lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
                 drawn: root.rowsDrawn, built: root.rowsBuilt });

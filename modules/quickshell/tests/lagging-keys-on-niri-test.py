@@ -312,3 +312,24 @@ def test_a_shell_that_doesnt_report_says_no_words_searched(shell: Shell) -> None
         f"a shell with reports off said the search of the place it held, {inside['held']}:"
         f" {inside['placeSearch']}"
     )
+
+
+def test_a_shell_that_doesnt_report_says_no_row_it_made(shell: Shell) -> None:
+    """Asked what its sources made, a shell with reports off counts them and names none.
+
+    The ask is a case's, to say which rows a count past its bar was (launcher_on_niri.py's
+    made_lately), each by its key or its name. A search's answer makes rows too, so said by a
+    shell that doesn't report, as Joel's, the list would tell any process of his what he last
+    found or opened, long after the launcher shut.
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("programs", selecting="Programs")
+    shell.step_in()
+    shell.launcher_until(lambda shown: bool(shown["held"]))
+    shell.close_launcher()
+    made = shell.made()
+    assert sum(made["rows"].values()) > 0, f"the shell made no row to say: {made['rows']}"
+    assert made["lately"] == {}, (
+        f"a shell with reports off named the rows it made lately: {made['lately']}"
+    )
