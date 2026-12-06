@@ -740,7 +740,26 @@ own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, is
 dialled as ever, so such a way and any other to one machine still
-take each other's link over. The
+take each other's link over. Two rooms beside each other, each told
+of the other, are a third case: each dials the other, and each dial
+would take the other's link over, about once a minute for as long as
+both stood. So of two such rooms the one whose name sorts first
+dials, and the other, before each dial, looks whether that room's
+claim here is held, which once its own ways gave way is that room's
+own dial, served here. While it is held it doesn't dial; it looks
+again each second and dials once the claim is free, said in its log
+as it starts to rest and as it dials again. Such a pair holds one
+link, dialled by its lesser name, and what crosses a link crosses it
+from either end, but for a take, which goes only where a machine
+dialled. A room beside is a machine this node was given and didn't
+make, no worker of it by its way in, that said it declares itself a
+worker as this machine does, where the record of which machine made
+this one names another than it: a maker always dials its room, and
+nothing rests a room's dial of its maker. A way whose machine no link
+has yet said rests on nothing, so its first dial may take the other
+room's link over once, as that room's takes this one's when it comes
+again after a drop; and a claim that can't be looked at rests
+nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,
 it keeps what it carried but marks each `unreachableSince` the drop, in
