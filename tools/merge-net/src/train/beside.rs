@@ -117,11 +117,21 @@ pub(super) fn landing_ends(root: &Path) {
     let _ = fs::remove_file(lands_file(root));
 }
 
+/// What `land` gives, the landing of the run of the train under
+/// `root`, which ends with it.
+pub(super) fn landing<T>(root: &Path, land: impl FnOnce() -> T) -> T {
+    // A stand-in for the red: the run isn't closed to a change beside
+    // it before `land` looks at main.
+    let landed = land();
+    right_of_way::run_ends(root);
+    landed
+}
+
 /// The heads of the riders aboard the train under `root`, where a
 /// change may merge beside its run at `now`: it runs clear, holds no
 /// right of way, lands nothing, and has riders aboard. None where it
 /// doesn't, and the change does as it did before.
-fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
+pub(super) fn runs_beside(root: &Path, now: u64) -> Option<Vec<String>> {
     let held = right_of_way::holds(root, now).is_some();
     let lands = fs::metadata(lands_file(root)).is_ok();
     right_of_way::runs(root, now).filter(|_| !held && !lands)?;

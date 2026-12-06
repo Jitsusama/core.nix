@@ -210,14 +210,22 @@ fn a_rider_the_checkout_lacks_is_fetched_and_one_that_cant_be_isnt_judged_apart(
     );
 }
 
-// A change merges beside a run only: one the train marked clear, with
-// riders aboard. Under the right of way the train was given after a
-// miss, every change boards, as that is held because a move did cost
-// a run. While the train lands, a merge between its own would leave
-// main a tree no run saw, and the train reverts them all: its landing
-// is marked, and the mark ends with the run.
+// A change merges beside a run only where the train says one may: by
+// a mark of its own, written as its clear run begins and naming that
+// run, with riders aboard. A train from a build before any such mark
+// was kept writes none and keeps its run marked through its landing,
+// and `ready` is main's build the minute a change to it merges while
+// the train rides on as the build it began as: read by the absence
+// of a landing's mark, that train's landing was a clear run, and a
+// head apart merged between its merges, which it reverts. So a run
+// with no mark is one every change boards, as is one whose mark names
+// another run, left by a train that was killed, or can't be read.
+// Under the right of way the train was given after a miss every
+// change boards, as that is held because a move did cost a run. And
+// the landing takes the mark away before it looks at main, which
+// needs no room on a full disk, and ends the run.
 #[test]
-fn a_change_merges_beside_a_clear_run_alone_and_not_while_it_lands() {
+fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
     let root = root("beside-runs");
     fs::create_dir_all(folder(&root)).unwrap();
     let log = root.join("gate.log");
@@ -240,22 +248,51 @@ fn a_change_merges_beside_a_clear_run_alone_and_not_while_it_lands() {
         Some(vec!["aaa".to_owned()]),
         "a clear run with a rider aboard wasn't one a change merges beside"
     );
-    landing_begins(&root);
+    let mark = folder(&root).join("beside");
+    let _ = fs::remove_file(&mark);
     assert_eq!(
         runs_beside(&root, 160),
         None,
-        "a change merged beside a train that lands"
+        "a change merged beside the run of a train that never said one may"
     );
+    for (names, why) in [
+        ("90\n", "names another run"),
+        ("\n", "names no run"),
+        ("the run\n", "can't be read as a run"),
+    ] {
+        fs::write(&mark, names).unwrap();
+        assert_eq!(
+            runs_beside(&root, 160),
+            None,
+            "a change merged beside a run whose mark {why}"
+        );
+    }
     right_of_way::run_ends(&root);
     right_of_way::run_begins(&root, 200, &log);
     assert_eq!(
         runs_beside(&root, 260),
         Some(vec!["aaa".to_owned()]),
-        "a landing's mark outlived its run"
+        "a run begun after another's mark wasn't one a change merges beside"
     );
-    right_of_way::give(&root, 260);
     assert_eq!(
-        runs_beside(&root, 300),
+        landing(&root, || runs_beside(&root, 260)),
+        None,
+        "a change merged beside a train that lands"
+    );
+    assert_eq!(
+        right_of_way::runs(&root, 260),
+        None,
+        "a landing didn't end its run"
+    );
+    right_of_way::run_begins(&root, 300, &log);
+    assert_eq!(
+        runs_beside(&root, 360),
+        Some(vec!["aaa".to_owned()]),
+        "a landing kept the run after it closed to a change beside it"
+    );
+    right_of_way::give(&root, 360);
+    assert_eq!(
+        runs_beside(&root, 400),
         None,
         "a change merged beside a train holding the right of way"
     );

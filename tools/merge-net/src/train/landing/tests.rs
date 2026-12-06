@@ -10,8 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::super::hub::Unreverted;
-use super::super::tests::{based, change, git_in, merging, root};
-use super::super::{Merging, cut};
+use super::super::tests::{aboard, based, change, git_in, merging, root};
+use super::super::{Merging, beside, cut, folder, right_of_way};
 use super::*;
 
 /// GitHub as the train asks it, merging and reverting pull requests in a
@@ -1058,4 +1058,71 @@ fn a_candidate_landed_cut_again_says_where_main_moved_and_whose_run_spoke() {
          riders' changes, so the excused red at a64145268a90 speaks for 26912c0251d5, cut \
          again on it, which the train lands with no run again"
     );
+}
+
+// The landing closes its run to a change that would merge beside it
+// before its first look at main, and ends the run once it has landed.
+// GitHub merges each rider on main as it is then, so a change told it
+// may merge beside the run once the train has looked lands between
+// the train's own merges. Left out of the ride, or made after the
+// look, the close failed no case, and every landing stood open.
+#[test]
+fn a_landing_closes_its_run_to_a_change_beside_it_before_it_looks_at_main() {
+    let (place, origin, checkout, base) = hubbed("github-closed");
+    let one = proposed(&checkout, &base, "one", 1);
+    let riding = [merging(&one, 1)];
+    let root = place.join("state");
+    fs::create_dir_all(folder(&root)).unwrap();
+    aboard(&root, &one);
+    let now = crate::state::now();
+    let begin = || right_of_way::run_begins(&root, now, &root.join("gate.log"));
+    let open = || beside::runs_beside(&root, now).is_some();
+    begin();
+    assert!(
+        open(),
+        "a clear run with a rider aboard wasn't open to a change beside it"
+    );
+    // Whether the run stood open at each look the landing took at main.
+    let looks = RefCell::new(Vec::new());
+    let git = |arguments: &[&str]| {
+        if arguments.first() == Some(&"fetch") {
+            looks.borrow_mut().push(open());
+        }
+        git_in(&checkout, arguments)
+    };
+    let done = cut(&git, &base, &riding).unwrap();
+    let candidate = git(&["rev-parse", "HEAD"]).unwrap();
+    let hub = Fake::of(&place, &origin);
+    looks.borrow_mut().clear();
+    let landing = beside::landing(&root, || {
+        land(
+            &checkout,
+            &git,
+            &hub,
+            &base,
+            &candidate,
+            &riding,
+            &done.merged,
+        )
+    });
+    assert!(
+        matches!(landing, Landing::Landed(_)),
+        "a passed candidate on a main that stood still didn't land: {landing:?}"
+    );
+    assert_eq!(
+        *looks.borrow(),
+        [false],
+        "the run stood open to a change beside it as the landing looked at main"
+    );
+    assert_eq!(
+        right_of_way::runs(&root, now),
+        None,
+        "the landing didn't end its run"
+    );
+    begin();
+    assert!(
+        open(),
+        "a run begun after a landing wasn't open to a change beside it"
+    );
+    fs::remove_dir_all(&place).unwrap();
 }
