@@ -1795,12 +1795,14 @@ The lines are:
     carries the node's asks of that machine meanwhile: `room` is
     the ask's own word, and a link another process carries to the
     node is one any client of the socket may say, which makes no
-    machine a room and unmakes none. Such a link still takes the
-    node's own asks of that machine while it stands, and as it
-    hangs up leaves them unreached until the kept link ends and
-    one opens in its place, which nothing here brings about. So an
-    ask naming any other machine is refused, with no name back,
-    and nothing is kept for it. It tells a room only of a unit
+    machine a room and unmakes none. So an ask naming any other
+    machine is refused, with no name back, and nothing is kept for
+    it. A link another process carries still takes the node's own
+    asks of its machine while it stands, and as it hangs up leaves
+    them unreached until a link next takes them: another that a
+    process carries, or one the node keeps that opens then, which
+    nothing here brings about while the kept link stands. The node
+    tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
