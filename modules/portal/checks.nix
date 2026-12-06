@@ -49,7 +49,7 @@ onLinux {
       (
         entry.name or "" == "Portal"
         && entry.terminal or false
-        && !(entry.noDisplay or false)
+        && entry.noDisplay or null != true
         && lib.hasSuffix "-portal-opens" (entry.exec or "")
       );
   # A portal the launcher opened that failed keeps its window until
