@@ -117,6 +117,7 @@
     "launcher/Thread.js"
     "launcher/Trials.js"
   ];
+  "Viewers.js" = [ "Reopening.js" ];
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
