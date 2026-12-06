@@ -112,8 +112,11 @@ fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
     };
     // The child sleeps a minute where the wait is a fifth of a second,
     // so a loaded machine has most of a minute to tell the two apart.
+    // Each child is 0.3 s in starting, as one is on a machine running a
+    // gate beside the tests: what the case shows can't hang on a child
+    // doing anything inside the wait.
     let mut slow = Command::new("sh");
-    slow.args(["-c", "echo $$ > slow; exec sleep 60"])
+    slow.args(["-c", "sleep 0.3; echo $$ > slow; exec sleep 60"])
         .current_dir(&folder);
     let began = Instant::now();
     let unanswered = answered(within(slow, Duration::from_millis(200)));
@@ -130,7 +133,7 @@ fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
     // as an ssh an ssh store starts would: it answered nothing that can
     // be read to its end, and isn't said not to have ended.
     let mut held = Command::new("sh");
-    held.args(["-c", "sleep 60 & echo $! > held; exit 0"])
+    held.args(["-c", "sleep 0.3; sleep 60 & echo $! > held; exit 0"])
         .current_dir(&folder);
     let unread = answered(within(held, Duration::from_millis(200)));
     assert_eq!(
