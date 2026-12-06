@@ -1323,12 +1323,12 @@ mod tests {
                 },
             ))
         };
-        let said = |mut hands: Through| {
+        let said = |mut hands: Through, built: bool| {
             let _ = hands.steer("harbor", json!({"act": "carry", "from": "person"}));
             let _ = hands.takes(&Taking {
                 starts: Vec::new(),
                 ordered: false,
-                proven: false,
+                proven: built,
             });
             let asked = std::mem::take(&mut *asked.lock().expect("unpoisoned"));
             let proven = |request| match request {
@@ -1339,17 +1339,18 @@ mod tests {
             asked.into_iter().map(proven).collect::<Vec<_>>()
         };
         assert_eq!(
-            said(hands().proven()),
+            said(hands().proven(), false),
             [("Steer", true), ("Takes", true)],
             "hands a link's end made so say it of both"
         );
         assert_eq!(
-            said(hands()),
+            said(hands(), true),
             [("Steer", false), ("Takes", false)],
-            "the person's own and a node's say it of neither, as before"
+            "the person's own and a node's say it of neither, whatever a step built"
         );
-        // A node built before the word reads an ask that says it as
-        // one that doesn't, as this build reads a word it doesn't know.
+        // This build passes over a word it doesn't know on either
+        // ask, which is how a node built before the word reads one
+        // that says it.
         for later in [
             r#"{"Steer":{"address":"harbor","steer":{},"a-later-word":true}}"#,
             r#"{"Takes":{"starts":[],"a-later-word":true}}"#,
