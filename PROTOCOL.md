@@ -1923,8 +1923,12 @@ The lines are:
     key proved is taken a build of `mycelium` alone, which the node
     holds to its own key and floor whoever asked: its `harness` is
     refused, as no room passes one on, and a sibling no key proved is
-    refused every take and told so. Any other worker is refused as
-    before. No end hands a take on, and `from` is there so that one
+    refused every take and told so. That a sibling is a room is its own
+    word, so this narrows what a room's node asks and nothing a holder
+    of its key may: an end a key proved that declares itself no worker
+    is taken either kind, as any lasting machine a key proves is. Any
+    other worker is refused as before. No end hands a take on, and
+    `from` is there so that one
     written to later, keeping the first asker's name, is refused: what
     proves the asker is never its word. It is sent only to an end saying
     `takes`, and only by the end that dialled: the dialled end refuses
@@ -9524,7 +9528,9 @@ The same is read from a room's fact: where a room beside this one, in
 reach or not, says its last take was of this path and ended so, the
 build is passed to no room, `ROOM's last take was of it and ended
 ENDING, and a build whose trial failed in one room is passed on by no
-room that knows of it`.
+room that knows of it`. Where the room that failed is one this node
+asked, its answer and its fact reach the node together, and whichever is
+read first closes the passing, so either line may be the one said.
 
 Each room is asked once for each proof: those in reach as the proof
 ends, and each that comes into reach within five minutes of it, since
@@ -9556,11 +9562,17 @@ asked only once the one before it answered`, or `it found no room to ask
 in them`, or `no ask of the N rooms it found in them left this node`;
 and after any of those, where a look couldn't read, `; 1 look in them
 asked no room, since WHY`, or `; N looks in them asked no room, the last
-since WHY`. A room counts as asked unless its every ask never left this
+since WHY`. A room whose turn never came is any room a look found that
+was asked nothing: one that waited behind a room yet to answer, and as
+much one that left this node's reach, or took the build from another
+room, before its turn. A room counts as asked unless its every ask never
+left this
 node: one that answered, one this node answered for where its link
-carries no take, and one yet to answer each count. A node that stops
-within the five minutes says no such line, and asks no more once it
-starts again: what it proved is kept nowhere but in the node that proved
+carries no take, and one yet to answer each count. A node asked to stop
+goes on passing until it is down: an answer that comes before then may
+still have the next room asked, and five minutes that end before then
+are still said. Once it starts again it asks no more: what it proved is
+kept nowhere but in the node that proved
 it.
 
 Who passed a build on decides nothing where it is heard. The room asked
@@ -9614,10 +9626,19 @@ that may write the files of the node's account can bring about. It holds
 nothing that runs as the node or holds its key, nor a take of the room
 itself, which any process at its socket may ask: a build that is signed,
 above the floor and healthy there is proved and passed on as any is. And
-which rooms a node passes to is read from the records it keeps of them,
-which a session may write, so a machine it reaches that is no worker of
-its own can be made to read as a room beside it; it is then asked, and
-judges the ask for itself. Against all of those a room is held by its
+a passing goes by the records the node keeps of the machines beside it:
+which of them are rooms, that a room's trial of the build failed, and
+how a room that restarted on it says its take ended. Whoever may write
+those records can so have a machine the node reaches that is no worker
+of its own asked as a room beside it, which judges the ask for itself;
+can end a build's passing, by a record saying a trial of it failed; and
+can have the next room asked while the one before is on trial, by a
+record saying that one took it. A session may write them where it runs
+as the node's account does, as on a machine a person works at; on a
+room, where the node's state is an account's of its own, no session's
+account may. A process that leaves the node no descriptor to read its
+declaration with holds a passing as well, for as long as it does.
+Against all of those a room is held by its
 own key and floor alone. Key and floor hold
 what a room restarts on and not what it fetches: the build is fetched
 before its signature is read, a take waits its turn behind one under
@@ -9640,7 +9661,14 @@ once, and a room that answers one of them that it has a build on trial
 lets that one ask the next, so two rooms can be on trial of one build
 together. And a failed trial stops only a room that heard it as its
 answer or reads it in the `taken` fact: a take since replaces that fact,
-and a room out of reach of the one that failed reads an older one.
+and a room out of reach of the one that failed reads an older one. A
+failed fact has no age, is read of a room out of reach as of one in it,
+and is the word of the machine whose link said it, whether or not a key
+proved that link. So a room that failed a build and never links again
+goes on ending that build's passing at each room that keeps its record,
+and a machine that links to a room can end a build's passing there by
+saying so, where it can have nothing taken; the machine that made the
+rooms still asks each to take it.
 
 A build is held to one room by a mark: while `links/mycelium.alone`
 stands beside the node's link as its proof ends, the build is passed to
@@ -9653,8 +9681,8 @@ another room holds, so whoever holds a build back marks each room that
 takes it first, before its take. The mark stands in the node's own
 state: on a room, where the node runs as an account of its own whose
 state no session's account may write, only that account or root lays it
-or lifts it, so a session on a room can neither hold a build to it nor
-let one go.
+or lifts it, so a session on a room can neither lay the mark nor lift
+it.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
