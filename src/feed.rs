@@ -1631,6 +1631,55 @@ mod tests {
     }
 
     #[test]
+    fn a_change_whose_author_is_said_anew_is_fed_once_and_stands_as_long() {
+        let state = tempfile::tempdir().expect("a folder");
+        let cells = [cell("KSTRL1", &["jsama/tern#12"])];
+        let mut feeder = Feeder::default();
+        fs::write(
+            file(state.path(), Source::Github),
+            json!({"source": "github", "realm": "work", "items": [
+                {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                    "since": NOW}]})
+            .to_string(),
+        )
+        .expect("planted");
+        let items = read(state.path(), Source::Github, "work", at(NOW)).expect("sound");
+        let fed = feeder.feed(&items, &cells, "work", at(NOW));
+        assert_eq!(fed_cells(&fed), ["KSTRL1"], "its claimant is fed it");
+
+        // The round a receptor first says logins, every standing
+        // change gains one, and its cell was told of it already.
+        for by in ["osprey-dev", "Kestrel-Dev"] {
+            let items = planted_by(state.path(), Source::Github, &json!(by))
+                .expect("an item holding a login reads");
+            let fed = feeder.feed(&items, &cells, "work", at("2026-11-18T06:05:00Z"));
+            assert_eq!(
+                fed_cells(&fed),
+                [""; 0],
+                "a change said to be by {by} was fed again as another change"
+            );
+        }
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at("2026-11-20T06:00:00Z"),
+        )
+        .expect("written");
+        assert_eq!(
+            read(
+                state.path(),
+                Source::Github,
+                "work",
+                at("2026-11-20T06:00:00Z")
+            ),
+            Some(vec![item("jsama/tern", 12)]),
+            "a change whose author went was kept as a new one, its thirty days started again"
+        );
+    }
+
+    #[test]
     fn a_file_as_it_was_written_before_events_reads_as_it_did() {
         // An items file byte for byte as GitHub's receptor wrote it
         // before an item could point at an event.

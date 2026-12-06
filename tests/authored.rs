@@ -112,6 +112,10 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
         "jsama/kestrel#12@osprey/dev",
         "jsama/kestrel#12@osprey@kestrel",
         "jsama/kestrel#12@osprey_dev",
+        "jsama/kestrel#12@-osprey",
+        "jsama/kestrel#12@osprey-",
+        "jsama/kestrel#12@osprey--dev",
+        "jsama/kestrel#12@\u{43e}sprey",
         long.as_str(),
     ] {
         let said = reading(
@@ -150,6 +154,60 @@ fn github_says_who_wrote_a_change_and_only_a_login_is_kept() {
         [("jsama/kestrel#12".to_owned(), None)],
         "a change said again with no author keeps none"
     );
+}
+
+/// When `dir`'s GitHub items file says its one change was first kept.
+fn since(dir: &Path) -> String {
+    let file = dir.join("receptors").join("github.items.json");
+    let written: serde_json::Value =
+        serde_json::from_slice(&fs::read(file).expect("written")).expect("JSON");
+    let items = written["items"].as_array().expect("a list");
+    assert_eq!(items.len(), 1, "one change is kept: {written}");
+    items[0]["since"].as_str().expect("a time").to_owned()
+}
+
+#[test]
+fn a_change_stands_from_when_it_was_first_said_whoever_is_said_to_have_written_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let said = reading(
+        dir.path(),
+        "github",
+        &["--owner", "jsama", "--item", "jsama/kestrel#12"],
+    );
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let first = since(dir.path());
+
+    // A login is no part of which change it is: one appearing, said
+    // anew at the longest GitHub gives, and going each leave the
+    // change standing from when it was first kept.
+    let longest = "a".repeat(39);
+    for by in [Some("osprey-dev"), Some(longest.as_str()), None] {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let item = by.map_or_else(
+            || "jsama/kestrel#12".to_owned(),
+            |login| format!("jsama/kestrel#12@{login}"),
+        );
+        let said = reading(dir.path(), "github", &["--owner", "jsama", "--item", &item]);
+        assert!(
+            said.status.success(),
+            "{item} was refused: {}",
+            String::from_utf8_lossy(&said.stderr)
+        );
+        assert_eq!(
+            kept(dir.path()),
+            [("jsama/kestrel#12".to_owned(), by.map(str::to_owned))],
+            "{item} keeps the author said with it"
+        );
+        assert_eq!(
+            since(dir.path()),
+            first,
+            "{item} was kept as a new change, its thirty days started again"
+        );
+    }
 }
 
 #[test]
