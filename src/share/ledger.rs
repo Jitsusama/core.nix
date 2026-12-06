@@ -120,6 +120,15 @@ pub struct Ledger {
     /// sends ([`Self::built_on`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_by: BTreeMap<String, BTreeMap<String, String>>,
+    /// The hashes of this machine's copies of each file it sent each
+    /// worker given the quest, by machine and key, oldest first, since
+    /// the one that worker last said it held: at most [`SENT_KEPT`] a
+    /// file, dropped with the file once this machine holds it no longer
+    /// and with the worker once it is let go. A copy a worker names under
+    /// any of them is this machine's own, come back late, and no writing
+    /// of the worker's ([`Self::sent_since`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sent: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     /// The bytes each worker given the quest to write has written of
     /// its record, by machine and the path in the record written, a
     /// copy put beside under its own: what a worker's writing of a
@@ -181,6 +190,12 @@ pub fn shared_of(key: &str) -> Option<Shared> {
 /// The coarsest a filesystem's clock may tick, FAT's two seconds; Linux's
 /// own tick its timer, a few milliseconds.
 const GRAIN: Duration = Duration::from_secs(2);
+
+/// How many of this machine's copies of a file a ledger keeps as sent a
+/// worker ([`Ledger::sent`]): a file written oftener than this before the
+/// worker's word of a copy comes back has that copy read as the worker's
+/// writing, as every such copy was before any was kept.
+const SENT_KEPT: usize = 8;
 
 /// Now, in nanoseconds since the epoch, as a file's time is kept.
 #[must_use]
@@ -493,8 +508,23 @@ impl Ledger {
     /// worker itself is kept holding what is left, even nothing.
     pub fn read_by(&mut self, worker: &str, files: BTreeMap<String, State>) -> bool {
         let before = self.read.get(worker).cloned();
+        let mut behind = false;
         let read = self.read.entry(worker.to_owned()).or_default();
         for (key, state) in files {
+            // A copy sent it before the one it names is behind what it
+            // holds now, so one it names after is its own writing.
+            let sent = self
+                .sent
+                .get_mut(worker)
+                .and_then(|sent| sent.get_mut(&key));
+            let held = sent.as_ref().and_then(|sent| {
+                let named = |hash: &String| Some(hash) == state.hash.as_ref();
+                sent.iter().position(named)
+            });
+            if let (Some(sent), Some(held @ 1..)) = (sent, held) {
+                sent.drain(..held);
+                behind = true;
+            }
             match self.files.get(&key) {
                 Some(ours) if ours.hash.is_some() && ours.hash == state.hash => {
                     if let Some(hash) = &ours.hash {
@@ -510,7 +540,7 @@ impl Ledger {
                 }
             }
         }
-        self.read.get(worker) != before.as_ref()
+        behind || self.read.get(worker) != before.as_ref()
     }
 
     /// The hash of this machine's copy of file `key` that `worker` last
@@ -521,10 +551,46 @@ impl Ledger {
         self.held_by.get(worker)?.get(key).map(String::as_str)
     }
 
-    /// Keeps what the other machines hold, and the workers given the quest
-    /// read, to the files this one holds, answering whether any dropped
-    /// out. Of a file this one holds deleted, another machine's deletion
-    /// is kept, so it is known when every machine holds it deleted.
+    /// Keeps that `worker` is sent this machine's copy of file `key` as
+    /// it stands, answering whether that is new to the ledger: the copies
+    /// sent it last, at most [`SENT_KEPT`] a file, the oldest dropped for
+    /// a newer. One sent before and sent again is kept once, as the one
+    /// sent last, so the copies sent between its two sendings are behind
+    /// it once the worker says it holds it ([`Self::read_by`]). A file
+    /// this machine doesn't hold is kept as none.
+    pub fn sends(&mut self, worker: &str, key: &str) -> bool {
+        let Some(hash) = self.files.get(key).and_then(|entry| entry.hash.clone()) else {
+            return false;
+        };
+        let sent = self.sent.entry(worker.to_owned()).or_default();
+        let sent = sent.entry(key.to_owned()).or_default();
+        if sent.last() == Some(&hash) {
+            return false;
+        }
+        sent.retain(|sent| *sent != hash);
+        sent.push(hash);
+        if sent.len() > SENT_KEPT {
+            sent.remove(0);
+        }
+        true
+    }
+
+    /// Whether `hash` is that of a copy of file `key` this machine sent
+    /// `worker` since the one the worker last said it held, or of that
+    /// one ([`Self::sends`], [`Self::read_by`]): the bytes of this
+    /// machine's own earlier copy, by its own record alone. Whether the
+    /// worker has since written them itself is for its version to say.
+    #[must_use]
+    pub fn sent_since(&self, worker: &str, key: &str, hash: &str) -> bool {
+        let sent = self.sent.get(worker).and_then(|sent| sent.get(key));
+        sent.is_some_and(|sent| sent.iter().any(|sent| sent == hash))
+    }
+
+    /// Keeps what the other machines hold, and what the workers given the
+    /// quest read and were sent, to the files this one holds, answering
+    /// whether any dropped out. Of a file this one holds deleted, another
+    /// machine's deletion is kept, so it is known when every machine
+    /// holds it deleted.
     pub fn bound_theirs(&mut self) -> bool {
         let mut dropped = false;
         for held in self.theirs.values_mut() {
@@ -547,6 +613,16 @@ impl Ledger {
             });
             dropped |= held.len() != before;
         }
+        for sent in self.sent.values_mut() {
+            let before = sent.len();
+            sent.retain(|key, _| {
+                self.files
+                    .get(key)
+                    .is_some_and(|entry| entry.hash.is_some())
+            });
+            dropped |= sent.len() != before;
+        }
+        self.sent.retain(|_, sent| !sent.is_empty());
         dropped
     }
 
@@ -876,11 +952,10 @@ impl Ledgers {
     /// Lets go of `machines` in `quest`'s ledger as [`Self::let_go`]
     /// does, answering whether it named one.
     fn let_go_of(&self, quest: &str, machines: &BTreeSet<String>) -> io::Result<bool> {
-        let names = |held: &BTreeMap<String, BTreeMap<String, State>>| {
-            held.keys().any(|machine| machines.contains(machine))
-        };
         let looked = self.look(quest)?;
-        if !names(&looked.theirs) && !names(&looked.read) {
+        let named = looked.theirs.keys().chain(looked.read.keys());
+        let mut named = named.chain(looked.sent.keys());
+        if !named.any(|machine| machines.contains(machine)) {
             return Ok(false);
         }
         drop(looked);
@@ -1843,6 +1918,158 @@ mod tests {
             ledger.read.get("tern"),
             Some(&BTreeMap::new()),
             "a worker keeps none of what kestrel no longer holds"
+        );
+    }
+
+    // KP0L6A's finding 51a51497, 6 December: home knew a worker to be
+    // only behind by one hash, the copy of its own the worker last said
+    // it held while home still held it. Home wrote a day's journal twice
+    // before a room's word of the first write came back, so the room's
+    // copy, home's own earlier one, was taken for the room's writing and
+    // put beside: eleven such copies stood on home that day. A ledger
+    // keeps the copies of its own it sent a worker since the one that
+    // worker last said it held.
+    #[test]
+    fn the_copies_a_worker_was_sent_are_kept_eight_a_file_and_go_with_it() {
+        const NOTES: &str = "attachments/notes.md";
+        const KEY: &str = "record/attachments/notes.md";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = quest(dir.path());
+        let mut ledger = Ledger::default();
+        assert!(
+            !ledger.sends("tern", KEY),
+            "a file this machine doesn't hold is kept as no copy sent"
+        );
+        let mut hashes = Vec::new();
+        for copy in 1..=9 {
+            write(&quest, NOTES, &"a line\n".repeat(copy));
+            ledger.scan(&quest, "kestrel").expect("scanned");
+            hashes.push(ledger.files[KEY].hash.clone().expect("held"));
+            assert!(ledger.sends("tern", KEY), "copy {copy} is kept as sent");
+            assert!(!ledger.sends("tern", KEY), "and kept once");
+        }
+        let sent = |ledger: &Ledger, worker: &str| -> Vec<usize> {
+            let was = |hash: &&String| ledger.sent_since(worker, KEY, hash);
+            let sent = hashes.iter().filter(was);
+            sent.map(|hash| 1 + hashes.iter().position(|other| other == hash).expect("one"))
+                .collect()
+        };
+        assert_eq!(
+            sent(&ledger, "tern"),
+            [2, 3, 4, 5, 6, 7, 8, 9],
+            "the eight sent last are kept, and the first no longer"
+        );
+        assert_eq!(sent(&ledger, "wren"), [0_usize; 0], "another was sent none");
+        assert!(
+            !ledger.sent_since("tern", "record/other.md", &hashes[8]),
+            "nor was tern sent them as another file"
+        );
+
+        // The worker says it holds the fifth: a copy sent it before that
+        // one is behind what it holds, so one it says it holds after is
+        // its own writing, as a change taken back is.
+        let fifth = State {
+            hash: Some(hashes[4].clone()),
+            version: Version::default(),
+        };
+        ledger.read_by("tern", BTreeMap::from([(KEY.to_owned(), fifth)]));
+        assert_eq!(
+            sent(&ledger, "tern"),
+            [5, 6, 7, 8, 9],
+            "only the copy it holds and those sent since are kept"
+        );
+        let kept = serde_json::to_vec(&ledger).expect("written");
+        let kept: Ledger = serde_json::from_slice(&kept).expect("read");
+        assert_eq!(
+            sent(&kept, "tern"),
+            [5, 6, 7, 8, 9],
+            "and a ledger kept and read again holds the same"
+        );
+
+        // Our council on the fix, 6 December (F5, F8, F9): copies that
+        // drop out are a change to keep, though what the worker reads
+        // is as it was, and a copy sent again is the one sent last.
+        let held = |copy: usize| {
+            let state = State {
+                hash: Some(hashes[copy - 1].clone()),
+                version: Version::default(),
+            };
+            BTreeMap::from([(KEY.to_owned(), state)])
+        };
+        assert!(
+            ledger.read_by("tern", held(7)),
+            "copies that drop out behind the one it holds are a change"
+        );
+        assert!(
+            !ledger.read_by("tern", held(7)),
+            "and its saying so again is none"
+        );
+        write(&quest, NOTES, &"a line\n".repeat(8));
+        ledger.scan(&quest, "kestrel").expect("scanned");
+        assert!(
+            ledger.sends("tern", KEY),
+            "a copy sent before, sent again, is the one sent last"
+        );
+        assert!(!ledger.sends("tern", KEY), "and is kept so once");
+        ledger.read_by("tern", held(8));
+        assert_eq!(
+            sent(&ledger, "tern"),
+            [8],
+            "so the copies sent between its two sendings are behind it"
+        );
+
+        // They go with the worker, as it is let go for good, and with
+        // the file, once this machine holds it no longer.
+        let mut let_go = ledger.clone();
+        assert!(
+            let_go.let_go(&BTreeSet::from(["tern".to_owned()])),
+            "tern is let go"
+        );
+        assert_eq!(
+            sent(&let_go, "tern"),
+            [0_usize; 0],
+            "a worker let go was sent nothing the ledger keeps"
+        );
+        fs::remove_file(quest.record.join(NOTES)).expect("removed");
+        ledger.scan(&quest, "kestrel").expect("scanned");
+        ledger.bound_theirs();
+        assert_eq!(
+            sent(&ledger, "tern"),
+            [0_usize; 0],
+            "nor is any copy kept of a file this machine holds no longer"
+        );
+    }
+
+    // Our council on the fix, 6 December (F3, F7, F14): a quest's
+    // ledger was held to let a worker go only where it named the worker
+    // among those that hold or read the quest, so one sent a copy that
+    // never said what it held kept its copies sent for good.
+    #[test]
+    fn a_worker_named_only_by_the_copies_sent_it_is_let_go() {
+        const NOTES: &str = "attachments/notes.md";
+        const KEY: &str = "record/attachments/notes.md";
+        const QUEST: &str = "QEST-20261206-AAAAAA";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let quest = quest(dir.path());
+        let ledgers = Ledgers::in_state(&dir.path().join("state"));
+        write(&quest, NOTES, "a line\n");
+        let mut held = ledgers.hold(QUEST).expect("held");
+        held.ledger.scan(&quest, "kestrel").expect("scanned");
+        let hash = held.ledger.files[KEY].hash.clone().expect("held");
+        held.ledger.sends("tern", KEY);
+        held.keep().expect("kept");
+        drop(held);
+
+        let let_go = ledgers
+            .let_go(&BTreeSet::from(["tern".to_owned()]))
+            .expect("the quests are listed");
+        assert_eq!(let_go.quests, [QUEST], "the ledger lets tern go");
+        assert!(
+            !ledgers
+                .read(QUEST)
+                .expect("read")
+                .sent_since("tern", KEY, &hash),
+            "and keeps no copy sent it"
         );
     }
 }
