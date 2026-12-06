@@ -322,7 +322,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "ways"}}`,
+   "ways", "many"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -363,7 +363,10 @@ The lines are:
    wait on an answer that never comes, so it is never sent one. `ways`
    says it says the ways its machine holds to the other end's and
    keeps those it is said (`Ways`, below); an end older than it would
-   skip the frame, so it is sent none.
+   skip the frame, so it is sent none. `many` says that, a worker, it
+   tells another worker up to 256 of its machine's sessions and keeps
+   as many of that one's (Presence, below); an end older than it keeps
+   64, so it is told no more.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1812,11 +1815,27 @@ Three seams shape a link:
   never ends a living one at the far end. Every link to a worker
   hears who lives on the machines that aren't and on the other
   workers, up to those caps, whatever its sessions read. Two workers
-  that do link each other are held to the same count with no node
+  that do link each other are held to a count too, with no node
   between them: an end whose machine declares itself a worker tells
-  an end that declared the same no more than 64 of its own machine's
+  an end that declared the same no more than 256 of its own machine's
   sessions, those it told already first and the rest by their ids,
-  and names each left out once in its log. One left out that this
+  and names each left out once in its log. The first 64 of them it
+  tells whole. Each past them it tells as who it is, cut to the
+  fields a worker is sent of a session it doesn't want (Presence,
+  above), `groups` among them, and with no lease: a room's seats past
+  its first 64 were otherwise told to no sibling, and the harness
+  writes to no address its store holds no presence of, so with home
+  out of reach nothing on another room could write to one. A room
+  tells a sibling its own machine's sessions and no other room's, so
+  a seat on a room this one holds no link with stands here only as
+  home's stub of it: with home out of reach, no room that doesn't
+  link its room writes to it. Those told
+  whole keep their place, and the rest go by their ids, so one told
+  as who it is goes whole only once one told whole ends, for as
+  long as the link stands: a link made again tells by ids. One told
+  so that only ticks is told again each ten minutes, as to a worker,
+  which acts on no far `at`. An end whose hello doesn't say `many`
+  keeps 64, and is told 64, each whole. One left out that this
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
   the sessions living, up to its most, so that end would keep it,
@@ -1827,20 +1846,26 @@ Three seams shape a link:
   its word had it let go a living session and its leases each time
   a link was made again. One that ends here as it waits is said
   ended at once, whatever the other end is, since its end is true.
-  It holds to that count
-  too while the other end has yet to say its machine, so no link
-  between two workers opens with more than 64 told, and tells the
-  rest once that end says a machine that declares itself no worker.
+  It holds to 64, each whole,
+  while the other end has yet to say its machine, so no link between
+  two workers opens with more told, and none is told as who it is
+  alone to an end that turns out lasting, which would let go its
+  leases and what it kept of it: it tells the rest once that end
+  says its machine, as who they are to a worker and whole to one
+  that declares itself none.
   The end that made a worker is told every session, whatever it
   declares. The end that hears holds to the count too, whatever it
-  is told: a worker keeps no more than 64 of another worker's
-  sessions, the first by their ids, those an earlier link left
+  is told: a worker keeps no more than 256 of another worker's
+  sessions, or 64 of one whose hello doesn't say `many`, whole or
+  not as each is told, the first by their ids, those an earlier link
+  left
   among them, and leaves out each past them, saying so once in its
   log. One told whose id comes before the last kept takes its
   place, as the teller's own count has it when it links again and
   tells by ids ahead of the end of what it now leaves out. What was
   kept before both ends were heard to be workers, as what an end
-  told ahead of its machine, is let go past the 64 once they are.
+  told ahead of its machine, is let go past that count once they
+  are.
   A machine its way in makes its worker, or releases, is no
   such other: its maker keeps every session it tells. One left out
   is kept when it is told again after another has ended, and what

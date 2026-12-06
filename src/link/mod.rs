@@ -1488,6 +1488,7 @@ async fn run_paced(
             .then(HashSet::new),
         stubs_lapse: None,
         untold: HashSet::new(),
+        light: HashSet::new(),
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
@@ -3407,6 +3408,10 @@ struct End<S: Store> {
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
     untold: HashSet<String>,
+    /// Each of them the other end is told as who it is alone, being
+    /// past those it is told whole ([`Self::fewer`]), and each that
+    /// ended so until its end is said.
+    light: HashSet<String>,
     /// Those of them this link never told, left out while the other end
     /// had yet to say its machine: each is said ended once that end is
     /// heard to be a worker ([`Self::retell`]), and never where it
@@ -6234,9 +6239,10 @@ impl<S: Store> End<S> {
             return false;
         }
         self.count_left();
+        let most = self.most_between_workers();
         if self.carried.contains(session)
             || self.lived.contains(session)
-            || self.carried.union(&self.lived).count() < stubs::MOST_FROM
+            || self.carried.union(&self.lived).count() < most
         {
             return false;
         }
@@ -6254,7 +6260,7 @@ impl<S: Store> End<S> {
                 "{}, a worker, told more than the {} of its sessions another worker keeps: \
                  {} and each past them is left out, and kept if told again once one ends",
                 self.other,
-                stubs::MOST_FROM,
+                most,
                 crate::declared::controls_escaped(session)
             );
         }
@@ -6306,18 +6312,19 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.count_left();
+        let most = self.most_between_workers();
         let mut kept: Vec<String> = self.carried.union(&self.lived).cloned().collect();
-        if kept.len() <= stubs::MOST_FROM {
+        if kept.len() <= most {
             return Ok(());
         }
         kept.sort();
-        let past = kept.split_off(stubs::MOST_FROM);
+        let past = kept.split_off(most);
         said!(
             "{}, a worker, had {} of its sessions kept here past the {} another worker \
              keeps, and each is let go, and kept if told again once one ends",
             self.other,
             past.len(),
-            stubs::MOST_FROM
+            most
         );
         for session in past {
             self.let_go_kept(&session)?;
@@ -7707,6 +7714,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
+        let few = (few, self.most_between_workers());
         self.keep_machine(said);
         self.keep_few()?;
         self.follow_awaited();
@@ -7892,6 +7900,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let (few, waited) = (self.homed.tells_few(), self.waits_on_a_word());
+        let few = (few, self.most_between_workers());
         self.homed.said(&machine);
         self.keep_few()?;
         self.rehome();
@@ -8491,6 +8500,7 @@ impl<S: Store> End<S> {
             self.sent.remove(&session);
             self.pacing.ended(&session);
             self.cuts.ended(&session);
+            self.light.remove(&session);
             send(writing, &Frame::Ended { session }).await?;
         }
         self.ask_starters(&living);
@@ -8506,9 +8516,12 @@ impl<S: Store> End<S> {
             .partition(|(session, _)| self.told_first.remove(session));
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
-            // A stub is cut to who its session is already.
+            // A stub is cut to who its session is already, and one a
+            // worker is told past those it is told whole is cut to that.
             let stub = stubbed.contains(&session);
+            let light = self.light.contains(&session);
             let body = match &interest {
+                _ if light => self.cuts.of(&session, &body, false),
                 Some(interest) if !stub => self.cuts.of(&session, &body, interest.wants(&body)),
                 _ => body,
             };
@@ -8517,7 +8530,7 @@ impl<S: Store> End<S> {
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
             let read = self.pacing.read(&session, &body);
-            let leases = if stub {
+            let leases = if stub || light {
                 Vec::new()
             } else {
                 carried.get(&session).cloned().unwrap_or_default()
@@ -8533,7 +8546,13 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(self.worker)) => {
+                // One told as who it is alone ticks as to a worker,
+                // which acts on no far `at`.
+                going
+                    if !self
+                        .pacing
+                        .allows(&session, now, going.after(self.worker || light)) =>
+                {
                     continue;
                 }
                 _ => {}
@@ -8571,14 +8590,23 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Leaves in `living`, this machine's sessions, no more than
-    /// [`stubs::MOST_FROM`] where both ends declare themselves workers
-    /// ([`Homed::tells_few`]), as a home tells a room no more of another
-    /// room's: those the other end was told before keep their place, so
-    /// one new can't end a living session there, the rest go in the
-    /// order of their ids, and each left out is named to the log once
-    /// while it is. One told before and left out now ends at the other
-    /// end, as one that ended here does.
+    /// Leaves in `living`, this machine's sessions, no more than a
+    /// worker tells another ([`Self::most_between_workers`]) where both
+    /// ends declare themselves workers ([`Homed::tells_few`]), as a home
+    /// tells a room no more of another room's: those the other end was
+    /// told before keep their place, so one new can't end a living
+    /// session there, the rest go in the order of their ids, and each
+    /// left out is named to the log once while it is. One told before
+    /// and left out now ends at the other end, as one that ended here
+    /// does.
+    ///
+    /// Of those left in, the first [`stubs::MOST_FROM`] are told whole,
+    /// and each past them is marked `light`, told as who it is alone
+    /// and with no lease ([`Self::send_presence`]), so the other end's
+    /// sessions can write to it: those told whole before keep their
+    /// place, and the rest go in the order of their ids, so one told
+    /// as who it is goes whole only once one told whole ends. An end
+    /// that keeps no more than [`stubs::MOST_FROM`] is told none so.
     ///
     /// What is given back is each newly left out that this link never
     /// told, to be said ended once as well: a link before this one may
@@ -8598,21 +8626,38 @@ impl<S: Store> End<S> {
             .filter(|session| !living.contains_key(*session))
             .cloned()
             .collect();
+        // One that ended as who it is alone stays marked until its end
+        // is said, so what is last said of it is cut as it was.
+        let was_light = std::mem::take(&mut self.light);
+        let ended = |session: &&String| !living.contains_key(*session);
+        self.light = was_light.iter().filter(ended).cloned().collect();
         if !self.homed.tells_few() || living.len() <= stubs::MOST_FROM {
             self.untold.clear();
             self.unended.clear();
             return unsaid;
         }
+        let most = self.most_between_workers();
         let mut told: Vec<(bool, String)> = living
             .keys()
             .map(|session| (!self.sent.contains_key(session), session.clone()))
             .collect();
         told.sort();
         let untold: HashSet<String> = told
-            .split_off(stubs::MOST_FROM)
+            .split_off(most.min(told.len()))
             .into_iter()
             .map(|(_, session)| session)
             .collect();
+        let mut whole: Vec<(bool, String)> = told
+            .into_iter()
+            .map(|(unsent, session)| (unsent || was_light.contains(&session), session))
+            .collect();
+        whole.sort();
+        let light = whole.split_off(stubs::MOST_FROM.min(whole.len()));
+        self.light
+            .extend(light.into_iter().map(|(_, session)| session));
+        // One left out now that was told so ends there as it was told.
+        let left = |session: &&String| was_light.contains(*session);
+        self.light.extend(untold.iter().filter(left).cloned());
         for session in &untold {
             living.remove(session);
             if !self.untold.contains(session) {
@@ -8621,7 +8666,7 @@ impl<S: Store> End<S> {
                      sessions",
                     self.other,
                     crate::declared::controls_escaped(session),
-                    stubs::MOST_FROM
+                    most
                 );
                 if self.sent.contains_key(session) {
                     continue;
@@ -8638,12 +8683,31 @@ impl<S: Store> End<S> {
         unsaid
     }
 
+    /// The most of its machine's sessions a worker tells another
+    /// worker, and the most of them that one keeps: [`stubs::MOST`]
+    /// where the other end says it tells and keeps so `many`, as this
+    /// one does, and has declared itself a worker, and
+    /// [`stubs::MOST_FROM`] with an end older than that or yet to say
+    /// its machine. Whoever that turns out to be is so told none cut
+    /// ahead of its word: a lasting machine would let go the leases of
+    /// each, and what it kept of it, until told it whole.
+    const fn most_between_workers(&self) -> usize {
+        if self.said.many && self.homed.both_work() {
+            stubs::MOST
+        } else {
+            stubs::MOST_FROM
+        }
+    }
+
     /// Tells the other end this machine's sessions anew where what it is
     /// told of them moved with what either end is: those left out when it
     /// was told `few` go now that it isn't, and those past the most end
     /// there now that it is. Those left out while it had yet to say
     /// its machine, which this link never told, are said ended once it
-    /// is heard to be a worker ([`Self::fewer`]). What was held back
+    /// is heard to be a worker ([`Self::fewer`]), but for those it is
+    /// told now as one that keeps more
+    /// ([`Self::most_between_workers`]): `few` carries the most it was
+    /// told before with whether it was told few. What was held back
     /// from it as from a
     /// worker ([`Self::sends_to_a_worker`]) is judged again as well
     /// once it isn't one, rather than at the next minute's keep, and
@@ -8662,12 +8726,14 @@ impl<S: Store> End<S> {
     /// first caught up is judged by that catch-up.
     async fn retell(
         &mut self,
-        few: bool,
+        few: (bool, usize),
         waited: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let (few, most) = few;
         let moved = few != self.homed.tells_few();
-        if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
+        let more = most != self.most_between_workers();
+        if (moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
             self.send_presence(writing).await?;
         }
         if self.homed.tells_few() && !self.homed.unheard() {
@@ -8759,6 +8825,9 @@ impl<S: Store> End<S> {
                 continue;
             }
             let body = match interest {
+                _ if self.light.contains(&presence.session) => {
+                    self.cuts.of(&presence.session, &presence.body, false)
+                }
                 Some(interest) => self.cuts.of(
                     &presence.session,
                     &presence.body,
@@ -17696,6 +17765,7 @@ mod tests {
             takes: true,
             hyphae: true,
             ways: true,
+            many: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -30533,7 +30603,7 @@ mod tests {
             json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
                    "state": "listening", "at": jiff::Timestamp::now().to_string()})
         };
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let tides: Vec<String> = (0..most + 3).map(|n| format!("tide{n:03}")).collect();
         for tide in &tides {
             skiff.start_here(tide, lane(tide), true);
@@ -30653,7 +30723,7 @@ mod tests {
             json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
                    "state": "listening", "at": jiff::Timestamp::now().to_string()})
         };
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let tides: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
         for tide in &tides {
             skiff.start_here(tide, lane(tide), true);
@@ -30708,7 +30778,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let most = stubs::MOST_FROM;
         let skiff = Memory::default();
-        let lane = |tide: &str| json!({"session": tide, "addresses": [], "groups": []});
+        let lane =
+            |tide: &str| json!({"session": tide, "addresses": [], "groups": [], "model": "m"});
         for n in 0..most + 3 {
             let tide = format!("tide{n:03}");
             skiff.start_here(&tide, lane(&tide), true);
@@ -30722,7 +30793,11 @@ mod tests {
         };
         // Each leg ends here the last session that waits, so the second
         // opens with one fewer.
-        for (name, worker, gone) in [("lasting", false, "tide066"), ("worker", true, "tide065")] {
+        let nth = |n: usize| format!("tide{n:03}");
+        for (name, worker, gone) in [
+            ("lasting", false, nth(most + 2)),
+            ("worker", true, nth(most + 1)),
+        ] {
             let kept = dir.path().join(name);
             let (near, far) = tokio::io::duplex(1 << 20);
             let _skiff_end =
@@ -30748,18 +30823,28 @@ mod tests {
             );
             // One that ends here as it waits is said ended at once: its
             // end is true whatever the other end turns out to be.
-            skiff.start_here(gone, lane(gone), false);
-            let ends = |session: &'static str| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if said == session);
-            heard.extend(heard_until(&mut lines, ends(gone)).await);
+            skiff.start_here(&gone, lane(&gone), false);
+            let ends = |session: String| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if *said == session);
+            heard.extend(heard_until(&mut lines, ends(gone.clone())).await);
             says(&mut far_writing, &[tern_declaring(Some(declares(worker)))]).await;
+            // None was told as who it is alone ahead of that word,
+            // which a lasting machine would keep so over what it held.
+            let cut = |frame: &Frame| matches!(frame, Frame::Presence { body, .. } if body.get("model").is_none());
+            assert!(!heard.iter().any(cut), "a session was told cut: {heard:?}");
             if worker {
-                // Heard to be a worker, it is told the end of the other.
-                heard.extend(heard_until(&mut lines, ends("tide064")).await);
-                assert_eq!(ended(&heard), ["tide065", "tide064"]);
+                // Heard to be a worker that keeps many, it is told the
+                // other as who it is alone, and no end of it.
+                let other = nth(most);
+                let told = move |frame: &Frame| matches!(frame, Frame::Presence { session, .. } if *session == other);
+                heard.extend(heard_until(&mut lines, told).await);
+                assert!(heard.last().is_some_and(cut), "it was told whole");
+                assert_eq!(ended(&heard), [gone]);
             } else {
-                // A lasting machine is told the rest, and no other end.
+                // A lasting machine is told the rest, each whole, and
+                // no other end.
                 heard.extend(heard_until(&mut lines, telling(most + 2)).await);
-                assert_eq!(ended(&heard), ["tide066"], "a lasting machine heard an end");
+                assert_eq!(ended(&heard), [gone], "a lasting machine heard an end");
+                assert!(!heard.iter().any(cut), "a session was told cut: {heard:?}");
             }
         }
     }
@@ -33743,7 +33828,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_keeps_few_of_another_workers_sessions_whatever_it_tells() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let named = |n: usize| format!("tide{n:03}");
         let skiff_hearing = |name: &str, store: &Memory| {
             let kept = dir.path().join(name);
@@ -33853,7 +33938,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_lets_go_what_it_kept_past_the_few_once_both_are_workers() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let first: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
 
         // tern tells three past the most ahead of its machine, as an
@@ -33915,7 +34000,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_with_no_have_counts_what_the_last_left_and_a_maker_keeps_all() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
+        let most = stubs::MOST;
         let wave = terns("wave", &[], &[]);
         let ended = Frame::Ended {
             session: "tide000".to_owned(),
