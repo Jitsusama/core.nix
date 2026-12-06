@@ -1192,8 +1192,11 @@ The lines are:
     dials, so the key alone left that room answering the other
     none. Such a dial proves a place and no name: the record is
     read under the name that line's far end first said, which the
-    line is held to after. A dial a program made proves neither,
-    and a link nothing proved so is refused, and says so.
+    line is held to after. So a room takes each machine its SSH
+    file names at its own word for its name: a room beside it that
+    says another's name there is answered the quests their maker
+    said that other was given and this room holds. A link neither
+    proved is refused, and says so.
     Nothing under or above such a quest is reached through
     it, a record the answering machine can't look at, or last kept
     with a fault, is no yes, and any other quest is refused in one
