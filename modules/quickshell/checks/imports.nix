@@ -362,6 +362,7 @@
     "launcher/Moved.js"
     "launcher/Presented.js"
     "launcher/ReadyRows.js"
+    "launcher/SearchStands.js"
     "launcher/Thrown.js"
   ];
   "launcher/RealmMachines.js" = [
