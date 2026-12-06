@@ -127,9 +127,61 @@ fn this_machines_own_record_is_known_by_its_name_as_written() {
     );
     let heard = judge(&[answer(&[yes("joels-box")])], "joel's-box", AT);
     assert_eq!(
-        heard.calls,
-        [NAMELESS],
+        heard,
+        Heard {
+            nameless_call: true,
+            ..Heard::default()
+        },
         "a peer whose name only holds to this machine's was taken for it, or named as it"
+    );
+}
+
+#[test]
+fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
+    // A node goes by its host name up to the first dot.
+    let heard = judge(&[answer(&[yes(HERE)])], "cistern.lan", AT);
+    assert_eq!(
+        heard,
+        Heard::default(),
+        "its own record, its host name dotted, was heard as a peer's"
+    );
+    let heard = judge(&[answer(&[yes("cistern.lan")])], HERE, AT);
+    assert_eq!(
+        heard.calls,
+        ["cistern.lan"],
+        "a peer written as this machine with a domain was taken for it"
+    );
+}
+
+#[test]
+fn a_second_record_in_one_answer_written_as_this_machine_is_under_no_name() {
+    // A node lists its own machine once, so the second is a peer's, two
+    // machines left at one name.
+    let unseen = record(HERE, NOW, false, &json!({}));
+    let heard = judge(&[answer(&[yes(HERE), unseen.clone()])], HERE, AT);
+    assert_eq!(
+        heard,
+        Heard {
+            nameless: 1,
+            ..Heard::default()
+        },
+        "a second record written as this machine was passed over as its own"
+    );
+    let heard = judge(&[answer(&[unseen, yes(HERE)])], HERE, AT);
+    assert_eq!(
+        heard,
+        Heard {
+            nameless_call: true,
+            ..Heard::default()
+        },
+        "a call in a second record written as this machine was passed over as its own"
+    );
+    // Each realm's node lists it once, so two answers hold no peer.
+    let heard = judge(&[answer(&[yes(HERE)]), answer(&[yes(HERE)])], HERE, AT);
+    assert_eq!(
+        heard,
+        Heard::default(),
+        "this machine, listed once in each of two realms, was heard as a peer"
     );
 }
 
@@ -140,7 +192,7 @@ fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_under_no_name() {
         assert_eq!(
             heard,
             Heard {
-                calls: vec![NAMELESS.to_owned()],
+                nameless_call: true,
                 ..Heard::default()
             },
             "a peer written {written:?} on a call was taken for this machine, or named \
@@ -164,7 +216,7 @@ fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_under_no_name() {
 }
 
 #[test]
-fn a_call_under_a_name_that_holds_to_none_still_counts() {
+fn under_a_name_that_holds_to_none_a_call_counts_and_each_silent_record_is_counted() {
     let nameless = json!({"measured_at": NOW, "declared": {"probes": {"call": {}}},
                           "reached": {"call": true}});
     let calls = [
@@ -181,7 +233,7 @@ fn a_call_under_a_name_that_holds_to_none_still_counts() {
             assert_eq!(
                 heard,
                 Heard {
-                    calls: vec![NAMELESS.to_owned()],
+                    nameless_call: true,
                     ..Heard::default()
                 },
                 "a call under {under}, heard on {here:?}, went unheard, so a switch \
@@ -189,11 +241,6 @@ fn a_call_under_a_name_that_holds_to_none_still_counts() {
             );
         }
     }
-    assert_ne!(
-        host_name(NAMELESS),
-        NAMELESS,
-        "a machine could be named what a nameless call is heard as"
-    );
     // What else is said under no name is counted, by record, there
     // being no name to count machines by, and no call said is none.
     let heard = judge(
@@ -234,7 +281,8 @@ fn nameless_calls_count_once_and_take_no_named_machines_place() {
     assert_eq!(
         heard,
         Heard {
-            calls: vec![NAMELESS.to_owned(), "skiff".to_owned()],
+            calls: vec!["skiff".to_owned()],
+            nameless_call: true,
             unseen: (0..MACHINES_AT_MOST).map(|n| format!("m{n:02}")).collect(),
             nameless: 1,
             ..Heard::default()
