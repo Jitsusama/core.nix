@@ -2917,6 +2917,12 @@ FOUND_OF = re.compile(r"(\d+) of (\d+) found")
 EMOJI_ANSWERED_MOST = 100
 
 
+def emoji_search_said(head: Json) -> object:
+    """Give the words a head says Emoji's search holds an answer to, or None where it says none."""
+    place = cast("dict[str, object] | None", head["placeSearch"])
+    return place.get("foundWords") if place is not None and place.get("place") == "emoji" else None
+
+
 def test_emoji_says_how_many_it_found_past_those_it_answers(shell: Shell) -> None:
     """A find in Emoji the history answers with its first hundred says how many it found.
 
@@ -2949,11 +2955,18 @@ def test_emoji_says_how_many_it_found_past_those_it_answers(shell: Shell) -> Non
             FOUND_OF.fullmatch(said) is not None or answer["foundAll"] <= answer["keysHeld"]
         )
         held = (again["found"], again["went"]) == (said, head["went"])
-        if said != "" and caught_up and held:
+        # Both heads say Emoji's own search as the answer does, so a red inside a place can
+        # be read from the head alone (SearchStands.js's placeTurns).
+        placed = [emoji_search_said(head), emoji_search_said(again)] == ["f", "f"]
+        if said != "" and caught_up and held and placed:
             break
         # Out of time with the heads held on a standing answer, only the head's count is
         # missing, so that's the fault said: the launcher's, not the history's or a race's.
         late = time.monotonic() >= deadline
+        assert not (late and caught_up and held and said != ""), (
+            f"the head never said Emoji's search as the history answered it: its placeSearch"
+            f" {head['placeSearch']}, then {again['placeSearch']}, Emoji's search {answer}"
+        )
         assert not (late and standing and held and said != ""), (
             f"Emoji's head never said how many it found past those it shows: {said!r},"
             f" Emoji's search {answer}"
@@ -2965,6 +2978,8 @@ def test_emoji_says_how_many_it_found_past_those_it_answers(shell: Shell) -> Non
         )
         time.sleep(launcher_on_niri.POLL)
     shell.close_launcher()
+    shut = shell.showing()["placeSearch"]
+    assert shut is None, f"with no place held the head should say no place's search: {shut}"
     # An f finds past a hundred, so the answer holds the history's first hundred; one holding
     # fewer is the history's to answer for, said before the head is read. One holding none
     # lists no row, so it fails at the wait for a count above instead.

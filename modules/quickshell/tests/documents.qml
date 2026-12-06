@@ -347,6 +347,16 @@ ShellRoot {
             Expect.expect("lost after its answer, it waits for the hello as any lost search does",
                 borrower.searchState().lost === "road" && borrower.lostTwice === "",
                 JSON.stringify(borrower.searchState()));
+            // SearchStands.js reads each of these off the rows by name, so one renamed
+            // in ReadyRows.qml would read as nothing rather than throw: every one is said.
+            const state = borrower.searchState();
+            const named = ["asking", "reasked", "lostTwice", "foundWords", "keysHeld", "foundAll",
+                "lost", "typedAsking", "typedReasked", "typedLost", "ended", "searchless", "asked",
+                "awaiting", "wire", "heard"];
+            Expect.expect("a real place's search says each of its sixteen parts, none left unsaid",
+                JSON.stringify(Object.keys(state)) === JSON.stringify(named)
+                    && named.every(part => state[part] !== undefined),
+                Object.keys(state).join(" "));
             link.wire = { write: line => {}, flush: () => {} };
             const regained = link.asked;
             hello();

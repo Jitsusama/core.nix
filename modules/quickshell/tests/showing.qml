@@ -291,7 +291,7 @@ QtObject {
         // The showing report says how the held place's own search stands, so a
         // check whose rows never came inside a place says why: the turns of the
         // rows its source searches through, as ReadyRows says its own state.
-        const rowsAsking = asking => ({ asking, reasked: "", lostTwice: "",
+        const rowsAsking = asking => ({ place: "emoji", asking, reasked: "", lostTwice: "",
             found: { words: "ta", keys: ["a", "b"], found: 5 }, lost: { words: "tad" },
             typedAsking: "", typedReasked: "", typedLost: { within: "row", words: "t" },
             searchesEnded: 1, searchless: false,
@@ -305,16 +305,22 @@ QtObject {
                 SearchStands.link(Object.assign(rowsAsking(""), { link: null }))],
             [stands, linked, { asked: null, awaiting: [], wire: false, heard: null }]);
         const emoji = { row: { name: "Emoji", from: { searchedThrough: rowsAsking("tada") } } };
-        const above = { row: { name: "Programs", from: { searchedThrough: rowsAsking("") } } };
+        const above = { row: { name: "Programs", from: { searchedThrough:
+            Object.assign(rowsAsking(""), { place: "applications" }) } } };
         const unasked = { row: { name: "Desktop", from: { searchedThrough: null } } };
         const sourceless = { row: { name: "Smileys" } };
-        expect("a held place says how its own search stands",
-            SearchStands.placeTurns([emoji]), stands);
-        expect("a step beneath it says the place's still, with no source or one searching none",
-            [SearchStands.placeTurns([unasked, emoji, sourceless]),
-                SearchStands.placeTurns([emoji, unasked])], [stands, stands]);
+        const placed = Object.assign({ place: "emoji" }, stands);
+        expect("a held place says how its own search stands, and whose it is",
+            SearchStands.placeTurns([emoji]), placed);
+        expect("a step beneath it with no source says the place's still",
+            SearchStands.placeTurns([unasked, emoji, sourceless]), placed);
+        // What's typed goes to the deepest source held and to none above it.
+        expect("but one beneath it whose own source searches none says none, not the place's",
+            SearchStands.placeTurns([emoji, unasked]), null);
         expect("of two places held, each searching, the deeper's is said",
-            SearchStands.placeTurns([above, emoji]), stands);
+            [SearchStands.placeTurns([above, emoji]),
+                SearchStands.placeTurns([emoji, above])?.place],
+            [placed, "applications"]);
         expect("home says none, a place searching no daemon, and a step with no source",
             [SearchStands.placeTurns([]), SearchStands.placeTurns([unasked]),
                 SearchStands.placeTurns([sourceless, { row: { from: {} } }]),
@@ -342,25 +348,35 @@ QtObject {
         // none of the link, whose counters the searching call alone says. And
         // ReadyRows' own, whose state is these two parts.
         const view = Beside.text(Qt.resolvedUrl("launcher-view.txt"));
-        expect("the launcher's report says the held place's turns and reads none of its"
-            + " link, which the searching call alone says",
-            [view.includes("\n            placeSearch: SearchStands.placeTurns(root.held),\n"),
-                view.includes("            return JSON.stringify("
-                    + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"),
-                ["link(", "turns("]
-                    .filter(part => view.includes(`SearchStands.${part}`)),
-                view.split(".searchState").length], [true, true, [], 2]);
+        expect("the launcher's report says the held place's turns",
+            view.includes("\n            placeSearch: SearchStands.placeTurns(root.held),\n"),
+            true);
+        expect("and reads none of its link",
+            ["link(", "turns("].filter(part => view.includes(`SearchStands.${part}`)), []);
+        // Programs, Code, Taken and Tabs hold the words last searched past
+        // the launcher's shut, so the call saying a source's search by its
+        // name answers only where a test reads reports, never in Joel's
+        // own session, and nothing else of the launcher reads that state.
+        expect("the searching call says a source's search only where reports are read",
+            view.includes("        function searching(name: string): string {\n"
+                + "            if (!Options.reports)\n                return \"null\";\n"
+                + "            return JSON.stringify("
+                + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"), true);
+        expect("and it alone reads a source's whole state",
+            view.split(".searchState").length - 1, 1);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
-        // Every source that searches its daemon through ReadyRows names it as what
-        // it searches through, or its place would say none as home does.
+        // Each of these six searches its daemon by ReadyRows' search and names
+        // those rows as what it searches through, or its place would say none
+        // as home does. One that searches another way, as Meetings does by what's
+        // typed inside a row and the notices by their own link, names none.
         expect("a source says the state of the rows it names as searched through",
             ["    property var searchedThrough: null\n",
                 "        return searchedThrough?.searchState() ?? null;\n"].filter(line =>
                 !Beside.text(Qt.resolvedUrl("source-Provider.txt")).includes(line)), []);
         const searching = ["Applications", "Capture", "Code", "Emoji", "Quests", "Tabs"];
-        expect("each source that searches a daemon names the rows it searches through",
+        expect("Programs, Taken, Code, Emoji, Quests and Tabs each name the rows they search by",
             searching.filter(name => {
                 const source = Beside.text(Qt.resolvedUrl(`source-${name}.txt`));
                 return !source.includes("ready.search(")

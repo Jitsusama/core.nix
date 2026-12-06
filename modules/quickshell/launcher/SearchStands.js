@@ -52,13 +52,17 @@ function link(rows) {
 }
 
 // The held place's turns, for the showing report, of the rows it searches
-// through: the place is the deepest step held whose source names some
-// (Provider.qml's searchedThrough), since what's typed inside one of its
-// rows, or in a step beneath it that searches no daemon, is still its
-// search. Null at home and where no step held searches one.
+// through, under the `place` those rows are of, so a reader knows whose
+// search it reads. The place is the deepest step held that has a source,
+// since the launcher sends what's typed to that source and to none above
+// it, and a step with none beneath it is one of its rows. Null at home
+// and where that source names no rows it searches through (Provider.qml's
+// searchedThrough), the place above's turns being no word on a search
+// that isn't sent to it.
 function placeTurns(held) {
-    const searched = held
-        .map(holding => holding?.row?.from?.searchedThrough ?? null)
-        .filter(rows => rows !== null);
-    return searched.length === 0 ? null : turns(searched[searched.length - 1]);
+    const sources = held
+        .map(holding => holding?.row?.from ?? null)
+        .filter(from => from !== null);
+    const rows = sources[sources.length - 1]?.searchedThrough ?? null;
+    return rows === null ? null : Object.assign({ place: rows.place ?? null }, turns(rows));
 }
