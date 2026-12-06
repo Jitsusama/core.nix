@@ -881,7 +881,9 @@ fn where_the_heavy_runs_are_counted_from_moves_only_once_the_ledger_is_read() {
 
 /// One of the work system's findings, two days open and sent to its
 /// owner, counts on the card beside Joel's misses rather than among them,
-/// and its owner is owed its drag, whatever else leads the hour.
+/// and its owner is owed its drag, whatever else leads the hour. Its
+/// ask names who reads a `None` on this machine, as the owner line
+/// `nones` has it.
 #[test]
 fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     let account = account();
@@ -909,7 +911,10 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
         .and_then(|open| open.set_modified(sent))
         .expect("written two days ago");
 
-    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let ran = hour(
+        account.path(),
+        &["--to", "WCJQSG", "--owner", "nones=READER"],
+    );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "cadence failed: {said}");
     let card = String::from_utf8_lossy(&ran.stdout);
@@ -930,6 +935,19 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     assert!(
         ledger.contains("\"owner\":\"A2VLJN\""),
         "the finding's owner wasn't owed its drag: {ledger}"
+    );
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let asked: Vec<String> = files(&messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| text.contains("a finding in #v2-symbiosis"))
+        .collect();
+    assert!(
+        !asked.is_empty() && asked.iter().all(|text| text.contains("send READER alone")),
+        "the finding's ask didn't go, or didn't name who the machine's owner lines say \
+         reads a None: {asked:?}"
     );
 }
 
@@ -1050,16 +1068,11 @@ fn the_run_sending_the_card_keeps_the_hour_and_owes_its_drag() {
     );
 }
 
-/// A measure is owed to whom the machine's owner lines name for it, not
-/// to the owner the program that wrote its figure names: the launcher's
-/// opening time went on asking the address its seat had left. The journal
-/// is told what each line moved and which moved nothing, and a look by
-/// hand lays by the lines the machine's settings keep, as the timer's
-/// hour is handed them.
-#[test]
-fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
-    let account = account();
-    let apps = account.path().join("state/apps-under-load");
+/// His apps' hour as apps-under-load keeps it in `account`, written now:
+/// the launcher's opening time past its target and owed to the address
+/// its seat had left, and a call's figure past its own.
+fn apps_hour(account: &Path) {
+    let apps = account.join("state/apps-under-load");
     fs::create_dir_all(&apps).expect("apps-under-load's folder");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1075,6 +1088,75 @@ fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
         .to_string(),
     )
     .expect("his apps' hour");
+}
+
+/// A quest whose README is there and can't be read is said, since the
+/// hour otherwise passes it over as no quest at all; a folder with no
+/// README, and a file lying in the store, are no quests and say nothing.
+/// The hour reads the quests for a realm's cells, so it is given a realm,
+/// whose node doesn't answer here.
+#[test]
+fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
+    let account = account();
+    let store = account
+        .path()
+        .join("data/pi/agentic-harness.pi/quest-workflow/quests");
+    fs::create_dir_all(store.join("QEST-1-BARRED/README.md")).expect("a README that is a folder");
+    fs::create_dir_all(store.join("QEST-2-BARE")).expect("a folder with no README");
+    fs::write(store.join("notes.txt"), "no quest").expect("a file in the store");
+    let ran = hour(account.path(), &["--realm", "main"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success()
+            && said.contains("QEST-1-BARRED/README.md couldn't be read, so what it holds")
+            && !said.contains("QEST-2-BARE")
+            && !said.contains("notes.txt"),
+        "a README that couldn't be read went unsaid, or a folder or file that is no quest \
+         was said as one: {said}"
+    );
+}
+
+/// Only a look by hand reads the owner lines the machine's settings
+/// keep. The timer's hour is handed every line its settings hold, so one
+/// handed none lays by none, whatever a file left by earlier settings
+/// says; and a look whose kept lines can't be read says so, rather than
+/// failing or passing for a machine naming no owner.
+#[test]
+fn only_a_look_by_hand_reads_the_owner_lines_the_settings_keep() {
+    let account = account();
+    apps_hour(account.path());
+    let config = account.path().join("config/cadence");
+    fs::create_dir_all(&config).expect("cadence's config folder");
+    fs::write(config.join("owners.txt"), "hour:apps:launcher=KEPT\n").expect("the kept lines");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
+        .expect("the ledger");
+    assert!(
+        ran.status.success() && !said.contains("KEPT") && !ledger.contains("KEPT"),
+        "a run that sends, handed no owner line, laid by the file its settings keep: \
+         {said}\n{ledger}"
+    );
+    fs::remove_file(config.join("owners.txt")).expect("the kept lines gone");
+    fs::create_dir(config.join("owners.txt")).expect("a folder where the lines were");
+    let looked = hour(account.path(), &[]);
+    let said = String::from_utf8_lossy(&looked.stderr);
+    assert!(
+        looked.status.success() && said.contains("couldn't be read, so this look lays by none"),
+        "a look whose kept owner lines can't be read failed, or didn't say so: {said}"
+    );
+}
+
+/// A measure is owed to whom the machine's owner lines name for it, not
+/// to the owner the program that wrote its figure names: the launcher's
+/// opening time went on asking the address its seat had left. The journal
+/// is told what each line moved and which moved nothing, and a look by
+/// hand lays by the lines the machine's settings keep, as the timer's
+/// hour is handed them.
+#[test]
+fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
+    let account = account();
+    apps_hour(account.path());
 
     // The second is a line for the day's findings, which lays no measure
     // and isn't the hour's to speak of; the third is typed wrong.

@@ -23,20 +23,31 @@
 //! ("Merge <commit> on the merge train", unsigned), so GitHub records a
 //! merge made by hand and pushed the same way: nothing here tells one
 //! from the other, and a round of this repo on the lock would read only
-//! hashes and catch neither. Its `narHash`
-//! and `lastModified` must be what Nix makes of that commit fetched
-//! afresh, since Nix takes a source whose hash it already holds without
-//! fetching it. A branch, a pull request's head, a commit from a fork, a
-//! commit pushed straight to the trunk or a pin back to an older commit
-//! needs a round. A node added, removed or renamed, an input that follows
-//! another, or a source of anyone else's needs one too. Anything that
-//! can't be read or asked needs a round, as before, and a lock-only head
-//! is told why.
+//! hashes and catch neither.
+//!
+//! Its `narHash` and `lastModified` must be what Nix makes of that commit
+//! fetched afresh, since Nix takes a source whose hash it already holds
+//! without fetching it. Afresh means with a fetcher cache made for the
+//! one ask (`afresh`): Nix answers from its user's cache otherwise, which
+//! a lock evaluated on the machine can have tied to another source. What
+//! Nix answers about must be the source asked for, the pin's repo on
+//! GitHub at its commit: a flake registry entry of the user's or the
+//! machine's sends a ref naming a repo to another repo or a path, which
+//! no option of Nix's stops and its answer shows. A lock that names no
+//! hash or time is held to nothing, and two hashes of Nix's that differ
+//! are no answer.
+//!
+//! A branch, a pull request's head, a commit from a fork, a commit pushed
+//! straight to the trunk or a pin back to an older commit needs a round.
+//! A node added, removed or renamed, an input that follows another, or a
+//! source of anyone else's needs one too. Anything that can't be read or
+//! asked needs a round, as before, and a lock-only head is told why.
 //!
 //! What this leans on: that a pull request merged into the repo's trunk
 //! was read by a round of ours, which the repo's own merge gate keeps,
 //! not this one.
 
+use std::env;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -44,6 +55,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::{git_at, short};
+
+mod afresh;
 
 /// The repos whose every change merges through a round of ours, by their
 /// owner and name on GitHub, each with its trunk. The harness is reviewed
@@ -99,7 +112,8 @@ pub trait Asks {
     -> Result<Value, String>;
     /// The pull requests GitHub ties to `rev` in `repo`.
     fn pulls(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String>;
-    /// Nix's prefetch of `rev` of `repo`, fetched afresh.
+    /// Nix's prefetch of `rev` of `repo`, fetched afresh: with a fetcher
+    /// cache of its own, so what it says is of what GitHub serves then.
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String>;
 }
 
@@ -131,11 +145,7 @@ impl Asks for Live {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        let mut nix = Command::new("timeout");
-        nix.arg(seconds(within))
-            .args(["nix", "flake", "prefetch", "--json"])
-            .arg(format!("github:{repo}/{rev}"));
-        json(&answer(nix)?)
+        json(&afresh::asked(&env::temp_dir(), repo, rev, within, answer)?)
     }
 }
 
@@ -298,27 +308,49 @@ pub fn ours_alone(repo: &Path, commit: &str, main: &str, asks: &impl Asks) -> Op
         Err(why) => return Some(Pinned::Declined(why)),
     };
     let by = Instant::now() + ASKED_WITHIN;
+    let mut hashed = Vec::new();
     for pin in &moved {
-        if let Err(why) = vouched(pin, asks, by) {
-            return Some(Pinned::Declined(why));
+        match vouched(pin, asks, by) {
+            Ok(at) => hashed.push(format!(
+                "its narHash for {} is what Nix's prefetch, fetched afresh with a cache of \
+                 its own, gave as its {at}",
+                pin.repo
+            )),
+            Err(why) => return Some(Pinned::Declined(why)),
         }
     }
     let repos: Vec<&str> = moved.iter().map(|pin| pin.repo.as_str()).collect();
     Some(Pinned::Alone(format!(
         "{} moves only {LOCK}, pinning {} to newer commits that pull requests into its trunk \
          merged as, whose own changes merge through rounds of ours, so it needs no round of \
-         its own",
+         its own; {}",
         short(commit),
-        repos.join(" and ")
+        repos.join(" and "),
+        hashed.join(", and ")
     )))
 }
 
 /// Whether `pin`'s new commit is newer, reached from the old one only by
 /// merges of pull requests into the trunk, and locked as Nix makes it,
 /// asking each only once the one before holds, all of them `by` then.
-fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<(), String> {
+/// When it is, it gives where in Nix's prefetch the hash was read:
+/// `locked.narHash`, `hash` or both.
+fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, String> {
     let (repo, trunk) = (pin.repo.as_str(), pin.trunk.as_str());
     let (old, new) = (short(&pin.old), short(&pin.new));
+    let Some(mine) = hash(pin.locked.get("narHash")) else {
+        return Err(format!(
+            "its lock for {repo} at {new} names no narHash of the shape Nix writes, so nothing \
+             holds Nix to the source it takes for that commit"
+        ));
+    };
+    let field = "lastModified";
+    let Some(locked) = pin.locked.get(field).and_then(Value::as_u64) else {
+        return Err(format!(
+            "its lock for {repo} at {new} names no {field}, a number of seconds, so nothing \
+             holds the time Nix gives that commit"
+        ));
+    };
     // What's left for the next ask, capped at LIMIT, or why there's none.
     let left = || {
         let left = by.saturating_duration_since(Instant::now());
@@ -366,19 +398,97 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<(), String> {
         .prefetched(repo, &pin.new, left()?)
         .map_err(|why| format!("asking Nix for {repo} at {new}: {why}"))?;
     let fetched = &prefetched["locked"];
-    for field in ["narHash", "lastModified"] {
-        if fetched.get(field).is_none() {
-            return Err(format!(
-                "Nix's prefetch of {repo} at {new} gave no {field} to compare with"
-            ));
-        }
-        if pin.locked.get(field) != fetched.get(field) {
-            return Err(format!(
-                "its {field} for {repo} at {new} isn't what Nix makes of that commit"
-            ));
+    let elsewhere = elsewhere(fetched, repo, &pin.new);
+    if !elsewhere.is_empty() {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} answered for another source than the one asked \
+             for: its `locked` isn't the pin's in its {}, as a flake registry entry on this \
+             machine can make it",
+            elsewhere.join(", ")
+        ));
+    }
+    let (theirs, hashed_at) = hash_of(&prefetched)
+        .map_err(|why| format!("Nix's prefetch of {repo} at {new} gave {why}"))?;
+    // The lock's own hash is never said: its letters are its author's.
+    if mine != theirs {
+        return Err(format!(
+            "its narHash for {repo} at {new} isn't what Nix makes of that commit fetched \
+             afresh with a cache of its own, {theirs}, which its prefetch gave as its \
+             {hashed_at}"
+        ));
+    }
+    let Some(then) = fetched.get(field).and_then(Value::as_u64) else {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} gave no {field} to compare with, in its `locked`"
+        ));
+    };
+    if locked != then {
+        return Err(format!(
+            "its {field} for {repo} at {new}, {locked}, isn't what Nix makes of that commit, \
+             {then} in its prefetch's `locked`"
+        ));
+    }
+    Ok(hashed_at)
+}
+
+/// The fields of `locked`, what Nix's prefetch says it fetched, that
+/// aren't those of `repo` on GitHub at `rev`, each as it is written
+/// there. With a registry entry from one GitHub repo to another, nix
+/// 2.35.6 asked to prefetch the first at a commit answered for the
+/// second, and for a path where the entry led to one; neither
+/// `--option use-registries false` nor `--no-use-registries` stopped
+/// it. What it named instead isn't said back: it is the registry's to
+/// choose the words of.
+fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<&'static str> {
+    let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
+    [
+        ("`type`", "type", "github"),
+        ("`owner`", "owner", owner),
+        ("`repo`", "repo", name),
+        ("`rev`", "rev", rev),
+    ]
+    .into_iter()
+    .filter(|(_, field, asked)| locked.get(field).and_then(Value::as_str) != Some(asked))
+    .map(|(said, ..)| said)
+    .collect()
+}
+
+/// `value` as a hash, if it has the shape Nix writes one in: `sha256-`
+/// and then base64's letters, 64 at most. A null, a number, an empty
+/// string or any other text is no hash, so two of them never agree and
+/// nothing is asked after a lock that names one. The shape still leaves
+/// room for words, so a lock's own hash is compared and never said; only
+/// Nix's is, which is what it made of a source.
+fn hash(value: Option<&Value>) -> Option<&str> {
+    let hash = value?.as_str()?;
+    let digest = hash.strip_prefix("sha256-")?;
+    let letters = digest
+        .bytes()
+        .all(|letter| letter.is_ascii_alphanumeric() || b"+/=".contains(&letter));
+    ((1..=64).contains(&digest.len()) && letters).then_some(hash)
+}
+
+/// The hash Nix's prefetch gave for the source it fetched, and where in
+/// what it said: in its `locked`, as a flake's lock names it, or at the
+/// top as `hash`, where nix 2.35.6 gives it beside a `locked` that names
+/// none. On 5 December a lock pinned rightly was turned down twice for
+/// the hash being looked for only in the first. Given in both, the two
+/// must be one; what it gave instead is said where they differ or
+/// neither is a hash.
+fn hash_of(prefetched: &Value) -> Result<(&str, &'static str), String> {
+    let locked = hash(prefetched["locked"].get("narHash"));
+    let beside = hash(prefetched.get("hash"));
+    match (locked, beside) {
+        (Some(locked), Some(beside)) if locked != beside => Err(format!(
+            "two hashes that differ, {locked} as its `locked.narHash` and {beside} as its `hash`"
+        )),
+        (Some(hash), Some(_)) => Ok((hash, "`locked.narHash` and `hash`")),
+        (Some(hash), None) => Ok((hash, "`locked.narHash`")),
+        (None, Some(hash)) => Ok((hash, "`hash`")),
+        (None, None) => {
+            Err("no narHash to compare with, in its `locked` or as its `hash`".to_owned())
         }
     }
-    Ok(())
 }
 
 /// The nodes of ours whose commits moved from `before` to `after`, two

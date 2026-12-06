@@ -68,7 +68,8 @@
 //! With `--ceiling` and `--spare`, a slice's memory ceiling rises from the
 //! share it declares while the spared slices don't wait on memory, and comes
 //! back at a wait, a call or memory short, as `src/ceiling.rs` says why and
-//! how.
+//! how. Near that ceiling, the cache ended work left in a cgroup under the
+//! slice is given back, as `src/leftovers.rs` says why and how.
 //!
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
 //! thread gives up, as `src/revive.rs` says why and how.
@@ -121,6 +122,7 @@ mod joins;
 mod keep;
 mod kitty;
 mod known;
+mod leftovers;
 mod low;
 mod oom;
 mod own;
@@ -3715,6 +3717,9 @@ fn run(settings: &Settings) -> Result<(), String> {
     if let Some(cgroup) = &settings.revive {
         revive::watch(&root.join(cgroup));
     }
+    if let Some((held_down, _)) = &settings.ceiling {
+        leftovers::watch(&root.join(held_down));
+    }
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()
@@ -5136,7 +5141,7 @@ mod tests {
     }
 
     /// A folder of a test's own, removed when it ends, however it ends.
-    struct OwnDir(PathBuf);
+    pub(crate) struct OwnDir(pub(crate) PathBuf);
 
     impl Drop for OwnDir {
         fn drop(&mut self) {
@@ -5146,7 +5151,7 @@ mod tests {
 
     /// A folder of this test's own, refused rather than reused if its
     /// name is there already.
-    fn own_dir(name: &str) -> OwnDir {
+    pub(crate) fn own_dir(name: &str) -> OwnDir {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

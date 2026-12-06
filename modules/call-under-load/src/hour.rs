@@ -24,6 +24,9 @@ const USABLE: &str = "launcher usable ms p99";
 /// chord to the launcher taking his keys, as docs/design.md's Latency
 /// Budgets hold it, and as cadence's axes and health hold the same line
 /// of the shell's, so the one time has one bar (Y2YBTS, 5 December 2026).
+/// The same number on a harsher count than cadence's day, which holds
+/// its median to it: this is the hour's slowest, in an hour of under a
+/// hundred openings.
 const USABLE_WITHIN: f64 = 30.0;
 /// The one sound figure cadence always reads, higher being better.
 const HEARD: &str = "call sound heard and counted";
@@ -195,24 +198,47 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// The launcher's two figures from the openings `read` in the shell's
 /// journal, the hour's p99 until on screen and until it could be used,
 /// which is its slowest in an hour of under a hundred openings; each
-/// note says when the journal wasn't read whole, and why.
+/// note says when the journal wasn't read whole, and why. An opening the
+/// launcher never told usable counts as the least its line allows it to
+/// have been, where that is past the bar: it was at least that late. A
+/// journal read in part still files what it gave, beside why: a file
+/// journalctl skips is skipped each hour until it's removed, and a
+/// figure unread for as long would hold a mended launcher's ask open.
+/// Lines journalctl gave that the reader took for no opening's are
+/// counted in both notes, so a figure of part of them says so.
 fn launcher(read: &Opened) -> [Measure; 2] {
     let p99 = |took: &[f64]| crate::figures::percentile(took, 99);
     let noted = |mut behind: Vec<String>| {
         if let Some(why) = &read.unread {
             behind.push(format!("the shell's journal wasn't read whole: {why}"));
         }
+        if read.passed_over > 0 {
+            behind.push(format!(
+                "{} of the lines journalctl gave didn't read as the launcher's own",
+                read.passed_over
+            ));
+        }
         behind
     };
     let on_screen: Vec<f64> = read.opens.iter().map(|(_, ms)| *ms).collect();
-    let shown = noted(vec![format!(
+    let mut shown = vec![format!(
         "{} openings in the last hour, chord or ask to on screen",
         read.opens.len()
-    )]);
-    let usable = noted(usable_said(read));
+    )];
+    if read.shown_over > 0 {
+        shown.push(format!(
+            "{} more said a time on screen past {} s and are left out",
+            read.shown_over,
+            crate::launcher::LONGEST / 1000.0
+        ));
+    }
+    let shown = noted(shown);
+    let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
+    let timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
+    let usable = noted(usable_said(read, timed.len() - read.usable.len()));
     [
         measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
-        measure(USABLE, p99(&read.usable), USABLE_WITHIN, true, usable),
+        measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
     ]
     .map(|figure| Measure {
         owner: LAUNCHER,
@@ -220,31 +246,49 @@ fn launcher(read: &Opened) -> [Measure; 2] {
     })
 }
 
-/// What the usable figure counts among the openings `read`, and what it
+/// What the usable figure counts among the openings `read`, `late` of
+/// them never told usable and past the bar all the same, and what it
 /// leaves out, so an hour whose openings never could be used, or whose
-/// lines the hour no longer finds, doesn't read as one he never opened
-/// the launcher in.
-fn usable_said(read: &Opened) -> Vec<String> {
+/// lines the hour no longer finds or no longer reads, doesn't read as
+/// one he never opened the launcher in.
+fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     let mut said = vec![format!(
         "{} openings in the last hour, chord or ask to its list drawn and its keys taken",
-        read.usable.len()
+        read.usable.len() + late
     )];
-    if read.gave_up > 0 {
+    if late > 0 {
         said.push(format!(
-            "{} of them never could be used while the launcher was up, each counted as the \
-             ms it waited",
-            read.gave_up
+            "{late} of them were shut or given up on before the launcher told them usable, \
+             each counted as the least its line allows: where its own longest stall \
+             ended, or its wait less that stall and the calm the launcher waits for; a \
+             pick on a row that acts at once can leave his own work in that least"
         ));
     }
-    if read.shut > 0 {
+    let untimed = read.untold.len() - late;
+    if untimed > 0 {
         said.push(format!(
-            "{} more were shut before they could be used, untimed, as a pick that quick \
-             shuts one too",
-            read.shut
+            "{untimed} more are untimed, their lines not saying they were late: a quick \
+             pick's closing, a close pressed while its thread still hung, or a second \
+             ask ends one so"
+        ));
+    }
+    if read.unshaped > 0 {
+        said.push(format!(
+            "{} more are untimed, their lines not reading past the wait as the launcher \
+             writes one: its words there may have changed",
+            read.unshaped
+        ));
+    }
+    if read.over > 0 {
+        said.push(format!(
+            "{} said a time past {} s: a wait, a hang's or a stepped clock's, is read as \
+             that, and a usable time, which the launcher doesn't write, is left untimed",
+            read.over,
+            crate::launcher::LONGEST / 1000.0
         ));
     }
     // One opening may be on screen, and not yet said, as the hour is read.
-    let told = read.usable.len() + read.shut;
+    let told = read.usable.len() + read.untold.len() + read.unshaped;
     if read.opens.len() > told + 1 {
         said.push(format!(
             "{} openings were on screen, and only {told} said whether they could be used",

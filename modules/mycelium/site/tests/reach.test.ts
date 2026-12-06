@@ -35,6 +35,7 @@ const hubs = new Map([
     { key: "#machine.skiff", name: "Sessions on skiff", within: null, gathered: true },
   ],
   ["#repository.oars", { key: "#repository.oars", name: "oars", within: null, gathered: true }],
+  ["#alone", { key: "#alone", name: "Alone", within: null, gathered: true }],
 ]);
 
 /**
@@ -75,7 +76,7 @@ it("a map that draws every cell where it belongs misses nothing", () => {
     now,
     drew({ KESTRL: "orchestration.kestrl", TERN01: "orchestration.kestrl" }),
   );
-  assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [] });
+  assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [], talk: null });
 });
 
 it("a cell of an orchestration drawn alone is named, with its lead to tell", () => {
@@ -87,6 +88,124 @@ it("a cell of an orchestration drawn alone is named, with its lead to tell", () 
   assert.deepEqual(reach.failures, [
     { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
     { cell: "TERN03", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
+  ]);
+});
+
+// Laid out by who made whom and who talks with whom, a cell that made no
+// cell, was made by none still drawn and talked with none stands alone
+// because it is, whatever orchestration counts it: the map drew what is
+// true and missed nothing.
+it("a cell standing alone on a map laid out by its cells is reached", () => {
+  const now = reading([{ name: "TERN02", type: "session", networks: ["orchestration.kestrl"] }]);
+  assert.deepEqual(reachOf(now, drew({ TERN02: "#alone" })).failures, []);
+});
+
+// What a map laid out by its cells can still get wrong is the laying
+// out: the hour's measure reads this page, so a weave that hung nothing
+// must not read as a map that missed nothing.
+it("a cell the node says a drawn cell made, drawn apart from it, is named", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+      { name: "TERN02", type: "session", networks: [] },
+      { name: "TERN03", type: "session", networks: [] },
+    ]),
+    made: [
+      { cell: "TERN01", by: "KESTRL" },
+      { cell: "TERN02", by: "KESTRL" },
+      { cell: "TERN02", by: "TERN01" },
+      { cell: "TERN03", by: "ENDED1" },
+    ],
+  };
+  const model = drew({ KESTRL: "#alone", TERN01: "#alone", TERN02: "#alone", TERN03: "#alone" });
+  const stood = (address: string, from: string): void => {
+    const drawn = model.byAddress.get(address);
+    assert.ok(drawn);
+    (model.byAddress as Map<string, typeof drawn>).set(address, { ...drawn, stem: { from } });
+  };
+  stood("TERN02", "KESTRL");
+  const byCells = (): Model => ({ ...model, aside: true });
+  assert.deepEqual(reachOf(now, byCells()).failures, [
+    { cell: "TERN01", orchestration: null, why: "apart from its maker" },
+  ]);
+  assert.deepEqual(reachOf(now, model).failures, [], "a map laid out otherwise hangs none");
+  stood("TERN01", "KESTRL");
+  assert.deepEqual(reachOf(now, byCells()).failures, [], "by the first maker said of each");
+});
+
+it("two cells each said to have made the other miss nothing where one stands by the other", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+    ]),
+    made: [
+      { cell: "TERN01", by: "KESTRL" },
+      { cell: "KESTRL", by: "TERN01" },
+    ],
+  };
+  const model = drew({ KESTRL: "#alone", TERN01: "#alone" });
+  const made = model.byAddress.get("TERN01");
+  assert.ok(made);
+  (model.byAddress as Map<string, typeof made>).set("TERN01", {
+    ...made,
+    stem: { from: "KESTRL" },
+  });
+  assert.deepEqual(reachOf(now, { ...model, aside: true }).failures, []);
+});
+
+it("a cell drawn alone though it talks with a cell drawn is named", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+      { name: "TERN02", type: "session", networks: [] },
+    ]),
+    ties: [
+      { ends: ["TERN01", "KESTRL"] as const, strength: 0.1 },
+      { ends: ["TERN02", "ENDED1"] as const, strength: 9 },
+      { ends: ["TERN02", "KESTRL"] as const, strength: 0 },
+      { ends: ["TERN02", "mail@skiff"] as const, strength: 5 },
+    ],
+  };
+  const drawn = drew({
+    KESTRL: "orchestration.kestrl",
+    TERN01: "#alone",
+    TERN02: "#alone",
+    "mail@skiff": "#alone",
+  });
+  // The weave lays out sessions alone, so talk with a receptor joins none.
+  const heard = drawn.byAddress.get("mail@skiff");
+  assert.ok(heard);
+  (drawn.byAddress as Map<string, typeof heard>).set("mail@skiff", { ...heard, kind: "receptor" });
+  // Nobody is named to tell: the node said where the cell belongs and
+  // the page put it elsewhere, which no cell can mend.
+  const reach = reachOf(now, { ...drawn, aside: true });
+  assert.deepEqual(reach.failures, [
+    { cell: "TERN01", orchestration: null, why: "alone though it talks" },
+  ]);
+  assert.equal(reach.talk, 4, "the answer says how many ties it judged by");
+  const untold = reachOf({ ...now, ties: null }, { ...drawn, aside: true });
+  assert.deepEqual([untold.failures, untold.talk], [[], null], "and that it was told of none");
+});
+
+// Laid out by its cells the map draws no hub for an orchestration, so
+// the lead to tell is read off the cell whose record says it leads it.
+it("a lead is read off the reading where the map draws no hub for its orchestration", () => {
+  const now = reading([
+    { name: "KESTRL", type: "session", networks: [], leads: ["orchestration.kestrl"] },
+    { name: "TERN02", type: "session", networks: ["orchestration.kestrl"] },
+  ]);
+  const alone = hubs.get("#alone");
+  assert.ok(alone);
+  const model: Model = {
+    hubs: new Map([["#alone", alone]]),
+    byAddress: new Map([["KESTRL", { address: "KESTRL", hub: null, loose: alone }]]),
+    aside: true,
+  };
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "unreachable" },
   ]);
 });
 

@@ -250,7 +250,7 @@ const MEASURES: &[Measure] = &[
         evidence: LAUNCHER,
         says: "the launcher's median opening, chord to answering keys",
         unit: " ms",
-        bar: Some(30.0),
+        bar: Some(crate::speed::USABLE_WITHIN),
         floor: 30.0,
     },
     Measure {

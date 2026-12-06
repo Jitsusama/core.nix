@@ -8,11 +8,14 @@
 //! the cases are beside this. slack-people's are in people.rs, with the
 //! Slack it asks. slack-unreads' are in three: what wants Joel and the
 //! socket it's asked on (`wanting.rs`), its rows and messages
-//! (`rows.rs`), and what it does without a sign-in it can use
-//! (`signed_out.rs`).
+//! (`rows.rs`), what it does without a sign-in it can use
+//! (`signed_out.rs`), and what it reads for the cells that sense Slack,
+//! with the check that no word of a message leaves it that way
+//! (`sensing.rs`).
 
 mod people;
 mod rows;
+mod sensing;
 mod signed_out;
 mod wanting;
 

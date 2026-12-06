@@ -313,29 +313,147 @@ fn usable_of(read: &Opened) -> Measure {
 }
 
 #[test]
-fn an_opening_that_never_could_be_used_is_the_hour_s_slowest_and_is_said() {
-    // Four on screen: one usable in 80 ms, one never in the 15 s the
-    // launcher watches, and two he shut first.
-    let usable = usable_of(&Opened {
-        gave_up: 1,
-        shut: 2,
-        ..opened(&[20.0, 22.0, 25.0, 31.0], &[80.0, 15_016.0], None)
-    });
+fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
+    // The hour as the journal gave it, read as the hour reads it. Six on
+    // screen: one usable in 20 ms; one never, its thread hung past a
+    // minute; one he shut 60 ms after a stall of its own ended 2940 ms
+    // in; one his pick shut, the line's stall its closing; one asked
+    // again; and one shut whose least is on the bar, not past it.
+    let line = |said: &str| format!("1000.0 main quickshell[1]: launcher: opening {said}\n");
+    let usable_20 = line("usable 20 ms from the chord, its longest stall 12 ms");
+    let shut = line(
+        "not usable 3000 ms from the ask, its longest stall 2900 ms, 40 ms in: x, closed \
+         first",
+    );
+    let picked = line(
+        "not usable 216 ms from the chord, its longest stall 106 ms, 110 ms in: closing 91, \
+         closed first",
+    );
+    let on_screen: String = [20, 22, 25, 31, 40, 44]
+        .map(|ms| line(&format!("presented {ms} ms from the chord")))
+        .concat();
+    let journal = [
+        on_screen.as_str(),
+        &usable_20,
+        &line("not usable 91000 ms from the chord, its longest stall 90000 ms, 900 ms in: x"),
+        &shut,
+        &picked,
+        &line("not usable 61 ms from the chord, its longest stall 0 ms"),
+        &line(
+            "not usable 163 ms from the chord, its longest stall 20 ms, 9 ms in: x, closed first",
+        ),
+    ]
+    .concat();
+    let usable = usable_of(&crate::launcher::from(Some(0), &journal, ""));
     assert_eq!(
         usable.now,
-        Some(15_016.0),
-        "the opening that never could be used was left out of the hour's slowest"
+        Some(60_000.0),
+        "an opening never told usable, and at least that late, was left out of the \
+         hour's slowest"
     );
     assert_eq!(
         usable.behind,
         [
-            "2 openings in the last hour, chord or ask to its list drawn and its keys taken",
-            "1 of them never could be used while the launcher was up, each counted as the \
-             ms it waited",
-            "2 more were shut before they could be used, untimed, as a pick that quick \
-             shuts one too",
+            "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "2 of them were shut or given up on before the launcher told them usable, each \
+             counted as the least its line allows: where its own longest stall ended, or \
+             its wait less that stall and the calm the launcher waits for; a pick on a \
+             row that acts at once can leave his own work in that least",
+            "3 more are untimed, their lines not saying they were late: a quick pick's \
+             closing, a close pressed while its thread still hung, or a second ask ends \
+             one so",
+            "1 said a time past 60 s: a wait, a hang's or a stepped clock's, is read as \
+             that, and a usable time, which the launcher doesn't write, is left untimed",
         ],
         "the note doesn't say which openings the figure counts as waits, or leaves out"
+    );
+    // One usable in 20 ms and one shut after seconds: the shut one's wait
+    // is the hour's, which read as on target while it went untimed.
+    let slow = usable_of(&crate::launcher::from(
+        Some(0),
+        &[usable_20.as_str(), &shut].concat(),
+        "",
+    ));
+    assert_eq!(
+        slow.now,
+        Some(2940.0),
+        "an hour whose one slow opening he shut read as on target"
+    );
+    // A pick that shut one calm from its first frame is his, and no wait.
+    let quick = usable_of(&crate::launcher::from(
+        Some(0),
+        &[usable_20.as_str(), &picked].concat(),
+        "",
+    ));
+    assert_eq!(
+        quick.now,
+        Some(20.0),
+        "a pick's closing was counted as its opening's lateness"
+    );
+    // And openings whose lines tell nothing give no figure, never one on
+    // target.
+    let untold = usable_of(&Opened {
+        untold: vec![0.0, 30.0],
+        ..opened(&[20.0, 22.0], &[], None)
+    });
+    assert_eq!(
+        untold.now, None,
+        "openings whose lines can't say they were late were read as a time"
+    );
+}
+
+#[test]
+fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
+    // Three on screen: one usable in 20 ms, one shut whose line past
+    // its wait isn't the launcher's words, and one yet to say. Beside
+    // them: a time on screen past a minute, and a folder's name another
+    // part of the shell logged. None is an opening timed, none passes
+    // unsaid, and the line not read still counts as one that said.
+    let line = |said: &str| format!("1000.0 main quickshell[1]: {said}\n");
+    let journal = [
+        line("launcher: opening presented 20 ms from the chord"),
+        line("launcher: opening presented 21 ms from the chord"),
+        line("launcher: opening presented 22 ms from the chord"),
+        line("launcher: opening usable 20 ms from the chord, its longest stall 12 ms"),
+        line("launcher: opening presented 61000 ms from the chord"),
+        line("launcher: opening not usable 900 ms after the chord, closed first"),
+        line("sessions: x, its folder, /a/launcher: opening usable 900 ms /b, is gone"),
+    ]
+    .concat();
+    let all = measures(
+        &call(),
+        "a fake camera",
+        &Waits::default(),
+        &Waits::default(),
+        &crate::launcher::from(Some(0), &journal, ""),
+    );
+    let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
+    let usable = named("launcher usable ms p99");
+    assert_eq!(
+        usable.behind,
+        [
+            "1 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "1 more are untimed, their lines not reading past the wait as the launcher \
+             writes one: its words there may have changed",
+            "1 of the lines journalctl gave didn't read as the launcher's own",
+        ],
+        "a line of the launcher's that didn't read past its wait was said as a quick \
+         pick or as an opening that said nothing, or it or another's line went unsaid"
+    );
+    let shown = named("launcher open ms p99");
+    assert_eq!(
+        shown.behind,
+        [
+            "3 openings in the last hour, chord or ask to on screen",
+            "1 more said a time on screen past 60 s and are left out",
+            "1 of the lines journalctl gave didn't read as the launcher's own",
+        ],
+        "a time on screen past a minute was left out unsaid, or another's line was"
+    );
+    assert_eq!(
+        (usable.now, shown.now),
+        (Some(20.0), Some(22.0)),
+        "a line the reader couldn't take moved a figure"
     );
 }
 
@@ -369,6 +487,13 @@ fn openings_that_said_nothing_of_when_usable_read_as_unread_and_say_so() {
         (in_flight.now, in_flight.behind.len()),
         (Some(90.0), 1),
         "one opening not yet said was read as openings gone unsaid"
+    );
+    // Two can't both be: the allowance is one.
+    let two = usable_of(&opened(&[20.0, 25.0, 31.0], &[90.0], None));
+    assert_eq!(
+        two.behind.get(1).map(String::as_str),
+        Some("3 openings were on screen, and only 1 said whether they could be used"),
+        "two openings gone unsaid passed as one not yet said"
     );
 }
 

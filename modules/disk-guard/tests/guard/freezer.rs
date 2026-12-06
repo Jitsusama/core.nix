@@ -363,6 +363,68 @@ fn a_unit_systemd_no_longer_has_is_not_frozen_and_any_other_refusal_says_nothing
     assert!(!gone, "a unit gone is frozen");
     let busy = freezer.frozen(BUSY);
     assert!(busy.is_err(), "a refusal taken for an answer: {busy:?}");
+    let gone = freezer.may_be_frozen("disk-guard-freeze-99.scope");
+    let gone = gone.expect("a unit gone said nothing");
+    assert!(!gone, "a unit gone may be frozen");
+    let busy = freezer.may_be_frozen(BUSY);
+    assert!(busy.is_err(), "a refusal taken for a maybe: {busy:?}");
+}
+
+#[test]
+fn a_session_and_a_freezer_say_a_unit_thawing_may_be_frozen_through_the_trait() {
+    // The daemon reads its manager through the trait, over a session, so
+    // each must answer for itself rather than as frozen.
+    let (mut freezer, told) = freezer(&[UNIT]);
+    let mut units = told.units.lock().unwrap();
+    units.insert(UNIT.to_owned(), "thawing");
+    drop(units);
+    let said = Freeze::may_be_frozen(&mut freezer, UNIT);
+    assert_eq!(said, Ok(true), "a freezer's thawing not maybe frozen");
+    let mut session = Session::over(freezer, no_redial);
+    let through: &mut dyn Freeze = &mut session;
+    let said = through.may_be_frozen(UNIT);
+    assert_eq!(said, Ok(true), "a session's thawing not maybe frozen");
+    let said = through.frozen(UNIT);
+    assert_eq!(said, Ok(false), "a session's thawing frozen");
+}
+
+#[test]
+fn a_unit_in_any_state_but_running_may_be_frozen_and_only_two_are() {
+    // The daemon keeps a writer whose thaw was refused while it may be
+    // frozen, as one in a state this code never names, let go, would be
+    // frozen for good; but a freeze, or a scope nothing remembers, counts
+    // as frozen only frozen or on its way there, never on its way out.
+    let (freezer, told) = freezer(&[UNIT]);
+    let states = [
+        ("running", false, false),
+        ("thawing", true, false),
+        ("freezing", true, true),
+        ("frozen", true, true),
+        ("frozen-by-parent", true, false),
+    ];
+    for (state, may_be, frozen) in states {
+        told.units.lock().unwrap().insert(UNIT.to_owned(), state);
+        let said = freezer.may_be_frozen(UNIT).expect("unsaid");
+        assert_eq!(said, may_be, "{state}: not as frozen as it may be");
+        let said = freezer.frozen(UNIT).expect("a unit known said nothing");
+        assert_eq!(said, frozen, "{state}: not as frozen as it is");
+    }
+}
+
+#[test]
+fn a_freeze_given_up_on_a_scope_thawing_is_thawed_and_failed() {
+    // A scope thawing is on its way to running, so a freeze refused there
+    // never landed: taken as frozen, the writer would be spared for good
+    // once the thaw ends on a disk still short.
+    let (freezer, told) = freezer(&[UNIT]);
+    let mut units = told.units.lock().unwrap();
+    units.insert(UNIT.to_owned(), "thawing");
+    drop(units);
+    *told.fails.lock().unwrap() = 1;
+    let given_up = freezer.freeze_in_place(UNIT).is_err();
+    assert!(given_up, "a freeze refused mid-thaw taken as landed");
+    let asked = [format!("freeze {UNIT}"), format!("thaw {UNIT}")];
+    assert_eq!(told.calls(), asked, "not thawed once given up on");
 }
 
 #[test]

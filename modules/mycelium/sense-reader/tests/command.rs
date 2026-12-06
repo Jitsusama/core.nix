@@ -15,7 +15,8 @@ use serde_json::json;
 
 /// A mycelium whose node says the cells sense one repository of each of
 /// two hosts, where `answers` is beside it, and takes whatever it's
-/// handed. It keeps beside it what it was given of credentials.
+/// handed. It keeps beside it what it was given of credentials, and
+/// how it was asked to say the reader stands.
 const MYCELIUM: &str = r#"#!/bin/sh
 echo "${CREDENTIAL_FILE-none} ${CREDENTIALS_DIRECTORY-none}" > "$0.given"
 case "$4" in
@@ -26,6 +27,9 @@ wants)
     ;;
 found)
     cat > /dev/null
+    ;;
+say)
+    echo "$*" > "$0.said"
     ;;
 esac
 "#;
@@ -182,4 +186,89 @@ fn a_program_is_handed_its_host_s_credential_and_nothing_of_the_reader_s_own() {
         "none none",
         "mycelium, which reads no host, is handed none either"
     );
+}
+
+#[test]
+fn told_how_often_its_rounds_are_made_it_says_itself_by_the_process_that_started_it() {
+    let machine = Machine::new(0, 0);
+    let (code, said) = ends(machine.command().args(["--every", "90"]));
+    assert_eq!(code, Some(0), "{said}");
+    let itself = fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself");
+    // The round's own length, in whole tens of seconds, is said with
+    // the wait, and here it is the builder's to set: a loaded one adds
+    // to the 90 asked, which the round's own cases hold to the second.
+    let every = itself
+        .strip_prefix("--realm home receptors say changes --state reading --every ")
+        .and_then(|rest| rest.strip_suffix(&format!(" --pid {}\n", std::process::id())))
+        .and_then(|every| every.parse::<u64>().ok());
+    assert!(
+        every.is_some_and(|every| every >= 90 && every % 10 == 0),
+        "the process that keeps its rounds coming is the one that started it, and its \
+         sayings come the wait asked and the round's length apart: {itself}"
+    );
+}
+
+#[test]
+fn told_nothing_of_its_rounds_it_says_nothing_of_itself() {
+    let machine = Machine::new(0, 0);
+    let (code, said) = ends(&mut machine.command());
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        !machine.at("mycelium.said").exists(),
+        "mycelium was run to say a receptor, though no round's length was given"
+    );
+}
+
+#[test]
+fn leaving_it_says_itself_off_by_a_process_of_its_own_and_reads_nothing() {
+    let machine = Machine::new(0, 0);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sense-reader"));
+    command
+        .args(["changes", "--off", "--every", "90", "--realm", "home"])
+        .arg("--mycelium")
+        .arg(machine.at("mycelium"));
+    let ran = command.spawn().expect("the command starts");
+    let leaving = ran.id();
+    let ended = ran.wait_with_output().expect("the command ends");
+    assert_eq!(ended.status.code(), Some(0), "leaving fails nothing");
+    assert_eq!(
+        fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself"),
+        format!("--realm home receptors say changes --state off --every 90 --pid {leaving}\n"),
+        "said off by its own process, which is gone once it has spoken"
+    );
+    assert!(
+        !machine.at("keyed.given").exists() && !machine.at("open.given").exists(),
+        "no host's program is run by a reader that is leaving"
+    );
+    // Named again, the last program named is the one run.
+    let (code, said) = ends(command.args(["--mycelium", "/nowhere"]));
+    assert_eq!(
+        code,
+        Some(0),
+        "a node that can't be told fails nothing: {said}"
+    );
+    assert!(
+        said.contains("the home realm's node wasn't told the reader is off"),
+        "and is noted: {said}"
+    );
+    let mut bare = Command::new(env!("CARGO_BIN_EXE_sense-reader"));
+    bare.args([
+        "changes",
+        "--off",
+        "--realm",
+        "home",
+        "--mycelium",
+        "/nowhere",
+    ]);
+    let (code, said) = ends(&mut bare);
+    assert_eq!(code, Some(64), "with no seconds to be said by: {said}");
+}
+
+#[test]
+fn a_count_of_seconds_that_is_none_ends_it_as_misused() {
+    let machine = Machine::new(0, 0);
+    for every in ["0", "-5", "often"] {
+        let (code, said) = ends(machine.command().args(["--every", every]));
+        assert_eq!(code, Some(64), "--every {every}: {said}");
+    }
 }

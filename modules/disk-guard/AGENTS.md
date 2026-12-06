@@ -186,7 +186,14 @@ or launchd, and [`home.nix`][2] the account's.
   goes the same way after a week, two days once the disk is nearly full
   and twelve hours once it's critically full, but for its handover and a
   folder of GC roots, whose links keep what running programs read. A
-  quest a live session works on keeps all it left beside `tmp/`, and in
+  folder mycelium's ledger says the quest shares between machines stays
+  too, and so does a whole workspace sharing any once its quest is over:
+  a quest at work on one machine is idle on the others, and on 6 December
+  a laptop's guard took three shared folders 12 hours unwritten, which
+  the share then took from the machine at work on them. The share takes
+  them away itself once the quest has ended everywhere, and a ledger
+  there but unreadable keeps every folder. A quest a live session works
+  on keeps all it left beside `tmp/`, and in
   `tmp/` what it wrote within two days awake: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in
@@ -515,17 +522,23 @@ or launchd, and [`home.nix`][2] the account's.
   stderr the launcher reads whole as the error, and names the five when
   they run out. It asks the manager to thaw every scope of the guard's
   past one it refuses by reply, so one refused keeps none after it
-  frozen; one refused that the manager no longer has, or calls running
-  or thawing, is no miss, but is said with its refusal, in text and as
-  `not_frozen` in its JSON, as the daemon journals one, since systemd's
-  word can be wrong. Any other state counts as frozen. When any refused
-  may stay frozen it says how many of how many weren't thawed, each with
-  its refusal, and which were, and exits failed, suggesting the thaw
-  again; the lines it writes then are a courtesy, so a failed write
-  never takes the refusals' place. A call short of a reply is the
-  manager's silence, so it ends the thaw unavailable, as the daemon's
-  look stops at its first unanswered ask, saying the ask it left
-  unanswered and all it answered before. A system bus connection on
+  frozen; one refused that the manager no longer has, or calls running,
+  is no miss, but is said with its refusal, in text, as `not_frozen` in
+  its JSON and in the launcher's line, as the daemon journals one, since
+  systemd's word can be wrong. Any other state counts as frozen, thawing
+  and one the code never names included, for the command and for the
+  daemon's thaw alike, so neither reads a writer still stopped as done.
+  A freeze given up on, or a scope nothing remembers, still counts as
+  frozen only while systemd calls it frozen or freezing, as one thawing
+  is on its way to running and taken as frozen would be spared. When any
+  refused may stay frozen it says how many of every scope asked weren't
+  thawed, each with its refusal, and which were, and exits failed,
+  suggesting the thaw again; the lines it writes then are a courtesy, so
+  a failed write never takes the refusals' place. A call short of a
+  reply is the manager's silence, so it ends the thaw unavailable, as
+  the daemon's look stops at its first unanswered ask, saying the ask it
+  left unanswered, all it answered before and each scope it never
+  asked, and suggesting the thaw again. A system bus connection on
   which no profile
   read got a reply, a bus's word that no daemon has the name being
   one, is dropped and dialled afresh at the next read once the read

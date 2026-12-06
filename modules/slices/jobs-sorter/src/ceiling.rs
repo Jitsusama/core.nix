@@ -54,6 +54,14 @@ pub fn step(total: u64) -> u64 {
     total / 32
 }
 
+/// Whether jobs holding `current` fills a ceiling of `set` on a machine of
+/// `total`: within a step of it, so it's using it. Only a filled ceiling
+/// rises, and src/leftovers.rs gives back ended work's cache from a step
+/// short of this.
+pub fn filled(current: u64, set: u64, total: u64) -> bool {
+    current.saturating_add(step(total)) >= set
+}
+
 /// How much it falls each look, of `total` memory: 4 GiB of 64, so the
 /// reclaim a lower ceiling asks of systemd as it sets it stays small, while
 /// a quarter of memory comes back in four seconds.
@@ -242,10 +250,9 @@ impl Ceiling {
             .is_some_and(|from| now.saturating_duration_since(from) >= QUIET_FOR);
         // Jobs within a step of its ceiling is using it; more given to a
         // slice that isn't is room handed out untested.
-        let step = step(look.total);
-        let filled = look.current.saturating_add(step) >= set;
-        let raised = set.saturating_add(step).min(top) / MIB * MIB;
-        if quiet && filled && raised > set && !near(raised, set) {
+        let full = filled(look.current, set, look.total);
+        let raised = set.saturating_add(step(look.total)).min(top) / MIB * MIB;
+        if quiet && full && raised > set && !near(raised, set) {
             self.quiet_from = Some(now);
             return Some((raised, Why::Rise));
         }

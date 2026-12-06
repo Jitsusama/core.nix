@@ -91,6 +91,7 @@ pub mod replaced;
 pub mod scratch;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod serve;
+pub mod shared;
 pub mod sizes;
 pub mod snapshots;
 pub mod store_roots;

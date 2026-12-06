@@ -368,6 +368,12 @@ mod tests {
         assert_eq!(fresh, Turn::PutOff { named }, "untold once answered again");
     }
 
+    /// Why each stand-in stops a case asking it whether a unit is frozen,
+    /// since a thaw asks only whether one may be. Answered with an error
+    /// instead, the narrower question read as one more silence, and the
+    /// case of a thaw that times out passed asking it.
+    const NOT_ASKED: &str = "not asked whether frozen, only whether it may be";
+
     /// A service manager that thaws the writer 900 and never answers for
     /// any other.
     struct HalfAway;
@@ -389,6 +395,10 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
+            panic!("{NOT_ASKED}")
+        }
+
+        fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
             Err("Connection reset by peer".to_owned())
         }
 
@@ -417,6 +427,10 @@ mod tests {
         }
 
         fn frozen(&mut self, _: &str) -> Result<bool, String> {
+            panic!("{NOT_ASKED}")
+        }
+
+        fn may_be_frozen(&mut self, _: &str) -> Result<bool, String> {
             if self.away {
                 return Err("Connection reset by peer".to_owned());
             }
@@ -471,7 +485,11 @@ mod tests {
             self.replied
         }
 
-        fn frozen(&mut self, scope: &str) -> Result<bool, String> {
+        fn frozen(&mut self, _: &str) -> Result<bool, String> {
+            panic!("{NOT_ASKED}")
+        }
+
+        fn may_be_frozen(&mut self, scope: &str) -> Result<bool, String> {
             // An answer, or a connection lost, is no reply refused.
             self.replied = false;
             if self.silent.iter().any(|&pid| unit(pid) == scope) {
