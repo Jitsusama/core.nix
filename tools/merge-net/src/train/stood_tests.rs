@@ -104,12 +104,18 @@ impl World {
     /// Keep a `needs` asked at `commit` that named `tests` to run whole,
     /// answered by `program` from main's list.
     fn heard_by(&self, commit: &str, tests: &[&str], program: &str) {
+        self.heard_from(commit, tests, program, &self.list);
+    }
+
+    /// Keep a `needs` asked at `commit` that named `tests` to run whole,
+    /// answered by `program` from the list git names `list`.
+    fn heard_from(&self, commit: &str, tests: &[&str], program: &str, list: &str) {
         let named = Named {
             whole: tests.iter().map(|test| (*test).to_owned()).collect(),
             subtests: Vec::new(),
         };
         let said = Said {
-            list: Some(&self.list),
+            list: Some(list),
             by: Some(program),
             named: Some(&named),
         };
@@ -289,10 +295,89 @@ fn a_rider_that_fell_at_its_head_runs() {
         None,
         "a pass stood for a rider that fell off the train at its head"
     );
+    // Nor does the pass of a commit that fell stand for a rider pushed
+    // again with the same tree.
+    world.git(&["checkout", "--quiet", "--detach", &head]);
+    world.git(&["commit", "--quiet", "--allow-empty", "-m", "again"]);
+    let again = world.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        world.stood(&world.main, &[&again]),
+        None,
+        "the pass of a commit that fell off the train stood for a rider holding its tree"
+    );
     fs::remove_file(fell_folder(&world.root).join(&head)).unwrap();
+    assert_eq!(
+        world
+            .stood(&world.main, &[&again])
+            .map(|stood| stood.commit),
+        Some(head.clone()),
+        "the pass of a commit that never fell didn't stand for a rider holding its tree"
+    );
     assert!(
         world.stood(&world.main, &[&head]).is_some(),
         "a rider that never fell didn't land on its pass"
+    );
+    world.clear();
+}
+
+// A rider that fell runs again alone, whatever else holds its tree.
+#[test]
+fn a_rider_that_fell_runs_though_another_commit_holds_the_tree() {
+    let world = World::named("fell-beside");
+    let head = world.change(&world.main, "apart", "theirs\n");
+    let (gated, _) = world.candidate(&world.main, &[&head]);
+    world.git(&["branch", "gated", &gated]);
+    world.passes(&gated, &[]);
+    world.heard(&gated, &[]);
+    world.git(&["checkout", "--quiet", "--detach", &head]);
+    world.git(&["commit", "--quiet", "--allow-empty", "-m", "again"]);
+    let again = world.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        world
+            .stood(&world.main, &[&again])
+            .map(|stood| stood.commit),
+        Some(gated),
+        "the pass of a commit holding the rider's tree didn't stand for it"
+    );
+    fs::create_dir_all(fell_folder(&world.root)).unwrap();
+    fs::write(fell_folder(&world.root).join(&again), "it failed alone\n").unwrap();
+    assert_eq!(
+        world.stood(&world.main, &[&again]),
+        None,
+        "a rider that fell at its head landed on another commit's pass"
+    );
+    world.clear();
+}
+
+// The rules for which VM tests run may have moved on main since needs
+// answered, as `ready` holds a head to (`rules/heard.rs`).
+#[test]
+fn a_needs_answered_from_a_list_main_names_more_than_runs() {
+    let world = World::named("older-list");
+    // The rider touches a file main's list names the boot tests for.
+    fs::create_dir_all(world.repo.join("modules/boot")).unwrap();
+    let head = world.change(&world.main, "modules/boot/splash", "theirs\n");
+    world.passes(&head, &[]);
+    // A list from before main named that area, held by git as a file's
+    // text is.
+    fs::write(
+        world.root.join("older"),
+        "disk: modules/disk/* => vm-disk-*\n",
+    )
+    .unwrap();
+    let older = world.root.join("older").display().to_string();
+    let older = world.git(&["hash-object", "-w", &older]);
+    let program = named_by_git(&world.built).unwrap();
+    world.heard_from(&head, &[], &program, &older);
+    assert_eq!(
+        world.stood(&world.main, &[&head]),
+        None,
+        "a pass stood on a needs answered from a list main names more than, for its files"
+    );
+    world.heard(&head, &[]);
+    assert!(
+        world.stood(&world.main, &[&head]).is_some(),
+        "a needs answered from main's own list didn't stand"
     );
     world.clear();
 }
@@ -345,6 +430,15 @@ fn a_commit_no_gate_built_at_or_needs_wasnt_asked_at_runs() {
         world.stood(&world.main, &[&head]),
         None,
         "a pass stood on a run that built nothing"
+    );
+    // A run against a base main doesn't hold named less than a merge
+    // onto main moves.
+    let stacked = json!({ "dir": null, "printed": "", "run": ["--base", head] });
+    fs::write(world.passed.join(&head), format!("{stacked}\n")).unwrap();
+    assert_eq!(
+        world.stood(&world.main, &[&head]),
+        None,
+        "a pass stood on a run against a base main doesn't hold"
     );
     world.passes(&head, &[]);
     assert!(
