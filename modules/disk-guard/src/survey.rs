@@ -483,8 +483,8 @@ pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f6
     rested(ran, now) && changed(watch, ran, said_then)
 }
 
-/// Whether `since`, a producer's run or a survey that offered it nothing,
-/// is none or was `NEWS_REST` or more before `now`. One ahead of `now`, by
+/// Whether `since`, a producer's run or a pass its news set off that
+/// didn't run it, is none or was `NEWS_REST` or more before `now`. One ahead of `now`, by
 /// a clock set back since, holds nothing off.
 #[must_use]
 pub fn rested(since: Option<f64>, now: f64) -> bool {

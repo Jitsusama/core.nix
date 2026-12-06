@@ -962,7 +962,7 @@ fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
             (
                 runs(),
                 &memory["said"]["gc"],
-                memory["unoffered"]["gc"].as_f64()
+                memory["unrun"]["gc"].as_f64()
             ),
             (1, &said, Some(due.wall)),
             "a producer whose folder was {way} ran, spent its news or wasn't rested: {memory}"
@@ -977,12 +977,85 @@ fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
         guard.step(&at(3600.0), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
-            (runs(), &memory["unoffered"]["gc"]),
+            (runs(), &memory["unrun"]["gc"]),
             (2, &serde_json::Value::Null),
             "a producer whose folder was {way} and came back didn't run on what it heard \
              an hour on, or stayed rested: {memory}"
         );
     }
+}
+
+/// A producer run only from a filling band, whose news a healthy disk's
+/// producers' pass is offered but can't take, keeps what it heard and is
+/// heard again only an hour on, as one offered nothing is: only a run
+/// spends news, so the look a minute on surveyed it again, with a start
+/// and a pass in the journal each minute until the disk filled.
+#[test]
+fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
+    use disk_guard::config::Source;
+    use disk_guard::units::Span;
+    let home = Home::new();
+    let marker = home.root.join("ran");
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let gc = Source::Producer {
+        command: echo_ran(&marker),
+        path: home.root.clone(),
+        every: None,
+        from: Some(Band::Filling),
+        watch: vec![stamp.clone()],
+        timeout: Span(std::time::Duration::from_secs(10)),
+    };
+    let with_gc = |mut config: Config| {
+        config.sources.insert("gc".to_owned(), gc.clone());
+        config
+    };
+    let runs = || fs::read_to_string(&marker).map_or(0, |text| text.lines().count());
+    let start = wall().floor();
+    let at = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    // Run once on a nearly full disk, so its news is what it watches
+    // saying something new since.
+    let mut full = home.config("100%", "100%");
+    full.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
+    let mut guard = home.guard(with_gc(full));
+    guard.step(&at(0.0), &CALM).unwrap();
+    assert_eq!(runs(), 1, "a nearly full disk's pass didn't run it");
+    drop(guard);
+    let said = home.memory()["said"]["gc"].clone();
+    let before = home.journal().len();
+    fs::write(&stamp, "a version").unwrap();
+    let mut guard = home.guard(with_gc(home.config("0%", "0%")));
+    let produced = || {
+        let journal = home.journal().split_off(before);
+        let starts = journal.iter().filter(|line| line["event"] == "start");
+        starts.filter(|line| line["why"] == "producers").count()
+    };
+    guard.step(&at(3700.0), &CALM).unwrap();
+    guard.step(&at(3761.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (
+            runs(),
+            produced(),
+            &memory["said"]["gc"],
+            memory["unrun"]["gc"].as_f64()
+        ),
+        (1, 1, &said, Some(start + 3700.0)),
+        "a producer its pass couldn't take ran, was surveyed again a minute on, spent its \
+         news or wasn't rested: {memory}"
+    );
+    // Heard again once the hour is up, and rested again.
+    guard.step(&at(7300.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(), produced(), memory["unrun"]["gc"].as_f64()),
+        (1, 2, Some(start + 7300.0)),
+        "a producer its pass couldn't take wasn't heard again an hour on: {memory}"
+    );
 }
 
 /// The walks outside passes, each journaled with what it read from disk.

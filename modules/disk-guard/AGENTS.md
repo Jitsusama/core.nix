@@ -403,9 +403,11 @@ or launchd, and [`home.nix`][2] the account's.
   folders on no disk watched, journals no walk either. A survey whose
   start is on one disk and whose pass ran on another journals both, and
   the pass's `surveyed` and `survey_read` are the walk's own seconds
-  and read again, not a second walk. A producer offered nothing, its
-  folder gone, no folder or kept, keeps what it heard, so it runs once
-  the folder is back, but is heard again only an hour on, as after a
+  and read again, not a second walk. A producer its news didn't run,
+  offered nothing with its folder gone, no folder or kept, or offered a
+  run its pass can't take, as one with no `every` run from a filling
+  band is on a pass planned as healthy upkeep, keeps what it heard, so
+  it runs once it can, but is heard again only an hour on, as after a
   run, which the guard's log says; else each minute's look would survey
   it again for nothing. Reading what producers watch comes before any
   start, so a step held there journals nothing.

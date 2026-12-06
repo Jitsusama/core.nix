@@ -140,33 +140,42 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
-        self.rest_unoffered(tick, &names, &offers);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
+        // One a failed pass didn't run is heard again the minute after.
+        if produced.is_ok() {
+            self.rest_unrun(tick, &names, &offers);
+        }
         // One that offered nothing ran no pass to end the telling.
         self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
     }
 
-    /// Notes when the survey offered each of `names` nothing, its folder
-    /// gone, no folder or kept, so the owners' look hears it again only an
-    /// hour on: news is spent only by a run, and the look a minute on
-    /// would otherwise survey for nothing each minute the folder stayed
-    /// away. What it heard is kept rather than spent, so it runs once the
-    /// folder is back, the way it would have the minute after.
-    fn rest_unoffered(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
+    /// Notes each of `names` the producers' pass didn't run, so the owners'
+    /// look hears it again only an hour on: news is spent only by a run,
+    /// and the look a minute on would otherwise survey for nothing each
+    /// minute. Its survey offered it nothing, its folder gone, no folder
+    /// or kept, or offered a run its pass can't take, as one with no
+    /// schedule run from a filling band can't be on a pass planned as
+    /// healthy upkeep is. What it heard is kept rather than spent, so it
+    /// runs once it can, the way it would have the minute after.
+    fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
         for name in names {
+            // Each command a pass tried is stamped with its step, failed or
+            // not, and spent its news.
+            if self.memory.ran.get(name).copied() == Some(tick.wall) {
+                self.memory.unrun.remove(name);
+                continue;
+            }
             let offered = offers
                 .iter()
                 .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
-            if offered {
-                self.memory.unoffered.remove(name);
+            let why = if offered {
+                "its pass taking none"
             } else {
-                say!(
-                    "disk-guard: producer {name} was offered nothing, {}; heard again an hour on",
-                    "its folder gone, no folder or kept"
-                );
-                self.memory.unoffered.insert(name.clone(), tick.wall);
-            }
+                "offered nothing, its folder gone, no folder or kept"
+            };
+            say!("disk-guard: producer {name} didn't run, {why}; heard again an hour on");
+            self.memory.unrun.insert(name.clone(), tick.wall);
         }
     }
 
