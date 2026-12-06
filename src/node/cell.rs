@@ -9,8 +9,8 @@
 //! Every cell is made again at each change, as the networks are, and a
 //! watch is sent only the cells that changed (`daemon::changes`). Each is
 //! held as the bytes it is sent as, made one at a time, so ten thousand
-//! build within 30 MB, in time that grows with them, as `tests/cells.rs`
-//! shows.
+//! build within 32 MB with every session woven in a network of ties, in
+//! time that grows with them, as `tests/cells.rs` shows.
 
 use std::collections::BTreeMap;
 
@@ -22,7 +22,7 @@ use crate::networks::Is;
 pub const KIND: &str = "cell";
 
 /// The fields of a cell that change while it lives.
-pub const LIVE: [&str; 25] = [
+pub const LIVE: [&str; 26] = [
     "title",
     "window",
     "standing",
@@ -48,6 +48,7 @@ pub const LIVE: [&str; 25] = [
     "started_by",
     "started_by_from",
     "made_by",
+    "woven",
 ];
 
 /// Every cell the node's records make, by key, each session standing as

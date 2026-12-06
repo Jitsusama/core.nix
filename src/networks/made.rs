@@ -3,6 +3,7 @@
 //! swarm's teams, quests and repositories say, the machines' own, and an
 //! outside network for each source the receptors sense.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io;
 use std::path::Path;
@@ -105,13 +106,52 @@ impl Mycelium {
     /// The same mycelium with a network of ties for each of `woven` that
     /// two of its cells are in, each named `ties.<name>` and titled by the
     /// project, else the repository, holding most of its cells, and its
-    /// cells told they are in it. A network of ties is who works with whom
+    /// cells told they are in it. Each session `woven` names says that
+    /// network's name as its `woven`, whether or not a network formed of
+    /// it here: one whose other cells this mycelium holds none of is
+    /// still woven there, as the node's `woven` record says. A session
+    /// two of `woven` name, as two names that read alike in upper case
+    /// may, is in the first to name it alone, so its `woven` and its
+    /// networks never say two. A network of ties is who works with whom
     /// now, so it holds sessions only, each once, and its cells stay in
     /// the order the weaving put them, the most strongly tied first; its
     /// bridges are those among them. One whose name another network
     /// already has is left out, so a name always says one network.
     #[must_use]
     pub fn with_ties(mut self, woven: &[Woven]) -> Self {
+        // What is held only while the ties are read goes before the
+        // networks are put in order, so a realm of thousands holds no
+        // more at once than its networks and cells.
+        let Tied {
+            formed,
+            networks: mut tied,
+            woven_of,
+        } = self.tied(woven);
+        for (cell, at) in self.cells.iter_mut().zip(woven_of) {
+            let Some(at) = at else {
+                cell.woven = None;
+                continue;
+            };
+            cell.woven = Some(woven[at].name.as_str().into());
+            if let Some(name) = &formed[at] {
+                cell.networks.push(name.clone());
+            }
+        }
+        if tied.is_empty() {
+            return self;
+        }
+        tied.append(&mut self.networks);
+        self.networks = ordered(tied);
+        // The places from before go first, so two of them are never
+        // held at once.
+        self.places = Places::default();
+        self.places = Places::of(&self.networks, &self.cells);
+        self
+    }
+
+    /// What `woven` ties of this mycelium: the network each formed
+    /// here, and where in `woven` each cell is named.
+    fn tied(&self, woven: &[Woven]) -> Tied {
         // By name in upper case, as ties name their cells.
         let sessions: HashMap<String, &Cell> = self
             .cells
@@ -119,61 +159,85 @@ impl Mycelium {
             .filter(|cell| cell.is == Is::Session)
             .map(|cell| (cell.name.to_ascii_uppercase(), cell))
             .collect();
-        let mut named: BTreeSet<String> = self
-            .networks
+        // Which of `woven` each session is in, by its name, and each of
+        // `woven`'s sessions in the weaving's order.
+        let mut woven_in: HashMap<&str, usize> = HashMap::new();
+        let members: Vec<Vec<&Cell>> = woven
             .iter()
-            .map(|network| network.name.clone())
-            .collect();
-        let mut tied: Vec<Network> = woven
-            .iter()
-            .filter_map(|network| {
-                let mut seen = BTreeSet::new();
-                let cells: Vec<&Cell> = network
+            .enumerate()
+            .map(|(at, network)| {
+                network
                     .cells
                     .iter()
                     .filter_map(|name| sessions.get(&name.to_ascii_uppercase()).copied())
-                    .filter(|cell| seen.insert(cell.name.as_str()))
-                    .collect();
+                    .filter(|cell| match woven_in.entry(cell.name.as_str()) {
+                        Entry::Vacant(free) => {
+                            free.insert(at);
+                            true
+                        }
+                        Entry::Occupied(_) => false,
+                    })
+                    .collect()
+            })
+            .collect();
+        // Where each network held already is, by its name, the first of
+        // a name where two share one.
+        let mut placed: HashMap<&str, usize> = HashMap::new();
+        for (place, network) in self.networks.iter().enumerate() {
+            placed.entry(network.name.as_str()).or_insert(place);
+        }
+        let mut named: BTreeSet<String> = BTreeSet::new();
+        // The name of the network each of `woven` formed here, by its
+        // place in `woven`: none where fewer than two of its cells are
+        // held or its name was taken.
+        let formed: Vec<Option<String>> = woven
+            .iter()
+            .zip(&members)
+            .map(|(network, cells)| {
+                let name = format!("ties.{}", network.name);
+                let free = !placed.contains_key(name.as_str()) && named.insert(name.clone());
+                (cells.len() >= 2 && free).then_some(name)
+            })
+            .collect();
+        let tied: Vec<Network> = woven
+            .iter()
+            .zip(&members)
+            .zip(&formed)
+            .filter_map(|((network, cells), name)| {
+                let name = name.as_deref()?;
                 let bridging: BTreeSet<&str> = network
                     .bridges
                     .iter()
-                    .filter_map(|bridge| sessions.get(&bridge.to_ascii_uppercase()))
+                    .filter_map(|name| sessions.get(&name.to_ascii_uppercase()))
                     .map(|cell| cell.name.as_str())
                     .collect();
-                let name = format!("ties.{}", network.name);
-                (cells.len() >= 2 && named.insert(name.clone())).then(|| Network {
-                    title: shared_title(&self.networks, &cells),
+                Some(Network {
+                    title: shared_title(&self.networks, &placed, cells),
                     bridges: cells
                         .iter()
                         .filter(|cell| bridging.contains(cell.name.as_str()))
                         .map(|cell| cell.name.clone())
                         .collect(),
-                    ..network_of(&name, Shape::Ties, &cells)
+                    ..network_of(name, Shape::Ties, cells)
                 })
             })
             .collect();
-        if tied.is_empty() {
-            return self;
-        }
-        let mut tied_in: HashMap<&str, &str> = HashMap::new();
-        for network in &tied {
-            for cell in &network.cells {
-                tied_in.insert(cell, &network.name);
-            }
-        }
-        let tied_in: HashMap<String, String> = tied_in
-            .into_iter()
-            .map(|(cell, network)| (cell.to_owned(), network.to_owned()))
+        // Where in `woven` each cell is named, by its place among the
+        // cells, so none is looked up by name twice. A machine or a
+        // receptor is in none, though it be named as a session is.
+        let woven_of: Vec<Option<usize>> = self
+            .cells
+            .iter()
+            .map(|cell| {
+                let named = woven_in.get(cell.name.as_str()).copied();
+                named.filter(|_| cell.is == Is::Session)
+            })
             .collect();
-        for cell in &mut self.cells {
-            if let Some(network) = tied_in.get(&cell.name) {
-                cell.networks.push(network.clone());
-            }
+        Tied {
+            formed,
+            networks: tied,
+            woven_of,
         }
-        tied.append(&mut self.networks);
-        self.networks = ordered(tied);
-        self.places = Places::of(&self.networks, &self.cells);
-        self
     }
 
     /// The mycelium of `realm` that the node's `teams` and `machines`
@@ -326,6 +390,7 @@ fn bare(name: String, is: Is) -> Cell {
         trees: Vec::new(),
         shares: Vec::new(),
         networks: Vec::new(),
+        woven: None,
     }
 }
 
@@ -885,6 +950,7 @@ fn session_cell(session: &Value) -> Option<Cell> {
         trees,
         shares: super::shares_of(&session["presence"]),
         networks,
+        woven: None,
     })
 }
 
@@ -965,29 +1031,51 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
     }
 }
 
+/// What a weaving's networks tie of a mycelium.
+struct Tied {
+    /// The name of the network each of the woven formed, by its place
+    /// among them: none where fewer than two of its cells are held or
+    /// its name was taken.
+    formed: Vec<Option<String>>,
+    /// The networks formed, in the weaving's order.
+    networks: Vec<Network>,
+    /// Where among the woven each session is named, by its place among
+    /// the cells: none for a cell that is no session.
+    woven_of: Vec<Option<usize>>,
+}
+
 /// What most of `cells` share, as the title, else the short name, of the
 /// project among `networks` holding most of them, or where none holds
 /// half, the repository holding most; or where neither does, the project
 /// holding most of them while it holds two. None where nothing is shared.
-fn shared_title(networks: &[Network], cells: &[&Cell]) -> Option<String> {
+/// `placed` says where each of `networks` is by its name, so only the
+/// networks these cells name are counted, however many there are.
+fn shared_title(
+    networks: &[Network],
+    placed: &HashMap<&str, usize>,
+    cells: &[&Cell],
+) -> Option<String> {
+    // How many of `cells` each network holds, by its place, in the order
+    // networks are made in.
+    let mut held: BTreeMap<usize, usize> = BTreeMap::new();
+    for cell in cells {
+        // A cell names each of its networks once, as they were made.
+        for name in &cell.networks {
+            if let Some(place) = placed.get(name.as_str()) {
+                *held.entry(*place).or_default() += 1;
+            }
+        }
+    }
     let holding = |shape: Shape| {
-        networks
-            .iter()
-            .filter(|network| network.shape == shape)
-            .map(|network| {
-                let held = cells
-                    .iter()
-                    .filter(|cell| cell.networks.contains(&network.name))
-                    .count();
-                (held, network)
-            })
+        held.iter()
+            .map(|(place, held)| (*held, &networks[*place]))
+            .filter(|(_, network)| network.shape == shape)
             // The first of those holding as many, so the order networks
             // are made in decides, never the order of a map.
             .fold(None, |most: Option<(usize, &Network)>, each| match most {
                 Some(most) if most.0 >= each.0 => Some(most),
                 _ => Some(each),
             })
-            .filter(|(held, _)| *held > 0)
     };
     let said = |network: &Network| {
         network

@@ -1141,7 +1141,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let began = &self.sensing.began;
         let shown = asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
         if self.fences.raise(&shown) {
-            self.said.sessions.send_modify(|said| *said += 1);
+            self.said.sessions_said();
         }
         let seen: BTreeMap<String, Kind> = sessions
             .iter()

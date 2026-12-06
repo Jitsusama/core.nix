@@ -52,8 +52,9 @@ fn ten_thousand_cells_make_their_cell_records_within_the_bar() {
         // a realm with none woven held 29.6 MB (6 December 2026). That
         // is past the 30 MB the map and the launcher are held to, by
         // what a weaving of every cell adds; the bar stands as near
-        // over what was measured as it stood before.
-        32_000_000,
+        // over what was measured as it stood before. With none woven
+        // it is held to that 30 MB still.
+        [32_000_000, 30_000_000],
         &GROWTH,
         |holding| mycelium::node::cell_records(holding, &|_| None),
     );

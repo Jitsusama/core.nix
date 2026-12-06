@@ -4149,8 +4149,8 @@ struct Shared<S> {
     fences: Arc<fences::Seen>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
-    /// Where each cell was woven into a network of ties last, which the
-    /// next weaving starts from.
+    /// The networks of ties as last woven, and how often a weaving
+    /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
@@ -4317,6 +4317,14 @@ struct Shared<S> {
 /// have, for the daemon interface's watches.
 struct Said {
     sessions: watch::Sender<u64>,
+    /// Told as the sessions are, whose records the networks are made
+    /// of, and as a weaving wove other networks than the one before,
+    /// which the networks of ties among them are made of.
+    networks: watch::Sender<u64>,
+    /// Told as the cells are, which the networks of ties are woven of,
+    /// and as a weaving moved at all: a network of ties' record says
+    /// its cells' order and its bridges, which no cell's does.
+    woven: watch::Sender<u64>,
     machines: watch::Sender<u64>,
     messages: watch::Sender<u64>,
     /// Told as the receptors' files change, which is what signalling
@@ -4345,6 +4353,8 @@ impl Default for Said {
     fn default() -> Self {
         Self {
             sessions: watch::Sender::new(0),
+            networks: watch::Sender::new(0),
+            woven: watch::Sender::new(0),
             machines: watch::Sender::new(0),
             messages: watch::Sender::new(0),
             receptors: watch::Sender::new(0),
@@ -4362,9 +4372,49 @@ impl Said {
     /// Tells the watches of the sessions, and of the cells, that the
     /// sessions may have changed.
     fn sessions_moved(&self) {
-        self.sessions.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.sessions_said();
+        self.cells_moved();
         self.ended_moved();
+    }
+
+    /// Tells the watches of the cells, and of the networks of ties
+    /// woven of them, that the cells may have changed.
+    fn cells_moved(&self) {
+        self.cells.send_modify(|said| *said += 1);
+        self.woven.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of the cells, of their ties and of the
+    /// networks that a session carried here was read with the cell it
+    /// brought: the cell's name and its ties change with it, and each
+    /// network's record names the session as it goes by now.
+    fn arrived(&self) {
+        self.cells_moved();
+        self.ties.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of the sessions, and of the networks made of
+    /// them, that what a session's record says may have changed, where
+    /// no cell's did.
+    fn sessions_said(&self) {
+        self.sessions.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of what is made of a weaving that one moved
+    /// from the one before: the networks and the networks of ties
+    /// always, and the cells where some cell's network did (`cells`),
+    /// since a cell's record says nothing of the order it stands in
+    /// or of a bridge, which move with every few messages. A
+    /// session's own record says nothing of a weaving, so its watches
+    /// are left asleep.
+    fn woven_moved(&self, cells: bool) {
+        if cells {
+            self.cells.send_modify(|said| *said += 1);
+        }
+        self.woven.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
     }
 
     /// Tells the watches of the ended sessions that what they are made of
@@ -4377,7 +4427,7 @@ impl Said {
     /// machines may have changed.
     fn machines_moved(&self) {
         self.machines.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.cells_moved();
     }
 
     /// Tells the watches of the messages, and of the ties, that a message
@@ -4406,7 +4456,7 @@ impl Said {
     /// and its file doesn't: so nothing that waits on the files wakes.
     fn wanted_moved(&self) {
         self.served.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.cells_moved();
     }
 }
 
@@ -4768,11 +4818,15 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
         match kind {
             // A team changes only as its sessions do; a quest's new title
-            // shows with the next change to any. A network also holds the
+            // shows with the next change to any.
+            // An event comes with its session's presence.
+            "session" | team::KIND | EVENT => Some(self.said.sessions.subscribe()),
+            // A network changes as its sessions do and, for one of ties,
+            // as a weaving wove other networks, so the network a cell's
+            // record names is sent as that cell is. It also holds the
             // machines, which come and go far more seldom than sessions
             // change, so a machine come or gone shows with the next.
-            // An event comes with its session's presence.
-            "session" | team::KIND | network::KIND | EVENT => Some(self.said.sessions.subscribe()),
+            network::KIND => Some(self.said.networks.subscribe()),
             // A network forms, is left and fades as a making sees it,
             // which the minute's pass makes too, so one fading on time
             // alone is told.
@@ -4797,8 +4851,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             words::KIND | kept::KIND | hub::KIND => Some(self.said.sessions.subscribe()),
             // A network of ties is woven again as cells come, go, change or
             // arrive, which renames them, so an hour of talk never reweaves
-            // it at each message.
-            woven::KIND => Some(self.said.cells.subscribe()),
+            // it at each message, and is told as a weaving moved at all.
+            woven::KIND => Some(self.said.woven.subscribe()),
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND => Some(self.said.ended.subscribe()),
@@ -7851,10 +7905,21 @@ impl<S: Store> Shared<S> {
     }
 
     /// The records of the networks of ties `weave` holds, a session that
-    /// arrived named as it goes by.
+    /// arrived named as it goes by, each titled as the cell it is named
+    /// for is.
     fn woven_records_of(&self, weave: &woven::Weave) -> BTreeMap<String, daemon::Record> {
-        let own = self.arrivals.own(&self.lock().state.sessions());
-        woven::records(weave, &own)
+        let mut sessions = self.lock().state.sessions();
+        let own = self.arrivals.own(&sessions);
+        // Named as they stand as cells, so each network's first cell is
+        // found as the cell records name it and titled as they title it.
+        self.arrivals.named(&mut sessions);
+        let parked = standing::parked(&self.parked);
+        let read = |session: &Session| {
+            let here = session.machine == self.machine;
+            let standing = standing::standing(session, here, &parked, &self.boot);
+            network::lean(session, &self.machine, standing)
+        };
+        woven::records(weave, &own, &woven::titles(weave, &sessions, read))
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
@@ -7862,11 +7927,25 @@ impl<S: Store> Shared<S> {
     /// it did then. The time and the names are read once the weaving is
     /// taken, then the node, then its arrivals, as every reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
-        self.weaving.woven(
-            || jiff::Timestamp::now().as_millisecond(),
-            || self.who(),
-            |who, now| self.ties_named(who, now),
-        )
+        self.woven_at(|| jiff::Timestamp::now().as_millisecond())
+    }
+
+    /// [`Self::woven`] at the time `clock` says. A weaving that moved
+    /// from the one before tells those watching what is made of it: a
+    /// weaving moves with the talk as well as with who is here, and a
+    /// cell's `woven`, its networks and the networks of ties they name
+    /// are read by three watches, each on a channel of its own, so each
+    /// is told to read the one weaving that now stands. Those watching
+    /// cells are told only where a cell's network moved.
+    fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
+        let weave = self
+            .weaving
+            .woven(clock, || self.who(), |who, now| self.ties_named(who, now));
+        match self.weaving.untold() {
+            woven::Moved::Nothing => {}
+            moved => self.said.woven_moved(moved == woven::Moved::Cells),
+        }
+        weave
     }
 
     /// The records `making` makes of what the node holds, as the networks
@@ -8445,10 +8524,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now().as_millisecond();
         if self.arrivals.read(scratch, &self.machine, &sessions, now) {
-            // A cell's name and its ties both change with what arrived, and
-            // the networks are drawn from the cells.
-            self.said.cells.send_modify(|told| *told += 1);
-            self.said.ties.send_modify(|told| *told += 1);
+            self.said.arrived();
         }
     }
 
@@ -10571,7 +10647,7 @@ impl<S: Store> Shared<S> {
         });
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
-        self.said.sessions.send_modify(|said| *said += 1);
+        self.said.sessions_said();
         self.tell_carries();
         Ok(())
     }
@@ -11016,7 +11092,7 @@ impl<S: Store> Shared<S> {
             .await
             .unwrap_or_default();
             if self.fences.raise(&shown) {
-                self.said.sessions.send_modify(|said| *said += 1);
+                self.said.sessions_said();
                 told.mark_unchanged();
             }
             if told.changed().await.is_err() {
@@ -12269,7 +12345,7 @@ impl<S: Store> Shared<S> {
         }
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
-        self.said.sessions.send_modify(|said| *said += 1);
+        self.said.sessions_said();
         self.tell_carries();
         self.steer_here(&steer, std::slice::from_ref(target))
     }
@@ -54735,11 +54811,7 @@ esac
     /// when next asked.
     fn woven_later(shared: &Shared<Memory>, later: i64) {
         let then = jiff::Timestamp::now().as_millisecond() + later;
-        shared.weaving.woven(
-            || then,
-            || shared.who(),
-            |who, now| shared.ties_named(who, now),
-        );
+        shared.woven_at(|| then);
     }
 
     // For the map (Joel, 2026-12-05): work coalesces into networks of
