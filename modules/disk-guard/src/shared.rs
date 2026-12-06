@@ -50,7 +50,11 @@ pub struct Unread {
     pub at: Option<Place>,
 }
 
-/// A line and a column in a ledger's text, each counted from 1.
+/// A line in a ledger's text, counted from 1, and a column in it as
+/// `serde_json` counts one: the bytes from the line's start to where its
+/// reader stopped, so 0 where the text ends just after a line break, and
+/// on a ledger of one line what `head -c` takes, not an editor's column
+/// where a name has accents.
 pub type Place = (usize, usize);
 
 /// The part of a ledger the guard reads. Every ledger mycelium writes has
@@ -202,7 +206,7 @@ fn parsed(text: &[u8]) -> Result<BTreeSet<String>, (String, Option<Place>)> {
     }
     serde_json::from_slice::<Ledger>(text)
         .map(|ledger| ledger.scratch)
-        .map_err(|error| unplaced(&error))
+        .map_err(|error| place_apart(&error))
 }
 
 /// What `error` says is wrong, and apart from it where in the text: a
@@ -211,7 +215,7 @@ fn parsed(text: &[u8]) -> Result<BTreeSet<String>, (String, Option<Place>)> {
 /// to say again, while in a ledger of megabytes on one line the place is
 /// what finds a syntax fault. Words that don't end in the place are kept
 /// whole, with no place apart.
-fn unplaced(error: &serde_json::Error) -> (String, Option<Place>) {
+fn place_apart(error: &serde_json::Error) -> (String, Option<Place>) {
     let said = error.to_string();
     let (line, column) = (error.line(), error.column());
     match said.strip_suffix(&format!(" at line {line} column {column}")) {

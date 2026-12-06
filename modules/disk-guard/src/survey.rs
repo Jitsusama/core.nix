@@ -165,13 +165,20 @@ pub struct LedgerNote {
     pub keeps: bool,
     /// The rest of the sentence after the path.
     pub tail: String,
-    /// Where in a ledger it went wrong, said after `tail` but not judged
-    /// by, since a ledger rewritten at a new length moves it; empty where
-    /// there's no place to say.
+    /// Where in a ledger its reader stopped, said after `tail` but not
+    /// judged by, since a ledger rewritten at a new length moves it; empty
+    /// where there's no place to say.
     pub place: String,
 }
 
 impl LedgerNote {
+    /// The line said of `path`, all but its level mark: what a person
+    /// reads, so it's what a test holds.
+    #[must_use]
+    pub fn said_of(&self, path: &Path) -> String {
+        format!("disk-guard: {} {}{}", path.display(), self.tail, self.place)
+    }
+
     /// Whether this says what `other` says, all but where.
     #[must_use]
     pub fn says_as(&self, other: &LedgerNote) -> bool {

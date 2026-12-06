@@ -45,7 +45,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
-use update_to_main::follow::{self, Follower};
+use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
 use update_to_main::{ask, serve, session};
@@ -353,11 +353,19 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     follower.saw_switch(at);
                 }
                 follower.saw(follow::someone_here(), Instant::now());
-                let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
-                    built_elsewhere.asking(&config, &heads, follower.runs_heads())
-                } else {
-                    built_elsewhere.ahead(&config, &mut follower, &heads, &ended, every);
-                    None
+                let elsewhere = config.built_elsewhere.is_some();
+                let asking = match follower.look(&heads, &ended, Instant::now(), every, elsewhere) {
+                    Some(look @ Look::Ask) => {
+                        match built_elsewhere.asking(&config, &heads, follower.runs_heads(), look) {
+                            Looked::Asks(at, asking) => Some((at, asking)),
+                            Looked::Held | Looked::Nothing => None,
+                        }
+                    }
+                    Some(look @ Look::Ahead) => {
+                        built_elsewhere.ahead(&config, &mut follower, &heads, look);
+                        None
+                    }
+                    None => None,
                 };
                 // Asked at the heads its system was built at, which may be
                 // behind the look's (`follow::built_at`); a refusal is held
@@ -454,24 +462,26 @@ impl Elsewhere {
 
     /// Has a system built elsewhere at `heads` while a switch spaces the
     /// next ask, once at each heads, so the ask that follows finds it
-    /// here; what it would ask is said and dropped until then.
-    fn ahead(
-        &mut self,
-        config: &Config,
-        follower: &mut Follower,
-        heads: &Followed,
-        ended: &str,
-        every: Duration,
-    ) {
-        if config.built_elsewhere.is_some()
-            && follower.should_build_ahead(heads, ended, Instant::now(), every)
-            && let Some((at, had)) = self.asking(config, heads, follower.runs_heads())
-            && follower.had_ahead(heads, &at)
-        {
-            println!(
-                "{}",
-                update_to_main::stamped(&follow::had_ahead_at(&at, had.system()))
-            );
+    /// built; what it would ask is said and dropped until then. The
+    /// command is told `look`, the follower's look ahead, so it may bring
+    /// nothing in until the ask, which counts the heads as looked at
+    /// ahead and is said once.
+    fn ahead(&mut self, config: &Config, follower: &mut Follower, heads: &Followed, look: Look) {
+        match self.asking(config, heads, follower.runs_heads(), look) {
+            Looked::Asks(at, had) => {
+                if follower.had_ahead(heads, &at) {
+                    println!(
+                        "{}",
+                        update_to_main::stamped(&follow::had_ahead_at(&at, had.system()))
+                    );
+                }
+            }
+            Looked::Held => {
+                if follower.held_ahead(heads) {
+                    println!("{}", update_to_main::stamped(&follow::held_ahead_at(heads)));
+                }
+            }
+            Looked::Nothing => {}
         }
     }
 
@@ -483,23 +493,27 @@ impl Elsewhere {
     /// behind `heads` (`follow::built_at`), unless they're `runs`, the
     /// heads the machine runs, or its last ask behind them is held back.
     /// While a system refused at these heads is held back the command
-    /// isn't run, so its door isn't asked again either.
+    /// isn't run, so its door isn't asked again either. The command is
+    /// told `look`, and what it said is judged by the look
+    /// (`Look::answer`).
     fn asking(
         &mut self,
         config: &Config,
         heads: &Followed,
         runs: Option<&Followed>,
-    ) -> Option<(Followed, Asking)> {
+        look: Look,
+    ) -> Looked {
         let Some(said) = config.built_elsewhere.as_deref() else {
-            return Some((heads.clone(), Asking::Built));
+            return Looked::Asks(heads.clone(), Asking::Built);
         };
         let why = if let Some(why) = self.refused.holding(heads, Instant::now()) {
             why
         } else if !heads.contains_key(follow::MAIN) {
             follow::no_main()
         } else {
-            match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN) {
-                Ok(Some(path)) => match follow::built_at(heads, Path::new(&path), runs) {
+            let said = follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN, look);
+            match look.answer(said) {
+                Answer::Named(path) => match follow::built_at(heads, Path::new(&path), runs) {
                     Ok(built) => {
                         let held = if built == *heads {
                             None
@@ -510,15 +524,18 @@ impl Elsewhere {
                             (Some(why), _) => why,
                             (None, Some(at)) => {
                                 self.unbuilt = None;
-                                return Some((built, Asking::Elsewhere(at)));
+                                return Looked::Asks(built, Asking::Elsewhere(at));
                             }
                             (None, None) => follow::no_main(),
                         }
                     }
                     Err(why) => why,
                 },
-                Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
-                Err(why) => why,
+                Answer::Held => {
+                    self.unbuilt = None;
+                    return Looked::Held;
+                }
+                Answer::Unbuilt(why) => why,
             }
         };
         if self.unbuilt.as_ref() != Some(&why) {
@@ -528,8 +545,18 @@ impl Elsewhere {
             );
             self.unbuilt = Some(why);
         }
-        None
+        Looked::Nothing
     }
+}
+
+/// What a look at main's heads came to.
+enum Looked {
+    /// What to ask, at the heads it asks at.
+    Asks(Followed, Asking),
+    /// Ahead, the command holds its system back for the ask.
+    Held,
+    /// Nothing to ask, for a why said once until it changes.
+    Nothing,
 }
 
 /// Starts the system's newer update-to-main in this one's place, with the
