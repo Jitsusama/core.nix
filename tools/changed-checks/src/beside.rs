@@ -368,10 +368,7 @@ impl<'slots> Side<'slots> {
             if let Some(why) = gone() {
                 return Err(why);
             }
-            // A stand-in for the red: what the base's side is owed counts
-            // only once the places are given up, which is asked above.
-            let owed = room.owed && room.given_up;
-            let yields = !self.first && (room.ahead > 0 || owed);
+            let yields = !self.first && (room.ahead > 0 || room.owed);
             let free = room.under_way == 0 || (room.under_way < slots.most && may_begin());
             if free && !yields {
                 room.under_way += 1;
