@@ -28,6 +28,10 @@ pub struct Sent {
     pub bytes: Option<u64>,
     /// The subtests its log said failed.
     pub failed: BTreeSet<String>,
+    /// Whether it is taken as failed in a build that can't be held to
+    /// what the run compared, which one of a published commit never
+    /// is: no test of such a log is a known failure of its check.
+    pub uncompared: bool,
 }
 
 /// Whether a builder is lent: the first line of `store` in nix-offload's
@@ -93,6 +97,7 @@ pub fn build(flake: &str, system: &str, checks: &[&str], journal: &Path) -> Resu
         there: noted.as_ref().is_some_and(|line| line["on"].is_string()),
         bytes: noted.and_then(|line| line["sent"].as_u64()),
         failed,
+        uncompared: false,
     })
 }
 

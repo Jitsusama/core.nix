@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::Quiet;
+use super::tell::plain;
 
 /// A step a session was asked to take up: the spell it was asked in, when,
 /// and the step, so it isn't asked of the same step twice.
@@ -61,7 +62,27 @@ pub const ANSWERS_WITHIN: i64 = 2 * 60;
 /// minutes' lateness, so one tick that never ran breaks none though
 /// the next starts late. Past it cadence wasn't looking, and what it
 /// saw at either end says nothing of between.
-const ONE_STRETCH: i64 = 13 * 60;
+pub(super) const ONE_STRETCH: i64 = 13 * 60;
+
+/// Whether the tick at `now` is the second running to find what one
+/// tick alone may show by a flicker, as a presence unread while it is
+/// written or a helper unspared while its quest's holder is between
+/// two steps, the first to find it having run at `first`; and the tick
+/// the next is counted from. Two ticks running are those that see a
+/// session under way as one stretch: `ANSWERS_WITHIN` apart at the
+/// least and `ONE_STRETCH` at the most. Two closer are one run by hand
+/// on another's heels, so the first still counts; past it, or with the
+/// clock set back, cadence wasn't looking between, and this tick is a
+/// first of its own. A count of runs alone took a tick by hand a
+/// second after the timer's for the second, and two flickers a night
+/// apart for one that lasted.
+pub(super) fn found_twice(first: Option<i64>, now: i64) -> (bool, i64) {
+    match first.map(|first| (first, now - first)) {
+        Some((_, apart)) if (ANSWERS_WITHIN..=ONE_STRETCH).contains(&apart) => (true, now),
+        Some((first, apart)) if (0..ANSWERS_WITHIN).contains(&apart) => (false, first),
+        _ => (false, now),
+    }
+}
 
 /// What a session's orchestrator last heard of it at two hours idle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,11 +111,12 @@ pub struct Heard {
     /// and the loop read again after a tick that missed it is not.
     #[serde(default)]
     pub standing: BTreeSet<String>,
-    /// Whether the tick before found its presence unread, or it spared
-    /// no longer: either may be one tick's flicker, so only a second
-    /// tick running forgets it.
-    #[serde(default)]
-    pub blinked: bool,
+    /// The first tick to find it spared no longer, while each since
+    /// has: that may be one tick's flicker, so only a second tick
+    /// running forgets it (see `found_twice`). A tick that reads no
+    /// presence of it says nothing of its spare, and leaves this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unspared: Option<i64>,
     /// The spell a line was last withheld in for it, so the journal
     /// says so once a spell.
     #[serde(default)]
@@ -115,34 +137,35 @@ pub enum Wrote {
 
 impl Heard {
     /// Notes what the tick at `now` sees of its session, whose presences
-    /// read are `copies`, and says why it stands no longer, if it
-    /// doesn't. A session read twice, as one a host left a presence of
-    /// beside the one running, is judged by its running presences
-    /// alone, so the one left behind neither keeps this standing nor
-    /// ends a stretch of work. A presence unread, or one spared no
-    /// longer, is forgotten only at the second tick running that finds
-    /// it so: a quest's holder between two steps unspares its helpers
-    /// for a tick, and a presence being written reads as none.
+    /// read are `copies`, one at the least, and says why it stands no
+    /// longer, if it doesn't. A session read twice, as one a host left
+    /// a presence of beside the one running, is judged by its running
+    /// presences alone, so the one left behind neither keeps this
+    /// standing nor ends a stretch of work. One spared no longer is
+    /// forgotten only at the second tick running that finds it so: a
+    /// quest's holder between two steps unspares its helpers for a
+    /// tick. A session no presence is read of is `Told::gone`'s to
+    /// judge, with all else kept of it.
     pub(super) fn watched(&mut self, copies: &[&Quiet], now: i64) -> Option<&'static str> {
         let running: Vec<&Quiet> = copies.iter().copied().filter(|s| s.running).collect();
         let live: &[&Quiet] = if running.is_empty() { copies } else { &running };
         self.sees(live, now);
-        let lapses: Vec<(bool, &str)> = if live.is_empty() {
-            vec![(true, "its presence was read at neither of two ticks")]
-        } else {
-            live.iter().filter_map(|s| self.lapse(s)).collect()
-        };
+        let lapses: Vec<(bool, &str)> = live.iter().filter_map(|s| self.lapse(s)).collect();
         let lapse = lapses
             .iter()
             .find(|(flickers, _)| !flickers)
             .or_else(|| lapses.first());
         match lapse {
             None => {
-                self.blinked = false;
+                self.unspared = None;
                 None
             }
-            Some((true, _)) if !std::mem::replace(&mut self.blinked, true) => None,
-            Some((_, why)) => Some(*why),
+            Some((true, why)) => {
+                let (twice, first) = found_twice(self.unspared, now);
+                self.unspared = Some(first);
+                twice.then_some(*why)
+            }
+            Some((false, why)) => Some(*why),
         }
     }
 
@@ -156,11 +179,9 @@ impl Heard {
     /// is one model call, seconds long, of however many a run made since
     /// the tick before, and a job is no turn at all. A tick whose clock
     /// reads before the last one's begins a stretch of its own, and one
-    /// that reads no presence leaves what the last saw.
+    /// that reads no presence never comes here (`super::watch`), so it
+    /// leaves what the last saw.
     fn sees(&mut self, live: &[&Quiet], now: i64) {
-        if live.is_empty() {
-            return;
-        }
         let begun = |s: &Quiet| s.jobs.iter().any(|job| !self.standing.contains(job));
         let under_way = live.iter().any(|s| s.running && (s.busy || begun(s)));
         self.moved = under_way.then(|| match self.moved {
@@ -230,6 +251,12 @@ pub struct Told {
     /// longer or having worked (`watch`), and standing a day at most.
     #[serde(default, deserialize_with = "heard")]
     pub heard: BTreeMap<String, Heard>,
+    /// The sessions kept above that the last tick read no presence of,
+    /// each with the first tick that read none: a presence being
+    /// written reads as none for a tick, so what is kept of a session
+    /// is dropped only at the second tick running (see `gone`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unread: BTreeMap<String, i64>,
     /// What this tick did that no line says, for the journal: each
     /// record forgotten with why, and each line withheld, once a spell.
     #[serde(skip)]
@@ -237,6 +264,73 @@ pub struct Told {
 }
 
 impl Told {
+    /// What the last tick kept, read from its file's `bytes`, or
+    /// nothing where there was no file. A file that can't be read as
+    /// this keeps nothing, so each session is asked and told of anew,
+    /// and a hearing of a shape this doesn't read is left out (see
+    /// `heard`), so its session is told of again: either is noted for
+    /// the journal, where it once passed unsaid.
+    pub(super) fn kept(bytes: Option<&[u8]>) -> Self {
+        let Some(bytes) = bytes else {
+            return Self::default();
+        };
+        let forgot = |why: String| Self {
+            notes: vec![format!(
+                "cadence: idle.json can't be read ({why}), so each spell told, each wake \
+                 and each hearing it kept is forgotten, and each may be said again."
+            )],
+            ..Self::default()
+        };
+        let read: serde_json::Value = match serde_json::from_slice(bytes) {
+            Ok(read) => read,
+            Err(err) => return forgot(err.to_string()),
+        };
+        let hearings = read
+            .get("heard")
+            .map_or(0, |heard| heard.as_object().map_or(1, serde_json::Map::len));
+        let mut told: Self = match serde_json::from_value(read) {
+            Ok(told) => told,
+            Err(err) => return forgot(err.to_string()),
+        };
+        let lost = hearings.saturating_sub(told.heard.len());
+        if lost > 0 {
+            told.notes.push(format!(
+                "cadence: idle.json kept {hearings} of what orchestrators heard, and {lost} \
+                 couldn't be read, so each of those is forgotten and may be told again."
+            ));
+        }
+        told
+    }
+
+    /// The sessions kept here that the tick at `now`, which read
+    /// `sessions`, is the second running to read no presence of (see
+    /// `found_twice`): what is kept of each is its caller's to drop.
+    /// One read again, or dropped, is counted unread no longer.
+    pub(super) fn gone(&mut self, sessions: &[Quiet], now: i64) -> BTreeSet<String> {
+        let seen: BTreeSet<&str> = sessions.iter().map(|s| s.session.as_str()).collect();
+        let unseen: BTreeSet<String> = self
+            .spells
+            .keys()
+            .chain(self.woken.keys())
+            .chain(self.turns.keys())
+            .chain(self.heard.keys())
+            .filter(|session| !seen.contains(session.as_str()))
+            .cloned()
+            .collect();
+        let mut gone = BTreeSet::new();
+        let mut unread = BTreeMap::new();
+        for session in unseen {
+            let (twice, first) = found_twice(self.unread.get(&session).copied(), now);
+            if twice {
+                gone.insert(session);
+            } else {
+                unread.insert(session, first);
+            }
+        }
+        self.unread = unread;
+        gone
+    }
+
     /// Whether `by` has heard already, within `HEARD_FOR` of `now`, what
     /// a line on `s` would say: that it was asked of `step`, or, naming
     /// none to wake it to, that it is spared its wake. One naming no step
@@ -266,7 +360,7 @@ impl Told {
             quest: s.quest.clone(),
             moved: None,
             standing: s.jobs.clone(),
-            blinked: false,
+            unspared: None,
             withheld: None,
         };
         self.heard
@@ -292,9 +386,10 @@ impl Told {
                 "cadence: {by} isn't told again that {} sits idle, since {}: it heard so at \
                  {}, and hears again once two ticks running find it under way, or a day \
                  after it heard.",
-                s.address,
+                plain(&s.address),
                 clock(since),
                 clock(heard.at),
+                by = plain(by),
             ));
         }
     }

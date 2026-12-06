@@ -414,10 +414,14 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
     }
 }
 
-/// Keeps in `told` each of `sessions`' last turn, forgetting a session no
-/// longer seen, since its spell needn't be remembered, so a spell still
-/// reads from its true last turn once the presence names none after
-/// midnight. What an orchestrator heard of one is forgotten as well once
+/// Keeps in `told` each of `sessions`' last turn, so a spell still reads
+/// from its true last turn once the presence names none after midnight,
+/// and forgets a session no presence is read of at two ticks running
+/// (`Told::gone`), since its spell needn't be remembered. One tick that
+/// reads none forgets nothing: a presence being written reads as none,
+/// and dropped at that one tick, its session was asked a second time of
+/// the step it had been asked of, and told of again in a spell already
+/// told. What an orchestrator heard of one is forgotten as well once
 /// it is seen naming another step, on another quest or spared no longer,
 /// or once the ticks, of which this is the one at `now`, have seen it
 /// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since
@@ -427,19 +431,27 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// is sent: a session woken at 17:50 that works until 23:50 under the
 /// night's pause is otherwise read at 09:00 as idle since before 18:00.
 pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
-    let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
-    told.spells.retain(|session, _| seen(session));
-    told.woken.retain(|session, _| seen(session));
-    told.turns.retain(|session, _| seen(session));
+    let gone = told.gone(sessions, now);
+    told.spells.retain(|session, _| !gone.contains(session));
+    told.woken.retain(|session, _| !gone.contains(session));
+    told.turns.retain(|session, _| !gone.contains(session));
     let mut notes = Vec::new();
     told.heard.retain(|session, heard| {
         let copies: Vec<&Quiet> = sessions.iter().filter(|s| &s.session == session).collect();
-        let Some(why) = heard.watched(&copies, now) else {
+        let why = if gone.contains(session) {
+            Some("its presence was read at neither of two ticks")
+        } else if copies.is_empty() {
+            None
+        } else {
+            heard.watched(&copies, now)
+        };
+        let Some(why) = why else {
             return true;
         };
         notes.push(format!(
-            "cadence: what {} heard of session {session} sitting idle is forgotten: {why}.",
-            heard.by
+            "cadence: what {} heard of session {} sitting idle is forgotten: {why}.",
+            tell::plain(&heard.by),
+            tell::plain(session),
         ));
         false
     });

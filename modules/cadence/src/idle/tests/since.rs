@@ -4,6 +4,7 @@
 //! what the journal is told of a line withheld.
 
 use super::super::tell::said;
+use super::super::told::{ANSWERS_WITHIN, ONE_STRETCH, found_twice};
 use super::*;
 
 /// The step `with_next` and `stepped_from` name.
@@ -20,23 +21,6 @@ fn hearing(told: &mut Told, s: &Quiet) -> i64 {
         "its orchestrator didn't hear the first time: {woken:?} {tells:?}"
     );
     heard
-}
-
-/// What the ticks at each of `at` say of `sessions` as they stand.
-/// Cadence starts anew at each tick, holding only what its file kept,
-/// so each reads `told` back from what the last would have written;
-/// the notes, which a tick prints and never keeps, are carried over to
-/// be asked of.
-fn ticks(told: &mut Told, sessions: &[Quiet], at: &[i64]) -> Vec<Tell> {
-    let mut tells = Vec::new();
-    for now in at {
-        let notes = std::mem::take(&mut told.notes);
-        let kept = serde_json::to_string(told).expect("what was kept, written");
-        *told = serde_json::from_str(&kept).expect("what was kept, read back");
-        told.notes = notes;
-        tells.extend(due(sessions, told, *now, clock));
-    }
-    tells
 }
 
 /// One on `STEP` since `at` with the jobs `named` running.
@@ -83,15 +67,16 @@ fn a_job_running_as_it_was_heard_of_is_no_work_since() {
         [withheld],
         "the journal isn't told once, for the spell, of the line withheld"
     );
-    // Its presence unread for a tick, which forgets its wake, it is
-    // asked again; the job, still going after, is the same job.
+    // Its presence unread for a tick, its wake stands, and the job,
+    // still going after, is the same job: nothing is asked or told.
     let unread = again + IDLE_FOR + 600;
     let asked = ticks(&mut told, &[], &[unread]);
     let on: Vec<i64> = (1..=5).map(|tick| unread + tick * 300).collect();
     let tells = ticks(&mut told, &[looping(again)], &on);
     assert!(
-        asked.is_empty() && tells.len() == 1 && tells[0].wakes,
-        "a job going on past a tick's unread presence counted as work: {asked:?} {tells:?}"
+        asked.is_empty() && tells.is_empty(),
+        "a tick's unread presence forgot its wake, or the job going on past it counted \
+         as work: {asked:?} {tells:?}"
     );
     // A tick reads no job of it, as one that can't read its note does,
     // and the same job after: still the one it was heard with.
@@ -329,30 +314,111 @@ fn a_presence_not_running_neither_works_nor_ends_work() {
 }
 
 #[test]
-fn a_presence_unread_for_a_tick_keeps_what_was_heard() {
+fn only_two_ticks_running_that_read_no_presence_forget_a_session() {
+    // A presence being written reads as none for a tick. Dropped at
+    // that one tick, its wake and its spell went with it, and its
+    // session was asked a second time of the step it had been asked
+    // of, and told of again where its orchestrator had heard.
+    for (what, unread, forgotten) in [
+        ("one tick", &[0][..], 0),
+        ("two ticks running", &[0, 300][..], 1),
+        (
+            "two, the second by hand on its heels",
+            &[0, ANSWERS_WITHIN - 1][..],
+            0,
+        ),
+        (
+            "two, the least apart two ticks are",
+            &[0, ANSWERS_WITHIN][..],
+            1,
+        ),
+        ("one by hand between two running", &[0, 60, 300][..], 1),
+        ("two, the one between never run", &[0, ONE_STRETCH][..], 1),
+        (
+            "two, cadence not looking between",
+            &[0, ONE_STRETCH + 1][..],
+            0,
+        ),
+        (
+            "the same, and the tick after",
+            &[0, ONE_STRETCH + 1, ONE_STRETCH + 301][..],
+            1,
+        ),
+        ("two, the clock set back between", &[300, 0][..], 0),
+    ] {
+        let mut told = Told::default();
+        hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
+        let at: Vec<i64> = unread.iter().map(|after| NOW + 3600 + after).collect();
+        let silent = ticks(&mut told, &[], &at);
+        // It takes a turn and sits two hours with the same step.
+        let again = NOW + 3 * 3600;
+        let tells = ticks(
+            &mut told,
+            &[stepped_from(again)],
+            &[again + WAKE_AFTER, again + IDLE_FOR],
+        );
+        assert_eq!(
+            (
+                silent.len(),
+                tells.iter().filter(|tell| tell.wakes).count(),
+                told_to_orchestrator(&tells).len(),
+                told.unread.len(),
+            ),
+            (0, forgotten, forgotten, 0),
+            "{what}: it wasn't asked and told of again that often, or stayed counted unread \
+             once it was read: {tells:?}"
+        );
+    }
+}
+
+#[test]
+fn a_thing_is_found_twice_only_by_the_next_tick_running() {
+    let first = Some(NOW);
+    assert_eq!(
+        [
+            found_twice(None, NOW),
+            found_twice(first, NOW),
+            found_twice(first, NOW + ANSWERS_WITHIN - 1),
+            found_twice(first, NOW + ANSWERS_WITHIN),
+            found_twice(first, NOW + ONE_STRETCH),
+            found_twice(first, NOW + ONE_STRETCH + 1),
+            found_twice(first, NOW - 1),
+        ],
+        [
+            (false, NOW),
+            (false, NOW),
+            (false, NOW),
+            (true, NOW + ANSWERS_WITHIN),
+            (true, NOW + ONE_STRETCH),
+            (false, NOW + ONE_STRETCH + 1),
+            (false, NOW - 1),
+        ],
+        "a tick on another's heels counted as the next, or began the count again; or one \
+         past a stretch, or before the first by the clock, didn't begin it again"
+    );
+}
+
+#[test]
+fn a_tick_that_reads_no_presence_ends_no_stretch_of_work() {
+    // A busy session's presence is the one being written: under way at
+    // a tick, unread at the next and under way at the one after, it
+    // worked, and its next idleness is news.
     let mut told = Told::default();
     hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    // Its presence is read at no tick but the next: the wake it was
-    // given is forgotten with it, so it is asked again, and told what
-    // its orchestrator heard already.
-    let unread = due(&[], &mut told, NOW + 3600, clock);
-    let again = NOW + 3900;
-    let tells = ticks(
-        &mut told,
-        &[stepped_from(again)],
-        &[again + WAKE_AFTER, again + IDLE_FOR],
-    );
+    let busy = Quiet {
+        busy: true,
+        listening: false,
+        ..stepped_from(NOW - IDLE_FOR)
+    };
+    let working = NOW + 3600;
+    let mut between = ticks(&mut told, std::slice::from_ref(&busy), &[working]);
+    between.extend(ticks(&mut told, &[], &[working + 300]));
+    between.extend(ticks(&mut told, &[busy], &[working + 600]));
+    let done = working + 700;
+    let tells = ticks(&mut told, &[stepped_from(done)], &[done + IDLE_FOR]);
     assert!(
-        unread.is_empty() && tells.len() == 1 && tells[0].wakes,
-        "one tick's unread presence made the same idleness news: {unread:?} {tells:?}"
-    );
-    assert!(
-        tells[0].text.ends_with(
-            "VP50PC heard of it idle on this, and hears again once it has worked since, or \
-             a day after it did."
-        ),
-        "a wake promised a line its spell won't bring: {}",
-        tells[0].text
+        between.is_empty() && told_to_orchestrator(&tells).len() == 1,
+        "a tick that read no presence ended the stretch it worked in: {between:?} {tells:?}"
     );
 }
 
@@ -421,18 +487,17 @@ fn one_that_worked_on_past_an_answers_time_is_asked_again_as_before() {
     }
 }
 
-#[test]
-fn a_quest_wake_of_another_stretch_leaves_none_to_its_orchestrators_line() {
-    // Woken to its quest and heard of, it works on through the night's
-    // pause, and is first seen again three hours idle: asked first, as
-    // ever, and its orchestrator not told its turns moved nothing.
-    let mut told = Told::default();
+/// Has one naming no step be woken to its quest and heard of, work on
+/// through the night's pause, and be first seen again three hours
+/// idle: asked first, as ever, and its orchestrator not told its turns
+/// moved nothing. The moment it is asked at is given back.
+fn asked_anew_after_a_night(told: &mut Told) -> i64 {
     let first = NOW - WAKE_AFTER;
-    let woken = due(&[stepless(first)], &mut told, NOW, clock);
-    let heard = ticks(&mut told, &[stepless(first)], &[first + IDLE_FOR]);
+    let woken = due(&[stepless(first)], told, NOW, clock);
+    let heard = ticks(told, &[stepless(first)], &[first + IDLE_FOR]);
     let done = NOW + 8 * 3600;
-    let seen = done + 3 * 3600;
-    let tells = ticks(&mut told, &[stepless(done)], &[seen, seen + 300]);
+    let asked = done + 3 * 3600;
+    let tells = ticks(told, &[stepless(done)], &[asked, asked + 300]);
     assert!(
         woken.len() == 1 && told_to_orchestrator(&heard).len() == 1,
         "it wasn't woken to its quest and heard of: {woken:?} {heard:?}"
@@ -441,6 +506,18 @@ fn a_quest_wake_of_another_stretch_leaves_none_to_its_orchestrators_line() {
         tells.len() == 1 && tells[0].wakes,
         "one first seen idle long after an old quest wake wasn't asked once: {tells:?}"
     );
+    asked
+}
+
+#[test]
+fn a_quest_wake_of_another_stretch_leaves_none_to_its_orchestrators_line() {
+    asked_anew_after_a_night(&mut Told::default());
+}
+
+#[test]
+fn one_left_to_a_line_that_won_t_come_is_asked_again_two_hours_after_its_wake() {
+    let mut told = Told::default();
+    let seen = asked_anew_after_a_night(&mut told);
     // It answers that wake a minute on, its orchestrator having heard
     // inside the day: no line is coming, so it is asked again once the
     // wake's two hours are out, as it was before, and only then.
