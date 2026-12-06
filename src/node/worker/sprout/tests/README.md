@@ -3,6 +3,11 @@
 The tests of `../../sprout.rs` past those in `../tests.rs`, one file
 to an area, each a module of `tests.rs` that shares its helpers:
 
+- `beside.rs`: a lane sprouted on a room beside the asker's own. It
+  is asked of that room through the link reaching it, to begin in a
+  tree cut there for the zone named, booked here toward the asking
+  cell and kept as no sprout of a hold here, and a machine that is no
+  such room, a folder or no zone is refused before anything is asked.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from though the book let
   its line go, one from before its parent was kept is kept while the

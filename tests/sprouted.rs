@@ -364,3 +364,78 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
         "the worker socket was asked nothing more: {said}"
     );
 }
+
+/// On a room a seat names a room beside its own with `--on` and the
+/// zone that room cuts a tree for with `--in`: both go to the worker
+/// socket its shell was told, which judges them, and no folder of
+/// this machine's goes with them. A need, a cell, a model or a join
+/// named is still refused here and asks nothing.
+#[test]
+fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![refusing(), refusing(), refusing()]);
+    let sprout = |named: &[&str]| {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(["--realm", "work", "sprout"])
+            .args(named)
+            .args(["make", "tea"])
+            .current_dir(&rows)
+            .env("HOME", home.path())
+            .env("XDG_RUNTIME_DIR", home.path().join("r"))
+            .env("XDG_STATE_HOME", home.path().join("s"))
+            .env("MYCELIUM_WORKER_SOCKET", &worker)
+            .env("MYCELIUM_REALM", "work")
+            .env_remove("AGENTS_RUNTIME_DIR")
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        (ran.status.success(), said)
+    };
+    let asks = || -> Vec<serde_json::Value> {
+        let lines = asked.lock().expect("the asks kept").clone();
+        lines
+            .iter()
+            .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+            .collect()
+    };
+    let beside = |zone: serde_json::Value| serde_json::json!({"Sprout": {"words": ["make", "tea"], "on": "wren", "zone": zone}});
+
+    for zone in ["//areas/rows", "areas/rows"] {
+        let (ran, said) = sprout(&["--on", "wren", "--in", zone]);
+        assert!(
+            !ran && said.contains("asked of the worker socket"),
+            "{zone}: the worker socket is asked, and judges the room: {said}"
+        );
+    }
+    let (ran, said) = sprout(&["--on", "wren"]);
+    assert!(
+        !ran && said.contains("asked of the worker socket"),
+        "naming no zone, it is the node's to refuse: {said}"
+    );
+    assert_eq!(
+        asks(),
+        [
+            beside("areas/rows".into()),
+            beside("areas/rows".into()),
+            beside(serde_json::Value::Null)
+        ],
+        "the room and its zone as named, a zone's `//` taken off, and no folder"
+    );
+
+    for more in [
+        &["--need", "cloud"][..],
+        &["--from", "4UHC5Q"],
+        &["--model", "anthropic/claude-fable-5-2"],
+        &["--join"],
+    ] {
+        let named = [&["--on", "wren", "--in", "areas/rows"], more].concat();
+        let (ran, said) = sprout(&named);
+        assert!(
+            !ran && said.contains("--on alone"),
+            "{more:?} is refused here: {said}"
+        );
+    }
+    assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
+}
