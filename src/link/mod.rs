@@ -1417,6 +1417,8 @@ async fn run_paced(
     .await
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
+    let other = taken(other, starting.as_ref());
+
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -2823,6 +2825,36 @@ enum Dialled {
     /// one way's; where it keeps neither, the line is its writer's
     /// word alone.
     Line,
+}
+
+/// The other end's hello as this end takes it. An end says
+/// `releases` of the machine its own dial reaches, so the word
+/// stands only from the end that dialled the link. Over a link this
+/// machine's node keeps, having dialled it itself ([`Asking::Kept`]),
+/// the far end reached this machine by no way in of its own and
+/// made nobody by it: its `releases` reads as unsaid to all that
+/// reads the hello after, which is who made this machine, whose
+/// told carries are kept, what is shared from the link's opening
+/// and who is told of a handover, and the log says so. A link no
+/// node keeps, as only a test runs one, is taken as the far end's
+/// dial.
+fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
+    let kept = matches!(
+        starting.and_then(|starting| starting.asking.as_ref()),
+        Some(Asking::Kept(..))
+    );
+    if !(kept && other.releases) {
+        return other;
+    }
+    said!(
+        "{} says its way in releases this machine, over a link this machine's node dialled, \
+         where it has no way in: that word is taken as unsaid, so it made nobody here",
+        other.machine
+    );
+    Hello {
+        releases: false,
+        ..other
+    }
 }
 
 /// What this node's dial says of its far end ([`Dialled`]): a dial
