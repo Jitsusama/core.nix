@@ -409,7 +409,8 @@ pub fn tell_idle(
     journal: &mut impl FnMut(&str),
 ) -> io::Result<()> {
     let path = folder.join("idle.json");
-    let mut told = kept(&path, now)?;
+    // REDMUT: an idle.json barred reads as nothing kept
+    let mut told = kept(&path, now).unwrap_or_default();
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|id| id.trim().to_owned());
