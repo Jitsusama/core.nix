@@ -402,7 +402,8 @@ impl Told {
         let mut newly = false;
         for session in unseen {
             let before = self.missed.get(&session).copied();
-            newly |= before.is_none();
+            // REDMUT: each tick that reads none says so
+            newly = true;
             let counted = self.unread.get(&session).copied();
             if none_read {
                 if let Some(from) = counted {
