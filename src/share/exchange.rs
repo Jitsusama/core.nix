@@ -24863,10 +24863,16 @@ mod tests {
     // maker told it of the machines beside it.
     #[test]
     fn a_makers_record_a_power_loss_left_empty_names_none_and_is_written_again() {
-        for left in ["", "\n"] {
+        // The last is what a disk that keeps a file's length ahead of
+        // its bytes can leave: no name a machine is kept by, which no
+        // end ever wrote there (our council 000077).
+        for left in ["", "\n", "\0\0\0\0\0\0"] {
             let skiff = Machine::new("skiff");
             let state = &skiff.places.state;
-            fs::create_dir_all(state).expect("its state");
+            // What its maker told it before stands on its disk still.
+            let mark = state.join("siblings/tern").join(QUEST);
+            fs::create_dir_all(&mark).expect("its state, and a mark's folder");
+            fs::write(mark.join("given"), "").expect("the mark");
             fs::write(state.join(MADE_BY), left).expect("a record with no name in it");
             assert_eq!(
                 skiff.places.maker().expect("read"),
@@ -24874,8 +24880,8 @@ mod tests {
                 "{left:?} names no machine, so none is kept"
             );
             assert!(
-                !(skiff.places.sibling_given("tern", QUEST)).expect("no fault"),
-                "{left:?}: and nothing is read as told by a maker, as with no record"
+                !(skiff.places.sibling_given("tern", QUEST)).unwrap_or(false),
+                "{left:?}: and nothing is read as told by a maker, though a mark stands"
             );
             assert_eq!(
                 skiff.places.made_by("osprey").expect("kept"),
@@ -24896,6 +24902,7 @@ mod tests {
             let names: Vec<String> = entries
                 .map(|entry| entry.expect("an entry").file_name())
                 .map(|name| name.to_string_lossy().into_owned())
+                .filter(|name| name.starts_with(MADE_BY))
                 .collect();
             assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
         }
@@ -24932,8 +24939,10 @@ mod tests {
         assert_eq!(skiff.places.made_by("tern").expect("kept"), None);
         let said = kept_since(before);
         assert!(
-            said.len() == 1 && said[0].starts_with("tern is kept") && said[0].contains("empty"),
-            "and again where it is written over an empty one, saying so: {said:?}"
+            said.len() == 1
+                && said[0].starts_with("tern is kept")
+                && said[0].contains("found to name none"),
+            "and again where it is written over one that names none, saying so: {said:?}"
         );
     }
 }

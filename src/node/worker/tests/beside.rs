@@ -500,6 +500,17 @@ async fn a_room_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_
             "what osprey said, and what tern did"
         );
     }
+
+    // Words that only begin as those do are that machine's word on
+    // the quest, which stands with no room beside asked (our
+    // council 000077).
+    let stands = "osprey answers no quest for skiff until it says what it declares";
+    let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+    let mut reading = std::pin::pin!(reading);
+    let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+    let said = Err(stands.to_owned());
+    ospreys.send(said).expect("the node waits on it");
+    assert_eq!(reading.await, Err(stands.to_owned()), "its word stands");
 }
 
 // The same council: nothing held the most machines asked, which of
