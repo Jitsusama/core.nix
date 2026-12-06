@@ -10420,20 +10420,26 @@ say it, as it can any presence; a hold two living sessions claim
 takes no starter from this node's book, which can't say which of them
 it started), `made_by` (who its session's record says asked for its
 cell: `{"cell": ADDRESS}`, only as an address other than its own and
-said uppercase, or `"person"`; the asker's own word as a start's
-`made_by` is, which nothing proves and nothing on the record says
-whose it is, so it is there to be drawn, apart from `started_by`, and
-never weighed: a reader may meet one naming a cell no record is of,
-one naming a cell by an address other than its name, which only that
-cell's session's `addresses` say, or cells that name each other in a
-ring of any length, and is to draw what it can, bound its walk and
-rest nothing on it; only the node a start was asked of and the node
-it landed on say it, each while its book holds the start's line, so
-one left out says only that this node's record names none, not that
-nobody asked; it comes to a living cell and leaves one with
-`started_by` and `started_by_from`, as the book's words come to its
-session's record and leave it, so the three are among the fields that
-change while a cell lives),
+said uppercase, where a cell's name and `started_by` are said as
+written, so a reader compares them without regard to case, or
+`"person"`; the asker's own word as a start's `made_by` is, which
+nothing proves and nothing on the record says whose it is, so it is
+there to be drawn, apart from `started_by`, and never weighed: a
+reader may meet one naming a cell no record is of, one naming a cell
+by an address other than its name, which only that cell's session's
+`addresses` say, or cells that name each other in a ring of any
+length, and is to draw what it can, bound its walk and rest nothing
+on it; it is the newest line's for the session's hold, as the book's
+starter is, so a hold two living sessions claim names none, and a
+session takes the word of whichever hold its presence says it runs
+in or that joined it; only the node a start was asked of and the
+node it landed on say it, each while its book holds the start's
+line, so one left out says only that this node's record names none,
+not that nobody asked; it comes to a living cell and leaves one as
+`started_by` and `started_by_from` do, each on its own: a person's
+start names a maker and no starter, and a starter another machine's
+book told stays where this book's maker has gone; so the three are
+among the fields that change while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a

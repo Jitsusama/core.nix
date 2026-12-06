@@ -790,10 +790,12 @@ fn goes_by(session: &Value, said: &str) -> bool {
 /// Who asked for `session`'s cell, as its record names them: a cell by
 /// an address none the session goes by, as no cell asks for itself, or
 /// the person. A cell's address is said upper-cased, as a tie says
-/// one, so it reads as the name of the cell that goes by it first; it
-/// is not followed through what else that cell is called, which only
-/// that cell's session says. What the record says that reads as no maker is none, so
-/// a later build's shape costs the cell this word alone. It is read
+/// one and as every harness writes one; a cell's own name and its
+/// `started_by` are said as written, so a reader compares the three
+/// without regard to case. It is not followed through what else that
+/// cell is called, which only that cell's session says. What the
+/// record says that reads as no maker is none, so a later build's
+/// shape costs the cell this word alone. It is read
 /// out of a value already made, which keeps the last of a key said
 /// twice: the record is a node's own writing, from a session it read
 /// key by key, and a node writes no key twice.
