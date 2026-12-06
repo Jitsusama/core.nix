@@ -1714,14 +1714,21 @@ The lines are:
     takes its place, the one held answered that it was let go, and
     as an ask is let go or its link ends the end hangs up on its
     node, which ends that wait. A node answers `RoomSenses` only to
-    its own process, where a link's end runs: the ask proves nothing
-    of who sends it, so any other client of the socket is refused,
-    which the log says once a run. It tells a room only of a unit
+    its own process, where the end of a link it dialled runs, as its
+    link to a room it made does: the ask proves nothing of who sends
+    it, so any other client of the socket is refused, the end of a
+    link the other machine dialled among them, which runs in a
+    process of its own; the log says the first such ask of a run,
+    naming its process. It tells a room only of a unit
     its table opens to every cell, however fenced, and names each
     other unit asked in `shut`, each once. A line is `{"unit",
     "fields", "ends"}`: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. `count` is the last line's where the answer
+    first and each once. Every field is told whole, a change's
+    failed checks by name among them: which cell of the room wants
+    what isn't asked, so the room's node cuts what each of its cells
+    is told as it takes the line, as it does a line of its own
+    reader's. `count` is the last line's where the answer
     was cut, to the lines or the bytes one holds, and the node's own
     where it wasn't; the first line is told however long, the link
     refusing one past its bound. A unit moves at a count no other
@@ -1730,7 +1737,9 @@ The lines are:
     that count having begun again. The node refuses, saying why and
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
-    1,024 units, and one naming what is no unit of the source. It
+    1,024 units, and one naming what is no unit of the source; and
+    a node whose own tray lanes say into refuses every such ask, a
+    line carrying no mark of whose word it is. It
     holds only the units its own machine's cells sense, so as yet a
     room is told of none besides; and as yet it answers at once,
     holding no ask and keeping nothing of it or of the room, so an

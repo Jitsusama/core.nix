@@ -6,8 +6,21 @@
 //! units the room's cells sense
 //! ([`Request::RoomSenses`](crate::wire::Request::RoomSenses)). The
 //! ask proves nothing of who sends it, so it is answered only to the
-//! node's own process, where a link's end runs: any other client of
-//! the socket could name a room and read what the table opens.
+//! node's own process, where the end of a link this node dialled
+//! runs, as its link to a room it made does: any other client of
+//! the socket could name a room and read what the table opens. A
+//! link the other machine dialled runs in a process of its own, so
+//! its end is refused as any client is, and why says which link is
+//! answered.
+//!
+//! A line is told as the file at rest says it, every field whole: a
+//! change's failed checks cross by name, which a cell of this
+//! machine is told only where its sense names them. Which cell of
+//! the room wants what isn't said here, so the cut is the room's
+//! node's to make as it takes the line, as it cuts what its own
+//! reader says. And a line carries no mark of whose word it is, so
+//! a tray lanes say into ([`super::lanes`]), which holds their word
+//! and never the source's own, tells a room nothing.
 //!
 //! A room's cells run in fences this node can't see, so a room is
 //! told only of a unit the table opens to every cell, however fenced
@@ -96,8 +109,9 @@ impl Tray {
     ///
     /// When the node has yet to read its table, so can't say what it
     /// opens; when `source` is none it keeps anything of
-    /// ([`Reads::of`]); or when `units` aren't ones to ask of it
-    /// ([`asked`]).
+    /// ([`Reads::of`]); when `units` aren't ones to ask of it
+    /// ([`asked`]); or when lanes say into this tray, whose word a
+    /// line here couldn't be marked as.
     pub(super) fn told_a_room(&self, source: &str, units: &[String], after: u64) -> Reply {
         let Some(open) = self.open.get() else {
             return Err(
@@ -112,6 +126,13 @@ impl Tray {
             .partition(|unit| open.opens(unit, Kind::Strict));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let held = self.lock();
+        if held.lanes {
+            return Err(
+                "this node's tray holds what its lanes say and never a source's own word, \
+                 so it tells a room nothing of it"
+                    .to_owned(),
+            );
+        }
         let after = if after > held.seq { 0 } else { after };
         // By the count each moved at, which no two share, so a unit
         // beneath two of those asked is told once.
@@ -164,8 +185,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// `after` is told ([`Tray::told_a_room`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
-    /// a room and read what the table opens. A refusal is said in the
-    /// log once a run.
+    /// a room and read what the table opens. The first refusal of a
+    /// run is said in the log, naming the process that asked.
     pub(in crate::node) fn room_senses(&self, source: &str, units: &[String], after: u64) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let own = self
@@ -173,14 +194,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .is_some_and(|pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id()));
         if !own {
             if !SAID.swap(true, Ordering::Relaxed) {
+                let who = self.client.map_or_else(
+                    || "a process the kernel didn't name".to_owned(),
+                    |pid| format!("process {pid}"),
+                );
                 said!(
-                    "mycelium: a client of this node's socket, not a link's end, asked what a \
-                     room senses, which is refused"
+                    "mycelium: {who}, a client of this node's socket and no end of a link the \
+                     node keeps in its own process, asked what a room senses, which is \
+                     refused, as each such ask is: this is said once a run"
                 );
             }
             return Err(
-                "what a room senses is told only to this machine's link to that room, never \
-                 to a client of its socket"
+                "what a room senses is told only to a link this node keeps in its own \
+                 process, never to another client of its socket"
                     .to_owned(),
             );
         }
