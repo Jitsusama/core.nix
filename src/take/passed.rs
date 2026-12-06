@@ -75,6 +75,12 @@ pub const ALONE: &str = "mycelium.alone";
 /// be, since each room that took the build passes it on by itself.
 pub const WITHIN: Duration = Duration::from_secs(5 * 60);
 
+// A room that hasn't answered holds the turn until the five minutes
+// are over only while an ask waits longer for how its take ended than
+// they last: one that gave up sooner would let the next room be asked
+// while the room before it may still be on trial.
+const _: () = assert!(super::asked::BACK_WITHIN.as_secs() > WITHIN.as_secs());
+
 /// How often a room is asked for one proof where its ask never left
 /// this node: its link can drop between the look that found it and
 /// the ask, and a link that reads as there and takes no ask must not
@@ -452,8 +458,9 @@ pub async fn on<A>(
         }
         // An answer has the next room asked, and so does a move of
         // the machines, where the window isn't over: no room is asked
-        // once it is, whatever came back as it ended. A node that is
-        // going asks no more and says nothing.
+        // once it is, whatever came back as it ended. Where nothing
+        // tells the machines' moves any more, as once what told them
+        // is gone, it asks no more and says nothing.
         tokio::select! {
             biased;
             Some((room, came)) = answers.recv() => {
