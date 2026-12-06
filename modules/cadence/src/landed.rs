@@ -204,14 +204,20 @@ mod tests {
             ),
             landing("2026-12-06T11:30:00.000Z", "core.nix#2", None),
             landing("2026-12-06T11:45:00.000Z", "core.nix#3", None),
+            landing(
+                "2026-12-06T11:50:00.000Z",
+                "harness#9",
+                Some("A key opens the list"),
+            ),
         ];
         let lines = [
             "Landed in the last day".to_owned(),
-            "3 changes, 1 with something for you to see; at most 2 in a row may give you none"
+            "4 changes, 2 with something for you to see; at most 2 in a row may give you none"
                 .to_owned(),
             String::new(),
-            "CHANGE      AGO  BY      FOR YOU".to_owned(),
-            "core.nix#1  2 h  GATE01  A page shows the rooms".to_owned(),
+            format!("CHANGE{}AGO  BY      FOR YOU", " ".repeat(7)),
+            "harness#9   10 m  GATE01  A key opens the list".to_owned(),
+            "core.nix#1   2 h  GATE01  A page shows the rooms".to_owned(),
             String::new(),
             "SESSION  REPOSITORY  IN A ROW  CHANGES".to_owned(),
             format!("GATE01   core.nix  {}2  #3, #2", " ".repeat(9)),
@@ -220,8 +226,9 @@ mod tests {
         assert_eq!(
             said(&landed),
             lines.join("\n"),
-            "the look didn't say how many landed and gave him something, list those with \
-             what each gave and how long ago, or name each run that gave him nothing"
+            "the look didn't say how many landed and gave him something, list those newest \
+             first with what each gave and how long ago, or name each run that gave him \
+             nothing and no run of none"
         );
     }
 

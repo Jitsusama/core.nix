@@ -406,8 +406,10 @@ mod tests {
         let own = "GATE01 to WRITER: WRITER1 landed core.nix#7, merged at 10:02Z. For the \
                    person: \"A row counts landings he can't see\".";
         let train = "TRAIN1: the ninth train landed at 12:00Z. RIDER01 landed mycelium#3, as \
-                     d4c9e144. For the person: \"nothing he can see\". RIDER02 landed \
-                     mycelium#4. For the person: \"A room starts in half the time\".";
+                     d4c9e144. RIDER02 landed mycelium#4. For the person: \"A room starts in \
+                     half the time\". RIDER03 landed mycelium#5. For the person: \"nothing he \
+                     can see\".";
+        let later = "GATE01: WRITER1 landed core.nix#7 an hour ago.";
         let quoted = "PASSER passes on, word for word: \"OTHER01 landed core.nix#9, A Title.\" \
                       and X landed REPO#N is its shape; ABC123 landed harness #2900 too.";
         let notes = [
@@ -415,6 +417,7 @@ mod tests {
             ("2026-12-06T10:03:00.000Z", own),
             ("2026-12-06T12:00:10.000Z", train),
             ("2026-12-06T12:30:00.000Z", quoted),
+            ("2026-12-06T12:45:00.000Z", later),
         ];
         assert_eq!(
             landings(notes),
@@ -432,10 +435,12 @@ mod tests {
                     "mycelium#4",
                     Some("A room starts in half the time")
                 ),
+                landing("2026-12-06T12:00:10.000Z", "RIDER03", "mycelium#5", None),
             ],
             "a change wasn't landed once, when its first line was sent, by whom a session's \
-             own line says, with what any line gave him; a train's riders weren't each read; \
-             or words that only quote or sketch a landing were read as one"
+             own line says, with what the first line to say anything gave him; a train's \
+             riders weren't each read by their own words; or words that only quote or \
+             sketch a landing were read as one"
         );
     }
 
@@ -491,11 +496,11 @@ mod tests {
             ),
             "the longest run wasn't the figure, held to two, with each run past it named"
         );
-        let within = in_a_row(&landed[..3], "OWNER");
+        let within = in_a_row(&landed[..5], "OWNER");
         assert_eq!(
             (within.now, within.past().is_some(), within.behind),
-            (1.0, false, Vec::new()),
-            "a run within his rule was past its target, or named"
+            (2.0, false, Vec::new()),
+            "a run of two, which his rule lets by, was past its target, or named"
         );
     }
 }
