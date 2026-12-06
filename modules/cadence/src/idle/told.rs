@@ -410,7 +410,8 @@ impl Told {
                 }
                 missed.insert(session, now);
             } else {
-                let first = before.filter(|first| *first <= now).unwrap_or(now);
+                // REDMUT: each unread tick is the first missed
+                let first = now;
                 let (twice, from) = found_twice(counted, now);
                 if twice {
                     gone.insert(session, TWICE_UNREAD);
