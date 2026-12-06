@@ -829,3 +829,102 @@ async fn a_room_a_person_works_on_holds_a_room_besides_run_to_the_same() {
         "an agent here saying a link proved its run runs nothing, as before: {why}"
     );
 }
+
+/// Declares on `link` the words a strictly fenced run a room beside
+/// asks goes through, as `beside` makes them of the words every other
+/// strictly fenced run goes through there.
+fn declares_beside(link: &Shared<Memory>, beside: impl FnOnce(Vec<String>) -> Vec<String>) {
+    let said = fs::read(&link.declared).expect("it declares");
+    let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+    let strict = &mut said["fence"]["strict"];
+    let runs = serde_json::from_value(strict["runs"].clone()).expect("its strict fence's words");
+    strict["runs_beside"] = json!(beside(runs));
+    fs::write(
+        &link.declared,
+        serde_json::to_vec(&said).expect("it is JSON"),
+    )
+    .expect("this machine's declaration is written");
+}
+
+/// `runs` with `word` put before the `--` that ends them.
+fn before_its_end(mut runs: Vec<String>, word: &str) -> Vec<String> {
+    let end = runs.len().saturating_sub(1);
+    runs.insert(end, word.to_owned());
+    runs
+}
+
+// KP0L6A, 6 December 2026 (6ed7477d), on a room beside's run whose
+// first word is the realm's agent: it would start a session no cell
+// counts, and only the launcher can refuse it, which until now was
+// never told a run was a room beside's. A machine declares the words
+// such a run goes through, and its node puts every one through them,
+// whatever the run says, so its launcher knows.
+#[tokio::test]
+async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    declares_beside(&link, |runs| before_its_end(runs, "BESIDE=told"));
+    let says = "echo ${FENCED:-unfenced} ${BESIDE:-untold}";
+    let strict = By::Agent(crate::declared::Kind::Strict);
+    for by in [Some(strict), None, Some(By::Person)] {
+        let asked = Run {
+            by,
+            ..handed_on(BESIDE, says)
+        };
+        let (_, said) = link.run(asked).await.expect("it is taken");
+        let (out, _) = heard(said).await;
+        assert_eq!(
+            String::from_utf8_lossy(&out),
+            "strict told\n",
+            "one saying {by:?} goes through the words declared for a room beside's run"
+        );
+    }
+    let makers = Run {
+        from: Some("tern".to_owned()),
+        by: Some(strict),
+        made: true,
+        ..run_of("skiff", says)
+    };
+    let (_, said) = link.run(makers).await.expect("its maker's is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict untold\n",
+        "a run no room beside asked goes through the words every other does"
+    );
+    // Words declared for one are held to all the others are: where
+    // they are unfit the run is refused, never put through the others,
+    // which would start what its launcher was to refuse.
+    let outside = dir.path().join("fence");
+    fs::write(&outside, "#!/bin/sh\nexec \"$@\"\n").expect("a program is written");
+    let outside = outside.display().to_string();
+    let unended = |mut runs: Vec<String>| {
+        runs.pop();
+        runs
+    };
+    let unfit: [(Box<dyn FnOnce(Vec<String>) -> Vec<String>>, &str); 3] = [
+        (Box::new(unended), "doesn't end with --"),
+        (
+            Box::new(|_| vec![outside, "--".to_owned()]),
+            "isn't in the Nix store",
+        ),
+        (
+            Box::new(|runs| before_its_end(runs, "--shared-tree")),
+            "spares a tree",
+        ),
+    ];
+    for (words, why) in unfit {
+        declares_beside(&link, words);
+        let refused = refused(&link, handed_on(BESIDE, says)).await;
+        assert!(refused.contains(why), "{why}: {refused}");
+    }
+    // One that declares none for it runs it as before.
+    declares_beside(&link, |_| Vec::new());
+    let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict untold\n",
+        "through the words every strictly fenced run goes through"
+    );
+}
