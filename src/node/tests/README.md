@@ -10,6 +10,10 @@ module of its `tests` that shares its helpers:
   meanwhile.
 - `carried.rs`: what a node hands the link another machine dialled,
   by what that link said it carries as it connected.
+- `cordoned.rs`: a node given a cordon file. New work goes to the
+  machine it names only where no other heard with room fits, work
+  only that machine fits is placed there with none made, and the
+  node's own machine is never cordoned by it.
 - `from_demand.rs`: machines made from demand. A room is kept while
   cells run there and let go once it stands empty a while, makes are held
   to a budget, starts pack onto a room before any make, and a machine's

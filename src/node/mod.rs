@@ -8653,7 +8653,9 @@ impl<S: Store> Shared<S> {
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_rooms`]), reaching and refusing as its maker
     /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// taints file gives it ([`demand::Demand::tainted`]). The one the
+    /// cordon file names would rather not take new work
+    /// ([`demand::Demand::cordon_over`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does.
@@ -8662,7 +8664,8 @@ impl<S: Store> Shared<S> {
         let rooms = self.book.agent_rooms();
         let doubt = self.book.ends().doubt;
         let tainted = self.demand.tainted();
-        self.store
+        let mut others: Vec<facts::Machine> = self
+            .store
             .machines()
             .into_iter()
             .filter(|one| {
@@ -8686,7 +8689,9 @@ impl<S: Store> Shared<S> {
                 demand::taint(&mut one, &tainted);
                 one
             })
-            .collect()
+            .collect();
+        self.demand.cordon_over(now, &self.machine, &mut others);
+        others
     }
 
     /// `machines`, each other one said to be heard this run where a link
@@ -18495,6 +18500,8 @@ mod tests {
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
     mod carried;
+    // Kept apart for the same reason: a node given a cordon file.
+    mod cordoned;
     mod from_demand;
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
