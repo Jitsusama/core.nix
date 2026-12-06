@@ -2607,6 +2607,111 @@ mod tests {
         );
     }
 
+    // Council 000002 of 6 December: a ledger's file alone read as a
+    // quest shared here, so one a person stopped, or one kept only as
+    // the quest above another, was seated though no worker's link is
+    // served it; and a seat lets a room ask home's handover of the
+    // quest by name, with none of the look for secrets a carry made
+    // from here gives a worker.
+    #[test]
+    fn a_carry_asked_seats_no_quest_stopped_kept_as_one_above_or_handing_over_a_secret() {
+        use super::{Places, seat_for_asked};
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("osprey", &facts::Sources::nowhere())
+        };
+        let shared = |quest: &str| {
+            fs::create_dir_all(places.record(quest)).expect("its record");
+            places.offer(quest, &[]).expect("shared from here");
+        };
+        // The carry is asked whatever the seat comes to.
+        let seated = |quest: &str| {
+            let gave = seat_for_asked(&places, (quest, "tern"), &room).expect("asked");
+            gave || places.given("osprey", quest)
+        };
+        let anchor = "QEST-20261115-ANCHOR";
+        let beacon = "QEST-20261115-BEACON";
+        let harbour = "QEST-20261115-HARBOR";
+        let lagoon = "QEST-20261115-LAGOON";
+
+        // A stop cut short between its mark and its ledger's going.
+        shared(anchor);
+        let stopped = places
+            .state
+            .join("shared")
+            .join(format!("{anchor}.unshared"));
+        fs::write(stopped, "").expect("a person's stop");
+        assert!(
+            !seated(anchor),
+            "a quest a person stopped sharing here is served to no link, whatever \
+             ledger of it is left, so no seat is given on it"
+        );
+
+        shared(beacon);
+        let mut held = places.ledgers().hold(beacon).expect("held");
+        held.ledger.above = true;
+        held.keep().expect("kept as the quest above another");
+        drop(held);
+        assert!(
+            !seated(beacon),
+            "a quest shared here only for the quests under it is withheld from every \
+             worker's link, so a seat on it would bring nothing home"
+        );
+
+        shared(harbour);
+        let handover = places.scratch.join(harbour).join("handover/skiff");
+        fs::create_dir_all(&handover).expect("a handover");
+        fs::write(handover.join("id_ed25519"), "").expect("a key");
+        assert!(
+            !seated(harbour),
+            "a machine seated on a quest may ask this one's handover of it by name, \
+             so none is seated while a file there names a secret"
+        );
+        // Only the handover is shared unasked for, as a carry made
+        // from here looks through it alone. By hand: with the quest's
+        // whole scratch looked through, this leg fails.
+        fs::remove_file(handover.join("id_ed25519")).expect("taken out");
+        fs::write(places.scratch.join(harbour).join("token"), "").expect("beside");
+        assert!(
+            seated(harbour) && places.given_a_seat("osprey", harbour),
+            "with the secret taken out of the handover, the next ask seats it"
+        );
+
+        // Deeper than a handover is looked into, so it can't be told.
+        shared(lagoon);
+        let deep = "d/".repeat(18);
+        let unread = places.scratch.join(lagoon).join("handover").join(deep);
+        fs::create_dir_all(unread).expect("a handover too deep");
+        assert!(
+            !seated(lagoon),
+            "nor while its handover can't be told free of secrets"
+        );
+
+        let said = crate::lines::said();
+        let says = |all: [&str; 2]| {
+            said.iter().any(|line| {
+                line.contains("osprey is given no seat on")
+                    && all.iter().all(|part| line.contains(part))
+            })
+        };
+        assert!(
+            says([anchor, "a person stopped sharing it here"])
+                && says([beacon, "only for the quests under it"])
+                && says([harbour, "id_ed25519 in its handover here names a secret"])
+                && says([lagoon, "can't be told free of secrets"]),
+            "the log says why each seat is withheld: {said:?}"
+        );
+    }
+
     // 8855BD77's council (23 November): hands made once the session was
     // told passed over a refusal it wrote before they were made.
     #[test]
