@@ -5888,6 +5888,19 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
     }
 }
 
+/// How long a sprout's lane relayed here has for a session of it to
+/// show before this node ends it ([`Shared::ends_a_lane_never_shown`]):
+/// ten minutes, twice what its asker beside waits before it is refused
+/// ([`worker::sprout`]), so no lane an asker still waits on is ended,
+/// and three times the slowest cut of a tree a room has taken.
+#[cfg(not(test))]
+const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(600);
+
+/// Five seconds in the node's tests, which hold a lane for real within
+/// them.
+#[cfg(test)]
+const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(5);
+
 /// Whether a session is one `started` shows: busy or idle on its machine
 /// in its hold. One parked or gone lives no more, though its hold is the
 /// start's.
@@ -13674,6 +13687,41 @@ impl<S: Store> Shared<S> {
         });
     }
 
+    /// Watches, off the answer's path, the lane `started` that a sprout
+    /// relayed from `from` began here, and ends it where no session of
+    /// its hold shows on this machine within [`LANE_SHOWN_WITHIN`] of
+    /// its start, saying so once on this node's log. The node that
+    /// asked can't: its wait ends nothing, and it sees no session of a
+    /// room's that it wasn't told, where this node sees its own with
+    /// no link between (KP0L6A 16eb34fd). A session of it in any state
+    /// shows it came up, so a lane parked or ended since is left be,
+    /// and so is one whose program ended by itself, which its holder
+    /// lets go and says of. A node started again meanwhile watches none
+    /// it began before, so such a lane stays held as it did.
+    fn ends_a_lane_never_shown(&self, from: &str, started: &Started) {
+        let (node, from, started) = (self.clone(), from.to_owned(), started.clone());
+        tokio::spawn(async move {
+            let of_it = |one: &Session| {
+                one.machine == started.machine && one.held.as_deref() == Some(&*started.held)
+            };
+            if (node.present_within(&of_it, LANE_SHOWN_WITHIN).await).is_some() {
+                return;
+            }
+            let ended = hold::outcome::path(&node.held, &started.held);
+            if tokio::fs::try_exists(&ended).await.unwrap_or(false) {
+                return;
+            }
+            let came = node.ended_fork(&started).await;
+            // Quoted, since an agent may have put anything in `from`.
+            said!(
+                "the lane held as {} that {from:?} sprouted here showed no session within \
+                 {}s of its start, so {came}",
+                started.held.escape_debug(),
+                LANE_SHOWN_WITHIN.as_secs()
+            );
+        });
+    }
+
     /// Says in this node's log a carried session, as `arriving` names it
     /// ([`carried_words`]), started on a lent machine, as `started` says
     /// ([`crate::carry::ground::kept_as_lent`]), so every carry to one is
@@ -14451,7 +14499,14 @@ impl<S: Store> Shared<S> {
             },
         };
         if sessions.is_empty() {
-            return self.relayed_start((from, proven, made), asked).await;
+            // A sprout's lane is watched from its start, and ended
+            // here where no session of it ever shows.
+            let sprouted = sprout::is_a_sprouts(&asked.command);
+            let started = self.relayed_start((from, proven, made), asked).await;
+            if let (true, Ok(Response::Started(lane))) = (sprouted, &started) {
+                self.ends_a_lane_never_shown(from, lane);
+            }
+            return started;
         }
         // A resend under the name of a start that landed, or is landing,
         // is answered that start, which starts nothing more, rather than

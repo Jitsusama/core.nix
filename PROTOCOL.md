@@ -11938,8 +11938,15 @@ the presences its link tells say, busy or idle and in the hold the
 room began: within two minutes of the room's answer and three more
 for its cut, so in seconds where that room's tree is warm and in
 minutes where it is cold. A lane no session of which is present by
-then is ended by nothing: this node sees that room's sessions only
-as its link tells them, so one it can't see may live. The asker is
+then is ended by nothing here: this node sees that room's sessions
+only as its link tells them, so one it can't see may live. The room
+itself watches each lane a sprout's command began on it, whoever
+sprouted it, and ends one where no session of its hold showed there,
+in any state, within ten minutes of its start, its journal saying
+once `the lane held as HOLD that MACHINE sprouted here showed no
+session within 600s of its start, so` and what came of ending it. A
+lane whose program ended by itself is its holder's to let go, and a
+node started again watches none it began before. The asker is
 refused in one line saying where it started and as which hold,
 that no session of it was present within 300 seconds, that it may
 yet be, that asking again under its name waits again, and that
@@ -11947,9 +11954,9 @@ yet be, that asking again under its name waits again, and that
 Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
-of this one's holds, so it ends by itself, by the person or by the
-cell that sprouted it, never because the hold it was asked from is
-gone.
+of this one's holds, so it ends by itself, by the person, by the
+cell that sprouted it or by that room where no session of it ever
+showed, never because the hold it was asked from is gone.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted on a room beside this one, as
