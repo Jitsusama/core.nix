@@ -343,7 +343,9 @@ impl Told {
     /// stepped back, as told at `at`, as the carrier reads its failures.
     /// It runs at every look, whether or not anything fails in it, so a
     /// failure tried only hourly is told again an hour from the step, not
-    /// an hour from its next try.
+    /// an hour from its next try, and at each telling too. A clock that
+    /// comes forward again then tells each such line once more, as the
+    /// carrier then tries each machine once more.
     fn read_as_now(&mut self, at: u64) {
         for telling in self.last.values_mut() {
             for (_, when) in &mut telling.said {
@@ -359,8 +361,9 @@ impl Told {
     /// and stop afresh, and what was told an hour ago is forgotten, so a
     /// stop gone or a machine no longer listed holds nothing for long. A
     /// line told ahead of the clock is read as told at the look after, by
-    /// [`Told::read_as_now`].
+    /// [`Told::read_as_now`], which it runs itself as well.
     fn tells(&mut self, one: &pause::carry::Carried, at: u64) -> bool {
+        self.read_as_now(at);
         let key = (one.machine.clone(), one.name.clone());
         let Some(why) = &one.failed else {
             self.last.remove(&key);
@@ -1055,6 +1058,10 @@ mod tests {
         // The clock is stepped back, and the next try of it, as of a
         // resume backed off to the hour, comes an hour after the look.
         told.read_as_now(5_000);
+        assert!(
+            !told.tells(&nowhere, 5_000),
+            "it isn't told again in the look after the step"
+        );
         assert!(
             told.tells(&nowhere, 5_000 + TELL_AGAIN_MS),
             "it is read as told at the look after the step, so it is told again an hour \
