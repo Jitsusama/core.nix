@@ -186,8 +186,9 @@ pub(super) fn longest_rest(band: Band) -> f64 {
 /// it as written, so there it's left off.
 pub(super) const ERROR_LEVEL: &str = if cfg!(target_os = "linux") { "<3>" } else { "" };
 
-/// What marks a line as a warning there, as `ERROR_LEVEL` marks an error.
-pub(super) const WARNING_LEVEL: &str = if cfg!(target_os = "linux") { "<4>" } else { "" };
+// What marks a line as a warning there, kept beside `say!` since a
+// survey's notes say theirs too.
+pub(super) use crate::WARNING_LEVEL;
 
 /// Says how a pass that took `seconds` went, at `when`, and how it went
 /// wrong if it did, where people look: the journal or the Mac's log file,

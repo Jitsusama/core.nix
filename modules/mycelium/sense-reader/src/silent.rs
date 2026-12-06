@@ -25,6 +25,16 @@
 //! suspend, which says nothing of how long the node gave no answer:
 //! a machine that wakes is given a start's time anew.
 //!
+//! A round that never reaches its end, stopped with its unit, or
+//! that can't keep the count as it ends, holds its silences as met
+//! at its start alone. Had it run longer than [`STARTS_WITHIN`] by
+//! then, the next round lets them go and gives a node long silent a
+//! start's time once more. That is left so: it takes a round of
+//! more than five minutes that is then cut short, it costs that one
+//! start's time and no more, since the node is said by the first
+//! round past it, and holding a silence ahead to where a round may
+//! end needs how long a round may run, which only its unit knows.
+//!
 //! When a silence began is known only from the reader's state folder
 //! (`silent.json`). Where that can't be read or kept, no silence is
 //! given any time: a reader that could never write the file would

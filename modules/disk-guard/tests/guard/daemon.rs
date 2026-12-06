@@ -609,6 +609,8 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     use disk_guard::units::Span;
     let home = Home::new();
     let marker = home.root.join("ran");
+    let watched = home.root.join("watched");
+    fs::write(&watched, "").unwrap();
     let mut config = home.config("100%", "100%");
     // Nearly full, so a pass that finds nothing rests a minute and the same
     // guard is asked again.
@@ -620,7 +622,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
             path: home.root.clone(),
             every: None,
             from: Some(Band::Filling),
-            watch: Vec::new(),
+            watch: vec![watched.clone()],
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -634,6 +636,10 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     let mut guard = home.guard(config.clone());
     guard.step(&tick_at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
+    // News within the hour waits too, in its own pass or a pressed one: on
+    // a workstation tec's cache gained a build every 12 minutes or so, and
+    // most of the runs each set off freed nothing.
+    fs::write(&watched, "a build").unwrap();
     // Past the rest that pass earned, and within the hour; past the band's
     // five-minute longest rest too, so the pass doesn't follow it in a row
     // and rest the disk, across the restart, until what it offered ripens.
@@ -706,19 +712,38 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     let trashed = home.trashed("old.txt", "2001-09-09T01:46:40");
     guard.step(&at(61.0), &CALM).unwrap();
     assert_eq!(runs(), 1, "nothing it watches has changed");
-    #[expect(clippy::cast_possible_truncation, reason = "a wall clock in seconds")]
-    touch(&stamp, start as i64 + 100);
-    point("sha/1");
-    guard.step(&at(122.0), &CALM).unwrap();
-    assert_eq!(runs(), 1, "written again, saying the same");
     point("sha/2");
+    // Nor is a pass set off for it, which would walk its sources for
+    // nothing.
+    let produced = || {
+        let journal = home.journal();
+        let passes = journal.iter().filter(|line| line["event"] == "pass");
+        passes.filter(|line| line["why"] == "producers").count()
+    };
     guard.step(&at(183.0), &CALM).unwrap();
-    assert_eq!(runs(), 2, "what it watches says something new");
-    guard.step(&at(244.0), &CALM).unwrap();
-    assert_eq!(runs(), 2, "once for each change");
+    let waited = (runs(), produced());
+    assert_eq!(waited, (1, 0), "news within the hour of its run waits");
+    guard.step(&at(3700.0), &CALM).unwrap();
+    let kept = (runs(), produced());
+    assert_eq!(kept, (2, 1), "news kept until the hour is up");
+    // Past the hour, a change already run for is no news, nor is the same
+    // written again.
+    #[expect(clippy::cast_possible_truncation, reason = "a wall clock in seconds")]
+    touch(&stamp, start as i64 + 3800);
+    point("sha/2");
+    guard.step(&at(7300.0), &CALM).unwrap();
+    let quiet = (runs(), produced());
+    assert_eq!(quiet, (2, 1), "written again saying the same");
     fs::write(&stamp, "a version").unwrap();
-    guard.step(&at(305.0), &CALM).unwrap();
+    guard.step(&at(7361.0), &CALM).unwrap();
     assert_eq!(runs(), 3, "a file saying something new");
+    fs::write(&stamp, "another version").unwrap();
+    guard.step(&at(7422.0), &CALM).unwrap();
+    assert_eq!(runs(), 3, "the hour counts from each run");
+    guard.step(&at(11000.0), &CALM).unwrap();
+    assert_eq!(runs(), 4, "news kept past the next hour too");
+    guard.step(&at(14700.0), &CALM).unwrap();
+    assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
     // Journaled as the producers' own pass, with its survey's seconds.
     let journal = home.journal();

@@ -20,20 +20,25 @@
   # yield: the account's to whatever the account runs, the machine's to what
   # every account runs, at the builds' weight. Past the ceiling the kernel
   # kills in the unit, and systemd's default then stops the whole unit, a
-  # guard that was only waiting on a command among it. The account's high
-  # mark is held above 128M, where its walks pushed the guard's own heap
-  # out to swap, and its ceiling above the mark, so a raise passes and a
-  # drift back or a lost mark fails, which nothing else would see.
+  # guard that was only waiting on a command among it. The account's marks
+  # are held at no less than they are, 256M and 512M, and the ceiling above
+  # the high mark, so a raise that keeps that order passes and a lowering
+  # or a lost mark fails, which nothing else would see: at 128M its walks
+  # pushed the guard's own heap out to swap, the ceiling is the room its
+  # producers have, which nothing has measured them needing less of, and a
+  # high mark at the ceiling never reclaims before the kernel kills.
   disk-guard-stays-in-the-background =
     let
       inherit (workstation.config) systemd;
       system = systemd.services.disk-guard.serviceConfig;
       user = (account workstation).systemd.user.services.disk-guard.Service;
-      # A mark in MiB, as systemd takes one given in M or G, or null.
+      # A mark in MiB, as systemd takes one given in whole M or G, or null,
+      # a leading zero included, which lib.toInt would refuse.
       mib =
         mark:
         let
-          parts = if builtins.isString mark then builtins.match "([0-9]+)([MG])" mark else null;
+          whole = "([1-9][0-9]*)([MG])";
+          parts = if builtins.isString mark then builtins.match whole mark else null;
           scale = if builtins.elemAt parts 1 == "G" then 1024 else 1;
         in
         if parts == null then null else lib.toInt (builtins.head parts) * scale;
@@ -41,14 +46,15 @@
       ceiling = mib (user.MemoryMax or null);
     in
     holds "disk-guard-stays-in-the-background"
-      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is 128M or under or its ceiling not above it, or a guard runs outside a background.slice at the builds' weight."
+      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is under 256M, its ceiling under 512M or not above the high mark, either lost or not given in whole M or G, or a guard runs outside a background.slice at the builds' weight."
       (
         system.OOMPolicy == "continue"
         && user.OOMPolicy == "continue"
         && user.Slice == "background.slice"
         && high != null
-        && high > 128
+        && high >= 256
         && ceiling != null
+        && ceiling >= 512
         && ceiling > high
         && (system.Slice or null) == "background.slice"
         && (systemd.slices.background.sliceConfig.CPUWeight or null) == 10

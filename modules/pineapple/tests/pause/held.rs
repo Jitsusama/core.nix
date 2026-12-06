@@ -61,6 +61,82 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
         note.contains("\"mac\""),
         "the note names the Mac as holding it: {note}"
     );
+
+    // What memory held is let go once it is written, so what follows is
+    // read from the note.
+    let at = 2 * AGAIN_MS + 6_000;
+    pineapple::resume::resume(&state.join("stops"), "all", at, "joel").expect("resumed");
+    let resumed = carry(&mut carrier, &state, at + 4_000, &mut here);
+    assert!(
+        resumed.len() == 2
+            && resumed.contains(&gave(C1, "mac", Gift::Resume))
+            && resumed.contains(&gave(C2, "mac", Gift::Resume)),
+        "the Mac takes both resumes: {resumed:?}"
+    );
+    let asked = runs_on_mac(&here);
+    let after = carry(&mut carrier, &state, at + 9_000, &mut here);
+    assert!(
+        after.is_empty() && runs_on_mac(&here) == asked,
+        "and is given neither again at the next look: {after:?}"
+    );
+}
+
+#[test]
+fn a_resume_given_while_the_note_cant_be_written_is_given_once() {
+    let state = scratch("carry-unnoted-resume");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
+        .expect("a folder in the note's way");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    pineapple::resume::resume(&state.join("stops"), "all", 1_000, "joel").expect("resumed");
+
+    let resumed = carry(&mut carrier, &state, 5_000, &mut here);
+    assert!(
+        resumed.first() == Some(&gave(C1, "mac", Gift::Resume)),
+        "the Mac took the stop as memory holds, so it is given the resume: {resumed:?}"
+    );
+    let asked = runs_on_mac(&here);
+    for at in [10_000, AGAIN_MS + 5_000] {
+        let later = carry(&mut carrier, &state, at, &mut here);
+        assert!(
+            runs_on_mac(&here) == asked && later.iter().all(|one| one.machine.is_empty()),
+            "memory holds that it took the resume too, so it isn't given again at {at} ms \
+             while the note can't be written: {later:?}"
+        );
+    }
+}
+
+#[test]
+fn a_stop_whose_note_was_never_written_is_still_taken_away() {
+    let state = scratch("carry-never-noted");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
+        .expect("a folder in the note's way");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let given = carry(&mut carrier, &state, 0, &mut here);
+    assert!(
+        given.first() == Some(&gave(C1, "mac", Gift::Stop))
+            && !state.join(format!("carried/{C1}.json")).exists(),
+        "the Mac takes the stop, and no note of it is written: {given:?}"
+    );
+    fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
+
+    let ended = carry(&mut carrier, &state, 5_000, &mut here);
+    assert_eq!(
+        ended,
+        vec![gave(C1, "mac", Gift::Removal)],
+        "memory holds that the Mac took it, so it is taken away there, with nothing left \
+         to note"
+    );
+    let asked = runs_on_mac(&here);
+    let after = carry(&mut carrier, &state, 10_000, &mut here);
+    assert!(
+        after.is_empty() && runs_on_mac(&here) == asked,
+        "and nothing is asked once it is: {after:?}"
+    );
 }
 
 #[test]
@@ -175,6 +251,38 @@ fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
             }]
         ),
         "but is once the minute is out, as any other failure is"
+    );
+}
+
+#[test]
+fn a_stop_that_couldnt_start_while_the_clock_ran_ahead_is_held_no_longer() {
+    let state = scratch("carry-unsent-ahead");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    // The clock reads ten minutes ahead as the give answers, then is
+    // stepped back.
+    let mut here = Machine {
+        refusing: Some(C1),
+        refusal: Some(TOO_LONG),
+        clock: Some(10 * AGAIN_MS),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    here.clock = None;
+
+    let asked = runs_on_mac(&here);
+    carry(&mut carrier, &state, 5_000, &mut here);
+    assert_eq!(
+        runs_on_mac(&here),
+        asked + 1,
+        "a hold stamped later than the clock is let go, so the stop is tried at the next \
+         look rather than ten minutes on"
+    );
+    carry(&mut carrier, &state, 10_000, &mut here);
+    assert_eq!(
+        runs_on_mac(&here),
+        asked + 1,
+        "and then held the minute after, as the clock now reads"
     );
 }
 

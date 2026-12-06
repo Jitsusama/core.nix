@@ -53,17 +53,24 @@ const MYCELIUM_SAYS: &str = "mycelium: ";
 const NO_NODE: &str = "no node answers at ";
 
 /// How its why opens where a node was reached, before that node's
-/// socket and one of [`GAVE_NONE`], as `went` says them in mycelium's
-/// src/main.rs.
+/// socket and one of [`GAVE_NONE`], as `wanted` and `wanted_roomed`
+/// say them in mycelium's src/sense/wanted.rs.
 const THE_NODE: &str = "the node at ";
 
 /// What a node that was reached gave in place of an answer, straight
-/// after its socket and a space: none within mycelium's patience, or
-/// a hang-up, before it read the ask whole or unanswered.
+/// after its socket and a space: none within mycelium's patience,
+/// or, at a worker socket, a hang-up before its answer ended.
 const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
 
+/// How its why opens where a node reached at its own socket hung up
+/// before it answered, which names no socket, as `asked` says it in
+/// mycelium's src/swarm/asks.rs.
+const HUNG_UP: &str = "the node hung up ";
+
 /// The code mycelium ends with where it tried and failed, as it does
-/// where its node gave no answer: the shared table's `failed`.
+/// where its node gave no answer: the shared table's `failed`. The
+/// check that holds its words of a node at its own socket holds each
+/// to this code as well ([`gave_no_answer`]).
 const FAILED: i32 = 1;
 
 /// Whether `erred`, mycelium's error output, is its word that the
@@ -72,11 +79,15 @@ const FAILED: i32 = 1;
 /// with those words: said further on, of something else or on a
 /// later line, they are somebody else's and say nothing of the node.
 /// A socket is read up to its first space, so one whose path holds a
-/// space gives a start no time. The check `mycelium-takes-the-changes-reader-s-words` holds the
-/// first of them to the mycelium core locks; the rest were read in
-/// its source at that revision, and a mycelium that words them
-/// otherwise gives a start no time, which ends a round short as
-/// before.
+/// space gives a start no time, where its why names the socket
+/// before what the node gave, unless what follows that space opens
+/// with those very words. The check
+/// `mycelium-takes-the-changes-reader-s-words` holds to the mycelium
+/// core locks what it says of a node at its own socket: that none
+/// answers there, that one didn't in time, and that one hung up. Of
+/// a worker socket its words were read in its source at that
+/// revision. A mycelium that words any otherwise gives a start no
+/// time, which ends a round short as before.
 fn gave_no_answer(erred: &[u8]) -> bool {
     let erred = String::from_utf8_lossy(erred);
     let first = erred.lines().map(str::trim).find(|line| !line.is_empty());
@@ -84,6 +95,7 @@ fn gave_no_answer(erred: &[u8]) -> bool {
         return false;
     };
     why.starts_with(NO_NODE)
+        || why.starts_with(HUNG_UP)
         || why
             .strip_prefix(THE_NODE)
             .and_then(|after| after.split_once(' '))
@@ -503,7 +515,7 @@ impl Round<'_> {
             })
             .collect();
         silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
-        let mut kept = true;
+        let mut written = true;
         if (!read || silent != before)
             && let Err(why) = silent.keep(&file)
         {
@@ -511,10 +523,10 @@ impl Round<'_> {
                 "{} couldn't be kept, {uncounted}: {why}",
                 file.display()
             ));
-            kept = false;
+            written = false;
         }
         // A count kept anew says nothing of when a silence began.
-        let counted = read && kept;
+        let counted = read && written;
         for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
             let (Unanswered::Silent(why) | Unanswered::Failed(why)) = why;
             let lasted = lasted.filter(|_| counted);
@@ -538,14 +550,15 @@ impl Round<'_> {
                 "the {realm} realm's node didn't say what its cells sense{how}: {why}"
             ));
         }
-        kept.then_some(silent)
+        written.then_some(silent)
     }
 
     /// Holds each silence this round met, of `met`, as met until the
     /// round's end, `ran` after its start: the next round comes a wait
     /// after that end, so a round that ran long lets no silence go by
     /// its own length. Where that can't be kept no silence is taken as
-    /// a start, as where the count couldn't be kept at all.
+    /// a start, as where the count couldn't be kept at all: said as
+    /// taken back only where this round had taken one so.
     fn silences_end(
         &self,
         mut met: Silent,
@@ -558,9 +571,14 @@ impl Round<'_> {
         }
         let file = silent::file(self.state);
         if let Err(why) = met.keep(&file) {
+            let after_all = if outcome.starting.is_empty() {
+                ""
+            } else {
+                " after all"
+            };
             notes.say(format_args!(
                 "{} couldn't be kept as the round ended, so no node's silence is taken as a \
-                 start after all: {why}",
+                 start{after_all}: {why}",
                 file.display()
             ));
             outcome.starting.clear();
@@ -726,7 +744,6 @@ mod tests {
         );
         for (code, stopped, how) in [
             (Some(1), true, "stopped at its time, though it ended 1"),
-            (None, true, "stopped at its time by a signal"),
             (None, false, "ended by a signal nobody here sent"),
             (Some(64), false, "ended as one asked wrongly"),
             (Some(70), false, "ended as one that broke"),

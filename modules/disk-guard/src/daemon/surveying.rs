@@ -1,7 +1,6 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
-use super::passes::WARNING_LEVEL;
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
@@ -421,8 +420,7 @@ impl Guard {
     pub(super) fn say_ledgers(&mut self) {
         let notes = std::mem::take(&mut self.ledgers_noted);
         for (path, note) in notes.anew(&mut self.ledgers_said) {
-            let level = if note.keeps { WARNING_LEVEL } else { "" };
-            say!("{level}{}", note.said_of(&path));
+            say!("{}", note.line(&path));
         }
     }
 
