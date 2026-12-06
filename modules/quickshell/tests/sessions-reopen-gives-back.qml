@@ -12,12 +12,16 @@ pragma ComponentBehavior: Bound
 // back to it, the walk's end leaves him there, and he's followed out of it;
 // opened behind the lock, it's neither that nor the walk's own. A walk
 // notes where he is as it begins, as sessions join it and as it settles, but never in a window
-// of its own, nor the next in a late one's; a walk kept idle owns none it
-// placed, one let go owns none he goes to after, and a closed window is
+// of its own, nor the next in a late one's, and a window once taken as his
+// stays his; a walk kept idle owns none it placed, one let go owns only the
+// window it left the keys in while they stay there, and a closed window is
 // forgotten, never focused; a twin put back is none it gives back from. It
 // exits 0 once that holds, and otherwise 1, saying what didn't. How long
 // each move is waited for is settled in
-// sessions-reopen-waits-for-niri.qml beside it.
+// sessions-reopen-waits-for-niri.qml beside it. Long because every case
+// reads one walk through the same helpers and the two hand-overs that open
+// sessions for real; what a walk owns (onlyItsOwn, keptDone and those they
+// call) is the part to move out once it grows again.
 import qs
 import Quickshell
 import QtQuick
@@ -53,6 +57,9 @@ ShellRoot {
                 break;
             case "handed":
                 root.handed();
+                break;
+            case "closing":
+                root.closing();
                 break;
             }
         } catch (error) {
@@ -111,6 +118,36 @@ ShellRoot {
             Sessions.reopening?.settling !== true && root.cases.backs(90) === old,
             JSON.stringify(Niri.acts.slice(-3)));
         root.givesBack();
+        root.handOverClosed();
+    }
+
+    // Acts niri was asked for before the last hand-over began.
+    property int actsBefore: 0
+
+    // Another handed over the same way, the window Joel began in closed
+    // while its folder is looked for: as it opens, niri isn't asked to
+    // focus a window that's gone.
+    function handOverClosed() {
+        root.cases.laptopHolds([]);
+        Sessions.reopening = null;
+        Sessions.leftOwn = [];
+        Niri.current = 90;
+        root.actsBefore = Niri.acts.length;
+        Sessions.reopenHere([{ id: "s-51", cwd: "/", focused: true }], () => {}, () => null,
+            "", () => [], false, null);
+        const left = Object.assign({}, Niri.windows);
+        delete left["90"];
+        Niri.windows = left;
+        root.stage = "closing";
+    }
+
+    function closing() {
+        if (!Sessions.reopening?.waiting)
+            return;
+        Expect.expect("a window closed before one opens is never focused for it",
+            Sessions.reopening.back === 90
+                && Niri.acts.slice(root.actsBefore).every(act => act.FocusWindow?.id !== 90),
+            JSON.stringify(Niri.acts.slice(root.actsBefore)));
         Qt.exit(0);
     }
 
@@ -447,9 +484,12 @@ ShellRoot {
         Sessions.settleTimer.stop();
     }
     // A walk owns only what holds the keys it left: a session Joel asked
-    // for is his; one that opened behind the lock is its own; a walk let go
-    // or kept idle while he's in his window owns none he goes to after, nor
-    // the sessions it placed; and a window closed meanwhile is never focused.
+    // for is his, behind the lock too; one that opened behind the lock, or
+    // beside him, is its own; a walk kept idle owns none it placed, where
+    // he goes meanwhile, an empty workspace too but not a window niri
+    // hasn't listed, staying his as it's joined or settled; one let go owns
+    // only the window it left the keys in, while they stay there; and a
+    // window closed meanwhile is never focused.
     function onlyItsOwn() {
         const cases = root.cases;
         cases.laptopHolds([7, 50, 95]);
@@ -470,12 +510,55 @@ ShellRoot {
         root.joins();
         Expect.expect("one opened behind the lock with no place is the walk's own",
             Sessions.reopening.began === 90, JSON.stringify(Sessions.reopening));
+        cases.reopened([]);
+        Sessions.behindTheLock = true;
+        Sessions.lockLetGo = false;
+        root.opens50({ focuses: true, asked: true });
+        Sessions.behindTheLock = false;
+        Sessions.lockGone();
+        Sessions.settleTimer.stop();
+        Niri.current = 50;
+        root.joins();
+        Expect.expect("one he asked for behind the lock, gone into, is where he is",
+            Sessions.reopening.began === 50, JSON.stringify(Sessions.reopening));
+        cases.reopened([]);
+        root.opens50({});
+        Niri.current = 50;
+        root.joins();
+        Expect.expect("one opened beside him, gone into, is the walk's own",
+            Sessions.reopening.began === 90, JSON.stringify(Sessions.reopening));
         root.keptDone();
         Sessions.reopening.placed = [cases.keptAt(7, 1)];
         Niri.current = 7;
         root.joins();
         Expect.expect("one a kept walk placed, gone into, is where he is",
             Sessions.reopening.began === 7, JSON.stringify(Sessions.reopening));
+        root.joins();
+        Expect.expect("and stays where he is as it's joined again",
+            Sessions.reopening.began === 7 && Sessions.reopening.back === 7,
+            JSON.stringify(Sessions.reopening));
+        root.keptDone();
+        Sessions.reopening.placed = [cases.keptAt(7, 1)];
+        Niri.current = 7;
+        root.lists60();
+        Niri.current = 60;
+        Sessions.reopenedWindow(60);
+        Sessions.settleTimer.stop();
+        Expect.expect("and where it gives back to once its late window comes",
+            Sessions.reopening?.back === 7, JSON.stringify(Sessions.reopening));
+        root.keptDone();
+        Niri.current = 61;
+        Expect.expect("a window niri hasn't listed yet isn't taken as where he went",
+            Sessions.reopening.began === 90, JSON.stringify(Sessions.reopening));
+        Niri.current = null;
+        root.lists60();
+        Expect.expect("an empty workspace he goes to while it's kept is his",
+            Sessions.reopening.began === null, JSON.stringify(Sessions.reopening));
+        Niri.current = 60;
+        Sessions.reopenedWindow(60);
+        Sessions.settleTimer.stop();
+        Expect.expect("so its late window come, it gives back to none",
+            Sessions.reopening?.back === null, JSON.stringify(Sessions.reopening));
         for (const wakes of ["settling", "joining"]) {
             root.keptDone();
             Sessions.reopening.placed = [cases.keptAt(7, 1)];
@@ -497,31 +580,40 @@ ShellRoot {
         cases.rounds(1);
         Niri.current = 50;
         root.joins();
-        Expect.expect("as is one it opened before it was kept",
+        Expect.expect("one it opened before it was kept, gone into, is where he is",
             Sessions.reopening.began === 50, JSON.stringify(Sessions.reopening));
         root.keptDone();
         Niri.current = 95;
         root.lists60();
         Niri.current = 60;
-        Sessions.reopening.focused = true;
         Sessions.reopenedWindow(60);
         Sessions.settleTimer.stop();
-        const back = Sessions.reopening?.back;
-        const old = cases.backs(95);
-        cases.rounds(1);
-        Expect.expect("its late window come, it gives back to where he went while kept",
-            back === 95 && cases.backs(95) === old + 1 && Sessions.reopening === null,
-            `${back} ${cases.backs(95) - old}`);
+        Expect.expect("its late window come, where he went while kept is where it gives back",
+            Sessions.reopening?.back === 95, JSON.stringify(Sessions.reopening));
         root.keptDone();
         root.lists60();
         Sessions.reopenedWindow(60);
         Sessions.settleTimer.stop();
         cases.rounds(1);
+        Expect.expect("its late window come, it's let go, keeping none of his as its own",
+            Sessions.reopening === null && Sessions.leftOwn.length === 0,
+            JSON.stringify(Sessions.leftOwn));
         Niri.current = 60;
-        Sessions.reopening = null;
         root.joins();
         Expect.expect("one let go while he's in his window owns none he goes to after",
             Sessions.reopening?.began === 60, JSON.stringify(Sessions.leftOwn));
+        cases.laptopHolds([7, 50]);
+        cases.reopened([Object.assign(cases.keptAt(7, 1), { landed: true })]);
+        root.opens50({});
+        Niri.current = 7;
+        cases.rounds(1);
+        Expect.expect("let go with the keys in one of its windows, it owns only that one",
+            Sessions.reopening === null && Sessions.leftOwn.length === 1
+                && Sessions.leftOwn[0] === 7, JSON.stringify(Sessions.leftOwn));
+        Niri.current = 50;
+        root.joins();
+        Expect.expect("so another of its sessions he goes to is where he is",
+            Sessions.reopening?.began === 50, JSON.stringify(Sessions.reopening));
         cases.reopened([]);
         Sessions.reopening.back = 96;
         Sessions.reopening.focused = true;
