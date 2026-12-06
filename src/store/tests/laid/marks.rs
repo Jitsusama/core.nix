@@ -271,7 +271,8 @@ fn an_end_waits_while_another_end_holds_the_laying_of_the_mark() {
             std::thread::sleep(Duration::from_millis(5));
         }
         // What the end that held it leaves: each taking marked done,
-        // and the mark.
+        // and the mark. The end gives up two seconds on whatever it
+        // is given, so this must be done by then.
         let done = format!(r#"{{"began":{0},"done":{0}}}"#, now());
         for kind in ["messages", "presence", "leases"] {
             fs::write(claims.join(format!("{kind}.first-closed")), &done).expect("its marker");
@@ -320,8 +321,9 @@ fn an_end_waits_for_the_laying_no_longer_than_it_is_given() {
     assert_eq!(end.message(&id), Some(said), "it serves with the close off");
     let began = Instant::now();
     let (_end, laid) = end_waits(&mesh, &claims, Duration::from_secs(60));
-    assert!(laid.is_err(), "given a minute, it gives up all the same");
+    let fault = laid.expect_err("given a minute, it gives up all the same");
     let waited = began.elapsed();
+    assert!(fault.to_string().contains("wait 2000 ms for"), "{fault}");
     assert!(waited < Duration::from_secs(20), "two seconds on");
 }
 

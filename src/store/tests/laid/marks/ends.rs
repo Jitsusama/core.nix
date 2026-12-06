@@ -3,8 +3,9 @@
 //! account's alone to open; what stands where the lock goes holds no
 //! end; a folder of the account's alone is passed over, and its
 //! first closed opening is still to come, in the end's own store
-//! too; a folder it can't open is marked as taken with nothing
-//! taken; and an end that faults has opened only what it reached.
+//! too; a folder it can't open as one is marked as taken with
+//! nothing taken, and a fault that may pass marks nothing; and an
+//! end that faults has opened only what it reached.
 
 use super::*;
 
@@ -97,7 +98,7 @@ fn end_returns(mesh: &Path, claims: &Path) -> Option<std::io::Result<()>> {
         let (_end, laid) = end_waits(&mesh, &claims, std::time::Duration::from_secs(1));
         let _ = says.send(laid);
     });
-    said.recv_timeout(WAIT).ok()
+    said.recv_timeout(std::time::Duration::from_secs(5)).ok()
 }
 
 /// What stands where the lock goes holds no end: a FIFO there is
@@ -179,6 +180,8 @@ fn an_end_takes_away_the_marker_of_a_folder_that_is_the_accounts_alone_now() {
     assert!(claims.join(MARK).is_file(), "it lays the mark");
     let taking = claims.join("messages.first-closed");
     assert!(!taking.exists(), "the marker from before goes");
+    let told = lines_saying("the marker an end before left of a taking of it is taken away");
+    assert_eq!(told, 1, "and the log says so");
     let judged = marker(&claims, "messages.first-judged");
     assert!(
         judged.get("done").is_some(),
@@ -194,39 +197,122 @@ fn an_end_takes_away_the_marker_of_a_folder_that_is_the_accounts_alone_now() {
     assert!(!claims.join("messages-own").join(file(&forged)).exists());
 }
 
-/// A folder an end can't open holds no mark off, or an account that
-/// may put something in its place would hold the stricter close off
-/// for every folder: the end marks it as taken with nothing taken,
-/// says so, and lays its mark, so what stands there after is judged
-/// and never taken as it stands.
+/// Puts in the place of the folder `presence`, which goes, what an
+/// account that may write the mesh's own folder can put there: a
+/// link to a folder or a folder nobody may open, which a store still
+/// opens over, and a file or nothing, which only a store opened
+/// before finds.
+fn stands_instead(presence: &Path, way: &str) {
+    fs::remove_dir_all(presence).expect("the folder goes");
+    match way {
+        "a link" => {
+            let elsewhere = presence.with_file_name("elsewhere");
+            fs::create_dir(&elsewhere).expect("a folder elsewhere");
+            std::os::unix::fs::symlink(&elsewhere, presence).expect("a link");
+        }
+        "a folder shut" => {
+            fs::create_dir(presence).expect("a folder");
+            fs::set_permissions(presence, fs::Permissions::from_mode(0o000)).expect("shut");
+        }
+        "a file" => fs::write(presence, "no folder").expect("a file"),
+        _ => {}
+    }
+}
+
+/// Puts a folder other accounts may write in back where `presence`
+/// goes, whatever stands there.
+fn stands_again(presence: &Path) {
+    if fs::remove_file(presence).is_err() && presence.exists() {
+        shared(presence, true);
+        fs::remove_dir_all(presence).expect("what stood there goes");
+    }
+    fs::create_dir(presence).expect("the folder");
+    shared(presence, true);
+}
+
+/// A folder an end can't open as one holds no mark off, or an
+/// account that may put a link or a folder of its own in its place
+/// would hold the stricter close off for every folder: the end marks
+/// it as taken with nothing taken, keeps why in the marker, says so,
+/// and lays its mark, so no store's later opening takes what stands
+/// there as it stands. The account that runs every test as root may
+/// open any folder, so a folder shut is tried only as another.
 #[test]
 fn an_end_marks_a_folder_it_cant_open_as_taken_with_nothing_taken() {
+    for way in ["a link", "a folder shut", "a file", "nothing"] {
+        if way == "a folder shut" && rustix::process::geteuid().is_root() {
+            continue;
+        }
+        let (_dir, mesh, claims) = unmarked();
+        let presence = mesh.join("presence");
+        // A file or nothing stands there only once a store is open.
+        let store = Folders::open(&mesh, &claims).expect("the folders open");
+        stands_instead(&presence, way);
+        let told = lines_saying("the presence folder couldn't be opened");
+        let laid = match way {
+            "a file" | "nothing" => end_marks(&store),
+            _ => end_answers(&mesh, &claims),
+        };
+        laid.unwrap_or_else(|fault| panic!("{way}: it answers all the same: {fault}"));
+        assert!(claims.join(MARK).is_file(), "{way}: and lays the mark");
+        let taking = marker(&claims, "presence.first-closed");
+        assert!(taking.get("done").is_some(), "{way}: marked as taken");
+        assert!(taking.get("unopened").is_some(), "{way}: and why");
+        let told = lines_saying("the presence folder couldn't be opened") - told;
+        assert_eq!(told, 1, "{way}: and the log says nothing in it was");
+        stands_again(&presence);
+        let present = json!({"session": "s-heron", "addresses": ["HERON001"],
+                             "groups": [], "state": "listening"});
+        lay_as(&presence, "s-heron.json", &present, 0o660);
+        let after = Folders::open(&mesh, &claims).expect("a store opened after");
+        assert!(after.presences().is_empty(), "{way}: what stands is judged");
+        let left = mode_of(&presence.join("s-heron.json"));
+        assert_eq!(left, 0o660, "{way}: and nothing is taken as it stands");
+    }
+}
+
+/// A fault of opening a folder that may pass, and that no other
+/// account can cause, marks nothing: where the account's own copies
+/// can't be had the end lays no mark and no marker of that folder,
+/// and the next end, once they can, takes what stood as it stood.
+#[test]
+fn an_end_that_cant_have_its_own_copies_marks_nothing_and_the_next_takes() {
     let (_dir, mesh, claims) = unmarked();
-    let store = Folders::open(&mesh, &claims).expect("the folders open");
     let presence = mesh.join("presence");
-    fs::remove_dir_all(&presence).expect("the folder goes");
-    fs::write(&presence, "no folder").expect("a file where the folder was");
-    end_marks(&store).expect("it answers all the same");
-    assert!(claims.join(MARK).is_file(), "and lays the mark");
-    let taking = marker(&claims, "presence.first-closed");
-    assert!(
-        taking.get("done").is_some(),
-        "the folder is marked as taken"
-    );
-    assert_eq!(
-        lines_saying("the presence folder couldn't be opened"),
-        1,
-        "and the log says nothing in it was"
-    );
-    fs::remove_file(&presence).expect("the file goes");
-    fs::create_dir(&presence).expect("the folder");
-    shared(&presence, true);
     let present = json!({"session": "s-heron", "addresses": ["HERON001"],
                          "groups": [], "state": "listening"});
     lay_as(&presence, "s-heron.json", &present, 0o660);
-    assert!(store.presences().is_empty(), "what stands after is judged");
-    let left = mode_of(&presence.join("s-heron.json"));
-    assert_eq!(left, 0o660, "and nothing is taken as it stands");
+    let own = claims.join("presence-own");
+    fs::write(&own, "no folder").expect("a file where the copies go");
+    let fault = end_answers(&mesh, &claims).expect_err("it faults");
+    let why = fault.to_string();
+    assert!(why.contains("the next end tries again"), "{why}");
+    assert!(!claims.join(MARK).exists(), "and lays no mark");
+    let taking = claims.join("presence.first-closed");
+    assert!(!taking.exists(), "nor a marker of the folder");
+    fs::remove_file(&own).expect("the file goes");
+    let (end, laid) = end_serves(&mesh, &claims);
+    laid.expect("the next end answers");
+    assert!(claims.join(MARK).is_file(), "and lays the mark");
+    assert_eq!(end.presences().len(), 1, "having taken what stood");
+}
+
+/// A marker that can't be taken away holds the mark off, and says
+/// what couldn't be done: of the messages `messages.first-judged` is
+/// laid before the marker is tried, so what it said of other
+/// accounts' files stands whether or not it goes.
+#[test]
+fn an_end_that_cant_take_a_marker_away_lays_no_mark() {
+    let (_dir, mesh, claims) = unmarked();
+    let taking = claims.join("messages.first-closed");
+    fs::create_dir(&taking).expect("a folder where the marker stands");
+    shared(&mesh.join("messages"), false);
+    let fault = end_answers(&mesh, &claims).expect_err("it faults");
+    let why = fault.to_string();
+    assert!(why.contains("couldn't be taken away"), "{why}");
+    assert!(!claims.join(MARK).exists(), "and lays no mark");
+    let judged = marker(&claims, "messages.first-judged");
+    assert!(judged.get("done").is_some(), "theirs is said first");
 }
 
 /// An end that faults part-way has opened only the folders it

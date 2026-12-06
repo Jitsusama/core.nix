@@ -8095,8 +8095,11 @@ mod tests {
     // The end waits for another that is laying the mark within what is
     // left of the wait it gave its node, and none of its own on top,
     // which would pass what its dialler waits on a hello: with the lock
-    // held and its node settling the realm late, it has joined by the
-    // wait's end, having laid no mark. The next end lays it once the
+    // held and its node settling the realm half-way, it waits out what
+    // is left and no more, and joins having laid no mark. An end that
+    // never waited would join as the realm settles, a second in, and
+    // one that gave the lock the whole wait again not before three,
+    // since a wait only overruns. The next end lays the mark once the
     // lock is let go.
     #[test]
     fn a_dialled_links_end_waits_for_the_mark_within_what_its_node_left() {
@@ -8113,12 +8116,12 @@ mod tests {
         let laying = std::fs::File::create(lock).expect("the lock");
         laying.lock().expect("held as another end holds it");
 
-        let waits = (Duration::from_millis(1500), Duration::from_millis(5));
+        let waits = (Duration::from_secs(2), Duration::from_millis(5));
         let began = Instant::now();
         std::thread::scope(|scope| {
             scope.spawn(|| {
                 // As a node that starts late: no change says a link waits.
-                std::thread::sleep(Duration::from_millis(1200));
+                std::thread::sleep(Duration::from_secs(1));
                 mycelium::place::settle_realm(state, "work").expect("its node settles it");
             });
             super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
@@ -8126,8 +8129,12 @@ mod tests {
         });
         let waited = began.elapsed();
         assert!(
-            waited < Duration::from_millis(2200),
-            "within the wait it gave its node: {waited:?}"
+            waited >= Duration::from_secs(2),
+            "it waits for the lock for what its node left: {waited:?}"
+        );
+        assert!(
+            waited < Duration::from_millis(2900),
+            "and within the wait it gave its node: {waited:?}"
         );
         let mark = claims.join("ends.keep-copies");
         assert!(!mark.exists(), "having laid no mark");
