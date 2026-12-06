@@ -1,218 +1,223 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use super::stand_ins::{REFUSED, STOPPED, StandIns, fenced, nothing};
 use super::*;
 
-/// What systemd 262 said of each plain ask from inside a fence, on 6
-/// December.
-const REFUSED: &str = "Failed to connect to user scope bus via local transport: No data available";
-
-/// The ask `ready` makes of the train's unit.
+/// An ask such as `ready` makes of the train's unit.
 const SHOW: [&str; 3] = ["show", "merge-net-train.service", "--property=ActiveState"];
 
-/// A folder of a case's own, empty.
-fn folder(name: &str) -> PathBuf {
-    let folder =
-        std::env::temp_dir().join(format!("merge-net-manager-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
-    folder
-}
-
-/// A stand-in for `systemctl` in `folder`, read by sh rather than run
-/// itself, so no test writing a program of its own can leave it busy as
-/// it starts. It keeps each ask's words in `asked`, and answers as a
-/// manager with no such unit does through the doors `answering` names:
-/// `plain` for both, as outside a fence, `machine` for the machine's
-/// alone, as inside one, and anything else for neither.
-fn systemctl(folder: &Path, answering: &str) -> String {
-    let script = format!(
-        "printf '%s\\n' \"$*\" >> '{0}/asked'\n\
-         case \"{answering}:$*\" in\n\
-         plain:* | machine:*--machine=*) echo ActiveState=inactive; exit 0 ;;\n\
-         esac\n\
-         echo '{REFUSED}' >&2\n\
-         exit 1\n",
-        folder.display()
-    );
-    let stand_in = folder.join("systemctl");
-    fs::write(&stand_in, script).unwrap();
-    stand_in.to_string_lossy().into_owned()
-}
-
-/// The asks the stand-in in `folder` was made, a line each.
-fn asked(folder: &Path) -> Vec<String> {
-    fs::read_to_string(folder.join("asked"))
-        .unwrap_or_default()
-        .lines()
-        .map(str::to_owned)
-        .collect()
-}
-
-// The refusal a fenced lane gets: the same ask is made again through the
-// machine's door, as the user merge-net runs as, and its answer is taken.
+// The refusal a fenced command gets: the same ask is made again through
+// the machine's door, as the user merge-net runs as, and its answer is
+// taken.
 #[test]
 fn a_manager_that_refuses_the_plain_door_is_asked_through_the_machines() {
-    let folder = folder("refused");
-    let stand_in = systemctl(&folder, "machine");
-    let reached = reached_with(&["/bin/sh", &stand_in], Some("1001"), &SHOW);
+    let stand_ins = StandIns::new("refused", "machine");
     assert_eq!(
-        reached,
-        Some((
-            Door::Machine("1001".to_owned()),
-            "ActiveState=inactive\n".to_owned()
-        )),
+        stand_ins.with(nothing, |manager| manager.reached(&SHOW)),
+        Ok((Door::Machine("1001".to_owned()), STOPPED.to_owned())),
         "a manager that answers through the machine's door alone wasn't reached"
     );
     assert_eq!(
-        asked(&folder),
+        stand_ins.asked(),
         [
             "--user show merge-net-train.service --property=ActiveState",
             "--user --machine=1001@.host show merge-net-train.service --property=ActiveState",
         ],
         "the plain door wasn't asked first, or the machine's wasn't asked the same"
     );
-    fs::remove_dir_all(&folder).unwrap();
 }
 
-// Outside a fence nothing changes: one ask, by the session's own bus.
+// Outside a fence nothing changes: one ask, by the session's own bus. A
+// fenced shell whose own `systemctl` goes by the machine answers so too,
+// and is sent there no second time.
 #[test]
 fn a_manager_that_answers_the_plain_door_is_asked_through_no_other() {
-    let folder = folder("answered");
-    let stand_in = systemctl(&folder, "plain");
-    let reached = reached_with(&["/bin/sh", &stand_in], Some("1001"), &SHOW);
+    let stand_ins = StandIns::new("answered", "plain");
     assert_eq!(
-        reached,
-        Some((Door::Plain, "ActiveState=inactive\n".to_owned())),
+        stand_ins.with(nothing, |manager| manager.reached(&SHOW)),
+        Ok((Door::Plain, STOPPED.to_owned())),
         "a manager that answers the plain door wasn't reached through it"
     );
     assert_eq!(
-        asked(&folder),
+        stand_ins.asked(),
         ["--user show merge-net-train.service --property=ActiveState"],
         "a manager that answered was asked again"
     );
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 // No manager, no user to ask for, or no systemctl: nothing is reached,
-// so `ready` runs the change again alone as it did.
+// so `ready` runs the change again alone as it did, and what the last
+// door asked said is kept for the asker, who otherwise reads only that
+// the change runs alone.
 #[test]
-fn a_manager_no_door_reaches_gives_nothing() {
-    let folder = folder("unreached");
-    let stand_in = systemctl(&folder, "neither");
-    let read_by = ["/bin/sh", stand_in.as_str()];
+fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
+    let stand_ins = StandIns::new("unreached", "neither");
     assert_eq!(
-        reached_with(&read_by, Some("1001"), &SHOW),
-        None,
-        "a manager neither door reaches was said to answer"
+        stand_ins.with(nothing, |manager| manager.reached(&SHOW)),
+        Err(REFUSED.to_owned()),
+        "a manager neither door reaches wasn't said to refuse, in systemd's words"
     );
     assert_eq!(
-        asked(&folder).len(),
+        stand_ins.asked().len(),
         2,
         "both doors weren't each asked once: {:?}",
-        asked(&folder)
+        stand_ins.asked()
     );
-    let machines_alone = systemctl(&folder, "machine");
+    let machines_alone = StandIns::new("unreached-no-user", "machine");
+    let no_user = machines_alone.with(nothing, |manager| {
+        let of_no_user = Manager {
+            systemctl: manager.systemctl,
+            systemd_run: manager.systemd_run,
+            user: None,
+            named: manager.named,
+        };
+        of_no_user.reached(&SHOW)
+    });
     assert_eq!(
-        reached_with(&["/bin/sh", &machines_alone], None, &SHOW),
-        None,
+        (no_user, machines_alone.asked().len()),
+        (Err(REFUSED.to_owned()), 1),
         "the machine's door was asked for no user's manager"
     );
-    assert_eq!(
-        reached_with(&["/nonexistent/systemctl"], Some("1001"), &SHOW),
-        None,
-        "a systemctl that isn't there was said to answer"
-    );
-    fs::remove_dir_all(&folder).unwrap();
-}
-
-/// A lane's shell, as a fenced one names where its work is, beside two
-/// names no unit is told.
-fn lane(name: &str) -> Option<String> {
-    let named = match name {
-        "MERGE_NET_STATE" => "/lane/net",
-        "NIX_REMOTE" => "unix:///run/lane.sock",
-        "GIT_CONFIG_GLOBAL" => "/lane/gitconfig",
-        "TMPDIR" => "/lane/tmp",
-        "GH_TOKEN" | "PATH" => "not told",
-        _ => return None,
+    let absent = Manager {
+        systemctl: &["/nonexistent/systemctl"],
+        systemd_run: &["/nonexistent/systemd-run"],
+        user: Some("1001".to_owned()),
+        named: nothing,
     };
-    Some(named.to_owned())
+    let said = absent.reached(&SHOW).unwrap_err();
+    assert!(
+        said.contains("/nonexistent/systemctl"),
+        "a systemctl that isn't there wasn't named as what couldn't be asked: {said}"
+    );
 }
 
-// A unit goes through the door that answered, told what its asker's
-// environment names before its own options where that is the machine's
-// door and nothing where it is the plain one, and a start systemd
-// refuses is said to be one.
+// An ask that hangs, as one of a manager too busy to answer does, would
+// hang `ready` and every gate behind it: it is stopped at its bound and
+// said to have given no answer, and so is the next door's.
 #[test]
-fn a_unit_is_started_through_the_door_that_answered_told_its_askers_own() {
-    let folder = folder("started");
-    let starter = folder.join("systemd-run");
-    let script = format!(
-        "printf '%s\\n' \"$@\" > '{0}/heard'\n[ ! -e '{0}/refuses' ]\n",
-        folder.display()
-    );
-    fs::write(&starter, script).unwrap();
-    let stand_in = starter.to_string_lossy();
-    let read_by = ["/bin/sh", &*stand_in];
-    let words = ["--unit=u.service", "/bin/merge-net", "ride"].map(str::to_owned);
-    let heard = || fs::read_to_string(folder.join("heard")).unwrap_or_default();
+fn a_manager_that_gives_no_answer_in_time_is_stopped_and_said() {
+    let stand_ins = StandIns::new("slow", "plain");
+    stand_ins.answers_slowly();
+    let began = std::time::Instant::now();
+    let said = stand_ins
+        .within(&["timeout", "-k", "1", "0.3"], nothing, |manager| {
+            manager.reached(&SHOW)
+        })
+        .unwrap_err();
     assert!(
-        Door::Machine("1001".to_owned()).started_with(&read_by, lane, &words),
+        said.contains("gave no answer in time"),
+        "an ask stopped at its bound wasn't said to be: {said}"
+    );
+    assert!(
+        began.elapsed() < std::time::Duration::from_secs(4),
+        "the asks weren't stopped at their bound: {:?}",
+        began.elapsed()
+    );
+}
+
+// The bound is on the programs the user's own manager is reached by,
+// which in a case are ones that aren't there, so no case asks or starts
+// a unit of the machine's.
+#[test]
+fn the_users_own_manager_is_asked_and_started_within_a_bound_and_by_no_case() {
+    let manager = Manager::of_the_user();
+    assert_eq!(
+        (manager.systemctl, manager.systemd_run),
+        (
+            &["timeout", "-k", "2", "5", "/nonexistent/systemctl"][..],
+            &["timeout", "-k", "2", "5", "/nonexistent/systemd-run"][..]
+        ),
+        "an ask or a start of the user's manager has no bound, or a case can reach one"
+    );
+}
+
+/// The words of a unit's start, after what it is told.
+fn unit() -> [String; 3] {
+    ["--unit=u.service", "/bin/merge-net", "ride"].map(str::to_owned)
+}
+
+// A unit goes through the door it is started through, told its asker's
+// state folder through either and, through the machine's, what else its
+// asker's environment names, before its own options, and a start
+// systemd refuses is said to be one. The state folder told is the one
+// the asker resolved, not what its environment names from where it
+// stands.
+#[test]
+fn a_unit_is_started_through_its_door_told_its_askers_own() {
+    let stand_ins = StandIns::new("started", "machine");
+    let state = Path::new("/fenced/net");
+    let started =
+        |door: &Door| stand_ins.with(fenced, |manager| manager.started(door, state, &unit()));
+    assert!(
+        started(&Door::Machine("1001".to_owned())),
         "a unit systemd took wasn't said to be started"
     );
+    assert!(
+        started(&Door::Plain),
+        "a unit systemd took by the plain door wasn't said to be started"
+    );
+    stand_ins.refuses_starts();
+    assert!(
+        !started(&Door::Plain),
+        "a unit systemd refused was said to be started"
+    );
+    let heard = stand_ins.heard();
     assert_eq!(
-        heard().lines().collect::<Vec<_>>(),
+        heard[0],
         [
             "--user",
             "--machine=1001@.host",
-            "--setenv=MERGE_NET_STATE=/lane/net",
-            "--setenv=NIX_REMOTE=unix:///run/lane.sock",
-            "--setenv=GIT_CONFIG_GLOBAL=/lane/gitconfig",
-            "--setenv=TMPDIR=/lane/tmp",
+            "--setenv=MERGE_NET_STATE=/fenced/net",
+            "--setenv=NIX_REMOTE=unix:///run/fenced.sock",
+            "--setenv=GIT_CONFIG_GLOBAL=/fenced/gitconfig",
+            "--setenv=TMPDIR=/fenced/tmp",
             "--unit=u.service",
             "/bin/merge-net",
             "ride",
         ],
         "the unit wasn't started through the machine's door, told its asker's own"
     );
-    assert!(
-        Door::Plain.started_with(&read_by, lane, &words),
-        "a unit systemd took by the plain door wasn't said to be started"
-    );
     assert_eq!(
-        heard().lines().collect::<Vec<_>>(),
-        ["--user", "--unit=u.service", "/bin/merge-net", "ride"],
-        "the plain door's start was given more than it was before"
+        heard[1],
+        [
+            "--user",
+            "--setenv=MERGE_NET_STATE=/fenced/net",
+            "--unit=u.service",
+            "/bin/merge-net",
+            "ride",
+        ],
+        "the plain door's start wasn't told the asker's state folder, and that alone"
     );
-    fs::write(folder.join("refuses"), "").unwrap();
-    assert!(
-        !Door::Plain.started_with(&read_by, lane, &words),
-        "a unit systemd refused was said to be started"
-    );
-    fs::remove_dir_all(&folder).unwrap();
 }
 
-// A unit holds its manager's environment: without the state folder a
-// train started from a fenced lane rides another than its asker boarded
-// in. What the asker doesn't name, or names as nothing, is left to the
-// manager's own.
+// A unit holds its manager's environment, and reads its state folder
+// from it: one told a folder named from where its asker stood would ride
+// another. What else the asker doesn't name, or names as nothing, is
+// left to the manager's own.
 #[test]
-fn a_unit_started_through_the_machines_door_is_told_only_what_its_asker_names() {
+fn a_unit_is_told_its_state_folder_whole_and_only_what_else_its_asker_names() {
+    let stand_ins = StandIns::new("told", "machine");
     let partly = |name: &str| match name {
         "NIX_REMOTE" => Some(String::new()),
-        "GIT_CONFIG_GLOBAL" => Some("/lane/gitconfig".to_owned()),
+        "GIT_CONFIG_GLOBAL" => Some("/fenced/gitconfig".to_owned()),
         _ => None,
     };
+    let door = Door::Machine("1001".to_owned());
+    stand_ins.with(partly, |manager| {
+        manager.started(&door, Path::new("net"), &unit())
+    });
+    let whole = std::env::current_dir().unwrap().join("net");
     assert_eq!(
-        Door::Machine("1001".to_owned()).told(partly),
-        ["--setenv=GIT_CONFIG_GLOBAL=/lane/gitconfig"],
-        "a unit was told of what its asker names as nothing, or doesn't name"
-    );
-    assert_eq!(
-        Door::Plain.told(lane),
-        Vec::<String>::new(),
-        "a unit started by the plain door was told more than it was before"
+        stand_ins.heard()[0][2..],
+        [
+            format!("--setenv=MERGE_NET_STATE={}", whole.display()),
+            "--setenv=GIT_CONFIG_GLOBAL=/fenced/gitconfig".to_owned(),
+            "--unit=u.service".to_owned(),
+            "/bin/merge-net".to_owned(),
+            "ride".to_owned(),
+        ],
+        "a unit wasn't told its state folder whole, or was told of what its asker names \
+         as nothing, or doesn't name"
     );
 }
 

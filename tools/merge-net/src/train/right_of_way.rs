@@ -164,7 +164,7 @@ pub fn why(root: &Path, now: u64, going: bool) -> Option<Yields> {
 pub fn gives_way(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
-    let why = why(&root, now, super::going())?;
+    let why = why(&root, now, super::going(&root))?;
     if crate::turn::kit_hold(head).is_some() {
         return None;
     }

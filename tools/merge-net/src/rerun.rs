@@ -24,6 +24,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use crate::train::manager::{Door, Manager};
+
 /// What `ready` does for a change that must run again.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Rerun {
@@ -251,11 +253,8 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
     let unit = unit(folder);
     // The door to the user's manager that answers, the machine's where
     // the asker's own bus is fenced off, is the one a run goes through.
-    let reached = crate::train::manager::reached(&[
-        "show",
-        &unit,
-        "--property=Description,ActiveState,MainPID",
-    ]);
+    let manager = Manager::of_the_user();
+    let reached = manager.reached(&["show", &unit, "--property=Description,ActiveState,MainPID"]);
     let (door, shown) = reached
         .as_ref()
         .map_or((None, ""), |(door, shown)| (Some(door), shown.as_str()));
@@ -284,23 +283,52 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
         failed: ours.is_none() && std::fs::read_to_string(&log).is_ok_and(|words| failed(&words)),
     };
     let done = decide(&tree);
-    let begun = match done {
-        Rerun::Restart => door.is_some_and(|door| {
-            door.asked(&["stop", &unit]);
-            start(door, folder, commit, &log)
-        }),
-        Rerun::Start => door.is_some_and(|door| start(door, folder, commit, &log)),
-        _ => true,
+    let run = Run {
+        root: &root,
+        folder,
+        commit,
+        log: &log,
     };
-    if !begun {
+    if !begun(&manager, door, &done, &run) {
         return None;
     }
     said(&done, commit, &log)
 }
 
-/// Start the run at `commit` in `folder` through `door`, writing to
-/// `log`: whether systemd took it.
-fn start(door: &crate::train::manager::Door, folder: &Path, commit: &str, log: &Path) -> bool {
+/// A run again as `ready` starts one: at `commit` in the tree at
+/// `folder`, its words going to `log`, for an asker whose state folder
+/// is `root`.
+struct Run<'a> {
+    root: &'a Path,
+    folder: &'a Path,
+    commit: &'a str,
+    log: &'a Path,
+}
+
+/// Whether what `done` asks of the user's manager for `run` was done,
+/// through `door`, the one that answered the ask about its unit: a run
+/// started again is stopped and started through that same door, and
+/// where no door answered none can be started. What asks nothing of
+/// the manager is done already.
+fn begun(manager: &Manager, door: Option<&Door>, done: &Rerun, run: &Run) -> bool {
+    match done {
+        Rerun::Restart => door.is_some_and(|door| {
+            manager.asked(door, &["stop", &unit(run.folder)]);
+            start(manager, door, run)
+        }),
+        Rerun::Start => door.is_some_and(|door| start(manager, door, run)),
+        _ => true,
+    }
+}
+
+/// Start `run` through `door`: whether systemd took it.
+fn start(manager: &Manager, door: &Door, run: &Run) -> bool {
+    let Run {
+        root,
+        folder,
+        commit,
+        log,
+    } = *run;
     let Some(parent) = log.parent() else {
         return false;
     };
@@ -315,7 +343,8 @@ fn start(door: &crate::train::manager::Door, folder: &Path, commit: &str, log: &
     let Ok(merge_net) = std::env::current_exe() else {
         return false;
     };
-    door.started(&started([folder, &merge_net], commit, slice, log, &path))
+    let words = started([folder, &merge_net], commit, slice, log, &path);
+    manager.started(door, root, &words)
 }
 
 /// What git says in `folder`, or nothing when it fails.
@@ -530,5 +559,69 @@ mod tests {
             Some("agents-pi.slice"),
             "the run wasn't put in the slice its asker runs in"
         );
+    }
+
+    // A run started again is stopped and then started through the door
+    // that answered the ask about its unit, told its asker's state
+    // folder, where its log is kept; one no door answered for can't be
+    // started, and a run that goes asks nothing more of the manager.
+    #[test]
+    fn a_run_again_is_stopped_and_started_through_the_door_that_answered() {
+        use crate::train::manager::stand_ins::{StandIns, nothing};
+        let root = std::env::temp_dir().join(format!("merge-net-rerun-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let log = log(&root, "c1");
+        let run = Run {
+            root: &root,
+            folder: Path::new("/trees/a-tree"),
+            commit: "c1",
+            log: &log,
+        };
+        let stand_ins = StandIns::new("rerun", "machine");
+        let door = Door::Machine("1001".to_owned());
+        let begun_for = |door: Option<&Door>, done: &Rerun| {
+            stand_ins.with(nothing, |manager| begun(manager, door, done, &run))
+        };
+        assert!(
+            !begun_for(None, &Rerun::Start) && !begun_for(None, &Rerun::Restart),
+            "a run was said to be started through no door"
+        );
+        assert!(
+            begun_for(Some(&door), &Rerun::Runs) && begun_for(None, &Rerun::Leave),
+            "what asks nothing of the manager wasn't done already"
+        );
+        assert_eq!(
+            stand_ins.order(),
+            Vec::<String>::new(),
+            "the manager was asked or a unit started where nothing was to be"
+        );
+        assert!(
+            begun_for(Some(&door), &Rerun::Restart),
+            "a run systemd took wasn't said to be started again"
+        );
+        assert_eq!(
+            stand_ins.order(),
+            [
+                "--user --machine=1001@.host stop merge-net-rerun-a-tree.service",
+                "systemd-run"
+            ],
+            "the run wasn't stopped and then started, each through the door that answered"
+        );
+        let heard = &stand_ins.heard()[0];
+        assert_eq!(
+            heard[..3],
+            [
+                "--user".to_owned(),
+                "--machine=1001@.host".to_owned(),
+                format!("--setenv=MERGE_NET_STATE={}", root.display()),
+            ],
+            "the run wasn't started through that door, told its asker's state folder"
+        );
+        assert!(
+            heard.contains(&"--unit=merge-net-rerun-a-tree.service".to_owned())
+                && heard.ends_with(&["run-again".to_owned(), "c1".to_owned()]),
+            "what was started wasn't the tree's run again at its commit: {heard:?}"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

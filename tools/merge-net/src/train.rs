@@ -97,6 +97,7 @@ mod apart;
 mod excused;
 mod flaky;
 mod gated;
+mod going;
 mod hub;
 mod installed;
 mod landed;
@@ -108,6 +109,7 @@ mod splitting;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
+use going::{goes_or_starts, going};
 use hub::GitHub;
 pub use installed::install;
 use installed::{build, hand_over, handed, newer};
@@ -594,72 +596,6 @@ fn way(root: &Path, ended: &Ended) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
         say!("merge-net: {said}");
     }
-}
-
-/// Whether the train under `root` goes, started if it didn't. Two readies
-/// at once may both find it stopped, and the one whose start loses the
-/// race to the other's finds it going after all, rather than being sent
-/// off the train.
-///
-/// The user's manager is asked and the unit started through the door
-/// that answers, the machine's where the asker's own bus is fenced off;
-/// where no door answers there is no train to go.
-fn goes_or_starts(root: &Path) -> bool {
-    let Some((door, state)) = manager::reached(&SHOWN) else {
-        return false;
-    };
-    goes(&state) || start(root, &door) || door.asked(&SHOWN).is_some_and(|state| goes(&state))
-}
-
-/// What the user's manager is asked of the train's unit.
-const SHOWN: [&str; 3] = ["show", UNIT, "--property=ActiveState"];
-
-/// Whether the train's unit goes, as the user's manager says through the
-/// door that answers.
-fn going() -> bool {
-    manager::reached(&SHOWN).is_some_and(|(_, state)| goes(&state))
-}
-
-/// Whether the train's unit goes, by the state the manager `shown` it in.
-fn goes(shown: &str) -> bool {
-    let state = shown
-        .trim()
-        .strip_prefix("ActiveState=")
-        .unwrap_or_default();
-    state == "active" || state == "activating"
-}
-
-/// Start the train's unit through `door`, beside the asker in its slice:
-/// whether systemd took it.
-fn start(root: &Path, door: &manager::Door) -> bool {
-    let Some(merge_net) = build(root, std::env::current_exe()) else {
-        return false;
-    };
-    let train = folder(root);
-    if fs::create_dir_all(&train).is_err() {
-        return false;
-    }
-    let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
-    let path = std::env::var("PATH").unwrap_or_default();
-    door.started(&[
-        "--quiet".to_owned(),
-        "--collect".to_owned(),
-        "--no-block".to_owned(),
-        format!("--unit={UNIT}"),
-        format!("--description={DESCRIBED}"),
-        format!("--slice={slice}"),
-        format!("--working-directory={}", train.display()),
-        format!("--setenv=PATH={path}"),
-        "--property=UnsetEnvironment=SSH_AUTH_SOCK".to_owned(),
-        format!(
-            "--property=StandardOutput=append:{}",
-            train.join("train.log").display()
-        ),
-        "--property=StandardError=inherit".to_owned(),
-        merge_net.display().to_string(),
-        "ride".to_owned(),
-    ])
 }
 
 /// How many times a passed candidate is cut again on a main that moved
