@@ -2,6 +2,7 @@
 //! (a restart, midnight, a start dated ahead, a router, a parked quest)
 //! is a case of its own, replayed from the session it misled.
 
+use super::told::HEARD_FOR;
 use super::*;
 
 const NOW: i64 = 100_000;
