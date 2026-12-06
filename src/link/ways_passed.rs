@@ -17,8 +17,8 @@ use std::time::{Duration, SystemTime};
 use jiff::{SignedDuration, Timestamp};
 
 use super::ways::{
-    AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, Said, Unkept, Way, held_in, keep_one,
-    kept,
+    AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, MOST_SAID, Said, Unkept, Way, held_in,
+    keep_one, kept,
 };
 use crate::share::exchange::Places;
 
@@ -37,6 +37,10 @@ const SETTLES_IN: Duration = Duration::from_secs(2);
 /// refusal is let go unsaid, since whoever says ways chooses how many
 /// differ.
 const MOST_REFUSED: usize = 64;
+
+/// How long the time said with a way may be for it to wait as said:
+/// no time is written as long, so a longer one waits as none.
+const TIME_AT_MOST: usize = 64;
 
 /// Which machine made this one, as a link that hears ways knows it.
 #[derive(Debug)]
@@ -90,10 +94,13 @@ pub struct Passing {
     read: Option<(Option<SystemTime>, Timestamp)>,
     /// What the log was told of ways let go, each once.
     refused: BTreeSet<String>,
-    /// What the other end said while this machine had yet to say what
-    /// it declares, where that decides whether they are kept
-    /// ([`Self::wait`]): the latest, no more than a node holds.
-    waiting: Vec<Said>,
+    /// What the other end said that waits to be heard
+    /// ([`Self::wait`]): while this machine had yet to say what it
+    /// declares, where that decides whether they are kept, or while
+    /// the ways kept spoke against the other end. Each machine's way
+    /// under its name, as last said, the other end's own first, no
+    /// more than a node holds.
+    waiting: Vec<(String, Said)>,
 }
 
 impl Passing {
@@ -128,20 +135,61 @@ impl Passing {
         !std::mem::replace(&mut self.let_go, true)
     }
 
-    /// Keeps `said` until this machine says what it declares, to be
-    /// heard then ([`Self::hear`]) or let go: the latest, no more than
-    /// a node holds. Answers whether they are the first that wait, so
-    /// the link's log is told once of those that do.
+    /// Keeps `said` until this machine says what it declares, or until
+    /// the other end is held where the ways kept spoke against it, to
+    /// be heard then ([`Self::hear`]) or let go. What waits is what a
+    /// saying anew would hold: each machine's way as last said, the
+    /// other end's own first, since its own word is what lets those it
+    /// passes on be kept, and no more than a node holds, the longest
+    /// waiting of the others let go past that. One that is no way, or
+    /// is longer than a way's file is read within, is let go here as
+    /// it would be once heard, which the log is told, so what waits is
+    /// no larger than as many ways are. Answers whether they are the
+    /// first that wait, so the link's log is told once of those that
+    /// do.
     pub fn wait(&mut self, said: Vec<Said>) -> bool {
         let first = self.waiting.is_empty();
-        self.waiting.extend(said);
-        let over = self.waiting.len().saturating_sub(MOST_HELD);
-        self.waiting.drain(..over);
+        for Said { way, at } in said {
+            let read = if u64::try_from(way.len()).is_ok_and(|bytes| bytes <= MOST_SAID) {
+                way.parse::<Way>()
+            } else {
+                Err(format!(
+                    "it is longer than the {MOST_SAID} bytes a way's file is read within"
+                ))
+            };
+            let way = match read {
+                Ok(way) => way,
+                Err(why) => {
+                    self.tell(format!("a way {} said is let go: {why}", self.other));
+                    continue;
+                }
+            };
+            let at = if at.len() <= TIME_AT_MOST {
+                at
+            } else {
+                String::new()
+            };
+            let name = way.machine.clone();
+            self.waiting.retain(|(waits, _)| *waits != name);
+            let waits = Said {
+                way: way.to_string(),
+                at,
+            };
+            if name == self.other {
+                self.waiting.insert(0, (name, waits));
+            } else {
+                self.waiting.push((name, waits));
+            }
+            if self.waiting.len() > MOST_HELD {
+                let longest = usize::from(self.waiting[0].0 == self.other);
+                self.waiting.remove(longest);
+            }
+        }
         first && !self.waiting.is_empty()
     }
 
-    /// Whether any the other end said wait on what this machine
-    /// declares.
+    /// Whether any the other end said wait, on what this machine
+    /// declares or on the other end being held.
     #[must_use]
     pub const fn waits(&self) -> bool {
         !self.waiting.is_empty()
@@ -198,7 +246,8 @@ impl Passing {
     /// each way let go.
     pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, maker: &Maker) {
         let waited = std::mem::take(&mut self.waiting);
-        for said in waited.into_iter().chain(said.into_iter().take(MOST_HELD)) {
+        let waited = waited.into_iter().map(|(_, said)| said);
+        for said in waited.chain(said.into_iter().take(MOST_HELD)) {
             if let Err(why) = self.hear_one(&said, now, maker) {
                 self.tell(format!("a way {} said is let go: {why}", self.other));
             }

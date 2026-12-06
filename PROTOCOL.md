@@ -1338,8 +1338,12 @@ The lines are:
     ways cross only where the machine it made declares itself a
     worker, as every machine made does: a frame heard while that
     machine's node has yet to say what it declares waits for its
-    word, the latest 256 ways said, which the log says as the first
-    waits, and is let go where it declares none. Nor does it cross a
+    word, which the log says as the first waits, and is let go where
+    it declares none. What waits is each machine's way as last said,
+    the other end's own first, 256 machines' at most, the longest
+    waiting of the others let go past that; one that is no way, or
+    is longer than a way's file is read within, is let go as it is
+    said, which the log says. Nor does it cross a
     link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
     An end looks each second whether the folder of ways changed, and
@@ -2042,8 +2046,9 @@ Three seams shape a link:
   had within two seconds of the last judging, and once a minute
   where it hasn't, as a way lapses by its time alone. Once the ways
   kept say nothing against it, it is the machine its line reaches
-  from then, as the log says, and ways cross, the latest 256 it said
-  while unheld heard then as if said then: a room given an address
+  from then, as the log says, and ways cross, those it said while
+  unheld, each machine's way as it last said it, its own first,
+  heard then as if said then: a room given an address
   a room gone within the day held is a sibling proven once its own
   way is kept. A far end held is never judged again, so a way passed
   on since proves nothing against it. A sibling that says a wrong

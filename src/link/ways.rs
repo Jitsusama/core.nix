@@ -50,7 +50,7 @@ pub const MOST_HELD: usize = 256;
 
 /// How many bytes a way's file may hold: a way with its line of who
 /// said it is under a thousand.
-const MOST_SAID: u64 = 4096;
+pub(super) const MOST_SAID: u64 = 4096;
 
 /// How long a key's words may be, which bounds the longest key in use.
 const KEY_AT_MOST: usize = 1024;
