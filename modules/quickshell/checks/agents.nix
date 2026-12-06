@@ -276,8 +276,8 @@
   # realm's node names, each folder once and only in plain words, a zone
   # started by its name, Wheres.startAt giving a row picked before the places
   # land the start it says after, a node's 2000 read in under 50 ms of the
-  # shell's thread, and each act kept while its place says the same, one of
-  # a run weighed for the foot, as
+  # shell's thread, and each act kept while its place says the same and
+  # saying the word its kind's keys are alike by, as
   # modules/quickshell/tests/start-new-work-places.qml holds
   # launcher/Wheres.js to it in Qt's own engine and reads Agents' source to
   # make its rows through it.
@@ -291,7 +291,7 @@
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../launcher/Agents.qml} agents-view.txt
       ${copied [
-        "launcher/Pacing.js"
+        "launcher/Cloud.js"
         "launcher/Wheres.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

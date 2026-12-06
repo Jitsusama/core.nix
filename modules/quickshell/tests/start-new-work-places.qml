@@ -1,13 +1,13 @@
 // Where Start New Work's words can be said, its In rows, run in Qt's own
 // JavaScript engine, the one the shell runs it in. The
 // `start-new-work-finds-places` check copies
-// modules/quickshell/launcher/Wheres.js and Pacing.js, what they import,
+// modules/quickshell/launcher/Wheres.js and Cloud.js, what they import,
 // Agents' own source as agents-view.txt, and tests/lib's Expect.js and
 // Beside.js beside this file and runs it offscreen.
 import QtQuick
 import "Beside.js" as Beside
 import "Expect.js" as Expect
-import "launcher/Pacing.js" as Pacing
+import "launcher/Cloud.js" as Cloud
 import "launcher/Wheres.js" as Wheres
 
 QtObject {
@@ -268,31 +268,49 @@ QtObject {
             [made.length, fourth[2] === third[2], third[2].given(), fourth[2].given(),
                 fourth[0] === third[0], fourth[1] === third[1]],
             [8, false, "here", "skiff", true, true]);
-        Expect.same("other words make each anew, and so does another weight",
-            [Wheres.acts(kept, again(), [{ said: "words" }, 1], make)[0] === back[0],
-                Wheres.acts(kept, again(), [kept.parts[0], 2], make).length, made.length],
-            [false, 3, 14]);
-        // What the foot weighs of a run of them (Pacing.toWeigh): the first and the
-        // selected, where each of a run that says no such word is weighed.
+        // The list is given as it's kept before each part moves, so only the part can
+        // make an act anew; the other words say what the first did, so only which
+        // they are tells them apart, as a vocabulary read again is told (Words.all).
+        const settled = Wheres.acts(kept, again(), [words, 1], make);
+        const reworded = Wheres.acts(kept, again(), [{ said: "words" }, 1], make);
+        const reweighed = Wheres.acts(kept, again(), [kept.parts[0], 2], make);
+        const steady = Wheres.acts(kept, again(), [kept.parts[0], 2], make);
+        Expect.same("other words make each anew, and so does another weight, and neither none",
+            [reworded.some((row, at) => row === settled[at]),
+                reweighed.some((row, at) => row === reworded[at]),
+                steady.every((row, at) => row === reweighed[at]), made.length],
+            [false, false, true, 17]);
+        // The places as the shell itself lists them, since a field that never says the
+        // same twice would make every act anew at each line with nothing failing.
+        const shown = () => Wheres.wheres(quests, [pond, harness]);
+        const own = { rows: new Map(), parts: [] };
+        const far = { rows: new Map(), parts: [] };
+        const once = [Wheres.acts(own, shown(), [words, 1], make),
+            Wheres.acts(far, Cloud.wheres(shown(), [pond, harness]), [words, 1], make)];
+        const twice = [Wheres.acts(own, shown(), [words, 1], make),
+            Wheres.acts(far, Cloud.wheres(shown(), [pond, harness]), [words, 1], make)];
+        Expect.same("the places as wheres lists them, here and for the cloud, are kept again",
+            [once.map(rows => rows.length), made.length,
+                twice.map((rows, at) => rows.every((row, nth) => row === once[at][nth]))],
+            [[3, 2], 22, [true, true]]);
         Expect.same("From a Link stands alone; In's acts and the cloud's each say a word",
             [Wheres.alike("link"), Wheres.alike("in"), Wheres.alike("cloud")],
             ["", "start-new-work:in", "start-new-work:cloud"]);
-        const run = [{ key: "link", keysAlike: Wheres.alike("link") }].concat(back,
-            [{ key: "cloud", keysAlike: Wheres.alike("cloud") }]);
-        Expect.same("one of a run of In's acts is weighed, and the selected",
-            Pacing.toWeigh(run, back[2]).map(row => row.key),
-            ["link", back[0].key, back[2].key, "cloud"]);
         // The view's own source, which the check copies beside this file: no check
         // makes Agents' view with a node's places behind it short of a VM, so its
-        // In rows are read to be made through both.
+        // rows are read to be made through both, each kind in a keeper of its own,
+        // by the words and the weight an act is made with. Read with each line's
+        // indent taken off, so a line wrapped otherwise fails it and nothing else.
         const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
-        const maker = view.slice(view.indexOf("    function newWorkAct("),
-            view.indexOf("    function newWorkFor("));
+        const flat = view.split("\n").map(line => line.trim()).join(" ");
         Expect.same("Agents' act says the word its kind's keys are alike by",
-            maker.includes("            keysAlike: Wheres.alike(id),\n"), true);
-        Expect.same("and its In rows and the cloud's are each kept in a place of their own",
-            [".concat(Wheres.acts(provider.startKept, startWheres(),",
-                "() => Wheres.acts(provider.cloudKept, Cloud.wheres(startWheres(), startPlaces),"]
-                .map(call => view.split(call).length - 1), [1, 1]);
+            flat.split("function newWorkAct(")[1].split("function newWorkFor(")[0]
+                .includes(" keysAlike: Wheres.alike(id), "), true);
+        const by = "[Words.all, provider.weight], one => newWorkAct(";
+        Expect.same("Agents keeps In's acts and the cloud's apart, by its words and weight",
+            [`.concat(Wheres.acts(provider.startKept, startWheres(), ${by}"in", one.folder,`,
+                "() => Wheres.acts(provider.cloudKept, Cloud.wheres(startWheres(), startPlaces), "
+                    + `${by}"cloud", one.folder,`]
+                .map(call => flat.split(call).length - 1), [1, 1]);
     }
 }

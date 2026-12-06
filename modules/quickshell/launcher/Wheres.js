@@ -180,8 +180,10 @@ function wherever(checkouts, folder) {
 // do In the Cloud's, and weighing each of Joel's 2,144 took 91 ms of his
 // step into it (6 December). From a Link stands alone. No two of a kind
 // can differ in what the foot weighs: one maker gives each its kind's verb
-// and ask from its id (Agents.qml's newWorkAct), a place gives only its
-// name, folder and start, which the foot never reads, and what an act
+// and ask from its id (Agents.qml's newWorkAct); a place gives only its
+// name and start, which the foot never reads, and its folder, which the
+// foot meets at the end of the act's key and walks back past to the
+// kind's own words, no words being kept under a folder; and what an act
 // says while its start is under way the foot shows only for the
 // selection, which is weighed each time.
 function alike(id) {
