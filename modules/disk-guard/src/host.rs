@@ -648,6 +648,10 @@ impl Reclaimer for Reclaim<'_> {
         let Some(action) = self.actions.get(&candidate.path) else {
             return Outcome::Failed("no source offered it".to_owned());
         };
+        // Taken, it would be taken from every machine sharing it too.
+        if action.shared_now(&candidate.path) {
+            return Outcome::Kept("shared through mycelium since it was surveyed".to_owned());
+        }
         let root_path = action.root();
         let root = match Dir::open(root_path) {
             Ok(root) => root,
@@ -673,12 +677,6 @@ impl Reclaimer for Reclaim<'_> {
             }
             Action::Build { target, .. } => {
                 reclaim::build(&root, root_path, target, candidate, self.scan)
-            }
-            // Taken, it would be taken from every machine sharing it too.
-            Action::Scratch { .. } | Action::Workspace { .. }
-                if action.shared_now(&candidate.path) =>
-            {
-                Outcome::Kept("shared through mycelium since it was surveyed".to_owned())
             }
             Action::Entry { .. } | Action::Scratch { .. } | Action::LiveEntry { .. }
                 if self.opened_since(&candidate.path, action.surveyed_write()) =>
@@ -742,7 +740,7 @@ impl Reclaimer for Reclaim<'_> {
                 // Read before it goes: its .git files name the repositories.
                 let linked = workspaces::linked(&candidate.path);
                 let outcome = reclaim::entry(&root, root_path, candidate, self.scan, &mut unlinked);
-                self.pruned(&outcome, linked);
+                self.pruned(&outcome, &linked);
                 outcome
             }
         }
@@ -752,15 +750,9 @@ impl Reclaimer for Reclaim<'_> {
 impl Reclaim<'_> {
     /// Prunes the repositories a reclaimed workspace's trees were linked to,
     /// so none still lists a tree that's gone; a failure is only noted.
-    fn pruned(&mut self, outcome: &Outcome, linked: Vec<PathBuf>) {
-        if *outcome != Outcome::Reclaimed {
-            return;
-        }
-        for common in linked {
-            if let Err(error) = workspaces::prune(&common) {
-                self.notes
-                    .push(format!("pruning {}: {error}", common.display()));
-            }
+    fn pruned(&mut self, outcome: &Outcome, linked: &[PathBuf]) {
+        if *outcome == Outcome::Reclaimed {
+            self.notes.extend(workspaces::prune_each(linked));
         }
     }
 }

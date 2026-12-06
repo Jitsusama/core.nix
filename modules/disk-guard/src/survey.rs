@@ -138,9 +138,9 @@ impl Action {
     #[must_use]
     pub fn shared_now(&self, path: &Path) -> bool {
         match self {
-            Action::Scratch { ledgers, .. } => {
-                path.file_name().is_none_or(|name| ledgers.read().holds(name))
-            }
+            Action::Scratch { ledgers, .. } => path
+                .file_name()
+                .is_none_or(|name| ledgers.read().holds(name)),
             Action::Workspace { ledgers, .. } => ledgers.read().any(),
             _ => false,
         }

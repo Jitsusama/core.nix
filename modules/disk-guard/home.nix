@@ -46,9 +46,14 @@ let
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
     # Mycelium's ledger of each quest it shares between machines, naming
-    # the folders of its scratch it shares, where the home realm's node
-    # keeps them.
-    shared = "${stateHome}/mycelium/shared";
+    # the folders of its scratch it shares: where the home realm's node
+    # keeps them, and where each further realm's does, in its own state.
+    shared = [
+      "${stateHome}/mycelium/shared"
+    ]
+    ++ map (realm: "${stateHome}/mycelium/${realm}/shared") (
+      lib.attrNames (lib.attrByPath [ "jitsusama" "mycelium" "alsoJoins" ] { } config)
+    );
   };
   checkouts = [
     "${home}/src"

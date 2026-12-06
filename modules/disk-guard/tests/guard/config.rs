@@ -307,6 +307,19 @@ fn refusals_say_why() {
             with(USER, r#""/home/u/src""#, r#""/home/u/../src""#),
             "absolute",
         ),
+        // Every realm's ledgers are read from where they're named, so a
+        // second realm's named relative would be read from wherever the
+        // guard was started.
+        (
+            with(
+                USER,
+                r#""sources": {"#,
+                r#""sources": { "ws": { "kind": "workspaces", "path": "/home/u/ws",
+                    "quests": "/home/u/quests",
+                    "shared": ["/home/u/mycelium/shared", "mycelium/other/shared"] },"#,
+            ),
+            "mycelium/other/shared is not an absolute path",
+        ),
         (
             with(USER, r#""version": 1"#, r#""version": 2"#),
             "version 2",
