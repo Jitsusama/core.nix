@@ -6506,10 +6506,12 @@ impl<S: Store> End<S> {
     }
 
     /// Why the other end is asked no lend, where it isn't: a lend
-    /// carries a session's own words, so it leaves for no room beside
-    /// this one whose name is only its hello's word, and a worker of
-    /// this machine borrows of it and lends it nothing. Any other end
-    /// is asked, and judges for itself what it lends.
+    /// carries a session's own words, so it leaves for no end whose
+    /// name is only its hello's word ([`Self::proved`]), whatever that
+    /// end says or declares it is, the machine this one borrows from
+    /// among them; and a worker of this machine borrows of it and
+    /// lends it nothing. An end something proved is asked, and judges
+    /// for itself what it lends.
     fn asked_no_lend_because(&self) -> Option<String> {
         let other = &self.other;
         if self.worker {
@@ -6517,10 +6519,10 @@ impl<S: Store> End<S> {
                 "{other} is a worker of this machine, which borrows of it and lends it nothing"
             ));
         }
-        (self.homed.keeps_few() && !self.proved()).then(|| {
+        (!self.proved()).then(|| {
             format!(
-                "{other} is a room beside this one whose name no key or line proved, so no \
-                 lend is asked of it"
+                "no pinned key and no dialled line proved that this link's other end is \
+                 {other}, which only its hello says, so no lend is asked of it"
             )
         })
     }

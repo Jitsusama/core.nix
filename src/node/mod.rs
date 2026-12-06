@@ -18353,7 +18353,7 @@ async fn lent_here(
         return Here::Ended;
     }
     if matches!(
-        lent_on(answers, lines, writing, |_| ()).await,
+        lent_on(answers, lines, writing, ("the lender", |_| ())).await,
         Handed::Unsaid(_)
     ) {
         let why = "this machine's own lend ended partway through its answer";
@@ -18406,9 +18406,10 @@ enum Handed {
 /// A node borrowing from none refuses it. One whose lender no link
 /// reaches asks the rooms beside it ([`borrowed_beside`]) at once, once
 /// a lend, and never while a link to its lender stands, whatever that
-/// lender answers, nor where that lender last refused it as cut off
-/// ([`lender_said`]), which is said again instead. Where none lends, or its link ends before anything
-/// of the lend is said, it asks its lender again, as long as
+/// lender answers, nor where that lender's last word refused this
+/// machine whatever it asks ([`lender_said`]), which is said again
+/// instead. Where none lends, or its link ends before anything of the
+/// lend is said, it asks its lender again, as long as
 /// [`LENDER_AWAITED_MOST`], before refusing it as unavailable, saying
 /// that its lender was stopping where any ask heard so, and what each
 /// room beside it said; one the link took but its lender never answered
@@ -18452,14 +18453,15 @@ async fn hand_on_lend<S: Store>(
             Ok(answers) => {
                 lends_go_beside(&lender, false);
                 let first = |said: &Lent| lender_said(&lender, said);
-                match lent_on(answers, &mut lines, &mut writing, first).await {
+                match lent_on(answers, &mut lines, &mut writing, ("the lender", first)).await {
                     Handed::Ended => return,
                     Handed::Unsaid(why) => why,
                 }
             }
             Err(Unsent { why, sent: false }) => {
-                if let Some(cut) = cut_off_by(&lender) {
-                    let _ = write(&mut writing, &refused(403, still_cut_off(&lender, &cut))).await;
+                if let Some((status, kept)) = refused_by(&lender) {
+                    let stands = refused(status, stands_unreached(&lender, &kept));
+                    let _ = write(&mut writing, &stands).await;
                     return;
                 }
                 lends_go_beside(&lender, true);
@@ -18502,8 +18504,8 @@ async fn hand_on_lend<S: Store>(
 
 /// How asking the rooms beside this machine for a lend ended.
 enum Beside {
-    /// One lent it, its client hung up, or one took it and answered
-    /// nothing: its client has heard all it will.
+    /// One lent it, or its client hung up: its client has heard all it
+    /// will.
     Ended,
     /// None lent it: what each said, by its name, in the order of their
     /// names.
@@ -18514,12 +18516,14 @@ enum Beside {
 /// machine borrows from, to lend `lend`, in the order of their names,
 /// until one does, and writes what that one answers a line each until
 /// it ends. Each is asked once: one that refuses it, says nothing of it
-/// before its link ends, or no link reaches after all is passed over
-/// for the next, its reason kept by its name; one the link took that
-/// never answered ends the lend refused, since asking another might
-/// lend it twice. Whether it lends is each machine's own to judge: a
-/// room lends a room beside it that a key or a line proved, and any
-/// other refuses.
+/// before its link ends, or can't be asked at all is passed over for
+/// the next, its reason kept by its name. One whose link ended after
+/// it took the lend may have asked it upstream, so the next may ask it
+/// again: pi, refused, would ask again the same. No room's first word
+/// is waited on any less long than a lender's is. Whether it lends is
+/// each machine's own to judge: a room lends a room beside it that a
+/// key or a line proved, and any other refuses; and the link's end
+/// asks none whose name nothing proved.
 async fn borrowed_beside<S: Store>(
     shared: &Shared<S>,
     lender: &str,
@@ -18534,13 +18538,10 @@ async fn borrowed_beside<S: Store>(
         }
         let mut answers = match shared.asks.lend(&room, lend.clone()).await {
             Ok(answers) => answers,
-            Err(Unsent { why, sent: false }) => {
+            // One too old to lend never had it, as one no link reaches.
+            Err(Unsent { why, .. }) => {
                 unlent.push(format!("{room}: {why}"));
                 continue;
-            }
-            Err(Unsent { why, sent: true }) => {
-                let _ = write(writing, &Lent::Refused { status: 503, why }).await;
-                return Beside::Ended;
             }
         };
         let first = tokio::select! {
@@ -18562,7 +18563,7 @@ async fn borrowed_beside<S: Store>(
         if write(writing, &first).await.is_ok()
             && !first.ends()
             && matches!(
-                lent_on(answers, lines, writing, |_| ()).await,
+                lent_on(answers, lines, writing, (&room, |_| ())).await,
                 Handed::Unsaid(_)
             )
         {
@@ -18585,65 +18586,67 @@ fn none_beside(why: &str, unlent: &[String]) -> String {
     }
 }
 
-/// What each machine this one borrows from last refused a lend of its
-/// with as cut off, by that lender's name, while that stands.
-static CUT_OFF_BY: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+/// What each machine this one borrows from last refused this machine
+/// with, whatever it asked, by that lender's name, while that stands:
+/// its status and its words.
+static REFUSED_BY: Mutex<BTreeMap<String, (u16, String)>> = Mutex::new(BTreeMap::new());
 
 /// Keeps what `lender`, the machine this one borrows from, `said` first
-/// of a lend where that refuses this machine as cut off, and lets it go
-/// where it said anything else, the journal saying each change once.
-/// While it is kept, a lend no link carries to that lender is refused
-/// as it was ([`cut_off_by`]) and asked of no room beside this one: a
-/// cut would bite nothing if a neighbour's hand lent past it. It is
-/// kept in memory alone, so a node started again holds none until its
-/// lender answers it.
+/// of a lend where that refuses this machine whatever it asks: cut off,
+/// lent nothing, or past its day
+/// ([`crate::lend::lender::refuses_its_machine`]). It is let go only
+/// where the lender lends, never by another refusal or a failure,
+/// which judge nothing of this machine; the journal says each change
+/// once. While it is kept, a lend no link carries to that lender is
+/// refused as it was ([`refused_by`]) and asked of no room beside this
+/// one: a cut or a cap would bite nothing if a neighbour's hand lent
+/// past it. It is kept in memory alone, so a node started again holds
+/// none until its lender answers it.
 fn lender_said(lender: &str, said: &Lent) {
-    let cut = match said {
-        Lent::Refused { status: 403, why } if crate::lend::lender::says_cut_off(why) => Some(why),
-        _ => None,
-    };
-    let mut kept = CUT_OFF_BY
+    let mut kept = REFUSED_BY
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    match cut {
-        Some(why) => {
-            if kept.insert(lender.to_owned(), why.clone()).is_none() {
+    match said {
+        Lent::Refused { status, why } if crate::lend::lender::refuses_its_machine(*status, why) => {
+            let stands = (*status, why.clone());
+            if kept.insert(lender.to_owned(), stands.clone()) != Some(stands) {
                 said!(
-                    "mycelium: {lender}, the machine this one borrows from, refused a lend as \
-                     cut off, so while no link reaches it each lend is refused as that one was \
-                     and none is asked of the rooms beside this one, until {lender} answers \
-                     one otherwise"
+                    "mycelium: {lender}, the machine this one borrows from, refused this \
+                     machine's lends ({status}: {why}), so while no link reaches it each lend \
+                     is refused as that one was and none is asked of the rooms beside this \
+                     one, until {lender} lends again"
                 );
             }
         }
-        None => {
+        Lent::Refused { .. } => {}
+        _ => {
             if kept.remove(lender).is_some() {
                 said!(
-                    "mycelium: {lender}, the machine this one borrows from, answers this \
-                     machine's lends again, so one no link carries to it is asked of the \
-                     rooms beside this one again"
+                    "mycelium: {lender}, the machine this one borrows from, lends to this \
+                     machine again, so a lend no link carries to it is asked of the rooms \
+                     beside this one again"
                 );
             }
         }
     }
 }
 
-/// What `lender` last refused this machine's lend with as cut off,
-/// while that stands ([`lender_said`]).
-fn cut_off_by(lender: &str) -> Option<String> {
-    CUT_OFF_BY
+/// What `lender` last refused this machine with, whatever it asked,
+/// while that stands ([`lender_said`]): its status and its words.
+fn refused_by(lender: &str) -> Option<(u16, String)> {
+    REFUSED_BY
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(lender)
         .cloned()
 }
 
-/// What pi is told of a lend no link carries to `lender`, which last
-/// refused this machine as cut off, in the words `cut`.
-fn still_cut_off(lender: &str, cut: &str) -> String {
+/// What pi is told of a lend no link carries to `lender`, whose last
+/// word refused this machine in the words `kept`.
+fn stands_unreached(lender: &str, kept: &str) -> String {
     format!(
-        "no link reaches {lender} now, and it last refused this machine's lend as cut off, \
-         which stands, so no room beside this one is asked: {cut}"
+        "no link reaches {lender} now, and its last word to this machine refused its lends, \
+         which stands until it lends again, so no room beside this one is asked: {kept}"
     )
 }
 
@@ -18760,12 +18763,13 @@ fn stopped_and_lent_nothing(lender: &str, last: &str) -> String {
 /// stopping took nothing of it upstream, so it goes unsaid, to be asked
 /// again as a lender no link reaches is, rather than reaching pi.
 /// The first word that does reach pi is shown to `first` before it is
-/// written.
+/// written, and `whose` names the machine that answers, for a link
+/// that ends partway.
 async fn lent_on(
     mut answers: mpsc::Receiver<Lent>,
     lines: &mut tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     writing: &mut tokio::net::unix::OwnedWriteHalf,
-    mut first: impl FnMut(&Lent),
+    (whose, mut first): (&str, impl FnMut(&Lent)),
 ) -> Handed {
     let mut said_any = false;
     loop {
@@ -18777,9 +18781,8 @@ async fn lent_on(
                             "the link to its lender ended before its lend did".to_owned(),
                         );
                     }
-                    let why = "the link to the lender ended partway through its answer";
-                    let _ = write(writing, &Lent::Refused { status: 503, why: why.to_owned() })
-                        .await;
+                    let why = format!("the link to {whose} ended partway through its answer");
+                    let _ = write(writing, &Lent::Refused { status: 503, why }).await;
                     return Handed::Ended;
                 };
                 if !said_any
@@ -35878,7 +35881,7 @@ exec sleep 30 >/dev/null 2>&1
         }
         // The link ends once it has said these.
         drop(saying);
-        let ended = lent_on(said, &mut lines, &mut writing, |_| ()).await;
+        let ended = lent_on(said, &mut lines, &mut writing, ("the lender", |_| ())).await;
         drop(writing);
         let mut heard = Vec::new();
         let mut client = BufReader::new(far).lines();
