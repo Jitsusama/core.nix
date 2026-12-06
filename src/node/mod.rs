@@ -50961,7 +50961,7 @@ esac
             "on the word of this machine's end of a link, wasn't told",
         );
         assert!(
-            !said_of("", told) && !said_of("", untold),
+            !node_said("", told) && !node_said("", untold),
             "nor did the log say a link's word was taken for any"
         );
         asks_as_a_links_end(&socket);
@@ -50980,7 +50980,7 @@ esac
             "a session elsewhere is told nothing on that word: {away:?}"
         );
         assert!(
-            said_of("PELICN", untold) && !said_of("", told),
+            node_said("PELICN", untold) && !node_said("", told),
             "and the log says whose word was taken, and that it wasn't told"
         );
         let proven = steered(&socket, "HARBOR", carried_to("tern"), true).await;
@@ -50998,7 +50998,7 @@ esac
             "kept as the person's, so the trees it leaves are let go: {line}"
         );
         assert!(
-            said_of("HARBOR", told) && !said_of("HARBOR", untold),
+            node_said("HARBOR", told) && !node_said("HARBOR", untold),
             "and the log says this node took a link's word for the person"
         );
         a_mark_is_believed_only_where_sessions_run_apart(dir.path()).await;
@@ -51007,7 +51007,7 @@ esac
 
     /// Whether a line this thread's node said holds `address` and
     /// `words`.
-    fn said_of(address: &str, words: &str) -> bool {
+    fn node_said(address: &str, words: &str) -> bool {
         (crate::lines::said().iter()).any(|line| line.contains(address) && line.contains(words))
     }
 
@@ -51254,7 +51254,7 @@ esac
         let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
         assert!(told.is_ok(), "the carry home is told: {told:?}");
         let taken = "home is taken as the person's: its carry was told here on the word";
-        assert!(!said_of("", taken), "no start was taken so yet");
+        assert!(!node_said("", taken), "no start was taken so yet");
         let unmarked = looks_at(&socket, home(), (false, false)).await;
         assert!(
             matches!(&unmarked, Err(why) if why.contains("its asker runs strictly fenced")),
@@ -51272,7 +51272,7 @@ esac
             "sent on towards home, declaring the fence it ran in: {booked_home}"
         );
         assert!(
-            said_of("\"s-harbour\"", taken),
+            node_said("\"s-harbour\"", taken),
             "and the log says whose start was taken so"
         );
         let trees = booked_by(&socket, arrival_of("QEST-20261115-HARBOR", "tern"), "trees").await;
