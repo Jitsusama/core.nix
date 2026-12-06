@@ -2055,7 +2055,12 @@ Three seams shape a link:
   none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
-  way's address. An end that answers gates for
+  way's address: one to a machine that says a way of its own names
+  that machine by its numbers, or its far end reads unproven from
+  the dial after that way is kept. Only a line of that file is held
+  so. A dial by a provider's program, as a home's of a room it made,
+  and one by the node's own `--ssh` are held to no way, and ways
+  cross them as they did. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone but for the arrival of a carry its maker told of
   (above), so a link that came in to a room takes a sibling's
