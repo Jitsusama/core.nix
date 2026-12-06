@@ -607,7 +607,7 @@ mod tests {
             1,
             "the first look past IDLE_FOR didn't ask"
         );
-        giver.step(began + IDLE_FOR + AGAIN - Duration::from_secs(1));
+        giver.step(began + IDLE_FOR + AGAIN.saturating_sub(Duration::from_secs(1)));
         assert_eq!(asks(&asked).len(), 1, "it was asked again inside AGAIN");
         giver.step(began + IDLE_FOR + AGAIN);
         assert_eq!(
