@@ -1,6 +1,6 @@
 //! A node standing in for the tests: it answers the hello, a watch of
-//! cells with the records it was given and then each change handed to
-//! it, and a get with the session it was given.
+//! cells with the records it holds when asked and then each change
+//! handed to it, and a get with the session it was given.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -38,14 +38,20 @@ impl Drop for Folder {
 pub struct StandIn {
     pub socket: PathBuf,
     /// Hands the watch another answer's fields, as `{"changed": [..]}`;
-    /// null hangs the watch up.
+    /// `{"holds": [..]}` is said to nobody, and is the cells a watch
+    /// opened from then on is answered with; null hangs the watch up.
     pub say: Sender<Value>,
     _folder: Folder,
 }
 
 /// Answers one connection's asks, and then, where it asked to watch,
 /// tells it each change the test says, until the test says to hang up.
-fn answer(mut stream: UnixStream, cells: &Value, session: &Value, said: &Mutex<Receiver<Value>>) {
+fn answer(
+    mut stream: UnixStream,
+    cells: &Mutex<Value>,
+    session: &Value,
+    said: &Mutex<Receiver<Value>>,
+) {
     let mut lines = BufReader::new(stream.try_clone().expect("its other end")).lines();
     let mut watched = false;
     while let Some(Ok(line)) = lines.next() {
@@ -55,7 +61,7 @@ fn answer(mut stream: UnixStream, cells: &Value, session: &Value, said: &Mutex<R
             Some("hello") => json!({"id": id, "version": 1, "domain": "node"}),
             Some("watch") => {
                 watched = true;
-                json!({"id": id, "records": cells})
+                json!({"id": id, "records": *cells.lock().expect("the cells held")})
             }
             Some("get") => json!({"id": id, "records": [session]}),
             _ => json!({"id": id, "error": "not here"}),
@@ -72,6 +78,10 @@ fn answer(mut stream: UnixStream, cells: &Value, session: &Value, said: &Mutex<R
         if change.is_null() {
             break;
         }
+        if let Some(held) = change.get("holds") {
+            *cells.lock().expect("the cells held") = held.clone();
+            continue;
+        }
         change["id"] = json!(2);
         if writeln!(stream, "{change}").is_err() {
             break;
@@ -85,10 +95,12 @@ pub fn start(cells: Value, session: Value) -> StandIn {
     let listener = UnixListener::bind(&socket).expect("a socket to stand in on");
     let (say, said) = mpsc::channel::<Value>();
     let said = Arc::new(Mutex::new(said));
+    let cells = Arc::new(Mutex::new(cells));
+    let held = Arc::clone(&cells);
     thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { break };
-            let (cells, session, said) = (cells.clone(), session.clone(), Arc::clone(&said));
+            let (cells, session, said) = (Arc::clone(&held), session.clone(), Arc::clone(&said));
             thread::spawn(move || answer(stream, &cells, &session, &said));
         }
     });

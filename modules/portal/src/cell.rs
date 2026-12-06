@@ -11,20 +11,20 @@
 use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
-use std::thread::JoinHandle;
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
-use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg, State};
+use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::term::{Config, Term, TermMode};
-use alacritty_terminal::tty::{self, Options, Pty, Shell};
+use alacritty_terminal::tty::{self, Options, Shell};
 use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb};
 use crossterm::style::Color;
 
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
+use crate::pty::Patient;
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
 const HISTORY: usize = 10_000;
@@ -79,7 +79,6 @@ pub struct Joined {
     /// What the screen's thread hears: bytes for the cell, a new size,
     /// and the end.
     told: EventLoopSender,
-    reader: Option<JoinHandle<(EventLoop<Pty, Listener>, State)>>,
     size: Size,
 }
 
@@ -111,21 +110,19 @@ impl Joined {
             working_directory: None,
             drain_on_exit: true,
             // What the screen here answers to, whatever the window's own
-            // terminal is: xterm's sequences, in every colour.
-            env: HashMap::from([
-                ("TERM".to_owned(), "xterm-256color".to_owned()),
-                ("COLORTERM".to_owned(), "truecolor".to_owned()),
-            ]),
+            // terminal is: xterm's sequences. How many colours it takes
+            // is the window's terminal's to say, since every colour the
+            // cell draws is drawn there, so `COLORTERM` is left as the
+            // portal was given it.
+            env: HashMap::from([("TERM".to_owned(), "xterm-256color".to_owned())]),
         };
-        let pty = tty::new(&options, size.window(), 0)?;
+        let pty = Patient::new(tty::new(&options, size.window(), 0)?)?;
         let reading = EventLoop::new(Arc::clone(&screen), listener, pty, true, false)?;
         let told = reading.channel();
-        Ok(Self {
-            screen,
-            told,
-            reader: Some(reading.spawn()),
-            size,
-        })
+        // The thread is left to itself: it ends when it's told to, or
+        // with the process.
+        drop(reading.spawn());
+        Ok(Self { screen, told, size })
     }
 
     /// Sends bytes to the cell, as its terminal would send what's typed.
@@ -205,14 +202,14 @@ impl Joined {
 }
 
 impl Drop for Joined {
-    /// Leaves the cell: its thread ends, and with it the program that
-    /// joined it, which is hung up on as a closed terminal hangs up. The
-    /// cell itself is its holder's, and runs on.
+    /// Leaves the cell: its thread is told to end, and as it does it
+    /// hangs up on the program that joined, as a closed terminal does.
+    /// Nothing waits for that program to go: one that ignores a hang-up
+    /// would hold the window's close for as long as it liked, with the
+    /// terminal already given back. The cell itself is its holder's,
+    /// and runs on.
     fn drop(&mut self) {
         let _ = self.told.send(Msg::Shutdown);
-        if let Some(reader) = self.reader.take() {
-            let _ = reader.join();
-        }
     }
 }
 
@@ -364,16 +361,29 @@ mod tests {
 
     #[test]
     fn a_new_size_reaches_the_cell() {
-        let (mut joined, _, _) = shown("printf ready; sleep 30", "ready");
+        let script = "trap 'stty size' WINCH; printf 'ready\\n'; while :; do sleep 1; done";
+        let (mut joined, _, _) = shown(script, "ready");
         joined.resize(Size {
             columns: 30,
             rows: 4,
             square: (0, 0),
         });
-        assert_eq!(joined.size().rows, 4);
-        let mut frame = Frame::new(30, 4);
-        joined.draw(&mut frame);
-        assert_eq!(frame.row_text(0), "ready", "its screen lost what it showed");
+        let started = Timed::start();
+        loop {
+            let mut frame = Frame::new(30, 4);
+            joined.draw(&mut frame);
+            let rows: Vec<String> = (0..4).map(|row| frame.row_text(row)).collect();
+            if rows.iter().any(|row| row == "4 30") {
+                assert_eq!(rows[0], "ready", "its screen lost what it showed");
+                break;
+            }
+            assert!(
+                started.within(PATIENCE),
+                "the cell was never told its new size: {rows:?}: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]

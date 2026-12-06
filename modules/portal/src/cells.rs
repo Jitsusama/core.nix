@@ -5,6 +5,7 @@
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
+use terminal_kit::failure::shell_word;
 use terminal_kit::{Exit, Failure};
 
 /// How a cell stands, in the node's own words (mycelium's PROTOCOL.md,
@@ -148,17 +149,12 @@ pub fn found(held: &Held, asked: &str) -> Result<Cell, Failure> {
     Err(
         Failure::new(Exit::Usage, format!("{count} cells answer to {asked}"))
             .because(names.join(", "))
-            .try_this(format!("portal {}", first.address)),
+            .try_this(format!("portal {}", shell_word(&first.address))),
     )
 }
 
-/// Whether a field of a record says anything.
-fn set(record: &Value, field: &str) -> bool {
-    !matches!(
-        record.get(field),
-        None | Some(Value::Null | Value::Bool(false))
-    )
-}
+/// The program whose words the node gives to join a session by.
+const JOINER: &str = "mycelium";
 
 /// The words that join a session, read from its record as the node holds
 /// it: the node's own `attach` words for a held session and for any on
@@ -166,12 +162,19 @@ fn set(record: &Value, field: &str) -> bool {
 /// by its host and conversation, since there `attach` is words the
 /// session wrote about itself and nothing to run (VTE40Q, 2026-12-05).
 ///
+/// Words from a record are run only on a sign the node gives: a hold's
+/// name, or `here` said false. A record that says neither is read as a
+/// session here that nothing holds, as the other readers of `here` read
+/// one, and words that don't open with the node's own program are never
+/// run, so a session can't have its own words run by what it leaves out.
+///
 /// # Errors
 ///
 /// Not found, 66, for a session with nothing to join: one that ended,
 /// or one no holder and no host keeps.
 pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<String>, Failure> {
-    let here = session.get("here").and_then(Value::as_bool) == Some(true);
+    let here = session.get("here").and_then(Value::as_bool) != Some(false);
+    let held = !text(session, "held").is_empty();
     let attach: Vec<String> = session
         .get("attach")
         .and_then(Value::as_array)
@@ -179,7 +182,8 @@ pub fn joining(session: &Value, realm: Option<&str>, cell: &Cell) -> Result<Vec<
         .flatten()
         .filter_map(|word| word.as_str().map(str::to_owned))
         .collect();
-    if !attach.is_empty() && (set(session, "held") || !here) {
+    let node_s = attach.first().is_some_and(|program| program == JOINER);
+    if node_s && (held || !here) {
         return Ok(attach);
     }
     let (host, conversation) = (text(session, "host"), text(session, "conversation"));
@@ -333,6 +337,47 @@ mod tests {
             joining(&record, None, &gate()).expect("its host holds it")[1],
             "attach",
             "a realm nobody named was said"
+        );
+    }
+
+    #[test]
+    fn words_a_record_gives_are_run_only_on_the_node_s_own_sign() {
+        let written = ["mycelium", "attach", "anything"];
+        for unsigned in [
+            json!({"attach": written}),
+            json!({"attach": written, "here": null, "held": ""}),
+            json!({"attach": written, "here": "no", "held": false}),
+            json!({"attach": written, "held": 0}),
+        ] {
+            let failure = joining(&unsigned, None, &gate())
+                .expect_err("words were run on no sign that the node wrote them");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{unsigned}");
+        }
+    }
+
+    #[test]
+    fn words_that_aren_t_the_node_s_own_program_are_never_run() {
+        for record in [
+            json!({"here": false, "attach": ["sh", "-c", "anything"]}),
+            json!({"held": "fc4a5671", "here": true, "attach": ["sh", "-c", "anything"]}),
+        ] {
+            let failure =
+                joining(&record, None, &gate()).expect_err("another program's words were run");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+        }
+    }
+
+    #[test]
+    fn an_address_from_outside_is_quoted_on_the_line_to_try() {
+        let both = held(&json!([
+            session("A;reboot", "π - Twin Cells - harbour", "quiet"),
+            session("TWIN02", "π - Twin Cells Again - harbour", "quiet"),
+        ]));
+        let failure = found(&both, "twin").expect_err("two cells hold the word");
+        let said = failure.json(false).to_string();
+        assert!(
+            said.contains("portal 'A;reboot'"),
+            "the line to try would run more than it says: {said}"
         );
     }
 

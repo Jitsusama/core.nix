@@ -329,6 +329,7 @@ dependencies = [
  "alacritty_terminal",
  "crossterm",
  "daemon-serve",
+ "polling",
  "serde_json",
  "signal-hook 0.3.18",
  "terminal-kit",

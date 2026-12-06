@@ -20,6 +20,7 @@ use portal::cells;
 use portal::node::{self, Named};
 use portal::theme::Theme;
 use portal::window::{self, Ended, Opens, Told};
+use terminal_kit::failure::shell_word;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// The options it takes, beside the ones every command does.
@@ -57,7 +58,9 @@ fn help() -> Help {
             Exit::Unavailable,
             "the node, or the cell's machine, isn't answering",
         )
+        .exit(Exit::Bug, "portal itself broke, and said where")
         .exit(Exit::Config, "nothing says which realm's node to ask")
+        .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
 }
 
 /// What the line asks for.
@@ -142,24 +145,118 @@ fn open(context: &Context) -> Result<(), Failure> {
         )
         .because(why.to_string())
     })?;
+    ended_as(ended, &address)
+}
+
+/// How the window's end is the command's: closing it is no failure, nor
+/// is a join that ends as a session's end or its release ends one, and
+/// every other end says what happened, with the join's own last words
+/// where it failed, since the screen it said them on has gone.
+fn ended_as(ended: Ended, address: &str) -> Result<(), Failure> {
+    let cell = shell_word(address);
     match ended {
         // A pi host that lets its conversation go back to plain pi ends
         // the join with 3, which is no failure of anyone's.
-        Ended::Left | Ended::Went(None | Some(0 | 3)) => Ok(()),
-        Ended::Went(Some(69)) => Err(Failure::new(
+        Ended::Left
+        | Ended::Went {
+            code: Some(0 | 3), ..
+        } => Ok(()),
+        Ended::Stopped => Err(Failure::new(
+            Exit::Interrupted,
+            format!("a signal stopped the window on {address}"),
+        )
+        .because("the cell runs on: its holder keeps it")
+        .try_this(format!("portal {cell}"))),
+        Ended::Lost => Err(Failure::new(
+            Exit::Failed,
+            format!("the terminal {address} was open in can no longer be read"),
+        )
+        .because("the cell runs on: its holder keeps it")
+        .try_this(format!("portal {cell}"))),
+        Ended::Broke => Err(
+            Failure::new(Exit::Bug, format!("portal broke with {address} open"))
+                .because("one of its threads panicked, and said where as it did")
+                .try_this(format!("portal {cell}")),
+        ),
+        Ended::Went { code: Some(69), .. } => Err(Failure::new(
             Exit::Unavailable,
             format!("{address}'s machine stopped answering"),
         )
         .because("what holds its session there has gone, or can't be reached")
         .try_this("mycelium health")),
-        Ended::Went(Some(code)) => Err(Failure::new(
-            Exit::Failed,
-            format!("the join to {address} ended with {code}"),
-        )
-        .try_this(format!("mycelium cells {address}"))),
+        Ended::Went { code, said } => {
+            let what = match code {
+                Some(code) => format!("the join to {address} ended with {code}"),
+                None => format!("the join to {address} was killed by a signal"),
+            };
+            let failure = Failure::new(Exit::Failed, what);
+            let failure = if said.is_empty() {
+                failure
+            } else {
+                failure.because(format!("it last said: {said}"))
+            };
+            Err(failure.try_this(format!("mycelium cells {cell}")))
+        }
     }
 }
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), open)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn went(code: Option<i32>, said: &str) -> Ended {
+        Ended::Went {
+            code,
+            said: said.to_owned(),
+        }
+    }
+
+    fn code(ended: Ended) -> u8 {
+        ended_as(ended, "GATE01").map_or_else(|failure| failure.code(), |()| Exit::Done.code())
+    }
+
+    #[test]
+    fn closing_it_and_a_session_s_own_end_are_no_failure() {
+        for ended in [Ended::Left, went(Some(0), ""), went(Some(3), "released")] {
+            assert_eq!(code(ended.clone()), Exit::Done.code(), "{ended:?}");
+        }
+    }
+
+    #[test]
+    fn every_other_end_has_its_own_code_from_the_table() {
+        for (ended, exit) in [
+            (went(Some(69), ""), Exit::Unavailable),
+            (went(Some(7), ""), Exit::Failed),
+            (went(None, ""), Exit::Failed),
+            (Ended::Stopped, Exit::Interrupted),
+            (Ended::Lost, Exit::Failed),
+            (Ended::Broke, Exit::Bug),
+        ] {
+            assert_eq!(code(ended.clone()), exit.code(), "{ended:?}");
+        }
+    }
+
+    #[test]
+    fn a_join_that_failed_is_said_with_its_own_last_words() {
+        let failure = ended_as(went(Some(1), "no session answers to c1"), "GATE01")
+            .expect_err("a join that ended with 1 is a failure");
+        let said = failure.json(false).to_string();
+        assert!(
+            said.contains("ended with 1")
+                && said.contains("it last said: no session answers to c1"),
+            "the failure doesn't say why the join ended: {said}"
+        );
+        let killed = ended_as(went(None, ""), "GATE01").expect_err("a killed join is a failure");
+        assert!(
+            killed
+                .json(false)
+                .to_string()
+                .contains("killed by a signal"),
+            "a join a signal killed isn't said so"
+        );
+    }
 }

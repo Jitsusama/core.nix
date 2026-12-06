@@ -4,11 +4,13 @@
 
 mod support;
 
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use alacritty_terminal::event::Event as Said;
+use alacritty_terminal::term::TermMode;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use portal::cell::{Joined, Size};
 use portal::frame::Frame;
@@ -36,20 +38,35 @@ struct Running {
     _home: Folder,
 }
 
+/// A shell on `PATH`, as the file it is.
+fn shell() -> PathBuf {
+    let path = std::env::var_os("PATH").expect("a PATH to find a shell on");
+    std::env::split_paths(&path)
+        .flat_map(|folder| ["bash", "sh"].map(|name| folder.join(name)))
+        .find_map(|shell| shell.canonicalize().ok())
+        .expect("a shell on PATH")
+}
+
 /// Runs `portal gate room` against a node whose one session's cell is
-/// joined by a shell running `script`.
+/// joined by a shell running `script`. The node's words to join it open
+/// with `mycelium`, the only program the portal runs a record's words
+/// by, which here is a shell under that name in a folder put first on
+/// `PATH`.
 fn running(script: &str) -> Running {
     let node = start(
         json!([
             cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
             cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
         ]),
-        json!({"held": "h1", "here": true, "attach": ["sh", "-c", script]}),
+        json!({"held": "h1", "here": true, "attach": ["mycelium", "-c", script]}),
     );
     let home = Folder::new();
+    std::os::unix::fs::symlink(shell(), home.0.join("mycelium")).expect("a stand-in to join by");
+    let path = std::env::var("PATH").expect("a PATH to find a shell on");
     let words: Vec<String> = [
         "env",
         &format!("HOME={}", home.0.display()),
+        &format!("PATH={}:{path}", home.0.display()),
         "XDG_CONFIG_HOME=",
         PORTAL,
         "--socket",
@@ -112,12 +129,16 @@ impl Running {
         }
     }
 
-    /// Waits for the portal to end, and gives the code it ended with.
+    /// Waits for the portal to end and for everything it wrote to be
+    /// on the screen, and gives the code it ended with.
     fn ended(&self) -> Option<i32> {
         let started = Timed::start();
+        let mut code = None;
         loop {
-            if let Ok(Said::ChildExit(status)) = self.said.recv_timeout(Duration::from_millis(50)) {
-                return status.code();
+            match self.said.recv_timeout(Duration::from_millis(50)) {
+                Ok(Said::ChildExit(status)) => code = status.code(),
+                Ok(Said::Exit) => return code,
+                _ => {}
             }
             assert!(
                 started.within(PATIENCE),
@@ -126,6 +147,26 @@ impl Running {
                 started.said(PATIENCE)
             );
         }
+    }
+
+    /// What the portal took of its terminal and hasn't given back: its
+    /// other screen, the keyboard's protocol, pastes and focus said
+    /// apart, and the cursor.
+    fn kept(&self) -> Vec<&'static str> {
+        let mode = self.terminal.mode();
+        [
+            (mode.contains(TermMode::ALT_SCREEN), "its other screen"),
+            (
+                mode.contains(TermMode::DISAMBIGUATE_ESC_CODES),
+                "the keyboard's protocol",
+            ),
+            (mode.contains(TermMode::BRACKETED_PASTE), "a paste's marks"),
+            (mode.contains(TermMode::FOCUS_IN_OUT), "word of focus"),
+            (!mode.contains(TermMode::SHOW_CURSOR), "the cursor"),
+        ]
+        .into_iter()
+        .filter_map(|(kept, what)| kept.then_some(what))
+        .collect()
     }
 }
 
@@ -155,27 +196,94 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         rows[23].ends_with("\u{25cf} 1 needs you")
     });
 
-    // Escape is the cell's; Shift+Escape stops the typing.
+    // Escape is the cell's, which says it back as a terminal draws it;
+    // Shift+Escape stops the typing.
+    assert_eq!(
+        running.kept(),
+        [
+            "its other screen",
+            "the keyboard's protocol",
+            "a paste's marks",
+            "word of focus"
+        ],
+        "the window didn't take its terminal whole"
+    );
     running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
     running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
     running.type_in(":q");
     running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
+    assert_eq!(
+        running.kept(),
+        [""; 0],
+        "closing it kept some of the terminal"
+    );
 }
 
 #[test]
 fn it_ends_when_the_join_does_and_says_a_join_that_failed() {
-    let running = running("echo going; exit 7");
+    let running = running("echo no session answers; exit 7");
     assert_eq!(running.ended(), Some(1), "a join that failed ended it well");
-    let rows = running.until("why it ended", |rows| {
-        rows.iter().any(|row| row.contains("ended with 7"))
-    });
-    assert!(
-        rows.iter().any(|row| row.contains("mycelium cells GATE01")),
-        "nothing to try was said: {rows:#?}"
+    assert_eq!(
+        running.kept(),
+        [""; 0],
+        "a join's end kept some of the terminal"
     );
+    let said = running.rows().join("\n");
+    for part in [
+        "ended with 7",
+        "it last said: no session answers",
+        "mycelium cells GATE01",
+    ] {
+        assert!(said.contains(part), "{part:?} wasn't said: {said}");
+    }
+}
+
+#[test]
+fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
+    // A released conversation ends its join with 3, which is no failure;
+    // a machine that stopped answering ends it with 69, and is said.
+    let released = running("exit 3");
+    assert_eq!(released.ended(), Some(0), "a release ended it as a failure");
+    let gone = running("exit 69");
+    assert_eq!(gone.ended(), Some(69));
+    let said = gone.rows().join("\n");
+    assert!(said.contains("stopped answering"), "it said: {said}");
+    let killed = running("kill -KILL $$");
+    assert_eq!(
+        killed.ended(),
+        Some(1),
+        "a join a signal killed ended it well"
+    );
+    let said = killed.rows().join("\n");
+    assert!(said.contains("killed by a signal"), "it said: {said}");
+}
+
+#[test]
+fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
+    // The join's parent is the portal, so the cell here is what sends
+    // the portal the signal.
+    let running = running("echo signalling; kill -TERM $PPID; sleep 300");
+    assert_eq!(running.ended(), Some(130));
+    assert_eq!(
+        running.kept(),
+        [""; 0],
+        "a signal's end kept some of the terminal"
+    );
+}
+
+#[test]
+fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
+    let running = running("trap '' HUP; echo deaf; sleep 300");
+    running.until("the cell", |rows| rows[0] == "deaf");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0));
 }
 
 /// Runs the portal with no terminal, and gives its code and what it said.

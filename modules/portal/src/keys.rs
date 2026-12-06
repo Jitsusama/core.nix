@@ -40,17 +40,17 @@ fn kitty(mode: TermMode) -> KittyFlags {
 /// What the window's own terminal is asked to report, given what the
 /// cell asked of its: always enough to tell Escape and a modified key
 /// from the letters they once shared a spelling with, since the portal's
-/// own keys need that, and a key's release and its other spellings only
-/// where the cell wants them. Every key as an escape code is never asked
-/// for: the window's terminal would then send text as codes without the
-/// text they type, and the cell is better sent what was typed.
+/// own keys need that, and a key's release only where the cell wants it.
+/// Every key as an escape code is never asked for: the window's terminal
+/// would then send text as codes without the text they type, and the
+/// cell is better sent what was typed. Nor are a key's other spellings:
+/// a terminal that sends them has Shift folded into the letter by the
+/// reader here, so Ctrl+Shift+P would reach the cell as Ctrl+P, and the
+/// encoder writes the shifted spelling itself for a cell that asked.
 pub fn asked_of_terminal(mode: TermMode) -> KeyboardEnhancementFlags {
     let mut flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES;
     if mode.contains(TermMode::REPORT_EVENT_TYPES) {
         flags |= KeyboardEnhancementFlags::REPORT_EVENT_TYPES;
-    }
-    if mode.contains(TermMode::REPORT_ALTERNATE_KEYS) {
-        flags |= KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS;
     }
     flags
 }
@@ -109,6 +109,9 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
         }
     }
     let encoding = if flags.is_empty() {
+        if let Some(bytes) = controlled(&key) {
+            return Some(bytes);
+        }
         Encoding::Xterm
     } else {
         Encoding::Kitty(flags)
@@ -125,17 +128,52 @@ fn key_typed(mut key: KeyEvent, mode: TermMode) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// Ctrl with a key, as a cell that asked for no protocol reads it: the
+/// one byte terminals have always sent, after an escape where Alt is
+/// held too. The window's terminal says the key itself, since it's asked
+/// to tell such keys apart, and the byte is worked out here because the
+/// encoder knows it for letters and digits only, which would leave a
+/// shell deaf to Ctrl+\ and Ctrl+].
+fn controlled(key: &KeyEvent) -> Option<Vec<u8>> {
+    let KeyCode::Char(pressed) = key.code else {
+        return None;
+    };
+    let alt = key.modifiers == KeyModifiers::CONTROL | KeyModifiers::ALT;
+    if key.modifiers != KeyModifiers::CONTROL && !alt {
+        return None;
+    }
+    let byte = match pressed.to_ascii_lowercase() {
+        ' ' | '@' | '2' => 0x00,
+        letter @ 'a'..='z' => u8::try_from(letter).ok()? - b'a' + 1,
+        '[' | '3' => 0x1b,
+        '\\' | '4' => 0x1c,
+        ']' | '5' => 0x1d,
+        '^' | '6' => 0x1e,
+        '_' | '/' | '-' | '7' => 0x1f,
+        '?' | '8' => 0x7f,
+        _ => return None,
+    };
+    Some(if alt { vec![ESCAPE, byte] } else { vec![byte] })
+}
+
 /// What a paste sends: the text between the marks a cell that asked for
 /// them reads a paste by, and otherwise the text as typed, each line
 /// ended as Return ends one. No escape in the text is sent on, so nothing
-/// pasted can end the paste early and be read as keys.
+/// pasted can end the paste early and be read as keys; and typed, it
+/// keeps no control character but its tabs and line ends, since a cell
+/// reading keys would take each of the others as a key pressed.
 fn pasted(text: &str, mode: TermMode) -> Vec<u8> {
     if mode.contains(TermMode::BRACKETED_PASTE) {
         let safe = text.replace(char::from(ESCAPE), "");
         let room = safe.len() + 12;
         encoded(&Event::Paste(safe), Encoding::Xterm, room).unwrap_or_default()
     } else {
-        text.replace("\r\n", "\r").replace('\n', "\r").into_bytes()
+        text.replace("\r\n", "\r")
+            .replace('\n', "\r")
+            .chars()
+            .filter(|typed| !typed.is_control() || matches!(typed, '\r' | '\t'))
+            .collect::<String>()
+            .into_bytes()
     }
 }
 
@@ -273,10 +311,39 @@ mod tests {
             Some(sequence("Z")),
             "Shift+Tab"
         );
-        assert_eq!(
-            sent(KeyCode::Char('4'), CONTROL),
-            Some(vec![0x1c]),
-            "Ctrl+\\"
+        // Each as the window's terminal reports it under kitty's
+        // protocol, which the portal always asks of it, against the
+        // byte a shell's line editor reads the key by.
+        for (pressed, byte) in [
+            ('4', 0x1c),
+            ('\\', 0x1c),
+            (' ', 0x00),
+            ('[', 0x1b),
+            (']', 0x1d),
+            ('_', 0x1f),
+            ('/', 0x1f),
+            ('a', 0x01),
+            ('z', 0x1a),
+            ('^', 0x1e),
+            ('?', 0x7f),
+        ] {
+            assert_eq!(
+                sent(KeyCode::Char(pressed), CONTROL),
+                Some(vec![byte]),
+                "Ctrl+{pressed}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shifted_chord_keeps_its_shift_as_the_window_s_terminal_reports_it() {
+        // What the reader here makes of kitty's Ctrl+Shift+P while the
+        // terminal isn't asked for a key's other spellings.
+        let chord = key(KeyCode::Char('p'), CONTROL | SHIFT);
+        assert_eq!(typed(&chord, pi()), Some(sequence("112:80;6u")));
+        assert!(
+            !asked_of_terminal(pi()).contains(KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS),
+            "the terminal is asked for other spellings, which fold Shift into the letter"
         );
     }
 
@@ -333,6 +400,16 @@ mod tests {
             typed(&paste, TermMode::empty()),
             Some(b"one\rtwo".to_vec()),
             "a line of a plain paste ends as Return ends one"
+        );
+    }
+
+    #[test]
+    fn a_paste_typed_out_presses_no_key_of_its_own() {
+        let keys = String::from_utf8(vec![b'a', ESCAPE, b'[', b'A', 3, b'\t', b'b']).expect("text");
+        assert_eq!(
+            typed(&Event::Paste(keys), TermMode::empty()),
+            Some(b"a[A\tb".to_vec()),
+            "an escape or a control character in a plain paste was sent on"
         );
     }
 

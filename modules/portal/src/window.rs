@@ -4,8 +4,14 @@
 //! screen (it drew, it asked its terminal something, it went) and the
 //! node (a cell moved), and after each it draws the whole window again as
 //! one frame, of which only the squares that changed reach the terminal.
+//!
+//! Long because the window's tests sit with the loop they drive, each
+//! joining a shell on a pseudo-terminal of its own.
 
 use std::io::{self, Stdout, Write, stdout};
+use std::panic::{self, PanicHookInfo};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,21 +26,24 @@ use crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
     Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
-use crossterm::style::{Color, Print};
-use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen, SetTitle};
+use crossterm::style::{Color, Print, ResetColor};
+use crossterm::terminal::{
+    self, EndSynchronizedUpdate, EnterAlternateScreen, LeaveAlternateScreen, SetTitle,
+};
 use crossterm::{execute, queue};
 use daemon_serve::watch::Held;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::cell::{Joined, Size};
-use crate::cells::{self, Cell};
+use crate::cells::{self, Cell, Standing};
 use crate::frame::{Caret, Frame, Shape};
 use crate::keys;
 use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Move};
 use crate::node::Heard;
 use crate::theme::Theme;
+use terminal_kit::layout::one_line;
 
 /// The least time between two frames, so a cell pouring out lines is
 /// drawn as often as a screen shows and no oftener.
@@ -50,6 +59,10 @@ pub enum Told {
     Node(Heard),
     /// A signal asked the window to close.
     Stop,
+    /// The window's terminal can no longer be read.
+    Deaf,
+    /// One of the portal's own threads broke.
+    Broke,
 }
 
 /// What a window opens on.
@@ -63,13 +76,25 @@ pub struct Opens {
 }
 
 /// How a window ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ended {
     /// Joel closed it; the cell runs on.
     Left,
-    /// The join ended by itself, with the code its program ended with,
-    /// where it said one.
-    Went(Option<i32>),
+    /// A signal stopped it; the cell runs on.
+    Stopped,
+    /// Its terminal could no longer be read; the cell runs on.
+    Lost,
+    /// One of the portal's own threads broke, which said how as it did.
+    Broke,
+    /// The join ended by itself.
+    Went {
+        /// The code its program ended with, or none where a signal
+        /// killed it.
+        code: Option<i32>,
+        /// The last line it left on the cell's screen, which is where
+        /// a join that fails says why.
+        said: String,
+    },
 }
 
 pub struct Window<Out: Write> {
@@ -141,11 +166,14 @@ impl<Out: Write> Window<Out> {
     /// The window's terminal couldn't be written to.
     pub fn hear(&mut self, told: Told) -> io::Result<Option<Ended>> {
         match told {
-            Told::Stop => return Ok(Some(Ended::Left)),
+            Told::Stop => return Ok(Some(Ended::Stopped)),
+            Told::Deaf => return Ok(Some(Ended::Lost)),
+            Told::Broke => return Ok(Some(Ended::Broke)),
             Told::Terminal(Event::Resize(columns, rows)) => {
                 (self.columns, self.rows) = (columns, rows);
-                let square = self.joined.size().square;
-                self.joined.resize(room(columns, rows, square));
+                // A new size of letter comes as a new size of window,
+                // so each square's dots are asked again.
+                self.joined.resize(room(columns, rows, square()));
                 self.last = None;
             }
             Told::Terminal(event) => {
@@ -161,8 +189,11 @@ impl<Out: Write> Window<Out> {
             Told::Node(Heard::Answer(answer)) => {
                 self.held.took(&answer);
                 self.answering = true;
-                if let Some(cell) = cells::at(&self.held, &self.cell.address) {
-                    self.cell = cell;
+                match cells::at(&self.held, &self.cell.address) {
+                    Some(cell) => self.cell = cell,
+                    // A cell the node no longer holds stands as nothing
+                    // it last said, and is counted among no others.
+                    None => self.cell.standing = Standing::Unsaid,
                 }
             }
             Told::Node(Heard::Silent) => self.answering = false,
@@ -197,8 +228,11 @@ impl<Out: Write> Window<Out> {
                     self.joined.write(answer(colour).into_bytes());
                 }
             }
-            Said::Title(title) => queue!(self.out, SetTitle(title))?,
-            Said::ResetTitle => queue!(self.out, SetTitle(&self.cell.name))?,
+            // A title is words from outside, the cell's or the node's,
+            // and goes to the terminal with nothing in it that could
+            // end the title and be read as more.
+            Said::Title(title) => queue!(self.out, SetTitle(one_line(&title)))?,
+            Said::ResetTitle => queue!(self.out, SetTitle(one_line(&self.cell.name)))?,
             Said::Bell => queue!(self.out, Print('\u{7}'))?,
             Said::ClipboardStore(ClipboardType::Clipboard, text) => {
                 queue!(self.out, CopyToClipboard::to_clipboard_from(text))?;
@@ -207,7 +241,12 @@ impl<Out: Write> Window<Out> {
                 queue!(self.out, CopyToClipboard::to_primary_from(text))?;
             }
             Said::ChildExit(status) => self.went = status.code(),
-            Said::Exit => return Ok(Some(Ended::Went(self.went))),
+            Said::Exit => {
+                return Ok(Some(Ended::Went {
+                    code: self.went,
+                    said: self.last_said(),
+                }));
+            }
             // The clipboard is never read out to a cell: what Joel
             // copied is his until he pastes it.
             Said::ClipboardLoad(..)
@@ -216,6 +255,19 @@ impl<Out: Write> Window<Out> {
             | Said::CursorBlinkingChange => {}
         }
         Ok(None)
+    }
+
+    /// The last line the cell's screen holds anything on.
+    fn last_said(&self) -> String {
+        let size = self.joined.size();
+        let mut frame = Frame::new(size.columns, size.rows);
+        self.joined.draw(&mut frame);
+        (0..size.rows)
+            .rev()
+            .map(|row| frame.row_text(row))
+            .find(|row| !row.trim().is_empty())
+            .map(|row| row.trim().to_owned())
+            .unwrap_or_default()
     }
 
     /// The colour the cell is told a place holds: the one it set there
@@ -296,6 +348,11 @@ impl<Out: Write> Window<Out> {
     }
 }
 
+/// Whether the window's terminal is taken now, so it's given back once
+/// however many ways out are taken at once: a panic gives it back from
+/// its hook, and then again as the window's frame unwinds.
+static TAKEN: AtomicBool = AtomicBool::new(false);
+
 /// The window's terminal, taken for as long as this is held: raw, on its
 /// other screen, saying pastes, focus and keys apart; and given back as
 /// it was when this is dropped, however the window ends.
@@ -304,6 +361,7 @@ struct Terminal;
 impl Terminal {
     fn take() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
+        TAKEN.store(true, Ordering::SeqCst);
         let taken = Self;
         execute!(
             stdout(),
@@ -319,11 +377,18 @@ impl Terminal {
     }
 
     fn give_back() {
-        // The keyboard's flags are the other screen's own, so they go
-        // before it does. Nothing can be said of a terminal that won't
-        // be written to, so a failure here is left.
+        if !TAKEN.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        // A frame cut short leaves its update open and its last pen
+        // set, so both end before anything else is said. The keyboard's
+        // flags are the other screen's own, so they go before it does.
+        // Nothing can be said of a terminal that won't be written to,
+        // so a failure here is left.
         let _ = execute!(
             stdout(),
+            EndSynchronizedUpdate,
+            ResetColor,
             PopKeyboardEnhancementFlags,
             DisableFocusChange,
             DisableBracketedPaste,
@@ -338,6 +403,38 @@ impl Terminal {
 impl Drop for Terminal {
     fn drop(&mut self) {
         Self::give_back();
+    }
+}
+
+/// What a panic says, as the process had it said before a window opened.
+type Spoken = Arc<dyn Fn(&PanicHookInfo) + Send + Sync>;
+
+/// The process's word on a panic, changed for as long as this is held:
+/// the terminal is given back before the panic says what broke, or its
+/// words would be drawn on a screen about to go, and the window is told,
+/// since a panic on a thread that isn't the window's would otherwise
+/// leave it drawing on the screen just given back. Dropped, it puts back
+/// what was there, so nothing later is said through a window long gone.
+struct Hooked(Spoken);
+
+impl Hooked {
+    fn set(tell: Sender<Told>) -> Self {
+        let said: Spoken = Arc::from(panic::take_hook());
+        let before = Arc::clone(&said);
+        panic::set_hook(Box::new(move |broke| {
+            Terminal::give_back();
+            before(broke);
+            // A window that has closed hears nothing more.
+            let _ = tell.send(Told::Broke);
+        }));
+        Self(said)
+    }
+}
+
+impl Drop for Hooked {
+    fn drop(&mut self) {
+        let said = Arc::clone(&self.0);
+        panic::set_hook(Box::new(move |broke| said(broke)));
     }
 }
 
@@ -371,13 +468,7 @@ pub fn run(opens: Opens, tell: &Sender<Told>, told: &Receiver<Told>) -> io::Resu
             let _ = stop.send(Told::Stop);
         }
     });
-    // A panic gives the terminal back before it says what broke, or its
-    // words would be drawn on a screen about to go.
-    let said = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |panic| {
-        Terminal::give_back();
-        said(panic);
-    }));
+    let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
     let keys = tell.clone();
     thread::spawn(move || {
@@ -386,7 +477,7 @@ pub fn run(opens: Opens, tell: &Sender<Told>, told: &Receiver<Told>) -> io::Resu
                 break;
             }
         }
-        let _ = keys.send(Told::Stop);
+        let _ = keys.send(Told::Deaf);
     });
     window.draw()?;
     let mut drawn = Instant::now();
@@ -535,6 +626,55 @@ mod tests {
             .hear(Told::Node(Heard::Silent))
             .expect("it hears");
         opened.until("the node isn't answering");
+        // A node that answers again says every cell whole, and the
+        // counts are now's once more.
+        let whole = json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": "π - Gate on a Room - core.nix", "id": "s1", "standing": "quiet"},
+        ]});
+        opened
+            .window
+            .hear(Told::Node(Heard::Answer(whole)))
+            .expect("it hears");
+        let (rows, _) = opened.until("quiet");
+        assert_eq!(rows[7], " Gate on a Room \u{b7} quiet");
+    }
+
+    #[test]
+    fn a_cell_the_node_no_longer_holds_stands_as_nothing_it_last_said() {
+        let mut opened = opened("sleep 30");
+        for change in [
+            json!({"changed": [{"key": "cell:GATE01", "standing": "needs-you"}]}),
+            json!({"gone": ["cell:GATE01"]}),
+        ] {
+            opened
+                .window
+                .hear(Told::Node(Heard::Answer(change)))
+                .expect("it hears");
+        }
+        assert_eq!(opened.window.cell.standing, Standing::Unsaid);
+        assert_eq!(
+            opened.window.frame().row_text(7),
+            " Gate on a Room                               W 1 needs you",
+            "the cell that went is still counted, or the one elsewhere isn't"
+        );
+    }
+
+    #[test]
+    fn a_window_of_one_row_is_all_the_cell_s() {
+        let held = held("moving");
+        let (tell, _told) = mpsc::channel();
+        let opens = Opens {
+            cell: cells::at(&held, "GATE01").expect("it's held"),
+            words: ["sh".to_owned(), "-c".to_owned(), "sleep 30".to_owned()].to_vec(),
+            held,
+            theme: Theme::of(&[], &[]),
+        };
+        let window = Window::open(Vec::new(), opens, (60, 1), (0, 0), tell).expect("a shell joins");
+        assert_eq!(window.joined.size().rows, 1, "the cell was given no row");
+        let frame = window.frame();
+        assert_eq!(frame.rows, 1);
+        assert_eq!(frame.row_text(0), "", "the portal's line took the only row");
     }
 
     #[test]
@@ -578,13 +718,19 @@ mod tests {
 
     #[test]
     fn a_join_that_ends_by_itself_ends_the_window_with_its_code() {
-        let mut opened = opened("exit 3");
+        let mut opened = opened("echo first; echo going; exit 3");
         let started = Timed::start();
         loop {
             if let Ok(told) = opened.told.recv_timeout(Duration::from_millis(100))
                 && let Some(ended) = opened.window.hear(told).expect("it hears")
             {
-                assert_eq!(ended, Ended::Went(Some(3)));
+                assert_eq!(
+                    ended,
+                    Ended::Went {
+                        code: Some(3),
+                        said: "going".to_owned()
+                    }
+                );
                 break;
             }
             assert!(
@@ -611,14 +757,68 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Moving);
     }
 
+    impl Opened {
+        /// Hears what the cell says until the window has written
+        /// `wanted` to its terminal, and gives everything written.
+        fn until_written(&mut self, wanted: &str) -> String {
+            let started = Timed::start();
+            loop {
+                let written = String::from_utf8_lossy(&self.window.out).into_owned();
+                if written.contains(wanted) {
+                    return written;
+                }
+                assert!(
+                    started.within(PATIENCE),
+                    "{wanted:?} never reached the terminal: {written:?}: it {}",
+                    started.said(PATIENCE)
+                );
+                if let Ok(told) = self.told.recv_timeout(Duration::from_millis(100)) {
+                    self.window.hear(told).expect("it hears");
+                }
+            }
+        }
+    }
+
     #[test]
-    fn a_cell_s_title_and_what_it_copies_reach_the_window_s_terminal() {
-        let mut opened = opened("printf '\\033]0;its title\\007'; printf titled; sleep 30");
-        opened.until("titled");
-        let written = String::from_utf8_lossy(&opened.window.out).into_owned();
-        assert!(
-            written.contains("its title"),
-            "the title never reached the terminal: {written:?}"
+    fn a_cell_s_title_reaches_the_window_s_terminal() {
+        let mut opened = opened("printf '\\033]0;its title\\007'; sleep 30");
+        opened.until_written("its title");
+    }
+
+    #[test]
+    fn a_name_put_back_as_the_title_can_t_end_the_title_early() {
+        // The cell keeps the title it found, sets its own, and puts
+        // back what it found, which was none: the cell's name stands in.
+        let script = "read -r go; printf '\\033[22;0t\\033]0;its own\\007\\033[23;0t'; \
+            printf '\\033]0;done\\007'; sleep 30";
+        let mut opened = opened(script);
+        opened.window.cell.name = "Gate\u{7}\u{1b}]52;c;bm8=\u{7} on a Room".to_owned();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let written = opened.until_written("done");
+        let reset = written
+            .split('\u{1b}')
+            .find(|sequence| sequence.contains("on a Room"))
+            .expect("the name was put back as the title");
+        assert_eq!(
+            reset.matches('\u{7}').count(),
+            1,
+            "the name ended its own title: {written:?}"
         );
+    }
+
+    #[test]
+    fn what_a_cell_copies_reaches_the_clipboard_and_nothing_is_read_out_of_it() {
+        // It copies "hello", asks what the clipboard holds, and says
+        // whatever it was answered.
+        let script = "printf '\\033]52;c;aGVsbG8=\\007\\033]52;c;?\\007'; \
+            read -r -t 1 answer; printf 'heard[%s]' \"$answer\"; sleep 30";
+        let mut opened = opened(script);
+        let written = opened.until_written("aGVsbG8=");
+        assert!(
+            written.contains("52;c;aGVsbG8="),
+            "what it copied didn't go to the clipboard: {written:?}"
+        );
+        let (rows, _) = opened.until("heard[");
+        assert_eq!(rows[0], "heard[]", "the clipboard was read out to the cell");
     }
 }

@@ -6,7 +6,11 @@
 # busy the host is (../test-pace), so the source is cut from the modules
 # folder holding them, and built from this one. Its tests read a theme as
 # the kit's own do, from the kit's file, so none spells a colour.
-{ lib, rustPlatform }:
+{
+  lib,
+  rustPlatform,
+  stdenv,
+}:
 rustPlatform.buildRustPackage rec {
   pname = "portal";
   version = "0.1.0";
@@ -30,6 +34,12 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/portal";
   cargoLock.lockFile = ./Cargo.lock;
+  # The tests join shells on pseudo-terminals and bind sockets, and have
+  # only ever run on Linux, where every check's builder is. A Mac builds
+  # the command and leaves its tests to Linux's build, so a test that
+  # reads a Mac's pseudo-terminal otherwise can't stop an account's
+  # switch there; said as unfinished until a Mac has run them.
+  doCheck = stdenv.hostPlatform.isLinux;
   meta = {
     description = "Opens one cell of the mycelium in the terminal it's typed in";
     license = lib.licenses.mit;

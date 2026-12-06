@@ -7,6 +7,7 @@
 //! - `cells`: the node's cells, which one a name means, and what joins it.
 //! - `node`: the node's socket, watched for its cells.
 //! - `cell`: a cell joined, its screen held here.
+//! - `pty`: the pseudo-terminal its join runs on, read to its last word.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
@@ -21,6 +22,7 @@ pub mod keys;
 pub mod line;
 pub mod modes;
 pub mod node;
+mod pty;
 #[cfg(test)]
 mod read_back;
 pub mod theme;

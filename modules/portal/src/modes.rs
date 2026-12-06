@@ -67,8 +67,9 @@ pub struct Modes {
     /// the line joins with its separator.
     pub note: Option<Vec<String>>,
     /// Ctrl+\, held back until the next key says whether it began the
-    /// way out of the cell or was the cell's own.
-    held: Option<Event>,
+    /// way out of the cell or was the cell's own, and its release after
+    /// it where the window's terminal says one.
+    held: Vec<Event>,
     /// The first key of a pair, and when it was pressed.
     pair: Option<(char, Instant)>,
 }
@@ -79,7 +80,7 @@ impl Default for Modes {
         Self {
             mode: Mode::Cell,
             note: None,
-            held: None,
+            held: Vec::new(),
             pair: None,
         }
     }
@@ -111,25 +112,28 @@ impl Modes {
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode) -> Vec<Does> {
         let send = |event: &Event| keys::typed(event, cell).map(Does::Send);
         if keys::stops_typing(key) {
-            self.held = None;
+            self.held.clear();
             self.mode = Mode::Normal;
             return vec![];
         }
-        if let Some(held) = self.held.take() {
+        if !self.held.is_empty() {
             if keys::ends_leaving(key) {
+                self.held.clear();
                 self.mode = Mode::Normal;
                 return vec![];
             }
-            // A release of Ctrl+\ itself leaves it held, for a terminal
-            // that reports releases.
+            // A release while Ctrl+\ is held is its own, for a terminal
+            // that says one, and is held with it: sent now, the cell
+            // would hear a key let go that it never heard pressed.
             if key.kind == KeyEventKind::Release {
-                self.held = Some(held);
-                return send(event).into_iter().collect();
+                self.held.push(event.clone());
+                return vec![];
             }
-            return [send(&held), send(event)].into_iter().flatten().collect();
+            let held = std::mem::take(&mut self.held);
+            return held.iter().chain([event]).filter_map(send).collect();
         }
         if keys::starts_leaving(key) {
-            self.held = Some(event.clone());
+            self.held.push(event.clone());
             return vec![];
         }
         send(event).into_iter().collect()
@@ -326,6 +330,60 @@ mod tests {
         );
         assert_eq!(did, []);
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    /// The modes pi asks its terminal for, a key's release among them.
+    fn pi() -> TermMode {
+        TermMode::DISAMBIGUATE_ESC_CODES | TermMode::REPORT_EVENT_TYPES
+    }
+
+    fn released(code: KeyCode, modifiers: KeyModifiers) -> Event {
+        Event::Key(KeyEvent::new_with_kind(
+            code,
+            modifiers,
+            KeyEventKind::Release,
+        ))
+    }
+
+    #[test]
+    fn a_cell_that_hears_releases_hears_none_of_a_key_it_never_heard_pressed() {
+        let mut modes = Modes::default();
+        let now = Instant::now();
+        let leaving = [
+            key(KeyCode::Char('\\'), CONTROL),
+            released(KeyCode::Char('\\'), CONTROL),
+            key(KeyCode::Char('n'), CONTROL),
+        ];
+        let did: Vec<Does> = leaving
+            .iter()
+            .flat_map(|key| modes.take(key, pi(), now))
+            .collect();
+        assert_eq!(did, [], "the way out of the cell sent the cell something");
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn ctrl_backslash_that_was_the_cell_s_own_is_pressed_before_it_s_let_go() {
+        let mut modes = Modes::default();
+        let now = Instant::now();
+        let typed = [
+            key(KeyCode::Char('\\'), CONTROL),
+            released(KeyCode::Char('\\'), CONTROL),
+            letter('x'),
+        ];
+        let did: Vec<Does> = typed
+            .iter()
+            .flat_map(|key| modes.take(key, pi(), now))
+            .collect();
+        let sequence = |rest: &str| Does::Send([&[0x1b, b'['], rest.as_bytes()].concat());
+        assert_eq!(
+            did,
+            [
+                sequence("92;5u"),
+                sequence("92;5:3u"),
+                Does::Send(b"x".to_vec())
+            ]
+        );
     }
 
     #[test]

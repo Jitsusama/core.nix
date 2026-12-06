@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crossterm::style::Color;
 use serde_json::Value;
-use terminal_kit::ink::Pen;
+use terminal_kit::ink::{Colours, Pen};
 
 /// The colours terminals agree on by name, for a terminal with no theme
 /// to read: the kit's own choice for each role (ink.rs `AGREED`).
@@ -41,17 +41,23 @@ const MARKS: [&str; 8] = [
 
 impl Theme {
     /// The theme a window draws by: the account's where it reads and the
-    /// stream takes ink, the agreed colours where it takes ink with no
-    /// theme, and no colour at all where it takes none (`NO_COLOR`).
+    /// stream takes every colour, the agreed colours where it takes ink
+    /// with no theme or takes only the sixteen, since a terminal that
+    /// was never said to take 24-bit colour is sent none, as the kit
+    /// sends it none; and no colour at all where it takes none
+    /// (`NO_COLOR`).
     pub fn read(theme: Option<&Value>, pen: &Pen) -> Self {
         let marks = MARKS
             .iter()
             .map(|name| ((*name).to_owned(), pen.mark(name).to_owned()))
             .filter(|(_, mark)| !mark.is_empty())
             .collect();
+        let themed = theme
+            .and_then(|theme| theme["colours"].as_object())
+            .filter(|_| pen.ink().colours == Colours::Truecolour);
         let roles = if !pen.inks() {
             HashMap::new()
-        } else if let Some(colours) = theme.and_then(|theme| theme["colours"].as_object()) {
+        } else if let Some(colours) = themed {
             colours
                 .iter()
                 .filter_map(|(role, hex)| Some((role.clone(), pigment(hex.as_str()?)?)))
@@ -124,7 +130,11 @@ mod tests {
     fn a_role_is_the_colour_the_theme_gives_it() {
         let mut theme = written();
         theme["colours"]["warning"] = json!("nonsense");
-        let read = Theme::read(Some(&theme), &Pen::new(Ink::sixteen(), Some(&theme)));
+        let every = Ink {
+            colours: Colours::Truecolour,
+            console: false,
+        };
+        let read = Theme::read(Some(&theme), &Pen::new(every, Some(&theme)));
         assert_eq!(
             read.ink("alert"),
             Color::Rgb {
@@ -137,6 +147,18 @@ mod tests {
             read.ink("warning"),
             Color::Reset,
             "a colour that can't be read"
+        );
+    }
+
+    #[test]
+    fn a_terminal_never_said_to_take_every_colour_is_sent_the_agreed_ones() {
+        let theme = written();
+        let read = Theme::read(Some(&theme), &Pen::new(Ink::sixteen(), Some(&theme)));
+        assert_eq!(read.ink("alert"), Color::DarkRed);
+        assert_eq!(
+            read.ink("sunken"),
+            Color::Reset,
+            "a ground only 24-bit colour draws was sent"
         );
     }
 

@@ -8,7 +8,10 @@
 //! trace: how far back the cell is scrolled, the standing's word (its
 //! mark still says it), the counts' words (their marks and numbers stay),
 //! the name to fewer whole words, the stuck count, then the name. The
-//! count that needs him goes last of all, and the mode never.
+//! count that needs him goes last of all, and the mode never: words in
+//! the counts' place, a note or a node gone silent, give way as the
+//! counts do, to their fewest words and then whole, and are never drawn
+//! over what's at their left.
 
 use crossterm::style::Color;
 use terminal_kit::layout::{cut, one_line, width};
@@ -171,19 +174,31 @@ fn counted(count: usize, shown: bool, bare: bool) -> (usize, &'static str) {
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
+    let bare = given.steps >= STEPS;
     if let Some(note) = says.note {
+        // A note's first part is what it has to say; the rest is what
+        // could be done instead, which goes as the counts' words go.
         let separator = format!(" {} ", theme.mark(&["separator"]));
-        return vec![(one_line(&note.join(&separator)).into_owned(), muted)];
+        let parts = if bare {
+            &note[..note.len().min(1)]
+        } else {
+            note
+        };
+        return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
     }
     if let Mode::Command(_) = says.mode {
         return Vec::new();
     }
     let Some((needs, stuck)) = says.wanting else {
         let mut spans: Vec<Span> = marked(theme, &["caution"], "warning").into_iter().collect();
-        spans.push(("the node isn't answering".to_owned(), muted));
+        let words = if bare {
+            "node silent"
+        } else {
+            "the node isn't answering"
+        };
+        spans.push((words.to_owned(), muted));
         return spans;
     };
-    let bare = given.steps >= STEPS;
     let (needs, more_need) = counted(needs, says.cell.standing == Standing::NeedsYou, bare);
     let (stuck, more_stuck) = counted(stuck, says.cell.standing == Standing::Stuck, bare);
     let mut spans = Vec::new();
@@ -242,7 +257,8 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
             ..given
         });
         let rest = spans_width(&nameless.0) + GAP + spans_width(&nameless.1);
-        room.checked_sub(rest).filter(|room| *room >= NAME)
+        let least = NAME.min(width(&one_line(&says.cell.name)));
+        room.checked_sub(rest).filter(|room| *room >= least)
     };
     for stuck in [false, true] {
         given.stuck = stuck;
@@ -252,7 +268,21 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         }
     }
     given.name = Some(0);
-    sides(given)
+    let (left, right) = sides(given);
+    let taken = spans_width(&left) + if left.is_empty() { 0 } else { GAP };
+    let right = held_to(right, room.saturating_sub(taken));
+    (left, right)
+}
+
+/// The right side in the room the left leaves it: whole, or not at all,
+/// since half a count, a mark alone or a note's first word says less
+/// than nothing.
+fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
+    if spans_width(&right) <= room {
+        right
+    } else {
+        Vec::new()
+    }
 }
 
 /// Draws the line on a row of the frame, and says the square the caret
@@ -276,9 +306,9 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
     }
     let caret = matches!(says.mode, Mode::Command(_)).then_some(column);
     let wide = u16::try_from(spans_width(&right)).unwrap_or(u16::MAX);
-    // The right side keeps to the right edge, and gives its start to the
-    // left's end where the two would meet, so the count is cut last.
-    let mut at = (INSET + room).saturating_sub(wide).max(INSET);
+    // The right side keeps to the right edge, and never starts before
+    // the left's end, whatever was fitted.
+    let mut at = (INSET + room).saturating_sub(wide).max(column);
     for (words, style) in &right {
         let rest = (INSET + room).saturating_sub(at);
         at += frame.write(at, row, words, grounded(*style), rest);
@@ -360,23 +390,108 @@ mod tests {
         );
     }
 
+    /// The words a line holds, a cut's mark aside.
+    fn words(line: &str) -> Vec<String> {
+        line.split_whitespace()
+            .map(|word| word.trim_end_matches('\u{2026}').to_owned())
+            .filter(|word| !word.is_empty())
+            .collect()
+    }
+
     #[test]
-    fn no_line_it_draws_is_wider_than_the_window() {
-        let cell = cell(Standing::NeedsYou);
-        for columns in 1..=140 {
-            for mode in [Mode::Cell, Mode::Normal, Mode::Command("quit")] {
-                let says = Says {
-                    mode,
-                    back: 1200,
-                    ..resting(&cell)
-                };
+    fn the_mode_is_never_drawn_over_and_no_word_is_cut_part_way() {
+        let cell = cell(Standing::Moving);
+        let stray = ["j not here".to_owned(), "i types".to_owned()];
+        let menu = ["q closes".to_owned(), "quit closes".to_owned()];
+        let cases = [
+            (Mode::Cell, None, Some((7, 2)), ""),
+            (Mode::Cell, None, None, ""),
+            (Mode::Normal, None, Some((7, 2)), " NOR "),
+            (Mode::Normal, Some(&stray[..]), Some((7, 2)), " NOR "),
+            (Mode::Normal, None, None, " NOR "),
+            (
+                Mode::Command("q"),
+                Some(&menu[..]),
+                Some((7, 2)),
+                " CMD :q ",
+            ),
+        ];
+        for (mode, note, wanting, opens) in cases {
+            let says = Says {
+                mode,
+                note,
+                wanting,
+                back: 1200,
+                ..resting(&cell)
+            };
+            let mut whole = words(&at(400, &says));
+            whole.extend(["node", "silent"].map(str::to_owned));
+            for columns in 12..=140 {
                 let line = at(columns, &says);
                 assert!(
-                    width(&line) <= usize::from(columns),
-                    "{columns} columns drew {line:?}"
+                    format!("{line} ").starts_with(opens),
+                    "{columns} columns drew over the mode: {line:?}"
                 );
+                let cut: Vec<String> = words(&line)
+                    .into_iter()
+                    .filter(|word| !whole.contains(word))
+                    .collect();
+                assert_eq!(cut, [""; 0], "{columns} columns cut a word: {line:?}");
             }
         }
+    }
+
+    #[test]
+    fn how_far_back_goes_first_and_a_short_name_stays_whole() {
+        let cell = Cell {
+            name: "Gate".to_owned(),
+            ..cell(Standing::Moving)
+        };
+        let says = Says {
+            back: 40,
+            ..resting(&cell)
+        };
+        assert_eq!(
+            [60, 44, 36, 20, 16].map(|columns| at(columns, &says)),
+            [
+                " > Gate \u{b7} moving \u{b7} 40 lines back   W 7 need you \u{b7} ! 2 stuck",
+                " > Gate \u{b7} moving   W 7 need you \u{b7} ! 2 stuck",
+                " > Gate    W 7 need you \u{b7} ! 2 stuck",
+                " > Gate   W 7 \u{b7} ! 2",
+                " > Gate     W 7",
+            ]
+        );
+    }
+
+    #[test]
+    fn words_in_the_counts_place_give_way_as_the_counts_do() {
+        let cell = cell(Standing::Moving);
+        let silent = Says {
+            wanting: None,
+            ..resting(&cell)
+        };
+        assert_eq!(
+            [56, 40, 20].map(|columns| at(columns, &silent)),
+            [
+                " > Gate on a Room for the Whole Harbour   ! node silent",
+                " > Gate on a Room\u{2026}        ! node silent",
+                " >    ! node silent",
+            ]
+        );
+        let stray = ["j not here".to_owned(), "i types".to_owned()];
+        let noted = Says {
+            mode: Mode::Normal,
+            note: Some(&stray),
+            ..resting(&cell)
+        };
+        assert_eq!(
+            [40, 20, 15].map(|columns| at(columns, &noted)),
+            [
+                " NOR > Gate on a Room\u{2026}       j not here",
+                " NOR >   j not here",
+                " NOR >",
+            ]
+        );
     }
 
     #[test]

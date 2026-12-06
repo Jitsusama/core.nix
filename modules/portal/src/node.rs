@@ -8,6 +8,7 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -17,7 +18,8 @@ use terminal_kit::{Exit, Failure};
 
 /// How long to wait before asking a node that hung up again.
 const AGAIN: Duration = Duration::from_secs(2);
-/// How long a node may take to say one session.
+/// How long a node may take to say one session, or its cells the first
+/// time.
 const ASKING: Duration = Duration::from_secs(5);
 
 /// Where a realm's node listens, and how the realm was named.
@@ -117,14 +119,30 @@ fn unavailable(node: &Node, why: &io::Error) -> Failure {
 /// # Errors
 ///
 /// Unavailable, 69, where the node isn't answering, or answers but
-/// holds no cells, as a node from before the `cell` kind doesn't.
+/// holds no cells, as a node from before the `cell` kind doesn't, or
+/// takes the connection and then says nothing in the time a node may
+/// take to say anything.
 pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held, Failure> {
-    let mut watch = Watch::open(&node.socket, "cell").map_err(|why| unavailable(node, &why))?;
-    let first = watch.answer().map_err(|why| unavailable(node, &why))?;
-    let mut held = Held::default();
-    held.took(&first);
+    // The watch is opened on the thread that follows it, so the wait for
+    // its first answer can be bounded here: the watch itself reads with
+    // no bound, as it must once it's open, since a node with nothing
+    // moving says nothing.
+    let (first, opened) = mpsc::channel();
     let socket = node.socket.clone();
     thread::spawn(move || {
+        let mut watch = match Watch::open(&socket, "cell") {
+            Ok(watch) => watch,
+            Err(why) => {
+                // Whoever asked has gone if this isn't heard.
+                let _ = first.send(Err(why));
+                return;
+            }
+        };
+        let answer = watch.answer();
+        let answered = answer.is_ok();
+        if first.send(answer).is_err() || !answered {
+            return;
+        }
         let mut watch = Some(watch);
         loop {
             let answer = match watch.as_mut() {
@@ -145,6 +163,17 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
             }
         }
     });
+    let first = opened.recv_timeout(ASKING).unwrap_or_else(|_| {
+        Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!(
+                "it took the connection and said nothing in {} seconds",
+                ASKING.as_secs()
+            ),
+        ))
+    });
+    let mut held = Held::default();
+    held.took(&first.map_err(|why| unavailable(node, &why))?);
     Ok(held)
 }
 
