@@ -52,7 +52,8 @@
 //! the machines would keep every later stop from them too. What a give
 //! that landed couldn't note, as on a full disk, is kept in memory in
 //! the note's place and written at each look until it can be, so no
-//! machine that took a stop is given it again, nor said to lack it.
+//! machine that took a stop is given it again. Joel's row reads the
+//! note, so it catches up once the note is written.
 //! A failure here, or of a run that began there, waits a minute and
 //! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
@@ -166,13 +167,16 @@ pub struct Carrier {
     /// When each stop, by machine and name, last couldn't start here for
     /// that machine, in milliseconds: it alone is held back from that
     /// machine for the minute after. Kept in memory only, since a restart
-    /// trying each once more costs a run a machine.
+    /// trying each once more costs a run a machine. A stamp later than
+    /// the clock, as after the clock was stepped back, holds nothing.
     alone: BTreeMap<(String, String), u64>,
     /// What each machine holds of each stop whose note couldn't be
     /// written, by the stop's name, as it would have been noted: none for
     /// one that couldn't be forgotten. It stands for the note until the
-    /// note can be written. Kept in memory only, so a restart gives each
-    /// once more.
+    /// note can be written. Kept in memory only: a restart gives a
+    /// standing stop once more, but a stop resumed or forgotten before
+    /// its note was ever written is left on each machine that took it,
+    /// as it was before any memory was kept, and the journal says so.
     unwritten: BTreeMap<String, Vec<(Reached, Value)>>,
 }
 
@@ -245,9 +249,10 @@ impl Carrier {
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
         // A stop held back from one machine alone is let go once its
-        // minute is out.
+        // minute is out, or once the clock reads earlier than its stamp,
+        // so a clock stepped back costs one try rather than the step.
         self.alone
-            .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
+            .retain(|_, failed_at| *failed_at <= at && at < failed_at.saturating_add(AGAIN_MS));
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -312,14 +317,11 @@ impl Carrier {
     }
 
     /// Holds the stop kept under `name` back from `machine` alone for the
-    /// minute after `at`, leaving every other stop free to reach it. Its
-    /// stamp never moves back, as a machine's doesn't.
+    /// minute after `at`, leaving every other stop free to reach it. A
+    /// stop is tried only once its hold is let go, so none stands here to
+    /// keep.
     fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
-        let failed_at = self
-            .alone
-            .entry((machine.to_owned(), name.to_owned()))
-            .or_insert(at);
-        *failed_at = (*failed_at).max(at);
+        self.alone.insert((machine.to_owned(), name.to_owned()), at);
     }
 
     /// What each machine holds of the stop kept under `name`: as noted
@@ -605,7 +607,10 @@ fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
         name: name.to_owned(),
         machine: String::new(),
         gift,
-        failed: Some(format!("couldn't note what was given: {error}")),
+        failed: Some(format!(
+            "couldn't note what was given, so it is kept in mind until it can be, and a \
+             restart before then may leave a resume or an end ungiven: {error}"
+        )),
     }
 }
 
