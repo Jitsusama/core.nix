@@ -4298,33 +4298,53 @@ onLinux {
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
           # A unit no switch stops or restarts and no other unit's stop
           # or restart takes down, as `kept` holds of a node in
-          # mycelium-lends-from-the-store.
+          # mycelium-lends-from-the-store: each word by which systemd
+          # has one unit's stop or start stop another (systemd.unit(5)).
           stays =
             unit:
             unit.X-SwitchMethod or null == "keep-old"
             && unit.X-Restart-Triggers or [ ] == [ ]
-            && !(unit ? PartOf)
-            && !(unit ? BindsTo)
-            && !(unit ? Requires);
-          # The seconds the one line of FILE that opens as NAMED gives,
-          # more than any stop is given where no line or several do.
-          secs =
+            && lib.all (word: !(unit ? ${word})) [
+              "PartOf"
+              "BindsTo"
+              "Requires"
+              "Requisite"
+              "Conflicts"
+              "StopPropagatedFrom"
+            ];
+          # The milliseconds the one line of FILE that opens as NAMED
+          # gives, more than any stop is given where no line or several
+          # do.
+          span =
             file: named:
             let
-              said = "${named}Duration::from_secs\\(([0-9]+)\\)[,;]";
+              said = "${named}Duration::from_(secs|millis)\\(([0-9]+)\\)[,;]";
               lines = lib.splitString "\n" (builtins.readFile file);
               found = lib.filter (words: words != null) (map (builtins.match said) lines);
+              given = lib.head found;
             in
-            if lib.length found == 1 then lib.toInt (lib.head (lib.head found)) else 86400;
-          # How long saying the reader off can take: each of the two
-          # realms' nodes in turn, given the reader's patience for a
-          # saying and then its grace to be ended in.
+            if lib.length found == 1 then
+              lib.toInt (lib.elemAt given 1) * (if lib.head given == "secs" then 1000 else 1)
+            else
+              86400000;
+          # How long saying the reader off can take, in milliseconds:
+          # each of the two realms' nodes in turn, given the reader's
+          # patience for a saying, then its grace to be ended in, then
+          # as long again as each of its two outputs is still listened
+          # to.
           off =
             2
             * (
-              secs ./sense-reader/src/round.rs " *saying: "
-              + secs ./sense-reader/src/run.rs "const GRACE: Duration = "
+              span ./sense-reader/src/round.rs " *saying: "
+              + span ./sense-reader/src/run.rs "const GRACE: Duration = "
+              + 2 * span ./sense-reader/src/run.rs "const LINGER: Duration = "
             );
+          # Whether the reader is only ever made with the patience `off`
+          # reads, so one given a patience of its own can't outlast it
+          # unseen.
+          patient = lib.all (
+            line: !(lib.hasInfix "patience:" line) || lib.hasInfix "patience: Patience::default()," line
+          ) (lib.splitString "\n" (builtins.readFile ./sense-reader/src/main.rs));
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4348,7 +4368,8 @@ onLinux {
         && stands.Service.Type == "oneshot"
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
-        && off <= 90
+        && off <= 90 * 1000
+        && patient
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4372,6 +4393,9 @@ onLinux {
         && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
         && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
         && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        && !stays (stands.Unit // { Requisite = [ "other.service" ]; })
+        && !stays (stands.Unit // { Conflicts = [ "other.service" ]; })
+        && !stays (stands.Unit // { StopPropagatedFrom = [ "other.service" ]; })
         # A switch to an account from before that unit stops it, and the
         # timer with it; sd-switch starts the timer again only as a
         # unit that names no method of its own.
@@ -4521,9 +4545,14 @@ onLinux {
             node.Unit.X-SwitchMethod or null == "keep-old"
             && node.Unit.X-RestartIfChanged or null == false
             && node.Unit.X-Restart-Triggers or [ ] == [ ]
-            && !(node.Unit ? PartOf)
-            && !(node.Unit ? BindsTo)
-            && !(node.Unit ? Requires);
+            && lib.all (word: !(node.Unit ? ${word})) [
+              "PartOf"
+              "BindsTo"
+              "Requires"
+              "Requisite"
+              "Conflicts"
+              "StopPropagatedFrom"
+            ];
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
           # so every store path the start names is kept; a failed or stuck
@@ -5281,6 +5310,10 @@ onLinux {
         && unkept (unit: unit // { X-Restart-Triggers = [ "/nix/store/lend" ]; })
         && unkept (unit: unit // { Requires = [ "mover.service" ]; })
         && unkept (unit: unit // { PartOf = [ "mover.service" ]; })
+        && unkept (unit: unit // { BindsTo = [ "mover.service" ]; })
+        && unkept (unit: unit // { Requisite = [ "mover.service" ]; })
+        && unkept (unit: unit // { Conflicts = [ "mover.service" ]; })
+        && unkept (unit: unit // { StopPropagatedFrom = [ "mover.service" ]; })
         && unordered home.systemd.user.services
         && bothLinux ? mycelium-balance
         && unordered bothLinux

@@ -3,7 +3,16 @@
 // it spent, how each list is headed, and what the parts past a list's end
 // spent between them. The sums are the sessions' own, as words.ts reads them.
 
-import { allCells, type Cell, money, type Network, plural, spentBy, spentOf } from "./words.ts";
+import {
+  AT_LIST,
+  allCells,
+  type Cell,
+  money,
+  type Network,
+  plural,
+  spentBy,
+  spentOf,
+} from "./words.ts";
 
 /** How many rows a list of the fold shows before it counts the rest. */
 export const SPEND_SHOWN = 10;
@@ -102,9 +111,13 @@ export const partHeading = (part: Split, count: number): string =>
 export const cellsHeading = (count: number): string =>
   count > SPEND_SHOWN ? `The ${SPEND_SHOWN} Cells That Spent Most` : "Its Cells";
 
-/** What the parts past a list's end spent between them, or nothing where none are. */
+/**
+ * What the parts past a list's end spent between them, or nothing where
+ * none are: a sentence read far below the fold's heading, so it says what
+ * its sum is, where a row's figure stands under the heading that does.
+ */
 export const restWords = (rest: readonly (readonly Cell[])[], part: Part): string =>
   rest.length === 0
     ? ""
     : `${plural(rest.length, `more ${part}`, `more ${MANY[part]}`)} spent ` +
-      `${money(rest.reduce((t, cells) => t + spentOf(cells), 0))} between them.`;
+      `${money(rest.reduce((t, cells) => t + spentOf(cells), 0))} ${AT_LIST} between them.`;

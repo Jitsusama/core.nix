@@ -118,13 +118,17 @@ fn sweep(parent: &Path) {
         return;
     };
     for entry in under.flatten() {
-        let named = entry.file_name().to_string_lossy().starts_with(NAMED);
+        // Only a cache's name is looked at further, whatever else the
+        // folder holds.
+        if !entry.file_name().to_string_lossy().starts_with(NAMED) {
+            continue;
+        }
         // An entry's metadata is the link's own, never what it leads to.
         let left = entry.metadata().is_ok_and(|folder| {
             let changed = folder.modified().ok().and_then(|at| at.elapsed().ok());
             folder.is_dir() && changed.is_some_and(|ago| ago > LEFT_AFTER)
         });
-        if named && left {
+        if left {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -177,8 +181,9 @@ fn in_a_cache_at(
     let left = fs::remove_dir_all(cache).err().map(|why| {
         if why.kind() == io::ErrorKind::NotFound {
             return format!(
-                "its own fetcher cache at {} was gone before its ask ended, as another ask's \
-                 sweep leaves one last changed over an hour ago: ask again",
+                "its own fetcher cache at {} was gone before its ask ended, which another \
+                 ask's sweep may have done, as it removes one last changed over an hour ago: \
+                 ask again",
                 cache.display()
             );
         }
@@ -193,7 +198,7 @@ fn in_a_cache_at(
         (Ok(_), Some(left)) => Err(left),
         (Ok(_), None) if !used => Err(format!(
             "Nix answered without using the cache made for it at {}: it kept no fetcher cache \
-             there, so what it said may be the user's cache's",
+             there, no `nix/fetcher-cache-*`, so what it said may be the user's cache's",
             cache.display()
         )),
         (Ok(said), None) => Ok(said),

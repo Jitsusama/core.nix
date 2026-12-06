@@ -293,14 +293,14 @@ it("shows each row's name and the words under it, a machine's name set apart", (
     rowWords(now, "h:quest.harbour"),
     {
       name: "Harbour",
-      fact: "3 cells: 1 needs you, 2 quiet, $2.00 today with its branches",
+      fact: "3 cells: 1 needs you, 2 quiet, $2.00 today at list prices with its branches",
       mono: false,
     },
     "a network",
   );
   assert.deepEqual(
     rowWords(now, "m:kestrel"),
-    { name: "kestrel", fact: "ready, 5 cells, $2.00 today", mono: true },
+    { name: "kestrel", fact: "ready, 5 cells, $2.00 today at list prices", mono: true },
     "a machine",
   );
   assert.deepEqual(

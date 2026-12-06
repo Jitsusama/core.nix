@@ -6,6 +6,7 @@
 
 import { leftWords } from "./when.ts";
 import {
+  AT_LIST,
   type Cell,
   countsOf,
   type Machine,
@@ -108,7 +109,7 @@ export const groupHealth = (cells: readonly Cell[]): Health => {
     ...QUIETER.filter((s) => n[s] > 0).map((s) => `${n[s]} ${STANDING_WORD[s]}`),
   ].filter(Boolean);
   const spent = spentOf(cells);
-  const today = spent ? `; ${money(spent)} today` : "";
+  const today = spent ? `; ${money(spent)} today ${AT_LIST}` : "";
   return { v: verdictOf(cells), words: `${bits.join(", ") || "no cells"}${today}` };
 };
 

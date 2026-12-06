@@ -40,7 +40,7 @@ an orchestration is drawn by, such as `hexagon`, or null), `cells`,
 `name` (its address), `title`, `standing` (one of those five), `doing`,
 `asks` (what it asks the person, in its own words), `repo`, `machine`,
 `quest`, `networks`, `leads` (the networks it leads) and `usage`:
-`cost_today` in US dollars, `context` as `{used, limit}`, `turns_today`
+`cost_today` in US dollars at list prices, `context` as `{used, limit}`, `turns_today`
 and `last_turn`. A machine cell has `state` (such as `ready`), `busy` (a
 percentage from 0 to 100 of the last ten seconds some task waited on a
 processor; past 50 is busy) and `runs` (how many sessions it runs).
@@ -76,10 +76,15 @@ Answer in words, short, worst first, the way the person would scan it:
    that's off or busy past 50.
 
 Asked what's costing most, name the few sessions with the highest
-`usage.cost_today`, in dollars, with the networks they work in. A session
-can join several networks, so a sum by network counts it more than once:
-say so if you give one. For spend over days or weeks, or by model or
-budget, the spend-watch skill is the better source.
+`usage.cost_today`, in dollars, with the networks they work in. It is each
+session's own count at the list price of every call, which can run well
+over the bill: say "at list prices" with any figure, and never give one as
+the bill. A session can join several networks, so a sum by network counts
+it more than once: say so if you give one. For what was billed, and for
+spend over days or weeks, or by model or budget, the spend-watch skill is
+the source: its reports say which of its figures are the bill, which an
+estimate where the bill hasn't come, as for today, and which list prices
+where it has no bill.
 
 A few lines answer "what's it doing?"; one network or one cell gets a few
 more. Name networks by title or short name and cells by title, never by a

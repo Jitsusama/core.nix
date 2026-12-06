@@ -3,7 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -205,6 +206,64 @@ struct Asked<'a> {
     /// Those whose derivation isn't written as a path in the store's
     /// folder.
     elsewhere: BTreeSet<&'a str>,
+    /// Those whose derivation is written there where no file is.
+    gone: BTreeSet<&'a str>,
+}
+
+/// What Nix said it couldn't obtain of the derivations a build handed
+/// it by their files (`lost`).
+#[derive(Debug, Default, PartialEq)]
+struct Lost<'a> {
+    /// The checks whose derivations those are.
+    checks: Vec<&'a str>,
+    /// Whether nothing else failed in that build, by what Nix said.
+    alone: bool,
+}
+
+/// What `errors`, the lines of a failed build that begin `error:`, say
+/// Nix couldn't obtain of `handed`, the derivations that build was
+/// handed by their files, each with its checks. nix 2.35.6 says a line
+/// of each, `error: failed to obtain derivation of '<file>'`, and,
+/// where more than one build failed, one line more naming them all.
+///
+/// Those checks are built once more, from the flake. The run can pass
+/// by it only where every error is such a line of a file handed over,
+/// or the line of all, naming none but those: any other error is a
+/// build that failed, or a line this doesn't know, and the failure
+/// stands. Only a file this build handed over is taken, and what a
+/// build prints comes after its name; but a flake evaluated beside
+/// them can fail in these very words, so they are trusted for no
+/// check's passing: `build` hands Nix every word again.
+fn lost<'a>(errors: &[String], handed: &BTreeMap<&str, Vec<&'a str>>) -> Lost<'a> {
+    fn file(error: &str) -> Option<&str> {
+        let file = error.strip_prefix("error: failed to obtain derivation of '")?;
+        file.strip_suffix('\'')
+    }
+    let unobtained: BTreeSet<&str> = errors
+        .iter()
+        .filter_map(|error| file(error))
+        .filter(|file| handed.contains_key(file))
+        .collect();
+    let of_those = |error: &String| {
+        file(error).is_some_and(|file| unobtained.contains(file))
+            || error
+                .strip_prefix("error: build of ")
+                .and_then(|all| all.strip_suffix(" failed"))
+                .is_some_and(|all| {
+                    all.split(", ").all(|one| {
+                        one.strip_prefix('\'')
+                            .and_then(|one| one.strip_suffix("^*'"))
+                            .is_some_and(|file| unobtained.contains(file))
+                    })
+                })
+    };
+    Lost {
+        alone: !unobtained.is_empty() && errors.iter().all(of_those),
+        checks: unobtained
+            .iter()
+            .flat_map(|file| handed[file].iter().copied())
+            .collect(),
+    }
 }
 
 impl Kept<'_> {
@@ -217,7 +276,9 @@ impl Kept<'_> {
     /// built alone is built once that build has ended, minutes on. A
     /// derivation only evaluated has no root, so a store that collects
     /// beside a build removes it, file and all: the file is looked for
-    /// again here, which waits on no daemon.
+    /// again here, which waits on no daemon. The look is a moment
+    /// before Nix reads the file, and tells nothing of what the store
+    /// holds by then: what gets by it is `lost`'s to read.
     fn words(&self, flake: &str, system: &str, targets: &[&str]) -> Vec<String> {
         let asked = self
             .asked
@@ -228,7 +289,22 @@ impl Kept<'_> {
             .filter(|name| asked.elsewhere.contains(name))
             .collect();
         if !elsewhere.is_empty() {
-            eprintln!("changed-checks: {}", passed_over(&elsewhere));
+            eprintln!("changed-checks: {}", named(ELSEWHERE, &elsewhere));
+        }
+        let there = |name: &&str| asked.held.get(name).copied().filter(|file| is_a_file(file));
+        // One that was no file when the store was asked, as a tree
+        // evaluated by an earlier run may hold after a collection, and
+        // one gone since, are said alike.
+        let gone: Vec<&str> = targets
+            .iter()
+            .copied()
+            .filter(|name| match asked.held.get(name) {
+                Some(_) => there(name).is_none(),
+                None => asked.gone.contains(name),
+            })
+            .collect();
+        if !gone.is_empty() {
+            eprintln!("changed-checks: {}", named(NO_FILE, &gone));
         }
         let word = |name: &&str| {
             if let Some(derivation) = asked.lacked.get(name) {
@@ -237,36 +313,45 @@ impl Kept<'_> {
                      it doesn't hold, so {name} is built from the flake"
                 );
             }
-            match asked.held.get(name) {
-                Some(derivation) if Path::new(derivation).exists() => {
-                    return format!("{derivation}^*");
-                }
-                Some(derivation) => eprintln!(
-                    "changed-checks: {name}'s derivation {derivation} is a file gone since the \
-                     store was asked, so {name} is built from the flake"
-                ),
-                None => {}
+            match there(name) {
+                Some(derivation) => format!("{derivation}^*"),
+                None => format!("{flake}#checks.{system}.{name}"),
             }
-            format!("{flake}#checks.{system}.{name}")
         };
         targets.iter().map(word).collect()
     }
 }
 
-/// The line naming the checks built from the flake for how their
-/// derivations are written, `NAMED_AT_MOST` of them and how many more.
-/// Their names are held to a name's letters; the words are never said.
-fn passed_over(checks: &[&str]) -> String {
+/// What is said of checks built from the flake for how their
+/// derivations are written.
+const ELSEWHERE: &str =
+    "built from the flake, as their derivations aren't written as paths in the store's folder";
+
+/// What is said of checks built from the flake for their derivations
+/// being no files, whether when the store was asked or since.
+const NO_FILE: &str = "built from the flake, as no file is where their derivations are written";
+
+/// What is said of checks built a second time, for what `lost` read.
+const ONCE_MORE: &str = "built once more from the flake, as Nix couldn't obtain their derivations \
+                         from the files it was handed";
+
+/// Whether `path` is a file of its own: a link is none, since the
+/// store follows one and answers of what it points at, under a name
+/// nobody asked of.
+fn is_a_file(path: &str) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|found| found.is_file())
+}
+
+/// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
+/// and how many more. Their names are held to a name's letters; their
+/// derivations' words are never said.
+fn named(what: &str, checks: &[&str]) -> String {
     let named = &checks[..checks.len().min(NAMED_AT_MOST)];
     let and_more = match checks.len() - named.len() {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
-    format!(
-        "built from the flake, as their derivations aren't written as paths in the store's \
-         folder: {}{and_more}",
-        named.join(", ")
-    )
+    format!("{what}: {}{and_more}", named.join(", "))
 }
 
 /// The line saying the store couldn't be asked of `count` derivations,
@@ -300,17 +385,59 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
     // store says it doesn't hold, collected since or never registered,
     // is built from the flake, as before.
-    let (built, failed) = quarantine::heard(
-        Command::new("nix")
-            .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
-            .args(["--keep-going", "-L"])
-            .args(PURE)
-            .args(standing())
-            .args(kept.words(flake, system, targets)),
-    )
-    .map_err(|error| format!("running nix: {error}"))?;
+    let nix = |words: &[String]| {
+        let mut errors = Vec::new();
+        let (built, failed) = quarantine::heard_each(
+            Command::new("nix")
+                .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
+                .args(["--keep-going", "-L"])
+                .args(PURE)
+                .args(standing())
+                .args(words),
+            |line| errors.extend(line.starts_with("error:").then(|| line.to_owned())),
+        )
+        .map_err(|error| format!("running nix: {error}"))?;
+        Ok::<_, String>((built.success(), failed, errors))
+    };
+    let words = kept.words(flake, system, targets);
+    let (mut passed, mut failed, errors) = nix(&words)?;
+    if !passed {
+        // A file can go, or the store stop holding it, between the
+        // look for it and Nix's read: Nix then fails with no build
+        // failed. Those checks are built once more, from the flake,
+        // and no more than once, since a flake's word can't be lost so.
+        // Where nothing else failed the rest are handed over again
+        // beside them, built already and so no work: the run passes by
+        // a build of every check and not by what the first one said.
+        // Where something did, the run has failed, and only those are
+        // built, to say how they end.
+        let mut handed: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (name, word) in targets.iter().zip(&words) {
+            if let Some(file) = word.strip_suffix("^*") {
+                handed.entry(file).or_default().push(name);
+            }
+        }
+        let lost = lost(&errors, &handed);
+        if !lost.checks.is_empty() {
+            eprintln!("changed-checks: {}", named(ONCE_MORE, &lost.checks));
+            let again: Vec<String> = targets
+                .iter()
+                .zip(&words)
+                .filter_map(|(name, word)| {
+                    if lost.checks.contains(name) {
+                        Some(format!("{flake}#checks.{system}.{name}"))
+                    } else {
+                        lost.alone.then(|| word.clone())
+                    }
+                })
+                .collect();
+            let (rebuilt, more, _) = nix(&again)?;
+            passed = lost.alone && rebuilt;
+            failed.extend(more);
+        }
+    }
     Ok(Sent {
-        passed: built.success(),
+        passed,
         there: false,
         bytes: None,
         failed,
@@ -348,8 +475,10 @@ fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked
         };
         if !written_as_a_path(derivation) || Path::new(derivation).parent() != Some(store) {
             asked.elsewhere.insert(*name);
-        } else if Path::new(derivation).exists() {
+        } else if is_a_file(derivation) {
             asked.held.insert(*name, derivation);
+        } else {
+            asked.gone.insert(*name);
         }
     }
     if asked.held.is_empty() {
@@ -376,7 +505,13 @@ fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked
 /// another store some other way, each derivation is taken for one
 /// outside it and its check built from the flake, named.
 fn stores_folder() -> PathBuf {
-    env::var_os("NIX_STORE_DIR")
+    folder_named(env::var_os("NIX_STORE_DIR"))
+}
+
+/// The store's folder where `NIX_STORE_DIR` holds `named`: that
+/// folder, and `/nix/store` where it holds none or nothing.
+fn folder_named(named: Option<OsString>) -> PathBuf {
+    named
         .filter(|folder| !folder.is_empty())
         .map_or_else(|| PathBuf::from("/nix/store"), PathBuf::from)
 }
