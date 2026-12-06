@@ -2098,6 +2098,13 @@ struct Sprouting {
     /// the map.
     #[arg(long)]
     from: Option<String>,
+    /// From a worker's session, with `--on`: a name for this one
+    /// start, given again when asking again after no answer came, so
+    /// the lane already beginning on that room is joined, not begun
+    /// twice. If none, it is asked under a fresh name, said where the
+    /// ask fails.
+    #[arg(long, requires = "on")]
+    once: Option<String>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
@@ -6298,6 +6305,10 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
+    if asked.once.is_some() {
+        let why = "--once names a sprout a worker's session asks of a room beside its own";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
     let cwd = std::env::current_dir()?;
     // A place's name goes to the node as said, since made whole it would
     // name a folder here rather than the place.
@@ -7563,7 +7574,10 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// A folder named is made whole here, where its asker stands. Where a
 /// machine is named, a room beside this one as the node judges it,
 /// `--in` names the zone that room cuts a tree for, as `places` names
-/// one or bare, and goes as said: no folder here is one there.
+/// one or bare, and goes as said: no folder here is one there. Such a
+/// start goes under a name, the one `--once` gives or a fresh one, and
+/// an ask that fails or hears no answer says it, so asking again under
+/// it joins the lane that began rather than beginning a second.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     use std::io::BufRead as _;
     let more = !asked.needs.is_empty() || asked.from.is_some();
@@ -7575,6 +7589,15 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
              --on alone",
         ));
     }
+    let fresh = mycelium::sprout::sprout_id;
+    let once = (asked.on.as_ref()).map(|_| asked.once.clone().unwrap_or_else(fresh));
+    // What an ask that came to nothing says of its name.
+    let again = |why: &dyn std::fmt::Display| match &once {
+        Some(name) => io::Error::other(format!(
+            "{why}; if it began all the same, asking again with --once {name} joins it"
+        )),
+        None => io::Error::other(why.to_string()),
+    };
     let ask = if let Some(on) = asked.on {
         // A zone is plain words, so one that isn't text is refused here
         // rather than sent as what it isn't.
@@ -7588,21 +7611,42 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
             }
             None => None,
         };
-        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
+        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone, "once": once}})
     } else {
         let folder = asked.folder.map(std::path::absolute).transpose()?;
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };
+    // A name of this command's own making is said before it asks, since
+    // a caller that gives up on the command first hears nothing after.
+    if let (Some(name), None) = (&once, &asked.once) {
+        tell!(
+            "mycelium sprout: asking under the name {name}; if no answer comes, asking again \
+             with --once {name} begins no second lane"
+        );
+    }
     let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
     let mut line = ask.to_string();
     line.push('\n');
     stream.write_all(line.as_bytes())?;
     let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    let read = io::BufReader::new(&stream)
+        .read_line(&mut answer)
+        .map_err(|error| again(&error))?;
+    if read == 0 {
+        return Err(again(&"the node hung up with no answer"));
+    }
+    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(|error| again(&error))?;
     match answer.get("Err").and_then(serde_json::Value::as_str) {
-        Some(why) if !asked.output.json() => Err(io::Error::other(why.to_owned())),
-        _ => print_line(&answer),
+        Some(why) if !asked.output.json() => Err(again(&why)),
+        Some(_) => {
+            // As JSON the refusal goes as the node said it, and the
+            // name beside it, where a person or a harness reads it.
+            if let Some(name) = &once {
+                tell!("mycelium sprout: asked under the name {name}; --once {name} asks again");
+            }
+            print_line(&answer)
+        }
+        None => print_line(&answer),
     }
 }
 

@@ -6181,11 +6181,17 @@ before by that name, adding `ZONE`, and prints alone the whole folder
 to begin in; the command then begins there, where the folder ends, not by
 any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
-and the command begins where it would have. A start whose tree is cut
+and the command begins where it would have; but a start whose
+`strict` is set and that is in its home for want of a folder, naming
+no `folder` or one that isn't there, has nowhere else to begin, so
+its command isn't run and it ends non-zero, that line its last words,
+at its first run and at each after a park alike. A start whose tree
+is cut
 needs none of the folders its asker named, strict or not, since the
 cut gives it the one it works in: where its `folder` isn't there, it
-begins in its home, and a cut that fails leaves it there, with the
-cut's line in its error output. So a `cut` finds its checkout by its
+begins in its home, and a cut that fails leaves one whose `strict`
+isn't set there, with the cut's line in its error output.
+So a `cut` finds its checkout by its
 own paths, never by the folder it runs in. What a start's fence needs
 of its folder it still needs: one within the strict fence never begins
 at home (below). A start no launcher runs,
@@ -10201,17 +10207,19 @@ its next event once the session's presence has, or when the client
 says anything more.
 
 A connection may open with
-`{"Sprout": {"words", "folder"?, "on"?, "zone"?}}`, a
+`{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
 the words, joined by spaces and at most 8 KiB, and at most a folder,
-or a room beside this one with a zone, as below; any other field
+or a room beside this one with a zone and at most a name for its
+start, as below; any other field
 refuses it, so it names no machine but such a room, and no fence,
 model, variable or setting. It is refused where the process runs in no
-hold here or in more than one, where the node lists no session or
+hold here or in more than one or can't be told from one that took
+its number, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
@@ -10269,7 +10277,23 @@ no machine out as that one. Such a sprout names no `folder`, since
 the asking hold's tree isn't on that room and a folder named there
 could be another session's, and it names a `zone`, a path of plain
 parts within the checkout, as a `"Start"` carries one; a `zone` with
-no `on` is refused. The node asks that room, through the link
+no `on` is refused. It may name `once`, its asker's own name for
+the start, as a `"Start"` carries one and for as long: asked again
+under it by the same cell, the lane that began, landing or landed,
+is answered and the room is asked no second; the same name from
+another cell is another lane. An ask again is judged as any ask is
+before its name is read, so one made while no link reaches the room
+is refused as above and joins once a link reaches it again. A lane
+that landed is answered under its name for an hour, whether or not
+it still runs, so a seat whose lane fell silent learns nothing by
+asking again under it: the lane's last words are on its room.
+A name of no bytes or past 64, and a
+`once` with no `on`, are refused here and no machine is asked.
+`mycelium sprout --on` from a worker's session sends the name
+`--once` gives it, or a fresh one each ask, which it says before it
+asks, and says the name where the ask is refused or no answer
+comes, so asking again under it begins nothing twice.
+The node asks that room, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the
 `zone` and no folder, and `made_by` the asking session's address.
@@ -10289,13 +10313,16 @@ start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
 and its agent fence opens no forge and no secret, and begins the
 lane there behind the cut of a tree of its own for the zone.
-A room that misses one of these holds the start strict, and a strict
-start naming no folder is refused in a line, since it would begin at
-home. Where that room's cut fails, or it declares none after all,
-the lane would begin in its sessions' home, and its guard ends it
-there before `pi` starts, where that home is the `$HOME` its
-launcher gives the session, its window saying why; the asker is
-answered `Sprouted` all the same: that is open. Nothing of it is
+A room that misses one of these holds the start in its strict
+fence, which begins nothing at home, so the lane, naming no folder,
+is refused in a line. Where that room's cut fails, the lane's
+command isn't run and it ends with the cut's line its last words, as
+any start whose `strict` is set does at home for want of a folder;
+where it declares none after all, the lane
+would begin in its sessions' home, and its guard ends it there
+before `pi` starts, where that home is the `$HOME` its launcher
+gives the session, its window saying why. The asker is answered
+`Sprouted` either way: that is open. Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
 of this one's holds, so it ends by itself or by the person, never
@@ -10330,7 +10357,8 @@ field refuses it, so it names no machine, program or folder. It is
 refused where the node names no machine it borrows from
 (`--lends-from`), where the quest isn't a quest's id or the id isn't
 forty lowercase hex digits, where the process runs in no hold here or
-in more than one, where the node lists no session or more than one in
+in more than one or can't be told from one that took its number,
+where the node lists no session or more than one in
 that hold, or where that session's presence names another quest.
 Otherwise the node asks the machine `--lends-from` names, over the
 link it dialled, to start exactly `nix-offload lend QUEST ID`, with
