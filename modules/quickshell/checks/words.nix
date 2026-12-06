@@ -226,6 +226,7 @@
     pkgs.runCommandLocal "every-command-row-has-a-drawer" { } ''
       cp ${../tests/command-drawers.qml} command-drawers.qml
       cp ${../launcher/CommandRow.js} CommandRow.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${words} words.json
       export QML_XHR_ALLOW_FILE_READ=1

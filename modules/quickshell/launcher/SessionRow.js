@@ -97,6 +97,52 @@ function offered(rowActs, returns, fallback) {
     return { ids, marked: returning === "" ? ids[0] ?? "" : returning };
 }
 
+// A session's offered acts made into things by `make`, in their order,
+// passing over an id `make` gives nothing for and telling `tell` of it
+// the first time, `told` holding those told already. The agents daemon
+// restarts at a switch before the shell is handed over, so a shell meets
+// acts a newer daemon serves that it has no making of, and one such threw
+// the whole step in, the acts it does know with it (Y2YBTS, 2026-12-05).
+function madeOf(ids, make, told, tell) {
+    const things = [];
+    for (const id of ids) {
+        const thing = make(id);
+        if (thing) {
+            things.push(thing);
+        } else if (told[id] !== true) {
+            told[id] = true;
+            tell(id);
+        }
+    }
+    return things;
+}
+
+// Opens what the act `id` of a session's row was served to open, through
+// `spawn`, which is handed the command: its place on the realm's map, as
+// the agents daemon says it whole (modules/agents/src/row.rs's on_map), so
+// the shell builds no link of its own and opens only what was served.
+// Says whether it opened anything: an act served with nothing to open, or
+// not served, as before its row is held, opens nothing.
+function opened(rowActs, id, spawn) {
+    const act = (Array.isArray(rowActs) ? rowActs : []).find(one => one?.key === AGENT + id);
+    const link = typeof act?.open === "string" ? act.open : "";
+    if (link === "") {
+        return false;
+    }
+    spawn(["xdg-open", link]);
+    return true;
+}
+
+// Whether a session's act, by its key, stands on its drawer's line of
+// acts: all but Map, which is reached a step inside. A session held here
+// with a window lays Go To, Talk, Pause and Close on one line at 288
+// pixels, and a fifth made it two, a line out of the drawer's prose, where
+// its turn is read; Go To, the terminal, is the crossing Joel makes most,
+// so it keeps the line and the map waits inside (Y2YBTS, 2026-12-05).
+function lined(key) {
+    return key !== `${AGENT}map`;
+}
+
 // The theme's role its glyph is drawn in: a program's, as a live one
 // is, and muted for one paused, parked or closed, which never looks live
 // (#2052; VKCF3Z, 2026-11-07), colour going on glyphs while its name

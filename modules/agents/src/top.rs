@@ -510,6 +510,7 @@ mod tests {
             acts: acts.to_vec(),
             leaves: format!("its folder stays ({address})."),
             talk: None,
+            on_map: None,
             ranked: Ranked {
                 note: String::new(),
                 side: String::new(),
@@ -783,6 +784,59 @@ mod tests {
             alone.len(),
             1,
             "one with no sessions under it has no step, so its acts stay its row's: {alone:?}"
+        );
+    }
+
+    /// `shown`'s session row with its place on the realm's map at `link`,
+    /// as row.rs makes one where the daemon was told of a map.
+    fn on_map(mut shown: Shown, link: &str) -> Shown {
+        if let Shown::Session(row) = &mut shown {
+            row.on_map = Some(link.to_owned());
+        }
+        shown
+    }
+
+    /// Told of a map, an orchestration's place on it is a row inside, in
+    /// its acts' order, named as the launcher names it, and its one act is
+    /// the link to open, whole, asking the daemon nothing. A session under
+    /// it that needs nothing of Joel, which he neither goes to nor talks
+    /// to from here, still opens on the map: that does nothing to it.
+    #[test]
+    fn an_orchestration_on_the_map_opens_its_place_there_from_a_row_inside() {
+        const MAPPED: &[&str] = &["switch", "talk", "map", "pause", "close"];
+        let rows = top(&[
+            on_map(row("O", "working", 0, MAPPED), "http://map.test/#cell=O"),
+            on_map(row("A", "working", 1, MAPPED), "http://map.test/#cell=A"),
+        ]);
+        let names: Vec<&str> = rows
+            .iter()
+            .filter(|row| row["parent"] == "row:agents-top:O" && row["kind"] == "act")
+            .filter_map(|row| row["name"].as_str())
+            .collect();
+        assert_eq!(names, ["Talk", "Go To", "Map", "Pause", "Close"]);
+        let place = found(&rows, "row:agents-top:O:map");
+        assert_eq!(place["glyph"], "web", "it wears the web's mark: {place}");
+        assert_eq!(
+            place["acts"],
+            json!([{"key": "verb:agent:map", "open": "http://map.test/#cell=O"}]),
+            "its one act opens its place, asking nothing: {place}"
+        );
+        let under = found(&rows, "row:agents-top:A");
+        let keys: Vec<&str> = under["acts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "verb:details",
+                "verb:agent:map",
+                "verb:agent:pause",
+                "verb:agent:close"
+            ],
+            "one under it opens on the map though it's not gone to or talked to: {under}"
         );
     }
 

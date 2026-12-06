@@ -253,12 +253,15 @@ function drawer(plate) {
 // rest by their own keys where they have one (`actKey`, KP0L6A's keyed
 // acts; VKCF3Z, fa0dfe45), so the drawer says what the row does and by
 // which key. A drawer giving its own acts keeps them, and one for a row of
-// no verbs is given back as it is, as none stays none.
+// no verbs is given back as it is, as none stays none. A verb that says
+// it's reached by the step inside alone (`stepOnly`), as a session's Map
+// is, is left off the line, which names what the row does from here.
 function acted(plate, row) {
     if (!plate || plate.acts !== undefined || typeof row?.verbs !== "function") {
         return plate;
     }
-    const named = (row.verbs() ?? []).filter(one => String(one?.name ?? "") !== "");
+    const named = (row.verbs() ?? [])
+        .filter(one => String(one?.name ?? "") !== "" && one.stepOnly !== true);
     if (named.length === 0) {
         return plate;
     }
