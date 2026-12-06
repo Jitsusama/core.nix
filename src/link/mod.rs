@@ -2702,22 +2702,29 @@ enum Sends {
     Unproven,
 }
 
+/// The last words of the refusals [`Sends::refusal`] writes, for an
+/// end that is a worker and for one yet to say: by them this
+/// machine's node knows the other machine was asked nothing
+/// ([`crate::node`]'s worker socket; PROTOCOL.md says them too).
+pub(crate) const NO_QUEST_ASKED: [&str; 2] = [
+    "so no quest is asked of it",
+    "so no quest is asked of it yet; ask again",
+];
+
 impl Sends {
     /// Why `here` asks `other` no quest over this link, where it
-    /// doesn't: the machine and the proof missing. The node knows
-    /// each by its last words ([`crate::node`]'s worker socket, and
-    /// PROTOCOL.md), so one reworded is reworded there too.
+    /// doesn't: the machine and the proof missing, ending in one of
+    /// [`NO_QUEST_ASKED`].
     fn refusal(self, here: &str, other: &str) -> Option<String> {
-        let unproven = format!(
-            "neither a key nor a line of {here}'s SSH file proves this link is {other}'s, \
-             so no quest is asked of it"
-        );
+        let unproven =
+            format!("neither a key nor a line of {here}'s SSH file proves this link is {other}'s");
+        let [worker, not_yet] = NO_QUEST_ASKED;
         match self {
             Self::Quest => None,
             Self::NotYet => Some(format!(
-                "{here} has yet to say whether it is a worker, and {unproven} yet; ask again"
+                "{here} has yet to say whether it is a worker, and {unproven}, {not_yet}"
             )),
-            Self::Unproven => Some(format!("{here} is a worker, and {unproven}")),
+            Self::Unproven => Some(format!("{here} is a worker, and {unproven}, {worker}")),
         }
     }
 }
