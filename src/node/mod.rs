@@ -51201,6 +51201,40 @@ esac
         (tokio::time::timeout(PATIENCE, listed_so).await).expect("the node lists what it said");
     }
 
+    /// Starts s-keel beside the room's sessions in `store`, a session
+    /// OSPHT4's record comes to hold with s-weigh: its pi began in no
+    /// fence and it claims the agent fence, as HARBOR's does, so the
+    /// node never sees it strictly fenced, whenever it looks, where it
+    /// sees s-weigh so two seconds in (round 000043, F6). Home places
+    /// it for the person and for no agent, and this answers once the
+    /// node does: once it serves the record that holds it.
+    async fn keel_runs_in_the_agent_fence(store: &Memory, socket: &Path) {
+        let weighs = "QEST-20261108-OSPHT4";
+        let mut quests = orchestrations();
+        quests["quests"][1]["sessions"] = json!(["s-weigh", "s-keel"]);
+        let beside = socket.with_file_name(".quests.json.new");
+        fs::write(&beside, quests.to_string()).expect("written");
+        fs::rename(&beside, socket.with_file_name("quests.json")).expect("renamed into place");
+        pi_runs(socket, 7005, UNFENCED);
+        holds_log(socket, 7005, "s-keel");
+        let presence = json!({
+            "session": "s-keel", "addresses": ["KEEL01"], "groups": [], "busy": false,
+            "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": weighs, "fence": "fence",
+            "owner": {"pid": 7005, "startTicks": started_at(7005)},
+        });
+        store.start_here("s-keel", presence, true);
+        listed(socket.to_owned(), "s-keel").await;
+        // Nothing tells a test when the node serves a record written
+        // again, so it looks every few milliseconds until it does.
+        let held = async {
+            while !is_placed(&marked_look(socket, weighs, "s-keel").await) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        (tokio::time::timeout(PATIENCE, held).await).expect("one held in the quest it names");
+    }
+
     /// A look asks what the tell would keep, not what a record holds
     /// alone (round 000041, F3, F7, F9 and F16): a carry finds a
     /// session by the quest its presence names and tells its address,
@@ -51209,28 +51243,27 @@ esac
     /// look at several starts is refused whole where one is.
     async fn a_look_asks_what_the_tell_would_keep(store: &Memory, socket: &Path) {
         let (harbours, weighs) = ("QEST-20261115-HARBOR", "QEST-20261108-OSPHT4");
-        // OSPHT4's record holds s-weigh, which runs in the agent fence
-        // from here on, so home would place it for the person.
-        let named = json!({"quest": weighs, "fence": "fence"});
-        says_again(store, socket, "s-weigh", named).await;
-        let look = marked_look(socket, weighs, "s-weigh").await;
-        assert!(is_placed(&look), "one held in the quest it names: {look:?}");
-        says_again(store, socket, "s-weigh", json!({"quest": harbours})).await;
-        let look = marked_look(socket, harbours, "s-weigh").await;
+        // OSPHT4's record holds s-keel, which runs in the agent fence,
+        // so home places it for the person.
+        keel_runs_in_the_agent_fence(store, socket).await;
+        says_again(store, socket, "s-keel", json!({"quest": harbours})).await;
+        let look = marked_look(socket, harbours, "s-keel").await;
         assert!(
             !is_placed(&look),
             "one another quest's record holds: {look:?}"
         );
-        let look = marked_look(socket, weighs, "s-weigh").await;
+        let look = marked_look(socket, weighs, "s-keel").await;
         assert!(
             !is_placed(&look),
             "one no carry of that quest finds: {look:?}"
         );
         let shared = json!({"quest": weighs, "addresses": ["HARBOR"]});
-        says_again(store, socket, "s-weigh", shared).await;
-        let look = marked_look(socket, weighs, "s-weigh").await;
+        says_again(store, socket, "s-keel", shared).await;
+        let look = marked_look(socket, weighs, "s-keel").await;
         assert!(!is_placed(&look), "the second by one address: {look:?}");
-        says_again(store, socket, "s-weigh", json!({"addresses": ["OSPHT4"]})).await;
+        says_again(store, socket, "s-keel", json!({"addresses": ["KEEL01"]})).await;
+        let look = marked_look(socket, weighs, "s-keel").await;
+        assert!(is_placed(&look), "and the first by its own: {look:?}");
         // HARBOR's session stands on kite, as one carried there since:
         // no tell here keeps a line of it.
         let harbour = listed(socket.to_owned(), "s-harbour").await.presence;
