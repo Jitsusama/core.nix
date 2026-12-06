@@ -765,3 +765,31 @@ fn of_two_starts_under_a_held_id_dated_alike_one_machines_is_read_throughout() {
     assert_eq!(twins.filter(|held| held == "h-twin").count(), 2);
     assert_eq!(landed().as_deref(), Some("tern"), "and both past it");
 }
+
+// Our hand mutant d22, which the read of a hold's relayer reaches no
+// more since it reads its own machine's hold alone: between two
+// machines' holds of one id each hold stands by its start past the
+// bound. A clock set back is the case this stands for, and it does
+// happen: the hold's older start, still within the bound, is then
+// dated later than its newest, and must not make its machine the one
+// an end goes to.
+#[test]
+fn a_holds_older_start_within_the_bound_doesnt_stand_for_it_between_machines() {
+    let (_dir, starts) = book();
+    started(&starts, ospreys(LATER), "kestrel", "h-twin");
+    let after = persons("Nets Dried", LATER - 2);
+    started(&starts, after, "kestrel", "h-twin");
+    let between = persons("Hulls Scraped", LATER - 1);
+    started(&starts, between, "osprey", "h-twin");
+    let landed = || starts.landed_on("h-twin");
+    assert_eq!(landed().as_deref(), Some("osprey"), "all within");
+    // The person's two go for room while the agent's counts its hour.
+    crowded(&starts);
+    let twins = past(&starts).into_iter();
+    assert_eq!(twins.filter(|held| held == "h-twin").count(), 2);
+    assert_eq!(
+        landed().as_deref(),
+        Some("osprey"),
+        "kestrel's hold stands by the person's start, dated before osprey's"
+    );
+}
