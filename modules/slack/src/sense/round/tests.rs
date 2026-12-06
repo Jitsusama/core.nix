@@ -10,7 +10,10 @@ fn the_rounds_are_said_in_counts_that_dont_turn_with_which_units_were_asked() {
             0,
             0,
             0,
-            "<5>cells sense no unit of Slack, so it is asked nothing for them",
+            "<5>cells sense no unit of Slack, so it is asked nothing for them. A node opens \
+             the units of Slack its machine's table of senses says only as it starts, so \
+             where that table is newer than the node, the node must start again before a \
+             cell can sense one",
         ),
         (
             1,
@@ -30,21 +33,21 @@ fn the_rounds_are_said_in_counts_that_dont_turn_with_which_units_were_asked() {
             1,
             2,
             "<5>cells sense 5 units of Slack: 1 of no unit read here, 2 Slack wouldn't read \
-             with this sign-in, the rest read for the node as they change",
+             or kept failing on, the rest read for the node as they change",
         ),
         (
             3,
             1,
             2,
             "<4>cells sense 3 units of Slack, none read for the node: 1 of no unit read here, \
-             2 Slack wouldn't read with this sign-in",
+             2 Slack wouldn't read or kept failing on",
         ),
         (
             1,
             0,
             1,
             "<4>cells sense 1 unit of Slack, none read for the node: 1 Slack wouldn't read \
-             with this sign-in",
+             or kept failing on",
         ),
         (
             2,

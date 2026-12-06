@@ -125,7 +125,7 @@ fn a_conversation_slack_wont_say_the_sort_of_is_asked_what_it_is_once() {
         "and nothing of either is read for a cell: {heard:?}"
     );
     assert_eq!(
-        sensing.journalled("3 Slack wouldn't read with this sign-in"),
+        sensing.journalled("3 Slack wouldn't read or kept failing on"),
         1,
         "each unit of them is counted as one Slack wouldn't read: {}",
         sensing.kept("journal")
@@ -153,7 +153,12 @@ fn a_groups_direct_message_slack_lists_is_read_for_no_cell_however_it_is_lettere
     assert!(
         !read_for_a_cell(&heard, "C7"),
         "a group's direct message is one by the list Slack gives it in, though it is \
-         lettered as a channel is: {heard:?}"
+         lettered as a channel is and Slack, asked, would say it is one: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, "conversations.info?channel=C7 "),
+        0,
+        "nor is Slack asked what it is, the list having said: {heard:?}"
     );
     assert_eq!(sensing.found(), handed, "and nothing of it was handed on");
 }

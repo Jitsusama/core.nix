@@ -124,7 +124,10 @@ in
       conversation is is Slack's to say, never read from its id nor
       from the list Slack files it in, so each is asked of once
       (`conversations.info`, a reading too) and read only where Slack
-      says it is a channel. A cell sensing what waits on the person is
+      says it is a channel. What Slack says is a channel is read as
+      one whatever it was before: a conversation Slack itself turns
+      from a group's direct messages into a channel is a channel from
+      then. A cell sensing what waits on the person is
       told how many messages wait, direct ones counted among them, and
       of a direct message nothing else: not its stamp, nor which
       conversation it is in. Nothing is opened by this word alone, and
@@ -135,7 +138,9 @@ in
       starts one again, while the Slack daemon starts again at each. So
       the word holds from the node's next start: until then the node
       refuses a cell's sense of Slack and tells the daemon no cell
-      wants any, so nothing is read. Where a later change alters what
+      wants any, so nothing is read, and the daemon's journal says so
+      with the reminder that a node opens these units only as it
+      starts. Where a later change alters what
       the table takes of the source, a node still running refuses what
       the daemon hands it: the receptor then says failing, and the
       daemon's journal says once that the node must start again. The
