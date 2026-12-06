@@ -3537,7 +3537,8 @@ mod tests {
     /// The lines said of what the bound on a node's receptors cuts.
     fn cuts_said() -> Vec<String> {
         let said = crate::lines::said().into_iter();
-        said.filter(|line| line.contains("a node holds")).collect()
+        said.filter(|line| line.contains("more than the 17 a node holds"))
+            .collect()
     }
 
     #[tokio::test]
@@ -3657,9 +3658,9 @@ mod tests {
         }
         let kept = kept.lock().expect("the receptors");
         assert_eq!(
-            (kept.len(), kept.contains_key(&threads)),
-            (most, true),
-            "so one the node comes to serve before its keeper waits is held as any other"
+            (kept.len(), kept.contains_key(&threads), cuts_said()),
+            (most, true, vec![cut.to_owned(); 2]),
+            "so one the node comes to serve before its keeper waits is held, and its cut said"
         );
         keeping.abort();
     }

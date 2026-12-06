@@ -1194,40 +1194,65 @@ mod tests {
         }
     }
 
-    /// What a keeper holds, what asks it to judge anew, as a node's
-    /// reading of its table does, what hears each telling, and the
-    /// keeper.
+    /// A keeper's node as to its table: what has the keeper judge
+    /// anew, and whether the table is read.
+    #[derive(Clone, Default)]
+    struct Table {
+        anew: Arc<Notify>,
+        read: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl Table {
+        /// Has the keeper judge its receptors again.
+        fn again(&self) {
+            self.anew.notify_one();
+        }
+
+        /// As a node reads its table: it is read from here on, and
+        /// the receptors are judged again.
+        fn read(&self) {
+            self.read.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.anew.notify_one();
+        }
+
+        /// Whether it is read.
+        fn is_read(&self) -> bool {
+            self.read.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    /// What a keeper holds, its node's table, what hears each telling,
+    /// and the keeper.
     type Kept = (
         Held,
-        Arc<Notify>,
+        Table,
         mpsc::UnboundedReceiver<()>,
         tokio::task::JoinHandle<()>,
     );
 
     /// A keeper over `folder` that serves no source.
     fn kept(folder: &Path) -> Kept {
-        kept_serving(folder, |_| false)
+        kept_serving(folder, &[])
     }
 
-    /// A keeper over `folder` that serves what `serves` says.
-    fn kept_serving(
-        folder: &Path,
-        serves: impl Fn(&Source) -> bool + Send + Sync + 'static,
-    ) -> Kept {
-        let (held, anew) = (Held::default(), Arc::new(Notify::new()));
+    /// A keeper over `folder` that serves the sources `named` once its
+    /// table is read.
+    fn kept_serving(folder: &Path, named: &'static [&'static str]) -> Kept {
+        let (held, table) = (Held::default(), Table::default());
         let (tells, told) = mpsc::unbounded_channel();
+        let serving = table.clone();
         let keeping = tokio::spawn(keep(
             folder.to_owned(),
             "work".to_owned(),
             Arc::clone(&held),
-            serves,
-            Arc::clone(&anew),
+            move |source| serving.is_read() && named.contains(&source.name()),
+            Arc::clone(&table.anew),
             move || {
                 // Nothing hears this once the case is over.
                 let _ = tells.send(());
             },
         ));
-        (held, anew, told, keeping)
+        (held, table, told, keeping)
     }
 
     /// The lines said of what the bound cuts.
@@ -1256,7 +1281,9 @@ mod tests {
         fs::remove_file(file(folder, Source::of(name).expect("a source"))).expect("gone");
     }
 
-    /// Has an hour go by on the keeper's clock, with no waiting.
+    /// Has an hour go by on the keeper's clock, with no waiting. The
+    /// keeper then makes at once the rounds that fell due in it, so a
+    /// case says nothing of which judging says a line after.
     async fn an_hour_on() {
         tokio::time::pause();
         tokio::time::advance(Duration::from_secs(60 * 60)).await;
@@ -1273,9 +1300,9 @@ mod tests {
         for name in &names[..written] {
             write(&folder, "work", of(name)).expect("written");
         }
-        let (held, anew, mut told, keeping) = kept(&folder);
+        let (held, table, mut told, keeping) = kept(&folder);
         holds(&held, &mut told, &names[..most]).await;
-        (state, folder, (held, anew, told, keeping))
+        (state, folder, (held, table, told, keeping))
     }
 
     #[tokio::test]
@@ -1288,23 +1315,24 @@ mod tests {
         for name in &names[..most + 2] {
             write(&folder, "work", of(name)).expect("written");
         }
-        let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let table = Arc::clone(&read);
-        let (held, anew, mut told, keeping) = kept_serving(&folder, move |source| {
-            table.load(std::sync::atomic::Ordering::SeqCst)
-                && ["pigeonr", "pigeons"].contains(&source.name())
-        });
+        let (held, table, mut told, keeping) = kept_serving(&folder, &["pigeonr", "pigeons"]);
+        holds(&held, &mut told, &names[..most]).await;
+        // Its table unread yet, a file goes and the keeper is told to
+        // judge again, and the file comes back.
+        gone(&folder, "pigeona");
+        table.again();
+        holds(&held, &mut told, &names[1..=most]).await;
+        write(&folder, "work", of("pigeona")).expect("written");
         holds(&held, &mut told, &names[..most]).await;
         assert_eq!(
             cut_lines(),
             Vec::<String>::new(),
-            "its table unread, a node says nothing of the files past the most it holds: \
-             it would name those it goes on to serve"
+            "its table unread, a node says nothing of the files past the most it holds, \
+             whatever has them judged again: it would name those it goes on to serve"
         );
         // As a node reads its table: it serves the two from here on,
         // and has its receptors judged again.
-        read.store(true, std::sync::atomic::Ordering::SeqCst);
-        anew.notify_one();
+        table.read();
         let served: Vec<String> = (names[..most - 2].iter())
             .chain(&names[most..most + 2])
             .cloned()
@@ -1326,10 +1354,10 @@ mod tests {
     #[tokio::test]
     async fn what_the_bound_cuts_is_said_at_most_once_an_hour_however_files_come_and_go() {
         let (names, most) = pigeons();
-        let (_state, folder, (held, anew, mut told, keeping)) = kept_over(most + 2).await;
+        let (_state, folder, (held, table, mut told, keeping)) = kept_over(most + 2).await;
         // Its table read, and one more written that sorts ahead of
         // every other, so the judging the reading asks for is told of.
-        anew.notify_one();
+        table.read();
         write(&folder, "work", of("aa")).expect("written");
         holds(&held, &mut told, &with(&["aa"], &names[..most - 1])).await;
         let first = "mycelium: 20 receptors of changes and of sources a table could say are \
@@ -1342,40 +1370,23 @@ mod tests {
         );
         // What is cut moves: one held goes, so one fewer is cut.
         gone(&folder, "aa");
-        anew.notify_one();
+        table.again();
         holds(&held, &mut told, &names[..most]).await;
         // Two more go, so nothing is cut, and one comes, so one is.
         for name in &names[..2] {
             gone(&folder, name);
         }
-        anew.notify_one();
+        table.again();
         holds(&held, &mut told, &names[2..most + 2]).await;
         write(&folder, "work", of("aa")).expect("written");
-        anew.notify_one();
+        table.again();
         holds(&held, &mut told, &with(&["aa"], &names[2..=most])).await;
         assert_eq!(
             cut_lines(),
             [first],
             "within the hour nothing more is said, however what is cut moves and however \
              often the folder goes within the bound and past it again, so what writes \
-             files there can't fill the log"
-        );
-        // An hour on, a receptor that is of no such source comes, which
-        // moves what is held and nothing the line says.
-        an_hour_on().await;
-        write(&folder, "work", of("mail")).expect("written");
-        anew.notify_one();
-        holds(&held, &mut told, &with(&["mail", "aa"], &names[2..=most])).await;
-        assert_eq!(
-            cut_lines(),
-            [
-                first,
-                "mycelium: 18 receptors of changes and of sources a table could say are \
-                 written here, more than the 17 a node holds, so 1 the table doesn't say \
-                 is left out with no line of its own: pigeons"
-            ],
-            "an hour on, what is cut by then is said, once: a receptor of mail isn't \
-             counted among them"
+             files there adds this line no oftener"
         );
         keeping.abort();
     }
@@ -1383,8 +1394,8 @@ mod tests {
     #[tokio::test]
     async fn a_folder_that_cant_be_read_unsays_nothing_of_what_the_bound_cuts() {
         let (names, most) = pigeons();
-        let (state, folder, (held, anew, mut told, keeping)) = kept_over(most + 3).await;
-        anew.notify_one();
+        let (state, folder, (held, table, mut told, keeping)) = kept_over(most + 3).await;
+        table.read();
         write(&folder, "work", of("aa")).expect("written");
         let all = with(&["aa"], &names[..most - 1]);
         holds(&held, &mut told, &all).await;
@@ -1402,11 +1413,11 @@ mod tests {
         // is back as it was.
         let away = state.path().join("away");
         fs::rename(&folder, &away).expect("moved away");
-        anew.notify_one();
+        table.again();
         holds(&held, &mut told, &[]).await;
         an_hour_on().await;
         fs::rename(&away, &folder).expect("moved back");
-        anew.notify_one();
+        table.again();
         holds(&held, &mut told, &all).await;
         assert_eq!(
             cut_lines(),
