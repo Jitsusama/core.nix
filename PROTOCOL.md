@@ -10483,14 +10483,16 @@ placed on another machine is, its line naming the hold it was asked
 from as `sprouted_from`. The room asked is the judge, as of any
 start a room beside it asks ([A Link](#a-link)): it keeps the agent
 fence only over a link its key proved, where no person works on it
-and its agent fence opens no forge and no secret, and begins the
-lane there behind the cut of a tree of its own for the zone.
+or it keeps which machine made it, and its agent fence opens no
+forge and no secret, and begins the lane there behind the cut of a
+tree of its own for the zone.
 A room that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
 whose node says a person works there or says neither, judges
 nothing of it while its build takes every relay of its link as the
-person's: it begins the lane in the fence the start declares,
+person's, as one from before a worker read its maker's record does
+(see The Socket): it begins the lane in the fence the start declares,
 counts it toward no cell's starts and charges none there, and books
 it as the person's, relayed from this machine where its link's key
 proved it. So there every bound on the lane is the asking node's:
