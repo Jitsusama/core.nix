@@ -1004,6 +1004,62 @@ mod tests {
         assert!(found.recv().await.is_none(), "and nothing after");
     }
 
+    // What reads a room's ways leaves out of its file each machine
+    // home's list comes to name. A machine dialled for the ways' file
+    // while home slept was unnamed as that file let it go: its link
+    // ended and its sessions left the realm, though the file of home's
+    // list named it by then, and the read after dialled it again (our
+    // round on the pull that read several files: F2, F13, F18).
+    #[tokio::test]
+    async fn a_machine_another_file_names_stays_named_as_the_file_it_was_dialled_for_lets_it_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (homes, ways) = (dir.path().join("homes"), dir.path().join("ways"));
+        // Written aside and moved in whole, so no read finds half.
+        let put = |file: &Path, said: &str| {
+            let aside = file.with_extension("new");
+            std::fs::write(&aside, said).expect("written");
+            std::fs::rename(&aside, file).expect("moved in");
+        };
+        put(&ways, "mycelium@192.0.2.7\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![homes.clone(), ways.clone()],
+                options: Vec::new(),
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let (machine, held) = named(&mut found, 1).await.remove(0);
+        assert_eq!(machine, "ssh mycelium@192.0.2.7", "dialled for the ways' file");
+
+        // Home's list comes to name it, with one more whose dial says
+        // that file was read. Then the ways' file lets it go, each of
+        // two reads of that shown by the dial of a line new to it.
+        put(&homes, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.8"]);
+        put(&ways, "mycelium@192.0.2.9\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.9"]);
+        put(&ways, "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
+        assert_eq!(
+            described(&mut found, 1).await,
+            ["ssh mycelium@192.0.2.10"],
+            "and it is dialled no second time"
+        );
+        assert!(
+            held.write() > 0,
+            "named still, by the file of home's list, so its link never ended"
+        );
+
+        // It is that file's now: let go there too, nothing names it.
+        put(&homes, "mycelium@192.0.2.8\n");
+        tokio::time::timeout(PATIENCE, held.unnamed())
+            .await
+            .expect("named no longer once no file names it");
+    }
+
     // Rooms made by one machine each linked only to it, so a session on
     // one room reached a session on the next only through that machine.
     #[tokio::test]
