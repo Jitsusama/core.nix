@@ -319,11 +319,11 @@ function intoSaid(one) {
 // A slow drawer's time from the work begun for it to the frame that drew it, said as a slow key
 // is, by its row's key, quoted so a title in it can't end the line early or forge another: `parts`
 // what of it went on making it, `split` what of that went on which, as Trials.makingSplit says it,
-// then waiting for its frame and drawing it.
+// then waiting for its frame and drawing it, apart where read, and its `tail` (Thread.afterMaking).
 function drawerTook(key, ms, parts, split) {
     return `launcher: drawer for ${quoted(key)} took ${ms} ms to its frame,`
         + ` ${parts.making} ms making${split}, ${parts.waiting} waiting for its frame,`
-        + ` ${parts.drawing} drawing it, ${parts.came}`;
+        + ` ${parts.drawing} drawing it${parts.apart ?? ""}, ${parts.came}${parts.tail ?? ""}`;
 }
 
 // A row's key quoted as JSON, so a quote or a line break in a row's name can't end the line early

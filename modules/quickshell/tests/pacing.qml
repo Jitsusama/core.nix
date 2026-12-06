@@ -679,8 +679,7 @@ QtObject {
         // its wait run to the tick that says it and not to a clock read
         // after: the line's own writing, a stall's parts added up first,
         // read as more of the wait (Y2YBTS, 2026-12-06).
-        const view = Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
-            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
+        const view = viewed();
         const wired = ["traces.began(\"act\", { key: choice.key ?? \"\", depth: held.length });"
                 + " if (feltTicking.running) feltWatch = Felt.picked(feltWatch,"
                 + " KeyTimes.lastInputHeard(), KeyTimes.now());",
@@ -705,6 +704,13 @@ QtObject {
         check(failures, "the launcher's source hands the watch his pick, the closing and"
             + " each input as it's heard, says an opening asked again, and writes the line"
             + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");
+    }
+
+    // The launcher's own source without its comments, each run of spaces and line
+    // ends as one space, so a wiring read from it holds however it's wrapped.
+    function viewed() {
+        return Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
+            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
     }
 
     function collector(failures, pace) {
@@ -1717,6 +1723,55 @@ QtObject {
             Presented.drawerTook("window:a \"b\"\nlauncher: x", 300, slow, " (split)"),
             'launcher: drawer for "window:a \\"b\\"\\nlauncher: x" took 300 ms to its frame, '
             + "200 ms making (split), 40 waiting for its frame, 60 drawing it, the frame after");
+        // Joel, 6 December: two drawers inside Start New Work took 864 and 820 ms
+        // "drawing it", nothing made and nothing waited for, and the line named none
+        // of it. A slow one now says its frame apart, what ran after its making by
+        // name and what its thread did of it, as an opening's stall does.
+        const stuck = { making: 0, waiting: 3, drawing: 860, came: "in the key's frame",
+            apart: Thread.drawingApart({ syncing: 2, rendering: 6, heard: 852 }),
+            tail: Thread.afterMaking(863, "agents changing 512, 351 unnamed",
+                { ran: 840, waited: 3, faulted: 0 }) };
+        check(failures, "and its drawing apart, what ran after its making and its thread",
+            Presented.drawerTook("agents", 864, stuck, ""),
+            'launcher: drawer for "agents" took 864 ms to its frame, 0 ms making, 3 waiting '
+            + "for its frame, 860 drawing it (2 syncing, 6 rendering, 852 before the shell "
+            + "heard it swapped), in the key's frame; the 863 ms after its making ran into "
+            + "agents changing 512, 351 unnamed; its thread ran 840 ms of the 863 after its "
+            + "making, waited 3 for a CPU and slept 20, with no major page faults");
+        check(failures, "what wasn't read of it is left unsaid, work with no name too, and"
+            + " all of a wait not timed",
+            [Thread.afterMaking(863, "", null), Thread.afterMaking(863, "x 9", null),
+                Thread.afterMaking(Number.NaN, "x 9", { ran: 1, waited: 1 }),
+                Thread.afterMaking(0.4, "x 9", { ran: 1, waited: 1 }),
+                Thread.afterMaking(23, "23 unnamed", null),
+                Thread.afterMaking(23, "x 9, 14 unnamed", null)].join(" | "),
+            " | ; the 863 ms after its making ran into x 9 |  |  |  | "
+            + "; the 23 ms after its making ran into x 9, 14 unnamed");
+        // The launcher's own source, which the check copies beside this file, since no
+        // check short of his own use makes a drawer slow: the wait's spans, the
+        // daemons' lines and the thread's clocks are taken as it's made and ended at
+        // its frame or the shut, and the rest is worked out for a slow one alone.
+        const source = viewed();
+        const wired = ["const made = KeyTimes.now(); const framing = drawerFraming();",
+            "afterFrame((begun, frame, heard) => { const ran = root.drawerFramed(framing);",
+            "trials.felt(took) ? root.drawerSlow({ frame, begun, heard, made, now }, ran,"
+                + " framing.clocks) : {}));",
+            "readonly property bool spansHeard: feltTicking.running || answersAwaited !== null"
+                + " || drawerSpans !== null",
+            "if (drawerSpans !== null) drawerSpans.push(span); } property var feltFrame:",
+            "if (drawerSpans !== null) drawerSpans.push(span); } }",
+            "function drawerFraming() { const spans = []; drawerSpans = spans; return { spans,"
+                + " lines: Hearing.besideBegun(), clocks: threadNow() }; }",
+            "function drawerFramed(framing) { if (drawerSpans === framing.spans)"
+                + " drawerSpans = null;"
+                + " return framing.spans.concat(Hearing.besideEnded(framing.lines)); }",
+            "return { apart: Thread.drawingApart(frameSplit(at, at.heard ?? at.now)), tail:"
+                + " Thread.afterMaking(at.now - at.made, Pacing.stallSpent(told.concat(ran),"
+                + " at.made, at.now), Thread.spent(clocks, threadNow())) }; }",
+            "const told = at.heard === undefined ? [] : [{ name: \"what else its swap told\","
+                + " from: at.heard, to: at.now }];"];
+        check(failures, "the launcher's source takes a drawer's wait as these read",
+            wired.filter(line => !source.includes(line)).join(" | "), "");
         const drawers = Presented.drawersSaid([drawer,
             { key: "program:kitty", place: "programs", from: 0, followed: 5, begun: 15, at: 40 },
             { key: "agent:KP0L6A", place: "agents", from: 2000, followed: 2010, begun: 2020,

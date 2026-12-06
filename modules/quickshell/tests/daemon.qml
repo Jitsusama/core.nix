@@ -383,6 +383,39 @@ ShellRoot {
     }
     // The spans Hearing noted of a line `unlinked` is given, while the
     // launcher listens or not; the listening is left off after.
+    // What a listener beside the opening's is noted, each line said by its
+    // end: alone; begun before an opening listens and ended after it has;
+    // begun and ended inside an opening's; and one made before another ends.
+    function besideHeard() {
+        const ends = spans => spans.map(span => span.to).join();
+        const lone = Hearing.besideBegun();
+        Hearing.noted("hearing", "b", 1, 4);
+        const alone = ends(Hearing.besideEnded(lone));
+        Hearing.noted("hearing", "b", 5, 9);
+        const quiet = Hearing.listening() ? "listening" : "quiet";
+        const across = Hearing.besideBegun();
+        Hearing.noted("hearing", "b", 10, 12);
+        Hearing.listen(true);
+        Hearing.noted("hearing", "b", 13, 15);
+        const opening = ends(Hearing.listen(false));
+        Hearing.noted("hearing", "b", 16, 18);
+        const drawer = ends(Hearing.besideEnded(across));
+        Hearing.listen(true);
+        const within = Hearing.besideBegun();
+        Hearing.noted("hearing", "b", 20, 22);
+        const inside = ends(Hearing.besideEnded(within));
+        Hearing.noted("hearing", "b", 23, 25);
+        const whole = ends(Hearing.listen(false));
+        const older = Hearing.besideBegun();
+        const newer = Hearing.besideBegun();
+        Hearing.besideEnded(older);
+        const newest = Hearing.listening() ? "listens" : "ended";
+        Hearing.besideEnded(newer);
+        return [`alone ${alone}, ${quiet}`, `opening ${opening}, drawer ${drawer}`,
+            `inside ${inside}, opening ${whole}`,
+            `newest ${newest}, then ${Hearing.listening() ? "one" : "none"}`];
+    }
+
     function notedOf(listens, line) {
         Hearing.listen(listens);
         unlinked.said(line);
@@ -938,6 +971,17 @@ ShellRoot {
                     place: "a\nb"
                 })}, heard ${JSON.stringify(heard.map(span => span.name))}`;
             }
+        },
+        {
+            // A drawer waiting on its frame says what ran meanwhile, the
+            // daemons' lines among it (Launcher.qml's drawerFraming), and may
+            // wait while an opening is felt or with none.
+            what: "a listener beside the opening's is noted the lines heard while it"
+                + " listens, with none listening or an opening's begun or ended inside it,"
+                + " each keeping its own, and only the newest drawer's listens",
+            holds: () => root.besideHeard().join("; ") === "alone 4, quiet; opening 15,"
+                + " drawer 12,15,18; inside 22, opening 22,25; newest listens, then none",
+            shows: () => `heard ${root.besideHeard().join("; ")}`
         },
         {
             // Joel's Super+N stalled 34 to 139 ms "keeping a line from

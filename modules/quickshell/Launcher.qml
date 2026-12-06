@@ -10576,6 +10576,7 @@ Scope {
         // the report itself keeps the key whole.
         const said = Presented.rowShown(drawerRow, Options.reports);
         const made = KeyTimes.now();
+        const framing = drawerFraming();
         const came = cameAs ?? Pacing.drawerCame(drawerJoined, drawerRested, drawerAfterLetter);
         drawerRested = 0;
         drawerAfterLetter = false;
@@ -10601,7 +10602,8 @@ Scope {
                 console.info(Presented.drawerSaid(one));
             });
         }
-        afterFrame((begun, frame) => {
+        afterFrame((begun, frame, heard) => {
+            const ran = root.drawerFramed(framing);
             if (presenting !== null && begun !== undefined)
                 Object.assign(presenting, { begun, frame });
             if (!root.open)
@@ -10614,8 +10616,50 @@ Scope {
                 key, took, making, waiting, drawing, came,
                 count: root.drawerTimedLast.count + 1
             };
-            trials.drawerTimed(said, took, { making, split, waiting, drawing, came });
+            // Only a drawer slow enough to be said has the rest worked out.
+            trials.drawerTimed(said, took, Object.assign({ making, split, waiting, drawing, came },
+                trials.felt(took) ? root.drawerSlow({ frame, begun, heard, made, now }, ran,
+                    framing.clocks) : {}));
         });
+    }
+    // The named work run while a drawer waits for its frame, `{ name, from,
+    // to }` as an opening's (feltSpans), so a slow one says what ran after
+    // its making: Joel's two drawers inside Start New Work took 864 and 820
+    // ms "drawing it", with nothing made and nothing waited for, and the
+    // line named none of it (2026-12-06). Null while none waits, so nothing
+    // is noted for it; the newest drawer's alone, so one made before
+    // another's frame says what it had by then. Nothing binds to its
+    // spans, so they're added in place.
+    property var drawerSpans: null
+    // A drawer begins its wait for its frame: its spans, the daemons' lines
+    // heard meanwhile, noted beside the opening's (Hearing.besideBegun), and
+    // the thread's clocks.
+    function drawerFraming() {
+        const spans = [];
+        drawerSpans = spans;
+        return { spans, lines: Hearing.besideBegun(), clocks: threadNow() };
+    }
+    // Its wait over, at its frame or as the launcher shut: what ran in it,
+    // the launcher's own spans and the daemons' lines heard.
+    function drawerFramed(framing) {
+        if (drawerSpans === framing.spans)
+            drawerSpans = null;
+        return framing.spans.concat(Hearing.besideEnded(framing.lines));
+    }
+    // What a slow drawer's line says past its parts (Presented.drawerTook,
+    // Thread.afterMaking): its frame's drawing apart, as a key's is, by when
+    // its swap was heard; what ran from its making to now by name; and
+    // what the thread did meanwhile. "What else its swap told" is what the
+    // swap ran before this drawer's callback, the frame's keys, its acts
+    // and whatever else waited on it, which "drawing it" has always held:
+    // it's named so where no work inside it has a name of its own.
+    function drawerSlow(at, ran, clocks) {
+        const told = at.heard === undefined ? []
+            : [{ name: "what else its swap told", from: at.heard, to: at.now }];
+        return { apart: Thread.drawingApart(frameSplit(at, at.heard ?? at.now)),
+            tail: Thread.afterMaking(at.now - at.made,
+                Pacing.stallSpent(told.concat(ran), at.made, at.now),
+                Thread.spent(clocks, threadNow())) };
     }
     property bool drawerOut: false
     // A drawer put away ends the time it was read for (Trials.qml).
@@ -14897,10 +14941,11 @@ Scope {
     property var feltSpans: []
     // The same, noted while a key is held for its answers, so the time its
     // wait ran past its bound says what it was behind (Awaited.behindOn).
-    // Each is noted as its work ends, and only while one of the two
-    // listens, so a key typed with neither costs nothing more.
+    // Each is noted as its work ends, and only while one of the three
+    // listens, so a key typed with none costs nothing more.
     property var heldSpans: []
     readonly property bool spansHeard: feltTicking.running || answersAwaited !== null
+        || drawerSpans !== null
     // The collector's count when the opening began, so its line says what
     // collecting took of it.
     property real feltCollectedFrom: 0
@@ -14913,6 +14958,8 @@ Scope {
             feltSpans.push(span);
         if (answersAwaited !== null)
             heldSpans.push(span);
+        if (drawerSpans !== null)
+            drawerSpans.push(span);
     }
     // What the frame being drawn has laid out and when its sync began
     // (Pacing.feltFramed).
@@ -14927,6 +14974,8 @@ Scope {
                 feltSpans.push(span);
             if (answersAwaited !== null)
                 heldSpans.push(span);
+            if (drawerSpans !== null)
+                drawerSpans.push(span);
         }
     }
     // A row made or taken again while an opening is felt, from when it
