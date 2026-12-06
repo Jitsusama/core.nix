@@ -129,13 +129,17 @@ case "$2" in
     exit 1 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" > "$here/ssh-was-given"
-printf '%s\n' "$2" >> "$here/ssh-commands"
-printf '%s\n' "$1" >> "$here/ssh-hosts"
-# Written whole, then appended in one write, since a run's parts call
-# this at once and a long command printed straight on took more than
-# one, so two lines could interleave and a host's go missing.
-printf '%s %s\n' "$1" "$2" > "$here/ssh-line-$$"
-cat "$here/ssh-line-$$" >> "$here/ssh-sent"
+# Each line is written whole, then appended in one write, since a
+# run's parts call this at once and a line printed straight on took
+# more than one, so two calls' commands landed on one line and a
+# host's went missing.
+whole() {
+  printf '%s\n' "$2" > "$here/ssh-line-$$"
+  cat "$here/ssh-line-$$" >> "$here/$1"
+}
+whole ssh-commands "$2"
+whole ssh-hosts "$1"
+whole ssh-sent "$1 $2"
 rm -f "$here/ssh-line-$$"
 [ -f "$here/unreached-$1" ] && exit 255
 if [ -f "$here/busy-$1" ]; then
