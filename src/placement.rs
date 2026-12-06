@@ -696,8 +696,10 @@ impl Weights {
 
     /// What weighs a run: the starting weights, keeping to nothing, so
     /// it goes to the machine with the most room. No start is kept for
-    /// a run, so nothing counts one against its machine until its room
-    /// shows it, and a burst of them would all fill the tightest.
+    /// a run: until its room shows it, only the cores it names count
+    /// against its machine ([`Load::cores`]), and those weigh nothing
+    /// in its headroom, so a burst of them kept to rooms being filled
+    /// would all fill the tightest.
     pub(crate) const fn for_a_run() -> Self {
         Self {
             keeps: None,
