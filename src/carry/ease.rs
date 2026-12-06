@@ -1341,6 +1341,7 @@ pub(super) mod tests {
         machine.state = Readiness::Ready;
         machine.cpu.cores = Some(16);
         machine.memory = Some(64 << 30);
+        machine.power = None;
         machine.measured_at = NOW.to_owned();
         machine.declared = Some(declaring(&[Kind::Fence]));
         machine.room = Some(Room {
@@ -3255,6 +3256,20 @@ pub(super) mod tests {
             let (to, _) = eased(&[machine("skiff", 86.0), own, room]);
             assert_eq!(to, takes, "{said}");
         }
+        // Round 000096, F45: a cordoned room standing other than clear
+        // is weighed against the one placement chooses of them all,
+        // one that minds among them, as it was.
+        let realm = [
+            machine("skiff", 86.0),
+            with_free(on_battery(machine("kestrel", 4.6)), 64, 100),
+            with_free(machine("osprey", 20.0), 16, 10),
+            cordoned(over(a_room("tern", 20.0))),
+        ];
+        let (to, _) = eased(&realm);
+        assert_eq!(
+            to, "kestrel",
+            "before a cordoned room over, theirs are placed as ever, one that minds too"
+        );
     }
 
     // Round 000083, F2: workers are ranked by the same order as rooms,
