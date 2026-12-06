@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use tokio::sync::{mpsc, watch};
 
-use super::passed::{Here, Unasked, Unread};
+use super::passed::{Here, Unasked, Unpassed, Unread};
 use super::proving::restarted_on;
 use super::started::Started;
 use super::*;
@@ -51,7 +51,7 @@ fn whom(
         built_for: (facts::SYSTEM, std::env::consts::ARCH),
     };
     let reached: Vec<String> = reached.iter().map(|&name| name.to_owned()).collect();
-    passed::whom(take, &here, others, &reached)
+    passed::whom(take, &here, others, &reached).map_err(|unpassed| unpassed.why().to_owned())
 }
 
 /// As [`whom`] answers, for a skiff nothing made that can't read what
@@ -60,14 +60,15 @@ fn whom_unread(
     take: &Take,
     (others, reached): (&[Machine], &[&str]),
 ) -> Result<Vec<String>, String> {
+    let unread = Unread(UNREAD.to_owned());
     let here = Here {
         name: "skiff",
-        declared: Err(Unread),
+        declared: Err(&unread),
         maker: Ok(None),
         built_for: (facts::SYSTEM, std::env::consts::ARCH),
     };
     let reached: Vec<String> = reached.iter().map(|&name| name.to_owned()).collect();
-    passed::whom(take, &here, others, &reached)
+    passed::whom(take, &here, others, &reached).map_err(|unpassed| unpassed.why().to_owned())
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its
@@ -94,7 +95,7 @@ async fn told(given: &Given) -> Option<Take> {
 async fn passes(
     take: Take,
     moved: watch::Receiver<u64>,
-    whom: impl FnMut() -> Result<Vec<String>, String>,
+    mut whom: impl FnMut() -> Result<Vec<String>, String>,
     asked: mpsc::UnboundedSender<String>,
 ) {
     let ask = move |room: String| {
@@ -111,6 +112,7 @@ async fn passes(
             Ok(Ok(Response::Taken(json!({"ended": RESTARTING}))))
         }
     };
+    let whom = move || whom().map_err(Unpassed::Never);
     passed::on(&take, moved, whom, ask).await;
 }
 

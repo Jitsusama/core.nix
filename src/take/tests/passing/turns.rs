@@ -14,18 +14,38 @@ enum NoRoom {
 /// good, as it knows `others` and has `reached` each of them: `None`
 /// where it passes it to some, or to none only for now.
 fn passes_to_none_for_good(take: &Take, others: &[Machine]) -> Option<String> {
-    // No look says for good that a room's trial of the build failed yet.
-    let _ = (take, others);
-    None
+    let reached: Vec<String> = others.iter().map(|room| room.name.clone()).collect();
+    let here = Here {
+        name: "skiff",
+        declared: Ok(Some(&a_workers())),
+        maker: Ok(None),
+        built_for: (facts::SYSTEM, std::env::consts::ARCH),
+    };
+    match passed::whom(take, &here, others, &reached) {
+        Err(Unpassed::Never(why)) => Some(why),
+        _ => None,
+    }
 }
 
 /// Whether a look by a skiff that can't read what it declares, and
 /// one by a skiff that can't read which machine made it, each name no
 /// room only for now, so that the next look reads again.
 fn looks_that_cant_read_look_again(take: &Take) -> (bool, bool) {
-    // No look names no room only for now yet.
-    let _ = take;
-    (false, false)
+    let unread = Unread(UNREAD.to_owned());
+    let undeclared = Here {
+        name: "skiff",
+        declared: Err(&unread),
+        maker: Ok(None),
+        built_for: (facts::SYSTEM, std::env::consts::ARCH),
+    };
+    let unmade = Here {
+        declared: Ok(Some(&a_workers())),
+        maker: Err("its record is a folder".to_owned()),
+        ..undeclared
+    };
+    let for_now =
+        |here: &Here<'_>| matches!(passed::whom(take, here, &[], &[]), Err(Unpassed::Unread(_)));
+    (for_now(&undeclared), for_now(&unmade))
 }
 
 /// Passes `take` on as a node does once it is told of its proof, to
@@ -36,12 +56,29 @@ fn looks_that_cant_read_look_again(take: &Take) -> (bool, bool) {
 async fn passes_in_turn(
     take: Take,
     moved: watch::Receiver<u64>,
-    whom: impl FnMut() -> Result<Vec<String>, NoRoom>,
+    mut whom: impl FnMut() -> Result<Vec<String>, NoRoom>,
     asked: mpsc::UnboundedSender<String>,
     answers: mpsc::UnboundedReceiver<Result<Reply, String>>,
 ) {
-    // Nothing passes a build on one room at a time yet.
-    let _ = (take, moved, whom, asked, answers);
+    let answers = Arc::new(tokio::sync::Mutex::new(answers));
+    let ask = move |room: String| {
+        let (asked, answers) = (asked.clone(), Arc::clone(&answers));
+        async move {
+            let _ = asked.send(room);
+            let answer = answers.lock().await.recv().await;
+            match answer {
+                Some(answer) => answer.map_err(Unasked),
+                None => std::future::pending().await,
+            }
+        }
+    };
+    let whom = move || {
+        whom().map_err(|none| match none {
+            NoRoom::ForGood(why) => Unpassed::Never(why),
+            NoRoom::ForNow(why) => Unpassed::Unread(why),
+        })
+    };
+    passed::on(&take, moved, whom, ask).await;
 }
 
 /// Has the room whose ask is out answer through `answer` that its

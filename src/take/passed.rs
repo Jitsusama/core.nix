@@ -28,6 +28,16 @@
 //! times at most. A room of another system or architecture is passed
 //! nothing: the build proved here is this machine's kind alone.
 //!
+//! A build goes to one room at a time. A room is asked only once the
+//! one before it, in the order of their names, has answered, and a
+//! room that restarts on the build answers only as its own proof ends;
+//! so a room whose trial of the build failed, which it says as
+//! [`super::POINTED_BACK`] or [`super::UNPROVED`], ends the passing,
+//! and no room after it is asked. A room seen to have ended its last
+//! take of this build so ends it too, whichever room asked it
+//! ([`whom`]). A room that took the build, refused it before any
+//! trial, or never answered lets the next be asked.
+//!
 //! A hold is the passer's alone: while the mark [`ALONE`] stands beside
 //! a node's link as its proof ends, the build is passed to no room
 //! ([`alone`]), and a mark that can't be read for what it is holds too.
@@ -52,13 +62,17 @@ use crate::wire::Reply;
 /// room takes it or while it is on trial, and read as the proof ends.
 pub const ALONE: &str = "mycelium.alone";
 
-/// How long after its proof a room asks each room that comes into
+/// How long after its proof a room asks the rooms that come into
 /// reach to take the build. The links a restart dropped come back
 /// within a redial at its longest and say their machines within a
 /// minute more, and the node looks again each minute, so three minutes
 /// covers each and five leaves room for a slow one; a room that links
 /// later was out of reach for longer than a restart, and is its
-/// maker's to bring up to date.
+/// maker's to bring up to date. Asked one at a time, with each answer
+/// minutes on where a room restarts, these reach one to three rooms
+/// and no more: no ask is made once they are over, and a room whose
+/// turn hadn't come is said as the passing ends. That is as it should
+/// be, since each room that took the build passes it on by itself.
 pub const WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// How often a room is asked for one proof where its ask never left
@@ -137,9 +151,32 @@ pub fn alone(links: &Path) -> Option<String> {
 }
 
 /// A declaration that stands where a machine keeps it and can't be
-/// read, which is no word that the machine declares nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Unread;
+/// read, which is no word that the machine declares nothing, and why
+/// it can't.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread(pub String);
+
+/// Why a look passes a build on to no room.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unpassed {
+    /// For good, so the passing ends: the build is none to pass, this
+    /// machine is no room, or a room's trial of the build failed.
+    Never(String),
+    /// For now: what the look goes by couldn't be read, which may pass
+    /// in seconds, as for a node out of descriptors just after it
+    /// restarts. It asks nobody, and the next look reads again.
+    Unread(String),
+}
+
+impl Unpassed {
+    /// Why, in the words a log line ends with.
+    #[must_use]
+    pub fn why(&self) -> &str {
+        match self {
+            Self::Never(why) | Self::Unread(why) => why,
+        }
+    }
+}
 
 /// The machine a proof ended on, as its node reads it then.
 pub struct Here<'a> {
@@ -147,7 +184,7 @@ pub struct Here<'a> {
     pub name: &'a str,
     /// What it declares of itself, if it declares anything, or that
     /// what it declares can't be read.
-    pub declared: Result<Option<&'a Declared>, Unread>,
+    pub declared: Result<Option<&'a Declared>, &'a Unread>,
     /// The machine that made it, if one is kept as having, or why the
     /// record of it can't be read.
     pub maker: Result<Option<String>, String>,
@@ -167,58 +204,76 @@ pub struct Here<'a> {
 /// room of another would fetch it whole to refuse it; one too old to
 /// say its system is left out as another. One whose last take was of
 /// this build is left out, however that ended: it was asked it
-/// already, and a build that failed its health there isn't tried
-/// again by each room that proves it.
+/// already.
 ///
 /// # Errors
 ///
-/// When `take` is no build of mycelium, `here` is no room, or which
-/// machine made it can't be read, so that any machine in reach might be
-/// the one.
+/// For good ([`Unpassed::Never`]) when `take` is no build of mycelium,
+/// `here` is no room, or a room beside it, in reach or not, ended its
+/// last take of this build as one whose trial failed: a build that
+/// failed one room's health is passed on by no room that knows of it.
+/// For now ([`Unpassed::Unread`]) when what `here` declares can't be
+/// read, or which machine made it can't be, so that any machine in
+/// reach might be the one.
 pub fn whom(
     take: &Take,
     here: &Here<'_>,
     others: &[Machine],
     reached: &[String],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, Unpassed> {
     let name = here.name;
     if take.kind != Kind::Mycelium {
-        return Err(format!(
+        return Err(Unpassed::Never(format!(
             "a room passes on only a build of mycelium, and this is a {}",
             take.kind
-        ));
+        )));
     }
     // Said for what it is: a room whose declaration fails to read
     // passes to none, and isn't told that it is no room.
-    let declared = here.declared.map_err(|Unread| {
-        format!(
-            "what {name} declares can't be read, so whether it is a room, which alone passes a \
-             build on, can't be said"
-        )
+    let declared = here.declared.map_err(|Unread(why)| {
+        Unpassed::Unread(format!(
+            "what {name} declares can't be read ({}), so whether it is a room, which alone \
+             passes a build on, can't be said",
+            told::plain(why)
+        ))
     })?;
     if !declared.is_some_and(Declared::is_worker) {
-        return Err(format!(
+        return Err(Unpassed::Never(format!(
             "{name} doesn't declare itself a worker, and only a room passes a build on to the \
              rooms beside it"
-        ));
+        )));
     }
     let maker = here.maker.as_ref().map_err(|error| {
-        format!(
+        Unpassed::Unread(format!(
             "which machine made {name} can't be read, so any machine in reach may be it: {error}"
-        )
+        ))
     })?;
     let asked_already = |room: &Machine| {
         let path = room.taken.as_ref().and_then(|taken| taken.get("path"));
         path.and_then(serde_json::Value::as_str)
             .is_some_and(|path| Path::new(path) == take.path)
     };
+    let beside = |room: &&Machine| {
+        maker.as_deref() != Some(room.name.as_str())
+            && !room.worker
+            && room.declared.as_ref().is_some_and(Declared::is_worker)
+    };
+    let failed = others
+        .iter()
+        .filter(beside)
+        .filter_map(|room| failed_at(room, &take.path));
+    if let Some((room, ended)) = failed.min() {
+        return Err(Unpassed::Never(format!(
+            "{}'s last take was of it and ended {ended}, and a build whose trial failed in one \
+             room is passed on by no room that knows of it",
+            told::plain(room)
+        )));
+    }
     let mut rooms: Vec<String> = others
         .iter()
+        .filter(beside)
         .filter(|room| {
-            maker.as_deref() != Some(room.name.as_str())
-                && !room.worker
-                && room.declared.as_ref().is_some_and(Declared::is_worker)
-                && reached.contains(&room.name)
+            reached.contains(&room.name)
                 && (room.system.as_deref(), room.arch.as_str())
                     == (Some(here.built_for.0), here.built_for.1)
                 && !asked_already(room)
@@ -229,113 +284,250 @@ pub fn whom(
     Ok(rooms)
 }
 
-/// Passes `take`, which this node proved, on to each room `whom`
-/// names, asking it by `ask` and saying in the log each ask and how it
-/// ended. The rooms are looked at again each time the machines `moved`,
-/// for [`WITHIN`] of now, and each is asked once, or again where its
-/// ask never left this node, [`ASKS_MOST`] times at most; where `whom`
-/// says why there is none to ask, that is said and nothing more is
-/// passed, and as the window ends the log says how many rooms it
-/// asked: each but one whose every ask never left this node.
-pub async fn on<A>(
-    take: &Take,
-    mut moved: watch::Receiver<u64>,
-    mut whom: impl FnMut() -> Result<Vec<String>, String>,
-    ask: impl Fn(String) -> A,
-) where
-    A: Future<Output = Result<Reply, Unasked>> + Send + 'static,
-{
-    let until = tokio::time::Instant::now() + WITHIN;
-    // How often each room was asked, and those not to be asked now:
-    // each whose ask is out or was answered.
-    let mut asks: BTreeMap<String, usize> = BTreeMap::new();
-    let mut settled = BTreeSet::new();
-    let (unasked, mut never_left) = mpsc::unbounded_channel();
-    loop {
-        let rooms = match whom() {
-            Ok(rooms) => rooms,
-            Err(why) => {
-                said!("{}", no_further(take, &why));
-                return;
-            }
-        };
-        for room in rooms {
-            let tried = asks.entry(room.clone()).or_default();
-            if *tried >= ASKS_MOST || !settled.insert(room.clone()) {
-                continue;
-            }
-            *tried += 1;
-            said!("{}", passing(&room, take));
-            let (asking, take, unasked) = (ask(room.clone()), take.clone(), unasked.clone());
-            // Apart, since a room that restarts on the build answers
-            // only once its own proof ends, minutes on.
-            tokio::spawn(async move {
-                match asking.await {
-                    Ok(reply) => said!("{}", ended(&room, &take, &reply)),
-                    Err(Unasked(why)) => {
-                        said!("{}", never_left_for(&room, &take, &why));
-                        // The passing may be over by now.
-                        let _ = unasked.send(room);
-                    }
-                }
-            });
+/// `room`'s name and how its last take ended, where that take was of
+/// the build at `path` and its trial failed ([`failed`]).
+fn failed_at<'a>(room: &'a Machine, path: &Path) -> Option<(&'a str, &'static str)> {
+    let taken = room.taken.as_ref()?;
+    let named = taken.get("path").and_then(serde_json::Value::as_str)?;
+    (Path::new(named) == path).then_some((room.name.as_str(), failed(taken)?))
+}
+
+/// How `ended`, a take's ending as its machine says it, says a trial
+/// of the build failed, where it does: the node pointed back from it,
+/// or should have and couldn't.
+fn failed(ended: &serde_json::Value) -> Option<&'static str> {
+    [super::POINTED_BACK, super::UNPROVED]
+        .into_iter()
+        .find(|&how| ended["ended"] == how)
+}
+
+/// How an ask a passing made came back.
+enum Came {
+    /// The room answered, or this node did for it: it took the build,
+    /// refused it before any trial, or never said how its take ended.
+    Answered,
+    /// The room's trial of the build failed, ended as this says.
+    Failed(&'static str),
+    /// The ask never left this node, so the room heard nothing.
+    NeverLeft,
+}
+
+/// Whose turn a passing has come to, and what it came to so far.
+#[derive(Default)]
+struct Turns {
+    /// Every room a look named.
+    found: BTreeSet<String>,
+    /// How often each room was asked.
+    asks: BTreeMap<String, usize>,
+    /// Those asked whose ask is out or didn't come back as one that
+    /// never left.
+    settled: BTreeSet<String>,
+    /// Those whose ask never left since the machines last moved: each
+    /// is asked at the next move, not now, as its link has only just
+    /// dropped.
+    dropped: BTreeSet<String>,
+    /// Whether an ask is out, so that no other is made.
+    out: bool,
+    /// How many looks couldn't read what they go by, and why the last
+    /// of them couldn't.
+    unread: Option<(usize, String)>,
+}
+
+impl Turns {
+    /// The room of `rooms`, which a look named in the order of their
+    /// names, whose turn it is now: the first not asked already, or
+    /// asked fewer than [`ASKS_MOST`] times where no ask of it left,
+    /// and none while an ask is out.
+    fn next(&mut self, rooms: Vec<String>) -> Option<String> {
+        self.found.extend(rooms.iter().cloned());
+        if self.out {
+            return None;
         }
-        // The window's end, or a node that is going: nothing more
-        // moves. A move heard as the window ends is past it too. A
-        // room whose ask never left is asked at the next move, not
-        // now: its link has only just dropped.
-        loop {
-            tokio::select! {
-                biased;
-                Some(room) = never_left.recv() => {
-                    settled.remove(&room);
-                }
-                within = tokio::time::timeout_at(until, moved.changed()) => {
-                    if matches!(within, Ok(Ok(()))) && tokio::time::Instant::now() < until {
-                        break;
-                    }
-                    if !matches!(within, Ok(Err(_))) {
-                        // One whose ask never left is out of
-                        // `settled` again, and in `asks` still.
-                        let over = window_over(settled.len(), asks.len());
-                        said!("{}", no_further(take, &over));
-                    }
-                    return;
-                }
+        let room = rooms.into_iter().find(|room| {
+            self.asks.get(room).copied().unwrap_or_default() < ASKS_MOST
+                && !self.settled.contains(room)
+                && !self.dropped.contains(room)
+        })?;
+        *self.asks.entry(room.clone()).or_default() += 1;
+        self.settled.insert(room.clone());
+        self.out = true;
+        Some(room)
+    }
+
+    /// Hears that the ask of `room` came back, as one that never left
+    /// this node where `never_left`.
+    fn came(&mut self, room: String, never_left: bool) {
+        self.out = false;
+        if never_left {
+            self.settled.remove(&room);
+            self.dropped.insert(room);
+        }
+    }
+
+    /// Counts a look that couldn't read what it goes by, and `why`.
+    fn unread(&mut self, why: String) {
+        let looks = self.unread.take().map_or(0, |(looks, _)| looks);
+        self.unread = Some((looks + 1, why));
+    }
+
+    /// Why the build is passed no further as [`WITHIN`] of its proof
+    /// ends ([`window_over`]), and what its looks couldn't read.
+    fn over(&self) -> String {
+        let asked = self.settled.len();
+        let unleft = self.asks.len() - asked;
+        let over = window_over(asked, unleft, self.found.len());
+        match &self.unread {
+            None => over,
+            Some((1, why)) => format!("{over}; 1 look in them asked no room, since {why}"),
+            Some((looks, why)) => {
+                format!("{over}; {looks} looks in them asked no room, the last since {why}")
             }
         }
     }
 }
 
+/// Passes `take`, which this node proved, on to the rooms `whom`
+/// names, one at a time in the order `whom` names them: each is asked
+/// by `ask` only once the one before it answered, and each ask and how
+/// it ended is said in the log. The rooms are looked at again each
+/// time the machines `moved` and each time an ask comes back, for
+/// [`WITHIN`] of now, and each is asked once, or again where its ask
+/// never left this node, [`ASKS_MOST`] times at most and never before
+/// the machines moved again.
+///
+/// A room whose trial of the build failed ends the passing, which is
+/// said with its name. So does a look that says for good why there is
+/// none to ask ([`Unpassed::Never`]); one that couldn't read what it
+/// goes by asks nobody, and the next look reads again. As the window
+/// ends the log says how many rooms it asked, each but one whose every
+/// ask never left this node, how many waited a turn that never came,
+/// and what its looks couldn't read.
+pub async fn on<A>(
+    take: &Take,
+    mut moved: watch::Receiver<u64>,
+    mut whom: impl FnMut() -> Result<Vec<String>, Unpassed>,
+    ask: impl Fn(String) -> A,
+) where
+    A: Future<Output = Result<Reply, Unasked>> + Send + 'static,
+{
+    let until = tokio::time::Instant::now() + WITHIN;
+    let mut turns = Turns::default();
+    let (back, mut answers) = mpsc::unbounded_channel();
+    loop {
+        let room = match whom() {
+            Ok(rooms) => turns.next(rooms),
+            Err(Unpassed::Never(why)) => {
+                said!("{}", no_further(take, &why));
+                return;
+            }
+            Err(Unpassed::Unread(why)) => {
+                turns.unread(why);
+                None
+            }
+        };
+        if let Some(room) = room {
+            said!("{}", passing(&room, take));
+            let (asking, take, back) = (ask(room.clone()), take.clone(), back.clone());
+            // Apart, since a room that restarts on the build answers
+            // only once its own proof ends, minutes on: the window may
+            // end first, and the passing with it.
+            tokio::spawn(async move {
+                let came = match asking.await {
+                    Ok(reply) => {
+                        said!("{}", ended(&room, &take, &reply));
+                        let failed = reply.as_ref().ok().and_then(|said| match said {
+                            crate::wire::Response::Taken(ended) => failed(ended),
+                            _ => None,
+                        });
+                        failed.map_or(Came::Answered, Came::Failed)
+                    }
+                    Err(Unasked(why)) => {
+                        said!("{}", never_left_for(&room, &take, &why));
+                        Came::NeverLeft
+                    }
+                };
+                // The passing may be over by now.
+                let _ = back.send((room, came));
+            });
+        }
+        // An answer has the next room asked, and so does a move of
+        // the machines, where the window isn't over: no room is asked
+        // once it is, whatever came back as it ended. A node that is
+        // going asks no more and says nothing.
+        tokio::select! {
+            biased;
+            Some((room, came)) = answers.recv() => {
+                if let Came::Failed(ended) = came {
+                    said!("{}", no_further(take, &trial_failed(&room, ended)));
+                    return;
+                }
+                turns.came(room, matches!(came, Came::NeverLeft));
+                if tokio::time::Instant::now() < until {
+                    continue;
+                }
+            }
+            within = tokio::time::timeout_at(until, moved.changed()) => match within {
+                Ok(Ok(())) if tokio::time::Instant::now() < until => {
+                    turns.dropped.clear();
+                    continue;
+                }
+                Ok(Err(_)) => return,
+                _ => {}
+            },
+        }
+        said!("{}", no_further(take, &turns.over()));
+        return;
+    }
+}
+
+/// Why a build is passed no further once `room`'s trial of it failed,
+/// `ended` as that room said.
+fn trial_failed(room: &str, ended: &str) -> String {
+    let room = told::plain(room);
+    format!("{room}'s trial of it ended {ended}, so no room after {room} is asked")
+}
+
 /// Why a build is passed no further once [`WITHIN`] of its proof is
-/// over, having `found` so many rooms to ask and `asked` those of
-/// them whose ask didn't come back as one that never left: a room
-/// that answered, one this node answered for where its link carries
-/// no take, and one yet to answer. Where some were asked and some
-/// heard nothing it says both, so the closing line alone tells a room
-/// that was found and never asked from one that was never found.
-fn window_over(asked: usize, found: usize) -> String {
+/// over, having `found` so many rooms to ask, `asked` those of them
+/// whose ask didn't come back as one that never left (a room that
+/// answered, one this node answered for where its link carries no
+/// take, and one yet to answer), and had every ask of `unleft` of
+/// them never leave. The rest waited a turn that never came. Where
+/// some were asked and some heard nothing it says each, so the closing
+/// line alone tells a room that was found and never asked from one
+/// that was never found.
+fn window_over(asked: usize, unleft: usize, found: usize) -> String {
     let minutes = WITHIN.as_secs() / 60;
     let rooms = |count: usize| match count {
         1 => "1 room".to_owned(),
         count => format!("{count} rooms"),
     };
-    let asked = match (asked, found) {
-        (_, 0) => "it found no room to ask in them".to_owned(),
-        (0, found) => format!(
+    let waited = found - asked - unleft;
+    let others = |count: usize| if count == 1 { "other" } else { "others" };
+    let asked = match (asked, unleft, waited) {
+        (0, 0, _) => "it found no room to ask in them".to_owned(),
+        (0, unleft, 0) => format!(
             "no ask of the {} it found in them left this node",
-            rooms(found)
+            rooms(unleft)
         ),
-        (asked, found) if asked < found => format!(
+        (asked, 0, 0) => format!("it asked {} in them", rooms(asked)),
+        (asked, unleft, 0) => format!(
             "it asked {asked} of the {} it found in them, and no ask of the {} left this node",
             rooms(found),
-            if found - asked == 1 {
-                "other"
-            } else {
-                "others"
-            }
+            others(unleft)
         ),
-        (asked, _) => format!("it asked {} in them", rooms(asked)),
+        (asked, 0, waited) => format!(
+            "it asked {asked} of the {} it found in them, and the turn of the {} never came, \
+             each asked only once the one before it answered",
+            rooms(found),
+            others(waited)
+        ),
+        (asked, unleft, waited) => format!(
+            "it asked {asked} of the {} it found in them, no ask of {unleft} left this node, \
+             and the turn of {waited} never came, each asked only once the one before it \
+             answered",
+            rooms(found)
+        ),
     };
     format!("the {minutes} minutes after its proof are over, and {asked}")
 }

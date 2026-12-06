@@ -458,8 +458,8 @@ async fn take_clients<S: Store>(
 /// Passes the build this node's own health proved on to the rooms
 /// beside this machine, once its trial ends: each is asked to take it
 /// as a person's take asks it ([`Shared::asks_take`]), and which rooms,
-/// how often each and for how long is [`crate::take::passed`]'s to
-/// say. A node that started on no build on trial is told of none, and
+/// in what turn, how often each and for how long is
+/// [`crate::take::passed`]'s to say. A node that started on no build on trial is told of none, and
 /// waits here for as long as it runs.
 async fn pass_on<S: Store>(shared: Shared<S>) {
     let take = shared.builds.proved.told().await;
@@ -9574,15 +9574,15 @@ impl<S: Store> Shared<S> {
     /// ([`crate::take::passed::whom`]): by what this machine declares,
     /// the machine kept as having made it, each other machine as its
     /// links last carried it, and those a link reaches now.
-    fn rooms_beside(&self, take: &crate::take::Take) -> Result<Vec<String>, String> {
+    fn rooms_beside(
+        &self,
+        take: &crate::take::Take,
+    ) -> Result<Vec<String>, crate::take::passed::Unpassed> {
         let declared = self.declares();
         let maker = self.shares.as_deref().map_or(Ok(None), Places::maker);
         let here = crate::take::passed::Here {
             name: &self.machine,
-            declared: declared
-                .as_ref()
-                .map(Option::as_ref)
-                .map_err(|&unread| unread),
+            declared: declared.as_ref().map(Option::as_ref),
             maker: maker.map_err(|error| error.to_string()),
             built_for: (facts::SYSTEM, std::env::consts::ARCH),
         };
@@ -9594,15 +9594,23 @@ impl<S: Store> Shared<S> {
     /// stands and doesn't read, which is no word that it declares
     /// nothing. The two are told apart by a look that opens nothing,
     /// so a node out of descriptors, which a process at its socket
-    /// can bring about, still tells a file that stands from none.
+    /// can bring about, still tells a file that stands from none. Why
+    /// it can't be read is said as the read that failed says it, and
+    /// of a file that read and gave none only that: a file that is
+    /// whole isn't said to need mending.
     fn declares(&self) -> Result<Option<crate::declared::Declared>, crate::take::passed::Unread> {
         if let Some(declared) = crate::declared::read(&self.declared) {
             return Ok(Some(declared));
         }
-        match fs::symlink_metadata(&self.declared) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            _ => Err(crate::take::passed::Unread),
-        }
+        let why = match fs::symlink_metadata(&self.declared) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => error.to_string(),
+            Ok(_) => match fs::read(&self.declared) {
+                Err(error) => error.to_string(),
+                Ok(_) => "it stands, and a read of it gave no declaration".to_owned(),
+            },
+        };
+        Err(crate::take::passed::Unread(why))
     }
 
     /// Why a take asked at this socket of `machine` is refused, where
@@ -9619,32 +9627,35 @@ impl<S: Store> Shared<S> {
     /// no record of that machine, which a session may write or take
     /// away, so a machine the store holds no word of is asked nothing
     /// either. A take of this machine itself is its own to answer.
+    ///
+    /// Only this node's own dial of a worker it made lays that mark.
+    /// A machine that dialled this one, and one this node dialled by
+    /// a line of its SSH file, never has it, however long its link
+    /// stands: the refusal tells such an asker of no wait that would
+    /// never end, and names the two ways on that hold in each case.
     fn refuses_a_take_of(&self, machine: &str) -> Option<String> {
         if machine == self.machine || self.store.is_worker(machine) {
             return None;
         }
         let here = &self.machine;
-        let (held, mend) = match self.declares() {
+        let held = match self.declares() {
             Ok(declared) => {
                 if !declared.is_some_and(|said| said.is_worker()) {
                     return None;
                 }
-                ("declares itself a worker", String::new())
+                format!("{here} declares itself a worker")
             }
-            Err(crate::take::passed::Unread) => (
-                "can't read what it declares, which may be that it is a worker",
-                format!(
-                    "mend what {here} declares at {}, or ",
-                    self.declared.display()
-                ),
+            Err(crate::take::passed::Unread(why)) => format!(
+                "{here} can't read what it declares at {}: {}; it may be that it is a worker",
+                self.declared.display(),
+                crate::take::told::plain(&why)
             ),
         };
         Some(format!(
-            "{here} {held}, and asks another machine to take a build only where its own link \
-             reached that machine as a worker of its own since this node started, which no \
-             link has said of {machine} since: {mend}if {machine} is one, ask again once its \
-             link is back, and otherwise ask at {machine} itself, or at the machine that made \
-             {machine}"
+            "{held}, and a worker asks another machine to take a build only where a link this \
+             node dialled says that machine is a worker of this one's, which none says of \
+             {machine} now: ask at {machine} itself, or at a machine that declares itself no \
+             worker, which this holds to nothing"
         ))
     }
 

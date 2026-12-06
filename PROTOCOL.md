@@ -9494,7 +9494,7 @@ dialled reaches no room by the rooms, and one first proved on the room
 that dialled them all reaches each.
 
 A node that starts on a build it took and proves it by its own health,
-so that its take ends `took`, asks each room beside it to take the same
+so that its take ends `took`, asks the rooms beside it to take the same
 build, as its own node's `"Take"`. A room beside it is a machine it
 reaches that declares itself a worker, where this machine does too, and
 that says the kind of system and the architecture this machine is, since
@@ -9502,36 +9502,66 @@ a build is one kind's and a room of another would fetch it whole to
 refuse it, but for three: the machine kept as having made this one, a
 worker of its own by its way in, which a room this room made is, and a
 room whose `taken` fact names this path already, however that take
-ended. A machine that can't read which machine made it passes to none,
-and so does one whose declaration stands and can't be read, which says
-that and not that it is no room: `what HERE declares can't be read, so
-whether it is a room, which alone passes a build on, can't be said`.
-Each is read again at every look, so one look that fails within the five
-minutes ends the passing for that proof.
+ended. A machine that can't read which machine made it asks no room at
+that look, and neither does one whose declaration stands and can't be
+read, which says that and not that it is no room: `what HERE declares
+can't be read (WHY), so whether it is a room, which alone passes a build
+on, can't be said`. Such a look ends nothing, since a node out of
+descriptors just after it restarts reads so for seconds: each is read
+again at the next look, as the machines' facts move or an ask comes
+back.
+
+**A build goes to one room at a time.** The rooms are asked in the order
+of their names, each only once the one before it answered, and a room
+that restarts on the build answers as its own trial ends, minutes on. A
+room that took the build, one that refused it before any trial and one
+whose ask never left this node each let the next be asked, and one that
+hasn't answered holds the turn until the five minutes end. A room whose
+trial of it failed, which it answers as `pointed back` or `unproved`,
+ends the passing for that proof: no room after it is asked, and the log
+says `ROOM's trial of it ended ENDING, so no room after ROOM is asked`.
+The same is read from a room's fact: where a room beside this one, in
+reach or not, says its last take was of this path and ended so, the
+build is passed to no room, `ROOM's last take was of it and ended
+ENDING, and a build whose trial failed in one room is passed on by no
+room that knows of it`.
+
 Each room is asked once for each proof: those in reach as the proof
 ends, and each that comes into reach within five minutes of it, since
-the links a restart dropped come back one by one. A room whose ask never
-left this node, as where its link dropped again between the look that
-found it and the ask, heard nothing, so it is asked again as the
-machines' facts next move, three times at most for a proof; an ask that
-reached its link is never asked again, however it ended. The node's log
-says each ask and how it ended, `take passed on to ROOM: mycelium at
-PATH, which this node proved`, `take passed on to ROOM ended: mycelium
-at PATH: ENDING` and, of an ask that never left, `take passed on to ROOM
-never left: mycelium at PATH: WHY`; and once why a build is passed no
-further, `take passed on no further: mycelium at PATH, which this node
-proved: WHY`, which as the five minutes end says `it asked N rooms in
-them`, or `it asked N of the M rooms it found in them, and no ask of the
-others left this node` (`the other`, of one), or `it found no room to
-ask in them`, or `no ask
-of the N rooms it found in them left this node`. A room counts as asked
-unless its
-every ask never left this node: one that answered, one this node
-answered for where its link carries no take, and one yet to answer each
-count. A node that
-stops within the five minutes says no such line, and asks no more once
-it starts again: what it proved is kept nowhere but in the node that
-proved it.
+the links a restart dropped come back one by one. No room is asked once
+the five minutes are over, whatever came back as they ended; asked one
+at a time, with each answer minutes on, they reach one to three rooms,
+which is the reach meant: each room that took the build passes it on by
+itself. While a take crosses only from the end that dialled, though, a
+room that took it can ask only rooms older than itself, which where
+names sort as ages do have it already; a room whose turn never came then
+waits for the machine that made it, or for the next build a room proves.
+A room whose ask never left this node, as where its link
+dropped again between the look that found it and the ask, heard nothing,
+so it is asked again once the machines' facts have moved and its turn
+comes, three times at most for a proof; an ask that reached its link is
+never asked again, however it ended. The node's log says each ask and
+how it ended, `take passed on to ROOM: mycelium at PATH, which this node
+proved`, `take passed on to ROOM ended: mycelium at PATH: ENDING` and,
+of an ask that never left, `take passed on to ROOM never left: mycelium
+at PATH: WHY`; and once why a build is passed no further, `take passed
+on no further: mycelium at PATH, which this node proved: WHY`, which as
+the five minutes end says `it asked N rooms in them`, or `it asked N of
+the M rooms it found in them, and no ask of the others left this node`
+(`the other`, of one), or `it asked N of the M rooms it found in them,
+and the turn of the others never came, each asked only once the one
+before it answered`, or, of both, `it asked N of the M rooms it found in
+them, no ask of U left this node, and the turn of W never came, each
+asked only once the one before it answered`, or `it found no room to ask
+in them`, or `no ask of the N rooms it found in them left this node`;
+and after any of those, where a look couldn't read, `; 1 look in them
+asked no room, since WHY`, or `; N looks in them asked no room, the last
+since WHY`. A room counts as asked unless its every ask never left this
+node: one that answered, one this node answered for where its link
+carries no take, and one yet to answer each count. A node that stops
+within the five minutes says no such line, and asks no more once it
+starts again: what it proved is kept nowhere but in the node that proved
+it.
 
 Who passed a build on decides nothing where it is heard. The room asked
 fetches it, holds it to its own node's key (`--take-key`) and to its own
@@ -9546,7 +9576,7 @@ a build: never one it was asked and refused, pointed back from or left
 `unproved`, and never a harness, which nothing a node can tell proves.
 So a build goes round once, at most an ask from each room to each other,
 and a room where it fails its health is tried again by no room that has
-heard its `taken` fact name it.
+heard its `taken` fact name it, and ends the passing of each that has.
 
 What is said here of the passing room is what its node does, and the
 room asked can't tell that node's passing from a take some process asked
@@ -9554,12 +9584,14 @@ at the passing room's socket. So the node of a machine that declares
 itself a worker sends a `"Take"` asked at its socket to another machine
 only where its own link, since the node started, said that machine is a
 worker of its own by its way in, which no room beside it is; any other
-it refuses, `HERE declares itself a worker, and asks another machine to
-take a build only where its own link reached that machine as a worker of
-its own since this node started, which no link has said of MACHINE
-since: if MACHINE is one, ask again once its link is back, and otherwise
-ask at MACHINE itself, or at the machine that made MACHINE`, and its log
-says who asked. A worker of its own
+it refuses, `HERE declares itself a worker, and a worker asks another
+machine to take a build only where a link this node dialled says that
+machine is a worker of this one's, which none says of MACHINE now: ask
+at MACHINE itself, or at a machine that declares itself no worker, which
+this holds to nothing`, and its log says who asked. Only this node's own
+dial of a worker it made lays that mark: a machine that dialled this
+one, and one it dialled by a line of its SSH file, never has it, so the
+refusal names no wait for a link. A worker of its own
 is marked so only as its link comes back to a node that started, so a
 take of one asked just after a restart is refused until then. It goes by
 no record of the machine named
@@ -9571,9 +9603,10 @@ dialled and a machine it made for the person are two, since a machine
 that costs money declares itself a worker whether or not it is a room.
 That holds a session on a room for as long as the room's own declaration
 stands: one that fails to read holds as a worker's does, the refusal
-then opening `HERE can't read what it declares, which may be that it is
-a worker` and saying before the rest, after `since:`, `mend what HERE
-declares at FILE, or`; so a lasting machine whose declaration stands and
+then opening `HERE can't read what it declares at FILE: WHY; it may be
+that it is a worker`, where `WHY` is as the read that failed says it, or
+`it stands, and a read of it gave no declaration` of a file that read
+and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a
 take of every machine that is no worker of its own until it is mended.
 Only one that isn't there holds nothing, which a session
@@ -9596,9 +9629,18 @@ room that has taken anything since a build failed its health there is
 asked that build again by the next room to prove it; and a take refused
 before its trial, as by the floor or the key or for a build on trial,
 leaves no `taken` fact, so such a room is asked, and fetches, again for
-each room that proves the build. And every room in reach is asked as the
-proof ends, at once: what stands between one room and all of them is the
-first room's own health and the mark below.
+each room that proves the build. And one room at a time is each passing
+node's own rule. Across rooms it holds where the rooms' names sort as
+their ages do, as names that end in when a room was made do: each room
+dialled those made before it, so the room asked first is the oldest,
+which dialled none and passes to none, and each room after it finds that
+every room it dialled has the build. Where names sort otherwise, a room
+that took the build and the room that passed it on ask the same rooms at
+once, and a room that answers one of them that it has a build on trial
+lets that one ask the next, so two rooms can be on trial of one build
+together. And a failed trial stops only a room that heard it as its
+answer or reads it in the `taken` fact: a take since replaces that fact,
+and a room out of reach of the one that failed reads an older one.
 
 A build is held to one room by a mark: while `links/mycelium.alone`
 stands beside the node's link as its proof ends, the build is passed to
@@ -9608,7 +9650,11 @@ taken away later passes nothing, since only a proof's end passes a
 build. A mark that is no file, or that can't be looked at, holds too.
 The hold is the passer's alone: a room nobody marked passes on a build
 another room holds, so whoever holds a build back marks each room that
-takes it first, before its take.
+takes it first, before its take. The mark stands in the node's own
+state: on a room, where the node runs as an account of its own whose
+state no session's account may write, only that account or root lays it
+or lifts it, so a session on a room can neither hold a build to it nor
+let one go.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
