@@ -12,6 +12,7 @@ use super::super::tests::{alone_with, bare};
 mod again;
 mod asker;
 mod beside;
+mod elsewhere;
 mod far;
 mod groups;
 mod hold;
