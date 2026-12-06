@@ -7933,7 +7933,11 @@ mod tests {
     }
 
     /// How long `other`'s turn stays held, looked at every 50 ms, as the
-    /// copy's waiter looks every 100 ms, up to 10 s.
+    /// copy's waiter looks every 100 ms, up to 10 s. The program lets
+    /// that turn go by closing its file, so what a run forked meanwhile
+    /// holds it for ([`let_go`]) counts in what this answers: a bound
+    /// passed by little on a busy builder may be that hold, not the
+    /// copy's.
     fn held_for(other: &fs::File, began: std::time::Instant) -> Duration {
         while other.try_lock().is_err() && began.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(50));
@@ -7967,16 +7971,56 @@ mod tests {
         turn.unlock().expect("the turn, let go");
     }
 
-    /// Whether `turn` is held elsewhere now. One found free is taken to
-    /// find it so, and let go at once ([`let_go`]).
+    /// Whether `turn` is held elsewhere now, asked through a file opened
+    /// to ask, never one that holds the turn, which this would let go.
+    /// One found free is taken to find it so, and let go at once
+    /// ([`let_go`]). A turn that can't be asked fails the test rather
+    /// than reading as free.
     fn held_elsewhere(turn: &fs::File) -> bool {
         match turn.try_lock() {
             Ok(()) => {
                 let_go(turn);
                 false
             }
-            Err(why) => matches!(why, fs::TryLockError::WouldBlock),
+            Err(fs::TryLockError::WouldBlock) => true,
+            Err(fs::TryLockError::Error(why)) => panic!("a turn that can't be asked: {why}"),
         }
+    }
+
+    // What each unlock in these tests rests on. A run forked while a
+    // turn is held has a copy of its open file, as `try_clone` gives one
+    // here: closing the turn's file leaves it held while the copy stays
+    // open, and unlocking frees it at once.
+    #[test]
+    fn a_turn_let_go_is_free_while_a_copy_of_its_file_stays_open() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("turn");
+        let asked = || fs::File::open(&path).expect("the turn's file");
+        let turn = fs::File::create(&path).expect("a turn");
+        turn.lock().expect("the turn, held");
+        let copy = turn.try_clone().expect("a copy, as a forked run has");
+        drop(turn);
+        assert!(
+            held_elsewhere(&asked()),
+            "a turn only closed read as free while a copy of its file was open"
+        );
+        let_go(&copy);
+        assert!(
+            !held_elsewhere(&asked()),
+            "a turn let go read as held while a copy of its file was open"
+        );
+        // The look takes a free turn to find it free, so it lets it go
+        // the same way: a copy of the file it asked through changes
+        // nothing for the next look.
+        let looked = asked();
+        let beside = looked.try_clone().expect("a copy, as a forked run has");
+        assert!(!held_elsewhere(&looked), "a free turn read as held");
+        drop(looked);
+        assert!(
+            !held_elsewhere(&asked()),
+            "a look that found a turn free left it held"
+        );
+        drop(beside);
     }
 
     /// How many of the given turns in `folder` are held elsewhere now.
@@ -8625,6 +8669,7 @@ mod tests {
             !waiting.is_finished(),
             "a second of the net's copies didn't wait on the first"
         );
+        let_go(&held);
         drop(held);
         let (had, said) = waiting.join().expect("the waiter");
         assert!(
@@ -11696,14 +11741,13 @@ mod tests {
             lends(dir.path()),
             "a lender holding its file was taken for stopped"
         );
-        drop(holding);
         // A lock is the open file's, so a child another test forks in the
-        // moment before it execs holds it a little longer: under load on
-        // 16 November that read as a lender still running.
-        let since = Instant::now();
-        while lends(dir.path()) && since.elapsed() < Duration::from_secs(5) {
-            thread::sleep(Duration::from_millis(20));
-        }
+        // moment before it execs holds one only closed a little longer:
+        // under load on 16 November that read as a lender still running.
+        // Unlocked, it is free at once, and it is asked once, since each
+        // ask takes a free lender's file for a moment and closes it.
+        holding.unlock().unwrap();
+        drop(holding);
         assert!(!lends(dir.path()), "a lender that let go was taken to run");
     }
 
