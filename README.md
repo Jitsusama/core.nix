@@ -331,13 +331,18 @@ The harness mesh's messages and presence, carried between machines:
   ask the machine it hangs from. A quest a room's node read from
   another machine says which: `list` prints those under the quests
   the node holds, each row opening with the machine it was last read
-  from, `show ID` says `read from` and the machine, and a document
-  read so is said on stderr to be that machine's copy. `-o json`
+  from, `show ID` says `read from` and the machine on its first
+  line, and a document read so is said on stderr to be that
+  machine's copy. Those lines are for a person; a program asks for
+  JSON. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a
   quest, with `document` only where one was asked for, a kept one
-  among them and no failure. To a terminal a document is shown with
-  what would steer it escaped; into a pipe, and as JSON, it is whole.
+  among them and no failure; on a room a list's first page says
+  `elsewhere` too, each quest read from another machine as
+  `{"from", "record"}`, and a quest read so says `from`. To a
+  terminal a document is shown with what would steer it escaped;
+  into a pipe, and as JSON, it is whole.
 - `mycelium swarm say <NAME> <WORDS>` says something as the person to
   a team, which its lead hears, or to one session;
   `mycelium swarm pause|resume <NAME>` pauses or resumes every session

@@ -8963,12 +8963,17 @@ the node's own index comes to hold is listed as its own from then on.
 These are beside the page's own most, so a first page is at most
 about 2 MiB as written: 1 MiB of what the node holds and 64 records
 of 16 KiB. `mycelium hyphae list` prints them under the quests the
-node holds, a row each opening with the machine it was last read
-from; `hyphae show ID` says `read from` and that machine under the
-quest's status, and `hyphae show ID DOCUMENT`, which prints the
-document whole and nothing else, says it in a line on stderr. Each
-name and word is printed escaped, as another machine's. Asked for
-JSON, each prints the answer as the node gave it and no line more.
+node holds and the line that says how to ask on, a row each opening
+with the machine it was last read from; `hyphae show ID` says
+`read from` and that machine on its first line, before any word of
+the record, which is that machine's; and `hyphae show ID DOCUMENT`,
+which prints the document whole and nothing else, says it in a line
+on stderr, and in the refusal where that machine kept the document.
+Each name and word is printed escaped, as another machine's, and a
+row's words are cut about where a node's own index cuts them: a
+status or priority at 32 characters and a title at 120. These are
+for a person; a program reads the machine from the JSON, where each
+prints the answer as the node gave it and no line more.
 
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once

@@ -137,6 +137,8 @@ fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
 /// The quest `quest` as its node answers for it: `{"record"}`, and
 /// with a `document` named, by the name the record lists it under,
 /// `{"record", "document"}`, the document said whole or kept and why.
+/// A room's node that had it of another machine says `from` with
+/// either, that machine's name ([`read_from`]).
 ///
 /// # Errors
 ///
@@ -306,20 +308,31 @@ pub fn read_from(answer: &Value) -> Option<&str> {
 /// The words quests are listed by, in the order of a row.
 const LISTED: [&str; 4] = ["id", "status", "priority", "title"];
 
+/// The most characters drawn of each of those words where a quest
+/// was read from another machine: about what a node's own index says
+/// of one, which cuts a title and holds the rest to a word. Such a
+/// record is that machine's, bounded only in all, and a row is as
+/// wide as the widest word of any, so one long word would bury every
+/// row beside it.
+const FAR_LISTED: [usize; 4] = [64, 32, 32, 120];
+
 /// Writes `rows` to `drawn` a line each, every word but a row's last
-/// as wide as the widest in its column.
-fn columns(drawn: &mut String, rows: &[Vec<String>]) {
-    let wide = |column: usize| {
-        let widths = rows.iter().filter_map(|row| row.get(column));
-        widths.map(|word| word.chars().count()).max().unwrap_or(0)
-    };
+/// as wide as the widest in its column, measured once.
+fn columns<const N: usize>(drawn: &mut String, rows: &[[String; N]]) {
+    let mut widest = [0; N];
     for row in rows {
-        let last = row.len().saturating_sub(1);
-        let words = row.iter().enumerate().map(|(column, word)| {
-            let wide = if column < last { wide(column) } else { 0 };
-            format!("{word:wide$}")
-        });
-        let _ = writeln!(drawn, "{}", words.collect::<Vec<_>>().join("  "));
+        for (wide, word) in widest.iter_mut().zip(row) {
+            *wide = (*wide).max(word.chars().count());
+        }
+    }
+    for row in rows {
+        for (column, (word, wide)) in row.iter().zip(widest).enumerate() {
+            let _ = if column + 1 < N {
+                write!(drawn, "{word:wide$}  ")
+            } else {
+                writeln!(drawn, "{word}")
+            };
+        }
     }
 }
 
@@ -330,21 +343,30 @@ fn columns(drawn: &mut String, rows: &[Vec<String>]) {
 /// quests a room's node read from other machines, where its page
 /// says any: a row each, opening with the machine it was last read
 /// from. Those are another machine's words, as its name is to this
-/// command, so each is escaped as a record's are.
+/// command, so each is escaped as a record's are and cut where it
+/// runs long ([`FAR_LISTED`]); one the page says in no such shape is
+/// a row of `-`.
 #[must_use]
 pub fn listed(page: &Value, after: Option<&str>) -> String {
     let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
-    let rows: Vec<Vec<String>> = records
+    let rows: Vec<[String; 4]> = records
         .iter()
-        .map(|record| LISTED.iter().map(|field| word(&record[*field])).collect())
+        .map(|record| LISTED.map(|field| word(&record[field])))
         .collect();
     let elsewhere = page["elsewhere"].as_array();
-    let read: Vec<Vec<String>> = elsewhere
+    let read: Vec<[String; 5]> = elsewhere
         .map_or(&[][..], Vec::as_slice)
         .iter()
         .map(|read| {
-            let of = LISTED.iter().map(|field| word(&read["record"][*field]));
-            std::iter::once(word(&read["from"])).chain(of).collect()
+            let mut most = FAR_LISTED.into_iter();
+            let [id, status, priority, title] = LISTED.map(|field| {
+                let (said, most) = (word(&read["record"][field]), most.next().unwrap_or(0));
+                match said.char_indices().nth(most) {
+                    Some((cut, _)) => format!("{}...", &said[..cut]),
+                    None => said,
+                }
+            });
+            [word(&read["from"]), id, status, priority, title]
         })
         .collect();
     if rows.is_empty() && read.is_empty() {
@@ -376,18 +398,21 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 
 /// A quest as its node answered for it ([`show`]), as a person reads
 /// it: with no `document` named, its id and title, its status,
-/// priority and parent where it says them, the machine it was read
-/// from where a room's node had it of another ([`read_from`]), and
-/// each document its record names with its size; with one named,
-/// that document as it was said, whole and nothing else.
+/// priority and parent where it says them, and each document its
+/// record names with its size; with one named, that document as it
+/// was said, whole and nothing else. Where a room's node had it of
+/// another machine ([`read_from`]), the first line says so, before
+/// any word of the record, which is that machine's and could say the
+/// same of another.
 ///
 /// # Errors
 ///
 /// When the document named stays on the machine that holds it, saying
-/// which and why.
+/// which and why, and which machine where it was read from another.
 pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
     let record = &answer["record"];
     let quest = word(&record["id"]);
+    let from = read_from(answer).map(controls_escaped);
     if let Some(name) = document {
         let name = controls_escaped(name);
         let said = &answer["document"];
@@ -402,13 +427,21 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
                 "its node says {}, a reason this build doesn't know",
                 controls_escaped(other)
             ),
-            None => return Err(format!("the node answered {quest} and nothing of {name}")),
+            None => {
+                let read = from.map_or_else(String::new, |from| format!(" as read from {from}"));
+                return Err(format!(
+                    "the node answered {quest}{read} and nothing of {name}"
+                ));
+            }
         };
-        return Err(format!(
-            "{name} of {quest} stays on the machine that holds it: {why}"
-        ));
+        let holder = from.map_or_else(
+            || "the machine that holds it".to_owned(),
+            |from| format!("{from}, the machine it was read from"),
+        );
+        return Err(format!("{name} of {quest} stays on {holder}: {why}"));
     }
-    let mut drawn = format!("{quest}  {}\n", word(&record["title"]));
+    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
     let said: Vec<String> = ["status", "priority", "parent"]
         .iter()
         .filter_map(|field| {
@@ -418,9 +451,6 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
         .collect();
     if !said.is_empty() {
         let _ = writeln!(drawn, "{}", said.join("  "));
-    }
-    if let Some(from) = read_from(answer) {
-        let _ = writeln!(drawn, "read from {}", controls_escaped(from));
     }
     let documents = record["documents"]
         .as_array()
