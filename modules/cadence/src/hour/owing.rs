@@ -798,7 +798,8 @@ fn routed(m: &Measure) -> bool {
 const OF_MERGES: [(&str, &str); 3] = [
     ("edit-to-merge", "changes"),
     ("files-per-change", "changes"),
-    ("shared-files", "files"),
+    // REDMUT: the files changes share are no measure of the merges
+    ("shared-file", "files"),
 ];
 
 /// How the ask about an owner's lines of a measure of the merges closes.
