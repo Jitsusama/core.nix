@@ -1102,6 +1102,14 @@ pub struct Fared {
     pub machine: String,
     /// Each line's id, and how it fared.
     pub lines: Vec<(String, Fare)>,
+    /// When the end made this word, by the wall clock in
+    /// milliseconds, which it writes its mark that it stands apart
+    /// by too: a word that a line was held back counts as said
+    /// then, so one made before a mark and taken after it counts
+    /// as from before. An end from before this says none, and its
+    /// word counts from when its node takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<i64>,
 }
 
 /// How a line fared on a link, as that link's end judged it.
