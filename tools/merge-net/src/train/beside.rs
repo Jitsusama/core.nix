@@ -37,9 +37,14 @@
 //! merges each rider on main as it is then, and a merge between the
 //! train's own gives main a tree no run saw, which the train reverts
 //! (`landing::through`): the landing takes the mark away before its
-//! first look at main, which needs no room on a full disk, and the
-//! run's end does too. And where a rider's head can't be had to
-//! judge.
+//! first look at main, and the run's end does too. A mark that can
+//! be neither taken away nor emptied still names its run, on a disk
+//! gone read-only as on a full one that writes nothing in place: the
+//! train lands nothing then, and its riders are told why, as `land`
+//! takes a `Closed` that only the close makes. And where a rider's
+//! head can't be had to judge, or where the run closed, ended or
+//! took a rider aboard while the change was judged: the mark is read
+//! again once the judging, which fetches, is done.
 //!
 //! A change told it may merge that merges only once the landing began
 //! isn't held by that, as one told so before the run began never
@@ -96,7 +101,21 @@ fn decided(
         many => format!("{many} riders"),
     };
     let said = short(head);
-    match apart(repo, main, head, &riders) {
+    let judged = apart(repo, main, head, &riders);
+    // The judging fetches the riders this checkout lacks and reads
+    // each, and the train goes on meanwhile: a run that closed to
+    // land, or took aboard a rider nothing here judged, isn't the run
+    // the head was judged beside.
+    // A stand-in for the red: the mark isn't read again once the
+    // judging is done.
+    if judged.is_ok() && runs_beside(root, now).is_none() && riders.is_empty() {
+        tell(format!(
+            "{said} doesn't merge beside the merge train's run, as that run ended, began to \
+             land or took a rider aboard while it was judged"
+        ));
+        return otherwise();
+    }
+    match judged {
         Ok(()) => {
             tell(format!(
                 "the merge train runs with {aboard} aboard, and {said} shares no file with \
@@ -123,39 +142,74 @@ fn open_file(root: &Path) -> PathBuf {
 
 /// Say that a change may merge beside the clear run the train under
 /// `root` began at `began`. A mark that can't be written says nothing
-/// of the run, and every change boards it.
+/// of the run, and every change boards it, which the train's log is
+/// told: a change apart that waits behind the run reads otherwise as
+/// one that shares a file.
 pub(super) fn run_begins(root: &Path, began: u64) {
-    let _ = crate::whole::write(&open_file(root), &format!("{began}\n"));
+    if let Err(why) = crate::whole::write(&open_file(root), &format!("{began}\n")) {
+        say!(
+            "merge-net: the train couldn't say that a change may merge beside its run \
+             ({why}), so every change boards it"
+        );
+    }
 }
 
 /// Say that no change merges beside the train under `root`, as its
 /// landing says before it looks at main, and as the end of its run
 /// says (`right_of_way::run_ends`). The mark is taken away, and one
-/// that can't be is emptied, so it names no run: neither needs room
-/// on a full disk.
+/// that can't be is emptied, so it names no run.
 ///
 /// # Errors
 ///
-/// Where a mark stands that could be neither taken away nor emptied.
+/// Where a mark still names a run that could be neither taken away
+/// nor emptied, with why it couldn't be taken away.
 pub(super) fn closes(root: &Path) -> io::Result<()> {
     let mark = open_file(root);
-    match fs::remove_file(&mark) {
-        Err(why) if why.kind() != io::ErrorKind::NotFound => fs::write(&mark, ""),
+    let Err(why) = fs::remove_file(&mark) else {
+        return Ok(());
+    };
+    if why.kind() == io::ErrorKind::NotFound || fs::write(&mark, "").is_ok() {
+        return Ok(());
+    }
+    // A mark that can't be read names no run to `ready` either, as a
+    // folder standing in its place: it is closed as it stands.
+    match fs::read_to_string(&mark) {
+        Ok(said) if said.trim().parse::<u64>().is_ok() => Err(why),
         _ => Ok(()),
+    }
+}
+
+/// That a run was closed to a change that would merge beside it.
+/// Only `landing` makes one and `landing::land` takes one, so the
+/// train can't look at main to land without having closed its run.
+pub(super) struct Closed(());
+
+#[cfg(test)]
+impl Closed {
+    /// For a case that lands a candidate with no run to close.
+    pub(super) fn no_run() -> Self {
+        Self(())
     }
 }
 
 /// What `land` gives, the landing of the run of the train under
 /// `root`: the run is closed to a change that would merge beside it
 /// before `land` looks at main, and ends once it has landed.
-pub(super) fn landing<T>(root: &Path, land: impl FnOnce() -> T) -> T {
+///
+/// # Errors
+///
+/// Where the run couldn't be closed, with why: nothing is landed, as
+/// a change may still be told to merge between the train's merges.
+pub(super) fn landing<T>(root: &Path, land: impl FnOnce(&Closed) -> T) -> Result<T, String> {
+    // A stand-in for the red: a run that couldn't be closed is said
+    // in the train's log, and landed all the same.
     if let Err(why) = closes(root) {
         say!(
             "merge-net: the train couldn't take back that a change may merge beside its \
              run ({why}), so one may merge between its own merges as it lands"
         );
     }
-    let landed = land();
+    let landed = Ok(land(&Closed(())));
     right_of_way::run_ends(root);
     landed
 }

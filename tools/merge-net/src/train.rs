@@ -868,12 +868,22 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         say!("merge-net: the train lands {} on main", short(&candidate));
         // The run is held through the landing, whose recuts a change
         // merged alone would send back to run again, and ends with it.
-        // No change merges beside it from before its first look at main.
-        let landing = beside::landing(&root, || {
+        // No change merges beside it from before its first look at
+        // main, and a run that can't be closed so lands nothing.
+        let landing = beside::landing(&root, |closed| {
             let hub = GitHub { slug: slug.clone() };
             let (cut, merged) = (&turn.takes, &done.merged);
-            land(&checkout, &git, &hub, &base, &candidate, cut, merged)
-        });
+            land(
+                closed,
+                &checkout,
+                &git,
+                &hub,
+                (&base, &candidate),
+                cut,
+                merged,
+            )
+        })
+        .unwrap_or_else(Landing::Refused);
         after_landing(&root, landing, &run, &mut splitting);
         say!("merge-net: the landing of {} ends", short(&candidate));
     }

@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::super::flaky::{Blame, Red};
 use super::super::tests::{based, change, git_in, merging, root};
-use super::super::{Merging, RECUTS, checkout_in, cut, excused};
+use super::super::{Merging, RECUTS, beside, checkout_in, cut, excused};
 use super::tests::{Fake, hubbed_in, proposed};
 use super::{Landing, Speaker, kept_moving_said, land, spoken_for};
 use crate::state::short;
@@ -172,15 +172,16 @@ fn riding_under(place: &Path) -> Riding {
 impl Riding {
     /// What `land` makes of its candidate, asking `git` and `hub`.
     fn lands(&self, git: &dyn Fn(&[&str]) -> Result<String, String>, hub: &Fake) -> Landing {
-        let (base, candidate) = (&self.base, &self.candidate);
+        let cut = (self.base.as_str(), self.candidate.as_str());
+        let (riders, merged) = (&self.riders, &self.merged);
         land(
+            &beside::Closed::no_run(),
             &self.checkout,
             git,
             hub,
-            base,
-            candidate,
-            &self.riders,
-            &self.merged,
+            cut,
+            riders,
+            merged,
         )
     }
 }
