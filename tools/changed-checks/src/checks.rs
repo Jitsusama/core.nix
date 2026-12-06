@@ -94,12 +94,19 @@ pub fn at_once_each_of_two_here() -> usize {
 /// What names the file read in `/proc/meminfo`'s place.
 const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
 
+/// What gives the cores counted in this machine's place.
+const CORES: &str = "CHANGED_CHECKS_CORES";
+
 /// This machine's cores, and the bytes of memory `/proc/meminfo` says are
 /// available, or none. `CHANGED_CHECKS_MEMINFO` names the file read in its
-/// place, so a test of what a machine has room for stands apart from the
-/// machine it runs on.
+/// place and `CHANGED_CHECKS_CORES` gives the cores counted in the
+/// machine's, so a test of what a machine has room for stands apart from
+/// the machine it runs on.
 pub fn room_here() -> (usize, u64) {
-    let cores = thread::available_parallelism().map_or(0, std::num::NonZero::get);
+    let cores = std::env::var(CORES)
+        .ok()
+        .and_then(|cores| cores.parse().ok())
+        .unwrap_or_else(|| thread::available_parallelism().map_or(0, std::num::NonZero::get));
     let meminfo = std::env::var_os(MEMINFO).map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
     let available = fs::read_to_string(meminfo)
         .ok()

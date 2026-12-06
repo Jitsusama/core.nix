@@ -3,6 +3,8 @@
 //! says of it, and the room each side takes.
 
 use std::fs;
+use std::process::{Child, Output};
+use std::time::{Duration, Instant};
 
 use super::{StandIn, evaluated, text};
 
@@ -275,5 +277,251 @@ fn two_sides_evaluated_side_by_side_take_half_the_builders_room_each() {
         counted.iter().all(|at_once| *at_once <= 4),
         "more chunks were under way at once than two halves of the builder's room take: \
          {counted:?}"
+    );
+}
+
+/// What a builder made for the run, with `cores` cores and `available`
+/// GiB of memory free, is told as nix-offload tells it, each file it
+/// names written in `stand_in`.
+fn on_a_builder(stand_in: &StandIn, cores: usize, available: u64) -> Vec<(&'static str, String)> {
+    let meminfo = stand_in.path("meminfo");
+    let kib = available * 1024 * 1024;
+    fs::write(&meminfo, format!("MemAvailable: {kib} kB\n")).expect("written");
+    let meminfo = meminfo.to_str().expect("a path as text").to_owned();
+    vec![
+        ("CHANGED_CHECKS_HERE", "1".to_owned()),
+        ("CHANGED_CHECKS_CORES", cores.to_string()),
+        ("CHANGED_CHECKS_MEMINFO", meminfo),
+    ]
+}
+
+/// What a run on a builder is `told`, as a run takes it.
+fn as_told<'told>(told: &'told [(&'static str, String)]) -> Vec<(&'static str, &'told str)> {
+    told.iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect()
+}
+
+/// This many ordinary checks, forty to a chunk, each derivation named
+/// with `moved`.
+fn many(checks: usize, moved: &str) -> String {
+    let checks: serde_json::Map<String, serde_json::Value> = (0..checks)
+        .map(|at| (format!("check-{at}"), format!("{at}{moved}.drv").into()))
+        .collect();
+    serde_json::to_string(&checks).expect("derivations")
+}
+
+/// What the run `started` came to, or none where it didn't end within a
+/// minute, when it is killed: a run of two evaluations ends within a
+/// second, so a minute allows for a machine under any load.
+fn ended(mut started: Child) -> Option<Output> {
+    let began = Instant::now();
+    loop {
+        let ended = started.try_wait().expect("the run says whether it ended");
+        if ended.is_some() {
+            return Some(started.wait_with_output().expect("the run's output"));
+        }
+        if began.elapsed() > Duration::from_secs(60) {
+            let _ = started.kill();
+            let _ = started.wait();
+            return None;
+        }
+        // Asked again soon, so a run that ends is read at once.
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+// A clean checkout of main is its own base: the tree's commit and the
+// base are one, kept under one name behind one lock. Got beside each
+// other, the tree's thread could take that lock and then wait for the
+// base's thread, which waited on the lock: the run never ended, and held
+// the lock every other run with that base waits on. A clean commit that
+// only holds the base's tree evaluated that tree twice at once. So the
+// base of either goes first, and the tree reads what it kept.
+#[test]
+fn a_clean_tree_that_holds_its_bases_tree_has_its_base_first_and_evaluates_once() {
+    for (test, commit) in [
+        ("base-is-tree", "0123456789abcdef0123"),
+        ("base-holds-tree", "fedcba9876543210fedc"),
+    ] {
+        let stand_in = StandIn::new(test);
+        stand_in.checks("base", ONE_CHUNK[0]);
+        stand_in.checks("working", ONE_CHUNK[0]);
+        let shared = [
+            ("clean", ""),
+            ("apart", ""),
+            ("head", commit),
+            ("tree.0123456789abcdef0123", "shared"),
+            ("tree.fedcba9876543210fedc", "shared"),
+        ];
+        for (file, holds) in shared {
+            fs::write(stand_in.path(file), holds).expect("written");
+        }
+        let told = on_a_builder(&stand_in, 16, 64);
+
+        let ran = ended(stand_in.started(&["--system", "x86_64-linux"], &as_told(&told)));
+
+        let Some(ran) = ran else {
+            panic!("a run whose clean tree is {commit}, holding its base's tree, never ended");
+        };
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{said}");
+        assert!(
+            !said.contains("beside the tree"),
+            "a base was got beside a tree that holds what it holds: {said}"
+        );
+        let asked = fs::read_to_string(stand_in.path("evaluated")).expect("evaluated");
+        assert_eq!(
+            asked.lines().count(),
+            2,
+            "one tree was evaluated other than once, its names and its one chunk: {asked}"
+        );
+        assert!(
+            stand_in.runs()[0]["beside"].is_null(),
+            "a run whose base went first logged that it went side by side"
+        );
+    }
+}
+
+// Each side took half the builder's cores and memory and then, as any
+// evaluation does, at least two chunks at once and at most eight: on 8
+// cores two sides took two each where one evaluation takes two, and on
+// 64 cores eight each where one takes eight. The two share what one
+// evaluation takes, so a run holds no more with its base beside its tree
+// than it held with the base first.
+#[test]
+fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
+    for (cores, available, one_takes) in [(8, 64, 2), (64, 384, 8)] {
+        let stand_in = StandIn::new(&format!("base-shares-{cores}"));
+        // Four hundred checks are ten chunks a side, more than either
+        // side may have under way.
+        stand_in.checks("base", &many(400, ""));
+        stand_in.checks("working", &many(400, "-moved"));
+        fs::write(stand_in.path("counted"), "").expect("written");
+        let told = on_a_builder(&stand_in, cores, available);
+
+        let asked = ["--system", "x86_64-linux", "--name-only"];
+        let ran = stand_in.run_told(&asked, &as_told(&told));
+
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{said}");
+        assert!(
+            said.contains("evaluates the base beside the tree's other checks"),
+            "the two sides didn't go side by side: {said}"
+        );
+        let under_way = fs::read_to_string(stand_in.path("under-way")).expect("counted");
+        let counted: Vec<usize> = under_way
+            .lines()
+            .map(|line| line.trim().parse().expect("a count"))
+            .collect();
+        assert_eq!(counted.len(), 20, "ten chunks a side were evaluated");
+        assert!(
+            counted.iter().all(|at_once| *at_once <= one_takes),
+            "on {cores} cores the two sides had more chunks under way than the \
+             {one_takes} one evaluation takes there: {counted:?}"
+        );
+    }
+}
+
+// A base that failed beside its tree was caught only once the tree's
+// ordinary checks were done and waited for it: their minutes were spent,
+// and the run said nothing of it until then. It says the failure as it
+// happens, and the tree begins no further chunk.
+#[test]
+fn a_base_that_fails_beside_its_tree_is_said_at_once_and_stops_the_trees_evaluation() {
+    let stand_in = StandIn::new("base-fails-beside");
+    // A hundred and fifty checks are four chunks, of which a builder of
+    // 8 cores has two under way.
+    stand_in.checks("working", &many(150, "-moved"));
+    for file in ["clean", "base-fails"] {
+        fs::write(stand_in.path(file), "").expect("written");
+    }
+    let told = on_a_builder(&stand_in, 8, 64);
+
+    // As the gate before a merge asks.
+    let asked = ["--build", "--no-vm", "--system", "x86_64-linux"];
+    let ran = stand_in.run_told(&asked, &as_told(&told));
+
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run whose base failed passed: {said}"
+    );
+    assert!(
+        said.contains("the base wasn't had, so the tree's evaluation stops"),
+        "a base that failed beside its tree wasn't said as it failed: {said}"
+    );
+    assert!(
+        said.contains("the base can't be evaluated") && !said.contains("panicked"),
+        "the run failed with other than its base's own words: {said}"
+    );
+    let evaluated = fs::read_to_string(stand_in.path("evaluated")).expect("evaluated");
+    let of_the_tree = evaluated
+        .lines()
+        .filter(|flake| flake.contains("?rev=fedcba9876543210fedc#"))
+        .count();
+    assert!(
+        of_the_tree <= 3,
+        "the tree went on past its names and the two chunks under way as its base \
+         failed: {evaluated}"
+    );
+    assert!(
+        stand_in.built().is_empty(),
+        "a run whose base failed built {}",
+        stand_in.built()
+    );
+    let kept = "cache/changed-checks/fedcba9876543210fedc-x86_64-linux.json";
+    assert!(
+        !stand_in.path(kept).exists(),
+        "a tree given up partway was kept as evaluated whole"
+    );
+    let runs = stand_in.runs();
+    assert!(
+        runs[0]["beside"]["peak"].is_u64() && runs[0]["phases"] == serde_json::json!([]),
+        "a run whose base failed beside its tree logged a phase for it, or not that it \
+         went side by side: {}",
+        runs[0]
+    );
+}
+
+// The tree's evaluation was timed from its first check to its last, and
+// with the base beside it that span holds the wait for the base. What a
+// run's line says the tree's evaluation took is read as time evaluating
+// the change's own tree, by the day's report and against the runs before
+// this change, so the wait is left out of it and said by itself.
+#[test]
+fn what_a_tree_waited_for_a_base_beside_it_is_logged_apart_from_its_own_evaluation() {
+    let stand_in = StandIn::new("base-outlasts");
+    stand_in.checks("base", ONE_CHUNK[0]);
+    stand_in.checks("working", ONE_CHUNK[1]);
+    // The base's one chunk takes a second and a half longer than the
+    // tree's.
+    fs::write(stand_in.path("slow-base"), "").expect("written");
+    let told = on_a_builder(&stand_in, 16, 64);
+
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &as_told(&told));
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let runs = stand_in.runs();
+    let seconds = |of: &serde_json::Value| of["seconds"].as_f64().unwrap_or(f64::MAX);
+    let waited = runs[0]["beside"]["waited"].as_f64().unwrap_or(0.0);
+    // Half a second is what a loaded machine may take over the tree's
+    // two evaluations, of the second and a half the base takes longer.
+    assert!(
+        waited >= 0.5,
+        "the run's line doesn't say how long its tree waited for a base that took a \
+         second and a half longer: {}",
+        runs[0]
+    );
+    // Each figure is rounded to a tenth, so three of them may be 0.1 s out.
+    assert!(
+        seconds(&runs[0]["evaluated"][1]) + waited <= seconds(&runs[0]["phases"][1]) + 0.15,
+        "the tree's evaluation is logged with its wait for the base in it: {}",
+        runs[0]
+    );
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("the tree waiting ") && said.contains(" s for it"),
+        "the run didn't say how long its tree waited for its base: {said}"
     );
 }

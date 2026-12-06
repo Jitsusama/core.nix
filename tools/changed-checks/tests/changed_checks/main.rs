@@ -114,7 +114,11 @@ esac
 /// writes `apart`, an evaluation of derivations dwells a moment and fails
 /// if another is under way beside it then; once one writes `counted`, it
 /// dwells so and fails none, and either way how many were under way then
-/// is kept in `under-way`, a line an evaluation. Once a test
+/// is kept in `under-way`, a line an evaluation. Once a test writes
+/// `base-fails`, the base's names fail to evaluate, leaving `base-failed`,
+/// and an evaluation of derivations answers a second after that file is
+/// there; once one writes `slow-base`, the base's derivations take a
+/// second and a half longer. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
@@ -266,8 +270,20 @@ case "$3" in
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
 case "$5" in
-  builtins.attrNames) cat "$STAND_IN/$side-names.json" ;;
+  builtins.attrNames)
+    if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
+      echo "the base can't be evaluated" >&2; : > "$STAND_IN/base-failed"; exit 1
+    fi
+    cat "$STAND_IN/$side-names.json" ;;
   *)
+    if [ -e "$STAND_IN/base-fails" ]; then
+      tries=0
+      until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do
+        tries=$((tries + 1)); sleep 0.05
+      done
+      sleep 1
+    fi
+    if [ -e "$STAND_IN/slow-base" ] && [ "$side" = base ]; then sleep 1.5; fi
     if [ -e "$STAND_IN/meet" ]; then
       mkdir "$STAND_IN/evaluating.$$"
       tries=0
