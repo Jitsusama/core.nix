@@ -8087,7 +8087,7 @@ mod tests {
         // Past its lease, kept, and then one of the given turns frees,
         // late enough that what it held reads apart from its lease.
         std::thread::sleep(Duration::from_millis(2500));
-        drop(given.remove(1));
+        let_go(&given.remove(1));
         let held = held_for(&other, began);
         assert!(
             held >= Duration::from_millis(2400) && held < Duration::from_millis(3900),
@@ -8469,7 +8469,7 @@ mod tests {
             !waiting.is_finished(),
             "it didn't wait on the turns that open"
         );
-        drop(held.remove(1));
+        let_go(&held.remove(1));
         let (had, said) = waiting.join().expect("the waiter");
         assert!(
             had && said.len() == 2
@@ -8670,7 +8670,7 @@ mod tests {
         said_thrice
             .recv_timeout(Duration::from_secs(20))
             .expect("three lines said while it waited");
-        drop(held.remove(0));
+        let_go(&held.remove(0));
         let (had, said) = waiting.join().expect("the waiter");
         let pid = std::process::id();
         let named = format!("pid {pid}, copying up to b1");
@@ -8950,7 +8950,7 @@ mod tests {
             (had.is_some(), said)
         });
         std::thread::sleep(Duration::from_millis(300));
-        drop(held.remove(0));
+        let_go(&held.remove(0));
         let (had, said) = waiting.join().expect("the waiter");
         let pid = std::process::id();
         assert!(
@@ -9024,7 +9024,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         // Not the one the old code waited on, pid % UPLOADS + 1.
         let other = usize::try_from((std::process::id() + 1) % UPLOADS).expect("a turn");
-        drop(held.remove(other));
+        let_go(&held.remove(other));
         let began = std::time::Instant::now();
         while !waiting.is_finished() && began.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(50));
