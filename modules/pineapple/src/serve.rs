@@ -1002,7 +1002,11 @@ mod tests {
         let mut told = Told::default();
         let unnoted = pause::carry::Carried {
             machine: String::new(),
-            ..stop("couldn't note what was given: No space left on device (os error 28)")
+            ..stop(
+                "couldn't note what was given under the state folder's carried/, so it is kept \
+                 in mind until that takes a write, and a restart before then may leave a \
+                 resume or an end ungiven: No space left on device (os error 28)",
+            )
         };
         assert!(
             told.tells(&unnoted, 0),
