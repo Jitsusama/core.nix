@@ -317,6 +317,38 @@ mod tests {
         );
     }
 
+    // A room passed the build it has on trial takes nothing and says
+    // only that, so how the trial ends is its `taken` fact's to say,
+    // as it is of a machine that restarts: answered as the room said
+    // it, the room that passed the build on would ask the next while
+    // this one's trial still ran.
+    #[tokio::test(start_paused = true)]
+    async fn the_asker_of_a_machine_with_the_build_on_trial_is_answered_by_its_fact() {
+        let on_trial = || Ok(Ok(Response::Taken(fact("on trial", "12:00"))));
+        assert_eq!(
+            answered(
+                on_trial(),
+                Some(fact("took", "09:00")),
+                vec![
+                    Some(fact("took", "09:00")),
+                    Some(fact("pointed back", "11:59")),
+                    Some(fact("took", "12:01"))
+                ]
+            )
+            .await,
+            Ok(Response::Taken(fact("took", "12:01"))),
+            "how the trial ended answers, and no ending from before the room said so"
+        );
+        assert_eq!(
+            answered(on_trial(), None, vec![None]).await,
+            Err(
+                "kestrel said it has /nix/store/qqq-mycelium on trial, and its `taken` fact \
+                 hasn't said how that ended after 630s; it says once its link is back"
+                    .to_owned()
+            )
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_harness_whose_link_dropped_waits_on_no_fact() {
         assert_eq!(

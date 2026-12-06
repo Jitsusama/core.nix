@@ -1776,6 +1776,28 @@ mod tests {
         );
     }
 
+    // A link's end hands its node a take with whether a room beside
+    // the machine said its node proved the build and passes it on. A
+    // take that says nothing of it, as an older end hands one and a
+    // client asks one, reads as one that wasn't, and is written
+    // without the word, so an older node reads it.
+    #[test]
+    fn a_take_says_it_was_passed_on_only_where_it_was() {
+        let passed = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern","passed":true}}"#;
+        let written = |said: &str| {
+            let take = serde_json::from_str::<Request>(said).expect("a take reads");
+            serde_json::to_string(&take).expect("a take writes")
+        };
+        assert_eq!(written(passed), passed, "the word crosses whole");
+        let asked = passed.replace(r#","passed":true"#, "");
+        assert_eq!(written(&asked), asked, "one that wasn't says nothing of it");
+        assert_eq!(
+            written(&passed.replace("true", "false")),
+            asked,
+            "and one said not to be is written as one that says nothing"
+        );
+    }
+
     #[test]
     fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;

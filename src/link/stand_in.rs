@@ -39,6 +39,39 @@ impl Asks {
     }
 }
 
+/// A take a stand-in was asked: whether its asker said its node
+/// proved the build and passes it on, the build, and where its answer
+/// goes.
+pub(crate) type TakeAsked = (bool, crate::take::Take, oneshot::Sender<Reply>);
+
+impl Asks {
+    /// Stands in for a link reaching `machine` that is handed each
+    /// take asked of it: what this answers yields each take, answered
+    /// or not as the test says. The link stands until what this
+    /// answers is dropped and one more ask comes.
+    pub(crate) fn takes_asked_of(&self, machine: &str) -> mpsc::UnboundedReceiver<TakeAsked> {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let (hand, handed) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer }) = asked.recv().await {
+                let (passed, take) = match asked {
+                    Asked::Take(take) => (false, take),
+                    _ => {
+                        let _ = answer.send(Err("only a take is asked here".to_owned()));
+                        continue;
+                    }
+                };
+                if hand.send((passed, take, answer)).is_err() {
+                    break;
+                }
+            }
+            drop(reaching);
+        });
+        handed
+    }
+}
+
 impl Asks {
     /// Stands in for a link reaching `machine` that is handed each
     /// quest asked of it: what this answers yields the quest's id and

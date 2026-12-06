@@ -222,19 +222,15 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         Ok(Ok(Response::Carrying)),
         "an ask that waited on the link still hears its answer"
     );
-    // A take is refused as it was, in the words it always had.
+    // A take is refused as each kind this link is too old for is.
     let take = crate::take::Take {
         kind: crate::take::Kind::Harness,
         path: PathBuf::from("/nix/store/harness"),
     };
     assert_eq!(
         shared.asks.take("tern", take).await,
-        Ok(Err(
-            "tern isn't asked that: it dialled this machine, and a take \
-                goes only where this machine dialled"
-                .to_owned()
-        )),
-        "what never crossed this connection is still refused here"
+        Ok(Err("tern's link here is too old to carry a take".to_owned())),
+        "what this link can't read is still refused here"
     );
     // An asker that went leaves its ask on the link: the next line the
     // link hears is that steer, so nothing of the quest or the take
@@ -336,6 +332,66 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
             "source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7,
         }}}),
         "a link that says it carries what a room senses is handed it"
+    );
+}
+
+// KP0L6A 14210c57, Toward (1), 6 December 2026: of two rooms one
+// dials the other, and a take went only where this machine dialled, so
+// a build a room proved never reached the room that dialled it. A take
+// the node asks of a machine that dialled this one crosses that
+// machine's link, which runs apart from the node and may be older than
+// a carried take. The node reads the link's own word for it as it
+// connects.
+#[tokio::test]
+async fn a_take_is_handed_only_to_a_link_that_says_it_carries_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let take = crate::take::Take {
+        kind: crate::take::Kind::Mycelium,
+        path: PathBuf::from("/nix/store/abc-mycelium"),
+    };
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = shared.asks.take("tern", take.clone()) => refused,
+    };
+    assert_eq!(
+        refused,
+        Ok(Err("tern's link here is too old to carry a take".to_owned())),
+        "the node answers the take itself"
+    );
+    // Another machine's link says it carries one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "takes": true,
+    }});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.take("wren", take));
+    let next = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        next,
+        json!({"ask": 0, "asked": {"Take": {
+            "kind": "mycelium", "path": "/nix/store/abc-mycelium",
+        }}}),
+        "a link that says it carries a take is handed it: {next}"
+    );
+    // The words a link answers a take in, as they cross: a link is a
+    // process apart and may be another build.
+    let taken = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "ended": "took"});
+    said(
+        &mut writing,
+        &json!({"ask": 0, "reply": {"Ok": {"Taken": taken}}}),
+    )
+    .await;
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, asking).await,
+        Ok(Ok(Ok(Response::Taken(taken)))),
+        "what wren's link answers is the take's answer"
     );
 }
 

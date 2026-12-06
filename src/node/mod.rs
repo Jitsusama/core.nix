@@ -35392,8 +35392,10 @@ exec sleep 30 >/dev/null 2>&1
         format!(
             "skiff declares itself a worker, and a worker asks another machine to take a \
              build only where a link this node dialled says that machine is a worker of \
-             this one's, which none says of {machine} now: ask at {machine} itself, or at \
-             a machine that declares itself no worker, which this holds to nothing"
+             this one's, which none says of {machine} now: if {machine} is one, its link \
+             says so as it comes back after this node starts, so ask again then; if not, \
+             ask at {machine} itself, or at a machine that declares itself no worker, \
+             which this holds to nothing"
         )
     }
 
@@ -35553,6 +35555,190 @@ exec sleep 30 >/dev/null 2>&1
         shared.said.machines.send_modify(|moved| *moved += 1);
         let said = said_opening_times(never_left, 2).await;
         assert_eq!(said.len(), 2, "and asks again as the machines move");
+    }
+
+    /// A take a room's link was asked: whether its asker said its
+    /// node proved the build and passes it on, the build, and where
+    /// the room's answer goes.
+    type TakeAsked = (bool, crate::take::Take, tokio::sync::oneshot::Sender<Reply>);
+
+    /// Has `shared`'s node know `room` as a room beside it, reached by
+    /// a link that hands what this answers each take asked of it.
+    fn a_room_taking(shared: &Shared<Memory>, room: &str) -> mpsc::UnboundedReceiver<TakeAsked> {
+        let a_workers = crate::declared::Declared {
+            costs_money: true,
+            ..crate::declared::Declared::default()
+        };
+        let room = facts::Machine {
+            state: Readiness::Ready,
+            declared: Some(a_workers),
+            ..facts::measure(room, &facts::Sources::nowhere())
+        };
+        shared.store.put_machine(&room).expect("a room is known");
+        shared.asks.takes_asked_of(&room.name)
+    }
+
+    // KP0L6A's rulings of (a) and (q), and our council 000127 (F2,
+    // F6): one room at a time was held against a fake ask alone,
+    // since no room a node's test reached took an ask, so a node
+    // that asked every room at once, or took a room's word that it
+    // restarts as its take's ending, passed every test. Through
+    // links that take what they are asked, the node asks the first
+    // room by name, saying that it proved the build, and asks the
+    // next only once the first's `taken` fact says how its take
+    // ended.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_passes_the_build_it_proved_to_one_room_at_a_time_saying_it_proved_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_a_room_beside(dir.path(), None, &[]);
+        let mut tern = a_room_taking(&shared, "tern");
+        let mut wren = a_room_taking(&shared, "wren");
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: dir.path().join("store").join(store_entry("mycelium")),
+        };
+        let fact = |ended: &str, at: &str| {
+            json!({"kind": "mycelium", "path": take.path, "ended": ended,
+                "at": format!("2026-12-01T{at}:00Z")})
+        };
+        let _passing = passing_on(&shared);
+        proved(&shared.builds, &take);
+        let asked = tokio::time::timeout(PATIENCE, tern.recv()).await;
+        let Ok(Some((passed, asked, answer))) = asked else {
+            panic!("tern, the first by name, is asked");
+        };
+        assert_eq!(
+            (passed, &asked),
+            (true, &take),
+            "tern is asked the build, as one skiff's node proved and passes on"
+        );
+        let restarts = Response::Taken(fact("restarting", "12:00"));
+        answer.send(Ok(restarts)).expect("tern answers");
+        // Long past any wait but the one on tern's fact, which is ten
+        // minutes and more.
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(
+            wren.try_recv().is_err(),
+            "wren is asked nothing while tern's take hasn't ended"
+        );
+        let known = shared.store.machines();
+        let known = known.into_iter().find(|one| one.name == "tern");
+        let back = facts::Machine {
+            taken: Some(fact("took", "12:01")),
+            ..known.expect("skiff knows tern")
+        };
+        shared
+            .store
+            .put_machine(&back)
+            .expect("what tern said is kept");
+        shared.said.machines.send_modify(|moved| *moved += 1);
+        let asked = tokio::time::timeout(PATIENCE, wren.recv()).await;
+        let Ok(Some((passed, asked, _answer))) = asked else {
+            panic!("wren is asked once tern's fact says its take ended");
+        };
+        assert_eq!(
+            (passed, asked),
+            (true, take.clone()),
+            "wren is asked the same build, passed on as tern was"
+        );
+        // Only the passing says the word (a mutant that had a node
+        // say it of every take it asks walked past): what a client of
+        // skiff's asks of a room crosses as asked, so a take asked at
+        // a room's socket moves no room beside it.
+        let mut asking = std::pin::pin!(shared.has_take("wren", take.clone()));
+        let asked = tokio::select! {
+            biased;
+            asked = wren.recv() => asked,
+            reply = &mut asking => panic!("wren was asked nothing: {reply:?}"),
+        };
+        let Some((passed, asked, _answer)) = asked else {
+            panic!("wren is asked");
+        };
+        assert_eq!(
+            (passed, asked),
+            (false, take),
+            "a take a client asks says nothing of a proof"
+        );
+    }
+
+    // Our council 000127 (F4, F7): the passing heard no stop, so a
+    // node asked to stop went on asking rooms until its process was
+    // down, a room restarting on a build as the node that passed it
+    // went. The passing lives as long as the node takes clients. Our
+    // council 000128 (F10, F22) asked for the stop a node really
+    // meets, in the middle of a passing: tern's ask is out and wren
+    // waits its turn as the node stops taking clients, tern answers,
+    // and wren is asked nothing for the whole of the window, which
+    // the log says once (F21), as nothing else would tell that wren
+    // is asked by no node. A node that stopped before it proved the
+    // build asks nobody, and has no passing to say was cut short.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_stopped_taking_clients_passes_no_build_on() {
+        let window = crate::take::passed::WITHIN + Duration::from_secs(1);
+        let cut = "its node stopped before the passing was over, so a room it had yet to ask \
+                   is asked by no node, until one is asked to take the build";
+        let cut_short = || {
+            let mut said = crate::lines::said();
+            said.retain(|line| line.ends_with(cut));
+            said
+        };
+        for stops_first in [false, true] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let shared = skiff_a_room_beside(dir.path(), None, &[]);
+            let mut tern = a_room_taking(&shared, "tern");
+            let mut wren = a_room_taking(&shared, "wren");
+            let take = crate::take::Take {
+                kind: crate::take::Kind::Mycelium,
+                path: dir.path().join("store").join(store_entry("mycelium")),
+            };
+            let socket = bind(&dir.path().join("node").join("work.sock")).expect("it binds");
+            let mut taking = tokio::spawn(take_clients(
+                (Arc::new(socket), None),
+                None,
+                shared.clone(),
+                worker::Holdings::default(),
+            ));
+            let mut stop = async || {
+                taking.abort();
+                assert!(
+                    (&mut taking).await.is_err_and(|ended| ended.is_cancelled()),
+                    "the node stops taking clients"
+                );
+            };
+            if stops_first {
+                stop().await;
+                proved(&shared.builds, &take);
+                tokio::time::sleep(window).await;
+                assert!(tern.try_recv().is_err(), "tern is asked nothing");
+                assert_eq!(cut_short().len(), 1, "and no passing is said cut short");
+                continue;
+            }
+            proved(&shared.builds, &take);
+            let asked = tokio::time::timeout(PATIENCE, tern.recv()).await;
+            let Ok(Some((true, asked, answer))) = asked else {
+                panic!("tern is asked by a node that takes clients still");
+            };
+            assert_eq!(asked, take, "the build skiff proved");
+            stop().await;
+            assert_eq!(
+                cut_short(),
+                [format!(
+                    "take passed on no further: mycelium at {}, which this node proved: {cut}",
+                    take.path.display(),
+                )],
+                "the log says once that the passing was cut short"
+            );
+            let took = json!({"kind": "mycelium", "path": take.path, "ended": "took",
+                "at": "2026-12-01T12:00:00Z"});
+            // The ask is out apart from the passing, so it may be
+            // answered still, and nobody is there to hear it.
+            let _ = answer.send(Ok(Response::Taken(took)));
+            tokio::time::sleep(window).await;
+            assert!(
+                wren.try_recv().is_err(),
+                "wren, whose turn tern's answer would have brought, is asked nothing"
+            );
+        }
     }
 
     // Our council 000122: the maker was held only where its record
@@ -36074,6 +36260,121 @@ exec sleep 30 >/dev/null 2>&1
             "and its node is asked to restart"
         );
         stop(nodes).await;
+    }
+
+    // A take's word that a room beside this machine passed it on is
+    // the node's to read only of a take of its own machine, where it
+    // only has less taken. Kestrel has a build on trial: handed the
+    // same build as passed on, its node answers that it is on trial,
+    // which only a take passed on is answered. Asked outright it
+    // refuses as before, and the word said at skiff's socket of a
+    // take of kestrel isn't carried there, since a process at a
+    // socket isn't the node that proved a build.
+    #[tokio::test]
+    async fn a_node_reads_a_take_as_passed_on_only_where_it_names_its_own_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let asked = || take_of_kestrel(crate::take::Kind::Mycelium, &build);
+        let taken = ask(kestrel.clone(), asked()).await;
+        assert!(
+            matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+            "kestrel takes the build, which is then on trial there: {taken:?}"
+        );
+        let passed_on = || {
+            let said = json!({"machine": "kestrel", "kind": "mycelium", "path": build,
+                "from": "tern", "passed": true});
+            serde_json::from_value::<Request>(json!({"Take": said})).expect("a take reads")
+        };
+        let on_trial = ask(kestrel.clone(), passed_on()).await;
+        let Ok(Response::Taken(on_trial)) = on_trial else {
+            panic!("kestrel answers a take passed on of the build on trial: {on_trial:?}");
+        };
+        assert_eq!(
+            (&on_trial["path"], &on_trial["ended"]),
+            (&json!(build), &json!("on trial")),
+            "it says the build is on trial there already: {on_trial}"
+        );
+        let waits = format!(
+            "the build taken last, {0}, hasn't proved itself yet, so {0} waits: ask again \
+             once the `taken` fact says how that ended",
+            build.display()
+        );
+        assert_eq!(
+            ask(kestrel, asked()).await,
+            Err(waits.clone()),
+            "asked outright it refuses, as before"
+        );
+        assert_eq!(
+            ask(near_socket, passed_on()).await,
+            Err(waits),
+            "and the word said at skiff's socket isn't carried to kestrel"
+        );
+        stop(nodes).await;
+    }
+
+    // Our council 000127 (F15): the end of a link tells a room beside
+    // this one by the key its link came in by, and a worker this
+    // machine made that came in by a pinned key too would read as
+    // one. The node takes a build tern passed on while tern is no
+    // worker of its own, and refuses the same word once its own dial
+    // marked tern one.
+    #[tokio::test]
+    async fn a_node_takes_no_build_passed_on_by_a_worker_of_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
+        let build = stand_in_nix(&socket).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let passed_on = || {
+            let said = json!({"machine": "skiff", "kind": "mycelium", "path": build,
+                "from": "tern", "passed": true});
+            serde_json::from_value::<Request>(json!({"Take": said})).expect("a take reads")
+        };
+        let taken = ask(socket.clone(), passed_on()).await;
+        assert!(
+            matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+            "skiff takes what tern, a room beside it, passed on: {taken:?}"
+        );
+        store.mark_worker("tern", true);
+        assert_eq!(
+            ask(socket.clone(), passed_on()).await,
+            Err(
+                "tern is a worker of skiff's own, and skiff takes a build passed on only \
+                 from a room beside it"
+                    .to_owned()
+            ),
+            "and nothing a worker of its own passed on"
+        );
+        // Who passed it on is a process's word at this socket, so the
+        // refusal says the name as one line of a log.
+        store.mark_worker("te\nrn", true);
+        let said = json!({"machine": "skiff", "kind": "mycelium", "path": build,
+            "from": "te\nrn", "passed": true});
+        let odd = serde_json::from_value::<Request>(json!({"Take": said})).expect("a take reads");
+        assert_eq!(
+            ask(socket, odd).await,
+            Err(
+                "te rn is a worker of skiff's own, and skiff takes a build passed on only \
+                 from a room beside it"
+                    .to_owned()
+            ),
+            "and a name that holds a line's end is said as one line"
+        );
     }
 
     /// Once `file` is there, as a watch of its folder tells it.

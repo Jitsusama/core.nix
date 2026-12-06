@@ -35888,9 +35888,9 @@ mod tests {
 
     /// What skiff answers a sibling whose start its node answered as
     /// `handed_on` says and [`all_else_a_worker_asks`]: its run
-    /// refused as one that names no quest, the harness it asks skiff
-    /// to take as `no_harness` says, all else as a worker's is.
-    fn the_start_alone(handed_on: &Reply, no_harness: &str) -> BTreeMap<u64, Reply> {
+    /// refused as one that names no quest, all else as a worker's
+    /// is.
+    fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
         let refused = |does: &str| Err(format!("skiff {does} a worker"));
         BTreeMap::from([
             (1, handed_on.clone()),
@@ -35902,18 +35902,19 @@ mod tests {
             ),
             (5, refused("carries nothing for")),
             (6, refused("ends nothing for")),
-            (7, Err(no_harness.to_owned())),
+            (7, Err(NO_HARNESS_PASSED.to_owned())),
         ])
     }
 
-    /// What skiff, a room, answers a harness tern, a room a key
+    /// What skiff, a room, answers a harness tern, a room something
     /// proved to it, asks it to take.
     const NO_HARNESS_PASSED: &str = "skiff takes no harness for tern, a room beside it: a room \
                                      passes on only a build of mycelium it proved";
 
     /// What skiff, a room, answers `take`, which tern asks it as 2
-    /// after its start as [`a_room_asked`] tells, and the take skiff's
-    /// node was asked, if it was asked one.
+    /// after its start as [`a_room_asked`] tells, saying that its node
+    /// proved the build and passes it on, and the take skiff's node
+    /// was asked, if it was asked one.
     async fn a_take_asked_of_a_room(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
@@ -35926,6 +35927,18 @@ mod tests {
             kind,
             path: a_build().into(),
         };
+        a_room_asked_to_take(membership, shaped, declaring, take).await
+    }
+
+    /// What skiff, a room, answers `take`, which tern asks it as 2
+    /// after its start as [`a_room_asked`] tells, and the take skiff's
+    /// node was asked, if it was asked one.
+    async fn a_room_asked_to_take(
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        declaring: (bool, bool),
+        take: Frame,
+    ) -> (Reply, Option<crate::wire::Request>) {
         let (mut answers, heard) = a_room_heard(membership, shaped, declaring, vec![take]).await;
         let taken = heard
             .into_iter()
@@ -35938,11 +35951,11 @@ mod tests {
     // build only from the machine that made it, so with home out of
     // reach a build one room had proved reached no room beside it:
     // every take a room asks was refused as a worker's. A sibling
-    // a key proved is let the one take its node judges by its own
+    // something proved is let the one take its node judges by its own
     // key and floor, a build of mycelium, asked of that sibling's own
     // node.
     #[tokio::test]
-    async fn a_room_hands_its_node_a_build_of_mycelium_only_from_a_sibling_a_key_proved() {
+    async fn a_room_hands_its_node_a_build_of_mycelium_only_from_a_sibling_something_proved() {
         use crate::take::Kind::{Harness, Mycelium};
         let proven = || Proven {
             by: member("skiff"),
@@ -35961,40 +35974,40 @@ mod tests {
         assert_eq!(reply, handed_on, "answered by skiff's node");
         assert_eq!(taken, to_the_node, "as asked by the room a key proved");
 
-        // A take has a new build run here, so it goes by the key
-        // alone: the sibling this node dialled over a line of its SSH
-        // file, which proves a place and no name, is taken nothing
-        // from, whatever gates that end answers its workers by and
-        // whatever it asks. No end sends a take that way: a take
-        // crosses only from the end that dialled.
+        // The other half of each pair: the sibling this node dialled
+        // over a line of its SSH file, which no key came in by, and
+        // whatever gates that end answers its workers by. It passes
+        // on no harness either, nor a build asked of a third machine's
+        // node.
         let a_thirds = "skiff takes a build only from the machine whose node was asked it, and \
                         tern handed on one asked of wren's";
-        let unproven = "skiff takes no build for tern: no key this link came in by proved it \
-                        is tern";
         for gates in [false, true] {
-            for asked in [tern, ("tern", Harness), ("wren", Mycelium)] {
-                let (reply, taken) = a_take_asked_of_a_room(
-                    member("skiff"),
-                    dialled_by_a_line,
-                    (true, gates),
-                    asked,
-                )
-                .await;
-                assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
-            }
+            let by_a_line = |asked| {
+                a_take_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, gates), asked)
+            };
+            let (reply, taken) = by_a_line(tern).await;
+            assert_eq!(reply, handed_on, "answered by skiff's node");
+            assert_eq!(taken, to_the_node, "as asked by the room that line reached");
+            let (reply, taken) = by_a_line(("tern", Harness)).await;
+            assert_eq!((reply, taken), (Err(NO_HARNESS_PASSED.to_owned()), None));
+            let (reply, taken) = by_a_line(("wren", Mycelium)).await;
+            assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
         }
-        // A lasting machine that line reached is no sibling, and no
-        // key proved it.
+        // A line this node dialled proves a take only of a room beside
+        // it: a lasting machine that line reached is no sibling, and
+        // no key proved it.
         let (reply, taken) =
             a_take_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false), tern).await;
         let unkeyed = "skiff takes a build only when asked over a link its key proved, which \
                        this one isn't";
         assert_eq!((reply, taken), (Err(unkeyed.to_owned()), None));
 
-        // A sibling nothing proved is told the same, and a worker by
-        // its way in takes nothing, as before.
+        // A sibling nothing proved is told which proof it lacked, and
+        // a worker by its way in takes nothing, as before.
         let (reply, taken) =
             a_take_asked_of_a_room(member("skiff"), |end| end, (true, false), tern).await;
+        let unproven = "skiff takes no build for tern: nothing proved it is tern, neither the \
+                        key this link came in by nor this node's dial of a line of its SSH file";
         assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
         let borrowed = |end| Connection {
             worker: true,
@@ -36012,6 +36025,145 @@ mod tests {
         let (reply, taken) =
             a_take_asked_of_a_room(proven(), |end| end, (true, false), ("wren", Mycelium)).await;
         assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
+    }
+
+    /// The take of [`a_build`] tern asks as 2, as it crosses, saying
+    /// that tern's node passes the build on as `passed` says, or
+    /// nothing of it, as an end older than that word.
+    fn a_take_said(passed: Option<bool>) -> Frame {
+        let mut take = json!({"ask": 2, "from": "tern", "kind": "mycelium", "path": a_build()});
+        if let Some(passed) = passed {
+            take["passed"] = json!(passed);
+        }
+        serde_json::from_value(json!({"Take": take})).expect("a take reads")
+    }
+
+    // 20JEF4 7c50af67, and our council 000126 (F3 of three reviewers):
+    // a room told a take a room beside it passed on from one its
+    // maker asked by who asked alone, so every asker but the maker
+    // kept was heard as a room passing a build on, and a take asked
+    // at the socket of a room whose build refuses none there crossed
+    // as a passing would. The node that passes a build on says so in
+    // the frame, and a room hands its node a sibling's take only
+    // where it does.
+    #[tokio::test]
+    async fn a_room_takes_a_siblings_build_only_where_its_node_says_it_passed_it_on() {
+        let proven = || Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let unsaid = "skiff takes a build of mycelium from tern, a room beside it, only where \
+                      tern's node says it proved the build and passes it on, which this take \
+                      doesn't say: one asked at tern's socket is none, and a node older than \
+                      that word says it of none";
+        // An end older than the word, and one whose node was asked
+        // the take at its socket, each say none.
+        for said in [None, Some(false)] {
+            let before = said_times("it wasn't said to be one its node proved and passes on");
+            let take = a_take_said(said);
+            let (reply, taken) =
+                a_room_asked_to_take(proven(), |end| end, (true, false), take).await;
+            assert_eq!((reply, taken), (Err(unsaid.to_owned()), None), "{said:?}");
+            assert_eq!(
+                said_times(&format!(
+                    "tern asked skiff to take mycelium at {}, refused: it wasn't said to be \
+                     one its node proved and passes on",
+                    a_build()
+                )),
+                before + 1,
+                "and skiff's log says which build it refused, and why"
+            );
+            let take = a_take_said(said);
+            let (reply, taken) =
+                a_room_asked_to_take(member("skiff"), dialled_by_a_line, (true, false), take).await;
+            assert_eq!((reply, taken), (Err(unsaid.to_owned()), None), "{said:?}");
+        }
+        // Said, the take goes to the node, which is told it was.
+        let take = a_take_said(Some(true));
+        let (reply, taken) = a_room_asked_to_take(proven(), |end| end, (true, false), take).await;
+        assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
+        let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+        let passed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
+            "from": "tern", "passed": true}});
+        assert_eq!(told, passed, "as one a room beside it passed on");
+        // The frame writes the word only where it is said, so an end
+        // older than it reads a client's take as it always did.
+        for (said, written) in [(None, None), (Some(false), None), (Some(true), Some(true))] {
+            let frame = serde_json::to_value(a_take_said(said)).expect("a take writes");
+            let word = frame["Take"].get("passed").and_then(Value::as_bool);
+            assert_eq!(word, written, "{said:?}");
+        }
+
+        // The word adds to what proved the room, and stands in for
+        // none of it: a sibling nothing proved is refused as before.
+        let take = a_take_said(Some(true));
+        let (reply, taken) =
+            a_room_asked_to_take(member("skiff"), |end| end, (true, false), take).await;
+        let unproven = "skiff takes no build for tern: nothing proved it is tern, neither the \
+                        key this link came in by nor this node's dial of a line of its SSH file";
+        assert_eq!((reply, taken), (Err(unproven.to_owned()), None));
+
+        // And it is a room's word alone: the machine a key proved,
+        // which is no room beside this one, is heard as it always
+        // was, whatever it says, so nothing it asks is kept from
+        // being taken.
+        for said in [None, Some(true)] {
+            let mut take = a_take_said(said);
+            if let Frame::Take { ask, .. } = &mut take {
+                *ask = 1;
+            }
+            let keyed = Proven {
+                by: realm("kestrel"),
+                far: "tern".to_owned(),
+            };
+            let (_, taken) = a_take_as_handed_on(keyed, take).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            let asked = json!({"Take": {"machine": "kestrel", "kind": "mycelium",
+                "path": a_build(), "from": "tern"}});
+            assert_eq!(told, asked, "as one tern's node was asked: {said:?}");
+        }
+    }
+
+    // KP0L6A on (n), from our council 000121: a take a room refused
+    // a sibling before it reached the node left no line in that
+    // room's log, only the answer, so which build a room beside it
+    // had asked it to take was read nowhere on the room.
+    #[tokio::test]
+    async fn a_take_a_room_refuses_a_sibling_is_said_in_its_log() {
+        use crate::take::Kind::{Harness, Mycelium};
+        let proven = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let harness = format!(
+            "tern asked skiff to take harness at {}, refused: a room passes on no harness",
+            a_build()
+        );
+        let before = said_times(&harness);
+        let (reply, taken) =
+            a_take_asked_of_a_room(proven, |end| end, (true, false), ("tern", Harness)).await;
+        assert_eq!((reply, taken), (Err(NO_HARNESS_PASSED.to_owned()), None));
+        assert_eq!(said_times(&harness), before + 1, "a harness refused");
+
+        let unproved = format!(
+            "tern asked skiff to take mycelium at {}, refused: nothing proved which machine \
+             asked",
+            a_build()
+        );
+        let before = said_times(&unproved);
+        let (reply, taken) = a_take_asked_of_a_room(
+            member("skiff"),
+            |end| end,
+            (true, false),
+            ("tern", Mycelium),
+        )
+        .await;
+        assert!(reply.is_err() && taken.is_none(), "refused: {reply:?}");
+        assert_eq!(
+            said_times(&unproved),
+            before + 1,
+            "a sibling nothing proved"
+        );
     }
 
     /// A quest kestrel, which made skiff, said tern was given too.
@@ -36842,7 +36994,7 @@ mod tests {
             a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
         assert_eq!(
             answers,
-            the_start_alone(&handed_on, NO_HARNESS_PASSED),
+            the_start_alone(&handed_on),
             "all but a proven sibling's start is refused, its run for naming no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
@@ -36891,11 +37043,7 @@ mod tests {
         .await;
         assert_eq!(
             answers,
-            // A take goes by the key alone, which a line is none.
-            the_start_alone(
-                &handed_on,
-                "skiff takes no build for tern: no key this link came in by proved it is tern"
-            ),
+            the_start_alone(&handed_on),
             "all but the start of a sibling dialled so is refused, its run for no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
@@ -38849,6 +38997,51 @@ mod tests {
                 )
             );
         }
+    }
+
+    // Two mutants walked past: an end that framed every take its node
+    // asks as passed on, and one that framed none so. The dialling
+    // end writes the word only for a build its node says it proved
+    // and passes on, since a room beside takes a build by that word.
+    #[tokio::test]
+    async fn a_dialling_end_frames_a_take_as_passed_on_only_where_its_node_passed_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_asking_tern(dir.path(), dialled_by_a_line).await;
+        let take = || crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: a_build().into(),
+        };
+        let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
+        // The word as the frame writes it, which is what crosses.
+        let word_of = |frame: Option<&Frame>| {
+            let written = serde_json::to_value(frame.expect("a frame")).expect("it writes");
+            written["Take"].get("passed").and_then(Value::as_bool)
+        };
+        {
+            let mut asking = std::pin::pin!(asks.take("tern", take()));
+            let heard = tokio::select! {
+                biased;
+                heard = heard_until(&mut lines, takes) => heard,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            assert_eq!(
+                word_of(heard.last()),
+                None,
+                "a take its node was asked says nothing of a proof: {heard:?}"
+            );
+        }
+        let mut asking = std::pin::pin!(asks.take("tern", take()));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, takes) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        assert_eq!(
+            word_of(heard.last()),
+            Some(true),
+            "a build its node proved is said as passed on: {heard:?}"
+        );
     }
 
     /// A node at `socket` as a link another machine dialled finds it:
