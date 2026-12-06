@@ -40,12 +40,14 @@ Provider {
 
     // The programs a terminal's window can be running, by the layer of keys
     // its title gives it (KeyLayers.js's over), as their glyphs know them.
-    readonly property var inTerminal: ({ pi: "pi", neovim: "nvim", btop: "btop" })
+    readonly property var inTerminal: ({ pi: "pi", neovim: "nvim", btop: "btop",
+        portal: "portal" })
 
     // A window's glyph: its program's, by its entry's id, or, in a
     // terminal, that of the program its title says it's running.
     function glyphOf(window, entry) {
-        const running = inTerminal[KeyLayers.over(window.app_id ?? "", window.title ?? "")[0]];
+        const running = inTerminal[KeyLayers.over(window.app_id ?? "", window.title ?? "",
+            Theme.glyph.portal)[0]];
         return programGlyph(running ?? entry ?? window.app_id);
     }
 

@@ -1,32 +1,21 @@
 //! The leader's verbs: a float over the cell that names each key the
 //! leader takes, once the leader has waited as long as his editor's
-//! list of keys does (docs/design.md, Vi's Keys: which-key lists what
-//! can follow after 200 ms). It is laid as that list is, and as the
+//! list of keys does (docs/design.md, Vi's Keys; the key language says
+//! how long, which `language` reads). It is laid as that list is, and as the
 //! finder is: in the window's middle, on the floats' shade with a step
 //! of it round its words, never a line round it and nothing dimmed
 //! behind it, each key in the accent with its verb beside it and what
 //! the verb does after that. A window too narrow for what each does
 //! names the keys and verbs alone, and one too small for those says
-//! them on the portal's line.
-
-use std::time::Duration;
+//! them on the portal's line. The verbs are the ones the portal's keys
+//! list (`chords`), as the launcher lists them, so none is said here.
 
 use terminal_kit::layout::width;
 
+use crate::chords::{self, Verb};
 use crate::finder::{AROUND, Inks, STEP};
-use crate::frame::Frame;
+use crate::frame::{Float, Frame};
 use crate::theme::Theme;
-
-/// How long the leader waits before its verbs are named.
-pub const WAITS: Duration = Duration::from_millis(200);
-
-/// Each key the leader takes, its verb, and what the verb does.
-pub const VERBS: [(char, &str, &str); 4] = [
-    ('b', "back", "the cell shown before"),
-    ('f', "find", "any cell, by name"),
-    ('n', "next", "the next cell that needs you"),
-    ('w', "close", "leaves the cell running"),
-];
 
 /// The squares of shade between a key and its verb, and between a verb
 /// and what it does.
@@ -34,20 +23,16 @@ const GAP: u16 = 2;
 
 /// The verbs as the portal's line says them: each key and its verb.
 pub fn on_a_line() -> Vec<String> {
-    VERBS
+    chords::verbs()
         .iter()
-        .map(|(key, verb, _)| format!("{key} {verb}"))
+        .map(|Verb { key, verb, .. }| format!("{key} {verb}"))
         .collect()
 }
 
-/// Where the float lies, and what it holds.
+/// Where the verbs' float lies, and how its words are laid in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Laid {
-    /// The float's first square and row, and its size.
-    left: u16,
-    top: u16,
-    across: u16,
-    down: u16,
+    float: Float,
     /// The squares the widest verb takes.
     verb: u16,
     /// Whether there's room to say what each verb does.
@@ -69,10 +54,11 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
         columns.checked_sub(2 * (AROUND.0 + STEP.0))?,
         rows.checked_sub(2 * (AROUND.1 + STEP.1))?,
     );
-    let listed = u16::try_from(VERBS.len()).unwrap_or(u16::MAX);
-    let verb = widest(VERBS.iter().map(|(_, verb, _)| *verb));
+    let verbs = chords::verbs();
+    let listed = u16::try_from(verbs.len()).unwrap_or(u16::MAX);
+    let verb = widest(verbs.iter().map(|verb| verb.verb.as_str()));
     let named = 1 + GAP + verb;
-    let whole = named + GAP + widest(VERBS.iter().map(|(_, _, does)| *does));
+    let whole = named + GAP + widest(verbs.iter().map(|verb| verb.says.as_str()));
     if room.0 < named || room.1 < listed {
         return None;
     }
@@ -80,10 +66,7 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
     let across = if does { whole } else { named } + 2 * STEP.0;
     let down = listed + 2 * STEP.1;
     Some(Laid {
-        left: (columns - across) / 2,
-        top: (rows - down) / 2,
-        across,
-        down,
+        float: Float::centred(columns, rows, across, down),
         verb,
         does,
     })
@@ -92,22 +75,25 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
 /// Draws the float over the cell's `rows` rows of the frame, and says
 /// whether it did: it draws nothing where the window has no room.
 pub fn draw(frame: &mut Frame, rows: u16, theme: &Theme) -> bool {
-    let Some(laid) = laid(frame.columns, rows) else {
+    let Some(Laid {
+        float,
+        verb: widest,
+        does,
+    }) = laid(frame.columns, rows)
+    else {
         return false;
     };
     let inks = Inks::of(theme);
-    for row in laid.top..laid.top + laid.down {
-        frame.fill(laid.left, row, laid.across, inks.shade);
-    }
-    let first = laid.left + STEP.0;
+    frame.shade(float, inks.shade);
+    let first = float.left + STEP.0;
     let named = first + 1 + GAP;
-    let said = named + laid.verb + GAP;
-    for (row, (key, verb, does)) in (laid.top + STEP.1..).zip(VERBS) {
+    let said = named + widest + GAP;
+    for (row, Verb { key, verb, says }) in (float.top + STEP.1..).zip(chords::verbs()) {
         frame.write(first, row, &key.to_string(), inks.accent, 1);
-        frame.write(named, row, verb, inks.text, laid.verb);
-        if laid.does {
-            let room = laid.left + laid.across - STEP.0 - said;
-            frame.write(said, row, does, inks.muted, room);
+        frame.write(named, row, verb, inks.text, widest);
+        if does {
+            let room = float.left + float.across - STEP.0 - said;
+            frame.write(said, row, says, inks.muted, room);
         }
     }
     true

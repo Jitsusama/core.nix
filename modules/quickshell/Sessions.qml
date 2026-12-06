@@ -602,12 +602,12 @@ Singleton {
     // its record's `env` as the harness writes it in restore.json and hands
     // it over (its #1345): the fence, PI_SANDBOX and PI_SPAWNER alone, each
     // a plain word, so a fenced session never comes back unfenced (85PKB2,
-    // 2026-11-11, after Reopen Them All did so at 11:07): a fence whose value
-    // isn't one starts it under the strict fence. Anything else is left out,
-    // and said, since nothing fails silently (Viewers.startedAgain).
+    // 2026-11-11, after Reopen Them All did so at 11:07): the fence comes
+    // back as the harness ran it (SessionLines.fenceAgain). Anything else is
+    // left out, and said, since nothing fails silently.
     readonly property var passedOn: ["PI_SANDBOX", "PI_SPAWNER"]
     function startedWith(one) {
-        const again = Viewers.startedAgain(one.id, one.env, root.passedOn, wordsShown);
+        const again = SessionLines.startedAgain(one.id, one.env, root.passedOn, wordsShown);
         if (again.said !== "")
             console.warn(again.said);
         return again.kept;
@@ -4813,10 +4813,10 @@ Singleton {
     onUnreachedChanged: {
         const { left, back } = Waiting.moved(unreachedSaid, unreached);
         unreachedSaid = unreached;
-        if (left.length > 0)
-            console.info(SessionLines.leftOff(left, wordsShown));
-        if (back.length > 0)
-            console.info(SessionLines.noLongerLeftOff(back, wordsShown));
+        for (const line of SessionLines.leftOff(left, wordsShown))
+            console.info(line);
+        for (const line of SessionLines.noLongerLeftOff(back, wordsShown))
+            console.info(line);
     }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)

@@ -239,6 +239,10 @@ pub fn reach(
 /// back among them, and none filed an hour before whose question never
 /// went. Each keeps the questions it was asked in within `ASKED_FOR`
 /// before, by the moment stamped on each id, at most `ASKED_AT_MOST`.
+/// One that holds the most its owner was told of (`owing::worse`) is one
+/// ask told again as it grows, so it keeps each of those questions
+/// whatever its age: its owner may answer the first days on, and a reply
+/// is heard only by a question the line still holds (`shown::hear`).
 pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
     for entry in ledger.iter_mut().filter(|e| {
         e.open && super::owing::is_asked(e) && e.owner.as_deref() == Some(owner) && e.last_to == now
@@ -246,7 +250,11 @@ pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
         if !entry.asked.iter().any(|asked| asked == id) {
             entry.asked.push(id.to_owned());
         }
-        let since = (now - ASKED_FOR) * 1000;
+        let since = if entry.most_told.is_some() {
+            i64::MIN
+        } else {
+            (now - ASKED_FOR) * 1000
+        };
         entry
             .asked
             .retain(|asked| crate::mesh::stamped_at(asked).is_none_or(|ms| ms >= since));

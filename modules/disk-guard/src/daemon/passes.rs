@@ -585,11 +585,15 @@ impl Guard {
         no_pass_at_work(&mut self.passing, &self.beaten);
     }
 
-    /// Ends the telling of a clear and writes the status again, since a
-    /// held disk's waiting is judged by whether a pass is told on it: the
-    /// status the clear left says it neither waits nor clears.
+    /// Ends the telling of a clear, or of a producers' or ended trees'
+    /// pass, and writes the status again, since a held disk's waiting is
+    /// judged by whether a pass is told on it: the status the clear left
+    /// says it neither waits nor clears.
     pub(super) fn stop_telling(&mut self, tick: &Tick) {
         self.end_passing();
+        // Its passes are over, run or not, so a later one in this step on
+        // the same disk journals its own start.
+        self.started.clear();
         if let Err(error) = self.write_status(tick.wall) {
             say!("disk-guard: writing the status after a clear: {error}");
         }
@@ -699,6 +703,7 @@ impl Guard {
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
+        self.started.remove(&path);
         let last = LastPass {
             at: tick.wall,
             path,

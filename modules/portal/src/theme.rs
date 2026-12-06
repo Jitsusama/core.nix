@@ -28,7 +28,7 @@ pub struct Theme {
 }
 
 /// The marks the portal draws, each by what it means in the theme.
-const MARKS: [&str; 9] = [
+const MARKS: [&str; 10] = [
     "cursor",
     "separator",
     "more",
@@ -38,6 +38,7 @@ const MARKS: [&str; 9] = [
     "running",
     "pending",
     "stopped",
+    "portal",
 ];
 
 impl Theme {

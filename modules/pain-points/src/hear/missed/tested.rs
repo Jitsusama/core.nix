@@ -439,20 +439,33 @@ fn clock(at: &str) -> bool {
 
 /// The times of the misses in `before` at the clock time `at`, in the day
 /// before `now_ms`, as each line's own clock has it: the one an ask about
-/// it showed, as only that day's are asked of.
-fn at_the_clock(before: &str, at: &str, now_ms: i64) -> Vec<String> {
+/// it showed, as only that day's are asked of. Each comes with its line's
+/// owner, where it names one plainly, so that whoever is refused for two
+/// in a minute can tell their own without reading the ledger.
+fn at_the_clock(before: &str, at: &str, now_ms: i64) -> Vec<(String, Option<String>)> {
     let since = now_ms - 24 * 3600 * 1000;
     before
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter_map(|read| read["at"].as_str().map(str::to_owned))
-        .filter(|stamp| stamp.get(11..16) == Some(at))
-        .filter(|stamp| {
+        .filter_map(|read| {
+            let owner = read["owner"].as_str().filter(|owner| owned::plain(owner));
+            Some((read["at"].as_str()?.to_owned(), owner.map(str::to_owned)))
+        })
+        .filter(|(stamp, _)| stamp.get(11..16) == Some(at))
+        .filter(|(stamp, _)| {
             stamp
                 .parse::<jiff::Timestamp>()
                 .is_ok_and(|then| (since..=now_ms).contains(&then.as_millisecond()))
         })
         .collect()
+}
+
+/// A miss's time with whose it is, as a refusal for two in a minute names
+/// each.
+fn of_whom((stamp, owner): &(String, Option<String>)) -> String {
+    owner
+        .as_ref()
+        .map_or_else(|| stamp.clone(), |owner| format!("{stamp} ({owner}'s)"))
 }
 
 /// Puts what's `said` on the line of the one miss at `at` in `ledger`: its
@@ -475,14 +488,14 @@ fn name_in_at<'a>(
             .any(|read| read["at"].as_str() == Some(at));
         let stamp = if !exact && clock(at) {
             let stamps = at_the_clock(before, at, now_ms);
-            let [stamp] = &stamps[..] else {
+            let [(stamp, _)] = &stamps[..] else {
                 let what = if stamps.is_empty() {
                     format!("no miss in {name} of the last day is at {at}")
                 } else {
                     format!(
                         "{} misses in {name} of the last day are at {at}: {}",
                         stamps.len(),
-                        stamps.join(", ")
+                        stamps.iter().map(of_whom).collect::<Vec<_>>().join(", ")
                     )
                 };
                 let failed = Failure::new(Exit::NotFound, what);
@@ -1232,17 +1245,24 @@ mod tests {
             said.contains(that),
             "what it said didn't name the miss whole: {said}"
         );
-        // Two of the day in one minute are each named, and none is taken.
-        let twice = format!("{text}{}", line("2026-12-01T18:05:40-05:00"));
+        // More of the day in one minute are each named with whose it is,
+        // where its line names an owner plainly, and none is taken: on 6
+        // December an owner refused for two couldn't tell its own.
+        let twice = format!(
+            "{text}{{\"at\":\"2026-12-01T18:05:40-05:00\",\"owner\":\"8VBQXO\"}}\n\
+             {{\"at\":\"2026-12-01T18:05:51-05:00\",\"owner\":\"a\\u202eb\"}}\n"
+        );
         let path = ledger("clock-twice", &twice);
         let failed = name_in_at(&path, "18:05", why, now_ms).expect_err("took one of two");
+        let each = format!(
+            "{that} (IKQ63G's), 2026-12-01T18:05:40-05:00 (8VBQXO's), 2026-12-01T18:05:51-05:00"
+        );
         assert!(
             matches!(failed.exit, Exit::NotFound)
-                && failed.what.contains(that)
-                && failed.what.contains("18:05:40")
+                && failed.what.ends_with(&each)
                 && !failed.what.contains(days_ago)
                 && fs::read_to_string(&path).expect("the ledger") == twice,
-            "two misses in one minute weren't refused naming each: {}",
+            "misses in one minute weren't refused naming each with its owner: {}",
             failed.what
         );
         let failed = name_in_at(&path, "18:30", why, now_ms).expect_err("named none");

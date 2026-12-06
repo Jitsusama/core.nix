@@ -309,7 +309,7 @@ function weighingAmong(held, key, measure, place) {
 }
 
 // The rows the foot weighs keys for, of `rows` listed: each, but only the
-// first of a run that says its keys are alike by the word they share
+// first of those that say their keys are alike by the word they share
 // (`keysAlike`), since the rest weigh the same, and the `selected`, which
 // says more. The room is then what every row would give, so it never
 // widens as the selection walks them. Each of Emoji's 1,924 rows weighed as
@@ -319,18 +319,18 @@ function toWeigh(rows, selected) {
     return weighedWith(rows, weighedAt(rows), selected);
 }
 
-// Where in `rows` the rows weighed with no selection stand. Only the row
-// before says whether one is, so a selection adds itself and moves none,
+// Where in `rows` the rows weighed with no selection stand. Only the rows
+// before say whether one is, so a selection adds itself and moves none,
 // and a list shown again keeps these whatever is selected in it.
 function weighedAt(rows) {
     const at = [];
-    let alike = "";
+    const met = new Set();
     rows.forEach((row, place) => {
         const like = row.keysAlike ?? "";
-        if (like === "" || like !== alike) {
+        if (like === "" || !met.has(like)) {
             at.push(place);
         }
-        alike = like;
+        met.add(like);
     });
     return at;
 }
