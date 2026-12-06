@@ -14,12 +14,25 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use mycelium::facts::{self, Machine, Readiness};
 use mycelium::room::{Cores, InHand, Pressure, Room, Takes};
 use serde_json::{Value, json};
 
 const GIB: u64 = 1 << 30;
+
+/// How long a follower is given to say its first line.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// A folder of this account's alone to write, whatever umask the test
+/// runs under, as the command asks of the folder its file is kept in.
+fn state() -> tempfile::TempDir {
+    let state = tempfile::tempdir().expect("a folder");
+    let own = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(state.path(), own).expect("it is this account's alone");
+    state
+}
 
 /// `program` made `mycelium pack --cordon FILE` over `state`, told of
 /// no node: not the socket a room's node tells what it holds, nor the
@@ -200,7 +213,7 @@ impl Drop for Following {
 
 #[test]
 fn it_cordons_the_machine_held_to_go_by_what_the_node_and_its_kits_file_say() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     let machines = held_of_skiff(state.path());
     let heard = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
     let kits = format!("{heard}\t/kit/new\n");
@@ -235,7 +248,7 @@ fn it_cordons_the_machine_held_to_go_by_what_the_node_and_its_kits_file_say() {
 
 #[test]
 fn with_no_reading_kept_it_cordons_none_and_lifts_what_its_file_names() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     let file = state.path().join("cordon.json");
     let output = asked(state.path(), &file);
     assert!(output.status.success(), "it ends well: {output:?}");
@@ -261,7 +274,7 @@ fn with_no_reading_kept_it_cordons_none_and_lifts_what_its_file_names() {
 
 #[test]
 fn its_file_has_no_write_bit_but_its_owners_under_the_loosest_umask() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     let file = state.path().join("cordon.json");
     std::fs::write(&file, cordoning_skiff()).expect("a file");
     let mut loose = Command::new("sh");
@@ -282,7 +295,7 @@ fn its_file_has_no_write_bit_but_its_owners_under_the_loosest_umask() {
 
 #[test]
 fn a_file_it_cant_keep_is_said_in_its_line_and_ends_it_badly() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     let file = state.path().join("cordon.json");
     std::fs::create_dir(&file).expect("a folder where the file goes");
     let output = asked(state.path(), &file);
@@ -308,30 +321,43 @@ fn a_file_it_cant_keep_is_said_in_its_line_and_ends_it_badly() {
 
 #[test]
 fn a_folder_that_isnt_its_own_alone_to_write_ends_it_at_once() {
-    let state = tempfile::tempdir().expect("a folder");
-    let loose = state.path().join("loose");
-    std::fs::create_dir(&loose).expect("a folder");
-    let anyone = std::fs::Permissions::from_mode(0o777);
-    std::fs::set_permissions(&loose, anyone).expect("anyone may write it");
+    let state = state();
+    let loose = |name: &str, mode: u32| {
+        let folder = state.path().join(name);
+        std::fs::create_dir(&folder).expect("a folder");
+        let loose = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(&folder, loose).expect("others may write it");
+        folder
+    };
+    let anyone = loose("anyone", 0o777);
     let stood = cordoning_skiff();
+    std::fs::write(anyone.join("cordon.json"), &stood).expect("a file");
     let plain = state.path().join("plain");
     std::fs::write(&plain, "no folder").expect("a file");
-    let missing = state.path().join("none");
-    for folder in [&loose, &plain, &missing] {
-        let file = folder.join("cordon.json");
-        if folder == &loose {
-            std::fs::write(&file, &stood).expect("a file");
-        }
-        let output = asked(state.path(), &file);
+    let mut folders = vec![
+        (anyone.clone(), "may be written by its group or anyone"),
+        (
+            loose("group", 0o770),
+            "may be written by its group or anyone",
+        ),
+        (plain, "its folder is a file"),
+        (state.path().join("none"), "its folder: "),
+    ];
+    // The root folder is root's, so another account's to all but root.
+    if !rustix::process::geteuid().is_root() {
+        folders.push((PathBuf::from("/"), "its folder is another account's"));
+    }
+    for (folder, why) in folders {
+        let output = asked(state.path(), &folder.join("cordon.json"));
         assert!(!output.status.success(), "it ends badly: {output:?}");
         assert!(output.stdout.is_empty(), "having decided nothing");
         let said = String::from_utf8_lossy(&output.stderr);
         assert!(
-            said.contains("cordon.json") && said.contains("its folder"),
-            "it says which file, and that its folder is why: {said}"
+            said.contains("cordon.json") && said.contains(why),
+            "it says which file, and that {why}: {said}"
         );
     }
-    let left = std::fs::read_to_string(loose.join("cordon.json"));
+    let left = std::fs::read_to_string(anyone.join("cordon.json"));
     assert_eq!(
         left.expect("the file"),
         stood,
@@ -340,8 +366,29 @@ fn a_folder_that_isnt_its_own_alone_to_write_ends_it_at_once() {
 }
 
 #[test]
+fn a_bare_file_name_is_kept_in_the_folder_it_runs_in() {
+    let state = state();
+    let file = state.path().join("cordon.json");
+    std::fs::write(&file, cordoning_skiff()).expect("a file");
+    let output = pack(state.path(), Path::new("cordon.json"))
+        .current_dir(state.path())
+        .output()
+        .expect("mycelium runs");
+    assert!(output.status.success(), "it ends well: {output:?}");
+    assert_eq!(
+        line(&output),
+        json!({"cordoned": null, "why": "no_reading"})
+    );
+    assert_eq!(
+        kept(&file)["lifted"],
+        "skiff",
+        "the file there is the one kept"
+    );
+}
+
+#[test]
 fn a_node_that_doesnt_answer_decides_nothing_and_leaves_the_file() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     held_of_skiff(state.path());
     let file = state.path().join("cordon.json");
     let stood = cordoning_skiff();
@@ -363,7 +410,7 @@ fn a_node_that_doesnt_answer_decides_nothing_and_leaves_the_file() {
 
 #[test]
 fn following_it_says_a_pass_that_decided_nothing_and_goes_on() {
-    let state = tempfile::tempdir().expect("a folder");
+    let state = state();
     held_of_skiff(state.path());
     let file = state.path().join("cordon.json");
     let mut following = pack(state.path(), &file);
@@ -373,15 +420,17 @@ fn following_it_says_a_pass_that_decided_nothing_and_goes_on() {
         .stderr(Stdio::piped());
     let mut following = Following(following.spawn().expect("mycelium runs"));
     let said = following.0.stderr.take().expect("what it says");
-    let mut said = BufReader::new(said).lines();
-    let told = said.find_map(|line| {
-        let line = line.expect("a line");
-        line.contains("couldn't read the node").then_some(line)
+    let (telling, told) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let first = BufReader::new(said).lines().next();
+        let _ = telling.send(first.and_then(Result::ok));
     });
-    assert!(told.is_some(), "it says the node didn't answer");
-    // Long enough for a pass that ended on that to be gone; the next
-    // pass is a minute on.
-    std::thread::sleep(std::time::Duration::from_millis(300));
-    let ended = following.0.try_wait().expect("it is asked after");
-    assert!(ended.is_none(), "and goes on to the next pass: {ended:?}");
+    let first = told.recv_timeout(PATIENCE).expect("it says a line in time");
+    let first = first.expect("a line, not its end");
+    // A pass alone ends on this, and says so as `mycelium: ...`; only
+    // a follower says it as the command's own line and goes on.
+    assert!(
+        first.starts_with("mycelium pack: couldn't read the node"),
+        "it says the pass that decided nothing as a follower does: {first}"
+    );
 }

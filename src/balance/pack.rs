@@ -2608,51 +2608,65 @@ mod tests {
             lifted("skiff"),
             "or the one it lifted"
         );
+        let unheld = |standing: &Standing| act(None, &[], standing, at).file;
+        assert_eq!(
+            unheld(&cordoning("skiff", at, -31)),
+            Some(Cordon::lifting(Some("skiff"), at)),
+            "where nothing is held too, as while a follower's readings are ahead with it"
+        );
         let next = at + jiff::SignedDuration::from_mins(1);
-        let again = act(
-            Some(&reading),
-            &alike(),
-            &lifting(Some("skiff"), next, 60),
-            next,
+        let after = |ahead: &Standing| {
+            let lift = act(Some(&reading), &alike(), ahead, at).file;
+            let stands = Standing::Kept(lift.expect("a lift"));
+            let act = act(Some(&reading), &alike(), &stands, next);
+            (act.cordoned, act.why)
+        };
+        assert_eq!(
+            after(&cordoning("skiff", at, -31)),
+            (Some("skiff".to_owned()), Why::Held),
+            "so the machine held is named again the pass after that lift"
         );
         assert_eq!(
-            (again.cordoned.as_deref(), again.why),
-            (Some("skiff"), Why::Held),
-            "so the machine held is named again the next pass"
-        );
-        let other = act(
-            Some(&reading),
-            &alike(),
-            &lifting(Some("osprey"), next, 60),
-            next,
-        );
-        assert_eq!(
-            (other.cordoned, other.why),
+            after(&cordoning("osprey", at, -31)),
             (None, Why::Lately),
-            "and no other is within a window"
+            "and no other is within a window of it"
         );
     }
 
-    // A file's time is its loop's last pass, so one a window old is of
-    // a loop that stopped, and its cordon lapsed with it. Lifting it
-    // now would begin a window in which nothing had been cordoned.
+    // A file's time is the last pass that kept its cordon, so one a
+    // window old lapsed then, whether its loop stopped or its node went
+    // that long unanswered. Lifted as of now it would begin a window in
+    // which nothing had been cordoned, and left as it stood the file
+    // would go on naming a machine its loop says isn't cordoned, so it
+    // is lifted as of its own time.
     #[test]
-    fn a_cordon_a_window_old_is_left_as_it_stands_and_begins_no_window() {
+    fn a_cordon_a_window_old_is_lifted_as_of_its_own_time_and_begins_no_window() {
         let (reading, at) = held_of("skiff");
         let lifts = |seconds: i64| act(None, &[], &cordoning("osprey", at, seconds), at).file;
         assert_eq!(
             lifts(LAST_SECONDS - 1),
             Some(Cordon::lifting(Some("osprey"), at)),
-            "one within the window is lifted where nothing is held"
+            "one within the window is lifted as of now"
         );
-        assert_eq!(lifts(LAST_SECONDS), None, "one a window old is left");
+        let lapsed = lifts(LAST_SECONDS).expect("a lift");
+        let then = at - jiff::SignedDuration::from_secs(LAST_SECONDS);
+        assert_eq!(
+            lapsed,
+            Cordon::lifting(Some("osprey"), then),
+            "one a window old as of when it was last kept"
+        );
         let next = at + jiff::SignedDuration::from_mins(1);
-        let old = cordoning("osprey", next, LAST_SECONDS + 60);
-        let act = act(Some(&reading), &alike(), &old, next);
+        let stands = Standing::Kept(lapsed);
+        assert_eq!(
+            act(None, &[], &stands, next).file,
+            None,
+            "which is left as it is from there"
+        );
+        let act = act(Some(&reading), &alike(), &stands, next);
         assert_eq!(
             (act.cordoned.as_deref(), act.why),
             (Some("skiff"), Why::Held),
-            "so another machine is named the next pass, as had none passed between"
+            "so another machine is named the pass after, with no window to wait"
         );
     }
 

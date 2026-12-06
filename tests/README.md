@@ -115,7 +115,8 @@ reader.
   writing no file where no reading is kept, lifting what its file
   names there with no write bit but its owner's under the loosest
   umask, saying in its line a file it can't keep and ending badly,
-  ending at once on a folder that isn't its own alone to write, and
+  ending at once on a folder that isn't its own alone to write,
+  keeping a file named bare in the folder it runs in, and
   deciding nothing, the file left as it stood, where a reading names
   a machine and the node doesn't answer, which a follower says and
   goes on from
