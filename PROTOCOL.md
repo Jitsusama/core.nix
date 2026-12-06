@@ -3394,7 +3394,11 @@ carries are kept, and whose carry this machine's link says `proven`
 to its own node (The Socket, below), and it speaks against an end
 that says `releases` where it names another machine: that end's word
 is taken as unsaid
-from the link's opening, and the log says so. It is weighed by what
+from the link's opening, and the log says so, and how a record that
+names the wrong machine is mended. A record that names a machine
+names another than any end whose own name no machine is kept by, so
+it speaks against that end too; where it names none, such an end's
+word stands as where the record can't be read. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any

@@ -3061,6 +3061,8 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
 /// node that shares no quests and so keeps none, leave the word
 /// standing, which PROTOCOL.md says a machine's making closes. The
 /// last it gives back is whether the record spoke against the word.
+/// The log says how a record that is itself the wrong one is
+/// mended, since the machine it speaks against is told nothing.
 fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello, bool) {
     if !(exchange.as_ref()).is_some_and(Exchange::made_by_another) {
         return (exchange, other, false);
@@ -3068,7 +3070,8 @@ fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello
     said!(
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
-         declares and told of no handover",
+         declares and told of no handover; a record that names the wrong machine is \
+         mended by removing `made-by` from this machine's state with its node stopped",
         other.machine
     );
     let other = Hello {
