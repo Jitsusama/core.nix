@@ -1749,6 +1749,20 @@ async fn a_word_of_a_line_held_back_counts_as_said_when_its_end_made_it() {
         naming(&store, &left)
     );
 
+    // Council 20261206T181326055-000053 (F1, F6, F12): an end
+    // stamps both by one clock, so a word made in the mark's own
+    // millisecond is the ordinary tie, and it is from before the
+    // mark: the end said it, then sent the line and marked.
+    let tied = says(&store, "OWN001", &["@TERN01"]);
+    let taken = held_as_of(&socket, "tern", &tied, wall - 1_000).await;
+    assert_eq!(taken, noted, "the word is taken");
+    tokio::time::sleep(A_WHILE).await;
+    assert!(
+        told(&store, &tied).is_empty() && naming(&store, &tied).is_empty(),
+        "nor does one made in the mark's own millisecond: {:?}",
+        naming(&store, &tied)
+    );
+
     // No word counts as said later than its node took it.
     store
         .mark_apart(wall + 300_000)

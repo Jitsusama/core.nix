@@ -42132,6 +42132,12 @@ mod tests {
         let (hearing, mut heard) = mpsc::unbounded_channel();
         marking_node(dir.path(), &kestrel, hearing);
         let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // The wall clock moves on from when the link began, so a
+        // word that said that time over again would show.
+        let began = now();
+        while now() <= began {
+            tokio::task::yield_now().await;
+        }
         // Wren's session is known here and isn't skiff's: held back.
         let held = line(&kestrel, "KES001", "WREN09", 1);
         let mut said = async |fare: &str| {
@@ -42142,11 +42148,19 @@ mod tests {
                     .expect("the node hears on");
                 let lines = word["lines"].as_array().expect("its lines");
                 if lines.iter().any(|line| line[0] == held && line[1] == fare) {
-                    return mark;
+                    return (word["made"].as_i64(), mark);
                 }
             }
         };
-        said("held").await;
+        // Council 20261206T181326055-000053 (F2, F5, F15): the word
+        // says when it was made, not when its link began, and the
+        // word that the line was held back was made no later than
+        // the mark its end wrote as the line went.
+        let (held_made, _) = said("held").await;
+        assert!(
+            held_made.is_some_and(|made| made > began),
+            "its word was made since the link began at {began}: {held_made:?}"
+        );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
             "its node took that word, so no mark of its own stands"
@@ -42156,10 +42170,15 @@ mod tests {
         says(&mut writing, &[reached_by("s-new", &["WREN09"])]).await;
         let went = keeps_until(&mut lines, |heard| times(heard, &held) > 0).await;
         assert_eq!(times(&went, &held), 1, "the line goes once: {went:?}");
-        let mark = said("sent").await;
+        let (sent_made, mark) = said("sent").await;
         assert!(
             mark.is_some_and(|at| now() - at < 3_600_000),
             "it stood apart as its node heard the line was sent: {mark:?}"
+        );
+        assert!(
+            held_made <= mark && held_made <= sent_made,
+            "the held word, made at {held_made:?}, is from no later than the mark \
+             {mark:?} or the word that the line was sent, {sent_made:?}"
         );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
