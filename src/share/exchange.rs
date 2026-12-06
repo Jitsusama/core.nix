@@ -177,8 +177,37 @@ impl Places {
     ///
     /// When `id` isn't a quest's id or `worker` can't be a machine's name,
     /// so a mark is never written outside `given`, or when it can't be
-    /// written.
+    /// written, or this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]).
     pub fn give(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
+        self.give_held(worker, id)
+    }
+
+    /// Holds this machine's gifts, the marks in `given`, for writing
+    /// or taking one, under a lock on `given.lock` in its state: each
+    /// word of a person's that gives a quest or takes it back holds
+    /// them, as does a carry's seat as it is given
+    /// ([`Self::seat_for_a_carry`]) and as it is taken back
+    /// ([`Self::take_back_a_carrys`]), so none of them comes between
+    /// another's look at a mark and what it then does with it.
+    /// Whoever holds a quest's ledger too takes that first. Reading a
+    /// mark holds nothing, nor does a quest's end
+    /// ([`Self::take_back_from_all`]).
+    fn holds_gifts(&self) -> io::Result<fs::File> {
+        fs::create_dir_all(&self.state)?;
+        let at = self.state.join("given.lock");
+        let lock = match fs::File::open(&at) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => fs::File::create(&at)?,
+            opened => opened?,
+        };
+        rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
+        Ok(lock)
+    }
+
+    /// Gives quest `id` to worker `worker` as [`Self::give`] does, for
+    /// one that holds this machine's gifts already.
+    fn give_held(&self, worker: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -210,8 +239,36 @@ impl Places {
     /// # Errors
     ///
     /// When `id` isn't a quest's id or `worker` can't be a machine's name,
-    /// or its mark can't be taken away.
+    /// or its mark can't be taken away, or this machine's gifts can't
+    /// be held ([`Self::holds_gifts`]).
     pub fn take_back(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
+        self.take_back_held(worker, id)
+    }
+
+    /// Takes back from worker `worker` the seat on quest `id` a carry
+    /// gave it ([`Self::seat_for_a_carry`]), as [`Self::take_back`]
+    /// takes a gift, only where its mark still reads as the carry's
+    /// own ([`Self::seated_for_a_carry`]): the look and the taking
+    /// are made holding this machine's gifts, as a person's word
+    /// that gives the quest holds them, so a gift made as the carry
+    /// is refused either stands before the look, and is left, or
+    /// waits until the seat is gone. Answers whether it was taken.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::take_back`].
+    pub fn take_back_a_carrys(&self, worker: &str, id: &str) -> io::Result<bool> {
+        let _gifts = self.holds_gifts()?;
+        if !self.seated_for_a_carry(worker, id) {
+            return Ok(false);
+        }
+        self.take_back_held(worker, id).map(|()| true)
+    }
+
+    /// Takes quest `id` back from worker `worker` as [`Self::take_back`]
+    /// does, for one that holds this machine's gifts already.
+    fn take_back_held(&self, worker: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -392,6 +449,7 @@ impl Places {
     ///
     /// As [`Self::give`], or when the mark can't be written.
     pub fn give_to_write(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
         // Given so already, its mark is left as it stands: written again
         // it would read for a moment as given only to read, and a link
         // looking then would drop all it asks of the worker.
@@ -409,7 +467,7 @@ impl Places {
             );
             return Ok(());
         }
-        self.give(worker, id)?;
+        self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), WRITES)
     }
 
@@ -440,13 +498,14 @@ impl Places {
     ///
     /// As [`Self::give`], or when the mark can't be written.
     pub fn give_a_seat(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
         self.seat_by_hand(worker, id)?;
         // Either mark is left as it stands, as a writer's is.
         let stands = self.given_a_seat(worker, id) || self.given_to_write(worker, id);
         if may_be_machine(worker) && stands {
             return Ok(());
         }
-        self.give(worker, id)?;
+        self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), SEATED)
     }
 
@@ -476,10 +535,11 @@ impl Places {
     ///
     /// As [`Self::give`], or when the mark can't be written.
     pub fn seat_for_a_carry(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
         if may_be_machine(worker) && self.given(worker, id) {
             return Ok(());
         }
-        self.give(worker, id)?;
+        self.give_held(worker, id)?;
         let mark = self.given_to(worker).join(id);
         let marked = fs::write(&mark, ASKED);
         if marked.is_err() {
@@ -521,7 +581,9 @@ impl Places {
     /// Marks a carry of quest `id` to worker `to` as one this node
     /// asks of `from`'s node and has no answer to yet, in
     /// `asking/<to>/<id>` of this machine's state, holding `from` on
-    /// one line. The ask that gives the carry's seat
+    /// one line, and on the next, where `began` says the ask marks
+    /// `to` as beginning the quest too ([`Self::begun_beside`]), that
+    /// it does ([`Self::carry_began`]). The ask that gives the carry's seat
     /// ([`Self::seat_for_a_carry`]) makes it first, so a seat given so
     /// never stands without it while an ask is out, and a node that
     /// starts on one knows it was stopped as it waited
@@ -532,7 +594,7 @@ impl Places {
     /// When `id` isn't a quest's id or `to` can't be a machine's name,
     /// so a mark is never written outside `asking`, or when it can't
     /// be written.
-    pub fn asking_a_carry(&self, to: &str, id: &str, from: &str) -> io::Result<()> {
+    pub fn asking_a_carry(&self, to: &str, id: &str, from: &str, began: bool) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(to) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -542,7 +604,47 @@ impl Places {
         let asking = self.state.join("asking").join(to);
         fs::create_dir_all(&asking)?;
         let from = from.lines().next().unwrap_or_default();
-        fs::write(asking.join(id), format!("{from}\n"))
+        let began = if began { BEGAN_FOR_A_CARRY } else { "" };
+        fs::write(asking.join(id), format!("{from}\n{began}"))
+    }
+
+    /// Whether the carry of quest `id` to worker `to` this node asked
+    /// and has no answer to ([`Self::asking_a_carry`]) is the one
+    /// that marked `to` as beginning the quest too
+    /// ([`Self::begun_beside`]), so that mark is the carry's to take
+    /// away with its seat ([`Self::began_no_more`]): never where the
+    /// mark stood before the ask, or the carry's can't be read.
+    #[must_use]
+    pub fn carry_began(&self, to: &str, id: &str) -> bool {
+        if !is_quest(id) || !may_be_machine(to) {
+            return false;
+        }
+        let mark = self.state.join("asking").join(to).join(id);
+        let regular = fs::symlink_metadata(&mark).is_ok_and(|mark| mark.is_file());
+        let mark = regular.then(|| fs::read_to_string(&mark).ok()).flatten();
+        mark.is_some_and(|mark| mark.lines().nth(1) == Some(BEGAN_FOR_A_CARRY.trim_end()))
+    }
+
+    /// Takes away the mark of worker `worker` as beginning quest `id`
+    /// too, which a carry's ask made ([`Self::begun_beside`]) and
+    /// takes back with the seat it gave. None there is none to take.
+    ///
+    /// # Errors
+    ///
+    /// When the mark stands and can't be taken away.
+    pub fn began_no_more(&self, worker: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(worker) {
+            return Ok(());
+        }
+        let begun = self.state.join("begun").join(worker);
+        let taken = fs::remove_file(begun.join(id));
+        // The folder holds what that worker began too, so it goes only
+        // once empty, and one that stays is let be.
+        let _ = fs::remove_dir(&begun);
+        match taken {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// Takes away the mark of a carry of quest `id` to worker `to`
@@ -633,10 +735,11 @@ impl Places {
         // Given so already, its mark is left as it stands: written again
         // it would read for a moment as given none of them, and a link
         // looking then would leave home what it is owed.
+        let _gifts = self.holds_gifts()?;
         if self.given_attachments(worker, id) {
             return Ok(());
         }
-        self.give(worker, id)?;
+        self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), ATTACHED)
     }
 
@@ -717,10 +820,11 @@ impl Places {
     /// alone. A node that asks another machine's node to carry such a
     /// quest marks the machine it goes to so before it seats it
     /// ([`crate::carry::through::seat_for_asked`]). The mark is kept
-    /// for good, as each worker's own is, whatever becomes of the
-    /// seat, and counts among the [`MOST_BEGUN`] of that worker's
-    /// that stand here while the quest is shared. One that stands is
-    /// left as it is.
+    /// as each worker's own is, and counts among the [`MOST_BEGUN`]
+    /// of that worker's that stand here while the quest is shared;
+    /// only the carry that made it takes it away, with the seat it
+    /// takes back where it landed nowhere ([`Self::began_no_more`]).
+    /// One that stands is left as it is.
     ///
     /// # Errors
     ///
@@ -1536,9 +1640,19 @@ impl Places {
     ///
     /// # Errors
     ///
-    /// As [`Self::offer`], or when the gift can't be marked.
+    /// As [`Self::offer`], or when this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]) or the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
+        let _gifts = self.holds_gifts().map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "{quest} is shared with this machine's links, but what {to} is given \
+                     of it couldn't be held to mark it: {error}"
+                ),
+            )
+        })?;
         self.seat_by_hand(to, quest).map_err(|error| {
             io::Error::new(
                 error.kind(),
@@ -1554,7 +1668,7 @@ impl Places {
         if may_be_machine(to) && stands(to) {
             return Ok(said);
         }
-        self.give(to, quest).map_err(|error| {
+        self.give_held(to, quest).map_err(|error| {
             io::Error::new(
                 error.kind(),
                 format!(
@@ -1699,6 +1813,11 @@ const SEATED: &[u8] = b"seat\n";
 /// a seat on it for a carry this node asked another to make there
 /// ([`Places::seat_for_a_carry`]), until a person gives it the quest.
 const ASKED: &[u8] = b"seat for a carry\n";
+
+/// The second line of a carry's mark under `asking` where its ask
+/// marked the machine carried to as beginning the quest too
+/// ([`Places::asking_a_carry`]).
+const BEGAN_FOR_A_CARRY: &str = "began it for this carry\n";
 
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
@@ -6354,7 +6473,15 @@ impl Exchange {
     /// a file needs it. One that is no scratch file this link carries,
     /// as one within a git clone isn't, of a quest it wasn't given, or
     /// past [`NAMED_KEPT`] on this link, is refused, said in the log
-    /// that many times a link at most. One
+    /// that many times a link at most. So is one whose name, or a
+    /// folder's above it, says it holds a secret
+    /// ([`crate::carry::secrets::names_a_secret`]), asked by a machine
+    /// whose seat on the quest was given for a carry
+    /// ([`Places::seated_for_a_carry`]): no person gave that machine
+    /// the quest, and the look made as it was seated read the
+    /// handover alone, once, so each name is judged as it is asked,
+    /// whenever the file was written; a seat a person gave is sent
+    /// what they shared. One
     /// named already is said again at the next look and nothing more,
     /// so a worker that never heard of it asks again. An end that is no
     /// worker is withheld nothing for its size, so its ask changes
@@ -6387,6 +6514,14 @@ impl Exchange {
             Some("it wasn't given that quest".to_owned())
         } else if !carried {
             Some("it is no file of its scratch this link carries".to_owned())
+        } else if self.places.seated_for_a_carry(&self.other, id)
+            && key.split('/').any(crate::carry::secrets::names_a_secret)
+        {
+            Some(
+                "that names a secret, which a machine seated on the quest for a carry \
+                 alone is never sent"
+                    .to_owned(),
+            )
         } else if self.by_name.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
             Some(format!("it asked for {NAMED_KEPT} on this link already"))
         } else {
