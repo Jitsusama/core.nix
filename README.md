@@ -252,7 +252,8 @@ The harness mesh's messages and presence, carried between machines:
   own, `{"v": 1, "at": "…Z", "cordoned": ["skiff"]}`, written and
   renamed into place with no write bit but its owner's, in a folder
   of the loop's account that no other may write: where the folder
-  isn't that, the command ends as it starts. It is written again each pass a
+  isn't that, the command ends as it starts, which is the one look
+  it takes, and at that folder alone. It is written again each pass a
   cordon stands, so its `at` is no older than the loop's last pass and
   whatever reads it can tell a loop that stopped; and written naming
   none, with the machine as its `lifted`, the pass the cordon lifts.
@@ -261,8 +262,8 @@ The harness mesh's messages and presence, carried between machines:
   lately, by its own `at`, no other is named, `another` lifting the
   one it names and `lately` leaving the file as it is, and the machine
   it lifted may be named again at once. A cordon ten minutes old
-  lapsed with the loop that stopped writing it, so where none is
-  wanted it is left as it stands. A file that isn't the loop's own,
+  lapsed when it was last written, so where none is wanted its lift
+  keeps that `at` and no wait begins. A file that isn't the loop's own,
   or says a time ahead of now, is replaced by a lifted one (`unread`),
   which says the machine a file ahead of now named, and ten minutes
   are waited from there. Where the file

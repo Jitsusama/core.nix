@@ -870,8 +870,8 @@ fn wanted(
 /// one is left as it is until then, so its time stays the time of the
 /// lift. The machine a file lifted may be named again at once, so a
 /// minute that lifts it costs it that minute. A cordon a window old
-/// lapsed with the loop that stopped writing it, so where none is
-/// wanted it is left as it stands and begins no window. A file that
+/// lapsed when it was last kept, so where none is wanted its lift
+/// keeps that time and begins no window. A file that
 /// isn't a loop's own, or says a time ahead of now, is replaced by a
 /// lifted one, which says the machine a file ahead of now named, and
 /// a window is waited from there.
@@ -882,18 +882,19 @@ pub fn act(
     standing: &Standing,
     now: jiff::Timestamp,
 ) -> Act {
-    let age = |kept: &Cordon| {
+    let age = |at: jiff::Timestamp| now.duration_since(at).as_secs();
+    let written = |kept: &Cordon| {
         let at = kept.at.parse::<jiff::Timestamp>().ok()?;
-        Some(now.duration_since(at).as_secs()).filter(|age| *age >= -AHEAD_SECONDS)
+        (age(at) >= -AHEAD_SECONDS).then_some(at)
     };
     let own = match standing {
-        Standing::Kept(kept) => age(kept).map(|age| (kept, age < LAST_SECONDS)),
+        Standing::Kept(kept) => written(kept).map(|at| (kept, at)),
         Standing::None | Standing::Unread => None,
     };
     let unread = own.is_none() && *standing != Standing::None;
     let stood = own.and_then(|(kept, _)| kept.cordoned.first().map(String::as_str));
     let last = stood.or_else(|| own.and_then(|(kept, _)| kept.lifted.as_deref()));
-    let lately = own.is_some_and(|(_, lately)| lately);
+    let lately = own.is_some_and(|(_, at)| age(at) < LAST_SECONDS);
     // What a file ahead of now names: no time to count from, but still
     // the one machine that was cordoned.
     let ahead = match standing {
@@ -922,7 +923,13 @@ pub fn act(
         }
         Ok(wanted) => (None, Why::Lately, Vec::new(), Some(wanted.beside), None),
         Err((why, beside)) => {
-            let file = (unread || (stood.is_some() && lately)).then(lifted);
+            // A cordon a window old lapsed when it was last kept, so
+            // its lift keeps that time and begins no window.
+            let lapsed = own.filter(|_| stood.is_some() && !lately);
+            let file = match lapsed {
+                Some((_, at)) => Some(Cordon::lifting(stood, at)),
+                None => (unread || stood.is_some()).then(lifted),
+            };
             (None, why, Vec::new(), beside, file)
         }
     };
