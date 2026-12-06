@@ -962,7 +962,9 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let store = folder.path();
         let readme = "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    \
-                      status: active\n    process:\n      hostId: room-7\n---\n# Q\n";
+                      status: active\n    process:\n      hostId: room-7\n  - id: two\n    \
+                      cwd: /a\n    status: active\n    process:\n      hostId: room-7\n\
+                      ---\n# Q\n";
         // A whole quest is a bare README: only the short one keeps a
         // folder of machines' files, and a torn file in it.
         for named in ["WHOLE", "SHORT"] {
@@ -982,7 +984,7 @@ mod tests {
                 short.as_ref().map(|q| (names_torn(q), q.sessions.len())),
                 recorded(store, &of("ABSENT")),
             ),
-            (Some((None, 1)), Some((Some(true), 1)), None),
+            (Some((None, 2)), Some((Some(true), 2)), None),
             "a record short a file wasn't marked with what was left out, one read whole \
              was, a session of either was lost, or a quest with no README was read as one"
         );

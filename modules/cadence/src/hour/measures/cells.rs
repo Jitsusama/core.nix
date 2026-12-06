@@ -2452,7 +2452,7 @@ pub(super) mod tests {
         let listed = json!({
             "id": "01a233ba-d2e7-7f39-ba93-aa301403fa17",
             "address": "1047D864",
-            "machine": "optimus",
+            "machine": "desk",
             "groups": ["orchestration.ikq63g", "quest.3mykt4"],
             "state": "idle",
             "quest": "QEST-20261127-3MYKT4",
@@ -2484,7 +2484,7 @@ pub(super) mod tests {
                 "1047D864",
                 Some("ikq63g"),
                 &["1047D864", "1403FA17"][..],
-                Some("optimus")
+                Some("desk")
             ),
             "a session as the node lists it wasn't read as led by the orchestration its \
              presence hears, or lost an address it keeps or its machine"
