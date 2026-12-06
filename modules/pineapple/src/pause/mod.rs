@@ -533,9 +533,10 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         } else {
             ", so its agents may run on"
         };
+        let machine = one_line(&one.machine, " ");
         let at = one.realm.as_ref().map_or_else(
-            || one.machine.clone(),
-            |realm| format!("{} in {realm}", one.machine),
+            || machine.clone(),
+            |realm| format!("{machine} in {}", one_line(realm, " ")),
         );
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
     }
@@ -543,11 +544,41 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
 }
 
 fn and(names: &[&str]) -> String {
-    match names {
+    let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
+    match plain.as_slice() {
         [] => String::new(),
-        [one] => (*one).to_owned(),
+        [one] => one.clone(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
+}
+
+/// The most characters of any one part another machine may shape, its
+/// name or its words, that a journal line keeps: well under journald's
+/// 48K a line, past which it cuts a record of its own.
+pub const SAID_MOST: usize = 400;
+
+/// How many of the last characters of a part cut to [`SAID_MOST`] are
+/// kept, since how a run ended, its exit status, is said last.
+const SAID_LAST: usize = 100;
+
+/// `said` on one short line, as the journal is told what another machine
+/// said or calls itself: each run of control characters becomes `gap`,
+/// so its words can't write journal lines or priorities of their own, and
+/// past [`SAID_MOST`] characters only its start and its end are kept.
+#[must_use]
+pub fn one_line(said: &str, gap: &str) -> String {
+    let whole = said
+        .split(char::is_control)
+        .filter(|piece| !piece.is_empty())
+        .collect::<Vec<_>>()
+        .join(gap);
+    let count = whole.chars().count();
+    if count <= SAID_MOST {
+        return whole;
+    }
+    let start: String = whole.chars().take(SAID_MOST - SAID_LAST).collect();
+    let end: String = whole.chars().skip(count - SAID_LAST).collect();
+    format!("{start} ... {end}")
 }
 
 /// Whether a stop-all stands under `state`: one whose record isn't resumed
@@ -600,7 +631,7 @@ fn names(value: &Value, key: &str) -> Vec<String> {
 }
 
 fn couldnt(what: &str, why: &str) -> String {
-    let why = why.lines().next().unwrap_or("it failed").trim();
+    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
     format!("couldn't {what}: {why}")
 }
 
