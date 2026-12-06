@@ -453,9 +453,9 @@ fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from
     assert_eq!(
         lines,
         [
+            "read from tern\\u{1b}[2J",
             &format!("{OSPREY}  Ospreys \\u{{1b}}[2JDive"),
             &format!("status paused  parent {KESTRL}"),
-            "read from tern\\u{1b}[2J",
             "README.md  80 bytes",
             "and 2 more documents",
         ],

@@ -504,6 +504,79 @@ mod tests {
         assert_eq!(shown, "QEST-A  Dives\nstatus active\n", "and says none");
     }
 
+    // Our council 000069: the rows read elsewhere and the node's own
+    // were held in columns by a fixture ragged in one column alone,
+    // where they stand against the line that says how to ask on was
+    // held by nothing, and a record another machine wrote, bounded
+    // only in all, padded every row beside it to its longest word.
+    #[test]
+    fn rows_stand_in_columns_those_read_elsewhere_last_and_each_word_of_them_cut() {
+        let long = "x".repeat(200);
+        let page = json!({
+            "records": [
+                {"id": "QEST-A", "status": "active", "priority": "driving", "title": "Hovers"},
+                {"id": "QEST-BB", "status": "done", "title": "Dives low"},
+            ],
+            "more": 3,
+            "elsewhere": [
+                {"from": "tern", "record": {"id": "QEST-C", "status": "paused", "title": "Glides"}},
+                {"from": "osprey\nQEST-Z", "record": {"id": "QEST-DD", "priority": "queued"}},
+                7,
+            ],
+        });
+        assert_eq!(
+            listed(&page, None),
+            "QEST-A   active  driving  Hovers\n\
+             QEST-BB  done    -        Dives low\n\
+             3 more: mycelium hyphae list --after QEST-BB\n\
+             Read from other machines, each as it was last read:\n\
+             tern            QEST-C   paused  -       Glides\n\
+             osprey\\nQEST-Z  QEST-DD  -       queued  -\n\
+             -               -        -       -       -\n",
+            "each column as wide as its widest word, no title padded, no line forged"
+        );
+        let far = json!({"id": "QEST-C", "status": long, "priority": long, "title": long});
+        let page =
+            json!({"records": [], "more": 0, "elsewhere": [{"from": "tern", "record": far}]});
+        let drawn = listed(&page, None);
+        let row = drawn.lines().nth(1).expect("the quest's row");
+        assert_eq!(
+            row,
+            format!(
+                "tern  QEST-C  {0}...  {0}...  {1}...",
+                &long[..32],
+                &long[..120]
+            ),
+            "a word of another machine's is cut about where a node's own index cuts it"
+        );
+    }
+
+    // Our council 000069: the line saying whose copy a quest is stood
+    // under words the same machine wrote, a document's name among
+    // them, so the copy could say it was another's; and a document
+    // that machine kept was refused with no machine named.
+    #[test]
+    fn a_quest_read_elsewhere_says_so_first_and_in_what_is_refused_of_it() {
+        let record = json!({"id": "QEST-A", "title": "Dives",
+            "documents": [{"name": "read from kestrel"}]});
+        let answer = json!({"record": record, "from": "tern"});
+        assert_eq!(
+            shown(&answer, None).expect("a quest shown"),
+            "read from tern\nQEST-A  Dives\nread from kestrel\n",
+            "the node's word of the machine comes before any word of the record"
+        );
+        let kept = json!({"record": record, "document": {"Kept": "Home"}, "from": "tern\u{1b}"});
+        assert_eq!(
+            shown(&kept, Some("plans/a.md")).expect_err("a document kept"),
+            "plans/a.md of QEST-A stays on tern\\u{1b}, the machine it was read from: \
+             its quest is marked to keep its documents home"
+        );
+        assert_eq!(
+            shown(&answer, Some("plans/a.md")).expect_err("a document unsaid"),
+            "the node answered QEST-A as read from tern and nothing of plans/a.md"
+        );
+    }
+
     // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
     // longer than on one its own node answers: past the ten seconds
     // and the ninety the node waits." The command gave every read
