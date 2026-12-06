@@ -46,7 +46,9 @@
 //! be neither taken away nor emptied still names its run, on a disk
 //! gone read-only as on a full one that writes nothing in place: the
 //! train lands nothing then, and its riders are told why, as `land`
-//! takes a `Closed` that only the close makes. And where a rider's
+//! takes a `Closed` that only the close makes. A mark stuck so that
+//! names another run than the one the train marks, or none, keeps
+//! no landing: `ready` heeds it beside no run. And where a rider's
 //! head can't be had to judge, or where the run closed, ended or
 //! took a rider aboard while the change was judged: the mark is read
 //! again once the judging, which fetches, is done. And where a
@@ -233,8 +235,9 @@ fn unread_said(unread: &[PathBuf]) -> Option<String> {
 ///
 /// # Errors
 ///
-/// Where a mark still names a run that could be neither taken away
-/// nor emptied, with why it couldn't be taken away.
+/// Where a mark that could be neither taken away nor emptied still
+/// names the run the train marks, or may, with why it couldn't be
+/// taken away.
 pub(super) fn closes(root: &Path) -> io::Result<()> {
     let mark = open_file(root);
     let Err(why) = fs::remove_file(&mark) else {
@@ -243,11 +246,34 @@ pub(super) fn closes(root: &Path) -> io::Result<()> {
     if why.kind() == io::ErrorKind::NotFound || fs::write(&mark, "").is_ok() {
         return Ok(());
     }
-    // A mark that can't be read names no run to `ready` either, as a
-    // folder standing in its place: it is closed as it stands.
-    match fs::read_to_string(&mark) {
-        Ok(said) if said.trim().parse::<u64>().is_ok() => Err(why),
+    // `ready` heeds a mark only where it names the run the train
+    // marks, so one that names another, or none, is closed as it
+    // stands: a run long ended may have left it.
+    let named = match fs::read_to_string(&mark) {
+        Ok(said) => said.trim().parse::<u64>().ok(),
+        // A folder in the mark's place, or words that are no text,
+        // can never read as a run. A read that failed any other way
+        // may yet be read by the `ready` that asks next.
+        Err(unread) => match unread.kind() {
+            io::ErrorKind::IsADirectory | io::ErrorKind::InvalidData => None,
+            _ => return Err(why),
+        },
+    };
+    match named {
+        Some(named) if may_be_marked(root, named) => Err(why),
         _ => Ok(()),
+    }
+}
+
+/// Whether the run a mark names, `named`, may be the one the train
+/// under `root` marks: it is, or what marks the run couldn't be
+/// read, which a later read may yet do. Where nothing marks a run,
+/// as while a search's candidate lands, `ready` finds none to merge
+/// a change beside.
+fn may_be_marked(root: &Path, named: u64) -> bool {
+    match right_of_way::marked(root) {
+        Ok(marked) => marked.trim().parse() == Ok(named),
+        Err(unread) => unread.kind() != io::ErrorKind::NotFound,
     }
 }
 

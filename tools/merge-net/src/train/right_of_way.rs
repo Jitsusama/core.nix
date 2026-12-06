@@ -365,6 +365,11 @@ pub fn run_begins(root: &Path, began: u64, log: &Path) {
     super::beside::run_begins(root, began);
 }
 
+/// What marks the clear run of the train under `root`, as it reads.
+pub(super) fn marked(root: &Path) -> std::io::Result<String> {
+    fs::read_to_string(runs_file(root))
+}
+
 /// Say that the train under `root` runs nothing clear.
 pub fn run_ends(root: &Path) {
     let _ = super::beside::closes(root);
@@ -380,11 +385,7 @@ pub fn runs(root: &Path, now: u64) -> Option<u64> {
     // No runs file is the train running nothing clear, which run_ends
     // says by removing it; one that can't be read or parsed is taken as
     // the same, as before a run kept main, so a change merges as it would.
-    let began: u64 = fs::read_to_string(runs_file(root))
-        .ok()?
-        .trim()
-        .parse()
-        .ok()?;
+    let began: u64 = marked(root).ok()?.trim().parse().ok()?;
     // A run whose log can't be named is still a run for its right of way,
     // only never one still writing, so it can't keep main past that.
     let written = fs::read_to_string(runs_log_file(root))
