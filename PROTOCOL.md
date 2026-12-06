@@ -3371,8 +3371,10 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and it speaks against an end that says `releases`
-where it names another machine: that end's word is taken as unsaid
+carries are kept, and whose carry this machine's link says `proven`
+to its own node (The Socket, below), and it speaks against an end
+that says `releases` where it names another machine: that end's word
+is taken as unsaid
 from the link's opening, and the log says so. It is weighed by what
 it declares: a worker as any room beside this one, asked nothing by
 it, told no more of this machine's sessions than a room beside it
@@ -7460,7 +7462,8 @@ and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). No command gives a start one yet. It is no
 kin of `made-by`, the file in which a machine keeps the machine that
 made it: that name is as good as the way in that proved it, and
-`given` and the ways passed on rest on it, where `made_by` is an
+`given`, the ways passed on and the `proven` a link says of a carry
+rest on it, where `made_by` is an
 asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
@@ -8426,10 +8429,21 @@ left out unless true, for the word that is to change that: what a
 link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
-asked. No end says it yet and no node reads it, so such a carry is
-refused there still; one written without it reads as before, by a
-node built before it too, and such a node reads one that says it as
-one that doesn't.
+asked. The end says it of no other carry: a room beside this one is
+refused the carry whole unless its hello says `releases`, as is the
+far end of a line this node dialled, and any other machine a key
+proved carries with no such word, as before, a room beside this one
+that says `releases` among them. The machine that made this one is
+the one its `made-by` record names (A Shared Quest, above), so a
+record that can't be read, or that names none, lets the end say it
+of no carry; and where this machine kept none as a room beside it
+first said `releases` over its own key, that room is the one kept
+and its carry the one said so, which writing the record as the
+machine is made closes. The starts a carry asks after say nothing
+of it.
+No node reads it yet, so such a carry is refused there still; one
+written without it reads as before, by a node built before it too,
+and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`. A
@@ -9285,7 +9299,25 @@ holds, so a link that runs apart from the node, as one another
 machine dialled does, sees no hold and may still write that
 machine's presence over it. A file whose owner runs here, a parked
 one, one a pi host here woke and another machine's are each read as
-they stand. A presence refused under one ends the connection's hold
+they stand. A parked one of this machine's gives way all the same,
+where the node holds no presence of the session and the process
+that wrote the park has ended, to a presence said from below the
+hold it names as its `wake`, and the node's log says so. That is
+the rule its store keeps, and no ask reaches it yet: a first
+presence of a session a parked one answers to is refused before
+the store is asked (below), until a node keeps the presence of a
+hold that parked. An empty `wake` is none, and wakes are compared
+as written. The writer
+has ended once the machine says no process has its number, or that
+the one that has it began at another time; one that has exited and
+isn't reaped yet is still ending, one the node's account may
+not signal may run still, and a park that names no process has no
+writer to ask of. Where the machine doesn't tell when a
+process began, a process that took the writer's number keeps the
+park standing until it ends. A park laid over a presence the node
+holds is refused like any other: the presence said then may be its
+own writer's last. A presence refused under a file that stands
+ends the connection's hold
 of the session, as its close would, and the node says so: the file
 says the session is another's, so nothing is kept of it, and the
 connection's next presence is judged as a first one. The hold is
