@@ -1056,10 +1056,13 @@ fn stands(one: &placement::Judgement) -> Option<&'static str> {
     unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
 }
 
-/// Whether `machine` would rather not take work now, by any taint it
-/// carries ([`placement::taints`]): a cordon of its own, as on its
-/// battery, or whatever else it declares. Placement only weighs
-/// those, so they tell nothing of how it ranks.
+/// Whether `machine` would rather not take work now, by any taint of
+/// that effect it carries ([`placement::taints`]), declared or set by
+/// its conditions: a cordon of its own, running on its battery, a
+/// disk filling, a word of its own. Some of those placement ranks
+/// by, as a pressure past a limit, and a cordon it orders by; the
+/// rest it only weighs against headroom, so how a machine ranks
+/// doesn't tell whether it minds.
 fn would_rather_not(machine: &Machine) -> bool {
     let taints = placement::taints(machine);
     taints.iter().any(|taint| taint.effect == Effect::PreferNot)
