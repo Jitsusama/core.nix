@@ -87,7 +87,7 @@ pub(crate) fn field<'a>(front: &'a str, key: &str) -> Option<&'a str> {
 
 /// Each session's machine and process, from the README's `sessions` list,
 /// where every item opens with `- id:` and holds a `hostId` and a `pid`.
-fn sessions(front: &str) -> Vec<(&str, u32)> {
+pub(crate) fn sessions(front: &str) -> Vec<(&str, u32)> {
     let mut found = Vec::new();
     let mut host = None;
     let mut pid = None;

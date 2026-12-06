@@ -12,6 +12,7 @@ mod carrying;
 mod command;
 mod evaluating;
 mod keeping;
+mod obtaining;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -95,7 +96,13 @@ esac
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
-/// seconds. Asked how many
+/// seconds. Once a test writes `collected`, a build removes each file
+/// it lists, as a store that collects beside a build does. A build
+/// handed a derivation by its file obtains none where that is no file,
+/// or one `unobtained` lists, as one the store stopped holding: it says
+/// what nix 2.35.6 said of each on 6 December and fails, having built
+/// the rest. A build of a check `throws` lists builds nothing, saying
+/// `throws.said`, as a flake that fails as it is evaluated. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -115,6 +122,9 @@ case "$1" in
     shift
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    if [ -e "$STAND_IN/collected" ]; then
+      while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
+    fi
     if [ -e "$STAND_IN/builds-meet" ]; then
       mkdir "$STAND_IN/building.$$"
       tries=0
@@ -130,13 +140,42 @@ case "$1" in
       done
       rmdir "$STAND_IN/building.$$"
     fi
+    lost=
+    for word in "$@"; do
+      case "$word" in
+        *'^*')
+          file=${word%??}
+          if [ ! -f "$file" ] || grep -qxF "$file" "$STAND_IN/unobtained" 2>/dev/null; then
+            lost="$lost $file"
+          fi ;;
+      esac
+    done
+    summed() { echo "error: build of $(printf "'%s^*', " "$@" | sed 's/, $//') failed"; }
+    if [ -n "$lost" ]; then
+      echo "don't know how to build these paths:" >&2
+      for file in $lost; do echo "  $file" >&2; done
+      for file in $lost; do echo "error: failed to obtain derivation of '$file'" >&2; done
+    fi
     exec 3>&2
     for word in "$@"; do
       while read -r check; do
-        case "$word" in *".$check") cat "$STAND_IN/failing.said" >&3 2>/dev/null; exit 1 ;; esac
+        case "$word" in *".$check") cat "$STAND_IN/throws.said" >&3; exit 1 ;; esac
+      done < "$STAND_IN/throws"
+    done 2>/dev/null
+    for word in "$@"; do
+      while read -r check; do
+        case "$word" in
+          *".$check")
+            cat "$STAND_IN/failing.said" >&3 2>/dev/null
+            echo "error: builder for '/nix/store/$check.drv' failed with exit code 1" >&3
+            [ -n "$lost" ] && summed $lost "/nix/store/$check.drv" >&3
+            exit 1 ;;
+        esac
       done < "$STAND_IN/failing"
     done 2>/dev/null
-    exit 0 ;;
+    set -- $lost
+    [ $# -ge 2 ] && summed "$@" >&2
+    [ $# -eq 0 ]; exit ;;
 esac
 if [ "$2" = --raw ]; then echo "$STAND_IN/source"; exit 0; fi
 case "$3" in
@@ -191,7 +230,8 @@ esac
 /// this machine builds for itself. A run
 /// sent so is recorded with the folder it started in, and whether it
 /// asked to wait for its turn in `changed-waits`, and exits with
-/// `changed-exit`'s number, or 0.
+/// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
+/// builder takes a build after the first it was sent.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -207,6 +247,7 @@ if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
   printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-}" > "$STAND_IN/changed-waits"
   exit "$(cat "$STAND_IN/changed-exit" 2>/dev/null || echo 0)"
 fi
+[ -f "$STAND_IN/sends-once" ] && [ -f "$STAND_IN/sent" ] && exit 75
 printf '%s\n' "$@" > "$STAND_IN/sent"
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
@@ -222,16 +263,21 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// December, and records what it was asked in `validity-asked`, a line
 /// an ask:
 /// - its store's folder is the stand-in's own, and a path is in it by
-///   the folder its file is in, however that is spelled; a path that
-///   isn't, or isn't written from the root, is not in the store, which
-///   fails the ask whole;
+///   the folder its file is in, however that is spelled; a path within
+///   a folder there is answered of as that folder; a path elsewhere,
+///   or not written from the root, is not in the store, which fails
+///   the ask whole;
 /// - it holds each path that is a file but those `invalid` lists, once a
 ///   test writes it; told to `--print-invalid`, it names each it doesn't
 ///   hold as the store spells it and ends well, and otherwise says of
 ///   the first what Nix says and fails;
 /// - a word beginning `-` before a `--` is an option taken, which it
 ///   records in `flags-taken`, and one after it is an unknown flag;
-/// - once a test writes `store-down`, it can't be asked, and says so.
+/// - once a test writes `store-down`, it can't be asked, and says so;
+/// - once a test writes `store-slow`, it dwells a moment before it
+///   answers, so asks made beside each other are under way together;
+/// - once a test writes `names-also`, it names each path that lists
+///   too, as it would a path asked of under another spelling.
 const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
   cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
@@ -240,6 +286,7 @@ fi
 if [ "$1" = --check-validity ]; then
   shift
   echo "$@" >> "$STAND_IN/validity-asked"
+  [ -e "$STAND_IN/store-slow" ] && sleep 0.3
   if [ -e "$STAND_IN/store-down" ]; then
     echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
 No such file or directory" >&2
@@ -262,15 +309,17 @@ No such file or directory" >&2
       *) echo "error: path \"$path\" is not in the Nix store" >&2; exit 1 ;;
     esac
     in=$(cd "$(dirname "$path")" 2>/dev/null && pwd)
-    if [ "$in" != "$STAND_IN" ]; then
-      echo "error: path '$path' is not in the Nix store" >&2; exit 1
-    fi
-    path="$in/$(basename "$path")"
+    case "$in" in
+      "$STAND_IN") path="$in/$(basename "$path")" ;;
+      "$STAND_IN"/*) within=${in#"$STAND_IN"/}; path="$STAND_IN/${within%%/*}" ;;
+      *) echo "error: path '$path' is not in the Nix store" >&2; exit 1 ;;
+    esac
     if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null || [ ! -e "$path" ]; then
       [ -n "$listed" ] || { echo "error: path '$path' is not valid" >&2; exit 1; }
       echo "$path"
     fi
   done
+  [ -n "$listed" ] && cat "$STAND_IN/names-also" 2>/dev/null
   exit 0
 fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1
@@ -340,16 +389,20 @@ impl StandIn {
         let folder =
             std::env::temp_dir().join(format!("changed-checks-{}-{test}", std::process::id()));
         // A derivation's file here is taken for one only where its path
-        // is written in a store path's letters, so a temporary folder
+        // is written as a store's is, in a store path's letters with
+        // each part named and none `.` or `..`, so a temporary folder
         // named otherwise fails cases for a reason they don't say.
+        let written = folder.to_string_lossy().into_owned();
         assert!(
-            folder
-                .to_string_lossy()
+            written
                 .bytes()
-                .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter)),
-            "the temporary folder {} isn't written in a store path's letters, which the \
-             stand-in's derivations must be: name TMPDIR otherwise",
-            folder.display()
+                .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter))
+                && written
+                    .split('/')
+                    .skip(1)
+                    .all(|part| !["", ".", ".."].contains(&part)),
+            "the temporary folder {written} isn't written as a store's path is, which the \
+             stand-in's derivations must be: name TMPDIR otherwise"
         );
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("bin")).expect("a folder for the stand-ins");
@@ -444,6 +497,9 @@ impl StandIn {
             // No stall, whatever the machine running the tests holds.
             .env("CHANGED_CHECKS_PRESSURE", self.folder.join("pressure"))
             .env("CHANGED_CHECKS_STRACE", self.folder.join("bin/strace"))
+            // The stand-in nix-store's store is its folder, as Nix is
+            // told of a store elsewhere than /nix/store.
+            .env("NIX_STORE_DIR", &self.folder)
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -453,6 +509,14 @@ impl StandIn {
 
     fn built(&self) -> String {
         fs::read_to_string(self.path("built")).unwrap_or_default()
+    }
+
+    /// How many times the store was asked which paths it holds.
+    fn asks(&self) -> usize {
+        fs::read_to_string(self.path("validity-asked"))
+            .unwrap_or_default()
+            .lines()
+            .count()
     }
 
     /// The runs logged so far, each as its line of JSON.

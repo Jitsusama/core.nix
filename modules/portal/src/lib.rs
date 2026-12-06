@@ -12,17 +12,21 @@
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `line`: the one line under the cell.
+//! - `finder`: the float that finds a cell, and what it lists.
+//! - `reach`: what the window asks the node of a cell while it's open.
 //! - `theme`: the account's roles and marks.
 //! - `window`: the loop that hears the terminal, the cell and the node.
 
 pub mod cell;
 pub mod cells;
+pub mod finder;
 pub mod frame;
 pub mod keys;
 pub mod line;
 pub mod modes;
 pub mod node;
 mod pty;
+pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod theme;

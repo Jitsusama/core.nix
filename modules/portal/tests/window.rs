@@ -4,8 +4,6 @@
 
 mod support;
 
-use std::fs::Permissions;
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -70,9 +68,20 @@ fn opened(session: serde_json::Value) -> Running {
     let home = Folder::new();
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-in");
-    std::fs::write(tools.join("mycelium"), MYCELIUM).expect("the stand-in written");
-    std::fs::set_permissions(tools.join("mycelium"), Permissions::from_mode(0o755))
-        .expect("the stand-in made to run");
+    // A shell writes the stand-in, so the file is never open for writing
+    // in this process, where a join another test starts just then could
+    // take the open file with it and have the stand-in refused as busy.
+    let written = Command::new("sh")
+        .args([
+            "-c",
+            "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"",
+            "sh",
+        ])
+        .arg(MYCELIUM)
+        .arg(tools.join("mycelium"))
+        .status()
+        .expect("a shell to write the stand-in");
+    assert!(written.success(), "the stand-in wasn't written");
     let path = std::env::var("PATH").expect("a path to find a shell on");
     // Once the portal has gone, the shell it ran under says whether the
     // terminal reads a line at a time and echoes again, as one given
@@ -279,7 +288,7 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     assert_eq!(released.ended(), Some(0), "a release ended it as a failure");
     let said = released.rows().join("\n");
     assert!(
-        said.contains("GATE01 was let go by what held it"),
+        said.contains("GATE01's join ended with 3"),
         "a window that went by itself went without a word: {said}"
     );
     let gone = running("exit 69");
@@ -313,6 +322,61 @@ fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from
             .take(joined.len())
             .eq(joined)
     });
+}
+
+#[test]
+fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell() {
+    let running = opened(json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "echo ready; sleep 300"]},
+        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+            "attach": ["sh", "-c", "echo the mirror; read -r word; echo no $word answers; exit 7"],
+            "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
+    ]));
+    running.until("the cell", |rows| rows[0] == "ready");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(" f");
+    running.until("the finder over the cell", |rows| {
+        rows.iter()
+            .any(|row| row.trim_start().starts_with("Cells "))
+    });
+    running.type_in("mirror");
+    // The node is asked for the session of the cell the choice rests
+    // on, and what it says is shown under the list.
+    let rows = running.until("the chosen cell's own line", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "now       Polishing the glass")
+    });
+    assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+    assert!(
+        !rows[23].starts_with(" NOR ") && rows[23].contains("Gate on a Room \u{b7} moving"),
+        "the line names a mode under the finder: {:?}",
+        rows[23]
+    );
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the cell chosen, in the window", |rows| {
+        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+    });
+    // The keys are the new cell's, and its join's end is the window's,
+    // said of the cell it was showing and not the one it was run on.
+    running.type_in("glass");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(1), "a join that failed ended it well");
+    assert_eq!(
+        running.kept(),
+        [""; 0],
+        "the end of a cell the finder opened kept some of the terminal"
+    );
+    let said = running.rows().join("\n");
+    for part in [
+        "the join to MIRROR ended with 7",
+        "it last said: the mirror; glass; no glass answers",
+        "mycelium cells MIRROR",
+    ] {
+        assert!(said.contains(part), "{part:?} wasn't said: {said}");
+    }
+    assert!(!said.contains("GATE01"), "the cell left was named: {said}");
 }
 
 #[test]

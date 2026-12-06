@@ -195,7 +195,7 @@ fn ticking(mut args: impl Iterator<Item = String>) -> Result<Args, Failure> {
             ("--skip", Some(v)) => parsed.skip.push(v),
             ("--realm", Some(v)) => parsed.realms.push(v),
             ("--owner", Some(v)) if v.contains('=') => {
-                parsed.owners.extend(hour::measures::owner_naming(&v));
+                parsed.owners.extend(hour::measures::owner_line(&v));
             }
             _ => {
                 return Err(wrongly(
@@ -260,7 +260,7 @@ fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, Strin
             ("--orchestrator", Some(v)) => told.orchestrator = Some(v),
             ("--watcher", Some(v)) => told.watcher = Some(v),
             ("--owner", Some(v)) if v.contains('=') => {
-                told.owners.extend(hour::measures::owner_naming(&v));
+                told.owners.extend(hour::measures::owner_line(&v));
             }
             // Each a rank of Joel's order, highest first, as given.
             ("--rank", Some(v)) => {
@@ -983,12 +983,13 @@ mod tests {
         );
     }
 
-    /// An owner line naming no address keeps an hour's measure with its
-    /// own owner, and is no owner of a unit or a finding: read as one, a
-    /// blank owner was flagged gone to the watcher each day. One that
-    /// names a session is split at its first `=`, as the hour splits it.
+    /// An owner line naming no address reaches the tick and the day as
+    /// it was given, so each can keep its keys out of a wider line as the
+    /// hour does; who it names is `findings::owner_of`'s to say, and
+    /// that is nobody. One that names a session is split at its first
+    /// `=`, as the hour splits it.
     #[test]
-    fn an_owner_line_naming_no_address_reaches_neither_the_tick_nor_the_day() {
+    fn an_owner_line_naming_no_address_reaches_the_tick_and_the_day_as_given() {
         let flags = ["hour:apps:=", "crashes= ", "unit:a=b=ABC123"];
         let said = || {
             let each = flags.iter().flat_map(|line| ["--owner", *line]);
@@ -998,12 +999,21 @@ mod tests {
         let Ok(tick) = ticking(said()) else {
             panic!("the tick's flags weren't read");
         };
-        let named = BTreeMap::from([("unit:a".to_owned(), "b=ABC123".to_owned())]);
+        let named = BTreeMap::from(
+            [("hour:apps:", ""), ("crashes", ""), ("unit:a", "b=ABC123")]
+                .map(|(prefix, address)| (prefix.to_owned(), address.to_owned())),
+        );
         assert_eq!(
             (&day.owners, &tick.owners),
             (&named, &named),
-            "a line naming no address became an owner, or one naming a session was lost \
-             or split elsewhere than its first `=`"
+            "a line naming no address was dropped, or one naming a session was lost or \
+             split elsewhere than its first `=`"
+        );
+        assert_eq!(
+            ["hour:apps:call fps p10", "crashes:chrome", "unit:a"]
+                .map(|key| findings::owner_of(key, &day.owners)),
+            [None, None, Some("b=ABC123".to_owned())],
+            "a line naming no address named an owner to the day"
         );
     }
 

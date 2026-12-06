@@ -66,12 +66,16 @@ fn nix_is_asked_with_the_fetcher_cache_its_given_and_no_other() {
 }
 
 // Where the folder made meets the command run: undone, every other case
-// here would pass with Nix asked from the user's cache.
+// here would pass with Nix asked from the user's cache. The folder is
+// made in one of merge-net's own in its state folder: made in the
+// temporary folder, a sweep read whichever one the shell `ready` ran
+// from named, and never what an ask from another shell left.
 #[test]
 fn the_command_nix_is_run_as_carries_the_folder_made_for_that_ask() {
-    let parent = parent("joined");
+    let state = parent("joined");
+    let parent = state.join("pin-caches");
     let seen = Cell::new(None);
-    let said = asked(&parent, REPO, REV, Duration::from_secs(90), |command| {
+    let said = asked(&state, REPO, REV, Duration::from_secs(90), |command| {
         let envs = envs(&command);
         assert_eq!(
             envs[0],
@@ -109,7 +113,7 @@ fn the_command_nix_is_run_as_carries_the_folder_made_for_that_ask() {
     assert_eq!(said, Ok("said".to_owned()), "what Nix said wasn't given");
     let cache = seen.take().expect("Nix was never run");
     assert!(!cache.exists(), "the cache made for Nix outlived the ask");
-    fs::remove_dir_all(&parent).unwrap();
+    fs::remove_dir_all(&state).unwrap();
 }
 
 /// What stands in for `timeout` and its `nix` as a child really run: it
@@ -132,9 +136,8 @@ printf '%s\n' "$*"
 fn a_child_run_as_the_ask_is_sees_only_the_empty_cache_made_for_it() {
     let parent = parent("child");
     let seen = parent.join("seen");
-    let caches = parent.join("caches");
-    fs::create_dir(&caches).unwrap();
-    let said = asked(&caches, REPO, REV, Duration::from_secs(90), |command| {
+    let caches = parent.join("pin-caches");
+    let said = asked(&parent, REPO, REV, Duration::from_secs(90), |command| {
         let mut child = Command::new("sh");
         child
             .args(["-c", CHILD, "timeout"])
@@ -225,7 +228,7 @@ fn an_answer_that_left_no_fetcher_cache_in_its_folder_is_refused() {
             matches!(
                 &unused,
                 Err(why) if why.contains("Nix answered without using the cache made for it")
-                    && why.contains("it kept no fetcher cache there")
+                    && why.contains("it kept no fetcher cache there, no `nix/fetcher-cache-*`")
             ),
             "an answer Nix gave with no fetcher cache in its folder was given as {unused:?}"
         );
@@ -244,15 +247,33 @@ fn an_answer_that_left_no_fetcher_cache_in_its_folder_is_refused() {
 fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
     let parent = parent("refused");
     let asked = Cell::new(false);
-    let unmade = with_its_own_cache(&parent.join("missing"), |_| {
-        asked.set(true);
-        Ok("said".to_owned())
-    });
-    assert!(
-        matches!(&unmade, Err(why) if why.contains("a fetcher cache of its own couldn't be made")),
-        "an ask whose cache couldn't be made gave {unmade:?}"
-    );
+    // A file where the folder caches are made in would be, and a folder
+    // nothing can be made in.
+    let file = parent.join("file");
+    fs::write(&file, "").unwrap();
+    let shut = parent.join("shut");
+    fs::create_dir(&shut).unwrap();
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
+    for (folder, wanted) in [
+        (
+            &file,
+            "the folder its fetcher caches are made in couldn't be made",
+        ),
+        (&shut, "a fetcher cache of its own couldn't be made"),
+    ] {
+        let unmade = with_its_own_cache(folder, |_| {
+            asked.set(true);
+            Ok("said".to_owned())
+        });
+        assert!(
+            matches!(&unmade, Err(why) if why.contains(wanted)),
+            "an ask whose cache couldn't be made in {} gave {unmade:?}",
+            folder.display()
+        );
+    }
     assert!(!asked.get(), "Nix was asked with no cache of its own");
+    fs::remove_file(&file).unwrap();
+    fs::remove_dir(&shut).unwrap();
     // A cache Nix used and left a folder in that can't be emptied: the
     // copy of the pinned repo stays, which is what the refusal is for.
     for said in [
@@ -285,6 +306,38 @@ fn a_cache_that_cant_be_made_or_removed_is_a_refusal_that_says_why() {
     fs::remove_dir_all(&parent).unwrap();
 }
 
+// The first ask on a machine finds no folder for its caches, nor
+// perhaps the state folder it is in. What it makes holds copies of the
+// repos pinned, so it is its user's alone.
+#[test]
+fn the_folder_caches_are_made_in_is_made_by_the_first_ask_for_its_user_alone() {
+    let parent = parent("first");
+    let kept = parent.join("state/pin-caches");
+    for ask in ["the first", "the next"] {
+        let said = with_its_own_cache(&kept, |cache| {
+            assert_eq!(cache.parent(), Some(kept.as_path()));
+            used(cache);
+            Ok("said".to_owned())
+        });
+        assert_eq!(
+            said,
+            Ok("said".to_owned()),
+            "{ask} ask, its caches' folder not made before the first, wasn't answered"
+        );
+    }
+    assert_eq!(
+        fs::metadata(&kept).unwrap().permissions().mode() & 0o777,
+        0o700,
+        "the folder caches are made in was open to others than its user"
+    );
+    assert_eq!(
+        fs::read_dir(&kept).unwrap().count(),
+        0,
+        "an ask's cache outlived it"
+    );
+    fs::remove_dir_all(&parent).unwrap();
+}
+
 // An ask stopped or asleep past the hour a leftover is given has its
 // folder swept by the next ask. It is refused, as it kept no cache it
 // can be held to, and told what happened and that asking again cures
@@ -304,6 +357,7 @@ fn a_cache_gone_before_its_ask_ends_says_it_may_have_been_swept() {
             matches!(
                 &gone,
                 Err(why) if why.contains("was gone before its ask ended")
+                    && why.contains("sweep may have done, as it removes one")
                     && why.contains("ask again")
                     && !why.contains("couldn't be removed")
                     && said.as_ref().err().is_none_or(|failed| why.contains(failed))

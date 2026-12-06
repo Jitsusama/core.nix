@@ -141,8 +141,9 @@ fn a_store_that_cant_be_asked_leaves_each_file_at_its_word_and_says_why_once() {
     assert!(
         said.contains(
             "changed-checks: the store couldn't be asked which of the 2 derivations kept as \
-             files it holds, so each is built from its file: nix-store said: cannot connect to \
-             socket at '/nix/var/nix/daemon-socket/socket': No such file or directory"
+             files it holds, so each built here is built from its file: nix-store said: \
+             cannot connect to socket at '/nix/var/nix/daemon-socket/socket': No such file \
+             or directory"
         ),
         "the run didn't say the store couldn't be asked, and why: {said}"
     );
@@ -240,18 +241,28 @@ fn a_derivation_whose_name_holds_an_escape_is_never_said() {
 
 // A real derivation's path is the store's folder, one name and `.drv`.
 // A flake can write another word: nix-store 2.35.6 failed the whole ask
-// for one path outside its store, and asked of `/nix/store//x.drv` or
+// for one path outside its store, asked of `/nix/store//x.drv` or
 // `/nix/store/./x.drv` it named `/nix/store/x.drv`, which matches no
-// word asked. Neither may cost the other derivations their answer.
+// word asked, and asked of a file within a path it holds it answered
+// for that path. None may cost the other derivations their answer,
+// however many of a flake's words are written so: here most are, in
+// one folder, which a store's folder taken from the words would be.
 #[test]
 fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answer() {
     let stand_in = StandIn::new("shape");
+    // A folder outside the store, a stand-in's so that it goes with the
+    // case, also when the case fails.
+    let elsewhere = StandIn::new("shape-elsewhere");
+    fs::create_dir_all(stand_in.path("within")).expect("a folder in the store");
     let held = stand_in.path("n.drv");
     let unheld = stand_in.path("a2.drv");
-    let outside = stand_in.path("elsewhere/c.drv");
+    let outside = ["c", "f", "g"].map(|name| elsewhere.path(&format!("{name}.drv")));
     let respelled = stand_in.path("./d.drv");
-    fs::create_dir_all(stand_in.path("elsewhere")).expect("a folder outside the store");
-    for file in [&held, &unheld, &outside, &stand_in.path("d.drv")] {
+    let within = stand_in.path("within/e.drv");
+    for file in [&held, &unheld, &within, &stand_in.path("d.drv")]
+        .into_iter()
+        .chain(&outside)
+    {
         fs::write(file, "").expect("a derivation");
     }
     fs::write(
@@ -267,7 +278,8 @@ fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answ
     stand_in.checks(
         "working",
         &serde_json::json!({
-            "a": unheld, "b": "b.drv", "c": outside, "d": respelled, "new": held, "vm-x": "v2.drv"
+            "a": unheld, "b": "b.drv", "c": outside[0], "d": respelled, "e": within,
+            "f": outside[1], "g": outside[2], "new": held, "vm-x": "v2.drv"
         })
         .to_string(),
     );
@@ -280,7 +292,7 @@ fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answ
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.c {flake}.d {}^* {flake}.a\n",
+            "{BUILT} {flake}.c {flake}.d {flake}.e {flake}.f {flake}.g {}^* {flake}.a\n",
             held.display()
         ),
         "a word that is no path of the store's own cost another derivation its answer, or \
@@ -296,14 +308,58 @@ fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answ
     assert!(
         said.contains(
             "changed-checks: built from the flake, as their derivations aren't written as \
-             paths in the store's folder: c, d\n"
+             paths in the store's folder: c, d, e, f, g\n"
         ),
         "the checks whose words were passed over weren't named: {said}"
     );
     let asked = fs::read_to_string(stand_in.path("validity-asked")).expect("the store was asked");
+    assert_eq!(
+        asked,
+        format!(
+            "--print-invalid -- {} {}\n",
+            unheld.display(),
+            held.display()
+        ),
+        "the store wasn't asked once, of the paths of its own alone"
+    );
+}
+
+// The store names a path as it spells it, so a name that wasn't asked
+// of is of a path asked under a spelling nobody foresaw, and what the
+// store said of the paths that were asked isn't known: here it named
+// one of them too, which is taken at its word like the other.
+#[test]
+fn an_answer_naming_a_path_that_wasnt_asked_of_leaves_each_file_at_its_word() {
+    let stand_in = StandIn::new("named-also");
+    let new = stand_in.path("n.drv");
+    let changed = stand_in.path("a2.drv");
+    fs::write(&new, "").expect("a derivation");
+    fs::write(&changed, "").expect("a derivation");
+    fs::write(
+        stand_in.path("names-also"),
+        format!("{}\n", stand_in.path("another.drv").display()),
+    )
+    .expect("written");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    stand_in.checks("base", BASE);
+    stand_in.checks(
+        "working",
+        &serde_json::json!({"a": changed, "b": "b.drv", "new": new, "vm-x": "v2.drv"}).to_string(),
+    );
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        stand_in.built(),
+        format!("{BUILT} {}^* {}^*\n", new.display(), changed.display()),
+        "an answer that named a path not asked of was taken as one"
+    );
+    let said = text(&ran.stderr);
     assert!(
-        asked.lines().count() == 1 && !asked.contains("c.drv") && !asked.contains("d.drv"),
-        "the store was asked of a word that is no path of its own: {asked}"
+        said.matches("couldn't be asked").count() == 1
+            && said.contains("nix-store named a path it wasn't asked of"),
+        "that the store's answer was none wasn't said once: {said}"
     );
 }
 

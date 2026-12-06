@@ -86,7 +86,7 @@ impl Named {
             Failure::new(Exit::Config, "nothing says where the runtime folder is")
                 .because(
                     "the node's socket is under it, and neither AGENTS_RUNTIME_DIR nor \
-                     XDG_RUNTIME_DIR names a folder",
+                     XDG_RUNTIME_DIR names a folder, nor does getconf name a Mac's cache folder",
                 )
                 .try_this("portal --socket PATH CELL")
         })?;

@@ -5,10 +5,20 @@
 
 use std::collections::BTreeMap;
 
+use crate::card::one_line;
 use crate::day::median;
 
 /// The tag the launcher's own lines open with in the shell's journal.
 const TAG: &str = "launcher: ";
+
+/// The most keys or changes one summary line may say it holds and be
+/// read. Each is weighed once, as a figure of its own, so a line saying
+/// four thousand million, as text from outside could, asked for that
+/// many in memory; no stretch of his typing holds a hundred thousand.
+const MOST_IN_A_BATCH: f64 = 100_000.0;
+
+/// How much of a line that didn't read is said, in characters.
+const SAID: usize = 160;
 
 /// How long an opening may take to answer his keys, in ms, as
 /// docs/design.md's Latency Budgets set it: the day's bar for it.
@@ -79,6 +89,27 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     figures
 }
 
+/// What to say of a `journal` whose lines came back and of which none
+/// read as the launcher's own: how many there were, and the first, so
+/// the words that moved can be seen. The journal is asked for lines
+/// holding the launcher's tag, so a day he used it gives some; on 6
+/// December each wore a colour before its level, none read, and the
+/// day's launcher figures went dark as a day he never opened it.
+#[must_use]
+pub fn none_read(journal: &str) -> Option<String> {
+    let mut given = journal.lines().filter(|line| !line.trim().is_empty());
+    let first = plain(given.next()?);
+    if journal.lines().any(|line| own(&plain(line)).is_some()) {
+        return None;
+    }
+    let first: String = first.trim().chars().take(SAID).collect();
+    Some(one_line(&format!(
+        "none of the {} lines the shell's journal gave for the launcher read as its own, \
+         so the day has no launcher figures; the first: {first}",
+        1 + given.count()
+    )))
+}
+
 /// `line` without the colours the shell's log writes around a line's
 /// level, which `-o cat` gives as they were written: each escape
 /// sequence, from its ESC and `[` through the letter that ends it. On 6
@@ -110,9 +141,11 @@ fn plain(line: &str) -> String {
 /// the launcher's, within a line.
 fn own(line: &str) -> Option<&str> {
     let line = line.trim_start();
+    // Never empty: the line opens with no space, so its first ` qml: `
+    // has something before it.
     let levelled = line
         .split_once(" qml: ")
-        .filter(|(level, _)| !level.is_empty() && level.bytes().all(|b| b.is_ascii_uppercase()));
+        .filter(|(level, _)| level.bytes().all(|b| b.is_ascii_uppercase()));
     levelled.map_or(line, |(_, said)| said).strip_prefix(TAG)
 }
 
@@ -128,9 +161,11 @@ struct Batches {
 
 impl Batches {
     /// From "N ... presented a median M ms from the ..., the slowest S ms,
-    /// W within 50 ms", with or without a figure between the two.
+    /// W within 50 ms", with or without a figure between the two. A line
+    /// whose count is past [`MOST_IN_A_BATCH`] is no summary of his keys
+    /// and adds nothing.
     fn add(&mut self, said: &str) {
-        let Some(count) = first_number(said) else {
+        let Some(count) = first_number(said).filter(|count| *count <= MOST_IN_A_BATCH) else {
             return;
         };
         let Some(middle) = said
@@ -268,6 +303,9 @@ longest stall 47 ms, 20 ms in
 \u{1b}[32m  INFO\u{1b}[97m qml\u{1b}[0m: launcher: opening presented 41 ms from the chord
   INFO qml: sessions: x not reopened, since its folder, /a/launcher: opening usable 900 ms \
 /b, is gone
+  INFO qml: sessions: x, its folder, /a qml: launcher: opening usable 900 ms /b, is gone
+sessions: x, its folder, /a qml: launcher: opening usable 900 ms /b, is gone
+\u{1b}[0K  INFO qml: launcher: opening\u{1b} presented 43 ms from the chord
   INFO qml: launcher: opening not usable 2133 ms from the chord, its longest stall 9 ms
 launcher: opening usable 21 ms from the chord
 ";
@@ -278,9 +316,63 @@ launcher: opening usable 21 ms from the chord
                 figure("launcher.opening.usable"),
                 figure("launcher.opening.presented")
             ),
-            (Some(44.0), Some(41.0)),
-            "a coloured line went unread, another's words were read as the launcher's, or \
-             a wait the launcher never told usable was read as a usable time: {figures:?}"
+            (Some(44.0), Some(42.0)),
+            "a coloured line went unread, another's words were read as the launcher's, \
+             with a level of its own before them or none, or a wait the launcher never \
+             told usable was read as a usable time: {figures:?}"
+        );
+        assert_eq!(
+            plain("a\u{1b}[1;32mb\u{1b}[Kc\u{1b}d\u{1b}[?25h@e\u{1b}["),
+            "abcd@e",
+            "a colour's numbers or the mark ending it were kept, a lone escape was, or \
+             what follows one was taken with it"
+        );
+    }
+
+    #[test]
+    fn a_journal_of_which_no_line_reads_is_said_with_its_first_line() {
+        let moved = "\n[info] qml.js: launcher: opening usable 80 ms\n\u{1b}[32m[info]\u{1b}[0m \
+                     qml.js: launcher: opening\tpresented 9 ms\n";
+        assert_eq!(
+            none_read(moved).as_deref(),
+            Some(
+                "none of the 2 lines the shell's journal gave for the launcher read as its \
+                 own, so the day has no launcher figures; the first: [info] qml.js: \
+                 launcher: opening usable 80 ms"
+            ),
+            "a journal whose lines all moved read as a day he never opened it"
+        );
+        let long = format!("{}\n", "x".repeat(4 * SAID));
+        assert!(
+            none_read(&long)
+                .is_some_and(|said| said.ends_with(&"x".repeat(SAID))
+                    && !said.ends_with(&"x".repeat(SAID + 1))),
+            "a line that didn't read was said whole, however long"
+        );
+        let read = format!("{moved}  INFO qml: launcher: \"↓\" took 4 ms to its frame\n");
+        assert_eq!(
+            (none_read(&read), none_read(""), none_read("\n \n")),
+            (None, None, None),
+            "a journal with a line of the launcher's own, or with no line, was said unread"
+        );
+    }
+
+    #[test]
+    fn a_line_saying_more_keys_than_any_batch_holds_adds_nothing() {
+        let journal = "\
+  INFO qml: launcher: 4000000000 keys presented a median 900 ms from the key, the slowest \
+900 ms, 0 within 50 ms
+  INFO qml: launcher: 100000 keys presented a median 20 ms from the key, the slowest 20 ms, \
+100000 within 50 ms
+";
+        let figures = launcher(journal);
+        assert_eq!(
+            (
+                figures.get("launcher.keys.presented"),
+                figures.get("launcher.keys.late")
+            ),
+            (Some(&20.0), Some(&0.0)),
+            "a count past any batch's was weighed, or one at the most wasn't: {figures:?}"
         );
     }
 

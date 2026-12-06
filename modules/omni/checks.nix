@@ -56,6 +56,18 @@ in
         touch $out
       '';
 
+  # The asking script, shared with mycelium's check of core's callers,
+  # passes a table the program takes; fails a refused command saying
+  # whose and where to change it, and a command it reads as another
+  # saying how it reads, without blaming the lines it took; and fails a
+  # table that asks nothing (runs-what-mycelium-takes-test.sh).
+  omni-asks-say-why-mycelium-refused =
+    pkgs.runCommandLocal "omni-asks-say-why-mycelium-refused" { }
+      ''
+        $BASH ${./runs-what-mycelium-takes-test.sh} ${./runs-what-mycelium-takes.sh}
+        touch $out
+      '';
+
   # clippy finds nothing in omni, its tests included.
   omni-passes-clippy = passesClippy "omni-passes-clippy" (pkgs.callPackage ./package.nix { });
 

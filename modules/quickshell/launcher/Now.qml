@@ -75,7 +75,7 @@ Provider {
     // made them again: 199 in four minutes with the launcher shut on
     // Joel's shell (YQZGPC, 2026-11-10). The tray's count is ForYouHolds',
     // and home's row says what homeItems reads, so neither waits on them.
-    readonly property var all: whileWanted("all", () => {
+    readonly property var all: whileWanted("all", () => Hearing.reader("Now's rows after", () => {
         const lit = Facts.all.filter(fact => fact.entry.mark !== null && fact.piece
             && fact.piece.present && fact.piece.active && above(fact) === "");
         // What waits on Joel, then this moment's rows, which are always
@@ -104,7 +104,7 @@ Provider {
             [standing("moved", movedRow)].filter(row => row !== null),
             latelyRows(Date.now()).filter(row => !latelyInForYou(row)),
             Groups.ordered(rows).map(each => each.row));
-    })
+    }))
     // Said only when what the rows show has changed (Provider's
     // changedTo), since `all` is made again whenever any fact moves, and
     // each change said makes the launcher refresh (Joel, 2026-11-08: "weird
@@ -3021,15 +3021,18 @@ Provider {
     }
     // Each source's critical notices unread, as latelyCritical asks them,
     // so home names the one leading the row For You leads with.
-    readonly property var latelyCriticalHeld: {
+    readonly property var latelyCriticalHeld: Hearing.reader("Now's critical held after", () => {
         const onScreen = Object.keys(Notices.live).filter(id => !(id in Notices.resting));
-        const of = Lately.held(Notices.history, []);
+        // Only the critical are weighed (Holding.js's held), a few of
+        // the hundreds kept, so the rest are passed over first.
+        const of = Lately.held(Notices.history.filter(
+            notice => notice?.urgency === "critical"), []);
         const up = {};
         for (const source of Lately.SOURCES)
             up[source] = Holding.held({ notices: of[source] ?? [], onScreen: onScreen })
                 .notices;
         return up;
-    }
+    })
     // Where Lately's rows stand. While the launcher is open a row comes
     // into For You when one of its notices turns critical, so what For
     // You counts it lists, but not while Joel stands inside that row or
@@ -3109,9 +3112,29 @@ Provider {
         && fact.piece.answers).map(fact => fact.piece.lately)
     // The unread notices of each source (Lately.js's held): the desktop's,
     // and Slack's, which stand for Slack's row only while its daemon can't.
-    readonly property var heldNotices: Lately.held(latelyNotices, answering)
+    readonly property var heldNotices: Hearing.reader("Now's held after",
+        () => Lately.held(latelyNotices, answering))
     readonly property var unreadNotices: heldNotices.desktop
-    readonly property var noticesOf: heldNotices
+    // What the rows say of them (Lately.js's heldSaid), and the lists by
+    // what they say, written into and never reassigned, so they notify
+    // nothing: a row reads the lists through noticesOf, which reads what
+    // they say, so it's made again only when that differs. What they say
+    // is read first there, since reading it is what writes the lists.
+    // It says each notice's id, when it came and who sent it, which is
+    // all a row reads of one: a field a row comes to read goes into
+    // heldSaid with it, or the row stands stale while that field moves.
+    readonly property var heldBySaid: ({ lists: {} })
+    readonly property string heldSaid: {
+        const said = Lately.heldSaid(heldNotices);
+        const lists = {};
+        lists[said] = heldNotices;
+        heldBySaid.lists = lists;
+        return said;
+    }
+    function noticesOf(from) {
+        const said = heldSaid;
+        return heldBySaid.lists[said]?.[from] ?? [];
+    }
 
     // Desktop and History are Now's, Desktop in For You while it holds a
     // critical notice unread (latelyInForYou), so a notice
@@ -3176,7 +3199,7 @@ Provider {
     function latelyBands(now) {
         const holding = {};
         for (const source of Lately.SOURCES)
-            holding[source] = (noticesOf[source] ?? []).map(notice => ({ who: notice.app,
+            holding[source] = noticesOf(source).map(notice => ({ who: notice.app,
                 at: notice.at }));
         for (const fact of latelyPieces)
             holding[fact.piece.lately] = holding[fact.piece.lately].concat(fact.piece.came);
@@ -3241,7 +3264,7 @@ Provider {
     // same notices from the same senders and its History as many, which is
     // all it and what it holds of its own say.
     function keptNoticesRow(from, senders, forYou) {
-        const ids = (noticesOf[from] ?? []).map(notice => notice.id).join(" ");
+        const ids = noticesOf(from).map(notice => notice.id).join(" ");
         const done = cameDone.filter(one => one.source === from).length + pastKept(from);
         return keptAlike(latelyKept, `notices:${from}`, [ids, senders.join("\u241f"), done],
             () => noticesRow(from, senders, forYou));
@@ -3266,7 +3289,7 @@ Provider {
     function noticesRow(from, senders, forYou) {
         const words = Words.of(`for-you:source:${from}`);
         const said = Words.of("for-you:source:desktop").said ?? {};
-        const notices = noticesOf[from] ?? [];
+        const notices = noticesOf(from);
         const ids = notices.map(notice => notice.id);
         const act = (key, words, more) => thing(Object.assign({
             key: key,

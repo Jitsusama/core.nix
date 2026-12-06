@@ -1,10 +1,11 @@
-// Each network's label on the map, where a told name is clipped to the map's
-// room: none read alike there, and none runs past the room, whatever the
-// names, the ids or a title written to read as another's say.
+// Each network's told name, and its label on the map, where a told name is
+// clipped to the map's room: none read alike there, and none runs past the
+// room, whatever the names, the ids or a title written to read as another's
+// say.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { labelsApart, type Named, toldApart } from "../words.ts";
+import { labelsApart, type Named, toldApart } from "../labels.ts";
 
 // The map's room for a name, in characters (view.js's NAME_ROOM).
 const ROOM = 40;
@@ -437,4 +438,55 @@ it("networks whose keys differ only in what a page draws as nothing are told apa
   const networks = keys.map((key) => ({ key, name, carries: name }));
   const read = [...toldApart(networks).values()].map((said) => drawn(said).replace(/\p{Cf}/gu, ""));
   assert.equal(new Set(read).size, read.length, `two told names read alike: ${read.join(" | ")}`);
+});
+
+it("networks sharing a name are told apart by what each carries, then by their ids", () => {
+  const told = toldApart([
+    { key: "orchestration.skiff1", name: "Rig the Skiff", carries: "Sails" },
+    { key: "orchestration.skiff2", name: "Rig the Skiff", carries: "Hull" },
+    { key: "orchestration.tern01", name: "Chart the Harbour", carries: "Chart the Harbour" },
+    { key: "orchestration.tern02", name: "Chart the Harbour", carries: "Chart the Harbour" },
+    { key: "orchestration.heron1", name: "Mend the Nets", carries: "Before the Season" },
+  ]);
+  assert.deepEqual(
+    [...told.values()],
+    [
+      "Rig the Skiff: Sails",
+      "Rig the Skiff: Hull",
+      "Chart the Harbour (TERN01)",
+      "Chart the Harbour (TERN02)",
+      "Mend the Nets",
+    ],
+    "a name alone keeps it; shared, what it carries, else its id, tells it apart",
+  );
+});
+
+it("networks whose whole titles repeat are told apart by their ids", () => {
+  const told = toldApart([
+    { key: "orchestration.gull01", name: "Mend the Sails", carries: "Mainsail" },
+    { key: "orchestration.gull02", name: "Mend the Sails", carries: "Mainsail" },
+  ]);
+  assert.deepEqual(
+    [...told.values()],
+    ["Mend the Sails: Mainsail (GULL01)", "Mend the Sails: Mainsail (GULL02)"],
+    "a title shared whole, with what it carries, is told by its id",
+  );
+});
+
+it("a title written as another network's told name is told apart by its whole key", () => {
+  const whole = (key: string, name: string) => ({ key, name, carries: name });
+  const told = toldApart([
+    whole("orchestration.skiff1", "Rig the Skiff"),
+    whole("orchestration.skiff2", "Rig the Skiff"),
+    whole("orchestration.skiff3", "Rig the Skiff (SKIFF1)"),
+  ]);
+  assert.deepEqual(
+    Object.fromEntries(told),
+    {
+      "orchestration.skiff1": "Rig the Skiff (SKIFF1) [orchestration.skiff1]",
+      "orchestration.skiff2": "Rig the Skiff (SKIFF2)",
+      "orchestration.skiff3": "Rig the Skiff (SKIFF1) [orchestration.skiff3]",
+    },
+    "no two read alike, whatever a title says",
+  );
 });

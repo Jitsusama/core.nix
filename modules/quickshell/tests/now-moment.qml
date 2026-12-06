@@ -36,6 +36,7 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher" as Launcher
+import "pieces" as Pieces
 
 ShellRoot {
     id: root
@@ -337,6 +338,11 @@ ShellRoot {
 
         launcher: theLauncher
         settings: ({ name: "on" })
+    }
+
+    // The margin's Notices piece, the shell's own, among what's on.
+    Pieces.Waiting {
+        id: noticesWaiting
     }
 
     // The notices' own rows, which Now's Desktop and History hold.
@@ -1694,6 +1700,52 @@ ShellRoot {
                 now.unreadNotices.map(notice => notice.id)]));
         theLauncher.open = false;
         Notices.history = historyBeforeRead;
+        // Now's rows read what the notices held say (Lately.js's heldSaid),
+        // not their lists, which are new at every line the notices daemon
+        // sends: one changed in what no row says makes none of Now's rows
+        // again, though whoever reads the lists reads it as it is now, and
+        // one come makes them again.
+        Notices.history = [{ id: 41, at: Date.now() - 1000, app: "Firefox",
+            summary: "Held while it's seen", read: false }];
+        const rowsHeld = now.all;
+        Notices.history = [Object.assign({}, Notices.history[0], { missed: true })];
+        expect("a notice changed in what no row of Now's says makes none of them again",
+            now.all === rowsHeld && now.noticesOf("desktop")[0]?.missed === true,
+            JSON.stringify([now.all === rowsHeld, now.noticesOf("desktop")]));
+        Notices.history = Notices.history.concat([{ id: 42, at: Date.now(), app: "Firefox",
+            summary: "Come since", read: false }]);
+        expect("and one come makes them again", now.all !== rowsHeld
+            && now.noticesOf("desktop").length === 2,
+            JSON.stringify([now.all === rowsHeld, now.noticesOf("desktop")]));
+        Notices.history = historyBeforeRead;
+        // The margin's Notices piece says the same while as many wait
+        // from the same senders, and its drawer is the one it had: the
+        // list of those waiting is new at every line too, and a drawer
+        // made again of it moved every reader of the piece, Now's rows
+        // among them.
+        const missedOne = from => [{ id: 51, app: from ?? "Firefox", summary: "Missed",
+            missed: true }];
+        Notices.waiting = missedOne();
+        Facts.all = [{ entry: { mark: "notices" }, piece: noticesWaiting }];
+        const drawerHeld = noticesWaiting.drawer;
+        const rowsWaited = now.all;
+        const listedWaiting = rowsWaited.some(row => row.key === "on:notices");
+        Notices.waiting = missedOne();
+        expect("as many waiting at another line, the Notices piece keeps its drawer and Now"
+            + " its rows", listedWaiting && typeof drawerHeld === "function"
+            && noticesWaiting.drawer === drawerHeld && now.all === rowsWaited,
+            JSON.stringify([listedWaiting, typeof drawerHeld,
+                noticesWaiting.drawer === drawerHeld, now.all === rowsWaited]));
+        // Kept, it still reads who waits as it's opened, not as it was made.
+        Notices.waiting = missedOne("Signal");
+        const drawnOf = noticesWaiting.drawer === drawerHeld ? drawerHeld().facts : null;
+        expect("and the drawer kept, opened, lists who waits now",
+            JSON.stringify(drawnOf) === JSON.stringify([{ label: "Signal", value: "1" }]),
+            JSON.stringify(drawnOf));
+        Notices.waiting = [];
+        expect("and none waiting, it has none", noticesWaiting.drawer === null,
+            typeof noticesWaiting.drawer);
+        Facts.all = [];
         now.asleep = true;
         theLauncher.open = true;
         theLauncher.open = false;
@@ -2061,7 +2113,8 @@ ShellRoot {
         const workedIn = (span, at) => at.some(when => span.from <= when && when < span.to);
         // Each span named so, and whether every one of them holds all of
         // the work given. The holding runs again as what the join gave it
-        // moves, so it may be said more than once; no other is.
+        // moves, and Now's rows as each thing they read does, so those
+        // may be said more than once; the three counted aren't.
         const spansOf = named => readerSpans.filter(span => span.name.startsWith(named));
         const hold = (named, work) => spansOf(named).every(
             span => work.every(at => workedIn(span, at)));
@@ -2072,11 +2125,16 @@ ShellRoot {
             JSON.stringify(unheard) === "[0,true]" && JSON.stringify(whoRead) === JSON.stringify([
                 "For You's holding after a line from notices",
                 "Now's banding after a line from notices",
+                "Now's critical held after a line from notices",
+                "Now's held after a line from notices",
+                "Now's rows after a line from notices",
                 "Now's saying they moved after a line from notices",
                 "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"])
                 && JSON.stringify(once) === "[1,1,1]"
                 && hold("joining ", [workAt.addresses, workAt.app])
                 && hold("For You's ", [workAt.urgency])
+                && hold("Now's critical held ", [workAt.urgency])
+                && hold("Now's held ", [workAt.app])
                 && hold("Now's banding ", [workAt.banded])
                 && hold("Now's saying ", [workAt.moved]),
             JSON.stringify([unheard, readerSpans, workAt]));

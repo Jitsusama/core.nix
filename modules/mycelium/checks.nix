@@ -5961,139 +5961,6 @@ onLinux {
       touch $out
     '';
 
-  # The words core's other programs hand the locked mycelium, beyond the
-  # node's flags, the link key's, the changes reader's and omni's routes,
-  # which the checks above and omni's hold: each asked for its help of the
-  # mycelium core locks, as omni's routes are. It refuses a command, a flag
-  # or a value it lacks, and its usage line names the command it read, so
-  # a lock whose mycelium renamed or dropped one fails here, rather than in
-  # an hourly unit's log, a receptor gone quiet, a sorter that hears no call
-  # elsewhere, or a Mac whose sessions don't come back after a reboot. Each
-  # flag named is looked for in its caller's file too, so a caller that
-  # stops passing one changes its line here. It holds the words alone: what
-  # the node answers to each is held by the callers' tests, to stand-ins.
-  mycelium-takes-its-callers-words =
-    let
-      # Each caller's file, the command its words mean, and the words, as
-      # the caller passes them, with a stand-in for each value it reads.
-      callers = [
-        {
-          file = ./tells-paid.sh;
-          command = "balance";
-          words = [
-            "--hours"
-            "1"
-          ];
-        }
-        {
-          file = ./tells-paid.sh;
-          command = "send";
-          words = [
-            "--from"
-            "someone"
-            "--intent"
-            "fyi"
-            "--text"
-            "-"
-            "group"
-          ];
-        }
-        {
-          file = ./home.nix;
-          command = "balance";
-          words = [ "--follow" ];
-        }
-        # Every source's words are these; mycelium takes any source's name.
-        {
-          file = ../receptor-say/src/lib.rs;
-          command = "receptors say";
-          words = [
-            "slack"
-            "--state"
-            "reading"
-            "--hour"
-            "0"
-            "--today"
-            "0"
-            "--addressed"
-            "0"
-            "--every"
-            "60"
-            "--pid"
-            "1"
-          ];
-        }
-        {
-          file = ../slices/jobs-sorter/src/elsewhere.rs;
-          command = "machines";
-          words = [
-            "--socket"
-            "/run/mycelium.sock"
-          ];
-        }
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "holds";
-          words = [ ];
-        }
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "sessions";
-          words = [ ];
-        }
-        # Up to the program it starts, whose words follow `--` and are its
-        # own, so mycelium is asked for help before them.
-        {
-          file = ../sessions-come-back/src/main.rs;
-          command = "start";
-          words = [
-            "--need"
-            "machine=somewhere"
-            "--folder"
-            "/home/someone"
-          ];
-        }
-      ];
-      # A line of each, its fields parted by tabs, as omni's are: the
-      # command, then its words after the realm.
-      asks = pkgs.writeText "mycelium-callers-words" (
-        lib.concatMapStrings (
-          caller:
-          lib.concatStringsSep "\t" (
-            [ "mycelium ${caller.command}" ]
-            ++ [
-              "--realm"
-              "work"
-            ]
-            ++ lib.splitString " " caller.command
-            ++ caller.words
-          )
-          + "\n"
-        ) callers
-      );
-      # Each flag named here that its caller's file no longer holds.
-      named = file: lib.removePrefix "${toString ../..}/" (toString file);
-      unpassed = lib.concatMap (
-        caller:
-        map (flag: "${named caller.file} passes no ${flag}") (
-          lib.filter (
-            flag: lib.hasPrefix "--" flag && !lib.hasInfix flag (builtins.readFile caller.file)
-          ) caller.words
-        )
-      ) callers;
-    in
-    assert lib.assertMsg (unpassed == [ ]) (
-      "mycelium-takes-its-callers-words names words its callers no longer pass to mycelium: "
-      + lib.concatStringsSep "; " unpassed
-      + ". Change their lines in modules/mycelium/checks.nix."
-    );
-    pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
-      bash ${../omni/runs-what-mycelium-takes.sh} \
-        ${lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system)} ${asks} \
-        "core's callers" "modules/mycelium/checks.nix's mycelium-takes-its-callers-words"
-      touch $out
-    '';
-
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each
   # kind of word of a quest shared over it, as the locked mycelium's
@@ -6360,3 +6227,165 @@ onLinux {
       touch $out
     '';
 }
+# Each system's own build of the locked mycelium, as omni's routes are
+# asked, since three of these callers run only on a Mac.
+// (
+  let
+    mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+    named = file: lib.removePrefix "${toString ../..}/" (toString file);
+    sources = import ./sources.nix;
+    # How a receptor may stand (receptor-say's `State`).
+    states = [
+      "reading"
+      "quiet"
+      "failing"
+      "off"
+    ];
+    # receptor-say's own spelling of each source and state, in its order.
+    # Read line by line, since a regex over the whole file overflows Nix's
+    # stack.
+    spelled = lib.concatMap (
+      line: lib.defaultTo [ ] (builtins.match " *Self::[A-Za-z]+ => \"([a-z]+)\"," line)
+    ) (lib.splitString "\n" (builtins.readFile ../receptor-say/src/lib.rs));
+    realm = [
+      "--realm"
+      "work"
+    ];
+    # How receptor-say says one receptor stands, with each count it may give.
+    says =
+      source: state:
+      realm
+      ++ [
+        "receptors"
+        "say"
+        source
+        "--state"
+        state
+        "--hour"
+        "1"
+        "--today"
+        "2"
+        "--addressed"
+        "0"
+        "--every"
+        "60"
+        "--pid"
+        "1"
+      ];
+    # What slack and repos add, naming what each count is of.
+    owned = [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1"
+    ];
+    # What call-transcripts adds: the calendar's event, in its test's form.
+    evented = [
+      "--event"
+      "6kq3ehb1c4p0bt2oq1i5u4tq4c_20261118T150000Z"
+    ];
+    # The calls to mycelium callers.nix lists, not yet every one in core's
+    # tree: its file, the text that makes it as written there (`marks`),
+    # the command it means, and its words, a stand-in for each value.
+    calls = import ./callers.nix {
+      inherit
+        realm
+        says
+        owned
+        evented
+        ;
+    };
+    # Whether `text` holds `mark`, by splitting at it, since lib.hasInfix's
+    # regex over a whole source file overflows Nix's stack.
+    marked = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
+    unmarked = lib.concatMap (
+      call:
+      map (mark: "${named call.file} holds no ${mark}") (
+        lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
+      )
+    ) calls;
+    # A table for each caller's file, a line a call, as the script reads it.
+    tables = lib.mapAttrs (
+      _file: own:
+      pkgs.writeText "mycelium-calls" (
+        lib.concatMapStrings (
+          call: lib.concatStringsSep "\t" ([ "mycelium ${call.command}" ] ++ call.words) + "\n"
+        ) own
+      )
+    ) (lib.groupBy (call: named call.file) calls);
+    asks = lib.concatStrings (
+      lib.mapAttrsToList (file: table: ''
+        bash ${../omni/runs-what-mycelium-takes.sh} ${mycelium} ${table} ${
+          lib.escapeShellArgs [
+            file
+            "the call"
+            "${file} and its row in modules/mycelium/callers.nix"
+          ]
+        } || failed=1
+      '') tables
+    );
+    # A line of the sayings: the source, the state, then the words.
+    saying =
+      source: state: more:
+      lib.concatStringsSep "\t" (
+        [
+          source
+          state
+        ]
+        ++ says source state
+        ++ more
+      );
+    # Each source in each state, and the words some add, for real.
+    sayings = pkgs.writeText "mycelium-receptors-sayings" (
+      lib.concatMapStrings (line: line + "\n") (
+        lib.concatMap (source: map (state: saying source state [ ]) states) sources
+        ++ [
+          (saying "slack" "reading" owned)
+          (saying "github" "reading" owned)
+          (saying "calls" "quiet" evented)
+        ]
+      )
+    );
+  in
+  {
+    # The words core's own programs hand mycelium, beyond the node's
+    # flags, the link key's, the changes reader's and omni's routes, which
+    # the checks above and omni's hold, so far as callers.nix lists them:
+    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
+    # start, pain-points' sessions and send, system's machines and health)
+    # aren't asked. Each call callers.nix lists is asked
+    # of the locked mycelium for its help, each caller's apart. Help shows
+    # what mycelium's parser refuses (a command, a flag or a value of a
+    # kind it lacks) and no more: a flag the lock newly requires, what
+    # follows `--`, and a value it checks once parsed pass here. So what
+    # receptor-say tells, each source in each state with the words slack,
+    # repos and call-transcripts add, is also run for real where no node
+    # listens, which mycelium keeps in a receptor's file itself. Each call's
+    # marks, its text as its file writes it, must still be there, so a call
+    # that drops or changes a word fails until its row moves; one that
+    # gains a word, or a new call, isn't seen, so callers.nix is read again
+    # beside any call to mycelium a change adds. receptor-say's spelling of
+    # sources and states is held to sources.nix, which the check of the
+    # locked mycelium's own sources holds. Kept in Nix because each call's
+    # table and the locked program come from this evaluation.
+    mycelium-takes-its-callers-words =
+      assert lib.assertMsg (spelled == sources ++ states) (
+        "receptor-say spells sources and states as ${lib.concatStringsSep " " spelled}, where "
+        + "modules/mycelium/sources.nix names ${lib.concatStringsSep " " sources} and the states "
+        + "mycelium takes are ${lib.concatStringsSep " " states}"
+      );
+      assert lib.assertMsg (unmarked == [ ]) (
+        "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
+        + lib.concatStringsSep "; " unmarked
+        + ". Change each call's row to the call as it is now, "
+        + "and the call too if the lock refuses it."
+      );
+      pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
+        failed=
+        ${asks}
+        bash ${./takes-each-receptor-s-say.sh} ${mycelium} ${sayings} || failed=1
+        [ -z "$failed" ]
+        touch $out
+      '';
+  }
+)

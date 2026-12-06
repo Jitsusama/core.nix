@@ -11,7 +11,7 @@ use std::path::Path;
 use super::Measure;
 use super::cells::short_id;
 use crate::card::one_line;
-use crate::hour::owing::asked_whole;
+use crate::hour::owing::{address, asked_whole};
 
 /// What an owner line's prefix opens with where it names an hour's
 /// measure, as the ledger files that measure's key.
@@ -28,42 +28,39 @@ pub const KEPT: &str = "cadence/owners.txt";
 
 /// An owner line as an `--owner` flag or a line of [`KEPT`] says it: its
 /// prefix and its address, split at the first `=` as the tick splits it,
-/// so an address may hold one. One with no `=` is no owner line.
+/// so an address may hold one. One with no `=` is no owner line. The
+/// address is taken without the spaces around it, so a line naming none
+/// reads the same to the hour, the tick and the day however it is
+/// spaced: the hour took one holding a space as an owner to lay to.
 #[must_use]
 pub fn line(said: &str) -> Option<(String, String)> {
     said.split_once('=')
-        .map(|(prefix, address)| (prefix.to_owned(), address.to_owned()))
-}
-
-/// An owner line that names a session, as the tick and the day take
-/// one: [`line`], less one naming no address. Such a line is the hour's
-/// alone, where it keeps a measure with its own owner out of a wider
-/// line. Taken by the tick or the day it named nobody as the owner of
-/// every unit and finding its prefix opens, an owner the day then found
-/// gone and flagged to the watcher each day.
-#[must_use]
-pub fn naming(said: &str) -> Option<(String, String)> {
-    line(said).filter(|(_, address)| !address.trim().is_empty())
+        .map(|(prefix, address)| (prefix.to_owned(), address.trim().to_owned()))
 }
 
 /// The address the owner `lines` name as the reader of a `None` on this
-/// machine, where one line's prefix is [`NONES`] and its address is one
-/// the mesh could send to: letters, digits and dashes. A finding needing
-/// no change closes by a `None` the hour counts from this machine's own
+/// machine, where one line's prefix is [`NONES`] and its address reads
+/// as a cell's, as an owner's must to be asked. A finding needing no
+/// change closes by a `None` the hour counts from this machine's own
 /// messages, and a note to one address comes here only where its
-/// recipient lives here, so the hour's ask names this address.
-#[must_use]
-pub fn nones(lines: &[(String, String)]) -> Option<&str> {
-    lines
-        .iter()
-        .find(|(prefix, _)| prefix == NONES)
-        .map(|(_, address)| address.trim())
-        .filter(|address| {
-            !address.is_empty()
-                && address
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-')
-        })
+/// recipient lives here, so the hour's ask names this address. A line
+/// naming no address names no reader, on purpose.
+///
+/// # Errors
+///
+/// Where the line names what reads as no cell's address, in words to
+/// say: passed over unsaid, each ask went on naming no reader with
+/// nothing to find the line by.
+pub fn nones(lines: &[(String, String)]) -> Result<Option<&str>, String> {
+    let named = lines.iter().find(|(prefix, _)| prefix == NONES);
+    match named.map(|(_, named)| named.trim()) {
+        None | Some("") => Ok(None),
+        Some(named) if address(named) => Ok(Some(named)),
+        Some(named) => Err(one_line(&format!(
+            "the owner line `{NONES}` names `{named}`, which reads as no session's \
+             address, so a finding's ask names no reader of its `None`"
+        ))),
+    }
 }
 
 /// The owner lines `file`, the machine's [`KEPT`], holds: what a run
@@ -251,7 +248,7 @@ mod tests {
 
     #[test]
     fn a_line_naming_no_address_keeps_a_measure_out_of_a_wider_line() {
-        let lines = lines(&["hour:queue=WIDE", "hour:queue:sends=", "hour:=EVERY"]);
+        let lines = lines(&["hour:queue=WIDE", "hour:queue:sends= ", "hour:=EVERY"]);
         let mut measures = [
             measure("queue:sends", "KEEPER"),
             measure("queue:merge", "GATE"),
@@ -346,6 +343,12 @@ mod tests {
             "an address holding an `=` wasn't kept whole"
         );
         assert_eq!(
+            [line("crashes= "), line("crashes= KEEPER ")],
+            [("crashes", ""), ("crashes", "KEEPER")]
+                .map(|(prefix, address)| Some((prefix.to_owned(), address.to_owned()))),
+            "the spaces around an address were kept as part of it"
+        );
+        assert_eq!(
             line("hour:apps:"),
             None,
             "a line with no `=` named an owner"
@@ -376,26 +379,33 @@ mod tests {
     fn the_reader_of_a_none_is_the_address_its_own_line_names() {
         assert_eq!(
             nones(&lines(&[
-                "hour:nones=HOURS",
+                "hour:nones=HOURS1",
                 "nones=READER",
                 "crashes=KEEPER"
             ])),
-            Some("READER"),
+            Ok(Some("READER")),
             "the line naming who reads a None wasn't taken, or another's was"
         );
-        for none in [
-            "crashes=KEEPER",
-            "nones=",
-            "nones= ",
-            "nones=A B",
-            "nones=#group",
-        ] {
+        for none in ["crashes=KEEPER", "nones=", "nones= "] {
             assert_eq!(
                 nones(&lines(&[none])),
-                None,
-                "`{none}` named an address the ask would send a None to"
+                Ok(None),
+                "`{none}` named a reader, or was said as a line gone wrong"
             );
         }
+        for wrong in ["nones=A B", "nones=#group", "nones=reader", "nones=READ"] {
+            let said = nones(&lines(&[wrong])).expect_err("no address to send a None to");
+            assert!(
+                said.starts_with("the owner line `nones` names `")
+                    && said.ends_with("so a finding's ask names no reader of its `None`"),
+                "`{wrong}` was passed over with nothing to find it by: {said}"
+            );
+        }
+        assert_eq!(
+            nones(&lines(&["nones=A\u{1b}[2J\nB"])).map_err(|said| said.contains('\n')),
+            Err(false),
+            "a line's own newline started a journal line of its writer's words"
+        );
     }
 
     #[test]

@@ -2,6 +2,9 @@
 //! each stands, how many need Joel, and the words that join one. All of
 //! it is read from the records a watch of the node's `cell` kind holds
 //! and one session's record, so the portal keeps no list of its own.
+//!
+//! Long because how far a record is trusted to say its own join is
+//! tested here beside it, a record at a time.
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
@@ -90,6 +93,13 @@ fn cell(record: &Value) -> Option<Cell> {
 /// The cell an address names, as the node now says it.
 pub fn at(held: &Held, address: &str) -> Option<Cell> {
     held.get(&format!("cell:{address}")).and_then(cell)
+}
+
+/// Every session's cell the node holds.
+pub fn sessions(held: &Held) -> Vec<Cell> {
+    held.records()
+        .filter_map(|(_, record)| cell(record))
+        .collect()
 }
 
 /// How many cells need Joel, and how many are stuck, anywhere.
@@ -220,6 +230,21 @@ fn given(session: &Value) -> Option<Vec<String>> {
     }
 }
 
+/// A session on a machine the node can't reach, said as that.
+fn unreachable(session: &Value, cell: &Cell) -> Failure {
+    let machine = Some(text(session, "machine")).filter(|machine| !machine.is_empty());
+    let why = machine.map_or_else(
+        || "the node can't reach the machine its session runs on".to_owned(),
+        |machine| format!("the node can't reach {machine}, where its session runs"),
+    );
+    Failure::new(
+        Exit::Unavailable,
+        format!("{}'s machine isn't answering", cell.address),
+    )
+    .because(why)
+    .try_this("mycelium health")
+}
+
 /// The words that join a session, read from its record as the node holds
 /// it. The node gives `attach`, "to be run as given", for a session a
 /// holder keeps and for any it reaches on another machine (mycelium's
@@ -268,34 +293,50 @@ pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, 
     };
     let (host, conversation) = hosted(session);
     let kept = !held.is_empty() || !names.is_empty();
-    // Each place a record names the two is held to plain, not only the
-    // one read first, since the node may compose from either; and one
-    // named without the other is no pair to compose from.
-    let flagged =
-        names.iter().any(|name| !plain(name)) || host.is_empty() != conversation.is_empty();
-    // The node says a session unreachable once its machine is lost, and
-    // gives no words for one kept on a machine no link of its reaches:
-    // a join then would only hang on a dial that can't be answered. One
-    // elsewhere that nothing keeps has no words either, and is said as
-    // that below.
-    let undialled = !here && kept && attach.is_empty() && state != "ended";
-    if state == "unreachable" || undialled {
-        let machine = Some(text(session, "machine")).filter(|machine| !machine.is_empty());
-        let why = machine.map_or_else(
-            || "the node can't reach the machine its session runs on".to_owned(),
-            |machine| format!("the node can't reach {machine}, where its session runs"),
-        );
-        return Err(Failure::new(
-            Exit::Unavailable,
-            format!("{}'s machine isn't answering", cell.address),
-        )
-        .because(why)
-        .try_this("mycelium health"));
+    // The node says a session unreachable once its machine is lost: a
+    // join then would only hang on a dial that can't be answered.
+    if state == "unreachable" {
+        return Err(unreachable(session, cell));
     }
-    if !here && flagged {
+    // The node composes its words from the hold's name where a holder
+    // keeps the session, here or elsewhere, and for a session elsewhere
+    // from the host and the conversation where none does, so whichever
+    // it composes from is held to plain, in each place the record names
+    // it, before the machine is said to be out of reach or any words
+    // are run: a record written badly is no fault of a machine's.
+    if !held.is_empty() && !plain(held) {
+        return Err(refused(
+            "its record names a hold that could pass for a flag, \
+             and the words that join it carry it",
+        ));
+    }
+    if !here && held.is_empty() && host.is_empty() != conversation.is_empty() {
+        return Err(refused(
+            "its record names a host without a conversation, or a conversation \
+             without a host, and the node's words for a session elsewhere carry both",
+        ));
+    }
+    if !here && held.is_empty() && names.iter().any(|name| !plain(name)) {
         return Err(refused(
             "its record names a host or a conversation that could pass for a flag, \
              and the node's words for a session elsewhere carry both",
+        ));
+    }
+    // The node gives no words for a session kept on a machine no link
+    // of its reaches. One elsewhere that nothing keeps has no words
+    // either, and is said as that below; a session says its own host
+    // and conversation, so one that writes itself a pair is said as
+    // kept, which is what the node would say of it too.
+    if !here && kept && attach.is_empty() && state != "ended" {
+        return Err(unreachable(session, cell));
+    }
+    // A hold named by anything but a word is no hold the node wrote,
+    // so words said to be for a session elsewhere aren't run on it.
+    let unworded = |held: &Value| !held.is_null() && !held.is_string();
+    if !here && !attach.is_empty() && session.get("held").is_some_and(unworded) {
+        return Err(refused(
+            "its record names a hold that isn't a word, \
+             so nothing it says of joining is trusted",
         ));
     }
     if !attach.is_empty() && (!held.is_empty() || !here) {
@@ -651,6 +692,8 @@ mod tests {
             (json!("work-attended"), json!("")),
             (json!(["--on"]), json!("c1")),
             (json!("work-attended"), json!(7)),
+            // Neither is text, so neither reads as a name at all.
+            (json!(7), json!(["--on"])),
         ] {
             let record = json!({"here": false, "attach": words,
                 "presence": {"hosted": {"host": host, "conversation": conversation}}});
@@ -665,6 +708,52 @@ mod tests {
         let failure =
             joining(&differing, work(), &gate()).expect_err("the place read second went unchecked");
         assert_eq!(failure.code(), Exit::NotFound.code(), "{differing}");
+        // With no words, a pair written badly is still the record's
+        // fault and no machine's.
+        let wordless = json!({"here": false, "machine": "kestrel",
+            "presence": {"hosted": {"host": "--on", "conversation": "c1"}}});
+        let failure = joining(&wordless, work(), &gate()).expect_err("nothing joins it");
+        assert_eq!(failure.code(), Exit::NotFound.code(), "{wordless}");
+        // A holder's words carry neither, so what a held session wrote
+        // of a host stops nothing; its hold's name is what they carry.
+        let held = ["ssh", "-t", "--", "kestrel", "mycelium", "attach", "h1"];
+        let stale = json!({"here": false, "held": "h1", "attach": held,
+            "presence": {"hosted": {"host": "attended"}}});
+        assert_eq!(
+            joining(&stale, work(), &gate()).expect("a hold's words run"),
+            held
+        );
+        let flag = json!({"here": false, "held": "--on", "attach": held});
+        let failure = joining(&flag, work(), &gate())
+            .expect_err("a hold's name that could pass for a flag was run");
+        assert_eq!(failure.code(), Exit::NotFound.code(), "{flag}");
+        // Here too, where the node's words carry the hold's name as
+        // well, and a hold that is no word at all is no hold's name.
+        for record in [
+            json!({"here": true, "held": "--on", "attach": ["mycelium", "attach", "--on"]}),
+            json!({"here": false, "held": ["--on"], "attach": held}),
+            json!({"here": false, "held": 7, "attach": held}),
+        ] {
+            let failure = joining(&record, work(), &gate())
+                .expect_err("a hold's name that is no plain word was run");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{record}");
+        }
+        // A hold the node dropped comes as nothing, which names none.
+        let dropped = json!({"here": false, "held": null, "attach": words,
+            "host": "work-attended", "conversation": "c1"});
+        assert_eq!(
+            joining(&dropped, work(), &gate()).expect("no hold is no bad hold"),
+            words
+        );
+        let lone = json!({"here": false, "attach": words, "host": "work-attended"});
+        let failure = joining(&lone, work(), &gate()).expect_err("half a pair was run");
+        assert!(
+            failure
+                .json(false)
+                .to_string()
+                .contains("a host without a conversation"),
+            "half a pair was said as a flag"
+        );
         let plain = json!({"here": false, "attach": words,
             "presence": {"hosted": {"host": "work-attended", "conversation": "c1"}}});
         assert_eq!(

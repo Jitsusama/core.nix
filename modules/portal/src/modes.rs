@@ -7,7 +7,13 @@
 //!
 //! Normal has no cursor yet, so it has only the keys Vim scrolls a window
 //! by, and the rest say they aren't here rather than doing half of what
-//! Vim's do.
+//! Vim's do. Space is his leader there: it waits for the verb's letter
+//! for as long as he likes, with each verb said by name while it waits,
+//! and `f` opens the finder, whose keys are the ones his own finder
+//! takes.
+//!
+//! Long because each mode's keys are tested here beside them, a press
+//! at a time.
 
 use std::time::{Duration, Instant};
 
@@ -20,6 +26,19 @@ use crate::keys;
 /// Neovim's `timeoutlen`.
 const PAIR: Duration = Duration::from_millis(300);
 
+/// How soon after the Return that gave a cell the keys another is the
+/// same key held: longer than a held key waits before it first repeats,
+/// here (modules/keyboard/repeat.nix) and as a Mac comes. A machine set
+/// to wait longer types a held Return into the cell; and Return tapped
+/// twice this fast is taken for one, the cost of not telling a tap
+/// from a repeat where the terminal doesn't say which it is.
+const HELD: Duration = Duration::from_millis(500);
+
+/// How soon one repeat of a held key follows the last: longer than the
+/// slowest a machine repeats, and shorter than anyone taps Return, so
+/// Return tapped again after it was held is typed.
+const REPEATS: Duration = Duration::from_millis(150);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// The keys go to the cell.
@@ -28,6 +47,17 @@ pub enum Mode {
     Normal,
     /// The keys type a command of the portal's.
     Command(String),
+    /// The keys type into the finder, and move its choice.
+    Find(String),
+}
+
+/// How the finder's choice moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// To the first found, as it does when what's typed changes.
+    First,
+    /// By rows, on where it's more than none.
+    By(i32),
 }
 
 /// How far the cell's screen moves through what scrolled off its top.
@@ -55,7 +85,14 @@ pub enum Does {
     Scroll(Move),
     /// The window closes; the cell runs on.
     Leave,
+    /// The finder's choice moves, over what's now typed.
+    Choose(Step),
+    /// The cell the finder's choice rests on is opened.
+    Open,
 }
+
+/// The leader's verbs, each by its letter and its name.
+const VERBS: [&str; 2] = ["f find", "w close"];
 
 /// The commands the command line knows, each with what it does.
 const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
@@ -75,6 +112,13 @@ pub struct Modes {
     gave: Option<KeyCode>,
     /// The first key of a pair, and when it was pressed.
     pair: Option<(char, Instant)>,
+    /// When the Return that gave a cell the keys, chose one to open or
+    /// ended a command was last heard, while it may still be held, and
+    /// whether it has repeated since. A terminal that says no repeats
+    /// says a held key as presses, and what a cell does with a Return
+    /// nobody can know: a cell that waits on Joel may be waiting for
+    /// exactly that.
+    returned: Option<(Instant, bool)>,
 }
 
 impl Default for Modes {
@@ -86,6 +130,7 @@ impl Default for Modes {
             held: Vec::new(),
             gave: None,
             pair: None,
+            returned: None,
         }
     }
 }
@@ -96,6 +141,23 @@ impl Modes {
     /// cell has its terminal in, by which anything sent to it is spelt.
     pub fn take(&mut self, event: &Event, cell: TermMode, now: Instant) -> Vec<Does> {
         let Event::Key(key) = event else {
+            // A paste into the finder is typed there, as far as its
+            // first line: an address is most often given by one.
+            if let (Mode::Find(typed), Event::Paste(pasted)) = (&mut self.mode, event) {
+                // A line ends as any terminal ends one, and a tab
+                // parts two words as a space does.
+                let line = pasted
+                    .split(['\n', '\r'])
+                    .map(str::trim)
+                    .find(|line| !line.is_empty())
+                    .unwrap_or_default();
+                let spaced = line.chars().map(|letter| match letter {
+                    '\t' => ' ',
+                    letter => letter,
+                });
+                typed.extend(spaced.filter(|letter| !letter.is_control()));
+                return vec![Does::Choose(Step::First)];
+            }
             // A paste is the cell's only while the keys are; focus is
             // told to it always, since the window is its terminal.
             let passes = self.mode == Mode::Cell || !matches!(event, Event::Paste(_));
@@ -109,8 +171,78 @@ impl Modes {
             Mode::Cell => self.typing(event, key, cell),
             _ if key.kind == KeyEventKind::Release => Vec::new(),
             Mode::Normal => self.normal(key, now),
-            Mode::Command(_) => self.command(key),
+            Mode::Command(_) => self.command(key, now),
+            Mode::Find(_) => self.find(key, now),
         }
+    }
+
+    /// Whether a key is the Return that gave a cell the keys, still
+    /// held: one the terminal says is a repeat, one that follows the
+    /// last as a held key's repeat would, or its release. Such a key is
+    /// nobody's, in any mode, so the window takes it for nothing, with
+    /// Shift or without, since either chooses a cell; any other key
+    /// pressed ends the holding.
+    pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
+        let (Event::Key(key), Some((last, repeated))) = (event, self.returned) else {
+            return false;
+        };
+        let returns = key.code == KeyCode::Enter;
+        if key.kind == KeyEventKind::Release {
+            if returns {
+                self.returned = None;
+            }
+            return returns;
+        }
+        if !returns {
+            self.returned = None;
+            return false;
+        }
+        let within = if repeated { REPEATS } else { HELD };
+        let held =
+            key.kind == KeyEventKind::Repeat || now.saturating_duration_since(last) <= within;
+        self.returned = held.then_some((now, true));
+        held
+    }
+
+    /// Whether a key is Return pressed, which the window takes for
+    /// nothing while the cell the last one chose is being opened: it
+    /// asks nothing new, and it may be held as the first was.
+    pub fn returned_again(&mut self, event: &Event, now: Instant) -> bool {
+        let again = matches!(event, Event::Key(key)
+            if key.code == KeyCode::Enter && key.kind != KeyEventKind::Release);
+        if again {
+            self.returned = Some((now, false));
+        }
+        again
+    }
+
+    /// Counts the holding from now, as the node says how the cell asked
+    /// for is joined, or that it can't be: Return read in the half
+    /// second after was pressed before Joel could have seen either.
+    pub fn answered(&mut self, now: Instant) {
+        let from = self.returned.map_or(now, |(last, _)| last.max(now));
+        self.returned = Some((from, false));
+    }
+
+    /// Gives the keys back to the cell, by a key where one did it, whose
+    /// repeats and release the cell then never hears.
+    pub fn give_back(&mut self, by: Option<KeyCode>) {
+        self.mode = Mode::Cell;
+        self.gave = by;
+        self.note = None;
+        // A leader left waiting was for the keys as they were.
+        self.pair = None;
+    }
+
+    /// Stands on the cell with a note to say, as a finder that couldn't
+    /// open does.
+    pub fn stand(&mut self, note: &[&str]) {
+        self.mode = Mode::Normal;
+        self.note = Some(parts(note));
+        // A leader left waiting was for the keys as they were, and so
+        // was a way out of the cell half pressed.
+        self.pair = None;
+        self.held.clear();
     }
 
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode) -> Vec<Does> {
@@ -159,13 +291,34 @@ impl Modes {
         let first = self
             .pair
             .take()
-            .filter(|(_, pressed)| now.duration_since(*pressed) <= PAIR)
+            // The leader waits as long as he likes, as it does once his
+            // editor has shown its verbs.
+            .filter(|(first, pressed)| *first == ' ' || now.duration_since(*pressed) <= PAIR)
             .map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match (first, key.code) {
+            (Some(' '), KeyCode::Esc) => vec![],
+            (Some(' '), KeyCode::Char('f')) if plain => {
+                self.mode = Mode::Find(String::new());
+                vec![Does::Choose(Step::First)]
+            }
+            (Some(' '), KeyCode::Char('w')) | (Some('Z'), KeyCode::Char('Z')) if plain => {
+                vec![Does::Leave]
+            }
+            (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
+                let not_here = format!("Space {} not here", named(code, control, plain));
+                let said: Vec<&str> = [not_here.as_str()].into_iter().chain(VERBS).collect();
+                self.note = Some(parts(&said));
+                vec![]
+            }
+            // Space held, or pressed again, is the leader waiting still.
+            (_, KeyCode::Char(' ')) if plain => {
+                self.pair = Some((' ', now));
+                self.note = Some(parts(&VERBS));
+                vec![]
+            }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
-            (Some('Z'), KeyCode::Char('Z')) if plain => vec![Does::Leave],
             (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
                 self.pair = Some((pair, now));
                 vec![]
@@ -173,6 +326,9 @@ impl Modes {
             (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => {
                 self.mode = Mode::Cell;
                 self.gave = Some(key.code);
+                if key.code == KeyCode::Enter {
+                    self.returned = Some((now, false));
+                }
                 vec![Does::Scroll(Move::Bottom)]
             }
             (_, KeyCode::Char(':')) if plain => {
@@ -198,19 +354,14 @@ impl Modes {
                 vec![]
             }
             (_, code) => {
-                let named = match code {
-                    KeyCode::Char(letter) if control => format!("Ctrl+{letter}"),
-                    KeyCode::Char(letter) if plain => letter.to_string(),
-                    _ => "that key".to_owned(),
-                };
-                let not_here = format!("{named} not here");
+                let not_here = format!("{} not here", named(code, control, plain));
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
                 vec![]
             }
         }
     }
 
-    fn command(&mut self, key: &KeyEvent) -> Vec<Does> {
+    fn command(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
@@ -219,10 +370,7 @@ impl Modes {
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Char('c') if control => self.mode = Mode::Normal,
             KeyCode::Char('u') if control => typed.clear(),
-            KeyCode::Char('w') if control => {
-                let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
-                typed.truncate(kept);
-            }
+            KeyCode::Char('w') if control => word_back(typed),
             code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
                 // Backspace on an empty line gives normal, as Vim's does.
                 if typed.pop().is_none() {
@@ -233,6 +381,9 @@ impl Modes {
                 let asked = typed.trim().trim_end_matches('!').to_owned();
                 self.mode = Mode::Normal;
                 self.note = None;
+                // Held, it would wipe what's said next and give the
+                // cell the keys.
+                self.returned = Some((now, false));
                 if asked.is_empty() {
                     return vec![];
                 }
@@ -251,6 +402,65 @@ impl Modes {
             _ => None,
         };
         vec![]
+    }
+}
+
+impl Modes {
+    /// A key in the finder: it types into what's sought, moves the
+    /// choice, opens the cell chosen, or cancels back to normal.
+    fn find(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        let Mode::Find(typed) = &mut self.mode else {
+            return vec![];
+        };
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        match key.code {
+            KeyCode::Esc => self.mode = Mode::Normal,
+            KeyCode::Char('c') if control => self.mode = Mode::Normal,
+            KeyCode::Enter => {
+                self.returned = Some((now, false));
+                return vec![Does::Open];
+            }
+            KeyCode::Down => return vec![Does::Choose(Step::By(1))],
+            KeyCode::Up => return vec![Does::Choose(Step::By(-1))],
+            KeyCode::Char('n' | 'j') if control => return vec![Does::Choose(Step::By(1))],
+            KeyCode::Char('p' | 'k') if control => return vec![Does::Choose(Step::By(-1))],
+            KeyCode::Char('u') if control => {
+                typed.clear();
+                return vec![Does::Choose(Step::First)];
+            }
+            KeyCode::Char('w') if control => {
+                word_back(typed);
+                return vec![Does::Choose(Step::First)];
+            }
+            code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
+                typed.pop();
+                return vec![Does::Choose(Step::First)];
+            }
+            KeyCode::Char(letter) if typing => {
+                typed.push(letter);
+                return vec![Does::Choose(Step::First)];
+            }
+            _ => {}
+        }
+        vec![]
+    }
+}
+
+/// Takes the last word off what's typed, as Ctrl+W does in his shell.
+fn word_back(typed: &mut String) {
+    let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
+    typed.truncate(kept);
+}
+
+/// A key by the name a note says it in.
+fn named(code: KeyCode, control: bool, plain: bool) -> String {
+    match code {
+        KeyCode::Char(' ') if control => "Ctrl+Space".to_owned(),
+        KeyCode::Char(' ') if plain => "Space".to_owned(),
+        KeyCode::Char(letter) if control => format!("Ctrl+{letter}"),
+        KeyCode::Char(letter) if plain => letter.to_string(),
+        _ => "that key".to_owned(),
     }
 }
 
@@ -411,17 +621,25 @@ mod tests {
         for back in [KeyCode::Char('i'), KeyCode::Enter] {
             let mut modes = normal();
             let now = Instant::now();
+            let anew = now + HELD + Duration::from_millis(1);
             let held = Event::Key(KeyEvent::new_with_kind(back, NONE, KeyEventKind::Repeat));
             let typed = [
-                key(back, NONE),
-                held.clone(),
-                held,
-                key(back, NONE),
-                released(back, NONE),
+                (key(back, NONE), now),
+                (held.clone(), now),
+                (held, now),
+                (key(back, NONE), anew),
+                (released(back, NONE), anew),
             ];
+            // As the window takes them: a Return still held is nobody's.
             let did: Vec<Does> = typed
                 .iter()
-                .flat_map(|key| modes.take(key, pi(), now))
+                .flat_map(|(key, at)| {
+                    if modes.still_held(key, *at) {
+                        Vec::new()
+                    } else {
+                        modes.take(key, pi(), *at)
+                    }
+                })
                 .collect();
             assert_eq!(
                 did.first(),
@@ -447,6 +665,321 @@ mod tests {
                 "{back:?} held was typed into the cell, or pressed anew wasn't"
             );
         }
+    }
+
+    #[test]
+    fn the_leader_waits_for_its_verb_and_says_each_by_name() {
+        let mut modes = normal();
+        let now = Instant::now();
+        assert_eq!(modes.take(&letter(' '), pi(), now), []);
+        assert_eq!(modes.note, Some(parts(&["f find", "w close"])));
+        // Long past a pair's wait, the leader still takes its verb.
+        let later = now + Duration::from_secs(60);
+        assert_eq!(
+            modes.take(&letter('f'), pi(), later),
+            [Does::Choose(Step::First)]
+        );
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        assert_eq!(
+            modes.note, None,
+            "the verbs are still said under the finder"
+        );
+    }
+
+    #[test]
+    fn the_leader_s_w_closes_and_a_key_that_is_no_verb_says_so_and_does_nothing() {
+        let mut modes = normal();
+        assert_eq!(
+            pressed(&mut modes, &[letter(' '), letter('w')]),
+            [Does::Leave]
+        );
+        let mut modes = normal();
+        // Space g is no verb, and is no start of gg either.
+        assert_eq!(
+            pressed(&mut modes, &[letter(' '), letter('g'), letter('g')]),
+            []
+        );
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter(' '), letter('x')]), []);
+        assert_eq!(
+            modes.note,
+            Some(parts(&["Space x not here", "f find", "w close"]))
+        );
+        let mut modes = normal();
+        assert_eq!(
+            pressed(
+                &mut modes,
+                &[letter(' '), key(KeyCode::Esc, NONE), letter('f')]
+            ),
+            [],
+            "Escape didn't cancel the leader"
+        );
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn the_finder_s_keys_type_what_s_sought_move_the_choice_open_it_and_cancel() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f')]);
+        let typed = pressed(&mut modes, &[letter('g'), letter('a'), letter('T')]);
+        assert_eq!(typed, vec![Does::Choose(Step::First); 3]);
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()));
+        let moved = pressed(
+            &mut modes,
+            &[
+                key(KeyCode::Down, NONE),
+                key(KeyCode::Char('n'), CONTROL),
+                key(KeyCode::Char('j'), CONTROL),
+                key(KeyCode::Up, NONE),
+                key(KeyCode::Char('p'), CONTROL),
+                key(KeyCode::Char('k'), CONTROL),
+            ],
+        );
+        let (on, back) = (Does::Choose(Step::By(1)), Does::Choose(Step::By(-1)));
+        assert_eq!(
+            moved,
+            [on.clone(), on.clone(), on, back.clone(), back.clone(), back]
+        );
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a move typed");
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        assert_eq!(modes.mode, Mode::Find("ga".to_owned()));
+        pressed(&mut modes, &[letter(' '), letter('x'), letter('y')]);
+        pressed(&mut modes, &[key(KeyCode::Char('w'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Find("ga ".to_owned()));
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        // Backspace on nothing stays in the finder, as his own does.
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Enter, NONE)]),
+            [Does::Open]
+        );
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]),
+            [],
+            "Escape did more than cancel"
+        );
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn keys_given_back_by_the_finder_s_return_never_say_its_release_to_the_cell() {
+        // Return's release is said only to a cell that asked for every
+        // key as an escape code, so that is the cell this is tried on.
+        let every = pi() | TermMode::REPORT_ALL_KEYS_AS_ESC;
+        let now = Instant::now();
+        let mut plain = Modes::default();
+        assert_ne!(
+            plain.take(&released(KeyCode::Enter, NONE), every, now),
+            [],
+            "this cell hears no release of Return, so the test proves nothing"
+        );
+        let mut modes = normal();
+        modes.give_back(Some(KeyCode::Enter));
+        let sent: Vec<Does> = [released(KeyCode::Enter, NONE), letter('x')]
+            .iter()
+            .flat_map(|key| modes.take(key, every, now))
+            .collect();
+        assert_eq!(sent.len(), 1, "Return's release reached the cell: {sent:?}");
+    }
+
+    #[test]
+    fn a_leader_left_waiting_goes_when_the_window_gives_the_keys_elsewhere() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' ')]);
+        modes.stand(&["opening The Mirror Builds"]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('w')]),
+            [],
+            "a w long after the leader closed the window"
+        );
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' ')]);
+        modes.give_back(None);
+        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('w')]),
+            [],
+            "a w after the keys came back closed the window"
+        );
+    }
+
+    #[test]
+    fn space_held_is_the_leader_waiting_still_and_a_chord_of_it_is_named() {
+        let mut modes = normal();
+        assert_eq!(
+            pressed(&mut modes, &[letter(' '), letter(' '), letter('f')]),
+            [Does::Choose(Step::First)]
+        );
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), key(KeyCode::Char(' '), CONTROL)]);
+        assert_eq!(
+            noted(&modes),
+            ["Space Ctrl+Space not here", "f find", "w close"]
+        );
+    }
+
+    /// A finder's Return pressed at `now`, as the test's modes stand
+    /// after it.
+    fn chose(now: Instant) -> Modes {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f')]);
+        let opened = modes.take(&key(KeyCode::Enter, NONE), pi(), now);
+        assert_eq!(opened, [Does::Open]);
+        modes
+    }
+
+    #[test]
+    fn return_held_after_it_chose_a_cell_is_nobody_s_until_it_s_let_go_or_another_key_is() {
+        let enter = key(KeyCode::Enter, NONE);
+        let now = Instant::now();
+        let mut modes = chose(now);
+        // A held key first repeats a fifth of a second on, then fast; a
+        // Mac's waits nearly twice that, and repeats slower.
+        let mut at = now;
+        for wait in [200, 25, 25, 90] {
+            at += Duration::from_millis(wait);
+            assert!(
+                modes.still_held(&enter, at),
+                "a repeat {wait} ms on wasn't held"
+            );
+        }
+        // Tapped after longer than a repeat, it's a new Return, and so
+        // is the next: tapping Return isn't holding it.
+        at += REPEATS + Duration::from_millis(1);
+        assert!(
+            !modes.still_held(&enter, at),
+            "a Return tapped was swallowed"
+        );
+        assert!(!modes.still_held(&enter, at), "and so was the next");
+        let mut modes = chose(now);
+        assert!(
+            modes.still_held(&enter, now + HELD),
+            "a Mac's first repeat wasn't held"
+        );
+        let mut modes = chose(now);
+        let late = now + HELD + Duration::from_millis(1);
+        assert!(
+            !modes.still_held(&enter, late),
+            "a Return long after was held"
+        );
+        // A repeat the terminal says is one is held however late.
+        let mut modes = chose(now);
+        let repeat = KeyEvent::new_with_kind(KeyCode::Enter, NONE, KeyEventKind::Repeat);
+        assert!(
+            modes.still_held(&Event::Key(repeat), late),
+            "a repeat said as one wasn't held"
+        );
+        // Another key ends the holding; Return with Shift is no other.
+        let mut modes = chose(now);
+        assert!(!modes.still_held(&letter('x'), now), "x was swallowed");
+        assert!(!modes.still_held(&enter, now), "Return after x was held");
+        let mut modes = chose(now);
+        assert!(
+            modes.still_held(&key(KeyCode::Enter, SHIFT), now),
+            "Return held with Shift was typed"
+        );
+        // Its release is the portal's, and ends it.
+        let mut modes = chose(now);
+        assert!(
+            !modes.still_held(&released(KeyCode::Char('f'), NONE), now),
+            "another key's release was swallowed"
+        );
+        assert!(
+            modes.still_held(&released(KeyCode::Enter, NONE), now),
+            "Return's release reached the cell"
+        );
+        assert!(
+            !modes.still_held(&enter, now),
+            "Return pressed anew was held"
+        );
+        // The Return that gives the keys back from Normal is held so
+        // too, and the one that ends a command, which says what's wrong.
+        let mut modes = normal();
+        modes.take(&enter, pi(), now);
+        assert!(modes.still_held(&enter, now), "Normal's repeated");
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(':'), letter('x')]);
+        modes.take(&enter, pi(), now);
+        assert!(modes.still_held(&enter, now), "a command's repeated");
+        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('i')]);
+        assert!(!modes.still_held(&enter, now), "i held a Return back");
+    }
+
+    #[test]
+    fn return_pressed_again_is_held_as_the_first_was() {
+        let enter = key(KeyCode::Enter, NONE);
+        let now = Instant::now();
+        let mut modes = chose(now);
+        let late = now + Duration::from_secs(2);
+        assert!(
+            !modes.still_held(&enter, late),
+            "a Return long after was held"
+        );
+        assert!(
+            !modes.returned_again(&released(KeyCode::Enter, NONE), late),
+            "a release was taken for a press"
+        );
+        assert!(
+            !modes.returned_again(&letter('x'), late),
+            "x was taken for Return"
+        );
+        assert!(
+            modes.returned_again(&enter, late),
+            "Return wasn't taken for one"
+        );
+        assert!(
+            modes.still_held(&enter, late + Duration::from_millis(200)),
+            "the Return pressed again repeated into the cell"
+        );
+        // And Return read just after the node's answer is, however
+        // long before that the cell was chosen.
+        let mut modes = chose(now);
+        modes.answered(late);
+        assert!(
+            modes.still_held(&enter, late + HELD),
+            "Return pressed as the cell appeared was typed into it"
+        );
+        let mut modes = chose(late);
+        modes.answered(now);
+        assert!(
+            modes.still_held(&enter, late + HELD),
+            "an answer counted the holding from before the last Return"
+        );
+    }
+
+    #[test]
+    fn a_paste_s_first_line_ends_as_any_terminal_ends_one_and_its_tab_is_a_space() {
+        for (pasted, typed) in [
+            ("ROOMS1\rsecond", "ROOMS1"),
+            ("\r\n  ROOMS1\r\nsecond", "ROOMS1"),
+            ("gate\troom", "gate room"),
+            ("\n\n", ""),
+        ] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(' '), letter('f')]);
+            pressed(&mut modes, &[Event::Paste(pasted.to_owned())]);
+            assert_eq!(modes.mode, Mode::Find(typed.to_owned()), "{pasted:?}");
+        }
+    }
+
+    #[test]
+    fn a_paste_into_the_finder_is_typed_there_as_far_as_its_first_line() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f'), letter('r')]);
+        let pasted = Event::Paste("OOMS1\u{1b}[31m\nrm -rf".to_owned());
+        assert_eq!(
+            pressed(&mut modes, &[pasted]),
+            [Does::Choose(Step::First)],
+            "a paste into the finder found nothing again"
+        );
+        assert_eq!(modes.mode, Mode::Find("rOOMS1[31m".to_owned()));
+        // In Normal a paste is still nobody's.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[Event::Paste("x".to_owned())]), []);
     }
 
     #[test]

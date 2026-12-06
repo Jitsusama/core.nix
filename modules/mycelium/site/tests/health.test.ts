@@ -93,7 +93,7 @@ it("says why a set of cells stands as it does, worst first, with what it spent",
       v: 2,
       words:
         "2 need you, 1 stuck, 2 answers owed, 1 nearly out of context, " +
-        "1 with context filling, 1 moving, 1 quiet, 1 dormant; $1.50 today",
+        "1 with context filling, 1 moving, 1 quiet, 1 dormant; $1.50 today at list prices",
     },
     "the words should name each way the cells stand, in order",
   );
@@ -104,6 +104,11 @@ it("says why a set of cells stands as it does, worst first, with what it spent",
       { v: 0, words: "no cells" },
     ],
     "one cell needing the person should take needs, and none should say so",
+  );
+  assert.equal(
+    groupHealth([cell("A", { usage: { cost_today: 0 } })]).words,
+    "1 quiet",
+    "cells that spent nothing say no sum, as a cell's own line says none",
   );
 });
 

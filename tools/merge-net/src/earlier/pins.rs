@@ -47,14 +47,13 @@
 //! was read by a round of ours, which the repo's own merge gate keeps,
 //! not this one.
 
-use std::env;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::{git_at, short};
+use crate::{State, git_at, short};
 
 mod afresh;
 
@@ -86,6 +85,10 @@ const SAID_AT_MOST: usize = 300;
 
 /// The fields of a prefetch's `locked` that name the source it fetched.
 const SOURCE: [&str; 4] = ["type", "owner", "repo", "rev"];
+
+/// The fields of a prefetch's `locked` that say what Nix found of the
+/// source: its hash and its time.
+const FOUND: [&str; 2] = ["narHash", "lastModified"];
 
 /// A node of ours whose lock moved from one commit to another.
 #[derive(Debug, PartialEq, Eq)]
@@ -151,7 +154,8 @@ impl Asks for Live {
     }
 
     fn prefetched(&self, repo: &str, rev: &str, within: Duration) -> Result<Value, String> {
-        json(&afresh::asked(&env::temp_dir(), repo, rev, within, answer)?)
+        let state = State::from_env().root;
+        json(&afresh::asked(&state, repo, rev, within, answer)?)
     }
 }
 
@@ -204,15 +208,24 @@ fn answer(mut command: Command) -> Result<String, String> {
 /// longer than `SAID_AT_MOST`. A refusal is read by the session told to
 /// act on it, and what follows Nix's error isn't always Nix's: sent to
 /// another host by a registry entry on 6 December, nix 2.35.6 ended its
-/// error with the page that host answered with.
+/// error with the page that host answered with, after a line reading
+/// `response body:`. Where the host answered 503 Nix tried again, and
+/// printed each try it gave up on as a warning ending in that line and
+/// the page, unindented, before any error of its own. So nothing from
+/// the first such line on is read: what is before it is Nix's.
 fn its_own_words(stderr: &str) -> String {
-    let lines = || stderr.lines().map(str::trim);
+    let lines = || {
+        stderr
+            .lines()
+            .map(str::trim)
+            .take_while(|line| *line != "response body:")
+    };
     let error = lines().find(|line| {
         line.strip_prefix("error:")
             .is_some_and(|words| !words.trim().is_empty())
     });
     error
-        .or_else(|| lines().rfind(|line| !line.is_empty()))
+        .or_else(|| lines().filter(|line| !line.is_empty()).last())
         .unwrap_or("nothing")
         .chars()
         .filter(|letter| !letter.is_control())
@@ -425,21 +438,10 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
         .prefetched(repo, &pin.new, left()?)
         .map_err(|why| format!("asking Nix for {repo} at {new}: {why}"))?;
     let fetched = &prefetched["locked"];
-    if SOURCE.iter().all(|field| fetched.get(field).is_none()) {
-        return Err(format!(
-            "Nix's prefetch of {repo} at {new} gave no `locked` naming what it fetched, so \
-             nothing holds it to the source asked for"
-        ));
-    }
-    let elsewhere = elsewhere(fetched, repo, &pin.new);
-    if !elsewhere.is_empty() {
-        return Err(format!(
-            "Nix's prefetch of {repo} at {new} answered for another source than the one asked \
-             for: its `locked` isn't the pin's in its {}, as a flake registry entry on this \
-             machine can make it",
-            elsewhere.join(", ")
-        ));
-    }
+    // Held before the hash is looked at: where the answer is another
+    // source's, its hash is the registry's to choose the letters of.
+    of_the_source_alone(&prefetched, repo, &pin.new)
+        .map_err(|why| format!("Nix's prefetch of {repo} at {new} {why}"))?;
     let (theirs, hashed_at) = hash_of(&prefetched)
         .map_err(|why| format!("Nix's prefetch of {repo} at {new} gave {why}"))?;
     // The lock's own hash is never said: its letters are its author's.
@@ -464,22 +466,85 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
     Ok(hashed_at)
 }
 
+/// Whether `prefetched`, Nix's answer, is of `repo` on GitHub at `rev`
+/// and was asked for as that alone, and how it isn't otherwise, said as
+/// what follows "Nix's prefetch of the repo at the commit": its
+/// `locked` names what it fetched and its `original` what it was asked
+/// for, each read by `elsewhere`.
+fn of_the_source_alone(prefetched: &Value, repo: &str, rev: &str) -> Result<(), String> {
+    let fetched = &prefetched["locked"];
+    if SOURCE.iter().all(|field| fetched.get(field).is_none()) {
+        return Err(
+            "gave no `locked` naming what it fetched, so nothing holds it to the source asked \
+             for"
+            .to_owned(),
+        );
+    }
+    let differing = elsewhere(fetched, repo, rev, &FOUND);
+    if !differing.is_empty() {
+        let of_its_source = SOURCE
+            .iter()
+            .any(|field| differing.contains(&format!("`{field}`")));
+        let fields = differing.join(", ");
+        // A field beside the four that agree may be a later Nix's own,
+        // so whoever reads the refusal isn't sent after a registry alone.
+        return Err(if of_its_source {
+            format!(
+                "answered for another source than the one asked for: its `locked` isn't the \
+                 pin's in its {fields}, as a flake registry entry on this machine can make it"
+            )
+        } else {
+            format!(
+                "named more of what it fetched than a source, a hash and a time: its `locked` \
+                 holds {fields} beside them, as a flake registry entry on this machine can \
+                 make it, or a Nix newer than this check was written for"
+            )
+        });
+    }
+    let Some(original) = prefetched.get("original").filter(|asked| asked.is_object()) else {
+        return Err(
+            "gave no `original` naming what it was asked for, so nothing shows it was asked \
+             for the source alone"
+                .to_owned(),
+        );
+    };
+    let more = elsewhere(original, repo, rev, &[]);
+    if more.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "was asked for more than the source alone: its `original` isn't the pin's in its {}, as \
+         a flake registry entry on this machine can make it",
+        more.join(", ")
+    ))
+}
+
 /// The fields of `locked`, what Nix's prefetch says it fetched, by
 /// which it isn't `repo` on GitHub at `rev` and nothing else: those of
-/// the four that differ, then any it names beside them and its hash and
-/// time. With a registry entry from one GitHub repo to another, nix
+/// the four that differ or are left out, then any it names beside them
+/// and `found`, its hash and time. With a registry entry from one GitHub repo to another, nix
 /// 2.35.6 asked to prefetch the first at a commit answered for the
 /// second, and for a path where the entry led to one; neither
 /// `--option use-registries false` nor `--no-use-registries` stopped
 /// it. An entry naming a `host` kept all four and added that, and the
-/// tarball was asked of that host; a lock may name no host, folder or
-/// ref either (`moved_ours`), so no field beside is let by.
+/// tarball was asked of that host; a pin may add no host, folder or
+/// ref to its lock either (`moved_ours`), so no field beside is let by.
+///
+/// The hash and the time are let by as what Nix found, and an entry can
+/// name those too: with `__final` beside them and a path of that hash
+/// in the store, nix 2.35.6 fetched nothing and answered with them, in
+/// a `locked` as an honest one is. What Nix was asked for, the answer's
+/// `original`, is read the same way with nothing found let by: asked
+/// for the source alone it holds the four, and an entry's fields show
+/// there.
 ///
 /// What an answer named instead isn't said back: it is the registry's
 /// to choose the words of. A field's name is said where it has a name's
-/// letters. Where the registry sends Nix somewhere it can't fetch, Nix's
-/// own error is said, which names where (`its_own_words`).
-fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<String> {
+/// letters, since it is one of Nix's own: an entry naming a field the
+/// scheme doesn't know isn't read at all. Where the registry sends Nix
+/// somewhere it can't fetch, Nix's own error is said, which names where
+/// (`its_own_words`).
+fn elsewhere(locked: &Value, repo: &str, rev: &str, found: &[&str]) -> Vec<String> {
     let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
     let asked = ["github", owner, name, rev];
     let differing = SOURCE
@@ -498,7 +563,7 @@ fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<String> {
         .into_iter()
         .flatten()
         .map(|(field, _)| field.as_str())
-        .filter(|field| !SOURCE.contains(field) && !["narHash", "lastModified"].contains(field))
+        .filter(|field| !SOURCE.contains(field) && !found.contains(field))
         .map(|field| {
             if named(field) {
                 format!("`{field}`")
