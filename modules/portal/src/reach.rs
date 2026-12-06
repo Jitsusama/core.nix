@@ -70,22 +70,34 @@ pub enum Answered {
 /// choice rests on is shown; a join is always answered. The thread ends
 /// when the window drops what this gives.
 pub fn asking(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Asked> {
-    let (ask, asks) = mpsc::channel();
+    answering(move |asked| answered(&reach, asked), answer)
+}
+
+/// The thread itself, over whatever answers one thing asked.
+fn answering(
+    ask: impl Fn(Asked) -> Answered + Send + 'static,
+    answer: impl Fn(Answered) + Send + 'static,
+) -> Sender<Asked> {
+    let (asked, asks) = mpsc::channel();
     thread::spawn(move || {
-        while let Some(asked) = newest(&asks, &reach, &answer) {
-            answer(answered(&reach, asked));
+        while let Some(asked) = newest(&asks, &ask, &answer) {
+            answer(ask(asked));
         }
     });
-    ask
+    asked
 }
 
 /// The next thing to answer: the last of what's waiting, with every join
 /// passed on the way answered first; none once nobody is left to ask.
-fn newest(asks: &Receiver<Asked>, reach: &Reach, answer: &impl Fn(Answered)) -> Option<Asked> {
+fn newest(
+    asks: &Receiver<Asked>,
+    ask: &impl Fn(Asked) -> Answered,
+    answer: &impl Fn(Answered),
+) -> Option<Asked> {
     let mut asked = asks.recv().ok()?;
     while let Ok(next) = asks.try_recv() {
         if matches!(asked, Asked::Join(_)) {
-            answer(answered(reach, asked));
+            answer(ask(asked));
         }
         asked = next;
     }
@@ -101,5 +113,66 @@ fn answered(reach: &Reach, asked: Asked) -> Answered {
             let words = reach.words(&cell);
             Answered::Words(Box::new(cell), words)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cells::Standing;
+
+    fn cell(address: &str) -> Cell {
+        Cell {
+            address: address.to_owned(),
+            name: address.to_owned(),
+            session: format!("id-{address}"),
+            standing: Standing::Quiet,
+        }
+    }
+
+    #[test]
+    fn a_look_gives_way_to_what_s_asked_after_it_and_a_join_is_always_answered() {
+        let (started, starts) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let (answer, answers) = mpsc::channel();
+        // The node standing in is slow over the first cell alone: it
+        // says when it's asked, and answers once it's let.
+        let ask = move |asked: Asked| match asked {
+            Asked::Look(cell) => {
+                if cell.address == "FIRST1" {
+                    started.send(()).expect("the test waits");
+                    released.recv().expect("the test lets it go");
+                }
+                Answered::Seen(cell.address, None)
+            }
+            Asked::Join(cell) => Answered::Words(Box::new(cell), Ok(vec![])),
+        };
+        let asked = answering(ask, move |answered| {
+            let said = match answered {
+                Answered::Seen(address, _) => format!("seen {address}"),
+                Answered::Words(cell, _) => format!("words {}", cell.address),
+            };
+            answer.send(said).expect("the test hears");
+        });
+        asked.send(Asked::Look(cell("FIRST1"))).expect("it's asked");
+        starts.recv().expect("the first is asked of the node");
+        // All of these wait while the node is slow over the first.
+        for later in [
+            Asked::Look(cell("PASSED")),
+            Asked::Join(cell("JOINED")),
+            Asked::Look(cell("PASSED")),
+            Asked::Join(cell("LATEST")),
+            Asked::Look(cell("RESTED")),
+        ] {
+            asked.send(later).expect("it's asked");
+        }
+        // With nobody left to ask, the thread ends once it has answered.
+        drop(asked);
+        release.send(()).expect("the node is let go");
+        let said: Vec<String> = answers.iter().collect();
+        assert_eq!(
+            said,
+            ["seen FIRST1", "words JOINED", "words LATEST", "seen RESTED"]
+        );
     }
 }

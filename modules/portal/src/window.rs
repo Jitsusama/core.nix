@@ -139,6 +139,9 @@ pub struct Window<Out: Write> {
     /// Where the node is asked about a cell.
     asks: Sender<Asked>,
     finding: Finding,
+    /// The address of a cell the finder chose, while the node is asked
+    /// how it's joined.
+    opening: Option<String>,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -190,6 +193,7 @@ impl<Out: Write> Window<Out> {
             tell,
             asks,
             finding: Finding::default(),
+            opening: None,
         })
     }
 
@@ -211,7 +215,9 @@ impl<Out: Write> Window<Out> {
                 self.joined.resize(room(columns, rows, square()));
                 self.last = None;
                 self.floats();
+                self.settled();
             }
+            Told::Terminal(event) if self.waits(&event) => {}
             Told::Terminal(event) => {
                 for does in self.modes.take(&event, self.joined.mode(), Instant::now()) {
                     match does {
@@ -222,11 +228,12 @@ impl<Out: Write> Window<Out> {
                         Does::Open => self.open_chosen(),
                     }
                 }
+                self.settled();
             }
             Told::Cell(join, said) if join == self.join => return self.said(said),
             // A join the window left says nothing it still hears.
             Told::Cell(..) => {}
-            Told::Reach(answered) => self.answered(answered),
+            Told::Reach(answered) => self.answered(answered)?,
             Told::Node(Heard::Answer(answer)) => {
                 self.held.took(&answer);
                 self.answering = true;
@@ -520,13 +527,28 @@ fn square() -> (u16, u16) {
 
 /// Opens the window on this process's terminal and holds it until Joel
 /// closes it or the join ends, `told` being everything it hears and
-/// `tell` the way to say more.
-///
-/// # Errors
-///
-/// The terminal couldn't be taken or written to, or the words that join
-/// the cell couldn't be run.
-pub fn run(opens: Opens, tell: &Sender<Told>, told: &Receiver<Told>) -> io::Result<Ended> {
+/// `tell` the way to say more. It gives the address of the cell the
+/// window showed last, which the finder may have changed, with how it
+/// ended: an error where the terminal couldn't be taken or written to,
+/// or the words that join the cell couldn't be run.
+pub fn run(
+    opens: Opens,
+    tell: &Sender<Told>,
+    told: &Receiver<Told>,
+) -> (String, io::Result<Ended>) {
+    let mut shown = opens.cell.address.clone();
+    let ended = hold(opens, tell, told, &mut shown);
+    (shown, ended)
+}
+
+/// Holds the window to its end, keeping `shown` the address of the cell
+/// it shows.
+fn hold(
+    opens: Opens,
+    tell: &Sender<Told>,
+    told: &Receiver<Told>,
+    shown: &mut String,
+) -> io::Result<Ended> {
     let size = terminal::size()?;
     // The cell is joined before the terminal is taken, so words that
     // can't be run are said on the screen Joel typed them on.
@@ -562,7 +584,11 @@ pub fn run(opens: Opens, tell: &Sender<Told>, told: &Receiver<Told>) -> io::Resu
         let mut next = Some(first);
         let mut heard = 0;
         while let Some(one) = next.take() {
-            if let Some(ended) = window.hear(one)? {
+            let ended = window.hear(one);
+            if *shown != window.cell.address {
+                shown.clone_from(&window.cell.address);
+            }
+            if let Some(ended) = ended? {
                 return Ok(ended);
             }
             heard += 1;
@@ -588,6 +614,7 @@ mod tests {
 
     use super::*;
     use crate::cells::Standing;
+    use crate::frame::Looks;
     use crate::node::Node;
 
     /// How long an idle host may take over a shell's first words.
@@ -596,6 +623,8 @@ mod tests {
     struct Opened {
         window: Window<Vec<u8>>,
         told: Receiver<Told>,
+        /// What the window asks the node, which a test answers itself.
+        asked: Receiver<Asked>,
     }
 
     fn held(standing: &str) -> Held {
@@ -641,8 +670,30 @@ mod tests {
             ),
             reach: nowhere(),
         };
-        let window = Window::open(Vec::new(), opens, size, (0, 0), tell).expect("a shell joins");
-        Opened { window, told }
+        let mut window =
+            Window::open(Vec::new(), opens, size, (0, 0), tell).expect("a shell joins");
+        // The thread that asks a node ends as its window lets it go.
+        let (asks, asked) = mpsc::channel();
+        window.asks = asks;
+        Opened {
+            window,
+            told,
+            asked,
+        }
+    }
+
+    /// The node's answer that a cell has nothing to join.
+    fn refuses(opened: &Opened, address: &str) -> Told {
+        let cell = cells::at(&opened.window.held, address).expect("it's held");
+        let refused = Failure::new(Exit::NotFound, format!("{address} has nothing to join"));
+        Told::Reach(Answered::Words(Box::new(cell), Err(refused)))
+    }
+
+    /// The node's answer that a cell is joined by a shell's script.
+    fn joins(opened: &Opened, address: &str, script: &str) -> Told {
+        let cell = cells::at(&opened.window.held, address).expect("it's held");
+        let words = ["sh", "-c", script].map(str::to_owned);
+        Told::Reach(Answered::Words(Box::new(cell), Ok(words.to_vec())))
     }
 
     impl Opened {
@@ -691,6 +742,17 @@ mod tests {
         fn finds(&mut self) {
             self.press(KeyCode::Esc, KeyModifiers::SHIFT);
             self.type_in(" f");
+        }
+
+        /// What the window has asked the node since this was last read.
+        fn asked(&self) -> Vec<String> {
+            self.asked
+                .try_iter()
+                .map(|asked| match asked {
+                    Asked::Look(cell) => format!("look {}", cell.address),
+                    Asked::Join(cell) => format!("join {}", cell.address),
+                })
+                .collect()
         }
     }
 
@@ -751,25 +813,36 @@ mod tests {
     }
 
     #[test]
-    fn return_on_the_cell_already_here_gives_its_keys_back() {
+    fn return_on_the_cell_already_here_gives_its_keys_back_at_its_newest() {
         let mut opened = opened_in(
-            "echo ready; read -r word; echo got $word; sleep 30",
+            "seq 40; echo ready; read -r word; echo got $word; sleep 30",
             (60, 14),
         );
         opened.until("ready");
-        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        assert_ne!(opened.window.joined.back(), 0, "nothing was scrolled back");
+        opened.type_in(" f");
         opened.type_in("gate");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(
+            opened.window.joined.back(),
+            0,
+            "the keys went back to a cell whose newest is off the window"
+        );
         opened.type_in("x");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let (rows, _) = opened.until("got x");
         assert!(!rows[13].starts_with(" NOR "), "the keys aren't the cell's");
     }
 
+    // Linux alone lists a process where this looks for the join left.
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_cell_chosen_is_joined_in_this_one_s_place_and_the_join_left_is_heard_no_more() {
-        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
-        opened.until("ready");
+        let mut opened = opened_in("echo ready $$; exec sleep 30", (60, 14));
+        let (rows, _) = opened.until("ready");
+        let left = rows[0].trim_start_matches("ready ").to_owned();
         opened.finds();
         opened.type_in("mirror");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -778,13 +851,13 @@ mod tests {
             "{:?}",
             opened.rows()[13]
         );
-        // No node is there to ask, which the window hears first; then
-        // the node's answer, as the thread that asks one would say it.
-        opened.until("the node isn't answering");
-        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
-        let words = ["sh", "-c", "echo the mirror; sleep 30"].map(str::to_owned);
-        let joined = Answered::Words(Box::new(mirror), Ok(words.to_vec()));
-        opened.window.hear(Told::Reach(joined)).expect("it hears");
+        assert_eq!(
+            opened.asked().last().map(String::as_str),
+            Some("join MIRROR")
+        );
+        // The node's answer, as the thread that asks one would say it.
+        let joined = joins(&opened, "MIRROR", "echo the mirror; sleep 30");
+        opened.window.hear(joined).expect("it hears");
         let (rows, ended) = opened.until("the mirror");
         assert_eq!(ended, None, "the join left ended the window as it hung up");
         assert_eq!(rows[0], "the mirror");
@@ -792,6 +865,22 @@ mod tests {
             rows[13], " W The Mirror Builds \u{b7} needs you",
             "the line doesn't name the cell now shown"
         );
+        let written = String::from_utf8_lossy(&opened.window.out).into_owned();
+        assert!(
+            written.contains("]0;The Mirror Builds"),
+            "the terminal's title still names the cell left"
+        );
+        // The join left is hung up on and goes, the cell it joined
+        // running on wherever it's held.
+        let started = Timed::start();
+        while !crate::cell::gone(&left) {
+            assert!(
+                started.within(PATIENCE),
+                "the join left, {left}, was never hung up on: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
         // What the join left says of its own end is nothing to the
         // window now.
         let left = opened
@@ -808,17 +897,195 @@ mod tests {
         opened.finds();
         opened.type_in("mirror");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        opened.until("the node isn't answering");
-        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
-        let refused = Failure::new(Exit::NotFound, "MIRROR has nothing to join");
-        let answered = Answered::Words(Box::new(mirror), Err(refused));
-        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        let refused = refuses(&opened, "MIRROR");
+        opened.window.hear(refused).expect("it hears");
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the window left its cell");
         assert!(
             rows[13].starts_with(" NOR ") && rows[13].ends_with("MIRROR has nothing to join"),
             "{:?}",
             rows[13]
+        );
+    }
+
+    #[test]
+    fn an_answer_that_comes_after_another_key_opens_nothing_under_what_s_typed() {
+        let mut opened = opened_in(
+            "echo ready; read -r word; echo got $word; sleep 30",
+            (60, 14),
+        );
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        // Return held is still the Return that chose the cell.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(
+            opened.rows()[13].ends_with("opening The Mirror Builds"),
+            "Return held gave the cell left its keys: {:?}",
+            opened.rows()[13]
+        );
+        // He goes back to the cell he was in and types; the node's
+        // answer comes after.
+        opened.type_in("ix");
+        let joined = joins(&opened, "MIRROR", "echo the mirror; sleep 30");
+        opened.window.hear(joined).expect("it hears");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let (rows, _) = opened.until("got x");
+        assert!(
+            rows[13].starts_with(" Gate on a Room"),
+            "a late answer swapped the cell under what was typed: {rows:#?}"
+        );
+        // Nor does a late refusal take the keys from the cell.
+        opened.finds();
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
+        let refused = refuses(&opened, "MIRROR");
+        opened.window.hear(refused).expect("it hears");
+        let line = &opened.rows()[13];
+        assert!(
+            line.starts_with(" Gate on a Room") && !line.contains("nothing to join"),
+            "a late refusal took the keys: {line:?}"
+        );
+    }
+
+    #[test]
+    fn return_opens_the_cell_the_choice_was_moved_to_and_nothing_where_none_answers() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.asked();
+        // What needs Joel is first, so the window's own cell is second.
+        opened.press(KeyCode::Char('j'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.finds();
+        opened.type_in("no such cell");
+        opened.asked();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "Return asked for a cell none answers"
+        );
+        assert!(
+            opened
+                .rows()
+                .iter()
+                .any(|row| row.trim() == "no cell answers that"),
+            "Return on nothing took the finder away"
+        );
+    }
+
+    #[test]
+    fn a_finder_floated_again_asks_anew_and_one_the_node_couldn_t_answer_is_asked_again() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.finds();
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
+        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(" f");
+        assert_eq!(opened.asked(), ["look MIRROR"], "an old answer was kept");
+        assert!(
+            !opened.rows().iter().any(|row| row.contains("Polishing")),
+            "what the last finder was told is shown as now's"
+        );
+        // The node gives nothing; the next look at the choice asks again.
+        let nothing = Answered::Seen("MIRROR".to_owned(), None);
+        opened.window.hear(Told::Reach(nothing)).expect("it hears");
+        opened.type_in("m");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        // And a cell whose record moves is asked about again.
+        let moved = json!({"changed": [{"key": "cell:MIRROR", "standing": "stuck"}]});
+        let heard = Told::Node(Heard::Answer(moved));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+    }
+
+    #[test]
+    fn a_finder_whose_window_shrinks_under_it_stands_down_and_words_no_shell_runs_are_said() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        let shrunk = Told::Terminal(Event::Resize(60, 6));
+        opened.window.hear(shrunk).expect("it hears");
+        let rows = opened.rows();
+        assert!(
+            rows[5].starts_with(" NOR ") && rows[5].contains("no room"),
+            "{rows:#?}"
+        );
+        let grown = Told::Terminal(Event::Resize(60, 14));
+        opened.window.hear(grown).expect("it hears");
+        opened.type_in(" f");
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let words = vec!["no-such-program-for-a-portal".to_owned()];
+        let answered = Answered::Words(Box::new(mirror), Ok(words));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        let rows = opened.rows();
+        assert_eq!(rows[0], "ready", "the window left its cell for nothing");
+        assert!(
+            rows[13].starts_with(" NOR ") && rows[13].contains("couldn't be joined"),
+            "{:?}",
+            rows[13]
+        );
+        // The join it still holds is the one it hears.
+        let ended = opened
+            .window
+            .hear(Told::Cell(0, Said::Exit))
+            .expect("it hears");
+        assert!(ended.is_some(), "the join the window kept is heard no more");
+    }
+
+    #[test]
+    fn the_list_follows_the_node_under_a_finder_with_the_choice_kept_on_its_cell() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.press(KeyCode::Down, KeyModifiers::NONE);
+        let chosen = |opened: &Opened| {
+            let frame = opened.window.frame();
+            let turned = |row: u16| frame.get(12, row).style.looks.has(Looks::INVERSE);
+            (5..7)
+                .filter(|row| turned(*row))
+                .map(|row| frame.row_text(row).trim().to_owned())
+                .collect::<Vec<String>>()
+        };
+        let on_gate = chosen(&opened);
+        assert!(
+            on_gate.len() == 1 && on_gate[0].starts_with("Gate on a Room"),
+            "{on_gate:?}"
+        );
+        // The mirror stops needing him, so the gate, moving, is first.
+        let moved = json!({"changed": [{"key": "cell:MIRROR", "standing": "quiet"}]});
+        let heard = Told::Node(Heard::Answer(moved));
+        opened.window.hear(heard).expect("it hears");
+        let rows = opened.rows();
+        assert!(
+            rows[5].trim().starts_with("Gate on a Room")
+                && rows[6].trim().starts_with("The Mirror Builds"),
+            "the list didn't follow the node: {rows:#?}"
+        );
+        let still = chosen(&opened);
+        assert!(
+            still.len() == 1 && still[0].starts_with("Gate on a Room"),
+            "the choice left its cell as the list moved: {still:?}"
+        );
+        // A cell the node drops leaves the list.
+        let gone = json!({"gone": ["cell:MIRROR"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        assert!(
+            !opened.rows().iter().any(|row| row.contains("MIRROR")),
+            "a cell the node dropped is still listed"
         );
     }
 

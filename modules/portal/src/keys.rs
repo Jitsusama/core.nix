@@ -381,11 +381,13 @@ mod tests {
             // but with Super, which the oldest spellings can't say and
             // the encoder drops: a desktop keeps those chords itself.
             let sent = typed(&key(KeyCode::Char(pressed), modifiers), TermMode::empty());
+            if modifiers.contains(KeyModifiers::SUPER) {
+                assert_eq!(sent, Some(vec![1]), "{chord} isn't sent as Ctrl+A is");
+                continue;
+            }
             assert!(
-                modifiers.contains(KeyModifiers::SUPER)
-                    || sent
-                        .as_ref()
-                        .is_none_or(|sent| sent.len() != 1 || sent[0] >= 0x20),
+                sent.as_ref()
+                    .is_none_or(|sent| sent.len() != 1 || sent[0] >= 0x20),
                 "{chord} reached the cell as a control: {sent:?}"
             );
         }

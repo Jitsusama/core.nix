@@ -325,12 +325,12 @@ fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from
 }
 
 #[test]
-fn the_finder_opens_another_cell_in_the_window_and_closing_gives_the_terminal_back() {
+fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell() {
     let running = opened(json!([
         {"key": "session:id-GATE01", "held": "h1", "here": true,
             "attach": ["sh", "-c", "echo ready; sleep 300"]},
         {"key": "session:id-MIRROR", "held": "h2", "here": true,
-            "attach": ["sh", "-c", "echo the mirror; sleep 300"],
+            "attach": ["sh", "-c", "echo the mirror; read -r word; echo no $word answers; exit 7"],
             "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
     ]));
     running.until("the cell", |rows| rows[0] == "ready");
@@ -358,16 +358,25 @@ fn the_finder_opens_another_cell_in_the_window_and_closing_gives_the_terminal_ba
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
     });
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
-    running.type_in(":q");
+    // The keys are the new cell's, and its join's end is the window's,
+    // said of the cell it was showing and not the one it was run on.
+    running.type_in("glass");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
-    assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
+    assert_eq!(running.ended(), Some(1), "a join that failed ended it well");
     assert_eq!(
         running.kept(),
         [""; 0],
-        "closing it after another cell was opened kept some of the terminal"
+        "the end of a cell the finder opened kept some of the terminal"
     );
+    let said = running.rows().join("\n");
+    for part in [
+        "the join to MIRROR ended with 7",
+        "it last said: the mirror; glass; no glass answers",
+        "mycelium cells MIRROR",
+    ] {
+        assert!(said.contains(part), "{part:?} wasn't said: {said}");
+    }
+    assert!(!said.contains("GATE01"), "the cell left was named: {said}");
 }
 
 #[test]

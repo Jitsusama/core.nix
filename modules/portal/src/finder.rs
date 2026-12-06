@@ -8,6 +8,9 @@
 //! selection's colour. The cell's own background shows on every side of
 //! it, and a row of the cell stays between its foot and the portal's
 //! line, which holds still.
+//!
+//! Long because where each thing is drawn is tested here beside it, a
+//! size of window at a time.
 
 use crossterm::style::Color;
 use serde_json::Value;
@@ -34,9 +37,11 @@ const LEAST: (u16, u16) = (26, 1);
 const BESIDE: u16 = 100;
 /// The squares of shade between a list and the preview beside it.
 const GUTTER: u16 = 4;
-/// The rows a preview takes under a list: a row of shade, the cell's
-/// name, how it stands, a row of shade, and its three lines.
-const UNDER: u16 = 7;
+/// The rows a preview takes: the cell's name, how it stands, a row of
+/// shade, and its three lines.
+const PREVIEW: u16 = 6;
+/// The rows a preview takes under a list, a row of shade over it.
+const UNDER: u16 = PREVIEW + 1;
 /// The fewest rows of list a preview under it leaves.
 const LISTED: u16 = 3;
 /// The fewest squares a name is cut to before its address gives way.
@@ -187,7 +192,9 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
     let left = (columns - across) / 2;
     let top = (rows - down) / 2;
     let first = left + STEP.0;
-    let (list, preview) = if within >= BESIDE {
+    // Beside the list a preview starts at the title's row, so it has
+    // the head's rows and the list's to be said in.
+    let (list, preview) = if within >= BESIDE && HEAD + inside >= PREVIEW {
         let list = (within - GUTTER) / 2;
         let from = first + list + GUTTER;
         (
@@ -387,11 +394,13 @@ fn list(
             at += frame.write(at, row, &mark, style, across);
         }
         let room = usize::from(first + across - at);
-        let address = width(&cell.address);
-        let named = if room >= NAME + 2 + address {
-            let from = first + across - u16::try_from(address).unwrap_or(across);
-            frame.write(from, row, &cell.address, hint, across);
-            room - address - 2
+        // An address is a word from outside, as a name is.
+        let address = one_line(&cell.address);
+        let wide = width(&address);
+        let named = if room >= NAME + 2 + wide {
+            let from = first + across - u16::try_from(wide).unwrap_or(across);
+            frame.write(from, row, &address, hint, across);
+            room - wide - 2
         } else {
             room
         };
@@ -433,7 +442,8 @@ fn preview(
         let separator = format!(" {} ", theme.mark(&["separator"]));
         at += frame.write(at, stands, &separator, inks.muted, first + across - at);
     }
-    frame.write(at, stands, &cell.address, inks.muted, first + across - at);
+    let address = one_line(&cell.address);
+    frame.write(at, stands, &address, inks.muted, first + across - at);
     let said = shows.seen.map(|seen| &seen["presence"]["strip"]);
     // Each line's words start at one column, a gap past the longest of
     // their names.
@@ -499,6 +509,131 @@ mod tests {
         let mut frame = Frame::new(columns, rows + 1);
         let caret = draw(&mut frame, rows, shows, &theme());
         ((0..=rows).map(|row| frame.row_text(row)).collect(), caret)
+    }
+
+    /// What a finder over `found` shows at rest on its second cell.
+    fn resting<'a>(found: &'a [Cell], seen: Option<&'a Value>) -> Shows<'a> {
+        Shows {
+            typed: "",
+            found,
+            all: 5,
+            chosen: 1,
+            seen,
+        }
+    }
+
+    /// A session that says each of its three lines.
+    fn said() -> Value {
+        json!({"presence": {"strip": {
+            "landed": {"text": "The hourly build is green"},
+            "now": {"text": "Nothing: it waits"},
+            "waitingOn": {"text": "Joel, to say which rooms"},
+        }}})
+    }
+
+    /// Whether a finder in a window of this size shows its preview.
+    fn previews(columns: u16, rows: u16) -> bool {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let (rows, _) = drawn(columns, rows, &shows);
+        rows.iter()
+            .any(|row| row.trim_end().ends_with("MIRROR") && row.contains("needs you"))
+    }
+
+    #[test]
+    fn a_preview_is_shown_from_the_least_window_that_holds_it_whole_and_in_none_smaller() {
+        // A hundred squares of words is 130 of window; six rows of
+        // preview beside a list is ten of cell, and under one, nineteen.
+        assert!(previews(130, 10), "the least window with one beside");
+        assert!(!previews(130, 9), "a wide window too short for one kept it");
+        assert!(previews(129, 19), "the least window with one under");
+        assert!(
+            !previews(129, 18),
+            "a narrow window too short for one kept it"
+        );
+    }
+
+    #[test]
+    fn a_wide_window_too_short_for_the_preview_keeps_its_lines_off_the_cell() {
+        let found = matching(&some(), "");
+        let seen = said();
+        let shows = resting(&found, Some(&seen));
+        for cell_rows in [8, 9] {
+            let (rows, _) = drawn(140, cell_rows, &shows);
+            assert!(
+                !rows.iter().any(|row| row.contains("Joel, to say")),
+                "a line of the preview was drawn in {cell_rows} rows: {rows:#?}"
+            );
+            assert_eq!(
+                rows[usize::from(cell_rows) - 1],
+                "",
+                "the cell's row was drawn on"
+            );
+        }
+        let (rows, _) = drawn(140, 10, &shows);
+        assert!(
+            rows[7].ends_with("waits on  Joel, to say which rooms"),
+            "{rows:#?}"
+        );
+        assert_eq!(
+            rows[8..],
+            ["", "", ""],
+            "the third line took the step, or the cell's row"
+        );
+    }
+
+    #[test]
+    fn the_float_covers_what_the_cell_shows_under_it_and_nothing_beside_it() {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let mut frame = Frame::new(80, 25);
+        for row in 0..24 {
+            frame.write(0, row, &"x".repeat(80), Style::default(), 80);
+        }
+        draw(&mut frame, 24, &shows, &theme());
+        // Sixty-four across from 8 and nineteen down from 2.
+        for row in 0..24 {
+            let text = frame.row_text(row);
+            let under: String = text.chars().skip(8).take(64).collect();
+            if (2..21).contains(&row) {
+                assert!(
+                    !under.contains('x'),
+                    "the cell shows through row {row}: {text:?}"
+                );
+                assert!(
+                    text.starts_with("xxxxxxxx") && text.ends_with("xxxxxxxx"),
+                    "the float took the cell's squares beside it on row {row}: {text:?}"
+                );
+            } else {
+                assert_eq!(text, "x".repeat(80), "the float drew on row {row}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_chosen_row_alone_is_drawn_as_chosen_in_the_selection_s_colour() {
+        let found = matching(&some(), "");
+        let shows = resting(&found, None);
+        let selection = Color::AnsiValue(8);
+        let themed = Theme::of(&[("selection", selection)], &[("waitsOnJoel", "W")]);
+        let mut frame = Frame::new(80, 25);
+        draw(&mut frame, 24, &shows, &themed);
+        // The list starts on row 6, at the tenth square.
+        let grounds: Vec<bool> = (6..11)
+            .map(|row| frame.get(12, row).style.ground == selection)
+            .collect();
+        assert_eq!(grounds, [false, true, false, false, false]);
+        assert!(
+            frame.row_text(7).contains("The Mirror Builds"),
+            "the wrong row"
+        );
+        // With no theme, the chosen row is turned about instead.
+        let mut frame = Frame::new(80, 25);
+        draw(&mut frame, 24, &shows, &theme());
+        let turned: Vec<bool> = (6..11)
+            .map(|row| frame.get(12, row).style.looks.has(Looks::INVERSE))
+            .collect();
+        assert_eq!(turned, [false, true, false, false, false]);
     }
 
     #[test]
@@ -634,18 +769,8 @@ mod tests {
     #[test]
     fn a_narrow_window_holds_the_preview_under_the_list_and_a_short_one_gives_it_up() {
         let found = matching(&some(), "");
-        let seen = json!({"presence": {"strip": {
-            "landed": {"text": "The hourly build is green"},
-            "now": {"text": "Nothing: it waits"},
-            "waitingOn": {"text": "Joel, to say which rooms"},
-        }}});
-        let shows = Shows {
-            typed: "",
-            found: &found,
-            all: 5,
-            chosen: 1,
-            seen: Some(&seen),
-        };
+        let seen = said();
+        let shows = resting(&found, Some(&seen));
         let (rows, _) = drawn(80, 24, &shows);
         // Sixty-four across from 8, nineteen down from 2: three rows of
         // head, fourteen rows less seven of list, then the preview.

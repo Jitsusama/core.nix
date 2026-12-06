@@ -2,10 +2,14 @@
 //! node asked for the cell its choice rests on, and the cell chosen
 //! opened in the window's place.
 
-use std::io::Write;
+use std::io::{self, Write};
 
-use crossterm::event::KeyCode;
+use alacritty_terminal::grid::Scroll;
+use crossterm::event::{Event, KeyCode, KeyEventKind};
+use crossterm::queue;
+use crossterm::terminal::SetTitle;
 use serde_json::Value;
+use terminal_kit::layout::one_line;
 
 use super::{Told, Window};
 use crate::cell::Joined;
@@ -75,14 +79,46 @@ impl<Out: Write> Window<Out> {
         fits
     }
 
-    /// Keeps the choice on its cell as the node's cells change.
+    /// Keeps the choice on its cell as the node's cells change, and
+    /// asks for that cell's session again where its record moved, since
+    /// what it keeps above its prompt may have moved with it.
     pub(super) fn found_again(&mut self) {
         if self.sought().is_none() {
             return;
         }
+        let was = self.finding.choice.cell(&self.finding.found).cloned();
         self.find();
         self.finding.choice.settle(&self.finding.found);
+        if was.as_ref() != self.finding.choice.cell(&self.finding.found) {
+            self.finding.looked = None;
+        }
         self.look();
+    }
+
+    /// Forgets what a finder held once none floats, so one floated
+    /// again asks the node anew and shows nothing as old as the last.
+    pub(super) fn settled(&mut self) {
+        if self.sought().is_none() {
+            self.finding = Finding::default();
+        }
+    }
+
+    /// Whether a key is the window's own while a cell is being opened:
+    /// Return held is the Return that chose it, and any other key
+    /// pressed says Joel has moved on, so the cell asked for is left
+    /// unopened and the key does what it would.
+    pub(super) fn waits(&mut self, event: &Event) -> bool {
+        let Event::Key(key) = event else {
+            return false;
+        };
+        if self.opening.is_none() || key.kind == KeyEventKind::Release {
+            return false;
+        }
+        if key.code == KeyCode::Enter {
+            return true;
+        }
+        self.opening = None;
+        false
     }
 
     /// Asks the node for the session of the cell the choice rests on,
@@ -110,41 +146,68 @@ impl<Out: Write> Window<Out> {
         };
         self.finding = Finding::default();
         if cell.address == self.cell.address {
+            // Back at its newest, as every way back to the cell is.
+            self.joined.scroll(Scroll::Bottom);
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
         let opening = format!("opening {}", cell.name);
         self.modes.stand(&[&opening]);
+        self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {
+            self.opening = None;
             self.modes.stand(&["nothing is left to ask the node"]);
         }
     }
 
-    /// Takes the node's answer about one cell.
-    pub(super) fn answered(&mut self, answered: Answered) {
+    /// Takes the node's answer about one cell. How a cell is joined is
+    /// acted on only while the window still waits to open that cell: an
+    /// answer that comes after Joel has pressed another key is of
+    /// something he no longer asks, and changes nothing under him.
+    ///
+    /// # Errors
+    ///
+    /// The window's terminal couldn't be written to.
+    pub(super) fn answered(&mut self, answered: Answered) -> io::Result<()> {
         match answered {
             Answered::Seen(address, session) => {
                 if self.finding.looked.as_deref() == Some(&address) {
+                    // A session the node couldn't give is asked for
+                    // again the next time the choice is looked at.
+                    if session.is_none() {
+                        self.finding.looked = None;
+                    }
                     self.finding.seen = session.map(|session| (address, session));
                 }
             }
-            Answered::Words(cell, Ok(words)) => self.swap(*cell, &words),
-            Answered::Words(_, Err(failure)) => {
-                // Why nothing joins it is the failure's own first line.
-                let what = failure.json(false)["what"]
-                    .as_str()
-                    .unwrap_or("that cell couldn't be opened")
-                    .to_owned();
-                self.modes.stand(&[&what]);
+            Answered::Words(cell, words) => {
+                if self.opening.as_deref() != Some(&cell.address) {
+                    return Ok(());
+                }
+                self.opening = None;
+                match words {
+                    Ok(words) => self.swap(*cell, &words)?,
+                    Err(failure) => {
+                        // Why nothing joins it is the failure's own
+                        // first line.
+                        let what = failure.json(false)["what"]
+                            .as_str()
+                            .unwrap_or("that cell couldn't be opened")
+                            .to_owned();
+                        self.modes.stand(&[&what]);
+                    }
+                }
             }
         }
+        Ok(())
     }
 
     /// Joins another cell in this one's place. The join left hangs up
     /// as a closed terminal does and its cell runs on; whatever it says
     /// after that is of a join the window no longer holds, and is heard
-    /// as nothing.
-    fn swap(&mut self, cell: Cell, words: &[String]) {
+    /// as nothing. The terminal's title follows the cell, until the
+    /// cell's own program sets one.
+    fn swap(&mut self, cell: Cell, words: &[String]) -> io::Result<()> {
         let join = self.join + 1;
         let tell = self.tell.clone();
         let joined = Joined::start(words, self.joined.size(), move |said| {
@@ -158,13 +221,17 @@ impl<Out: Write> Window<Out> {
                 self.cell = cell;
                 self.went = None;
                 self.last = None;
-                self.modes.give_back(None);
+                // Return chose it, and held past here is still that.
+                self.modes.give_back(Some(KeyCode::Enter));
+                queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
             }
             Err(why) => {
-                let failed = format!("{} couldn't be joined: {why}", cell.name);
-                self.modes.stand(&[&failed]);
+                // In two parts, so a narrow line still says the first.
+                let failed = format!("{} couldn't be joined", cell.name);
+                self.modes.stand(&[&failed, &why.to_string()]);
             }
         }
+        Ok(())
     }
 
     /// Draws the finder over the cell where one floats, and says where

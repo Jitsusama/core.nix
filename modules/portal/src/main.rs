@@ -172,7 +172,6 @@ fn open(context: &Context) -> Result<(), Failure> {
     let cell = cells::found(&held, &asked.cell)?;
     let reach = Reach { node, socket };
     let words = reach.words(&cell)?;
-    let address = cell.address.clone();
     let opens = Opens {
         cell,
         words,
@@ -180,7 +179,9 @@ fn open(context: &Context) -> Result<(), Failure> {
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
         reach,
     };
-    let ended = window::run(opens, &tell, &told).map_err(|why| {
+    // The cell the window showed last is the one its end is said of.
+    let (address, ended) = window::run(opens, &tell, &told);
+    let ended = ended.map_err(|why| {
         Failure::new(
             Exit::Failed,
             format!("the window on {address} couldn't be held"),

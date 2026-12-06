@@ -348,6 +348,17 @@ fn colour(said: Said, colours: &Colors) -> (Color, bool) {
     }
 }
 
+/// Whether a process has gone, for the tests that watch a join end:
+/// Linux alone lists a process where this looks for one.
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn gone(process: &str) -> bool {
+    // A process the system no longer lists has gone as well.
+    let state = std::fs::read_to_string(format!("/proc/{process}/stat")).unwrap_or_default();
+    state
+        .rsplit_once(") ")
+        .is_none_or(|(_, rest)| rest.starts_with('Z'))
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc;
@@ -529,16 +540,7 @@ mod tests {
         // then read the words, can't draw them, and reads the hang-up.
         let screen = joined.screen.lock();
         joined.write(b"\n".to_vec());
-        loop {
-            // A process the system no longer lists has gone as well.
-            let state =
-                std::fs::read_to_string(format!("/proc/{process}/stat")).unwrap_or_default();
-            let gone = state
-                .rsplit_once(") ")
-                .is_none_or(|(_, rest)| rest.starts_with('Z'));
-            if gone {
-                break;
-            }
+        while !gone(&process) {
             waited("the join never went");
         }
         // Long enough for the thread to have read past the join's end.
