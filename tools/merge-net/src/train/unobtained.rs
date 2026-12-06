@@ -34,9 +34,23 @@ const UNOBTAINED: &str = "error: failed to obtain derivation of '";
 /// build's own words come under its name, so one printing nix's line
 /// names nothing here.
 pub(super) fn unobtained(words: &str) -> Vec<String> {
-    // A stand-in that names none, so every red is judged as before.
-    let _ = (words, UNOBTAINED, CHANGED_FAILED);
-    Vec::new()
+    let mut paths: Vec<String> = Vec::new();
+    for line in words.lines() {
+        let named = line
+            .strip_prefix(UNOBTAINED)
+            .and_then(|rest| rest.strip_suffix('\''));
+        if let Some(path) = named {
+            if !paths.iter().any(|known| known == path) {
+                paths.push(path.to_owned());
+            }
+            continue;
+        }
+        let another_error = line.starts_with("error:") || line.contains("Cannot build '");
+        if another_error || (line.starts_with('\u{2715}') && line != CHANGED_FAILED) {
+            return Vec::new();
+        }
+    }
+    paths
 }
 
 /// The riders a ride ran once more for a derivation nix couldn't obtain.
