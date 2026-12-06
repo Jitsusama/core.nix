@@ -126,8 +126,9 @@ pub(super) struct Documents {
     patience: Duration,
     /// The lines the log said within the last [`TOLD_AGAIN`].
     said: Mutex<VecDeque<(String, Instant)>>,
-    /// The lines the log said within the last [`TOLD_AGAIN`] with the
-    /// names a link's end said asked, each with the machine it named.
+    /// Of each line the log said within the last [`TOLD_AGAIN`] with
+    /// the names a link's end said asked: the machine it named, the
+    /// line, and when.
     named: Mutex<VecDeque<(String, String, tokio::time::Instant)>>,
 }
 
@@ -894,8 +895,9 @@ impl<S: Store> Shared<S> {
     /// so what it says of who asked is never written. It errs towards
     /// no: where a person works a session runs as this node's account
     /// and may shed every mark of what it is, so the end SSH started
-    /// there is believed no more than it, nor is any asker on a
-    /// machine whose kernel proves no link's end, as a Mac. Only an
+    /// there is believed no more than it, nor is any asker but this
+    /// node's own process on a machine whose kernel proves no link's
+    /// end, as a Mac. Only an
     /// asker on a room is judged, so an ask elsewhere waits on nothing
     /// for it.
     async fn no_links_end_because(&self) -> Option<String> {

@@ -142,9 +142,10 @@ pub enum Request {
         document: Option<String>,
         /// Who asked, as the link's end handing the other machine's ask
         /// to this node says; absent where a client asks for itself.
-        /// It is logged with the ask, and decides nothing: said as
-        /// JSON of any shape but its own it is read as absent, never
-        /// as an ask that can't be read.
+        /// It is logged with the ask where the node takes its asker
+        /// for a link's end, and decides nothing: said once, as JSON
+        /// of any shape but its own, it is read as absent, never as
+        /// an ask that can't be read.
         #[serde(
             default,
             deserialize_with = "asked_by",
