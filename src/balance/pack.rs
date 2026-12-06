@@ -1311,6 +1311,22 @@ mod tests {
             unheld(HELD_FROM - 1),
             "so none from before it counts, though dated within its ten minutes"
         );
+        // Eleven readings half a minute apart, all within ten minutes.
+        let no_sessions: [Session; 0] = [];
+        let mut watch = Watch::default();
+        let mut held = Value::Null;
+        for half in 0..=WINDOW {
+            let mut reading = read(&wanting_more("skiff"), &no_sessions, now());
+            let seconds = 30 * i64::try_from(half).expect("a few");
+            reading.at = (now() + jiff::SignedDuration::from_secs(seconds)).to_string();
+            watch.hold(&mut reading);
+            held = serde_json::to_value(&reading).expect("a reading")["pack"]["held"].clone();
+        }
+        assert_eq!(
+            held,
+            json!({"verdict": "one_more", "readings": WINDOW}),
+            "readings nearer than a minute are still no more than the last ten"
+        );
     }
 
     // What acts reads the latest line kept, so a follower's line says

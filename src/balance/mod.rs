@@ -496,6 +496,14 @@ pub fn follow(
     Ok(keep_latest(folder, reading).err())
 }
 
+/// How long a follower rests after a reading that `took` this long, to
+/// read again `every` so long after it began.
+#[must_use]
+pub fn rest(every: std::time::Duration, took: std::time::Duration) -> std::time::Duration {
+    let _ = took;
+    every
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -933,6 +941,26 @@ mod tests {
             names,
             ["2026-11-16.jsonl", NOW_FILE],
             "nothing half-written left"
+        );
+    }
+
+    // A watch holds the pack's verdict over ten minutes, so a follower
+    // whose reading took seconds read each minute and those seconds:
+    // ten readings no longer fit in ten minutes, and on a node slow
+    // to answer, when one more is likeliest, none was ever held.
+    #[test]
+    fn a_follower_reads_again_a_minute_after_it_began() {
+        use std::time::Duration;
+        let (minute, seconds) = (Duration::from_secs(60), Duration::from_secs);
+        assert_eq!(
+            (rest(minute, seconds(7)), rest(minute, Duration::ZERO)),
+            (seconds(53), minute),
+            "it rests the minute less what the reading took"
+        );
+        assert_eq!(
+            (rest(minute, minute), rest(minute, seconds(75))),
+            (Duration::ZERO, Duration::ZERO),
+            "and not at all after one that took the minute or longer"
         );
     }
 
