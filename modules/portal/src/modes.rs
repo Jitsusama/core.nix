@@ -29,7 +29,9 @@ const PAIR: Duration = Duration::from_millis(300);
 /// How soon after the Return that gave a cell the keys another is the
 /// same key held: longer than a held key waits before it first repeats,
 /// here (modules/keyboard/repeat.nix) and as a Mac comes. A machine set
-/// to wait longer types a held Return into the cell.
+/// to wait longer types a held Return into the cell; and Return tapped
+/// twice this fast is taken for one, the cost of not telling a tap
+/// from a repeat where the terminal doesn't say which it is.
 const HELD: Duration = Duration::from_millis(500);
 
 /// How soon one repeat of a held key follows the last: longer than the
@@ -177,8 +179,9 @@ impl Modes {
     /// Whether a key is the Return that gave a cell the keys, still
     /// held: one the terminal says is a repeat, one that follows the
     /// last as a held key's repeat would, or its release. Such a key is
-    /// nobody's, in any mode, so the window takes it for nothing; any
-    /// other key pressed ends the holding, Return with Shift among them.
+    /// nobody's, in any mode, so the window takes it for nothing, with
+    /// Shift or without, since either chooses a cell; any other key
+    /// pressed ends the holding.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
         let (Event::Key(key), Some((last, repeated))) = (event, self.returned) else {
             return false;
@@ -190,7 +193,7 @@ impl Modes {
             }
             return returns;
         }
-        if !returns || !key.modifiers.is_empty() {
+        if !returns {
             self.returned = None;
             return false;
         }
@@ -211,6 +214,14 @@ impl Modes {
             self.returned = Some((now, false));
         }
         again
+    }
+
+    /// Counts the holding from now, as the node says how the cell asked
+    /// for is joined, or that it can't be: Return read in the half
+    /// second after was pressed before Joel could have seen either.
+    pub fn answered(&mut self, now: Instant) {
+        let from = self.returned.map_or(now, |(last, _)| last.max(now));
+        self.returned = Some((from, false));
     }
 
     /// Gives the keys back to the cell, by a key where one did it, whose
@@ -610,17 +621,25 @@ mod tests {
         for back in [KeyCode::Char('i'), KeyCode::Enter] {
             let mut modes = normal();
             let now = Instant::now();
+            let anew = now + HELD + Duration::from_millis(1);
             let held = Event::Key(KeyEvent::new_with_kind(back, NONE, KeyEventKind::Repeat));
             let typed = [
-                key(back, NONE),
-                held.clone(),
-                held,
-                key(back, NONE),
-                released(back, NONE),
+                (key(back, NONE), now),
+                (held.clone(), now),
+                (held, now),
+                (key(back, NONE), anew),
+                (released(back, NONE), anew),
             ];
+            // As the window takes them: a Return still held is nobody's.
             let did: Vec<Does> = typed
                 .iter()
-                .flat_map(|key| modes.take(key, pi(), now))
+                .flat_map(|(key, at)| {
+                    if modes.still_held(key, *at) {
+                        Vec::new()
+                    } else {
+                        modes.take(key, pi(), *at)
+                    }
+                })
                 .collect();
             assert_eq!(
                 did.first(),
@@ -852,12 +871,15 @@ mod tests {
             modes.still_held(&Event::Key(repeat), late),
             "a repeat said as one wasn't held"
         );
-        // Another key ends the holding, Return with Shift among them.
-        for other in [letter('x'), key(KeyCode::Enter, SHIFT)] {
-            let mut modes = chose(now);
-            assert!(!modes.still_held(&other, now), "{other:?} was swallowed");
-            assert!(!modes.still_held(&enter, now), "Return after {other:?} was");
-        }
+        // Another key ends the holding; Return with Shift is no other.
+        let mut modes = chose(now);
+        assert!(!modes.still_held(&letter('x'), now), "x was swallowed");
+        assert!(!modes.still_held(&enter, now), "Return after x was held");
+        let mut modes = chose(now);
+        assert!(
+            modes.still_held(&key(KeyCode::Enter, SHIFT), now),
+            "Return held with Shift was typed"
+        );
         // Its release is the portal's, and ends it.
         let mut modes = chose(now);
         assert!(
@@ -912,6 +934,20 @@ mod tests {
         assert!(
             modes.still_held(&enter, late + Duration::from_millis(200)),
             "the Return pressed again repeated into the cell"
+        );
+        // And Return read just after the node's answer is, however
+        // long before that the cell was chosen.
+        let mut modes = chose(now);
+        modes.answered(late);
+        assert!(
+            modes.still_held(&enter, late + HELD),
+            "Return pressed as the cell appeared was typed into it"
+        );
+        let mut modes = chose(late);
+        modes.answered(now);
+        assert!(
+            modes.still_held(&enter, late + HELD),
+            "an answer counted the holding from before the last Return"
         );
     }
 

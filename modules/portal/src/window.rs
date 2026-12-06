@@ -1007,6 +1007,55 @@ mod tests {
     }
 
     #[test]
+    fn a_key_is_timed_by_when_the_terminal_read_it_whenever_the_window_hears_it() {
+        let mut opened = opened("echo ready; read -r word; echo got [$word]; sleep 30");
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let gave = Instant::now();
+        opened.returns(gave);
+        opened.returns(gave + Duration::from_millis(200));
+        assert_eq!(opened.rows()[1], "", "Return held was typed into the cell");
+        // Heard at once, and pressed two seconds on by the terminal's
+        // clock: a Return of its own, with no key between.
+        opened.returns(gave + Duration::from_secs(2));
+        opened.until("got []");
+    }
+
+    #[test]
+    fn return_pressed_again_as_a_cell_opens_is_typed_into_neither_cell_and_it_still_opens() {
+        // Pressed again while a slow node is waited on, and held; or
+        // pressed as the cell appears, long after it was chosen.
+        for waited in [true, false] {
+            let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+            opened.until("ready");
+            opened.finds();
+            opened.type_in("mirror");
+            let now = Instant::now();
+            let chose = now
+                .checked_sub(Duration::from_secs(2))
+                .expect("a clock two seconds old");
+            opened.returns(chose);
+            let again = if waited {
+                opened.returns(now + Duration::from_secs(2));
+                now + Duration::from_secs(2)
+            } else {
+                now
+            };
+            let joined = joins(
+                &opened,
+                "MIRROR",
+                "echo the mirror; read -r word; echo got [$word]; sleep 30",
+            );
+            opened.window.hear(joined).expect("it hears");
+            opened.returns(again + Duration::from_millis(300));
+            opened.returns(again + Duration::from_millis(325));
+            opened.type_in("x");
+            opened.press(KeyCode::Enter, KeyModifiers::NONE);
+            opened.until("got [x]");
+        }
+    }
+
+    #[test]
     fn a_cell_the_node_let_go_while_it_opened_stands_as_nothing_it_last_said() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");

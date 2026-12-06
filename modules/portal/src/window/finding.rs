@@ -199,6 +199,7 @@ impl<Out: Write> Window<Out> {
                     return Ok(());
                 }
                 self.opening = None;
+                self.modes.answered(Instant::now());
                 match words {
                     Ok(words) => self.swap(*cell, &words)?,
                     Err(failure) => {
