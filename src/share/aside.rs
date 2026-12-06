@@ -12,6 +12,10 @@
 //! ([`copy_aside`]). What is kept so of a quest is held to a size, the
 //! oldest going first, and what an hour kept to four times it
 //! ([`held_to`]).
+//!
+//! Long because its tests, half of it, lay out lots of files by the
+//! times their names read as against the one pass that holds them to
+//! a size, and read best beside it.
 
 use std::fs;
 use std::io;
