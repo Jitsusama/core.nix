@@ -175,18 +175,43 @@ fn program(dir: &Path, then: &str) -> PathBuf {
     program
 }
 
-/// An address on this machine nothing answers at for as long as the two
-/// ends beside it are kept. It is where a listener stood, which took one
-/// connection and was let go: the connection keeps the port, so no fake
-/// gateway asking for any port is given it, and nothing listens there. A
-/// port only taken and let go is the next listener's to take, and a fake
-/// gateway that took it would answer.
-fn unanswered() -> (SocketAddr, (TcpStream, TcpStream)) {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
-    let at = listener.local_addr().expect("its address");
-    let near = TcpStream::connect(at).expect("a connection to it");
-    let (far, _) = listener.accept().expect("the connection taken");
-    (at, (near, far))
+/// An address on this machine nothing answers at for as long as this is
+/// kept. It is where a listener stood, which took one connection and was
+/// let go: the connection keeps the port, so no fake gateway asking for
+/// any port is given it, and nothing listens there. A port only taken
+/// and let go is the next listener's to take, and a fake gateway that
+/// took it would answer. A port below 1024 keeps this binary's fakes off
+/// as well, but not whatever else the machine runs; the connection kept
+/// keeps off both. It owns the connection's ends, so the address can't
+/// be had with them let go.
+struct Unanswered {
+    at: SocketAddr,
+    /// The connection's ends: the far one is the one at the port, and
+    /// the near one is kept with it so the connection stays whole. The
+    /// port given is the far end's and never the near one's: a
+    /// connection to that one is now and then given the same port to
+    /// leave from and reaches itself, 3 times in 300,000 as measured.
+    _kept: (TcpStream, TcpStream),
+}
+
+impl Unanswered {
+    fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let at = listener.local_addr().expect("its address");
+        let near = TcpStream::connect(at).expect("a connection to it");
+        // Taken from the listener, so the far end is this case's to
+        // keep once the listener is let go.
+        let (far, _) = listener.accept().expect("the connection taken");
+        Self {
+            at,
+            _kept: (near, far),
+        }
+    }
+
+    /// The address of the gateway that isn't there.
+    fn url(&self) -> String {
+        format!("http://{}/mcp", self.at)
+    }
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -728,13 +753,17 @@ fn a_session_that_wont_open_is_not_reached_since_the_tool_was_never_asked() {
 #[test]
 fn a_gateway_not_there_is_not_reached() {
     let dir = scratch("unreachable");
-    let (nobody, _kept) = unanswered();
-    let mut gateway = Gateway::new(&format!("http://{nobody}/mcp"), sign_in(&dir).as_os_str());
+    let nobody = Unanswered::new();
+    let mut gateway = Gateway::new(&nobody.url(), sign_in(&dir).as_os_str());
     let called = gateway.call("slack_who_am_i", &json!({}));
+    // A gateway that answers 502 or 503 as a session opens is said as
+    // not reached too, so the reason is held to the one only a
+    // connection that failed gives.
+    let unmade = "couldn't reach the gateway";
     assert!(
-        matches!(called, Err(Called::NotReached(_))),
-        "a gateway nobody answers for is said as not reached, so nothing it was asked was \
-         done: {called:?}"
+        matches!(&called, Err(Called::NotReached(why)) if why.contains(unmade)),
+        "a gateway nobody answers for is said as not reached, for a connection that \
+         failed, so nothing it was asked was done: {called:?}"
     );
     let _ = fs::remove_dir_all(&dir);
 }
