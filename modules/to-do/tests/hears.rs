@@ -20,8 +20,8 @@ mod common;
 mod kept;
 mod started;
 use common::{Running, state, to_dos, until};
-use started::command;
 use kept::{heard, refusal, says_done, start_heard, start_keeping};
+use started::command;
 
 /// How many lines the daemon says in the second from now, running on
 /// at its end: after its first tick it has nothing to say until

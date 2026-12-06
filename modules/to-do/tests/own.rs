@@ -23,8 +23,8 @@ mod common;
 mod kept;
 mod started;
 use common::{Running, state, to_dos, until};
-use started::command;
 use kept::{refusal, says_done, start_heard, start_keeping};
+use started::command;
 
 /// A second name, in `dir`, for the file at `path` as it is now. The
 /// daemon writes a file anew and renames it, so once it has written
