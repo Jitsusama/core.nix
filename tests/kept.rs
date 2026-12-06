@@ -3,6 +3,10 @@
 //! root though it was told them from where it stood, and the rest as
 //! its own environment places them: what a process standing elsewhere,
 //! in another login's environment, asks it for.
+//!
+//! Long because each test starts a node of its own, or stands
+//! something in where one serves, and runs a link's end or the word
+//! that holds a machine off against it.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -453,10 +457,12 @@ fn met(login: &Path, node: &Path, far: &str, measured: bool) -> Greeted {
 }
 
 /// What `mycelium hold-off` said, run with `args` in the login `home`
-/// holds: whether it ended well, and its words.
+/// holds, standing in `home`: whether it ended well, and its words,
+/// those it said in error after the rest.
 fn held_off(home: &Path, args: &[&str]) -> (bool, String) {
     let said = mycelium(home, &["hold-off"])
         .args(args)
+        .current_dir(home)
         .output()
         .expect("the word runs");
     let words = [said.stdout, said.stderr].concat();
@@ -603,4 +609,217 @@ fn a_link_a_hold_ends_leaves_its_machine_out_of_reach() {
         Some("unreachable"),
         "a machine whose link a hold ended reads as linked still"
     );
+}
+
+/// Where `home`'s node says it keeps its folders.
+fn kept(home: &Path) -> Value {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    let mut asking = UnixStream::connect(socket).expect("the node is reached");
+    asking
+        .set_read_timeout(Some(PATIENCE))
+        .expect("its answer is waited for");
+    asking
+        .write_all(b"{\"Keeps\":{}}\n")
+        .expect("the node is asked");
+    let mut line = String::new();
+    BufReader::new(asking)
+        .read_line(&mut line)
+        .expect("the node answers");
+    let said: Value = serde_json::from_str(&line)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"));
+    said["Ok"]["Keeps"].clone()
+}
+
+// A node says where it keeps its folders and said nothing of its
+// holds, so the word that sets one couldn't tell a node that reads
+// them from one started before any was read (the round on omni's
+// route to this word, 6 December 2026).
+#[test]
+fn a_node_says_where_it_reads_its_holds() {
+    let home = tempfile::tempdir().expect("a home");
+    // As the node itself reads where it stands.
+    let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
+    // Told its folder from where it stands, it says it from the root.
+    let told = ["--machine", "kestrel", "--state", "told/state"];
+    let _node = serving(&home, &told.map(OsStr::new));
+
+    let holds = home.join("told").join("state").join("held-off");
+    assert_eq!(
+        kept(&home)["holds"],
+        json!(holds),
+        "it says the folder its links read their holds in, from the root"
+    );
+    // Its word is kept there, and says no more than that it stands:
+    // told no folder, told its node's own from where it stands, and
+    // told it by a link to it, which names the one folder another way.
+    std::os::unix::fs::symlink(home.join("told"), home.join("linked")).expect("a link is made");
+    let named = [
+        &["osprey", "--minutes", "10"][..],
+        &["osprey", "--minutes", "10", "--state", "told/state"],
+        &["osprey", "--minutes", "10", "--state", "linked/state"],
+        &["osprey", "--end", "--state", "linked/state"],
+    ];
+    for named in named {
+        let (held, said) = held_off(&home, named);
+        assert!(held, "the word failed: {said}");
+        assert_eq!(
+            holds.join("osprey").is_file(),
+            !named.contains(&"--end"),
+            "the hold isn't kept, or lifted, where its node reads it: {said}"
+        );
+        assert_eq!(
+            said.lines().count(),
+            1,
+            "a word its node reads, told {named:?}, says more than that it stands: {said}"
+        );
+    }
+}
+
+// A node started before holds were read refuses no link for one, and
+// the word answered `is held off until` all the same: whoever held a
+// machine off there read that it was, and its link stood (the round
+// on omni's route to this word, 6 December 2026).
+#[test]
+fn the_word_says_when_its_node_reads_no_hold() {
+    // One from before holds, which says its folders and no holds; and
+    // one from before that ask, which says none.
+    let folders = |state: &Path| {
+        json!({"Ok": {"Keeps": {
+            "steers": "/st", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": state,
+        }}})
+        .to_string()
+    };
+    let unknown = "not a request: unknown variant `Keeps`, expected one of `Sessions`, `Machines`";
+    for says_folders in [true, false] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        runtime_in(home);
+        let (state, answer) = if says_folders {
+            let state = home.join("told");
+            let answer = folders(&state);
+            (state, answer)
+        } else {
+            let state = home.join("s").join("mycelium");
+            (state, json!({"Err": unknown}).to_string())
+        };
+        let asked = stood_in(home, Some(answer));
+
+        let (held, said) = held_off(home, &["osprey", "--minutes", "10"]);
+        assert!(held, "the word failed: {said}");
+        assert!(asked.try_recv().is_ok(), "its node wasn't asked: {said}");
+        // The hold is kept all the same, for an end dialled since.
+        assert!(
+            state.join("held-off").join("osprey").is_file(),
+            "the hold isn't kept in its node's own folder: {said}"
+        );
+        let [_until] = times(&said)[..] else {
+            panic!("it names no one time the hold ends: {said}");
+        };
+        // One that reads its holds and can't yet say so says none
+        // too, so the line says which node reads none, and no more.
+        let more = said.lines().nth(1).unwrap_or_default();
+        assert!(
+            more.contains("doesn't say") && more.contains("if it is from before"),
+            "it doesn't say its node may read no hold until started again: {said}"
+        );
+        // Lifted, the same node is said nothing of: a hold it never
+        // read is gone, and one it reads was this one.
+        fs::remove_file(home.join("r/mycelium/work.sock")).expect("what stood there goes");
+        let answer = if says_folders {
+            folders(&state)
+        } else {
+            json!({"Err": unknown}).to_string()
+        };
+        let _asked = stood_in(home, Some(answer));
+        let (lifted, said) = held_off(home, &["osprey", "--end"]);
+        assert!(lifted, "the word failed: {said}");
+        assert_eq!(said.lines().count(), 1, "a lift says more: {said}");
+    }
+}
+
+// A word told another folder than its node's keeps a hold no link of
+// the machine reads, and said that its node's links stood, as if the
+// dialled ends, which keep their node's folder, read it (the council
+// on this word's second line, 6 December 2026).
+#[test]
+fn the_word_says_when_its_node_reads_holds_elsewhere() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
+    let _node = serving(&home, &["--machine", "kestrel"].map(OsStr::new));
+    let read = home.join("s").join("mycelium").join("held-off");
+    let read = read.to_str().expect("a folder a line holds");
+
+    let elsewhere = ["osprey", "--minutes", "10", "--state", "other"];
+    let (held, said) = held_off(&home, &elsewhere);
+    assert!(held, "the word failed: {said}");
+    assert!(
+        home.join("other/held-off/osprey").is_file(),
+        "the hold isn't kept where the word was told: {said}"
+    );
+    let more = said.lines().nth(1).unwrap_or_default();
+    assert!(
+        more.contains(read) && more.contains("other/held-off") && more.contains("no link"),
+        "it doesn't say no link reads a hold kept there: {said}"
+    );
+    // Lifted there, a hold its node reads stands, and it says so.
+    let (lifted, said) = held_off(&home, &["osprey", "--end", "--state", "other"]);
+    assert!(lifted, "the word failed: {said}");
+    let more = said.lines().nth(1).unwrap_or_default();
+    assert!(
+        more.contains(read) && more.contains("stands"),
+        "it doesn't say a hold its node reads stands: {said}"
+    );
+}
+
+// A node's answer is read only where each folder it says is whole
+// from the root, and `holds` joined those folders with no test that
+// asked it of that one: a hand mutant that let through a `holds` not
+// whole from the root passed every test (the owner's condition on
+// this word's go, 6 December 2026).
+#[test]
+fn a_node_whose_holds_isnt_whole_from_the_root_isnt_read() {
+    let folders = |state: &Path, holds: &Path| {
+        json!({"Ok": {"Keeps": {
+            "steers": "/st", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": state, "holds": holds,
+        }}})
+        .to_string()
+    };
+    for whole in [true, false] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        runtime_in(home);
+        let state = home.join("told");
+        let holds = if whole {
+            state.join("held-off")
+        } else {
+            PathBuf::from("held-off")
+        };
+        let asked = stood_in(home, Some(folders(&state, &holds)));
+
+        let (held, said) = held_off(home, &["osprey", "--minutes", "10"]);
+        assert!(asked.try_recv().is_ok(), "its node wasn't asked: {said}");
+        let kept = state.join("held-off").join("osprey").is_file();
+        if whole {
+            assert!(
+                held && kept,
+                "a node that says its holds whole isn't read: {said}"
+            );
+            assert_eq!(
+                said.lines().count(),
+                1,
+                "it says more than the hold: {said}"
+            );
+        } else {
+            assert!(
+                !held && !kept,
+                "a machine is held off by a node whose holds isn't whole from the root: {said}"
+            );
+            assert!(
+                said.contains("isn't whole from the root, held-off"),
+                "it doesn't say which folder its node said in part: {said}"
+            );
+        }
+    }
 }

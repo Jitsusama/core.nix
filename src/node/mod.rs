@@ -1994,6 +1994,10 @@ pub struct Given {
     /// their ledgers in, where it shares, or it says no folder at all
     /// ([`folders_said`]).
     pub state: PathBuf,
+    /// Where its membership reads which machines it holds off, if it
+    /// reads any, which it says with its folders ([`folders_said`])
+    /// for the word that holds one off to know it is read.
+    pub holds: Option<PathBuf>,
     /// Where the machine tells who runs its processes, which says whether
     /// a client asking to steer as the person is an agent's.
     pub processes: Processes,
@@ -4037,6 +4041,8 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
         mesh: whole_or_unsaid(&mut unsaid, "the mesh's store", &given.mesh),
         state,
         shares,
+        holds: (given.holds.as_ref())
+            .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -5610,6 +5616,25 @@ fn marks_a_carry(by: By, command: &[String]) -> bool {
     by == By::Person && crate::carry::arrives(command).is_some()
 }
 
+/// The note of the session `command` brings as a carry from `from`,
+/// where it is shaped as one and names that machine: the session, and
+/// the quest and machine whose handover its cell was left in, as of
+/// now ([`arrival::Carried`]).
+fn carry_noted(from: &str, command: &[String]) -> Option<(String, arrival::Carried)> {
+    crate::carry::arrives(command)
+        .filter(|arrives| arrives.from.eq_ignore_ascii_case(from))
+        .map(|arrives| {
+            (
+                arrives.session.to_owned(),
+                arrival::Carried {
+                    quest: arrives.quest.to_owned(),
+                    from: from.to_owned(),
+                    at: jiff::Timestamp::now().as_millisecond(),
+                },
+            )
+        })
+}
+
 /// The machine an agent's start `asked` by `by` reopens a session on, and
 /// that session: pi's bare resume of it alone ([`starts::reopens`]), in
 /// no folder of the asker's, on the one machine the start needs. On
@@ -6337,6 +6362,7 @@ impl<S: Store> Shared<S> {
             held: held_here,
             mesh: _,
             state: _,
+            holds: _,
             processes,
             carries,
             runs,
@@ -13930,7 +13956,12 @@ impl<S: Store> Shared<S> {
     /// ([`Self::keeps_a_maker`]) it takes the start as a machine no
     /// person works on does, whatever its node says of a person: the
     /// person's things there are what that maker's relays bring, and
-    /// no other machine's start is among them.
+    /// no other machine's start is among them. A seat the person
+    /// carried from a room beside is the one thing of theirs it knows
+    /// among them: its start is an agent's like the rest, fenced,
+    /// counted and booked so, but its arrival is noted where
+    /// [`Self::stands_as_its_cell`] says, so the session stands as the
+    /// cell it left as rather than one nobody has heard of.
     async fn relayed_as_an_agents(
         &self,
         (from, proven, kept): (&str, bool, bool),
@@ -13940,25 +13971,7 @@ impl<S: Store> Shared<S> {
         let unattended = self.processes.is_unattended();
         let a_room = unattended || kept;
         if asked.carries && !a_room {
-            // Said here too, since the person reads the carry's
-            // failure on the machine it left.
-            let unclaimed = asker::unclaimed_because(self.client, &self.processes);
-            let why = judged_as(by, claims, unclaimed);
-            said!("a carry relayed from {from:?} is refused: {why}");
-            // Where the node couldn't read the link's end, running it
-            // elsewhere changes nothing; reading it does.
-            let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
-            let when = if claims.is_empty() && unread {
-                "its node can read the process at this machine's end of the link"
-            } else {
-                "this machine's end of the link runs outside every agent's session"
-            };
-            return Err(format!(
-                "{} takes no carry from {from:?} here, so the carried session couldn't \
-                 stand as its cell: {why}. Its files stay in the handover, so the carry \
-                 can be taken again once {when}",
-                self.machine
-            ));
+            return Err(self.takes_no_carry(from, by, claims));
         }
         // A session that ran here, resumed or carried back, comes back no
         // looser than it ran, as a start asked here does, so a room taking
@@ -13981,6 +13994,10 @@ impl<S: Store> Shared<S> {
         let (client, began) = (self.client, self.client_started);
         let no_end = link_end::no_links_end_because(client, began, claims, &self.processes);
         let speaks = no_end.is_none();
+        let its_cell = (kept && !unattended && proven && speaks && a_carrys_arrival)
+            .then(|| self.stands_as_its_cell(from, &asked))
+            .flatten();
+        let stands = its_cell.is_some();
         // A session reopened as `reopens` reads it was raised above to
         // the strictest it ran in here, and a new one ran nowhere; one pi
         // opened any other way, or any program but pi, which may run pi
@@ -14049,13 +14066,116 @@ impl<S: Store> Shared<S> {
                 started.held
             );
         }
+        // Noted only once it started, as the person's relay's is, so
+        // one refused here leaves no note for a later start of the
+        // session to be read by.
+        if let (Ok(Response::Started(_)), Some((session, carried))) = (&started, its_cell) {
+            self.note_its_cell(from, &session, carried, &judged);
+        }
         started.map_err(|why| {
             if persons_carry {
-                self.carry_refused(unattended, &why)
+                self.carry_refused(unattended, stands, &why)
             } else {
                 relay_refused(&self.machine, unattended, &judged, &why)
             }
         })
+    }
+
+    /// Why this machine, where a person works and which keeps none as
+    /// having made it, takes no carry `from` relayed by a link's end
+    /// judged `by` under `claims`, an agent's: said for the person, who
+    /// reads the carry's failure on the machine it left, and in the
+    /// log here.
+    fn takes_no_carry(&self, from: &str, by: By, claims: &[String]) -> String {
+        let unclaimed = asker::unclaimed_because(self.client, &self.processes);
+        let why = judged_as(by, claims, unclaimed);
+        said!("a carry relayed from {from:?} is refused: {why}");
+        // Where the node couldn't read the link's end, running it
+        // elsewhere changes nothing; reading it does.
+        let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
+        let when = if claims.is_empty() && unread {
+            "its node can read the process at this machine's end of the link"
+        } else {
+            "this machine's end of the link runs outside every agent's session"
+        };
+        format!(
+            "{} takes no carry from {from:?} here, so the carried session couldn't \
+             stand as its cell: {why}. Its files stay in the handover, so the carry \
+             can be taken again once {when}",
+            self.machine
+        )
+    }
+
+    /// The note by which the session `asked` brings stands as the cell
+    /// it left `from` as ([`arrival::Arrivals::carried`]), where this
+    /// machine, which keeps which one made it, may take a room beside's
+    /// word for it. Its caller asks it only where a person works here,
+    /// which it tests itself, since a node no person works beside looks
+    /// at a marked carry instead ([`Self::judged_relaying`]), and has
+    /// three proofs already: this machine's end of the link says `from` is proven,
+    /// by its key or this node's own dial of it, the asker is a
+    /// link's end ([`link_end::speaks_for_a_link`]), and the start is
+    /// word for word `from`'s arrival of that session
+    /// ([`Self::arrived_no_looser_than_it_ran`]). Two more are asked
+    /// here. Sessions run apart from this node, since where they run as
+    /// its account any of them opens its socket and says the end's word
+    /// for it. And `from`'s node marked the start the person's carry,
+    /// which it marks no agent's ([`marks_a_carry`]), so a seat on that
+    /// room asking the same start of its own node brings a new cell.
+    ///
+    /// The note changes nothing of the start: it is an agent's, in the
+    /// fence that judgement gives it and counted toward the agents'
+    /// limits here. The cell is read from the quest's handover, which
+    /// its sessions write, once and bounded as every arrival's is
+    /// ([`arrival::Arrivals::read`]), and stands as none while another
+    /// live session goes by its name.
+    ///
+    /// None is made of a session that stands here as the start is
+    /// asked, running or parked to wake ([`stands`]): the handover
+    /// names the sessions a carry brings, and a seat on that room
+    /// writes there, so the room's word of one that is here already
+    /// would name a session it never carried by a file of that seat's.
+    /// It keeps what it stands as, and the log says so.
+    fn stands_as_its_cell(&self, from: &str, asked: &Start) -> Option<(String, arrival::Carried)> {
+        let (session, carried) = (self.starts_apart && asked.carries)
+            .then(|| carry_noted(from, &asked.command))
+            .flatten()?;
+        let sessions = self.lock().state.sessions();
+        let stands_here = sessions
+            .iter()
+            .any(|one| one.id == session && one.machine == self.machine && stands(one));
+        if stands_here {
+            said!(
+                "{session:?} carried from {from:?} isn't noted: it stands here already, \
+                 running or parked, so it keeps what it stands as"
+            );
+            return None;
+        }
+        Some((session, carried))
+    }
+
+    /// Notes the arrival of `session`, which [`Self::stands_as_its_cell`]
+    /// said may stand as the cell it left `from` as, now that its start
+    /// began, and says so in the log with how its asker was `judged`.
+    /// Only where no cell is kept for it here
+    /// ([`arrival::Arrivals::carried_anew`]): a session carried away
+    /// and back within the day has its cell kept, so it is read from
+    /// the handover no second time, by whatever was written there
+    /// since, and keeps the ties it first came with.
+    fn note_its_cell(&self, from: &str, session: &str, carried: arrival::Carried, judged: &str) {
+        if self.arrivals.carried_anew(session, carried) {
+            said!(
+                "{session:?} carried from {from:?} is noted, to stand as the cell it left \
+                 as once that is read: this machine's end of the link says that machine \
+                 is proven, by its key or this node's own dial of it, and its node marked \
+                 the arrival the person's carry; {judged}"
+            );
+        } else {
+            said!(
+                "{session:?} carried from {from:?} isn't noted again: a cell is kept for \
+                 it here, which it keeps with the ties it first came with"
+            );
+        }
     }
 
     /// Whether this node could start a carried session's arrival in the
@@ -14117,7 +14237,15 @@ impl<S: Store> Shared<S> {
     /// works (`unattended`), or where this machine keeps which one made
     /// it and another relayed the carry, and refused there as `why`
     /// says, didn't stand, said for the person rather than for an agent.
-    fn carry_refused(&self, unattended: bool, why: &str) -> String {
+    /// `its_cell` says the session would have stood as the cell it left
+    /// as ([`Self::stands_as_its_cell`]), so the refusal promises no new
+    /// cell where none would have come.
+    fn carry_refused(&self, unattended: bool, its_cell: bool, why: &str) -> String {
+        let arriving = if its_cell {
+            "to stand as the cell it left as"
+        } else {
+            "arriving as a new cell"
+        };
         let since = if unattended {
             format!("no person works on {}", self.machine)
         } else {
@@ -14127,8 +14255,8 @@ impl<S: Store> Shared<S> {
             )
         };
         format!(
-            "{since}, so it takes the person's carry as an agent's start, arriving as a \
-             new cell, and refused it: {}",
+            "{since}, so it takes the person's carry as an agent's start, {arriving}, and \
+             refused it: {}",
             why.replace(
                 starts::STOPPED_FOR_AN_AGENT,
                 "so resume it there to take the carry, or carry to a machine a person works \
@@ -14158,8 +14286,10 @@ impl<S: Store> Shared<S> {
     ///
     /// A relay from any other process is taken as an agent's start
     /// instead: counted, limited and booked here, as [`Self::start`] takes
-    /// one, and never read for a carry, so it gains an agent nothing its
-    /// own start wouldn't. It starts here or nowhere, never on a machine
+    /// one, and read for a carry only where a room beside's is proved
+    /// the person's ([`Self::stands_as_its_cell`]), so it gains an agent
+    /// nothing its own start wouldn't. It starts here or nowhere, never
+    /// on a machine
     /// made for it, and waits for no room, since the asking node stops
     /// waiting on its answer within half a minute. Where no person works,
     /// every link's end is told so, and a machine made from a basin takes
@@ -14708,18 +14838,7 @@ impl<S: Store> Shared<S> {
             ),
             Taken::ThePersons => {}
         }
-        let carried = crate::carry::arrives(&asked.command)
-            .filter(|arrives| asked.carries && arrives.from.eq_ignore_ascii_case(from))
-            .map(|arrives| {
-                (
-                    arrives.session.to_owned(),
-                    arrival::Carried {
-                        quest: arrives.quest.to_owned(),
-                        from: from.to_owned(),
-                        at: jiff::Timestamp::now().as_millisecond(),
-                    },
-                )
-            });
+        let carried = carry_noted(from, &asked.command).filter(|_| asked.carries);
         let now = jiff::Timestamp::now().as_millisecond();
         let lead = match asked.once.as_deref() {
             Some(said) => match self
@@ -18550,6 +18669,9 @@ mod tests {
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
+    // Kept apart for the same reason: a seat carried from a room
+    // beside to a machine that keeps which one made it.
+    mod beside;
     mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
@@ -18857,6 +18979,7 @@ mod tests {
             held: "/nowhere/held".into(),
             mesh: "/nowhere/mesh".into(),
             state: "/nowhere/state".into(),
+            holds: None,
             processes: Processes::Folder("/nowhere/proc".into()),
             carries: "/nowhere/carries.jsonl".into(),
             runs: run::Given::default(),
@@ -19288,6 +19411,7 @@ mod tests {
             held,
             mesh: socket.with_file_name("mesh"),
             state,
+            holds: None,
             processes,
             carries,
             runs,
@@ -29624,12 +29748,36 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
-        for session in ["s1", QUEST] {
+        // The mark is this node's own judgement of who asked. An
+        // agent that says its start is the person's carry is sent on
+        // unmarked, so no room takes its word for one (KP0L6A
+        // 2a866da3, 6 December 2026).
+        for (session, forged) in [("s1", false), (QUEST, false), ("s1", true)] {
             let one = crate::carry::Done {
                 session: session.to_owned(),
                 started_before: None,
             };
-            let arriving = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+            let arriving = Start {
+                carries: forged,
+                ..crate::carry::arriving(QUEST, "skiff", "tern", &one, None)
+            };
+            if forged {
+                // Tern's ground is said as firm as skiff's, so an
+                // agent's start may go there at all.
+                declares_runs(&socket, true);
+                let firm = facts::Machine {
+                    state: Readiness::Ready,
+                    fences_held: true,
+                    ..fenced("tern", &["remote"])
+                };
+                let told = [
+                    link::Frame::Machine(Box::new(firm)),
+                    runs_on_tern("s-told", "TOLD01"),
+                ];
+                says(&mut tern.writing, &told).await;
+                listed(socket.clone(), "s-told").await;
+                asks_below(&socket, P7001);
+            }
             // Tern never answers it, so the ask is left as the test ends.
             let asking = tokio::spawn(ask(socket.clone(), Request::Start(arriving)));
             let sent = async {
@@ -29645,6 +29793,12 @@ esac
                 .await
                 .expect("skiff asks tern in time");
             asking.abort();
+            if forged {
+                let its = crate::carry::arrives(&start.command).map(|its| its.session.to_owned());
+                assert_eq!(its.as_deref(), Some("s1"), "the agent's ask: {start:?}");
+                assert!(!start.carries, "an agent's word marks none: {start:?}");
+                continue;
+            }
             let taken = crate::carry::sibling_arrival(&start, "skiff", "tern")
                 .map(|asked| (asked.arrives.session.to_owned(), asked.ordered.is_some()));
             assert_eq!(taken, Ok((session.to_owned(), false)), "{start:?}");
@@ -48573,13 +48727,14 @@ exec sleep 30 >/dev/null 2>&1
     /// Links skiff's node, keeping what it hears in `store`, to the machine
     /// `facts` names, whose node is a stand-in in `dir` answering the starts
     /// relayed to it with `answers` in turn ([`stand_in_node`]), once
-    /// skiff's node may ask it and knows what it is.
-    async fn linked_to_one_answering(
+    /// skiff's node may ask it and knows what it is. What this answers
+    /// is the far end's running, which stopped ends the link.
+    pub(super) async fn linked_to_one_answering(
         (skiff, store): (&Shared<Memory>, &Memory),
         dir: &Path,
         facts: facts::Machine,
         answers: Vec<Reply>,
-    ) {
+    ) -> tokio::task::JoinHandle<()> {
         let name = facts.name.clone();
         let far_node = dir.join(format!("{name}.sock"));
         stand_in_node(&far_node, facts, answers);
@@ -48619,7 +48774,7 @@ exec sleep 30 >/dev/null 2>&1
             let _ = link::run(near_store, &here, piped(near), None, Some(near_end)).await;
         });
         let machine = name.clone();
-        tokio::spawn(async move {
+        let far_running = tokio::spawn(async move {
             let realm = Realm {
                 name: "work".to_owned(),
                 machine,
@@ -48635,6 +48790,7 @@ exec sleep 30 >/dev/null 2>&1
         })
         .await
         .expect("skiff's node reaches it and knows what it is");
+        far_running
     }
 
     // Row 5 (9R6RA6, 3 December): a start placed on a room that hasn't
@@ -52555,7 +52711,7 @@ esac
 
     /// `name`, reaching basin, over its room where `over` says, its room
     /// said just now, or long ago where `now` doesn't say.
-    fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
+    pub(super) fn reaching_basin(name: &str, over: bool, now: bool) -> facts::Machine {
         use crate::placement::tests::{machine, pressed};
         let mut one = pressed(machine(name, "linux", 60, &["basin"]), 20.0);
         let room = one.room.as_mut().expect("a room");
@@ -53330,7 +53486,7 @@ esac
     /// Skiff's node in the work realm, sharing as `sharing` says, judging
     /// its askers by `processes`, and holding what it starts with a
     /// stand-in holder in `dir`.
-    fn holding_skiff(
+    pub(super) fn holding_skiff(
         dir: &Path,
         store: Memory,
         sharing: Option<Places>,

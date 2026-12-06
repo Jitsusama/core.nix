@@ -45,6 +45,8 @@ use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod laid;
+
 /// A machine's claim, held as a lock on its file and let go when dropped.
 ///
 /// A lock is the open file's, so a process this one starts meanwhile
@@ -178,10 +180,18 @@ pub struct Folders {
     /// folder other accounts may write in ([`Folders::closes`]), by
     /// the kind's name, once made: kept for every clone of this store.
     closing: Arc<Mutex<BTreeMap<String, Arc<Folder>>>>,
+    /// Whether an answering end of a build that keeps copies has
+    /// answered here, so the close is at its strictest
+    /// ([`laid::strict`]).
+    strict: Arc<laid::strict::Strict>,
     /// Until when another account's file in a closed leases folder,
     /// which no copy is kept of, reads as its session at work:
     /// [`NOT_KNOWN_FOR`] from this store's opening.
     not_known_until: jiff::Timestamp,
+    /// The files in `messages/` taken as no message, where other
+    /// accounts may write there, and whom the sessions held here answer
+    /// to, which says whether one is taken ([`laid`]).
+    laid: Arc<Mutex<laid::Laid>>,
     /// This machine's processes said to have ended as their connections
     /// closed, whose sessions are judged ended whatever their process.
     ended: Arc<Mutex<BTreeSet<i32>>>,
@@ -596,7 +606,8 @@ impl Folders {
         match (anothers, waits) {
             (false, _) => said!(
                 "the file {name} in the leases folder is this node's account's, with no \
-                 copy kept of it, and doesn't say what a holding does, so it is read as none"
+                 copy kept of it, and doesn't say what a holding does or may be written in \
+                 place by another account, so it is read as none"
             ),
             (true, Some(until)) => said!(
                 "the file {name} in the leases folder is another account's, so what it \
@@ -626,7 +637,9 @@ impl Folders {
             dir: Arc::new(dir.canonicalize()?),
             claims: Arc::new(claims.canonicalize()?),
             closing: Arc::default(),
+            strict: Arc::default(),
             not_known_until: opened() + NOT_KNOWN_FOR,
+            laid: Arc::default(),
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
@@ -994,11 +1007,13 @@ impl Folders {
         drop(patience);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
         if closed {
+            let alone = self.alone();
             said!(
                 "other accounts may write in the presence folder, so a presence there is \
                  read only from this node's own copy of it, or from a file of its \
-                 account's that says what a presence does: on a machine of one account, \
-                 take the group's leave to write from it and from the mesh's own folder"
+                 account's{alone} that says what a presence does: on a machine \
+                 of one account, take the group's leave to write from it and from the \
+                 mesh's own folder"
             );
         } else if let Ok(own) = Folder::open(&self.claims, &["presence-own"]) {
             // Its own again, the folder is read as it stands, so a copy
@@ -1024,10 +1039,11 @@ impl Folders {
             // only a name the mesh gives a session is said.
             let session = name.strip_suffix(".json").and_then(|of| safe(of).ok());
             let named = session.map_or("under a name no session bears", |_| name);
+            let alone = self.alone();
             said!(
                 "the presence {named} is no copy of this node's own nor a file of \
-                 its account's that says what a presence does, so it is read as none, \
-                 as each such file in the presence folder is from here on"
+                 its account's{alone} that says what a presence does, so it is \
+                 read as none, as each such file in the presence folder is from here on"
             );
         }
     }
@@ -1406,8 +1422,16 @@ impl Folders {
     /// own while put aside, and put back with what it held, would be
     /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
+        self.asks_again();
         let root = Folder::open(&self.dir, &[])?;
-        let mut folder = root.folder(name)?;
+        let folder = root.folder(name)?;
+        self.opened_as(&root, folder, name)
+    }
+
+    /// `folder`, opened as `name` in the mesh's `root`, judged as
+    /// [`Self::folder`] says, for a caller that must tell a fault of
+    /// opening it from every other.
+    fn opened_as(&self, root: &Folder, mut folder: Folder, name: &str) -> io::Result<Folder> {
         if !(folder.own() && root.own()) {
             folder = self.closes(folder, name)?;
         }
@@ -1415,6 +1439,9 @@ impl Folders {
             "presence" => self.turns(folder.closed()),
             "leases" => self.leases_turn(folder.closed()),
             _ => {}
+        }
+        if name == "messages" {
+            self.turned(folder.closed());
         }
         Ok(folder)
     }
@@ -1426,24 +1453,35 @@ impl Folders {
     /// this account writes there ([`Folder::closed_by`]). A presence
     /// is then read only from its copy, or with no copy from a file
     /// of this account's that says what a presence does
-    /// ([`presence_marked`]), and a holding of leases likewise
-    /// ([`holding_marked`]). Any other kind is read as it stands.
+    /// ([`presence_marked`]), a holding of leases likewise
+    /// ([`holding_marked`]), and a message from its copy, or with
+    /// none as [`laid`] says. Any other kind is read as it stands.
+    /// Each is closed at its strictest only where an answering end
+    /// of a build that keeps copies has answered here
+    /// ([`laid::strict`]), which is looked for at each opening until
+    /// it has: what this account wrote there is then taken as it
+    /// stood, once ([`Self::first_closed`]). Until then the log says
+    /// hourly that it hasn't. What other accounts laid in `messages/`
+    /// is taken as it stood at the first opening there is, either
+    /// way ([`Self::others_first`]).
     fn closes(&self, shared: Folder, kind: &str) -> io::Result<Folder> {
-        let marked = match kind {
-            "presence" => presence_marked,
-            "leases" => holding_marked,
+        let (marked, what): (fn(&str, &[u8]) -> bool, _) = match kind {
+            "presence" => (presence_marked, "presence"),
+            "leases" => (holding_marked, "holding"),
+            "messages" => (laid::marked, "message"),
             _ => return Ok(shared),
         };
         let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
-        let own = if let Some(own) = closing.get(kind) {
-            Arc::clone(own)
+        let known = closing.get(kind).map(Arc::clone);
+        let own = if let Some(own) = known {
+            own
         } else {
             // Told by its own name, never as the shared folder's fault.
             let path = self.claims.join(format!("{kind}-own"));
             let own = Folder::own_at(&path).map_err(|error| {
                 let (kind, path) = (error.kind(), path.display());
                 let why = format!(
-                    "this node's own copy folder {path} can't be had, so no presence is \
+                    "this node's own copy folder {path} can't be had, so no {what} is \
                      read or written: {error}"
                 );
                 io::Error::new(kind, why)
@@ -1452,8 +1490,24 @@ impl Folders {
             closing.insert(kind.to_owned(), Arc::clone(&own));
             own
         };
+        let strict = self.strict();
+        let closed = shared.closed_by(own, marked).strictest(strict);
+        // Each before any file there is judged by who may write it.
+        // What other accounts laid goes first, so the marker of the
+        // account's own with none of theirs says theirs were judged
+        // since; where theirs can't be marked the account's own waits
+        // with it, for an opening that can mark both.
+        let others = "messages, another account's";
+        if kind == "messages" && self.opens_first(others) && !self.others_first(&closed) {
+            self.opens_first(kind);
+        }
+        if !strict {
+            self.says_off();
+        } else if self.opens_first(kind) {
+            self.first_closed(&closed, kind, what);
+        }
         drop(closing);
-        Ok(shared.closed_by(own, marked))
+        Ok(closed)
     }
 
     fn messages(&self) -> PathBuf {
@@ -1594,38 +1648,84 @@ impl Store for Folders {
             return Vec::new();
         };
         let names = messages.names().unwrap_or_default();
+        // A closed folder reads a message at the top or in its own
+        // day's folder alone, so a file laid in another day's is none.
+        let closed = messages.closed();
+        let in_its_day = |name: &str, day: &str| {
+            let sent = name.strip_suffix(".json").and_then(sent_at);
+            !closed || sent.and_then(day_of).as_deref() == Some(day)
+        };
         let days = names
             .iter()
             .filter(|(name, kind)| *kind == Kind::Folder && is_day(name) && *name >= earliest)
-            .filter_map(|(day, _)| messages.folder(day).ok());
+            .filter_map(|(day, _)| Some((day, messages.folder(day).ok()?)));
         let ids: BTreeSet<String> = days
-            .flat_map(|day| day.names().unwrap_or_default())
+            .flat_map(|(day, folder)| {
+                let mut names = folder.names().unwrap_or_default();
+                names.retain(|(name, _)| in_its_day(name, day));
+                names
+            })
             .chain(names.iter().cloned())
             .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
             .filter_map(|(name, _)| Some(name.strip_suffix(".json")?.to_owned()))
             .filter(|id| sent_at(id).is_some_and(|at| at >= since))
             .collect();
+        // Where the folder is closed its listing holds each copy kept,
+        // whatever became of its file, and a file refused is left out,
+        // as is one an end from before wrote since the stricter close
+        // that isn't taken as it is judged here.
+        let ids = if closed {
+            self.unloose(&messages, self.unrefused(&messages, ids))
+        } else {
+            ids
+        };
         ids.into_iter().collect()
     }
 
     fn message(&self, id: &str) -> Option<Value> {
         let file = format!("{}.json", safe(id).ok()?);
         let messages = self.folder("messages").ok()?;
-        read_in(&messages, &file).or_else(|| read_in(&moved(&messages, id)?, &file))
+        if messages.closed() {
+            return self.taken(&messages, id, &file);
+        }
+        // A copy kept while the folder was closed goes before a file
+        // that may have been laid over its message then.
+        (self.lingering(&file))
+            .or_else(|| read_in(&messages, &file))
+            .or_else(|| read_in(&moved(&messages, id)?, &file))
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
         let file = format!("{}.json", safe(id)?);
+        // No message says a session: a presence and a holding do, and a
+        // file with no copy kept of it is told from them by that.
+        let unsaid = (body.get("session").is_some()).then(|| {
+            let mut body = body.clone();
+            body.as_object_mut().map(|fields| fields.remove("session"));
+            body
+        });
+        let body = unsaid.as_ref().unwrap_or(body);
         let messages = self.folder("messages")?;
+        if messages.closed() {
+            return self.put_closed(&messages, id, &file, body);
+        }
         let moved = moved(&messages, id).is_some_and(|day| day.holds(&file));
-        if moved || messages.holds(&file) {
+        if moved || messages.holds(&file) || self.lingering(&file).is_some() {
             return Ok(false);
         }
         write_in(&messages, &file, body).map(|()| true)
     }
 
     fn tidy_messages(&self, now: i64) -> io::Result<super::Tidied> {
-        super::tidy::tidy(&self.folder("messages")?, now)
+        // The folder as it stands, closed or not: a tidy moves and lets
+        // go by a file's name and age, whoever wrote it, as any account
+        // that may write there can, and reads what a file says only to
+        // know a hold that stands, which keeps a thread at the top.
+        let tidied = super::tidy::tidy(&Folder::open(&self.dir, &["messages"])?, now)?;
+        // The copies hold themselves where `now` may be ahead, as the
+        // tidy does, each by what it finds of its own.
+        self.expire_copies(now);
+        Ok(tidied)
     }
 
     fn tidies(&self) -> &'static [&'static str] {
@@ -7753,6 +7853,9 @@ mod tests {
         // One of its own cut short is left out, as in any folder.
         let cut = presence.join("s-cut.json");
         fs::write(&cut, "{").expect("cut short");
+        // Whatever this run's mask, its account's alone to write.
+        fs::set_permissions(&cut, std::os::unix::fs::PermissionsExt::from_mode(0o644))
+            .expect("its mode");
         assert!(store.reading().left_out, "its own cut short is left out");
         fs::remove_file(&cut).expect("taken away");
         // Vouched for as its own, where every end reads the time.
