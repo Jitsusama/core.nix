@@ -333,7 +333,7 @@ mod tests {
     fn a_wait_that_ran_out_says_how_long_it_may_last() {
         let ended = the_wait_ended(
             &someone_here(Some(2700), false),
-            Duration::from_secs(2700),
+            Duration::from_mins(45),
             true,
         );
         assert_eq!(
