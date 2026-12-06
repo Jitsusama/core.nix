@@ -250,7 +250,8 @@ fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
 }
 
 /// Gives the other machines the stops they lack, as long as the daemon
-/// serves, journalling what each look says (src/pause/carry/look.rs).
+/// serves, journalling each line a look says as it says it
+/// (src/pause/carry/look.rs).
 fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let (mut looking, unread) = pause::carry::Looking::kept(state, now_ms());
     if let Some(line) = unread {
@@ -258,9 +259,9 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     }
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
-        for line in looking.look(plan, state, host, now_ms(), &mut runs) {
+        looking.look(plan, state, host, now_ms(), &mut runs, &mut |line| {
             eprintln!("{line}");
-        }
+        });
         std::thread::sleep(CARRY_EVERY);
     }
 }

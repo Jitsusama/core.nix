@@ -119,5 +119,37 @@ function run(failures, fromRoot) {
             body: ""
         });
     machine("an error with no name kept", Power.errorOf(-71), "\u221271");
+    // Whether a session's row is listed where it can be seen, which starts
+    // its watch: a stand-in launcher counts each read of its matches, so a
+    // shut one is shown to have none read.
+    let matchesRead = 0;
+    const seen = (matches, terminalSees) => ({
+        get matches() {
+            matchesRead += 1;
+            return matches;
+        },
+        terminalSees
+    });
+    const sleep = { key: "session:Suspend" };
+    const awake = { key: "session:awake" };
+    const none = { walked: [], listed: [] };
+    machine("a row among the open launcher's is listed, and one that isn't is not",
+        [Power.listed("session:Suspend", seen([awake, sleep], none), true),
+            Power.listed("session:Suspend", seen([awake, null], none), true)], [true, false]);
+    matchesRead = 0;
+    machine("shut, a row among its rows isn't listed, and its rows aren't read",
+        [Power.listed("session:Suspend", seen([sleep], none), false), matchesRead], [false, 0]);
+    machine("shut, a row a terminal's show walked or listed is",
+        [Power.listed("session:Suspend", seen([], { walked: [sleep], listed: [] }), false),
+            Power.listed("session:awake", seen([], { walked: [sleep], listed: [awake] }), false),
+            Power.listed("session:Lock", seen([], { walked: [sleep], listed: [awake] }), false)],
+        [true, true, false]);
+    machine("open on other rows, a row a terminal's show walked or listed is listed still",
+        [Power.listed("session:Suspend", seen([awake], { walked: [sleep], listed: [] }), true),
+            Power.listed("session:Suspend", seen([awake], { walked: [], listed: [sleep] }), true)],
+        [true, true]);
+    machine("a launcher that says no terminal's show, and no launcher, list none",
+        [Power.listed("session:awake", seen([], undefined), false),
+            Power.listed("session:awake", null, true)], [false, false]);
     return asked;
 }

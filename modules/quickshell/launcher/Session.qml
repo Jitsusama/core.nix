@@ -610,14 +610,12 @@ Provider {
     // Whether a row of this key is listed, so the machine daemon is asked
     // for its figures only while it can be seen: in the open launcher, or
     // among the rows a terminal's show walked or listed (Launcher.qml's
-    // terminalSees), so a cold `launcher show` of Power has them.
+    // terminalSees), so a cold `launcher show` of Power has them. It asks
+    // as this source follows the launcher's open (Provider's openHere), so
+    // a watch it starts as the launcher opens is told in Session's turn,
+    // not in the launcher's with no source named.
     function rowShown(key) {
-        if (launcher === null)
-            return false;
-        const keyed = row => row?.key === key;
-        const terminal = launcher.terminalSees ?? { walked: [], listed: [] };
-        return launcher.open && launcher.matches.some(keyed) || terminal.walked.some(keyed)
-            || terminal.listed.some(keyed);
+        return Power.listed(key, launcher, provider.openHere());
     }
     // Sleep's row, in Power or found by name: how sleep stands.
     readonly property bool sleepShown: rowShown("session:Suspend")

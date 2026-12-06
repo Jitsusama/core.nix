@@ -298,7 +298,13 @@ def main(folder: Path, waiting: dict[str, int]) -> int:
     said = [
         (own, "The bindings above read the launcher's own open; read launcherOpen."),
         (beside, "The bindings above read launcherOpen beside something else; ask openHere()."),
-        (over, "The bindings above call what reads the launcher's own open; ask openHere()."),
+        (
+            over,
+            (
+                "The bindings above call what reads the launcher's own open; ask openHere(), "
+                "or heldKeysHere() for the keys held below."
+            ),
+        ),
         (under, "Lower each of those on the waiting list, or take it off at none."),
         (slipped, "The files above have braces this couldn't follow from the line named."),
         ([] if sources else [f"{folder} holds no launcher source."], "Nothing was read."),
