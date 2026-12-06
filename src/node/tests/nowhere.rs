@@ -312,28 +312,21 @@ async fn the_sender_is_told_which_it_is() {
     }
 }
 
-// Council 20261206T064625345-000038 (F21), 6 December 2026: a room
-// sends each line its own sessions say to every machine a person
-// works at, so that machine keeps a line one room's seat said to a
-// session on another room. Where it could not reach that room it
-// told the sender, a minute on, that the line reached nobody, though
-// the rooms' own link, which its node doesn't run, had carried it,
-// and a seat told so says its line again. A line kept as said on a
-// worker for a session known on another machine may have gone there
-// from the worker, so the node can't know and tells nobody. One for
-// an address known nowhere ends here and is told of, as is a line
-// said here for that same session.
-#[tokio::test(start_paused = true)]
-async fn a_workers_line_for_a_session_on_another_machine_is_never_told() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
-    let _node = skiff(dir.path(), &store);
-    started(dir.path(), &["skiff"]).await;
+/// Keeps on `store` what the worker machine `worker` last said it
+/// is, linking each of `links` itself, as its link's end says them.
+fn says_it_links(store: &Memory, worker: &str, links: &[&str]) {
+    let mut said = crate::placement::tests::machine(worker, "linux", 32, &[]);
+    said.links = links.iter().map(|one| (*one).to_owned()).collect();
+    store.put_machine(&said).expect("a memory store keeps");
+}
+
+/// Waits until `store` reads `session` as out of reach, as a node
+/// that starts with no link to its machine leaves it.
+async fn out_of_reach(store: &Memory, session: &str) {
     tokio::time::timeout(PATIENCE, async {
         let out_of_reach = || {
             let kept = store.presences();
-            (kept.iter()).any(|one| one.session == "s-wren" && one.unreachable_since.is_some())
+            (kept.iter()).any(|one| one.session == session && one.unreachable_since.is_some())
         };
         while !out_of_reach() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -341,8 +334,39 @@ async fn a_workers_line_for_a_session_on_another_machine_is_never_told() {
     })
     .await
     .expect("a machine no link reaches is out of reach once the node starts");
+}
 
-    let past = said_on(&store, "tern", "ASK001", &["@WREN01"]);
+// Council 20261206T064625345-000038 (F21), 6 December 2026: a room
+// sends each line its own sessions say to every machine a person
+// works at, so that machine keeps a line one room's seat said to a
+// session on another room. Where it could not reach that room it
+// told the sender, a minute on, that the line reached nobody, though
+// the rooms' own link, which its node doesn't run, had carried it,
+// and a seat told so says its line again. A line kept as said on a
+// worker for a session on a machine that worker says it links went
+// there from the worker, in reach of this node or not, so the node
+// tells nobody and its log counts it. One for an address known
+// nowhere ends here and is told of, as is a line said here for that
+// same session.
+#[tokio::test(start_paused = true)]
+async fn a_workers_line_for_a_session_on_a_machine_it_links_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    out_of_reach(&store, "s-wren").await;
+    let _linked = (store.claim("osprey"))
+        .expect("osprey's claim is asked for")
+        .expect("held as the node's own link with osprey holds it");
+    store.start_elsewhere("s-osprey", "osprey", answers_to("s-osprey", "OSPR01"));
+    says_it_links(&store, "tern", &["osprey", "wren"]);
+
+    let past = [
+        said_on(&store, "tern", "ASK001", &["@WREN01"]),
+        said_on(&store, "tern", "ASK004", &["@OSPR01"]),
+        said_on(&store, "tern", "ASK005", &["@NOBODY", "@WREN01"]),
+    ];
     let ends_here = said_on(&store, "tern", "ASK002", &["@NOBODY"]);
     let said_here = says(&store, "ASK003", &["@WREN01"]);
     let words = told_once(&store, &ends_here).await;
@@ -356,12 +380,62 @@ async fn a_workers_line_for_a_session_on_another_machine_is_never_told() {
         "a line said here for a session out of reach is told of: {words}"
     );
     tokio::time::sleep(A_WHILE).await;
+    for id in &past {
+        assert!(
+            naming(&store, id).is_empty(),
+            "tern's own link carried its line, so skiff's node tells nobody: {:?}",
+            naming(&store, id)
+        );
+    }
+    let line = logged("lines kept a minute as said on a worker are told of to nobody").await;
     assert!(
-        naming(&store, &past).is_empty(),
-        "tern's own link with wren may have carried its line, so skiff's node tells \
-         nobody: {:?}",
-        naming(&store, &past)
+        line.contains("as that worker says it links the machine"),
+        "the log says why it tells nobody: {line}"
     );
+}
+
+// Council 20261206T083717390-000040, 6 December 2026: that rule
+// went by any presence on another machine, so a worker that links
+// no other, as one this node made may, and a room stopped long ago
+// whose presence stays, each left a line truly lost with no node to
+// tell of it: the room's own node tells nothing of a line bound
+// past its store. A worker's line is passed over only by that
+// worker's own word that it links the machine, which a node too old
+// to say, a worker kept by no record and one that links another
+// machine alone never gave.
+#[tokio::test(start_paused = true)]
+async fn a_workers_line_for_a_session_on_a_machine_it_links_not_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    out_of_reach(&store, "s-wren").await;
+    says_it_links(&store, "tern", &["osprey"]);
+    says_it_links(&store, "gull", &[]);
+    store.mark_worker("gull", true);
+
+    let lost = [
+        (
+            "links another alone",
+            said_on(&store, "tern", "ASK001", &["@WREN01"]),
+        ),
+        (
+            "links none",
+            said_on(&store, "gull", "ASK002", &["@WREN01"]),
+        ),
+        (
+            "is kept by no record",
+            said_on(&store, "kestrel", "ASK003", &["@WREN01"]),
+        ),
+    ];
+    for (case, id) in lost {
+        let words = told_once(&store, &id).await;
+        assert!(
+            words.contains("its session's machine, wren, is out of reach"),
+            "a worker that {case} carried no line there, so its sender is told: {words}"
+        );
+    }
 }
 
 // A burst to a dead address is one finding a minute for its sender,

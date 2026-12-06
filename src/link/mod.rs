@@ -38398,6 +38398,47 @@ mod tests {
         own
     }
 
+    /// What skiff says over `lines` through its keeps, an hour of
+    /// them at most, until it says the message `id`, and through one
+    /// more: no count of machines said bounds the keeps among them
+    /// ([`until_kept_as_held`]).
+    async fn until_said(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        id: &String,
+    ) -> Vec<Frame> {
+        let mut heard = Vec::new();
+        for _ in 0..60 {
+            heard.extend(through_keeps(lines, 1).await);
+            if went(&heard, &[id]) {
+                break;
+            }
+        }
+        heard.extend(through_keeps(lines, 1).await);
+        heard
+    }
+
+    /// The lines skiff's log holds past its first `before` that say
+    /// how it sends tern what its own sessions say, once there are
+    /// `many` of them, each keep of `lines` an hour of them at most.
+    async fn said_of_terns(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        before: usize,
+        many: usize,
+    ) -> Vec<String> {
+        let said = || -> Vec<String> {
+            (crate::lines::said().into_iter().skip(before))
+                .filter(|line| line.starts_with("skiff sends tern "))
+                .collect()
+        };
+        for _ in 0..60 {
+            if said().len() >= many {
+                break;
+            }
+            through_keeps(lines, 1).await;
+        }
+        said()
+    }
+
     // Council 20261206T064625345-000038 (F16): the far end chooses
     // what it says of a person working there, and each time that
     // word came back every file held back was read again, at its
@@ -38424,7 +38465,7 @@ mod tests {
             read,
             "what is held was read again as the far end's word came back"
         );
-        let heard = through_keeps(&mut lines, 1).await;
+        let heard = until_said(&mut lines, &own).await;
         assert_eq!(
             times(&heard, &own),
             1,
@@ -38435,29 +38476,43 @@ mod tests {
     // The same round (F23): whether a room's lines reach where the
     // person reads hangs on three words no log showed, so a home on
     // an older build, a room whose node is slow and a desk reached
-    // as a worker all looked alike. The log says each move.
+    // as a worker all looked alike. The log says each reading and
+    // each stop after one; a word that comes back between keeps is
+    // said at the keep (council 20261206T083717390-000040), and what
+    // this machine stops declaring is said as the far end's word is.
     #[tokio::test(start_paused = true)]
     async fn the_log_says_as_an_end_comes_to_be_sent_each_line_and_as_it_stops() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
-        let (_end, _lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let unattended = Far {
             attended: Some(false),
             ..HOME
         };
         says_its_machine(&skiff, &mut writing, unattended).await;
-        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
-            .filter(|line| line.starts_with("skiff sends tern "))
-            .collect();
         let wanted = [
             "skiff sends tern each line its own sessions say, since a person works there, and \
              judges again the 1 it held back",
             "skiff sends tern what its own sessions say as it sends any end, no longer each \
              line: tern says no person works there",
+            "skiff sends tern each line its own sessions say, since a person works there, and \
+             judges again the 0 it held back",
+            "skiff sends tern what its own sessions say as it sends any end, no longer each \
+             line: skiff doesn't say it is a worker",
         ];
-        assert_eq!(said, wanted);
+        assert_eq!(said_of_terns(&mut lines, before, 2).await, wanted[..2]);
+        says_its_machine(&skiff, &mut writing, HOME).await;
+        assert_eq!(
+            said_of_terns(&mut lines, before, 2).await,
+            wanted[..2],
+            "a word that came back between keeps was said before a keep"
+        );
+        assert_eq!(said_of_terns(&mut lines, before, 3).await, wanted[..3]);
+        let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
+        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        assert_eq!(said_of_terns(&mut lines, before, 4).await, wanted);
     }
 
     // The same round (F6, F24): a room's node can be slow to say
@@ -38478,7 +38533,7 @@ mod tests {
         );
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
         std::fs::write(room.join("declared.json"), declared).expect("it is written");
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = until_said(&mut lines, &own).await;
         assert_eq!(
             times(&heard, &own),
             1,
@@ -38526,7 +38581,10 @@ mod tests {
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
         until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         let read = skiff.messages_read();
-        through_keeps(&mut lines, 2).await;
+        // A machine said isn't always a keep ([`until_kept_as_held`]),
+        // so four are waited through: fewer keeps than that only ever
+        // pass this.
+        through_keeps(&mut lines, 4).await;
         assert_eq!(
             skiff.messages_read(),
             read,
