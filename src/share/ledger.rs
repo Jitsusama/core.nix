@@ -1908,6 +1908,11 @@ mod tests {
             before,
             "a reader, which changes nothing, is handed the ledger as read"
         );
+        // Our council, 6 December (F12): however a copy is made, two
+        // readers of a ledger kept unchanged are handed the one.
+        let first: &Ledger = &ledgers.read(quest_id).expect("read");
+        let again: &Ledger = &ledgers.read(quest_id).expect("read");
+        assert!(std::ptr::eq(first, again), "and each reader the same one");
         drop(ledgers.hold(quest_id).expect("held"));
         assert_eq!(
             copied_here(),
@@ -1975,6 +1980,17 @@ mod tests {
         );
     }
 
+    /// Whether entering what `worker` said it holds of `said` changed
+    /// what `ledger` holds, which it told beforehand, changing nothing:
+    /// our council on the copy a hold made, 6 December (F10), found
+    /// nothing holding the one to the other.
+    fn told_then_entered(ledger: &mut Ledger, worker: &str, said: BTreeMap<String, State>) -> bool {
+        let told = ledger.would_read_by(worker, &said);
+        let entered = ledger.read_by(worker, said);
+        assert_eq!(told, entered, "told of {worker} as it then was entered");
+        entered
+    }
+
     /// A worker given the quest names only files this machine holds, as
     /// it holds them, and what is kept of each is this machine's own.
     #[test]
@@ -1999,7 +2015,7 @@ mod tests {
             ("record/elsewhere.md".to_owned(), theirs("any")),
         ]);
         assert!(
-            ledger.read_by("tern", said.clone()),
+            told_then_entered(&mut ledger, "tern", said.clone()),
             "what it holds is heard"
         );
         assert_eq!(
@@ -2011,13 +2027,13 @@ mod tests {
             "only the file it holds as kestrel does, as kestrel holds it"
         );
         assert!(
-            !ledger.read_by("tern", said),
+            !told_then_entered(&mut ledger, "tern", said),
             "saying it again changes nothing"
         );
 
         let lacking = BTreeMap::from([("record/notes.md".to_owned(), theirs("another"))]);
         assert!(
-            ledger.read_by("wren", lacking),
+            told_then_entered(&mut ledger, "wren", lacking),
             "a worker holding none of kestrel's files as kestrel does is heard"
         );
         assert_eq!(
@@ -2026,11 +2042,11 @@ mod tests {
             "and kept holding nothing, so a wait for it waits for its files"
         );
         assert!(
-            ledger.read_by("osprey", BTreeMap::new()),
+            told_then_entered(&mut ledger, "osprey", BTreeMap::new()),
             "a worker saying it holds nothing yet is heard"
         );
         assert!(
-            !ledger.read_by("osprey", BTreeMap::new()),
+            !told_then_entered(&mut ledger, "osprey", BTreeMap::new()),
             "and saying it again changes nothing"
         );
 
@@ -2098,7 +2114,11 @@ mod tests {
             hash: Some(hashes[4].clone()),
             version: Version::default(),
         };
-        ledger.read_by("tern", BTreeMap::from([(KEY.to_owned(), fifth)]));
+        told_then_entered(
+            &mut ledger,
+            "tern",
+            BTreeMap::from([(KEY.to_owned(), fifth)]),
+        );
         assert_eq!(
             sent(&ledger, "tern"),
             [5, 6, 7, 8, 9],
@@ -2123,11 +2143,11 @@ mod tests {
             BTreeMap::from([(KEY.to_owned(), state)])
         };
         assert!(
-            ledger.read_by("tern", held(7)),
+            told_then_entered(&mut ledger, "tern", held(7)),
             "copies that drop out behind the one it holds are a change"
         );
         assert!(
-            !ledger.read_by("tern", held(7)),
+            !told_then_entered(&mut ledger, "tern", held(7)),
             "and its saying so again is none"
         );
         write(&quest, NOTES, &"a line\n".repeat(8));
@@ -2137,7 +2157,7 @@ mod tests {
             "a copy sent before, sent again, is the one sent last"
         );
         assert!(!ledger.sends("tern", KEY), "and is kept so once");
-        ledger.read_by("tern", held(8));
+        told_then_entered(&mut ledger, "tern", held(8));
         assert_eq!(
             sent(&ledger, "tern"),
             [8],

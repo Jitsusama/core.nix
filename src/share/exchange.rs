@@ -26823,11 +26823,20 @@ mod tests {
         tern_sends(&mut near, "more.txt", "m");
         let before = crate::lines::said().len();
 
-        // It ends here, and another machine's link stops it as its look
-        // does one ended at both ends, taking it back from tern.
-        skiff.write("README.md", &shared_readme("concluded"));
+        // Our council on the copy a hold made, 6 December (F11): asked
+        // of one not ended here, another machine's link holds its
+        // ledger as read to tell so, and copies none.
         let kestrel = Machine::new("kestrel");
         let mut peer = skiff.exchange(&kestrel);
+        let copied = super::super::ledger::copied_here;
+        let held = copied();
+        let unended = peer.stops_ended(&skiff.places.ledgers(), QUEST);
+        assert!(!unended.expect("looked at"), "one not ended is shared on");
+        assert_eq!(copied(), held, "and telling so copies no ledger");
+
+        // It ends here, and that link stops it as its look does one
+        // ended at both ends, taking it back from tern.
+        skiff.write("README.md", &shared_readme("concluded"));
         let done = peer.stops_ended(&skiff.places.ledgers(), QUEST);
         assert!(done.expect("stopped"), "the other link is done with it");
         let places = &skiff.places;
