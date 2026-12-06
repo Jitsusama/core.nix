@@ -330,6 +330,27 @@ fn watching_the_flumen_runs_myceliums_watch() {
 }
 
 #[test]
+fn holding_a_machines_link_off_runs_myceliums_hold_off() {
+    // The help test reads the table back, so only this pins the command
+    // itself, under the machine noun and through its part. What
+    // mycelium takes after it is mycelium's to say, and that it takes
+    // the command the check omni-runs-only-what-mycelium-takes's, of
+    // the locked program. The hold is a file a node's links read: a
+    // node started before it read one refuses no link, and the hold
+    // lapses at its time unread.
+    for line in [
+        "machine hold-off osprey --minutes 10",
+        "solum machines hold-off osprey --minutes 10",
+    ] {
+        assert_eq!(
+            planned(line),
+            runs("mycelium hold-off osprey --minutes 10", "hold-off"),
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),

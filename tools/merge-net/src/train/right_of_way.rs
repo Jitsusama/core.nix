@@ -40,6 +40,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::Offered;
+use super::manager::Failed;
 
 /// How long the train holds the right of way it was given, and how long
 /// one clear run of it holds main: longer than the 22 to 30 minutes its
@@ -161,8 +162,8 @@ pub fn yields(held: Option<u64>, runs: Option<u64>, aboard: usize) -> Option<Yie
 fn why_heard(
     root: &Path,
     now: u64,
-    going: impl FnOnce() -> Result<bool, String>,
-) -> Option<(Yields, Option<String>)> {
+    going: impl FnOnce() -> Result<bool, Failed>,
+) -> Option<(Yields, Option<Failed>)> {
     let aboard = super::riders(root).len();
     let held = holds(root, now);
     let marked = runs(root, now).filter(|_| held.is_none() && aboard > 0);
@@ -279,16 +280,21 @@ fn since(why: &Yields, now: u64) -> String {
 
 /// What `ready` says of the change at `head`, which would merge alone
 /// beside a train its files say yields `why` at `now`, while the
-/// user's manager gave no answer, `unheard` saying what kept it so: it
+/// user's manager wasn't heard, `unheard` saying what kept it so: it
 /// neither merges alone, as the train may well go on, nor boards, as no
-/// train could be asked of or started for it. It is told to ask again.
-fn waits_unheard(head: &str, why: &Yields, now: u64, unheard: &str) -> String {
+/// train could be asked of or started for it. It is told the step
+/// that ends its wait: to ask again after a silence, and from a shell
+/// that reaches the manager where every door refused, since asking
+/// again from this one never would.
+fn waits_unheard(head: &str, why: &Yields, now: u64, unheard: &Failed) -> String {
     format!(
-        "the merge train {}, by its own files, and the user's manager gave no answer, so \
-         whether it still goes isn't known ({unheard}): {} neither merges alone, which \
-         would move main beside the train, nor boards; ask merge-net ready again",
+        "the merge train {}, by its own files, and {}, so whether it still goes isn't known \
+         ({unheard}): {} neither merges alone, which would move main beside the train, nor \
+         boards; {}",
         since(why, now),
-        crate::state::short(head)
+        unheard.of_the_manager(),
+        crate::state::short(head),
+        unheard.step()
     )
 }
 

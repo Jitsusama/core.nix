@@ -511,30 +511,28 @@ pub const UNIT: &str = "merge-net-train.service";
 const DESCRIBED: &str = "merge-net's train merges the changes that passed together";
 
 /// Board the change at `head`, asked from `branch`, and start the train
-/// unless it goes, saying what was done; nothing when the train can't
-/// take it and it runs again alone as before. It `shares` when main moved
-/// its files since it passed.
+/// unless it goes, saying what was done. It `shares` when main moved
+/// its files since it passed. A manager that wasn't heard is kept
+/// apart from a train that can't take the change, for the asker to
+/// say what each means: a head behind main that the train can't take
+/// must rebase, and one whose manager was only slow must not be told
+/// to, as the push would send it to the back for a moment's silence.
 #[must_use]
-pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
+pub fn offer(head: &str, branch: &str, shares: bool) -> Offered {
     let root = crate::state::State::from_env().root;
     let manager = manager::Manager::of_the_user();
-    match offered(&root, &manager, head, branch, shares) {
-        Offered::Rides(said) => Some(said),
-        // A head that runs again alone moves main nowhere, so one the
-        // manager said nothing of runs alone as one no train takes.
-        Offered::Unheard(_) | Offered::Off => None,
-    }
+    offered(&root, &manager, head, branch, shares)
 }
 
 /// How an offer of a change to the train ended.
 #[derive(Debug, PartialEq, Eq)]
-enum Offered {
+pub enum Offered {
     /// It rides, or stays aboard: with what its asker is told.
     Rides(String),
-    /// The user's manager gave no answer, so whether a train goes for
-    /// it isn't known and it boarded none: with what kept the manager
-    /// unheard.
-    Unheard(String),
+    /// The user's manager wasn't heard, so whether a train goes for it
+    /// isn't known and it boarded none: with what kept the manager
+    /// unheard, a silence or every door's refusal.
+    Unheard(manager::Failed),
     /// The train can't take it.
     Off,
 }

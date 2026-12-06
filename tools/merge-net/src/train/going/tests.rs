@@ -323,12 +323,12 @@ fn a_manager_no_door_reaches_is_unheard_and_says_what_it_refused_with() {
     };
     let said = unheard.why();
     assert!(
-        said.contains("gave no answer") && said.contains(REFUSED),
+        said.contains("no door reached the user's manager") && said.contains(REFUSED),
         "the asker wasn't told no door answered, in the manager's own words: {said}"
     );
     assert_eq!(
         going,
-        Err(REFUSED.to_owned()),
+        Err(Failed::Refused(REFUSED.to_owned())),
         "a manager no door reaches was taken to say whether the train goes"
     );
     assert_eq!(
@@ -426,7 +426,9 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
         panic!("a rider whose manager gave no answer didn't stay aboard: {stayed:?}");
     };
     assert!(
-        said.contains("stays on the train") && said.contains("ask again"),
+        said.contains("stays on the train")
+            && said.contains("the user's manager gave no answer")
+            && said.contains("ask merge-net ready again"),
         "a rider that stays wasn't told it does, and to ask again: {said}"
     );
     assert_eq!(
@@ -439,7 +441,7 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
         "a rider was taken off by a manager that gave no answer, or a head put on by one"
     );
     assert!(
-        matches!(&new, Rides::Unheard(unheard) if unheard.contains("gave no answer in time")),
+        matches!(&new, Rides::Unheard(Failed::Silent(said)) if said.contains("gave no answer")),
         "a head no manager spoke of was said to be off a train that doesn't go: {new:?}"
     );
     assert_eq!(
@@ -458,7 +460,7 @@ fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
 // moment later without it.
 #[test]
 fn a_start_or_the_ask_after_it_that_gets_no_answer_is_unheard_and_takes_no_rider_off() {
-    let bound = ["timeout", "-k", "1", "1"];
+    let bound = ["timeout", "-k", "1", "3"];
     let root = Root::new("start-silent");
     let stand_ins = StandIns::new("going-start-silent", "plain");
     stand_ins.starts_slowly();
@@ -483,12 +485,41 @@ fn a_start_or_the_ask_after_it_that_gets_no_answer_is_unheard_and_takes_no_rider
     let went = stand_ins.within(&bound, nothing, |manager| {
         goes_or_starts_with(&root.0, manager)
     });
-    let Err(Kept::Unheard(unheard)) = went else {
+    let Err(Kept::Unheard(Failed::Silent(unheard))) = went else {
         panic!("an ask that got no answer after a refused start read as a stopped train: {went:?}");
     };
     assert!(
         unheard.contains("gave no answer") && unheard.contains("was refused"),
         "what kept the manager unheard after a refused start wasn't said: {unheard}"
+    );
+}
+
+// A rider whose asker no door reaches stays aboard too: the shell
+// that couldn't ask has learned nothing of the train, and taken off
+// by its word the rider lost its place on one that may well go. But
+// asking again from that shell never ends its wait, so it is told
+// the step that does, in the door's own words, and not that the
+// manager gave no answer.
+#[test]
+fn a_rider_whose_asker_no_door_reaches_stays_and_is_told_to_ask_from_a_shell_that_does() {
+    let root = Root::new("refused-stays");
+    let stand_ins = StandIns::new("going-refused-stays", "neither");
+    aboard(&root.0, "aaaa");
+    let stayed = stand_ins.with(nothing, |manager| rides(&root.0, "aaaa", true, manager));
+    let Rides::Stays(said) = stayed else {
+        panic!("a rider whose asker no door reaches didn't stay aboard: {stayed:?}");
+    };
+    assert!(
+        said.contains("stays on the train")
+            && said.contains("no door reached the user's manager from this shell")
+            && said.contains("ask merge-net ready from a shell that reaches the user's manager")
+            && !said.contains("gave no answer")
+            && !said.contains("ready again"),
+        "a rider no door reached the manager for wasn't told its own step: {said}"
+    );
+    assert!(
+        rider_at(&root.0, "aaaa").is_some() && stand_ins.heard().is_empty(),
+        "a rider was taken off, or a train started, through doors that refused"
     );
 }
 
@@ -530,7 +561,7 @@ fn a_manager_that_gives_no_answer_in_time_is_unheard_of_whether_the_train_goes()
     });
     let said = going.expect_err("a manager that gave no answer was taken to have answered");
     assert!(
-        said.contains("gave no answer in time"),
+        matches!(&said, Failed::Silent(said) if said.contains("gave no answer in time")),
         "what kept the manager unheard wasn't given: {said}"
     );
 }
