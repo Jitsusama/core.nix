@@ -9109,16 +9109,19 @@ impl<S: Store> End<S> {
     /// ([`Self::tells_its_own_whole`]), once as it comes to: its own
     /// among them go, those the last link held and kept as held too,
     /// as a build before this rule left them, and the rest are held
-    /// back again.
+    /// back again. What a keep set aside past the hour is read with
+    /// them: a keep can come before the other end first says a
+    /// person works at it, and no later link reaches so far back.
     async fn send_its_own_held(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let whole = self.tells_its_own_whole();
-        if !whole || std::mem::replace(&mut self.whole.told, whole) {
-            self.whole.told = whole;
+        let told = std::mem::replace(&mut self.whole.told, whole);
+        if !whole || told {
             return Ok(());
         }
+        self.held_back.judge_aged_again();
         let held = self.held_back.read_again();
         self.send_messages(held, writing, true).await
     }
