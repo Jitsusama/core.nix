@@ -1071,12 +1071,19 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
         (1, 1),
         "a guard started within the hour surveyed a rested producer again"
     );
-    // Heard again once the hour is up, and rested again.
-    guard.step(&at(7300.0), &CALM).unwrap();
+    // Rested to the second before the hour is up, then heard again, and
+    // rested again.
+    guard.step(&at(7299.0), &CALM).unwrap();
+    assert_eq!(
+        produced(),
+        1,
+        "a rested producer was heard before the hour was up"
+    );
+    guard.step(&at(7360.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
         (runs(), produced(), memory["unrun"]["gc"].as_f64()),
-        (1, 2, Some(start + 7300.0)),
+        (1, 2, Some(start + 7360.0)),
         "a producer its pass couldn't take wasn't heard again an hour on: {memory}"
     );
     // A run by a whole survey's pass ends the rest, so the owners' look

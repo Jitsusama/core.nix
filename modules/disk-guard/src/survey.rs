@@ -484,8 +484,8 @@ pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f6
 }
 
 /// Whether `since`, a producer's run or a pass its news set off that
-/// didn't run it, is none or was `NEWS_REST` or more before `now`. One ahead of `now`, by
-/// a clock set back since, holds nothing off.
+/// didn't run it, is none or was `NEWS_REST` or more before `now`. One
+/// ahead of `now`, by a clock set back since, holds nothing off.
 #[must_use]
 pub fn rested(since: Option<f64>, now: f64) -> bool {
     since.is_none_or(|since| !(0.0..NEWS_REST).contains(&(now - since)))

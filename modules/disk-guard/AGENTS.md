@@ -411,7 +411,9 @@ or launchd, and [`home.nix`][2] the account's.
   says once, naming its path and why; else each minute's look would
   survey it again for nothing. So it runs on that news an hour on at
   most, or sooner by a whole survey, and a run by any pass ends the
-  rest. Reading what producers watch comes before any
+  rest. A pass that stopped, gave way, failed or gave up on a group
+  rests none, since it may have left one untried that the next minute
+  runs. Reading what producers watch comes before any
   start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that

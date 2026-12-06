@@ -153,13 +153,14 @@ impl Guard {
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
-        // One a failed pass didn't run is heard again a minute on.
-        if produced.is_ok() {
+        // One a pass stopped, gave way, failed or gave up before is heard
+        // again a minute on, as before, since it may well run then.
+        if matches!(produced, Ok(true)) {
             self.rest_unrun(tick, &names, &offers);
         }
         // One that offered nothing ran no pass to end the telling.
         self.end_survey(tick, "producers", surveyed);
-        produced.map(|()| true)
+        produced.map(|_whole| true)
     }
 
     /// Notes each of `names` the producers' pass didn't run, so the owners'
@@ -167,11 +168,11 @@ impl Guard {
     /// and the look a minute on would otherwise survey for nothing each
     /// minute. Its survey offered it nothing, its folder gone, no folder
     /// or kept, or offered a run its pass can't take, as one with no
-    /// schedule run from a filling band can't be on a pass planned as
-    /// healthy upkeep is. What it heard is kept rather than spent, so it
-    /// runs on it an hour on at most, or sooner by a whole survey. Each
-    /// survey that still doesn't run it rests it an hour more, and only
-    /// the first says so in the log.
+    /// schedule, run from a filling band, is on a pass planned as healthy
+    /// upkeep. What it heard is kept rather than spent, so it runs on it
+    /// an hour on at most, or sooner by a whole survey. Each survey that
+    /// still doesn't run it rests it an hour more, and only the first says
+    /// so in the log. A pass that may have left it untried rests none.
     fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
         for name in names {
             // Each command a pass tried is stamped with its step, failed or
@@ -190,7 +191,7 @@ impl Guard {
                 .iter()
                 .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
             let why = if offered {
-                "its pass taking none".to_owned()
+                "its pass not taking it".to_owned()
             } else {
                 offered_nothing(path)
             };
@@ -235,14 +236,18 @@ impl Guard {
     }
 
     /// A pass over `offers` on each filesystem they span, planned as
-    /// upkeep would, for `why`, from the survey `surveyed`.
+    /// upkeep would, for `why`, from the survey `surveyed`, saying whether
+    /// each ran out of what it could take. One that stopped, gave way to a
+    /// disk shorter of room, failed or gave up on a group may have left an
+    /// offer it could take untried.
     fn produce_on(
         &mut self,
         tick: &Tick,
         offers: &[Offer],
         (why, surveyed): (Why, Walked),
         scan: &mut Scan,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
+        let mut whole = true;
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
             let Some(watched) = self.watched.get(&device) else {
@@ -261,9 +266,9 @@ impl Guard {
                 why,
                 surveyed: Some(surveyed),
             };
-            self.pass_on(tick, device, &here, aim, thresholds, scan);
+            whole &= self.pass_on(tick, device, &here, aim, thresholds, scan) == End::Exhausted;
         }
-        Ok(())
+        Ok(whole)
     }
 
     /// Takes what the trees whose owners ended since the last look left,
