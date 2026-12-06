@@ -189,6 +189,12 @@ pub struct QuestSession {
     pub host: Option<String>,
 }
 
+/// Why a session whose quest's record is short a file is left down, and
+/// what brings it back.
+const SHORT: &str = "a file of its quest's record couldn't be read, and it may run on the \
+                     machine that file is for: mend or remove the file in its quest's \
+                     attachments, and cadence judges it again";
+
 /// How a watched session stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -199,8 +205,9 @@ pub enum Verdict {
     Died {
         cwd: String,
     },
-    /// Died in a host that won't bring it back, for the reason given, and
-    /// left for its orchestrator to start in a host again, never here.
+    /// Died in a host that won't bring it back, or with its quest's record
+    /// short a file, for the reason given, and left for its orchestrator
+    /// to bring back, never started here.
     Stranded(String),
 }
 
@@ -333,12 +340,6 @@ pub fn judge(
     if named {
         return Verdict::Alive;
     }
-    // A record short a file may be short a room's word of this very
-    // session, carried there under its id: started here on the README's
-    // word alone, it would run twice on one log. The hour says the file.
-    if quest.partial {
-        return Verdict::Left("a file of its quest's record couldn't be read".into());
-    }
     // A session its quest's record has on another machine is that
     // machine's: a room keeps its sessions beside the README, and one
     // carried there keeps its id. Its pid is a process of that machine,
@@ -384,6 +385,16 @@ pub fn judge(
             "no longer holds it: start it in a host again"
         };
         return Verdict::Stranded(format!("its host, {}, {why}", h.host));
+    }
+    // A record short a file may be short a room's word of this very
+    // session, carried there under its id: started here on the README's
+    // word alone, it would run twice on one log. So it is left down, and
+    // told as one its host won't bring back is: a file a room since
+    // removed left torn doesn't heal, and left unsaid it would keep every
+    // session of its quest down with nobody to mend it. Judged last, so
+    // what a host is asked for a hosted one is still what is said.
+    if quest.partial {
+        return Verdict::Stranded(SHORT.into());
     }
     Verdict::Died {
         cwd: entry.cwd.clone(),
@@ -1463,8 +1474,41 @@ mod tests {
         short.partial = true;
         assert_eq!(
             judge(&gone, Some(&short), |_| false, false),
-            Verdict::Left("a file of its quest's record couldn't be read".into()),
-            "a session was started on a record short a file"
+            Verdict::Stranded(SHORT.into()),
+            "a session was started on a record short a file, or left down with nobody \
+             told"
+        );
+        // One a host held is still told by what its host is asked for,
+        // and one its host resumes is the host's still.
+        let hosted = |holds, back| Seen {
+            hosted: Some(Hosting {
+                host: "work-background".into(),
+                holds,
+                back,
+            }),
+            ..gone.clone()
+        };
+        assert_eq!(
+            judge(&hosted(true, false), Some(&short), |_| false, false),
+            Verdict::Stranded(
+                "its host, work-background, is down or gone: bring the host back, which resumes it"
+                    .into()
+            ),
+            "a record short a file kept a host left down from being asked for"
+        );
+        assert_eq!(
+            judge(&hosted(true, true), Some(&short), |_| false, false),
+            Verdict::Left("its host, work-background, resumes it".into()),
+            "a record short a file took a session from the host that resumes it"
+        );
+        let earlier = Seen {
+            this_boot: false,
+            ..gone.clone()
+        };
+        assert_eq!(
+            judge(&earlier, Some(&short), |_| false, false),
+            Verdict::Left("it ended with an earlier boot".into()),
+            "one an earlier boot ended was told as left down for its record"
         );
         assert_eq!(
             judge(&gone, Some(&short), |_| false, true),
