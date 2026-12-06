@@ -368,9 +368,9 @@ fn names_a_document(name: &str) -> bool {
 /// Where this machine's record names no machine beside for the quest
 /// that a link here reaches, and `lender` was asked nothing
 /// ([`asked_nothing`]), a room asks the machines beside it that a
-/// link here reaches ([`unnamed`]), within the one wait that began
-/// as `lender` was asked; unless its record couldn't be looked at:
-/// that names none, and nothing then says none was meant.
+/// link here reaches, within the one wait that began as `lender`
+/// was asked ([`hung_then_beside`]); unless its record couldn't be
+/// looked at: that names none, and nothing then says none was meant.
 async fn elsewhere<S: Store>(
     shared: &Shared<S>,
     (lender, held): (&str, &str),
@@ -403,24 +403,17 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
-    let began = tokio::time::Instant::now();
     let (beside, unlooked) = beside(shared, lender, quest, &by).await;
     let read = if beside.is_empty() {
-        let said = shared
-            .asks
-            .hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
-        match heard(said.await) {
-            Ok(said) => answered(lender, quest, said),
-            Err(why) if unlooked || !is_a_room(shared).await => Err(why),
-            // That machine was asked nothing, and no record names
-            // another a link here reaches.
-            Err(why) => unnamed(&shared.asks, Some(lender), asked, began)
-                .await
-                .map_err(|none| {
-                    none.told(&shared.hyphae, &by);
-                    format!("{why}{}", none.said())
-                }),
-        }
+        // A record that can't be looked at names none, and nothing
+        // then says none was meant.
+        let room = async { !unlooked && is_a_room(shared).await };
+        hung_then_beside(&shared.asks, lender, asked, room)
+            .await
+            .map_err(|(why, none)| {
+                none.told(&shared.hyphae, &by);
+                format!("{why}{}", none.said())
+            })
     } else {
         far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
     };
@@ -430,7 +423,10 @@ async fn elsewhere<S: Store>(
 
 /// What the machines beside this one answer for the quest `quest`,
 /// and its `document` where one is named, for the session in the
-/// hold `held` on a room that hangs from no machine ([`unnamed`]).
+/// hold `held` on a room that hangs from no machine ([`unnamed`]):
+/// those its record names for the quest and no other, where it
+/// names any a link here reaches, as the maker's word bounds what
+/// any room asks.
 /// None where no machine was asked, since no link here is proven,
 /// no record could name the document, or this machine's record
 /// can't be looked at: the node then answers as it always did.
@@ -445,8 +441,9 @@ async fn beside_alone<S: Store>(
     }
     let by = session_in(held);
     // A record that can't be looked at names none, and nothing then
-    // says none was meant.
-    if beside(shared, "", quest, &by).await.1 {
+    // says none was meant. It hangs from none, so none is left out.
+    let (named, unlooked) = beside(shared, "", quest, &by).await;
+    if unlooked {
         return None;
     }
     let Some(_turn) = shared.hyphae.asking().await else {
@@ -455,7 +452,8 @@ async fn beside_alone<S: Store>(
         return Some(Err(wait.to_owned()));
     };
     let began = tokio::time::Instant::now();
-    match unnamed(&shared.asks, None, (quest, document, by.as_str()), began).await {
+    let asked = (quest, document, by.as_str());
+    match unnamed(&shared.asks, (None, &named), asked, began).await {
         Ok(read) => Some(Ok(read_from(shared, &by, (quest, document), read))),
         Err(none) => {
             none.told(&shared.hyphae, &by);
@@ -652,6 +650,13 @@ pub(super) struct Unanswered {
 }
 
 impl Unanswered {
+    /// No machine beside asked, nor passed over.
+    const NONE: Self = Self {
+        asked: 0,
+        again: 0,
+        unasked: 0,
+    };
+
     /// What a refusal says after why the machine a node hangs from
     /// was asked nothing: how many were asked, no machine named, and
     /// to ask again where any of them said so; nothing where none
@@ -680,14 +685,48 @@ impl Unanswered {
     }
 }
 
+/// What the machine `lender`, which this node hangs from, answers
+/// for the quest, the document and the asker `asked` names in that
+/// order; and where it was asked nothing ([`heard`]) and this node
+/// is a `room` that may ask them, what the machines beside it answer
+/// ([`unnamed`]), all within the one wait a quest's ask has, which
+/// begins here as `lender` is asked. `room` is found only where
+/// `lender` was asked nothing.
+///
+/// # Errors
+///
+/// Why `lender` answered nothing, and how the machines beside
+/// answered where they were asked.
+pub(super) async fn hung_then_beside(
+    asks: &Asks,
+    lender: &str,
+    asked: (&str, Option<&str>, &str),
+    room: impl Future<Output = bool>,
+) -> Result<(String, Hypha), (String, Unanswered)> {
+    let began = tokio::time::Instant::now();
+    let said = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+    match heard(said.await) {
+        Ok(said) => answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE)),
+        Err(why) if !room.await => Err((why, Unanswered::NONE)),
+        // That machine was asked nothing, and no record names
+        // another a link here reaches.
+        Err(why) => unnamed(asks, (Some(lender), &[]), asked, began)
+            .await
+            .map_err(|none| (why, none)),
+    }
+}
+
 /// What the machines beside this one answer for the quest, the
 /// document and the asker `asked` names in that order, where no
-/// record names any of them for it: the first to answer the quest's
-/// own record, with its name; or how the rest answered.
+/// record names any of them for it or this node hangs from none:
+/// the first to answer the quest's own record, with its name; or
+/// how the rest answered.
 ///
 /// Each machine a link here reaches but `lender`, the machine this
-/// node hangs from where it hangs from one, is tried in the order of
-/// their names: [`MOST_BESIDE`] are out at once, the next asked as
+/// node hangs from where it hangs from one, and only those of
+/// `named` where this machine's record names any for the quest, is
+/// tried in the order of their names: [`MOST_BESIDE`] are out at
+/// once, the next asked as
 /// one of those answers or refuses, so a machine that says nothing
 /// holds one of the eight and not the rest; and no more than
 /// [`MOST_UNNAMED`] are asked, all inside the one wait a quest's
@@ -701,21 +740,17 @@ impl Unanswered {
 /// which a machine that was asked could write too.
 pub(super) async fn unnamed(
     asks: &Asks,
-    lender: Option<&str>,
+    (lender, named): (Option<&str>, &[String]),
     asked: (&str, Option<&str>, &str),
     began: tokio::time::Instant,
 ) -> Result<(String, Hypha), Unanswered> {
     let (quest, document, by) = asked;
     let reached = asks.reached();
-    let mut reached = reached
-        .iter()
-        .filter(|machine| Some(machine.as_str()) != lender);
+    let mut reached = reached.iter().filter(|machine| {
+        Some(machine.as_str()) != lender && (named.is_empty() || named.contains(machine))
+    });
     let mut asking = tokio::task::JoinSet::new();
-    let mut none = Unanswered {
-        asked: 0,
-        again: 0,
-        unasked: 0,
-    };
+    let mut none = Unanswered::NONE;
     // How many are out, asked and yet to answer.
     let mut out = 0_usize;
     loop {

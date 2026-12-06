@@ -15,7 +15,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use super::super::hyphae::{Unanswered, far, unnamed};
+use super::super::hyphae::{Unanswered, far, hung_then_beside, unnamed};
 use super::far::{
     LATER, PLAN, asking, dialled, handed, hanging, hanging_to_wait, heard, read_of, record_of, said,
 };
@@ -305,7 +305,7 @@ async fn rooms_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
         .collect();
     let began = tokio::time::Instant::now();
     tokio::time::sleep(AFTER).await;
-    let reading = unnamed(&asks, Some("osprey"), (BOTH, None, BY), began);
+    let reading = unnamed(&asks, (Some("osprey"), &[]), (BOTH, None, BY), began);
     let mut reading = std::pin::pin!(reading);
     let mut answers = Vec::new();
     for link in &mut first {
@@ -340,6 +340,65 @@ async fn rooms_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
         wren.try_recv().is_err() && osprey.try_recv().is_err(),
         "the tenth by name heard nothing, nor did osprey"
     );
+    the_one_wait_begins_as_the_machine_hung_from_is_asked().await;
+}
+
+/// Holds, under a paused clock, that the one wait a quest's ask has
+/// begins as the machine hung from is asked, however late its own
+/// link refuses for it; and that a room alone asks the machines
+/// beside it then.
+async fn the_one_wait_begins_as_the_machine_hung_from_is_asked() {
+    let waited = crate::link::starts::QUEST_ANSWERED_WITHIN;
+    let asks = Asks::default();
+    let mut osprey = asks.quests_asked_of("osprey");
+    let mut tern = asks.quests_asked_of("tern");
+    let began = tokio::time::Instant::now();
+    let reading = hung_then_beside(&asks, "osprey", (BOTH, None, BY), async { true });
+    let mut reading = std::pin::pin!(reading);
+    let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+    tokio::select! {
+        biased;
+        read = &mut reading => panic!("it ended before osprey's link answered: {read:?}"),
+        () = tokio::time::sleep(AFTER * 6) => {}
+    }
+    (ospreys.send(Err(unproven("osprey")))).expect("the node waits on it");
+    let (_, _terns) = asked_of(&mut tern, &mut reading).await;
+    assert_eq!(
+        reading.await.expect_err("none answered for the quest"),
+        (
+            unproven("osprey"),
+            Unanswered {
+                asked: 1,
+                again: 0,
+                unasked: 0
+            }
+        ),
+        "tern was asked and said nothing"
+    );
+    assert!(
+        began.elapsed() >= waited && began.elapsed() < waited + Duration::from_secs(1),
+        "within the one wait from when osprey was asked: {:?}",
+        began.elapsed()
+    );
+
+    // A machine that is no room asks none beside it.
+    let reading = hung_then_beside(&asks, "osprey", (BOTH, None, BY), async { false });
+    let mut reading = std::pin::pin!(reading);
+    let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+    (ospreys.send(Err(unproven("osprey")))).expect("the node waits on it");
+    assert_eq!(
+        reading.await.expect_err("none answered for the quest"),
+        (
+            unproven("osprey"),
+            Unanswered {
+                asked: 0,
+                again: 0,
+                unasked: 0
+            }
+        ),
+        "no machine beside was asked"
+    );
+    assert!(tern.try_recv().is_err(), "tern heard nothing more");
 }
 
 // HBZALA 8d55ded4: what a room may read is bounded by a record this
