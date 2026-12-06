@@ -839,12 +839,58 @@ impl Places {
         self.sibling_said(machine, quest, SIBLING_REACHES)
     }
 
-    /// Whether the end that made this machine said `word` of
-    /// `machine` and `quest`, as [`Self::sibling_given`] reads it.
-    fn sibling_said(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
-        if !sibling_name(machine) || !is_quest(quest) {
+    /// Whether the end that made this machine said `machine` was
+    /// given a quest, or reaches one, whichever quest that is: a
+    /// machine beside this one by its maker's word, as a worker this
+    /// one's sessions may ask for a lane is told from any other. Each
+    /// quest's folder kept under the machine's name is read as
+    /// [`Self::sibling_given`] reads the one it is asked of, so a
+    /// name that is no quest's, a folder holding neither mark and
+    /// another word kept there name it not.
+    ///
+    /// # Errors
+    ///
+    /// When this machine can't say, as [`Self::sibling_given`], and
+    /// when the quests kept under the machine's name can't be listed.
+    pub fn sibling_named(&self, machine: &str) -> io::Result<bool> {
+        if !sibling_name(machine) || !self.siblings_stand()? {
             return Ok(false);
         }
+        let of_machine = format!("siblings/{machine}");
+        let named =
+            |error: &io::Error| io::Error::new(error.kind(), format!("{of_machine}: {error}"));
+        let gone = |error: &io::Error| {
+            let kind = error.kind();
+            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
+        };
+        let quests = match fs::read_dir(self.state.join("siblings").join(machine)) {
+            Ok(quests) => quests,
+            Err(error) if gone(&error) => return Ok(false),
+            Err(error) => return Err(named(&error)),
+        };
+        for quest in quests {
+            let quest = quest.map_err(|error| named(&error))?.file_name();
+            let Some(quest) = quest.to_str() else {
+                continue;
+            };
+            for word in [SIBLING_GIVEN, SIBLING_REACHES] {
+                if self.sibling_said(machine, quest, word)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether a record of the machines beside this one stands to be
+    /// read: one is kept as having made this machine, and what it
+    /// said was last kept with no fault.
+    ///
+    /// # Errors
+    ///
+    /// When that can't be told, as [`Self::sibling_given`] says of the
+    /// name of its maker and of a record last kept with a fault.
+    fn siblings_stand(&self) -> io::Result<bool> {
         let named = |name: &str, error: &io::Error| {
             io::Error::new(error.kind(), format!("{name}: {error}"))
         };
@@ -867,11 +913,26 @@ impl Places {
         match fs::symlink_metadata(self.state.join(SIBLINGS_UNKEPT)) {
             Ok(_) => {
                 let unkept = format!("{SIBLINGS_UNKEPT}: the record wasn't kept as last said");
-                return Err(io::Error::other(unkept));
+                Err(io::Error::other(unkept))
             }
-            Err(error) if gone(&error) => {}
-            Err(error) => return Err(named(SIBLINGS_UNKEPT, &error)),
+            Err(error) if gone(&error) => Ok(true),
+            Err(error) => Err(named(SIBLINGS_UNKEPT, &error)),
         }
+    }
+
+    /// Whether the end that made this machine said `word` of
+    /// `machine` and `quest`, as [`Self::sibling_given`] reads it.
+    fn sibling_said(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
+        if !sibling_name(machine) || !is_quest(quest) || !self.siblings_stand()? {
+            return Ok(false);
+        }
+        let named = |name: &str, error: &io::Error| {
+            io::Error::new(error.kind(), format!("{name}: {error}"))
+        };
+        let gone = |error: &io::Error| {
+            let kind = error.kind();
+            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
+        };
         // Each folder on the way, with the name of what is searched
         // to find it: a fault looking one up is its parent's.
         let siblings = self.state.join("siblings");
@@ -25640,5 +25701,57 @@ mod tests {
                 && said[0].contains("found to name none"),
             "and again where it is written over one that names none, saying so: {said:?}"
         );
+    }
+
+    // KP0L6A, 6 December 2026 (41e4c7f8): a room's node tells a room
+    // beside it from a machine lent where a person works by its
+    // maker's word that it was given a quest or reaches one, whichever
+    // quest that is. Only a mark of those two words, in a folder named
+    // as a quest is, says so, and a record last kept with a fault or
+    // kept with a link on the way says nothing.
+    #[test]
+    fn a_machine_is_named_beside_by_a_mark_of_any_quest_its_maker_said() {
+        let skiff = Machine::new("skiff");
+        let state = &skiff.places.state;
+        let named = |machine: &str| skiff.places.sibling_named(machine);
+        let mark = |machine: &str, quest: &str, word: &str| {
+            let pair = state.join("siblings").join(machine).join(quest);
+            fs::create_dir_all(&pair).expect("the mark's folder");
+            fs::write(pair.join(word), "").expect("the mark");
+        };
+        fs::create_dir_all(state).expect("its state");
+        mark("tern", QUEST, "given");
+        assert!(
+            !named("tern").expect("read"),
+            "none is kept as having made skiff, so no mark is its maker's word"
+        );
+        fs::write(state.join(MADE_BY), "kestrel").expect("who made skiff");
+        assert!(named("tern").expect("read"), "given a quest");
+        mark("wren", "QEST-20261204-3FF1KI", "reaches");
+        assert!(named("wren").expect("read"), "reaching another");
+        mark("gull", QUEST, "taken");
+        mark("gull", "given", "given");
+        fs::create_dir_all(state.join("siblings/gull/QEST-20261204-3FF1KI")).expect("a folder");
+        fs::write(state.join("siblings/gull/reaches"), "").expect("a mark of no quest");
+        assert!(
+            !named("gull").expect("read"),
+            "another word, a folder that is no quest's, one holding no mark and a mark \
+             under no quest name it not"
+        );
+        for unfit in ["auk", "../tern", "", "tern/.."] {
+            assert!(
+                !named(unfit).expect("read"),
+                "{unfit:?} is kept under no quest, or is no machine's name"
+            );
+        }
+        let unkept = state.join(SIBLINGS_UNKEPT);
+        fs::write(&unkept, "").expect("the last keep's fault");
+        let refused = named("tern").expect_err("a record not kept as last said");
+        assert!(refused.to_string().contains(SIBLINGS_UNKEPT), "{refused}");
+        fs::remove_file(&unkept).expect("kept whole again");
+        std::os::unix::fs::symlink(state.join("siblings/tern"), state.join("siblings/coot"))
+            .expect("a link where a machine's folder goes");
+        let refused = named("coot").expect_err("a link on the way");
+        assert!(refused.to_string().contains("is a link"), "{refused}");
     }
 }

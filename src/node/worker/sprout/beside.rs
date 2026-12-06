@@ -1,17 +1,17 @@
 //! Where a sprout begins, and the fence it declares there: here, in a
 //! folder within its asker's tree, or on a room beside this one, in a
 //! tree that room cuts for a zone. Which machines are such rooms
-//! ([`siblings`]) and whether the asking hold may sprout a lane looser
+//! ([`Known::lacks`]) and whether the asking hold may sprout a lane looser
 //! than strict ([`said_looser`]) are judged from what this node holds
 //! itself, never from what the ask says.
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::super::super::{Shared, cut};
 use super::super::reads;
 use super::Sprouting;
 use crate::declared::Kind;
+use crate::facts::{Attended, Machine};
 use crate::placement::FenceKind;
 use crate::share::exchange::Places;
 use crate::store::Store;
@@ -24,51 +24,128 @@ pub(super) enum Begins {
     Beside { room: String, zone: PathBuf },
 }
 
-/// The rooms beside this one that a sprout here may name, in the order
-/// of their names: each machine a link here reaches now whose record
-/// declares it a worker and a way to cut a tree, and whose node says
-/// no person works there ([`crate::facts::Attended::ByNone`]), but
-/// for this machine and the
-/// one kept as having made it ([`Places::maker`]), which is its home
-/// whatever it declares. A machine where a person works takes its
-/// link's relay as theirs and keeps the fence a start declares, so
-/// one that says a person works there, or says neither, is no room
-/// here; and one that cuts no tree would begin the lane in its
-/// sessions' home, where its guard ends it, its asker told it
-/// sprouted. The room named judges the start for itself, by what its
-/// link proved ([`crate::link`]).
-///
-/// # Errors
-///
-/// Where which machine made this one can't be read, so no room is told
-/// from it.
-fn siblings<S: Store>(shared: &Shared<S>) -> Result<Vec<String>, String> {
-    let maker = match shared.shares.as_deref().map(Places::maker) {
-        Some(Ok(maker)) => maker,
-        Some(Err(error)) => {
-            return Err(format!(
-                "which machine made {} can't be read, so no room beside it is told from \
-                 that one: {error}",
+/// What this node holds of the machines a sprout here may name: the
+/// one kept as having made this machine ([`Places::maker`]), each
+/// machine's record, and the machines a link here reaches now.
+struct Known {
+    maker: Option<String>,
+    machines: Vec<Machine>,
+    reached: Vec<String>,
+}
+
+impl Known {
+    /// What `shared` holds now.
+    ///
+    /// # Errors
+    ///
+    /// Where which machine made this one can't be read, so no room is
+    /// told from it.
+    fn of<S: Store>(shared: &Shared<S>) -> Result<Self, String> {
+        let maker = match shared.shares.as_deref().map(Places::maker) {
+            Some(Ok(maker)) => maker,
+            Some(Err(error)) => {
+                return Err(format!(
+                    "which machine made {} can't be read, so no room beside it is told from \
+                     that one: {error}",
+                    shared.machine
+                ));
+            }
+            None => None,
+        };
+        Ok(Self {
+            maker,
+            machines: shared.store.machines(),
+            reached: shared.asks.reached(),
+        })
+    }
+
+    /// The rooms beside this one that a sprout here may name
+    /// ([`Self::lacks`]), in the order of their names.
+    fn rooms<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
+        let room = |one: &&String| self.lacks(shared, one).is_none();
+        self.reached.iter().filter(room).cloned().collect()
+    }
+
+    /// What `room` lacks to be a room beside this one that a sprout
+    /// here may name, the first of them, or nothing where it is one:
+    /// a machine other than this and the one kept as having made it,
+    /// which is its home whatever it declares; whose record declares
+    /// it a worker and a way to cut a tree, since one that cuts none
+    /// would begin the lane in its sessions' home, where its guard
+    /// ends it, its asker told it sprouted; that is told from a
+    /// machine a person works at ([`Self::unproved`]); and that a
+    /// link here reaches now.
+    fn lacks<S: Store>(&self, shared: &Shared<S>, room: &str) -> Option<String> {
+        if room == shared.machine {
+            return Some("it is this machine".to_owned());
+        }
+        if self.maker.as_deref() == Some(room) {
+            return Some(format!(
+                "it made {}, whose home it is and no room beside it",
                 shared.machine
             ));
         }
-        None => None,
-    };
-    let rooms: BTreeSet<String> = shared
-        .store
-        .machines()
-        .into_iter()
-        .filter(|one| {
-            let declares = one.declared.as_ref();
-            one.attended == crate::facts::Attended::ByNone
-                && declares.is_some_and(|said| said.is_worker() && said.trees.is_some())
-        })
-        .map(|one| one.name)
-        .collect();
-    let mut beside = shared.asks.reached();
-    beside
-        .retain(|one| *one != shared.machine && maker.as_ref() != Some(one) && rooms.contains(one));
-    Ok(beside)
+        let Some(record) = self.machines.iter().find(|one| one.name == room) else {
+            return Some("this node keeps no record of such a machine".to_owned());
+        };
+        let declares = record.declared.as_ref();
+        if !declares.is_some_and(crate::declared::Declared::is_worker) {
+            return Some("its record declares no worker, a machine lent or paid for".to_owned());
+        }
+        if !declares.is_some_and(|said| said.trees.is_some()) {
+            return Some("its record declares no way to cut a tree".to_owned());
+        }
+        if let Some(unproved) = Self::unproved(shared, record) {
+            return Some(unproved);
+        }
+        if !self.reached.iter().any(|one| one == room) {
+            return Some("no link here reaches it now".to_owned());
+        }
+        None
+    }
+
+    /// Why the worker `record` tells of isn't told from a machine a
+    /// person works at, or nothing where it is, by either of two
+    /// words. Its own node's, that no person works there
+    /// ([`Attended::ByNone`]): such a room judges a start for itself,
+    /// by what its link proved ([`crate::link`]). Or the word of the
+    /// machine that made this one, which names it among the machines
+    /// it gave a quest or that reach one
+    /// ([`Places::sibling_named`]): a machine that maker made as it
+    /// made this one, whatever its node says of who works there. A
+    /// room named so that says a person works there takes its link's
+    /// relay as theirs: it keeps the fence the start declares, counts
+    /// the lane toward no cell and books it as the person's, so every
+    /// bound is this node's, which sends a strict start declaring the
+    /// agent fence from a hold no stricter and counts it here. That
+    /// widens nothing on the room asked, which takes any linked
+    /// node's relay so whether or not a sprout names it. A worker
+    /// neither word tells of may be one lent where a person does
+    /// work, and is named by no sprout.
+    fn unproved<S>(shared: &Shared<S>, record: &Machine) -> Option<String> {
+        let says = match record.attended {
+            Attended::ByNone => return None,
+            Attended::ByAPerson => "its node says a person works there",
+            Attended::Untold => "its node doesn't say whether a person works there",
+        };
+        let Some(places) = shared.shares.as_deref() else {
+            return Some(format!(
+                "{says}, and this node shares nothing, so keeps no word of the machine \
+                 that made it"
+            ));
+        };
+        match places.sibling_named(&record.name) {
+            Ok(true) => None,
+            Ok(false) => Some(format!(
+                "{says}, and what the machine that made this one said of those beside it \
+                 names it under no quest"
+            )),
+            Err(error) => Some(format!(
+                "{says}, and what the machine that made this one said of those beside it \
+                 can't be taken: {error}"
+            )),
+        }
+    }
 }
 
 /// Whether this node's own word says it started `hold` looser than
@@ -137,7 +214,7 @@ pub(super) fn fenced_as<S: Store>(
 
 /// Where the sprout `asked` from `hold` begins: in the folder it names
 /// within that hold's tree here ([`super::folder_within`]); or, where it names
-/// a room beside this one ([`siblings`]), in a tree that room cuts for
+/// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
 /// the zone it names, since the hold's tree isn't there and a folder
 /// named there could be another session's. Refused in a line where it
 /// names a machine that is no such room, saying which it could be; a
@@ -172,17 +249,17 @@ pub(super) fn begins<S: Store>(
             .map(Begins::Here)
             .map_err(|why| format!("{why}, so {hold} sprouts nothing there"));
     };
-    let beside = siblings(shared)?;
-    if !beside.iter().any(|one| one == room) {
+    let known = Known::of(shared)?;
+    if let Some(lacks) = known.lacks(shared, room) {
+        let beside = known.rooms(shared);
         let could_be = if beside.is_empty() {
             "no such room is in reach".to_owned()
         } else {
             format!("it could be {}", beside.join(", "))
         };
         return Err(format!(
-            "{room:?} is no room beside {} that a link here reaches now, whose node says \
-             no person works there and declares a way to cut a tree, so {hold} sprouts \
-             nothing there: {could_be}",
+            "{room:?} is no room beside {} that a sprout here may name, since {lacks}, so \
+             {hold} sprouts nothing there: {could_be}",
             shared.machine
         ));
     }
