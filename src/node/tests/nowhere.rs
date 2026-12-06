@@ -1737,6 +1737,9 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
     put("fdinfo/7", &info.replace("WRITE", "READ "));
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
     assert!(refused(&answer), "with a lock others share: {answer}");
+    put("fdinfo/7", &info.replace("FLOCK", "POSIX"));
+    let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
+    assert!(refused(&answer), "with a lock on a part of it: {answer}");
     assert_eq!(
         store.far_has(&line),
         Some(Vec::new()),

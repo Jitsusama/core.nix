@@ -40746,6 +40746,9 @@ mod tests {
             )
             .await;
         }
+        // Long enough for a word to reach the node, and less than the
+        // first is waited on.
+        tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(
             heard.try_recv().is_err(),
             "no second word goes while the first is out"
@@ -41005,5 +41008,101 @@ mod tests {
             Some(since),
             "a mark another link made since its own is left as it stands"
         );
+    }
+
+    // Hand mutants on the same change, 6 December 2026: three things
+    // the end does passed every test with the code that does them
+    // taken out. A node that takes no word, as one from before this
+    // rule, is asked again ten seconds on and no sooner, whatever
+    // moves meanwhile.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_word_was_not_taken_says_the_next_no_sooner_than_its_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Unread);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (_end, mut lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        let first = fared_next(&mut heard).await;
+        assert!(first.is_empty(), "it says it is there: {first:?}");
+
+        let sent = line(&kestrel, "KES001", "OWN001", 1);
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == sent),
+        )
+        .await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        assert!(
+            heard.try_recv().is_err(),
+            "no word goes within ten seconds of one its node didn't take"
+        );
+        let next = tokio::time::timeout(3 * KEEP_EVERY, heard.recv())
+            .await
+            .expect("the end says a word within its keeps")
+            .expect("the node hears on");
+        assert_eq!(
+            next["lines"][0],
+            json!([sent, "sent"]),
+            "and the next says what moved meanwhile: {next}"
+        );
+    }
+
+    // The second: a line sent longer ago than a node notes of, as a
+    // catch-up's are, is named in no word, since the node would judge
+    // nothing by it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_names_to_its_node_no_line_sent_longer_ago_than_it_notes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let old = recent(11 * 60 * 1000, "KES001", 7);
+        said(&kestrel, &old, "@OWN001");
+        let there = line(&kestrel, "KES001", "OWN001", 1);
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[&old, &there]).await;
+
+        let mut fared = BTreeMap::new();
+        while !fared.contains_key(&there) {
+            fared.extend(fared_next(&mut heard).await);
+        }
+        let next = tokio::time::timeout(3 * KEEP_EVERY, heard.recv())
+            .await
+            .expect("the end says a word within its keeps")
+            .expect("the node hears on");
+        assert!(
+            !fared.contains_key(&old) && next["lines"] == json!([]),
+            "a line eleven minutes old is named in no word: {fared:?}, then {next}"
+        );
+    }
+
+    // The third: the node counts a word of a line held back for two
+    // minutes, so the end says each minute what it holds back still.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_says_each_minute_what_it_holds_back_still() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // Wren's session is known here and isn't skiff's: held back.
+        let held = line(&kestrel, "KES001", "WREN09", 1);
+        for nth in ["first", "second", "third"] {
+            let said = tokio::time::timeout(3 * KEEP_EVERY, async {
+                loop {
+                    let word = heard.recv().await.expect("the node hears on");
+                    let lines = word["lines"].as_array().expect("its lines");
+                    if lines.contains(&json!([held, "held"])) {
+                        break;
+                    }
+                }
+            });
+            assert!(
+                said.await.is_ok(),
+                "no {nth} word says the line is held back"
+            );
+        }
     }
 }
