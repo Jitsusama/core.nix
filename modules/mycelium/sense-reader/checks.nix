@@ -17,12 +17,14 @@ onLinux {
   # and is stopped with all it started; a host is read no sooner than its
   # seconds; its credential reaches its programs alone, and nothing of
   # the reader's own credentials reaches them or mycelium; a node that
-  # doesn't answer is never read as wanting nothing, and one mycelium
-  # says gave no answer, asked or handed what was found, ends a round
-  # no shorter while the next still comes within five minutes of its
-  # first silence, as a node that is starting gives none, though never
-  # where the reader isn't told how far apart its rounds come or can't
-  # read or keep when the silence began; told how often its
+  # doesn't answer is never read as wanting nothing, and one mycelium's
+  # own first words say gave no answer, asked what its cells sense,
+  # ends a round no shorter while the next still comes within five
+  # minutes of its first silence, as a node that is starting gives
+  # none, though never where mycelium was stopped, the reader isn't
+  # told how far apart its rounds come or can't read or keep when the
+  # silence began, however long a round ran; a node that doesn't take
+  # what was found always ends its round short; told how often its
   # rounds are made, it says to each node how it stands as the source's
   # receptor, a refusal said once and the round no shorter for it; and
   # the built command ends as its help says a round of each kind does.
