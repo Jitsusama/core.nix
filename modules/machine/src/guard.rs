@@ -97,14 +97,19 @@ pub fn sentence(answer: &Value) -> Option<String> {
                 .filter_map(Value::as_str)
                 .map(|unit| format!("Thawed {unit}."));
             // A scope refused its thaw that systemd calls not frozen is
-            // said, as systemd's word can be wrong; a guard from before
-            // it said these says none.
-            let not_frozen = answer["not_frozen"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|refused| refused["unit"].as_str())
-                .map(|unit| format!("{unit} isn't frozen, though its thaw was refused."));
+            // said with its refusal, as systemd's word can be wrong and
+            // the refusal is then the only sign a thaw was tried. A guard
+            // from before it said these says none; a list that isn't one,
+            // or an entry short of either, is no answer of a thaw, rather
+            // than read as nothing refused.
+            let not_frozen = match &answer["not_frozen"] {
+                Value::Null => Vec::new(),
+                listed => listed
+                    .as_array()?
+                    .iter()
+                    .map(refused_but_unfrozen)
+                    .collect::<Option<Vec<String>>>()?,
+            };
             let said: Vec<String> = thawed.chain(not_frozen).collect();
             if said.is_empty() {
                 "Nothing is frozen.".to_owned()
@@ -115,6 +120,16 @@ pub fn sentence(answer: &Value) -> Option<String> {
         _ => return None,
     };
     Some(said)
+}
+
+/// The line for a scope the guard says systemd refused to thaw but calls
+/// not frozen, with the refusal, or none for an entry short of either.
+fn refused_but_unfrozen(refused: &Value) -> Option<String> {
+    let unit = refused["unit"].as_str()?;
+    let refusal = refused["refusal"].as_str()?;
+    let end = if refusal.ends_with('.') { "" } else { "." };
+    let said = "isn't frozen, though its thaw was refused";
+    Some(format!("{unit} {said}: {refusal}{end}"))
 }
 
 /// What Joel reads of the guard's refusal, from the error it said: what
@@ -248,13 +263,13 @@ mod tests {
             ),
             (
                 json!({"schema": "disk-guard.thaw/1", "thawed": ["b.service"],
-                    "not_frozen": [{"unit": "a.service", "refusal": "not loaded"}]}),
-                "Thawed b.service.\na.service isn't frozen, though its thaw was refused.",
+                    "not_frozen": [{"unit": "a.service", "refusal": "gone"}]}),
+                "Thawed b.service.\na.service isn't frozen, though its thaw was refused: gone.",
             ),
             (
                 json!({"schema": "disk-guard.thaw/1", "thawed": [],
-                    "not_frozen": [{"unit": "a.service", "refusal": "not loaded"}]}),
-                "a.service isn't frozen, though its thaw was refused.",
+                    "not_frozen": [{"unit": "a.service", "refusal": "Unit gone."}]}),
+                "a.service isn't frozen, though its thaw was refused: Unit gone.",
             ),
         ];
         for (answer, said) in cases {
@@ -265,6 +280,23 @@ mod tests {
             None,
             "an answer that isn't an act's is no sentence"
         );
+    }
+
+    #[test]
+    fn a_thaw_whose_not_frozen_is_malformed_is_no_sentence() {
+        // Read as nothing refused, any of these would say "Nothing is
+        // frozen." of a thaw that may have been refused.
+        let malformed = [
+            json!("a.service"),
+            json!(["a.service"]),
+            json!([{"refusal": "not loaded"}]),
+            json!([{"unit": "a.service"}]),
+        ];
+        for not_frozen in malformed {
+            let answer =
+                json!({"schema": "disk-guard.thaw/1", "thawed": [], "not_frozen": not_frozen});
+            assert_eq!(sentence(&answer), None, "{answer}");
+        }
     }
 
     #[test]

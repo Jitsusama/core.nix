@@ -354,11 +354,18 @@ pub fn thaw_over(
     let thawing = thawing.map_err(unasked)?;
     if let Some(silence) = &thawing.unanswered {
         // What the manager answered before its silence is said with it,
-        // as a retry that meets the same silence would never show it.
+        // as a retry that meets the same silence would never show it, and
+        // so are the scopes it left unasked, each of which may be frozen.
+        // The silence may be of a moment, so it suggests the thaw again.
         let mut why = vec![silence.clone()];
         why.extend(answered(&thawing));
+        if !thawing.unasked.is_empty() {
+            let unasked = thawing.unasked.join(", ");
+            why.push(format!("not asked {unasked}"));
+        }
         let what = "the service manager stopped answering";
-        return Err(Failure::new(Exit::Unavailable, what).because(why.join("; ")));
+        let failure = Failure::new(Exit::Unavailable, what).because(why.join("; "));
+        return Err(failure.try_this("disk-guard thaw"));
     }
     if thawing.unthawed.is_empty() {
         return thawed(&thawing.thawed, &thawing.not_frozen, context, out);
@@ -389,15 +396,14 @@ fn answered(thawing: &crate::freezer::Thawing) -> Vec<String> {
 }
 
 /// The failure of a thaw the manager answered but refused for a scope
-/// it still calls frozen, or wouldn't say of: how many of those asked,
-/// and what it answered. A refusal may be of a moment, as one asked
-/// while a freeze is under way, so it suggests the thaw again.
+/// it may still have frozen: how many of every scope asked, one refused
+/// but not frozen among them, as the why names each, and what it
+/// answered. A refusal may be of a moment, as one asked while a freeze
+/// is under way, so it suggests the thaw again.
 #[cfg(target_os = "linux")]
 fn unthawed(thawing: &crate::freezer::Thawing) -> Failure {
-    let (missed, of) = (
-        thawing.unthawed.len(),
-        thawing.unthawed.len() + thawing.thawed.len(),
-    );
+    let missed = thawing.unthawed.len();
+    let of = missed + thawing.thawed.len() + thawing.not_frozen.len();
     let what = if of == 1 {
         "the scope wasn't thawed".to_owned()
     } else {

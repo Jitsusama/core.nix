@@ -53,34 +53,50 @@ fn units_of(refused: &[(String, String)]) -> Vec<&str> {
 /// and `OTHER`.
 const GONE: &str = "disk-guard-freeze-15.scope";
 
-/// A scope listed that the manager calls on its way to running, sorted
-/// between `UNIT` and `GONE`.
-const THAWING: &str = "disk-guard-freeze-12.scope";
-
 #[test]
 fn a_scope_refused_that_is_gone_or_running_is_no_miss_but_kept() {
-    // A scope gone, running or thawing since the list is refused its
-    // thaw, but nothing of it is frozen, so the thaw did all there was to
-    // do; the refusal is kept, as the only sign a thaw was tried.
-    let (freezer, told) = freezer(&[UNIT, THAWING, OTHER]);
-    let units = [
-        (UNIT, "running"),
-        (THAWING, "thawing"),
-        (GONE, "frozen"),
-        (OTHER, "frozen"),
-    ];
+    // A scope gone, or running, since the list is refused its thaw, but
+    // nothing of it is frozen, so the thaw did all there was to do; the
+    // refusal is kept, as the only sign a thaw was tried.
+    let (freezer, told) = freezer(&[UNIT, OTHER]);
+    let units = [(UNIT, "running"), (GONE, "frozen"), (OTHER, "frozen")];
     for (unit, state) in units {
         told.units.lock().unwrap().insert(unit.to_owned(), state);
     }
-    *told.thaws_refused.lock().unwrap() = 3;
+    *told.thaws_refused.lock().unwrap() = 2;
     let thawing = thaw_all(&freezer).expect("a manager that listed its scopes unasked");
     assert_eq!(thawing.thawed, [OTHER], "the scope after those refused");
     assert!(thawing.unthawed.is_empty(), "a scope not frozen a miss");
     let kept = &thawing.not_frozen;
-    assert_eq!(units_of(kept), [UNIT, THAWING, GONE], "not each not frozen");
+    assert_eq!(units_of(kept), [UNIT, GONE], "not each not frozen");
     let refusals = kept.iter().all(|(_, why)| why.contains("not loaded"));
     assert!(refusals, "a refusal not kept: {kept:?}");
     assert_eq!(thawing.unanswered, None, "a silence where all answered");
+}
+
+#[test]
+fn a_scope_refused_is_a_miss_in_every_state_but_running() {
+    // Thawing is a thaw under way, or stuck, and a state this code never
+    // names may be frozen: each is a miss, which a retry ends once the
+    // scope runs, where read as done it would hide a writer stopped.
+    let misses = [
+        "thawing",
+        "freezing",
+        "frozen",
+        "frozen-by-parent",
+        "freezing-by-parent",
+        "",
+    ];
+    for state in misses {
+        let (freezer, told) = freezer(&[UNIT]);
+        told.units.lock().unwrap().insert(UNIT.to_owned(), state);
+        *told.thaws_refused.lock().unwrap() = 1;
+        let thawing = thaw_all(&freezer).expect("a manager that listed its scopes unasked");
+        let missed = units_of(&thawing.unthawed);
+        assert_eq!(missed, [UNIT], "{state:?}: not a miss");
+        let none = thawing.not_frozen.is_empty();
+        assert!(none, "{state:?}: said not frozen");
+    }
 }
 
 #[test]
@@ -103,13 +119,25 @@ fn a_scope_refused_in_a_state_unnamed_or_unsaid_is_a_miss() {
 
 #[test]
 fn a_lookup_unanswered_after_a_refusal_keeps_the_refusal_and_ends_the_thaw() {
-    let (freezer, told) = freezer(&[UNIT]);
-    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    // The scope after the silent lookup is never asked, but named.
+    let (freezer, told) = freezer(&[UNIT, OTHER]);
+    for unit in [UNIT, OTHER] {
+        told.units.lock().unwrap().insert(unit.to_owned(), "frozen");
+    }
     *told.thaws_refused.lock().unwrap() = 1;
     let (release, held) = mpsc::channel();
     *told.lookup_held.lock().unwrap() = Some(held);
+    let timed = Timed::start().short_of(TWO_PATIENCES);
     let thawing = thaw_all(&freezer).expect("a manager that listed its scopes unasked");
+    let ended = timed.within(HELD_CALL);
+    let said = timed.said(HELD_CALL);
+    assert!(ended, "asked on past the lookup's silence: {said}");
     assert_eq!(units_of(&thawing.unthawed), [UNIT], "the refusal not kept");
+    assert_eq!(thawing.unasked, [OTHER], "not the scope never asked");
+    let thawed_after = told.calls().contains(&format!("thaw {OTHER}"));
+    assert!(!thawed_after, "asked on past the lookup's silence");
+    let none = thawing.thawed.is_empty();
+    assert!(none, "thawed past the lookup's silence");
     let silence = thawing.unanswered.unwrap_or_default();
     let named = silence.starts_with(&format!("asking after {UNIT}: "));
     let named = named && silence.contains("timed out");
@@ -143,6 +171,7 @@ fn a_thaw_the_manager_leaves_unanswered_ends_at_the_silence() {
     let none = thawing.thawed.is_empty() && thawing.unthawed.is_empty();
     let none = none && thawing.not_frozen.is_empty();
     assert!(none, "asked on past the silence: {thawing:?}");
+    assert_eq!(thawing.unasked, [OTHER], "not the scope never asked");
     drop(release);
 }
 

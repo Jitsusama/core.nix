@@ -366,6 +366,26 @@ fn a_unit_systemd_no_longer_has_is_not_frozen_and_any_other_refusal_says_nothing
 }
 
 #[test]
+fn a_unit_in_any_state_but_running_may_be_frozen() {
+    // The daemon keeps a writer whose thaw was refused while this says it
+    // may be frozen, and lets go of one it says isn't: one in a state this
+    // code never names, let go, would be frozen for good.
+    let (freezer, told) = freezer(&[UNIT]);
+    let states = [
+        ("running", false),
+        ("thawing", true),
+        ("freezing", true),
+        ("frozen", true),
+        ("frozen-by-parent", true),
+    ];
+    for (state, frozen) in states {
+        told.units.lock().unwrap().insert(UNIT.to_owned(), state);
+        let said = freezer.frozen(UNIT).expect("a unit known said nothing");
+        assert_eq!(said, frozen, "{state}: not as frozen as it may be");
+    }
+}
+
+#[test]
 fn a_writer_and_its_descendants_are_frozen_in_a_scope_of_their_own() {
     let (freezer, told) = freezer(&[UNIT]);
     freezer
