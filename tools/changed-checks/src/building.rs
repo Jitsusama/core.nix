@@ -18,6 +18,7 @@ use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
+mod compared;
 mod once_more;
 
 /// The seconds a check built here may print nothing before Nix fails it,
@@ -226,17 +227,11 @@ impl<'a> Kept<'a> {
     }
 
     /// The derivation the run compared for each of `targets`, which a
-    /// build of that check once more is held to (`once_more`). Nix
-    /// names what it built as the store writes it, so a derivation
-    /// not written as a path in the store's folder is no word Nix
-    /// says, and its check, like one that didn't evaluate, is held to
-    /// nothing.
+    /// build asked what it built is held to (`compared`), letter for
+    /// letter: Nix names a derivation as its evaluation wrote it,
+    /// wherever the store's folder is.
     fn compared<'t>(&self, targets: &[&'t str]) -> BTreeMap<&'t str, &'a str> {
-        let (after, elsewhere) = (self.after, &self.asked().elsewhere);
-        let compared = |name: &&'t str| {
-            let derivation = after.get(*name)?.as_deref()?;
-            (!elsewhere.contains(name)).then_some((*name, derivation))
-        };
+        let compared = |name: &&'t str| Some((*name, self.after.get(*name)?.as_deref()?));
         targets.iter().filter_map(compared).collect()
     }
 
@@ -369,9 +364,17 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // store says it doesn't hold, collected since or never registered,
     // is built from the flake, as before.
     let words = kept.words(flake, system, targets);
-    let first = nix(&words, false)?;
+    // A flake's word no commit pins reads the tree as it stands by
+    // now, so a build that carries one is asked which derivations it
+    // built, and held to those the run compared (`compared`).
+    let unpinned = kept.commit.is_none() && words.iter().any(|word| !word.ends_with("^*"));
+    let first = nix(&words, unpinned)?;
     let (mut passed, mut failed) = (first.passed, first.failed);
-    if !passed {
+    if passed && unpinned {
+        let checks = kept.compared(targets).into_iter().collect();
+        let how = compared::AS_IT_STANDS;
+        passed = compared::Compared { how, checks }.met(&first.named);
+    } else if !passed {
         // What Nix couldn't obtain from a file handed it is built once
         // more, and no more than once, and that build is asked which
         // derivations it built (`once_more`).

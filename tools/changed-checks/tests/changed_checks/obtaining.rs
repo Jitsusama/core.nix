@@ -4,7 +4,7 @@
 use std::fs;
 
 use super::building::{kept_as_files, no_file_there};
-use super::{BUILT, StandIn, text};
+use super::{BUILT, NAMED, StandIn, text};
 
 /// What a run that builds, and no VM test, is given.
 const BUILDING: [&str; 4] = ["--system", "x86_64-linux", "--build", "--no-vm"];
@@ -16,10 +16,6 @@ fn flake(stand_in: &StandIn, rev: Option<&str>) -> String {
     let rev = rev.map(|rev| format!("?rev={rev}")).unwrap_or_default();
     format!("git+file://{}{rev}#checks.x86_64-linux", repo.display())
 }
-
-/// How a build once more is asked for: as any build here is, and to
-/// say which derivations it built.
-const AGAIN: &str = "--no-link --max-silent-time 3600 --keep-going -L --json";
 
 /// What a run that builds said, having passed.
 fn passed(stand_in: &StandIn) -> String {
@@ -45,8 +41,8 @@ fn built_once_more(named: &str) -> String {
 fn moved_since(named: &str) -> String {
     format!(
         "changed-checks: built once more, they came to other derivations than this run \
-         compared, so the tree has moved since and the run fails though that build passed: \
-         {named}\n"
+         compared, so the tree has moved since, and that build is taken as failed though it \
+         passed: {named}\n"
     )
 }
 
@@ -84,7 +80,7 @@ fn a_derivation_nix_couldnt_obtain_from_its_file_is_built_once_more_from_the_fla
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {new}^* {}^*\n{AGAIN} {new}^* {flake}.a\n",
+            "{BUILT} {new}^* {}^*\n{NAMED} {new}^* {flake}.a\n",
             changed.display(),
             new = new.display()
         ),
@@ -120,7 +116,7 @@ fn a_check_built_once_more_in_a_tree_that_was_its_commit_is_built_at_that_commit
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {new}^* {}^*\n{AGAIN} {new}^* {}.a\n",
+            "{BUILT} {new}^* {}^*\n{NAMED} {new}^* {}.a\n",
             changed.display(),
             flake(&stand_in, Some("fedcba9876543210fedc")),
             new = new.display()
@@ -163,7 +159,7 @@ fn a_build_that_failed_beside_one_nix_couldnt_obtain_still_fails_the_run_and_say
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.a\n",
+            "{NAMED} {flake}.new {}^*\n{NAMED} {flake}.a\n",
             changed.display()
         ),
         "the failed build was built again, or the one Nix couldn't obtain wasn't: {said}"
@@ -206,7 +202,7 @@ fn a_flake_that_fails_in_nixs_words_of_a_file_handed_over_passes_nothing_unbuilt
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            "{NAMED} {flake}.new {}^*\n{NAMED} {flake}.new {flake}.a\n",
             changed.display()
         ),
         "every check wasn't handed to Nix again: {said}"
@@ -272,7 +268,7 @@ fn a_file_gone_before_the_build_once_more_is_built_from_the_flake_beside_it() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^* {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            "{BUILT} {}^* {}^*\n{NAMED} {flake}.new {flake}.a\n",
             new.display(),
             changed.display()
         ),
@@ -330,6 +326,10 @@ fn a_file_lost_to_the_build_once_more_fails_the_run_and_is_built_no_third_time()
         ),
         "that the run failed for a second loss, and of what, wasn't said: {said}"
     );
+    assert!(
+        !said.contains("taken as failed though it passed"),
+        "a build once more that failed was held as one that passed is: {said}"
+    );
 }
 
 // A check built alone that Nix couldn't obtain is built once more by
@@ -346,7 +346,7 @@ fn a_check_built_alone_that_nix_couldnt_obtain_is_built_once_more_and_judged_as_
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^*\n{BUILT} {}^*\n{AGAIN} {}.new\n",
+            "{BUILT} {}^*\n{BUILT} {}^*\n{NAMED} {}.new\n",
             changed.display(),
             new.display(),
             flake(&stand_in, None)
@@ -427,7 +427,7 @@ fn every_flake_word_of_a_tree_that_was_its_commit_names_that_commit() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            "{BUILT} {flake}.new {}^*\n{NAMED} {flake}.new {flake}.a\n",
             changed.display()
         ),
         "a flake word of a tree that was its commit didn't name the commit, in the first \
@@ -461,7 +461,7 @@ fn a_file_gone_before_the_build_once_more_is_built_at_the_trees_commit_too() {
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {}^* {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            "{BUILT} {}^* {}^*\n{NAMED} {flake}.new {flake}.a\n",
             new.display(),
             changed.display()
         ),
@@ -528,20 +528,35 @@ fn every_check_built_once_more_is_held_to_the_derivation_compared_for_it() {
 }
 
 // A derivation not written as the store writes a path is asked of
-// nowhere and built from the flake, and Nix names what it built as the
-// store writes it, which is no word of the run's. Such a check is held
-// to nothing, rather than failed for how its derivation was spelled.
+// nowhere and built from the flake, by both builds. Nix names a
+// derivation as its evaluation wrote it, so such a check is held to
+// its derivation letter for letter, and neither passed unheld nor
+// failed for how its derivation was spelled.
 #[test]
-fn a_check_whose_derivation_isnt_written_as_the_store_writes_it_is_held_to_nothing() {
-    let stand_in = lost_a("obtaining-elsewhere");
-    let changed = stand_in.path("a2.drv");
-    stand_in.checks(
-        "working",
-        &format!(
-            r#"{{"a": "{}", "b": "b.drv", "new": "n.drv", "vm-x": "v2.drv"}}"#,
-            changed.display()
-        ),
+fn a_check_whose_derivation_isnt_written_as_the_store_writes_it_is_held_to_it_as_written() {
+    let elsewhere = |test: &str| {
+        let stand_in = lost_a(test);
+        stand_in.checks(
+            "working",
+            &format!(
+                r#"{{"a": "{}", "b": "b.drv", "new": "n.drv", "vm-x": "v2.drv"}}"#,
+                stand_in.path("a2.drv").display()
+            ),
+        );
+        stand_in
+    };
+    let moved = elsewhere("obtaining-elsewhere-moved");
+    fs::write(moved.path("moved"), "new\n").expect("written");
+    let ran = moved.run(&BUILDING);
+    assert!(
+        !ran.status.success() && text(&ran.stderr).contains(&moved_since("new")),
+        "a run passed by another derivation of new than it compared, new's being written \
+         elsewhere, or didn't say so: {}",
+        text(&ran.stderr)
     );
+
+    let stand_in = elsewhere("obtaining-elsewhere");
+    let changed = stand_in.path("a2.drv");
 
     let said = passed(&stand_in);
 
@@ -549,7 +564,7 @@ fn a_check_whose_derivation_isnt_written_as_the_store_writes_it_is_held_to_nothi
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.new {}^*\n{AGAIN} {flake}.new {flake}.a\n",
+            "{NAMED} {flake}.new {}^*\n{NAMED} {flake}.new {flake}.a\n",
             changed.display()
         ),
         "new wasn't built from the flake by both builds: {said}"
@@ -608,9 +623,9 @@ fn a_build_once_more_nix_didnt_name_the_derivations_of_fails_the_run() {
         );
         assert!(
             said.contains(
-                "changed-checks: Nix didn't say which derivations the build once more built, \
-                 so whether they are the ones this run compared isn't known, and the run fails \
-                 though that build passed: new, a\n"
+                "changed-checks: built once more, Nix didn't say as which derivations, so \
+                 whether they are the ones this run compared isn't known, and that build is \
+                 taken as failed though it passed: new, a\n"
             ),
             "that Nix named no derivation it built, saying {json:?}, wasn't said: {said}"
         );

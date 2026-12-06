@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::{BASE, BUILT, StandIn, WORKING, evaluated, text};
+use super::{BASE, BUILT, NAMED, StandIn, WORKING, evaluated, text};
 
 #[test]
 fn it_builds_each_check_from_the_derivation_it_evaluated_rather_than_evaluating_again() {
@@ -32,7 +32,7 @@ fn it_builds_each_check_from_the_derivation_it_evaluated_rather_than_evaluating_
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {}^* {flake}.a\n", new.display()),
+        format!("{NAMED} {}^* {flake}.a\n", new.display()),
         "a derivation collected since its evaluation is built from the flake"
     );
     // Only a file that is there is asked after.
@@ -75,7 +75,7 @@ fn a_derivation_whose_file_is_there_but_the_store_doesnt_hold_is_built_from_the_
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.c {}^* {flake}.a\n", held.display()),
+        format!("{NAMED} {flake}.c {}^* {flake}.a\n", held.display()),
         "a derivation the store doesn't hold was asked of Nix, which can't obtain it"
     );
     assert!(
@@ -200,7 +200,7 @@ fn a_derivation_that_is_a_flags_word_never_reaches_nix_store() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.new {flake}.a\n"),
+        format!("{NAMED} {flake}.new {flake}.a\n"),
         "a derivation named from the run's folder was built as a file of the store's"
     );
 }
@@ -234,7 +234,7 @@ fn a_derivation_whose_name_holds_an_escape_is_never_said() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.new {flake}.a\n"),
+        format!("{NAMED} {flake}.new {flake}.a\n"),
         "a derivation whose name holds an escape was built from its file"
     );
 }
@@ -292,7 +292,7 @@ fn a_word_outside_the_stores_folder_or_spelled_otherwise_costs_no_other_its_answ
     assert_eq!(
         stand_in.built(),
         format!(
-            "{BUILT} {flake}.c {flake}.d {flake}.e {flake}.f {flake}.g {}^* {flake}.a\n",
+            "{NAMED} {flake}.c {flake}.d {flake}.e {flake}.f {flake}.g {}^* {flake}.a\n",
             held.display()
         ),
         "a word that is no path of the store's own cost another derivation its answer, or \
@@ -413,17 +413,17 @@ fn a_check_told_it_passed_at_this_commit_isnt_built_again() {
         ("another commit", "0123456789abcdef0123 a new"),
         ("changes", ""),
     ] {
-        let (told, flake) = if told.is_empty() {
+        let (told, flake, asked) = if told.is_empty() {
             fs::remove_file(stand_in.path("clean")).expect("removed");
-            ("fedcba9876543210fedc a new", &as_it_stands)
+            ("fedcba9876543210fedc a new", &as_it_stands, NAMED)
         } else {
-            (told, &flake)
+            (told, &flake, BUILT)
         };
         let ran = stand_in.run_told(&arguments, &[("CHANGED_CHECKS_PASSED", told)]);
         assert!(ran.status.success(), "{label}: {}", text(&ran.stderr));
         assert_eq!(
             stand_in.built(),
-            format!("{BUILT} {flake}.new {flake}.a\n"),
+            format!("{asked} {flake}.new {flake}.a\n"),
             "{label}"
         );
         fs::remove_file(stand_in.path("built")).expect("removed");
@@ -468,7 +468,7 @@ fn a_run_building_no_vm_test_builds_while_it_evaluates_the_vm_tests() {
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     assert_eq!(
         stand_in.built(),
-        format!("{BUILT} {flake}.new {flake}.a\n"),
+        format!("{NAMED} {flake}.new {flake}.a\n"),
         "the ordinary checks alone are built"
     );
 }
