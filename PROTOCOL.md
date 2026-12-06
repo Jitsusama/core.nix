@@ -4195,16 +4195,24 @@ first, and then the first by name. A mark stands for every machine
 ever given a quest and a room made later is named later, so the first
 by name alone were the oldest, stopped or gone as they may be, and
 the rooms that answer today went unnamed. Only an end its node keeps
-in its own process knows which machines are linked; any other names
-the first by name. A machine it made for the person is served every
-quest and is named none. It looks at who was given what, and at which
-machines are linked, as the link opens, when it first says a quest,
-and every tenth look after, so a set that changed is said again,
-whole, within ten looks: a room that links later is named by then to
-the rooms that had their names, and one whose link goes gives its
-place back. A set that names the same machines is not said again, so
-where 32 or fewer were given a quest a link that comes or goes says
-nothing. The machine made keeps them
+in its own process knows which machines are linked, and counts those
+its node keeps a link to in that process, none whose link another
+process carries to it; any other end names the first by name. A
+machine it made for the person is served every quest and is named
+none. It looks at who was given what as the link opens, when it first
+says a quest, and every tenth look after, so a set that changed is
+said again, whole, within ten looks. Which machines are linked it
+reads on every look, and where a set was cut by others than are
+linked now it looks again at once: a room that links later is named
+on the next look to the rooms that had their names, not ten on,
+since a node that starts again dials its rooms one after another and
+may go before the first of them is told the rest. A machine whose
+link went counts as linked for sixty looks more, so a room's node
+that starts again, or a link dialled anew, moves nothing, and a node
+that stops tells no room the fewer links it had left; after them it
+gives its place back. A set that names the same machines is not said
+again, so where 32 or fewer were given a quest a link that comes or
+goes says nothing, and costs no look. The machine made keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
@@ -4227,10 +4235,13 @@ the worker reaches and isn't served, with the machines given it, at
 most 32 and cut the same way: at most 256 such quests, the first by
 id, and one past them is asked of the maker alone, as all were
 before. Both are looked at on the looks `given` is and said again,
-whole, as either changes; each cut is logged once a link, with how
-many of the machines named a link reaches: of the machines that reach
-a quest, of the quests reached, and of the machines given one of
-those.
+whole, as either changes, though a look that only a link's coming or
+going brought judges nothing and cuts anew what was last judged; each
+cut is logged once a link, and a cut of machines again each time it
+names more or fewer by a link, with how many of those named a link
+reaches and, where more are linked than named, how many are: of the
+machines that reach a quest, of the quests reached, and of the
+machines given one of those.
 
 Every machine with a quest given, whether or not this end made it or
 it stands still, since a mark goes only as a quest is taken back, is
