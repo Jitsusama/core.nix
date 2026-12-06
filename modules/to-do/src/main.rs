@@ -52,7 +52,7 @@
 //! clock. A device has no event here, so while a to-do waits on one the
 //! devices are read each ten seconds. A folder kept for the shell, the
 //! looks' or the one Joel's word is in, tells the shell of its own
-//! files and wakes a judging for any name only while a to-do waits on
+//! files and wakes a judging for a name only while a to-do waits on
 //! a file toward it: others write beside his word, as the asks put
 //! to each quest are kept there, at a rate this one doesn't set. A
 //! to-do found done stays done,
@@ -115,6 +115,10 @@ const DEVICES_EVERY: i64 = 10;
 enum Woken {
     Changed,
     Said,
+    /// A name heard in a folder kept for the shell, by that folder's
+    /// watch: judged only while a to-do waits toward it, which the
+    /// daemon knows as it wakes and the thread that hears doesn't.
+    Beside(WatchDescriptor),
     Signal,
     Journal(String),
     Ran {
@@ -156,12 +160,13 @@ struct Daemon {
     /// change to one of those names in its folder wakes nothing,
     /// whatever else watches that folder and by whatever name.
     quiet: Arc<Mutex<Vec<Unheard>>>,
-    /// The folders every to-do needs that one waits toward a file in,
-    /// for the thread that hears: a folder kept for the shell wakes a
-    /// judging only while it is said here.
-    waited: Arc<Mutex<Vec<WatchDescriptor>>>,
-    /// Those this tick has found so far.
-    toward: Vec<WatchDescriptor>,
+    /// The folders every to-do needs that one waited toward a file in
+    /// at the last tick: a name heard in one kept for the shell wakes
+    /// a judging only while its folder is here.
+    waited: Vec<WatchDescriptor>,
+    /// Each of those by the name a to-do reached it by, kept for a
+    /// tick that can't ask for its watch afresh.
+    needed: HashMap<PathBuf, WatchDescriptor>,
     /// Its own folder and the file beside's, each as last named, kept
     /// for a tick that can't name one afresh.
     named: [Option<Unheard>; 2],
@@ -257,31 +262,21 @@ impl Daemon {
         };
         self.facts.files.clear();
         let before: Vec<WatchDescriptor> = self.folders.values().cloned().collect();
-        self.toward.clear();
-        let files: Vec<&PathBuf> = signals
-            .iter()
-            .filter_map(|signal| match signal {
-                Signal::File(path) => Some(path),
-                _ => None,
-            })
-            .collect();
+        // A folder no to-do waits toward any more is heard for the
+        // shell alone. What is heard there while this tick runs is
+        // judged after it, by what it found.
+        self.waited.clear();
         let mut wanted = Vec::new();
-        for path in &files {
-            wanted.extend(self.watch_toward(path));
-        }
-        // Said before any file is read, as each watch is put on before:
-        // a file that comes after its read is heard. A folder no to-do
-        // waits toward any more is heard for the shell alone.
-        self.waited
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone_from(&self.toward);
-        for path in files {
-            if let Some(at) = sources::changed(path) {
-                self.facts.files.insert(path.clone(), at);
+        for signal in &signals {
+            if let Signal::File(path) = signal {
+                wanted.extend(self.watch_toward(path));
+                if let Some(at) = sources::changed(path) {
+                    self.facts.files.insert(path.clone(), at);
+                }
             }
         }
         self.folders.retain(|folder, _| wanted.contains(folder));
+        self.needed.retain(|folder, _| wanted.contains(folder));
         // A watch no name is kept by any more is let go; one that
         // another name still reaches its folder by stays.
         for watch in before {
@@ -336,8 +331,8 @@ impl Daemon {
     /// Watches the nearest folder toward `path` that's there, so its
     /// coming is heard however deep it is, answering which. The watch is
     /// added to whatever else watches that folder, and one of the folders
-    /// every to-do needs is never let go: it is kept for the thread
-    /// that hears instead, told once every file's folder is watched.
+    /// every to-do needs is never let go: it is kept as waited in
+    /// instead.
     ///
     /// The kernel is asked at every tick, since a watch stays on the
     /// folder it was put on, whatever becomes of its name: one moved
@@ -358,15 +353,19 @@ impl Daemon {
         let mut at = path.parent();
         while let Some(folder) = at {
             if folder.is_dir() {
+                let had = || self.folders.get(folder).or_else(|| self.needed.get(folder));
                 let watch = self
                     .watches
                     .add(folder, mask)
                     .ok()
-                    .or_else(|| self.folders.get(folder).cloned());
+                    .or_else(|| had().cloned());
                 match watch {
                     Some(watch) if self.fixed.contains(&watch) => {
                         self.folders.remove(folder);
-                        self.toward.push(watch);
+                        self.needed.insert(folder.to_owned(), watch.clone());
+                        if !self.waited.contains(&watch) {
+                            self.waited.push(watch);
+                        }
                     }
                     Some(watch) => {
                         self.folders.insert(folder.to_owned(), watch);
@@ -733,15 +732,14 @@ fn holder(file: &Path) -> &Path {
 /// sign-ins' and the system profiles' folders, and one in `told`, the
 /// looks' folder and Joel's word, apart from every other; and none to
 /// a name in `quiet`, what the daemon writes its verdicts by, whatever
-/// else the folder it is in is heard for. A folder in `told` wakes a
-/// judging only while it is in `waited`, the ones a to-do waits
-/// toward a file in.
+/// else the folder it is in is heard for. A name in a folder in
+/// `told` is said with that folder's watch, for the daemon to judge
+/// only while a to-do waits toward a file there.
 fn hear(
     mut inotify: Inotify,
     signals: Vec<WatchDescriptor>,
     told: Vec<Told>,
     quiet: Arc<Mutex<Vec<Unheard>>>,
-    waited: Arc<Mutex<Vec<WatchDescriptor>>>,
     woken: Sender<Woken>,
 ) {
     thread::spawn(move || {
@@ -750,13 +748,10 @@ fn hear(
             let mut signal = false;
             let mut said = false;
             let mut changed = false;
+            let mut beside: Vec<WatchDescriptor> = Vec::new();
             // As the tick that wrote last said them, which is before it
             // wrote, so its own writes are never ahead of this.
             let quiet = quiet.lock().unwrap_or_else(PoisonError::into_inner).clone();
-            let waited = waited
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
             for event in events {
                 // A watch let go says so, with no name, and is heard as
                 // any change: for a folder every to-do needs it is the
@@ -774,18 +769,23 @@ fn hear(
                 // A folder watched for one file alone, as Joel's word's,
                 // tells the shell of that file only, and the looks' of
                 // every name. Either may hold a file a to-do waits on,
-                // as the verdicts are written beside his word, so while
-                // one waits toward it any name but his word's own wakes
-                // a judging too. Otherwise none does: others write
-                // there, at a rate this one doesn't set.
+                // as the verdicts are written beside his word, so a name
+                // there is said with its folder, to wake a judging while
+                // one waits toward it. Otherwise none does: others write
+                // there, at a rate this one doesn't set. His word's
+                // folder itself gone or changed has no name, and is
+                // heard as any change.
                 let for_the_shell = told.iter().find(|t| t.watch == event.wd);
                 if signals.contains(&event.wd) {
                     signal = true;
                 } else if let Some(told) = for_the_shell {
                     let only = told.only.as_deref();
-                    let its = only.is_none_or(|only| event.name == Some(only));
-                    said |= its;
-                    changed |= waited.contains(&event.wd) && (only.is_none() || !its);
+                    said |= only.is_none_or(|only| event.name == Some(only));
+                    if event.name.is_none() {
+                        changed |= only.is_some();
+                    } else if !beside.contains(&event.wd) {
+                        beside.push(event.wd.clone());
+                    }
                 } else {
                     changed = true;
                 }
@@ -797,7 +797,9 @@ fn hear(
             ]
             .into_iter()
             .filter(|(heard, _)| *heard)
-            .try_for_each(|(_, woke)| woken.send(woke));
+            .map(|(_, woke)| woke)
+            .chain(beside.into_iter().map(Woken::Beside))
+            .try_for_each(|woke| woken.send(woke));
             if sent.is_err() {
                 break;
             }
@@ -851,15 +853,7 @@ fn run(
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
     let quiet = Arc::new(Mutex::new(Vec::new()));
-    let waited = Arc::new(Mutex::new(Vec::new()));
-    hear(
-        inotify,
-        signals,
-        told,
-        Arc::clone(&quiet),
-        Arc::clone(&waited),
-        tell.clone(),
-    );
+    hear(inotify, signals, told, Arc::clone(&quiet), tell.clone());
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
@@ -886,8 +880,8 @@ fn run(
         fixed,
         folders: HashMap::new(),
         quiet,
-        waited,
-        toward: Vec::new(),
+        waited: Vec::new(),
+        needed: HashMap::new(),
         named: [None, None],
         facts: Facts::default(),
         follower: sources::Follower::default(),
@@ -961,12 +955,16 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         let mut judge = false;
         let mut said = false;
         for woke in first.into_iter().chain(woken.try_iter()) {
-            judge |= !matches!(woke, Woken::Said);
+            judge |= match &woke {
+                Woken::Said => false,
+                Woken::Beside(folder) => daemon.waited.contains(folder),
+                _ => true,
+            };
             said |= matches!(woke, Woken::Said);
             signalled |= match woke {
                 Woken::Journal(line) => daemon.follower.read(&line),
                 Woken::Signal => true,
-                Woken::Changed | Woken::Said => false,
+                Woken::Changed | Woken::Said | Woken::Beside(_) => false,
                 Woken::Ran { key, check, run } => {
                     daemon.took(&key, &check, run);
                     false
