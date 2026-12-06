@@ -7749,6 +7749,31 @@ mod tests {
         fs::metadata(file).and_then(|meta| meta.modified()).ok()
     }
 
+    // Where the folder is shared, as a room's is, an end that runs
+    // apart from the node reads the node's copy as the node does, so
+    // a file its session's harness lays under the name says nothing
+    // to either: the session neither ends nor is told of again.
+    #[test]
+    fn an_end_apart_reads_the_nodes_copy_under_a_file_laid_over_it_where_shared() {
+        let (dir, node, presence, _) = shared();
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let apart = Folders::open(&mesh, &claims).expect("the end's own store opens");
+        let said = json!({"session": "s-w", "title": "a worker's"});
+        node.put_own_presence("s-w", &said).expect("kept");
+        let found = || apart.presences().into_iter().find(|p| p.session == "s-w");
+        let held = found().expect("the end reads it");
+        assert!(held.lives, "the node wrote it, and the node runs");
+
+        let over = json!({"session": "s-w", "title": "its harness's", "owner": {
+            // Past any machine's highest process id, so never running.
+            "pid": 0x3fff_fff0, "bootId": boot_id(), "startTicks": 7,
+        }});
+        lay(&presence, "s-w", &over, true);
+        let read = found().expect("it still stands");
+        assert!(read.lives, "a file laid over the node's ended its session");
+        assert_eq!(read.body, held.body, "it is read as the node wrote it");
+    }
+
     // The security desk's row of 5 December 2026: a worker machine's
     // presence folder is one every seat's account may write in, so a
     // seat could lay a file there, give one of the node's own another
