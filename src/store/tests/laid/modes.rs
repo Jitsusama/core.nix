@@ -311,21 +311,38 @@ fn a_first_start_that_cant_mark_itself_takes_nothing_until_one_can() {
             "and the log says why"
         );
         assert_eq!(
-            lines_saying("nothing this node's account wrote there is taken as it stood either"),
-            1,
-            "of the account's own too, which waits with theirs"
+            lines_saying("couldn't mark the message folder as first opened"),
+            0,
+            "the account's own waits with theirs, untried"
         );
     }
     fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
-    let second = Folders::open(&mesh, &claims).expect("the folders open");
+    {
+        let second = Folders::open(&mesh, &claims).expect("the folders open");
+        assert_eq!(
+            second.message(&id),
+            Some(says(&id, "GULL0001", "held")),
+            "a start that can mark itself takes what stands"
+        );
+        let mark = fs::read(claims.join("messages.first-closed")).expect("marked");
+        let mark: Value = serde_json::from_slice(&mark).expect("a record");
+        assert!(mark.get("done").is_some(), "and marked done once it is");
+    }
+    // Marked, it is found so whether or not the claims can be written.
+    fs::set_permissions(&claims, fs::Permissions::from_mode(0o500)).expect("read only");
+    let third = Folders::open(&mesh, &claims).expect("the folders open");
+    assert!(third.message(&id).is_some(), "read from its copy");
+    fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
     assert_eq!(
-        second.message(&id),
-        Some(says(&id, "GULL0001", "held")),
-        "a start that can mark itself takes what stands"
+        lines_saying("couldn't mark what other accounts laid in the message folder"),
+        1,
+        "a start that finds theirs marked says nothing of marking it"
     );
-    let mark = fs::read(claims.join("messages.first-closed")).expect("marked");
-    let mark: Value = serde_json::from_slice(&mark).expect("a record");
-    assert!(mark.get("done").is_some(), "and marked done once it is");
+    assert_eq!(
+        lines_saying("couldn't mark the message folder as first opened"),
+        0,
+        "nor the account's own"
+    );
     drop(dir);
 }
 

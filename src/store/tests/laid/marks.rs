@@ -218,49 +218,49 @@ fn a_store_turns_the_stricter_close_on_as_the_mark_is_laid() {
     );
 }
 
-/// The mark is laid only once what stood was taken. While another
-/// process is taking it still, an end that answers lays none, or a
-/// store that saw the mark would refuse and leave out each file that
-/// process hadn't reached yet: it says so and serves with the
-/// stricter close off. The next end lays it, having taken again what
-/// stands then, the line written meanwhile among it.
+/// Ends answer in processes of their own, several at once, and one
+/// alone takes what stood and lays the mark: an end that answers
+/// while another holds the laying waits for it, lays none until that
+/// one lets go, and then finds the mark laid and takes nothing, a
+/// line written since the mark least of all.
 #[test]
-fn an_end_lays_no_mark_while_what_stood_is_being_taken() {
+fn an_end_waits_while_another_end_holds_the_laying_of_the_mark() {
     let (_dir, mesh, claims) = unmarked();
-    let taking = claims.join("messages.first-closed");
-    let began = json!({ "began": now() });
-    fs::write(&taking, began.to_string()).expect("an opening under way");
-    let (end, laid) = end_serves(&mesh, &claims);
-    laid.expect("an end answers");
-    assert!(
-        !claims.join(MARK).exists(),
-        "no mark while one is under way"
-    );
-    assert_eq!(
-        lines_saying("so it leaves the mark for the next end to lay"),
-        1,
-        "and the log says why"
-    );
-    let (id, said) = relayed(&mesh.join("messages"), "w1");
-    let read = end.message(&id);
-    assert_eq!(read.as_ref(), Some(&said), "it serves with the close off");
-    let done = json!({"began": now(), "done": now()});
-    fs::write(&taking, done.to_string()).expect("the opening done");
-    let (next, laid) = end_serves(&mesh, &claims);
-    laid.expect("the next end answers");
-    assert!(claims.join(MARK).is_file(), "the next end lays it");
-    assert_eq!(next.message(&id), Some(said), "having taken what stood");
-    assert!(claims.join("messages-own").join(file(&id)).is_file());
+    let laying = fs::File::create(claims.join("ends.keep-copies.lock")).expect("the lock");
+    laying.lock().expect("held as another end holds it");
+    let (end, laid, since) = std::thread::scope(|scope| {
+        let answering = scope.spawn(|| end_serves(&mesh, &claims));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(
+            !claims.join(MARK).exists(),
+            "no mark while another holds it"
+        );
+        // What the end that held it leaves: each taking marked done,
+        // and the mark.
+        let done = format!(r#"{{"began":{0},"done":{0}}}"#, now());
+        for kind in ["messages", "presence", "leases"] {
+            fs::write(claims.join(format!("{kind}.first-closed")), &done).expect("its marker");
+        }
+        fs::write(claims.join(MARK), now().to_string()).expect("the other's mark");
+        let (since, _) = relayed(&mesh.join("messages"), "w1");
+        laying.unlock().expect("let go");
+        let (end, laid) = answering.join().expect("the end answers");
+        (end, laid, since)
+    });
+    laid.expect("it finds the mark laid");
+    assert_eq!(end.message(&since), None, "and takes nothing written since");
+    assert!(!claims.join("messages-own").join(file(&since)).exists());
 }
 
-/// A taking begun over ten minutes ago and never done was cut short:
-/// it holds no mark off, and the end that answers takes again what
+/// A taking marked begun and never done, as by an end stopped
+/// part-way, holds no mark off: the end that answers holds the
+/// laying alone, so nobody is taking still, and it takes again what
 /// stands and lays its mark.
 #[test]
-fn an_end_takes_again_what_was_cut_short_and_lays_its_mark() {
+fn an_end_takes_again_what_was_begun_and_never_done() {
     let (_dir, mesh, claims) = unmarked();
-    let began = json!({ "began": now() - 11 * 60 * 1000 });
-    fs::write(claims.join("messages.first-closed"), began.to_string()).expect("cut short");
+    let began = json!({ "began": now() });
+    fs::write(claims.join("messages.first-closed"), began.to_string()).expect("begun");
     let (id, said) = relayed(&mesh.join("messages"), "x1");
     let (end, laid) = end_serves(&mesh, &claims);
     laid.expect("an end answers");
@@ -277,15 +277,21 @@ fn an_end_takes_again_what_was_cut_short_and_lays_its_mark() {
 /// An end that can't lay its mark serves with the stricter close off,
 /// and so does every store on the machine: a line an end from before
 /// relays is read as the account's own still. The end that can lay
-/// it later takes again what stands then, so the line written
-/// between is read under the mark too.
+/// it later takes again what stands then, so a line written between
+/// that nothing read is read under the mark too.
 #[test]
 fn an_end_that_cant_lay_its_mark_leaves_the_stricter_close_off() {
     let (_dir, mesh, claims) = unmarked();
+    let messages = mesh.join("messages");
     fs::create_dir(claims.join(MARK)).expect("a folder where the mark goes");
     let (end, laid) = end_serves(&mesh, &claims);
     assert!(laid.is_err(), "it says it couldn't");
-    let (id, said) = relayed(&mesh.join("messages"), "c1");
+    assert_eq!(
+        lines_saying("taking what this node's account wrote in the message folder"),
+        1,
+        "having taken what stood, the once"
+    );
+    let (id, said) = relayed(&messages, "c1");
     let read = end.message(&id);
     assert_eq!(read.as_ref(), Some(&said), "read as its own still");
     assert_eq!(
@@ -293,12 +299,101 @@ fn an_end_that_cant_lay_its_mark_leaves_the_stricter_close_off() {
         1,
         "and the log says the stricter close is off"
     );
+    let (unread, written) = relayed(&messages, "c2");
     fs::remove_dir(claims.join(MARK)).expect("the mark can be laid");
     let (next, laid) = end_serves(&mesh, &claims);
     laid.expect("the next end answers");
     assert!(claims.join(MARK).is_file(), "and lays the mark");
     assert_eq!(next.message(&id), Some(said), "having taken what stood");
-    assert!(claims.join("messages-own").join(file(&id)).is_file());
+    assert_eq!(
+        next.message(&unread),
+        Some(written),
+        "what nothing read too"
+    );
+    assert!(claims.join("messages-own").join(file(&unread)).is_file());
+}
+
+/// The mark is laid only where each taking was marked done: an end
+/// that can't mark one lays none, says why, and serves with the
+/// stricter close off, or every store would refuse from then on
+/// what it left untaken. The next end that can takes it and lays
+/// the mark.
+#[test]
+fn an_end_lays_no_mark_where_a_taking_cant_be_marked() {
+    let (_dir, mesh, claims) = unmarked();
+    let taking = claims.join("presence.first-closed");
+    fs::create_dir(&taking).expect("a folder where the marker goes");
+    let (id, said) = relayed(&mesh.join("messages"), "t1");
+    let (end, laid) = end_serves(&mesh, &claims);
+    let why = laid.expect_err("it says it couldn't").to_string();
+    assert!(
+        why.contains("the presence folder couldn't be marked as taken"),
+        "{why}"
+    );
+    assert!(!claims.join(MARK).exists(), "and lays no mark");
+    let read = end.message(&id);
+    assert_eq!(read.as_ref(), Some(&said), "it serves with the close off");
+    fs::remove_dir(&taking).expect("the marker can be laid");
+    let (next, laid) = end_serves(&mesh, &claims);
+    laid.expect("the next end answers");
+    assert!(claims.join(MARK).is_file(), "and lays the mark");
+    assert_eq!(next.message(&id), Some(said), "having taken what stood");
+}
+
+/// An end that takes again takes the account's own alone: where the
+/// account's marker stands with none of other accounts', theirs were
+/// judged since, and the marker is written over and never taken
+/// away, so nothing of theirs is taken as it stands.
+#[test]
+fn an_end_that_takes_again_takes_nothing_other_accounts_laid() {
+    let (_dir, mesh, claims) = unmarked();
+    let messages = mesh.join("messages");
+    let done = json!({"began": now(), "done": now()});
+    fs::write(claims.join("messages.first-closed"), done.to_string()).expect("taken before");
+    let forged = sent_by("TERN0001", 3_000, "e1");
+    let said = says(&forged, "TERN0001", "as a cell held nowhere here");
+    lay(&day_folder(&messages, &forged), &forged, &said, true);
+    let (id, written) = relayed(&messages, "e2");
+    let (end, laid) = end_serves(&mesh, &claims);
+    laid.expect("an end answers");
+    assert_eq!(
+        end.message(&id),
+        Some(written),
+        "the account's own is taken"
+    );
+    assert_eq!(
+        end.message(&forged),
+        None,
+        "another's is judged, and refused"
+    );
+    assert!(!claims.join("messages-own").join(file(&forged)).exists());
+    assert_eq!(
+        lines_saying("taking what other accounts laid in the message folder"),
+        0,
+        "nothing of theirs is taken as it stood"
+    );
+}
+
+/// A listing that can't list the copies lists nothing, so it never
+/// lists a line an end from before wrote that is left unread: the
+/// node reads a message by its id all the same, from its copy.
+#[test]
+fn a_listing_that_cant_list_the_copies_lists_nothing_left_unread() {
+    let (dir, store, messages, own) = room();
+    if bounds::opens_anything(dir.path()) {
+        return;
+    }
+    let put = sent_by("HERON001", 2_000, "l1");
+    let said = says(&put, "HERON001", "a line put here");
+    assert!(store.put_message(&put, &said).expect("put"), "it is new");
+    let (loose, _) = relayed(&messages, "l2");
+    fs::set_permissions(&own, fs::Permissions::from_mode(0o300)).expect("unlisted");
+    let listed = store.message_ids(0);
+    let read = store.message(&put);
+    fs::set_permissions(&own, fs::Permissions::from_mode(0o700)).expect("its own");
+    assert!(listed.is_empty(), "nothing is listed: {listed:?}");
+    assert_eq!(read, Some(said), "a message put here is read by its id");
+    assert_eq!(store.message(&loose), None, "the loose line stays unread");
 }
 
 /// What other accounts laid is taken before the account's own, so
