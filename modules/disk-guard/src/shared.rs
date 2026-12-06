@@ -44,6 +44,8 @@ impl Shared {
     /// kept costs only disk and one taken costs every machine's copy.
     #[must_use]
     pub fn read(ledgers: &Path, quest: &str) -> Self {
+        // A ledger not there is a quest the share never took up on this
+        // machine, which shares nothing; any other failure keeps it all.
         match fs::read(ledgers.join(format!("{quest}.json"))) {
             Err(error) if error.kind() == ErrorKind::NotFound => Shared::Nothing,
             Err(_) => Shared::Unknown,
