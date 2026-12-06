@@ -18,6 +18,35 @@ fn jobs(named: &[&str]) -> BTreeSet<String> {
     named.iter().map(|job| (*job).to_owned()).collect()
 }
 
+/// Reads `told` back from what a tick would have written of it, as
+/// the next tick does: cadence starts anew at each, holding only what
+/// its file kept. The notes, which a tick prints and never keeps, are
+/// carried over to be asked of.
+fn reread(told: &mut Told) {
+    let notes = std::mem::take(&mut told.notes);
+    let kept = serde_json::to_string(told).expect("what was kept, written");
+    *told = serde_json::from_str(&kept).expect("what was kept, read back");
+    told.notes = notes;
+}
+
+/// What the ticks at each of `at` say of `sessions` as they stand,
+/// each reading back what the last kept (see `reread`).
+fn ticks(told: &mut Told, sessions: &[Quiet], at: &[i64]) -> Vec<Tell> {
+    let mut tells = Vec::new();
+    for now in at {
+        reread(told);
+        tells.extend(due(sessions, told, *now, clock));
+    }
+    tells
+}
+
+/// What a tick at `now` keeps of `sessions`, saying nothing, having
+/// read back what the last kept.
+fn seen(told: &mut Told, sessions: &[Quiet], now: i64) {
+    reread(told);
+    watch(sessions, told, now);
+}
+
 /// One naming no step it can be woken to, as one waiting on an answer
 /// or holding no quest is.
 fn quiet(idle: i64) -> Quiet {
@@ -846,14 +875,22 @@ fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
     );
     // A presence unread at one tick may be one being written: only the
     // second tick running that reads none forgets what was heard.
-    watch(&[], &mut told, asked + WAKE_AFTER);
+    seen(&mut told, &[], asked + WAKE_AFTER);
     let flickered = told.heard.len();
-    watch(&[], &mut told, asked + WAKE_AFTER + 300);
+    seen(&mut told, &[], asked + WAKE_AFTER + 300);
     assert_eq!(
         (flickered, told.heard.len()),
         (1, 0),
         "what was heard was forgotten at one tick's unread presence, or kept past two: {:?}",
         told.heard
+    );
+    assert_eq!(
+        told.notes.last().map(String::as_str),
+        Some(
+            "cadence: what VP50PC heard of session s-1 sitting idle is forgotten: its \
+             presence was read at neither of two ticks."
+        ),
+        "the journal isn't told why what was heard was forgotten"
     );
 }
 
@@ -1140,6 +1177,16 @@ fn what_was_heard_is_forgotten_by_its_own_session_and_quest_alone() {
         working + 60,
         clock,
     );
+    let forgotten = |told: &Told, why: &str| {
+        let note =
+            format!("cadence: what VP50PC heard of session s-1 sitting idle is forgotten: {why}.");
+        told.notes.contains(&note)
+    };
+    assert!(
+        forgotten(&told, "it names another step"),
+        "the journal isn't told it was seen on another step: {:?}",
+        told.notes
+    );
     let done = NOW + 3 * 3600;
     let sits = done + IDLE_FOR;
     let tells = due(&[stepped_from(done), other(sits)], &mut told, sits, clock);
@@ -1159,6 +1206,11 @@ fn what_was_heard_is_forgotten_by_its_own_session_and_quest_alone() {
         told_to_orchestrator(&tells).len(),
         1,
         "idle on another quest, it reached nobody: {tells:?}"
+    );
+    assert!(
+        forgotten(&told, "it is on another quest"),
+        "the journal isn't told it was seen on another quest: {:?}",
+        told.notes
     );
 }
 
@@ -1198,11 +1250,16 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
         spared: false,
         ..spared(at)
     };
-    watch(&[attached(again)], &mut told, again + IDLE_FOR + 300);
-    watch(&[spared(again)], &mut told, again + IDLE_FOR + 600);
-    watch(&[attached(again)], &mut told, again + IDLE_FOR + 900);
-    let back = again + IDLE_FOR + 1200;
-    let tells = due(&[spared(back)], &mut told, back + IDLE_FOR, clock);
+    seen(&mut told, &[attached(again)], again + IDLE_FOR + 300);
+    seen(&mut told, &[spared(again)], again + IDLE_FOR + 600);
+    seen(&mut told, &[attached(again)], again + IDLE_FOR + 900);
+    seen(&mut told, &[spared(again)], again + IDLE_FOR + 1200);
+    // Its presence unread for a tick and it unspared at the next are
+    // two flickers, each one tick's, and no one thing found twice.
+    seen(&mut told, &[], again + IDLE_FOR + 1500);
+    seen(&mut told, &[attached(again)], again + IDLE_FOR + 1800);
+    let back = again + IDLE_FOR + 2100;
+    let tells = ticks(&mut told, &[spared(back)], &[back + IDLE_FOR]);
     assert!(
         tells.is_empty(),
         "one tick unspared made the same spared session news: {tells:?}"
@@ -1210,7 +1267,7 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
     // Spared no longer at two ticks running, as when it attaches again,
     // and then spared anew.
     for tick in [300, 600] {
-        watch(&[attached(back)], &mut told, back + IDLE_FOR + tick);
+        seen(&mut told, &[attached(back)], back + IDLE_FOR + tick);
     }
     let later = back + IDLE_FOR + 900;
     let tells = due(&[spared(later)], &mut told, later + IDLE_FOR, clock);

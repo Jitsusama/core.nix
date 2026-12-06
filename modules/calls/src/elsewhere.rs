@@ -22,8 +22,10 @@
 //!   with no time it can read, is undated, since how old it is can't be
 //!   told.
 //!
-//! A machine's name keeps only a host name's printable ASCII, so no record
-//! steers or hides itself in the terminal or the day it's named in, and at
+//! A machine's name keeps only a host name's letters, digits, dots, dashes
+//! and underscores, so no record steers or hides itself in the terminal or
+//! the day it's named in, sets the priority of a journal line it opens, or
+//! reads as two machines in a list of them, and at
 //! most [`MACHINES_AT_MOST`] machines are kept, so no answer names as many
 //! as it likes; a call past them still counts, and a machine past them on
 //! no call is passed over unremarked.
@@ -133,9 +135,11 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
             .as_str()
             .map(|name| {
                 // A host name's letters: no control, bidi or zero-width
-                // character from a peer reaches a line or the day.
+                // character from a peer reaches a line or the day, nor a
+                // `<` opening a journal line's priority or a `,` a list's
+                // next name.
                 name.chars()
-                    .filter(char::is_ascii_graphic)
+                    .filter(|&c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
                     .take(NAMED_IN)
                     .collect::<String>()
             })
@@ -483,21 +487,23 @@ mod tests {
     }
 
     #[test]
-    fn a_name_keeps_only_printable_ascii() {
+    fn a_name_keeps_only_a_host_names_letters() {
         let heard = judge(
             &[answer(&[
                 record("sk\u{1b}]52;c;aGk=\u{7}iff", NOW, false, &json!({})),
                 record("\u{1b}\u{7}", NOW, false, &json!({})),
                 record("pu\u{202e}n\u{200b}t", NOW, false, &json!({})),
+                record("<0>dinghy, skiff", NOW, false, &json!({})),
+                record("v2s-gcp.node_1", NOW, false, &json!({})),
             ])],
             HERE,
             AT,
         );
         assert_eq!(
             heard.unseen,
-            ["punt", "sk]52;c;aGk=iff"],
-            "a name kept a control, bidi or zero-width character, \
-             or one of nothing but them was named"
+            ["0dinghyskiff", "punt", "sk52caGkiff", "v2s-gcp.node_1"],
+            "a name kept what a host name holds none of, lost what it holds, \
+             or one of nothing but such was named"
         );
     }
 

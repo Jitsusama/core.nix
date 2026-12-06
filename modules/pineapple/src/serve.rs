@@ -249,10 +249,12 @@ fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
 }
 
 /// Gives the other machines the stops they lack, as long as the daemon
-/// serves, journalling each it gave or couldn't, and why the machines
-/// couldn't all be listed each time that changes, not each time it looks.
+/// serves, journalling each it gave or couldn't, as [`Told`] says, and why
+/// the machines couldn't all be listed each time that changes, not each
+/// time it looks.
 fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let mut carrier = pause::carry::Carrier::default();
+    let mut told = Told::default();
     let mut unlisted = Vec::new();
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
@@ -260,55 +262,78 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
         let (gives, listing) = carrier.carry(plan, state, host, at, &mut runs);
         if listing != unlisted {
             for why in &listing {
-                eprintln!("<4>couldn't list every machine to give a stop: {why}");
+                eprintln!(
+                    "<4>couldn't list every machine to give a stop: {}",
+                    pause::one_line(why, "; ")
+                );
             }
             unlisted = listing;
         }
         for one in gives {
-            let wait = carrier
-                .again_at(&one.machine, one.gift)
-                .map_or(0, |until| until.saturating_sub(at));
-            eprintln!("{}", carried_line(&one, wait));
+            if told.tells(&one, at) {
+                let wait = carrier
+                    .again_in(&one.machine, one.gift, &one.name)
+                    .unwrap_or(0);
+                eprintln!("{}", carried_line(&one, wait));
+            }
         }
         std::thread::sleep(CARRY_EVERY);
     }
 }
 
-/// The most characters of any one part a far machine may shape, its name
-/// or its words, that a journal line keeps: well under journald's 48K a
-/// line, past which it cuts a record of its own.
-const SAID_MOST: usize = 400;
+/// How long a failure that lasts goes untold once told, in milliseconds:
+/// an hour, so a machine gone that still lacks a standing stop, tried
+/// each minute, costs the journal a line an hour rather than sixty, as
+/// 38 gone cloud rooms cost it 38 lines a minute on 5 Dec.
+const TELL_AGAIN_MS: u64 = 3_600_000;
+
+/// What the journal was last told of each machine failing to take a stop,
+/// by the machine and the stop's name: what it couldn't take, why, and
+/// when.
+#[derive(Default)]
+struct Told {
+    last: BTreeMap<(String, String), (pause::carry::Gift, String, u64)>,
+}
+
+impl Told {
+    /// Whether `one`, tried at `at`, is journalled: each give that worked
+    /// or couldn't be noted here, and a failure when it's the first, when
+    /// what failed or why has changed, or an hour after it was last told.
+    fn tells(&mut self, one: &pause::carry::Carried, at: u64) -> bool {
+        let key = (one.machine.clone(), one.name.clone());
+        let Some(why) = one.failed.as_ref().filter(|_| !one.machine.is_empty()) else {
+            self.last.remove(&key);
+            return true;
+        };
+        let fresh = self.last.get(&key).is_none_or(|(gift, said, when)| {
+            *gift != one.gift || said != why || at >= when.saturating_add(TELL_AGAIN_MS)
+        });
+        if fresh {
+            self.last.insert(key, (one.gift, why.clone(), at));
+        }
+        fresh
+    }
+}
 
 /// The journal line for `one`, given or not, where one that couldn't be
-/// given is tried again in `wait` milliseconds. It is one short line
-/// whatever the machine said there or calls itself: each run of control
-/// characters in its words or its name becomes a break or a space, and
-/// each is cut to [`SAID_MOST`] characters, so a far machine's output
-/// can't write journal lines, or priorities, of its own here.
+/// given is tried again `wait` milliseconds after it failed. It is one
+/// short line whatever the machine said there or calls itself, each part
+/// made plain by [`pause::one_line`], so a far machine's output can't
+/// write journal lines, or priorities, of its own here.
 fn carried_line(one: &pause::carry::Carried, wait: u64) -> String {
-    let plain = |said: &str, gap: &str| {
-        let whole = said
-            .split(|each: char| each.is_control())
-            .filter(|piece| !piece.is_empty())
-            .collect::<Vec<_>>()
-            .join(gap);
-        match whole.char_indices().nth(SAID_MOST) {
-            Some((cut, _)) => format!("{}...", &whole[..cut]),
-            None => whole,
-        }
-    };
     let what = one.gift.said();
-    let machine = plain(&one.machine, " ");
-    let name = plain(&one.name, " ");
+    let machine = pause::one_line(&one.machine, " ");
+    let name = pause::one_line(&one.name, " ");
     match &one.failed {
         None => format!("gave {machine} {what} {name}"),
         Some(why) if one.machine.is_empty() => {
-            format!("<4>gave {what} {name}, but {}", plain(why, "; "))
+            format!("<4>gave {what} {name}, but {}", pause::one_line(why, "; "))
         }
         Some(why) => format!(
-            "<4>couldn't give {machine} {what} {name}, tried again in {}: {}",
+            "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
+             hourly while it fails so: {}",
             waited(wait),
-            plain(why, "; ")
+            pause::one_line(why, "; ")
         ),
     }
 }
@@ -782,18 +807,34 @@ mod tests {
         let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}(exit status: 255)";
         assert_eq!(
             carried_line(&failed("mac\nfake", why), pause::carry::AGAIN_MS),
-            "<4>couldn't give mac fake the stop joel-1, tried again in a minute: \
-             mycelium: nowhere; <3>forged; [2Kwiped; (exit status: 255)",
+            "<4>couldn't give mac fake the stop joel-1, tried again in a minute, told \
+             again hourly while it fails so: mycelium: nowhere; <3>forged; [2Kwiped; \
+             (exit status: 255)",
             "every control character a far machine says is a break, never a line"
         );
 
-        let flood = format!("{}<0>forged", "x".repeat(60_000));
-        let line = carried_line(&failed(&"m".repeat(60_000), &flood), 0);
+        let wide = "\u{e9}";
+        let flood = format!(
+            "{}<0>forged{} (exit status: 255)",
+            wide.repeat(30_000),
+            wide.repeat(30_000)
+        );
+        let line = carried_line(&failed(&wide.repeat(60_000), &flood), 0);
         assert!(
-            line.len() < 1_000 && !line.contains("<0>"),
-            "a part past the bound is cut, so journald never cuts a record of its own \
-             at a place the machine chose: {} characters",
-            line.len()
+            line.chars().count() < 1_000
+                && !line.contains("<0>")
+                && line.ends_with("(exit status: 255)"),
+            "a part past the bound keeps its start and its end, its exit status, and \
+             nothing between, so journald never cuts a record of its own at a place the \
+             machine chose: {} characters",
+            line.chars().count()
+        );
+
+        let unnoted = failed("", "couldn't note it\n<0>forged");
+        assert_eq!(
+            carried_line(&unnoted, 0),
+            "<4>gave the stop joel-1, but couldn't note it; <0>forged",
+            "a give that couldn't be noted here is one line too"
         );
 
         let given = pause::carry::Carried {
@@ -804,6 +845,66 @@ mod tests {
             carried_line(&given, 0),
             "gave x <3>forged the stop joel-1",
             "a machine's name is one line though it took what it was given"
+        );
+    }
+
+    #[test]
+    fn a_part_past_the_bound_keeps_its_start_and_end_by_character() {
+        let wide = "\u{e9}";
+        assert_eq!(
+            pause::one_line(&wide.repeat(pause::SAID_MOST), " "),
+            wide.repeat(pause::SAID_MOST),
+            "a part at the bound is kept whole"
+        );
+        assert_eq!(
+            pause::one_line(&wide.repeat(pause::SAID_MOST + 1), " "),
+            format!("{} ... {}", wide.repeat(300), wide.repeat(100)),
+            "one past it is cut between characters, never inside one"
+        );
+    }
+
+    #[test]
+    fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
+        let mut told = Told::default();
+        let one = |gift, why: Option<&str>| pause::carry::Carried {
+            name: "joel-1".to_owned(),
+            machine: "gone".to_owned(),
+            gift,
+            failed: why.map(str::to_owned),
+        };
+        let stop = pause::carry::Gift::Stop;
+        let nowhere = one(stop, Some("nowhere (exit status: 255)"));
+        let minutes: Vec<u64> = (0..=120).map(|minute| minute * 60_000).collect();
+        let tellings: Vec<u64> = minutes
+            .iter()
+            .copied()
+            .filter(|at| told.tells(&nowhere, *at))
+            .collect();
+        assert_eq!(
+            tellings,
+            [0, TELL_AGAIN_MS, 2 * TELL_AGAIN_MS],
+            "a stop a gone machine fails each minute is told once an hour"
+        );
+
+        let at = 2 * TELL_AGAIN_MS + 60_000;
+        assert!(
+            told.tells(&one(stop, Some("no answer in 30 s")), at),
+            "new words are told at once"
+        );
+        assert!(
+            told.tells(
+                &one(pause::carry::Gift::Resume, Some("no answer in 30 s")),
+                at
+            ),
+            "and so is a new gift"
+        );
+        assert!(
+            told.tells(&one(stop, None), at),
+            "a give that worked is told"
+        );
+        assert!(
+            told.tells(&nowhere, at + 1),
+            "and a failure after it is told afresh"
         );
     }
 

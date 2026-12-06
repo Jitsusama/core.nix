@@ -133,32 +133,29 @@ fn heard(runtimes: Option<&str>, here: bool) -> Heard {
 }
 
 /// What's said of each peer and node whose calls went unheard. Machines
-/// declaring no call probe are named together in one line: cloud
-/// machines nobody calls from declare none, and a line each, at every
-/// ask, buried what an asker said of itself. Every one is still named,
-/// so one that fell back to a core from before the probe stands out.
+/// alike are named together, one line a kind: cloud machines nobody
+/// calls from declare no call probe, and a clock here a minute behind
+/// dates every peer ahead of it, and a line each, at every ask, buried
+/// what an asker said of itself. Each kind's words are the same however
+/// many it names, so one search follows a machine through a journal,
+/// and every one is still named, so one that fell back to a core from
+/// before the probe can be found.
 #[cfg(target_os = "linux")]
 fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
-    let unseen = match peers.unseen.as_slice() {
-        [] => None,
-        [machine] => Some(format!(
-            "{machine} declares no call probe, so a call there goes unseen"
-        )),
-        machines => Some(format!(
-            "{} machines declare no call probe, so a call on any of them goes unseen: {}",
-            machines.len(),
-            machines.join(", ")
-        )),
+    let named = |machines: &[String], which: &str| {
+        (!machines.is_empty()).then(|| {
+            format!(
+                "machines {which}, so a call on them goes unseen: {}",
+                machines.join(", ")
+            )
+        })
     };
-    let untold = peers.untold.iter().map(|machine| {
-        format!("{machine}'s call probe said nothing lately, so a call there goes unseen")
-    });
-    let undated = peers.undated.iter().map(|machine| {
-        format!(
-            "{machine}'s record is dated ahead of this clock or not at all, \
-             so a call there goes unseen"
-        )
-    });
+    let unseen = named(&peers.unseen, "declaring no call probe");
+    let untold = named(&peers.untold, "whose call probe said nothing lately");
+    let undated = named(
+        &peers.undated,
+        "whose record is dated ahead of this clock or not at all",
+    );
     let unanswered = peers
         .unanswered
         .iter()
