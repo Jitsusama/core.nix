@@ -333,8 +333,10 @@ fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_titl
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
         "attach": ["sh", "-c", "read -r go; printf '\\033]0;its own\\007'; cat"]});
     let running = opened_in(session, Some(&theme));
-    // As it opens, before the cell's program has named anything.
-    running.until_said("the cell's name", titled("\u{2302} Gate on a Room"));
+    // As it opens, before the cell's program has named anything: the
+    // title the node holds for the cell, pi's letter kept.
+    let held = titled("\u{2302} π - Gate on a Room - core.nix");
+    running.until_said("the title the node holds", held);
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until_said("the cell's own title", titled("\u{2302} its own"));
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);

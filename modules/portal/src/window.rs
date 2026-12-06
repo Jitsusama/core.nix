@@ -422,7 +422,10 @@ impl<Out: Write> Window<Out> {
         // A panic on another thread gives the terminal back from its
         // hook, which writes through this same lock: held here, the
         // title is written before the terminal's own is put back, or
-        // not at all.
+        // not at all. That order holds while `out` is the process's
+        // own stdout, as `hold` opens it: its one buffer is flushed in
+        // order by the hook. A writer with a buffer of its own would
+        // need flushing here, under the lock.
         let _whole = stdout().lock();
         if GIVEN.load(Ordering::SeqCst) {
             return Ok(());
@@ -432,10 +435,16 @@ impl<Out: Write> Window<Out> {
 
     /// Titles the terminal by the cell shown: as the window opens, as
     /// another cell takes its place, and as a cell's own program puts
-    /// back the title it found, which was none.
+    /// back the title it found, which was none. The words are what the
+    /// cell's program titled it last, as the node holds that, so the
+    /// title reads from the first as it will once the program says it
+    /// through the join, pi's letter and all: dictation and the
+    /// launcher know the program in a portal by what follows the mark.
+    /// A cell the node holds no title for is titled by its name.
     pub(super) fn title_by_the_cell(&mut self) -> io::Result<()> {
-        let name = self.cell.name.clone();
-        self.title(&name)
+        let words =
+            cells::titled(&self.held, &self.cell.address).unwrap_or_else(|| self.cell.name.clone());
+        self.title(&words)
     }
 
     /// What decides the words in the counts' place: the counts, and
@@ -1162,7 +1171,7 @@ mod tests {
         );
         let written = String::from_utf8_lossy(&opened.window.out).into_owned();
         assert!(
-            written.contains("]0;The Mirror Builds"),
+            written.contains("]0;π - The Mirror Builds - world\u{7}"),
             "the terminal's title still names the cell left"
         );
         // The join left is hung up on and goes, the cell it joined
@@ -2344,7 +2353,9 @@ mod tests {
     #[test]
     fn a_cell_s_title_reaches_the_window_s_terminal() {
         let mut opened = opened("printf '\\033]0;its title\\007'; sleep 30");
-        opened.until_written("its title");
+        // With no mark for the portal in the theme, the words alone,
+        // and no space before them.
+        opened.until_written("\u{1b}]0;its title\u{7}");
     }
 
     #[test]
@@ -2355,32 +2366,46 @@ mod tests {
             "printf '\\033]0;its title\\007'; read -r go; printf '\\033]0;\\007'; sleep 30";
         let mut opened = opened(script);
         opened.window.theme = Theme::of(&[], &[("portal", "\u{2302}")]);
+        // Before the cell's program says a title through the join, the
+        // one the node holds for it, pi's letter and its folder kept.
         opened.window.title_by_the_cell().expect("it's written");
-        opened.until_written("\u{1b}]0;\u{2302} Gate on a Room\u{7}");
+        opened.until_written("\u{1b}]0;\u{2302} π - Gate on a Room - core.nix\u{7}");
         opened.until_written("\u{1b}]0;\u{2302} its title\u{7}");
         // A title of no words is the mark alone, with no space after.
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         opened.until_written("\u{1b}]0;\u{2302}\u{7}");
+        // A cell the node holds no title for is titled by its name.
+        opened.window.held.took(&json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": "", "id": "s1", "standing": "moving"},
+        ]}));
+        opened.window.title_by_the_cell().expect("it's written");
+        opened.until_written("\u{1b}]0;\u{2302} Gate on a Room\u{7}");
     }
 
     #[test]
     fn a_name_put_back_as_the_title_can_t_end_the_title_early() {
         // The cell keeps the title it found, sets its own, and puts
-        // back what it found, which was none: the cell's name stands in.
+        // back what it found, which was none: the title the node holds
+        // for the cell stands in.
         let script = "read -r go; printf '\\033[22;0t\\033]0;its own\\007\\033[23;0t'; \
             printf '\\033]0;done\\007'; sleep 30";
         let mut opened = opened(script);
-        opened.window.cell.name = "Gate\u{7}\u{1b}]52;c;bm8=\u{7} on a Room".to_owned();
+        let more = "π - Gate\u{7}\u{1b}]52;c;bm8=\u{7} on a Room - core.nix";
+        opened.window.held.took(&json!({"records": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": more, "id": "s1", "standing": "moving"},
+        ]}));
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let written = opened.until_written("done");
         let reset = written
             .split('\u{1b}')
             .find(|sequence| sequence.contains("on a Room"))
-            .expect("the name was put back as the title");
+            .expect("the title the node holds was put back");
         assert_eq!(
             reset.matches('\u{7}').count(),
             1,
-            "the name ended its own title: {written:?}"
+            "the title the node holds ended itself early: {written:?}"
         );
     }
 
@@ -2390,7 +2415,7 @@ mod tests {
         let more = "\u{2302}\u{7}\u{1b}]52;c;bm8=\u{7}";
         opened.window.theme = Theme::of(&[], &[("portal", more)]);
         opened.window.title_by_the_cell().expect("it's written");
-        opened.until_written("\u{1b}]0;\u{2302}]52;c;bm8= Gate on a Room\u{7}");
+        opened.until_written("\u{1b}]0;\u{2302}]52;c;bm8= π - Gate on a Room - core.nix\u{7}");
     }
 
     #[test]
