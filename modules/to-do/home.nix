@@ -3,7 +3,10 @@
 # signals, and writes what it found to ~/.local/state/mission/verdicts.json,
 # which the harness settles each to-do by and the mycelium node serves to
 # For You. Every session that needs him writes its to-dos beside it, in
-# mission/waiting, through mesh_wait.
+# mission/waiting, through mesh_wait. The verdicts are kept in
+# mission/verdicts as well, a folder the daemon alone writes, which the
+# harness can give a sandbox read-only where the file beside it, replaced
+# whole at each write, can't be closed to one.
 #
 # A check runs with the user manager's environment as it is when the
 # check runs, read through systemctl, the one every session's shell
@@ -62,6 +65,8 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
           "${mission}/verdicts.json"
           "${mission}/signins"
           "${config.xdg.stateHome}/to-do/core.git"
+          "--own"
+          "${mission}/verdicts"
           "--git"
           (lib.getExe pkgs.git)
           "--journalctl"
