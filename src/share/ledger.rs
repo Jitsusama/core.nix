@@ -1340,6 +1340,76 @@ mod tests {
         drop(shut);
     }
 
+    // What a scan tells of as passed over keeps a leaving machine from
+    // saying it has handed over, so a folder is told of only where a
+    // file this machine carries could lie under it, and one in the
+    // scratch as one in the record is.
+    #[test]
+    fn a_scan_tells_of_a_folder_it_may_not_list_only_where_a_file_it_carries_could_lie() {
+        use super::super::tree::shut::Shut;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let folders = BTreeSet::from(["notes".to_owned()]);
+        let quest = quest(dir.path()).sharing(scratch.clone(), folders);
+        for path in ["README.md", "attachments/a.md"] {
+            write(&quest, path, "one");
+        }
+        for path in ["notes/shut/d.md", "notes/e.md", "logs/f.md"] {
+            let path = scratch.join(path);
+            fs::create_dir_all(path.parent().expect("a file has a folder")).expect("made");
+            fs::write(path, "one").expect("written");
+        }
+        let mut ledger = Ledger::default();
+        ledger.scan(&quest, "skiff").expect("scanned");
+        let held = ledger.files.clone();
+        let paths = [
+            scratch.join("notes/shut"),
+            scratch.join("logs"),
+            quest.record.join("attachments"),
+        ];
+        let Some(shut) = paths
+            .iter()
+            .map(|path| Shut::at(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+
+        // By hand: with no folder of the scratch told of, the file under
+        // one is entered as deleted, and this leg fails.
+        let mut scan = ledger.scan(&quest, "skiff").expect("scanned");
+        scan.unread.sort();
+        assert_eq!(
+            scan.unread,
+            ["record/attachments", "scratch/notes/shut"],
+            "a scratch folder it shares is told of as the record's are, and one it \
+             doesn't share is not"
+        );
+        for key in ["scratch/notes/shut/d.md", "record/attachments/a.md"] {
+            assert_eq!(
+                ledger.files[key], held[key],
+                "and nothing under either is gone"
+            );
+        }
+
+        // By hand: with a folder told of whatever the quest carries,
+        // each of these tells of one, and this leg fails.
+        let alone = quest.clone().readme_alone();
+        let scan = ledger.scan(&alone, "skiff").expect("scanned");
+        assert!(
+            scan.unread.is_empty(),
+            "a quest carrying its README alone tells of no folder beside it: {:?}",
+            scan.unread
+        );
+        let waits = quest.clone().record_waits(true);
+        assert_eq!(
+            ledger.scan(&waits, "skiff").expect("scanned").unread,
+            ["scratch/notes/shut"],
+            "and one whose record waits to move aside tells of none of its record's"
+        );
+        drop(shut);
+    }
+
     #[test]
     fn a_change_within_a_tick_of_a_scan_is_seen() {
         let dir = tempfile::tempdir().expect("a temporary folder");

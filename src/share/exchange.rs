@@ -9706,6 +9706,16 @@ impl Exchange {
 
     fn unread_due_in(&mut self, _id: &str, _wait: Duration) {}
 
+    fn passes_over(
+        &mut self,
+        _id: &str,
+        _quest: &Quest,
+        _walk: &BTreeSet<String>,
+        _due: bool,
+        _unread: Option<Vec<String>>,
+    ) {
+    }
+
     fn unread_wait(&self, _id: &str) -> Option<Duration> {
         None
     }
@@ -9852,6 +9862,11 @@ mod tests {
 
     fn at_home(skiff: &Machine, quest: &str, path: &str) -> Option<String> {
         fs::read_to_string(skiff.places.quests.join(quest).join(path)).ok()
+    }
+
+    /// How many of `lines` hold `words`.
+    fn times(lines: &[String], words: &str) -> usize {
+        lines.iter().filter(|line| line.contains(words)).count()
     }
 
     /// The lines said on this thread that hold `words`.
@@ -10050,21 +10065,10 @@ mod tests {
         let path = own.to_str().expect("a path in words");
         let naming = said_holding(path);
         assert_eq!(
-            naming
-                .iter()
-                .filter(|line| line.contains("passed over"))
-                .count(),
-            1,
-            "the look names it once: {naming:?}"
-        );
-        assert_eq!(
-            naming
-                .iter()
-                .filter(|line| line.contains("handed over"))
-                .count(),
-            1,
-            "and why the hand-over is kept back is said once, however often it is asked, \
-             naming the quest and the path: {naming:?}"
+            (times(&naming, "passed over"), times(&naming, "handed over")),
+            (1, 1),
+            "the look names it once, and why the hand-over is kept back is said once, \
+             however often it is asked, naming the quest and the path: {naming:?}"
         );
         assert!(
             naming.iter().all(|line| line.contains(KEPT_FIRST)),
@@ -10123,6 +10127,94 @@ mod tests {
             said_holding("can be read again").len(),
             1,
             "which the journal says once"
+        );
+    }
+
+    // What holds a hand-over back must be what is passed over now, and
+    // no more: a scan covers the record and the scratch folders it
+    // walks, so it says nothing of the rest; and a journal that named a
+    // path once must name what is left when that changes, in a line a
+    // person can read however many there are.
+    #[test]
+    fn what_is_passed_over_is_kept_by_the_folders_walked_and_named_again_as_it_changes() {
+        let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+        shared(&tern, KEPT_FIRST, "# The first\n");
+        let mut near = tern.exchange(&skiff);
+        let ledger = tern.places.ledgers().look(KEPT_FIRST).expect("its ledger");
+        let quest = near.quest(KEPT_FIRST, &ledger);
+        let set = |names: &[&str]| -> BTreeSet<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        let keys = |keys: &[&str]| Some(keys.iter().map(|key| (*key).to_owned()).collect());
+        let both = ["scratch/notes/own.txt", "scratch/notes/shut"];
+        let (two, notes) = (Some(Duration::from_secs(2)), set(&["notes"]));
+        let again = || said_holding("can be read again").len();
+
+        near.passes_over(KEPT_FIRST, &quest, &notes, false, keys(&both));
+        assert_eq!(near.unread_wait(KEPT_FIRST), two, "two paths passed over");
+        // By hand: with what was passed over in a folder a scan didn't
+        // walk dropped, or a look that scanned nothing taken as one
+        // that read everything, this leg fails.
+        near.passes_over(KEPT_FIRST, &quest, &set(&["logs"]), false, keys(&[]));
+        near.passes_over(KEPT_FIRST, &quest, &set(&[]), false, keys(&[]));
+        near.passes_over(KEPT_FIRST, &quest, &notes, false, None);
+        assert_eq!(
+            (near.unread_wait(KEPT_FIRST), again()),
+            (two, 0),
+            "a scan of other folders, or of nothing, leaves them passed over"
+        );
+
+        // By hand: with a change in what is passed over left unsaid, or
+        // the wait left as long as it had grown, this leg fails.
+        near.passes_over(KEPT_FIRST, &quest, &notes, true, keys(&both));
+        assert_eq!(
+            near.unread_wait(KEPT_FIRST),
+            Some(Duration::from_secs(4)),
+            "a look again that finds the same waits longer"
+        );
+        near.passes_over(KEPT_FIRST, &quest, &notes, true, keys(&both[1..]));
+        assert_eq!(
+            (
+                near.unread_wait(KEPT_FIRST),
+                said_holding("notes/shut").len(),
+                said_holding("notes/own.txt").len()
+            ),
+            (two, 2, 1),
+            "one read since, the other is named again, and looked for as soon as at first"
+        );
+
+        // By hand: with every path named, however many, this leg fails.
+        let many = (0..10).map(|n| format!("scratch/notes/kept-{n}.txt"));
+        near.passes_over(KEPT_FIRST, &quest, &notes, false, Some(many.collect()));
+        let said = said_holding("kept-0.txt");
+        assert!(
+            matches!(&said[..], [one] if one.contains("kept-7.txt")
+                && !one.contains("kept-8.txt")
+                && one.contains("and 2 more")),
+            "eight are named and the rest counted: {said:?}"
+        );
+        near.passes_over(KEPT_FIRST, &quest, &notes, false, keys(&[]));
+        assert_eq!(
+            (near.unread_wait(KEPT_FIRST), again()),
+            (None, 1),
+            "all read, nothing is passed over, which is said once"
+        );
+
+        // By hand: with every quest named, however many, this leg fails.
+        for n in 0..10 {
+            let id = format!("QEST-20261206-KEPT{n:02}");
+            near.passes_over(&id, &quest, &set(&[]), false, keys(&["record/own.txt"]));
+        }
+        assert!(
+            near.keeps_unsaid(),
+            "ten quests each hold a path passed over"
+        );
+        let said = said_holding("handed over");
+        assert!(
+            matches!(&said[..], [one] if one.contains("KEPT07")
+                && !one.contains("KEPT08")
+                && one.contains("and paths of 2 more")),
+            "eight quests are named and the rest counted: {said:?}"
         );
     }
 

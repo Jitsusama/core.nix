@@ -406,7 +406,7 @@ pub(crate) mod shut {
                 path: path.to_owned(),
                 mode: had.permissions().mode() & 0o7777,
             };
-            fs::set_permissions(path, fs::Permissions::from_mode(0)).expect("shut");
+            fs::set_permissions(path, fs::Permissions::from_mode(0o000)).expect("shut");
             let read = if had.is_dir() {
                 fs::read_dir(path).is_ok()
             } else {
