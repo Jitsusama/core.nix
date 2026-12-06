@@ -58,7 +58,7 @@ use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, is_quest};
-use crate::wire::{Document, Kept, Reply, Request, Response};
+use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response};
 
 /// How many quests a link answers at once. A turn is held from the ask
 /// until the answer's line is written ([`Answering::crossed`]), or
@@ -220,12 +220,23 @@ impl Answering {
         tokio::spawn(async move {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
             let end = between.other.clone();
+            // Its node is told who asked, for its own log: the kernel
+            // names this end to it, never the machine it answers for.
+            let asked_by = Some(AskedBy {
+                machine: end.clone(),
+                by: asked.by.clone(),
+            });
             let mut read = tokio::task::spawn_blocking(move || {
                 if let Err(unreached) = reach.judge(&places, &end, &quest) {
                     return Ok(Err(unreached));
                 }
+                let ask = Request::Hypha {
+                    quest,
+                    document,
+                    asked_by,
+                };
                 Client::connect_within(&node, NODE_WITHIN)?
-                    .ask(&Request::Hypha { quest, document })
+                    .ask(&ask)
                     .map(Ok)
             });
             let (answer, went) =
