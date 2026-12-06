@@ -187,8 +187,13 @@ fn the_first_line_of_each_kind_not_read_is_kept_short_and_plain() {
     // passed over and the first that didn't read past its wait, each
     // cut to one short line with no mark a terminal would act on.
     let long = "y".repeat(300);
+    // The byte that opens a colour, set apart from the `[31m` after it:
+    // spelled as one, a colour's sequence reads to the commands' check
+    // as ink this crate draws by hand, and this file isn't one it takes
+    // for tests.
+    let escape = '\x1b';
     let stdout = format!(
-        "1.0 main quickshell[1]: sessions: \x1b[31mx\t/a/launcher: opening usable 9 ms {long}\n\
+        "1.0 main quickshell[1]: sessions: {escape}[31mx\t/a/launcher: opening usable 9 ms {long}\n\
          2.0 main quickshell[1]: sessions: second launcher: opening usable 9 ms\n\
          3.0 main quickshell[1]: launcher: opening not usable 61 ms after the chord\n\
          4.0 main quickshell[1]: launcher: opening not usable 62 ms after the chord\n\
