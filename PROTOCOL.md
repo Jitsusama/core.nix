@@ -8788,7 +8788,70 @@ and the rest only where they apply. The node reads it again as it
 starts, passing over a line it can't read, and holds the newest 2,048,
 never letting one go within the hour that counts or brings a session
 back; once the file has
-grown by 8 MiB and doubled since, it writes it again from those. A start
+grown by 8 MiB and doubled since, it writes it again from those.
+A start let go for room is held on beside those 2,048, and written again
+with them, where it is the newest of its hold: it alone says who asked
+for the session in that hold, what it is called, whose work it does and
+who may end it, so a cell started in the morning keeps all of these
+however many starts the node takes after. What the book counts, lists
+and lets go for room is as it was. Such a line is kept while a session
+the node holds names its hold, whatever its state, one out of reach or
+ended too, or the hold is held on the node's own machine, which the node
+tells the book each time it judges the sessions, and for a day after the
+hold was last started or named: so a link that is down starts no day, a
+hold nothing names keeps its line a day and no longer, and one judgement
+that came up short loses no line. It goes at the first judgement past
+that day; one dated over an hour ahead is taken as long ago, as the
+hour's count takes it, so only a session naming its hold keeps it. It
+stays past the day while an older start of its hold is within the 2,048,
+or that one would be read as the newest of the hold again. Nothing held
+so goes within an hour of the node's first judgement, since a node
+started again knows of no naming before it and each link needs a while
+to bring its machine's sessions; a hold nobody names by then gets no new
+day. A node that judged nothing for a day or more, as a machine asleep
+does, holds no naming fresh enough to keep a line by, so it lets nothing
+go for an hour again. A shorter sleep is read as none, so an hour slept
+through is spent: the first judgement after it lets go a start over a
+day old whose hold no session has named to this node yet. Within such an
+hour the book holds so what its
+file held and what was started since, however many, so a node that is
+never up an hour lets none go; past it at most 16,384, far past any
+count of living holds a node has had: over that, those whose holds were
+started or named longest ago go at the next judgement, a start dated
+over an hour ahead taken as long ago here too, down to 14,336, and the
+log says how many, opening `the book of starts held more starts past its
+bound than it may`; the file is then written again at the next start
+kept, whatever its size, so a node started again reads none of them back
+to let go and say a second time. A writing that fails is tried again
+only once the file has doubled, as any is, and a node started again
+before then reads them back and says so again. Where the first judgement
+past such an
+hour lets any go, the file is written again at the next start kept if it
+is over 8 MiB, and not only once it has doubled: it may have been
+written within the hour, with every start read back. A naming is kept
+only of a hold the book has a line of, so what sessions name grows
+nothing. A start held so is the newest of its hold whatever older start
+of the hold the book still holds within its 2,048, as an agent's that
+counts within the hour outstays the person's after it: the person's is
+the one read, and a book written again and read back reads it so too,
+and holds within its 2,048 what it held, but for agents' starts that had
+left their hour: a reading can let go one that still stood, or leave
+within one that had gone, the oldest of the person's going past the
+2,048 or coming within in its place, and no hold's newest start is lost.
+Of two machines' holds under one held id, the later dated start is the
+newest, and of two dated alike the one whose machine's name sorts last,
+wherever each is held, so the machine an end goes to never moves as a
+line goes for room. Which machine relayed a hold's start, and so may end
+it from afar, is read of that machine's hold alone, whatever another
+machine holds under the id. The day and the hour are read from the
+node's clock,
+as the hour's count is, so a clock set forward spends both at once, but
+for one set a day or more ahead, which is read as a sleep and settles an
+hour again. One set back over an hour leaves every naming dated far
+ahead, and each goes as a start so dated is taken, so that too is read
+as a sleep and settles an hour again, and a hold nobody names within it
+gets no new day.
+A start
 dated up to an hour ahead of an ask counts, as a clock set back leaves
 it; one further ahead doesn't. `mycelium starts` prints whether
 starts are stopped and the newest 100. A start counts on the node an
@@ -12039,8 +12102,9 @@ its hold, so this one rule ends their sprouts too. A sprout's parent
 is the one its newest line in the book of starts names, and a hold
 whose newest line there is no sprout's isn't one. Only for a hold the
 book has no line of is it the one kept in `starts.sprouted`, so a
-sprout whose line the book has let go, as it does for room once 2,048
-newer starts are held, still ends with its parent. Anything else in
+sprout whose line the book has no more, as where a build from before
+let it go for room once 2,048 newer starts were held, or the book held
+more past those than it may, still ends with its parent. Anything else in
 that folder the node looked at, a name or a line that is no id, a
 link, a folder or what isn't a plain file, says nothing and is taken
 away, the log naming it. What it couldn't look at, as where it is out
@@ -14921,7 +14985,8 @@ one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in
 it, or, where none does, by the node's
 book of starts, which keeps the machine each start it holds landed
-on, up to 2048 of them, on disk, so a node started again knows. The
+on, up to 2048 of them and the newest of each hold that lives, on
+disk, so a node started again knows. The
 book forgets nothing a hold ending does, so an end it routes says so,
 and what that machine answers may be that it holds the id no longer.
 A machine sent an end is waited on for the hold's ten seconds and
