@@ -12,8 +12,8 @@
 //! which a sandbox can be given read-only, writes there first, and
 //! reads what was done from there alone as it starts, never from the
 //! file anything may write. While what goes by that folder's name is a
-//! link, it writes no verdicts anywhere and takes nothing as done, and
-//! goes on judging and answering the shell.
+//! link, it writes nothing there and takes nothing as done, and goes on
+//! judging, answering the shell and writing the file its readers read.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),

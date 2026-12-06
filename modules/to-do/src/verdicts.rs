@@ -235,21 +235,26 @@ pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdic
 /// Writes `text` in `own`, the folder the daemon alone writes, where
 /// one is named, and then to `beside`, the file its readers knew first.
 /// Its own folder is held to a folder that is no link at each write.
+/// The file beside is written whatever came of its own: every reader
+/// reads that file, and a fault at a folder none of them reads yet
+/// would otherwise leave them what it said before, for good.
 ///
 /// # Errors
 ///
-/// When either couldn't be written, or its own folder is a link; the
-/// file beside the to-dos is left as it was where the daemon's own
-/// couldn't be.
+/// When either couldn't be written, or its own folder is a link; its
+/// own folder's failure is the one said where both failed.
 pub fn write_both(own: Option<&Path>, beside: &Path, text: &str) -> io::Result<()> {
-    if let Some(own) = own {
+    let kept = own.map_or(Ok(()), |own| {
         make_own(own)?;
-        write_whole(&own.join(KEPT), text)?;
-    }
-    if let Some(holder) = beside.parent() {
-        fs::create_dir_all(holder).map_err(|error| naming(holder, &error))?;
-    }
-    write_whole(beside, text)
+        write_whole(&own.join(KEPT), text)
+    });
+    let told = beside
+        .parent()
+        .map_or(Ok(()), |holder| {
+            fs::create_dir_all(holder).map_err(|error| naming(holder, &error))
+        })
+        .and_then(|()| write_whole(beside, text));
+    kept.and(told)
 }
 
 /// Writes `text` to `path`, in a folder already there, through a file
