@@ -2608,11 +2608,55 @@ mod tests {
                 "one that says nothing, or that it isn't, isn't, and says nothing of it"
             );
         }
-        for misshapen in [r#", "kept": "for good""#, r#", "kept": {"until": 4}"#] {
+        for misshapen in [
+            r#", "kept": "for good""#,
+            r#", "kept": {"until": 4}"#,
+            r#", "kept": "false""#,
+            r#", "kept": """#,
+            r#", "kept": 0"#,
+            r#", "kept": []"#,
+            r#", "kept": {}"#,
+        ] {
             assert_eq!(
                 written(misshapen).kept,
                 Kept::Yes,
                 "a word in a shape this build doesn't read keeps it no less"
+            );
+        }
+    }
+
+    // A word meant as "not kept" but written as `0` or `"false"` kept
+    // the machine for good and nothing anywhere said why it never went.
+    #[test]
+    fn a_kept_in_a_shape_unread_is_told_of_and_a_plain_one_isnt() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let told = |kept: &str| {
+            let said = format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": true, "taints": []{kept}}}"#
+            );
+            fs::write(&file, said).expect("written");
+            let before = crate::lines::said().len();
+            read(&file).expect("it reads");
+            let named = file.display().to_string();
+            crate::lines::said()[before..]
+                .iter()
+                .filter(|line| line.contains(&named) && line.contains("kept"))
+                .count()
+        };
+        for plain in [
+            "",
+            r#", "kept": true"#,
+            r#", "kept": false"#,
+            r#", "kept": null"#,
+        ] {
+            assert_eq!(told(plain), 0, "nothing is told of {plain:?}, read as said");
+        }
+        for misshapen in [r#", "kept": "false""#, r#", "kept": 0"#, r#", "kept": []"#] {
+            assert_eq!(
+                told(misshapen),
+                1,
+                "{misshapen} keeps the machine, and its node's log says so once a read"
             );
         }
     }

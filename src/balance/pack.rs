@@ -970,6 +970,100 @@ mod tests {
         );
     }
 
+    /// `machines` with each of `kept` declaring itself kept.
+    fn keeping<const N: usize>(mut machines: [Machine; N], kept: &[&str]) -> [Machine; N] {
+        for machine in &mut machines {
+            if kept.contains(&machine.name.as_str()) {
+                machine.declared.as_mut().expect("declared").kept = Kept::Yes;
+            }
+        }
+        machines
+    }
+
+    // Every machine tried was the same size, so the verdict read the
+    // same whichever went: one worked out for the kept machine passed
+    // over, beside the name of another, would have gone unseen.
+    #[test]
+    fn the_verdict_is_of_the_machine_named_once_a_kept_one_is_passed_over() {
+        let named = |machines: &[Machine]| {
+            let pack = pack(machines);
+            (pack["emptiest"]["machine"].clone(), pack["verdict"].clone())
+        };
+        // The rest carry their work without skiff, the smallest, and
+        // not without osprey, the largest.
+        let uneven = || {
+            [
+                sized(machine("osprey", 12, 0.0, 100, 3), 384, 100),
+                sized(machine("skiff", 0, 0.0, 10, 1), 48, 10),
+                machine("tern", 30, 0.5, 120, 5),
+            ]
+        };
+        assert_eq!(
+            named(&uneven()),
+            (json!("skiff"), json!("one_fewer")),
+            "with none kept the smallest goes and the rest carry its work"
+        );
+        assert_eq!(
+            named(&keeping(uneven(), &["skiff"])),
+            (json!("osprey"), json!("as_is")),
+            "with it kept the next is named, and the rest can't carry on without that one"
+        );
+        assert_eq!(
+            named(&keeping(packing_without("skiff"), &["osprey", "skiff"])),
+            (json!("tern"), json!("one_fewer")),
+            "one machine alone unkept is the one named, though it holds the most"
+        );
+        let two = [
+            machine("osprey", 0, 0.0, 100, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+        ];
+        assert_eq!(
+            named(&keeping(two, &["skiff"])),
+            (json!("osprey"), json!("one_fewer")),
+            "of two with one kept the other may go, the kept one carrying on alone"
+        );
+    }
+
+    // A kept machine within a host kept nothing: its host was weighed
+    // for it, said nothing of being kept, and was named the one to go.
+    #[test]
+    fn a_kept_machine_is_weighed_and_said_and_keeps_the_host_it_runs_within() {
+        // Kept with work on it, its work and its room still count.
+        let free = pack(&packing_without("skiff"));
+        let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
+        assert_eq!(
+            kept["kept"],
+            json!(["osprey", "tern"]),
+            "the reading names those kept, in order"
+        );
+        assert_eq!(
+            free.get("kept"),
+            None,
+            "and says nothing of it with none kept"
+        );
+        kept.as_object_mut().expect("a pack").remove("kept");
+        assert_eq!(kept, free, "kept machines are weighed as any other");
+
+        let mut guest = machine("wren", 0, 0.0, 10, 0);
+        let declared = guest.declared.as_mut().expect("declared");
+        declared.kept = Kept::Yes;
+        declared.within = Some(crate::declared::Within {
+            machine: "osprey".to_owned(),
+            file: "/run/host/declared.json".into(),
+        });
+        let [osprey, skiff, tern] = packing_without("osprey");
+        let hosting = pack(&[osprey, skiff, tern, guest]);
+        assert_eq!(
+            (
+                hosting["machines"].clone(),
+                hosting["kept"].clone(),
+                hosting["emptiest"]["machine"].clone()
+            ),
+            (json!(3), json!(["osprey"]), json!("skiff")),
+            "a host is kept by the word of a machine within it, so it isn't the one to go"
+        );
+    }
+
     #[test]
     fn a_machine_within_another_is_weighed_as_its_host_alone() {
         let mut guest = machine("skiff", 0, 0.0, 40, 1);
