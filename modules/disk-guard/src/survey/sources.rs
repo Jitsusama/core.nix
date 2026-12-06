@@ -288,23 +288,26 @@ fn ledgers_of(folders: &[PathBuf], workspace: &Path) -> Ledgers {
 /// noting in `world` each ledger that couldn't be read, and why, and each
 /// read whole or not there, for the daemon to say what's new of them.
 fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
-    let mut shared = Shared::Nothing;
-    for folder in &ledgers.folders {
-        let one = Shared::read(folder, &ledgers.quest);
+    ledgers.read_seeing(|folder, one| {
         let mut notes = world.ledger_notes.borrow_mut();
         if let Some(unread) = one.unread() {
             let tail = format!(
                 "can't be read ({}), so all its quest left is kept until it can",
                 unread.why
             );
-            let note = LedgerNote { keeps: true, tail };
+            let place = unread.at.map_or_else(String::new, |(line, column)| {
+                format!("; it went wrong at line {line} column {column}")
+            });
+            let note = LedgerNote {
+                keeps: true,
+                tail,
+                place,
+            };
             notes.noted.insert(unread.ledger.clone(), note);
         } else {
             notes.mended.insert(Shared::ledger(folder, &ledgers.quest));
         }
-        shared = shared.and(one);
-    }
-    shared
+    })
 }
 
 /// Notes in `world` each folder of `ledgers` that isn't there, for the
@@ -317,7 +320,11 @@ fn note_missing(ledgers: &[PathBuf], world: &World) {
         // read has each of its ledgers fail too, which keeps their quests.
         if fs::metadata(folder).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
             let tail = "isn't there, so no quest is read as shared through it".to_owned();
-            let note = LedgerNote { keeps: false, tail };
+            let note = LedgerNote {
+                keeps: false,
+                tail,
+                place: String::new(),
+            };
             notes.noted.insert(folder.clone(), note);
         } else {
             notes.mended.insert(folder.clone());

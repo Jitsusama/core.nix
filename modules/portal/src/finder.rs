@@ -23,10 +23,10 @@ use crate::theme::Theme;
 
 /// The squares of shade kept clear at each side of the float's words,
 /// and the rows of it over and under them.
-const STEP: (u16, u16) = (2, 1);
+pub(crate) const STEP: (u16, u16) = (2, 1);
 /// The squares of the cell left showing at each side of the float, and
 /// the rows of it over and under.
-const AROUND: (u16, u16) = (2, 1);
+pub(crate) const AROUND: (u16, u16) = (2, 1);
 /// The rows the float's title, its prompt and its hairline take.
 const HEAD: u16 = 3;
 /// The fewest squares across the float's words, and the fewest rows of
@@ -244,14 +244,14 @@ fn counted(count: usize) -> String {
     said
 }
 
-/// The styles the float draws in, each on the floats' shade.
-struct Inks {
-    shade: Style,
+/// The styles a float draws in, each on the floats' shade.
+pub(crate) struct Inks {
+    pub(crate) shade: Style,
     strong: Style,
-    text: Style,
-    muted: Style,
+    pub(crate) text: Style,
+    pub(crate) muted: Style,
     rule: Style,
-    accent: Style,
+    pub(crate) accent: Style,
     /// The chosen row's ground, under its name and under its address,
     /// which is a hint and so drawn in text there, since muted words
     /// can't be read on the selection.
@@ -260,7 +260,7 @@ struct Inks {
 }
 
 impl Inks {
-    fn of(theme: &Theme) -> Self {
+    pub(crate) fn of(theme: &Theme) -> Self {
         let ground = theme.ink("sunken");
         let on = |role: &str| Style::inked(theme.ink(role)).on(ground);
         let selection = theme.ink("selection");

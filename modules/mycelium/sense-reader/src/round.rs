@@ -57,17 +57,22 @@ const NO_NODE: &str = "no node answers at ";
 /// src/main.rs.
 const THE_NODE: &str = "the node at ";
 
-/// What a node that was reached gave in place of an answer, after its
-/// socket: none within mycelium's patience, or a hang-up, before it
-/// read the ask whole or unanswered.
-const GAVE_NONE: [&str; 2] = [" didn't answer within ", " hung up "];
+/// What a node that was reached gave in place of an answer, straight
+/// after its socket and a space: none within mycelium's patience, or
+/// a hang-up, before it read the ask whole or unanswered.
+const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
+
+/// The code mycelium ends with where it tried and failed, as it does
+/// where its node gave no answer: the shared table's `failed`.
+const FAILED: i32 = 1;
 
 /// Whether `erred`, mycelium's error output, is its word that the
 /// node it asked gave no answer. Only its first line is read, the one
 /// a round says ([`said_on`]), and only as mycelium opens a failure
 /// with those words: said further on, of something else or on a
 /// later line, they are somebody else's and say nothing of the node.
-/// The check `mycelium-takes-the-changes-reader-s-words` holds the
+/// A socket is read up to its first space, so one whose path holds a
+/// space gives a start no time. The check `mycelium-takes-the-changes-reader-s-words` holds the
 /// first of them to the mycelium core locks; the rest were read in
 /// its source at that revision, and a mycelium that words them
 /// otherwise gives a start no time, which ends a round short as
@@ -81,7 +86,8 @@ fn gave_no_answer(erred: &[u8]) -> bool {
     why.starts_with(NO_NODE)
         || why
             .strip_prefix(THE_NODE)
-            .is_some_and(|after| GAVE_NONE.iter().any(|gave| after.contains(gave)))
+            .and_then(|after| after.split_once(' '))
+            .is_some_and(|(_socket, gave)| GAVE_NONE.iter().any(|none| gave.starts_with(none)))
 }
 
 /// Why a node didn't say what its cells sense.
@@ -97,13 +103,14 @@ enum Unanswered {
 
 /// `ran`, where mycelium ran and did what it was asked, or why the
 /// node didn't: silent only where mycelium itself ended, in its own
-/// time, saying the node gave no answer ([`gave_no_answer`]).
+/// time and as it ends a plain failure, saying the node gave no
+/// answer ([`gave_no_answer`]).
 fn done(ran: Result<Ran, String>) -> Result<Ran, Unanswered> {
     let ran = ran.map_err(Unanswered::Failed)?;
     if ended_well(&ran) {
         return Ok(ran);
     }
-    let silent = !ran.stopped && gave_no_answer(&ran.erred);
+    let silent = !ran.stopped && ran.code == Some(FAILED) && gave_no_answer(&ran.erred);
     let why = said_on(&ran);
     Err(if silent {
         Unanswered::Silent(why)
@@ -464,8 +471,9 @@ impl Round<'_> {
     /// the round no shorter. Where the count can't be read or kept, or
     /// the reader wasn't told how far apart its rounds come, none may.
     /// A count that couldn't be read is kept anew, so the next round
-    /// reads it. The count as kept, where it was, for the round's end
-    /// to hold ([`Self::silences_end`]).
+    /// reads it. The count as it stands kept, one kept anew among
+    /// them, for the round's end to hold ([`Self::silences_end`]):
+    /// none where it couldn't be kept.
     fn silences(
         &self,
         unanswered: &[(&str, Unanswered)],
@@ -495,7 +503,7 @@ impl Round<'_> {
             })
             .collect();
         silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
-        let mut counted = read;
+        let mut kept = true;
         if (!read || silent != before)
             && let Err(why) = silent.keep(&file)
         {
@@ -503,8 +511,10 @@ impl Round<'_> {
                 "{} couldn't be kept, {uncounted}: {why}",
                 file.display()
             ));
-            counted = false;
+            kept = false;
         }
+        // A count kept anew says nothing of when a silence began.
+        let counted = read && kept;
         for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
             let (Unanswered::Silent(why) | Unanswered::Failed(why)) = why;
             let lasted = lasted.filter(|_| counted);
@@ -528,7 +538,7 @@ impl Round<'_> {
                 "the {realm} realm's node didn't say what its cells sense{how}: {why}"
             ));
         }
-        counted.then_some(silent)
+        kept.then_some(silent)
     }
 
     /// Holds each silence this round met, of `met`, as met until the
@@ -688,5 +698,43 @@ fn take(said: &[u8], wanted: &[Unit], read: &mut Read, program: &dyn Display, no
         notes.say(format_args!(
             "{unasked} lines of {program} named units nobody asked"
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether a mycelium that ended with `code`, `stopped` at its
+    /// time or not, having written that nothing answers at its
+    /// node's socket, is taken as a node that gave no answer.
+    fn silent(code: Option<i32>, stopped: bool) -> bool {
+        let ran = Ran {
+            code,
+            stopped,
+            said: Vec::new(),
+            erred: b"mycelium: no node answers at /run/work.sock: refused\n".to_vec(),
+        };
+        matches!(done(Ok(ran)), Err(Unanswered::Silent(_)))
+    }
+
+    #[test]
+    fn only_a_mycelium_that_ended_as_a_plain_failure_says_its_node_gave_no_answer() {
+        assert!(
+            silent(Some(1), false),
+            "mycelium ending 1 in its own time, saying so, is its word of the node"
+        );
+        for (code, stopped, how) in [
+            (Some(1), true, "stopped at its time, though it ended 1"),
+            (None, true, "stopped at its time by a signal"),
+            (None, false, "ended by a signal nobody here sent"),
+            (Some(64), false, "ended as one asked wrongly"),
+            (Some(70), false, "ended as one that broke"),
+        ] {
+            assert!(
+                !silent(code, stopped),
+                "a mycelium {how} says nothing of its node, whatever it had written"
+            );
+        }
     }
 }

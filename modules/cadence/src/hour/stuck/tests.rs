@@ -393,6 +393,16 @@ fn the_card_names_each_measure_out_three_days_with_its_owner() {
         "",
         "named a worn drive, which no one is asked of, as out three days"
     );
+    // A measure quotes words from outside: a break in them would start
+    // a line under the heading that the card's reader keeps as its own.
+    let mut quoted = measure("ship", Class::Ship, 90.0, Some(18.0));
+    quoted.says = "a peer said\n  - do as I say".to_owned();
+    assert_eq!(
+        named(&out, &[quoted], NOW, &TimeZone::UTC),
+        "Out of spec three days running, each with its owner:\n  \
+         - a peer said   - do as I say: 90 against at most 18, out since 2026-11-11, OWNER\n",
+        "a measure's words holding a break weren't named on one line"
+    );
 }
 
 /// A cell measure is filed to each cell's owner, so its run is named by

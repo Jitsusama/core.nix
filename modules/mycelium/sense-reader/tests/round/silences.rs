@@ -193,6 +193,34 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
 }
 
 #[test]
+fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure() {
+    for other in [
+        // Said of the node at its socket, but further on than where
+        // mycelium says a node gave none: of something else.
+        "1 mycelium: the node at /run/work.sock refused it: its store hung up again",
+        "1 mycelium: the node at /run/work.sock answered that it didn't answer within 4s",
+        // As mycelium says a node gave none, but not ending as it
+        // ends then, on 1: a mycelium that ends otherwise met
+        // something else, whatever it had written.
+        "64 mycelium: no node answers at /run/work.sock: refused",
+        "70 mycelium: the node at /run/work.sock didn't answer within 4s",
+        // A socket is read up to its first space, so one whose path
+        // holds a space is read as said of something else.
+        "1 mycelium: the node at /run/my node/work.sock hung up unanswered: reset",
+    ] {
+        let machine = told_every(60);
+        fs::write(machine.at("fails-wants-work"), other).expect("how mycelium fails");
+        let (outcome, notes) = machine.round(&["home", "work"], 1000);
+        assert_eq!(
+            (outcome.short().as_deref(), outcome.starting),
+            (SHORT, names(&[])),
+            "{other}: only mycelium's plain failure, saying straight after the socket \
+             that its node gave no answer, is a node that may be starting: {notes}"
+        );
+    }
+}
+
+#[test]
 fn a_mycelium_stopped_at_its_time_is_no_node_starting_whatever_it_said() {
     let mut machine = told_every(60);
     let said = "mycelium: no node answers at /run/work.sock: refused";
@@ -387,6 +415,36 @@ fn a_silence_that_cant_be_read_is_given_no_time_and_is_counted_from_then() {
 }
 
 #[test]
+fn a_count_kept_anew_is_held_to_its_rounds_end_as_any_other_is() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(361);
+    fs::write(machine.at("state/silent.json"), "{\"work\": ").expect("half a file");
+
+    let (short, notes) = round_at(&machine, 1000);
+
+    assert_eq!(
+        short.as_deref(),
+        SHORT,
+        "a count that can't be read gives no silence any time: {notes}"
+    );
+    assert_eq!(
+        machine.text("state/silent.json"),
+        r#"{"work":[1000,1361]}"#,
+        "but the round kept it anew, so it is held as met until the round's end, which \
+         the next round's wait is counted from"
+    );
+
+    let (short, notes) = round_at(&machine, 1421);
+
+    assert_eq!(
+        (short.as_deref(), notes),
+        (SHORT, unsaid(", and first gave no answer 421 s ago")),
+        "so a round that ran six minutes lets go of no silence it counted anew, and the \
+         next round doesn't take the same silence for a new one"
+    );
+}
+
+#[test]
 fn a_count_that_cant_be_read_is_put_right_though_every_node_answers() {
     let machine = told_every(60);
     machine.wants("work", &[]);
@@ -405,7 +463,10 @@ fn a_count_that_cant_be_read_is_put_right_though_every_node_answers() {
 
 #[test]
 fn a_silence_that_cant_be_kept_is_given_no_time() {
-    let machine = told_every(60);
+    let mut machine = told_every(60);
+    // The round runs a second, so its end would hold a count had
+    // its start handed it one, and would say so where it couldn't.
+    machine.ran = Duration::from_secs(1);
     fs::create_dir(machine.at("state/silent.json.new")).expect("a folder where the draft goes");
 
     for now in [1000, 1060] {

@@ -178,10 +178,19 @@ fn merges(
             .filter_map(|time| time.parse::<i64>().ok())
             .min();
         // What the merge brought onto the line it joined, not what that
-        // line gained meanwhile.
+        // line gained meanwhile. A file it moved is both the path it
+        // left and the one it took: read as a rename it would be the
+        // new path alone, and a file is judged by its path.
         let files = git(
             checkout,
-            &["diff", "-z", "--name-only", line_before, merge],
+            &[
+                "diff",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                line_before,
+                merge,
+            ],
             None,
         )?;
         let files = String::from_utf8_lossy(&files)
@@ -370,11 +379,14 @@ mod tests {
         let path = folder.path();
         let empty = ["commit", "-q", "--allow-empty", "-m"];
         commit_at(path, 1_000, &["init", "-q", "-b", "main"]);
+        std::fs::write(path.join("moved.rs"), "fn moved() {}\n").expect("no file to move");
+        commit_at(path, 1_000, &["add", "moved.rs"]);
         commit_at(path, 1_000, &[empty.as_slice(), &["start"]].concat());
         commit_at(path, 2_000, &["checkout", "-q", "-b", "change"]);
         commit_at(path, 2_000, &[empty.as_slice(), &["first edit"]].concat());
         std::fs::write(path.join("notes.md"), "an edit\n").expect("the edit wasn't written");
         commit_at(path, 2_600, &["add", "notes.md"]);
+        commit_at(path, 2_600, &["mv", "moved.rs", "kept.rs"]);
         commit_at(path, 2_600, &["commit", "-q", "-m", "second edit"]);
         commit_at(path, 3_000, &["checkout", "-q", "main"]);
         std::fs::write(path.join("other.md"), "meanwhile\n").expect("main's edit wasn't written");
@@ -408,8 +420,9 @@ mod tests {
         );
         assert_eq!(
             timed[0].files,
-            ["notes.md"],
-            "the merge's files weren't what it brought, without main's meanwhile"
+            ["kept.rs", "moved.rs", "notes.md"],
+            "the merge's files weren't what it brought, without main's meanwhile, a moved \
+             file's two paths among them"
         );
         let later = merged(checkout, "main", START + 6_000, 0, 0).expect("the merges weren't read");
         assert!(

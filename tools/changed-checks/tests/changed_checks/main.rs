@@ -130,12 +130,13 @@ esac
 /// nix 2.35.6 said on 6 December, a list with an entry a word and each
 /// entry's `drvPath`, and one that fails says nothing there. A word's
 /// derivation is its file, or what the tree's checks have for the check
-/// it names, written from the root as a store writes one; once a test
+/// it names, as they write it; once a test
 /// writes `moved`, each check that lists comes to another, as a tree
 /// that changed since it was evaluated gives. It says `json-said`
 /// in the list's place once a test writes that, and the list six
 /// hundred times over, more than a pipe holds, once one writes
-/// `says-much`. Asked how many
+/// `says-much`. A build that ends well says `passing.said` as its log
+/// once a test writes that. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -231,6 +232,7 @@ case "$1" in
     set -- $lost
     [ $# -ge 2 ] && summed "$@" >&2
     [ $# -eq 0 ] || exit 1
+    [ ! -e "$STAND_IN/passing.said" ] || cat "$STAND_IN/passing.said" >&2
     [ -n "$json" ] || exit 0
     if [ -e "$STAND_IN/json-said" ]; then cat "$STAND_IN/json-said"; exit 0; fi
     times=1

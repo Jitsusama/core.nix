@@ -415,6 +415,23 @@ fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
     assert_eq!(running.ended(), Some(0));
 }
 
+#[test]
+fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window() {
+    let running = running("echo ready; sleep 300");
+    running.until("the cell", |rows| rows[0] == "ready");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(" ");
+    // No key follows the leader, so only the window waking itself
+    // draws them.
+    running.until("the leader's verbs named", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "w  close  leaves the cell running")
+    });
+    running.type_in("w");
+    assert_eq!(running.ended(), Some(0));
+}
+
 /// Runs the portal with no terminal, and gives its code and what it said.
 fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
     let ran = Command::new(PORTAL)

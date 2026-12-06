@@ -15,6 +15,7 @@
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `theme`: the account's roles and marks.
+//! - `verbs`: the float that names the leader's verbs.
 //! - `window`: the loop that hears the terminal, the cell and the node.
 
 pub mod cell;
@@ -30,4 +31,5 @@ pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod theme;
+pub mod verbs;
 pub mod window;

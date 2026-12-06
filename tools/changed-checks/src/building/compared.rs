@@ -35,8 +35,18 @@ use serde_json::Value;
 
 use super::named;
 
-/// How much of a derivation Nix named is said again.
+/// How much of a line of Nix's, or of a derivation, is said again.
 const SAID_AT_MOST: usize = 300;
+
+/// A line of Nix's, or a derivation Nix or a flake named, as it is
+/// said again: another program's words, read by a session told to
+/// act, so cut short and without control characters.
+pub(super) fn again_said(line: &str) -> String {
+    line.chars()
+        .filter(|c| !c.is_control())
+        .take(SAID_AT_MOST)
+        .collect()
+}
 
 /// How the checks of a first build, or of a build alone, were built
 /// where one is held: from the flake, in a tree no commit pins.
@@ -61,6 +71,27 @@ const STRANGE: &str = "the checks came to derivations this run compared for none
 const UNNAMED: &str = "Nix didn't say as which derivations, so whether they are the ones this \
                        run compared isn't known, and that build is taken as failed though it \
                        passed";
+
+/// What is said of the checks a build that failed built from the
+/// tree as it stands.
+const UNHELD: &str = "in a build that failed, which Nix names nothing of, so a file saved \
+                      since this run compared the tree may be what failed and running again \
+                      tells";
+
+/// Say which of `targets`, each handed to Nix by the word beside it
+/// in `words`, a build that failed built from the tree as it stands.
+/// Nix names nothing of such a build, so it is held to nothing, and
+/// its reader would look for the failure in the change compared.
+pub(super) fn unheld(targets: &[&str], words: &[String]) {
+    let read: Vec<&str> = targets
+        .iter()
+        .zip(words)
+        .filter(|(_, word)| !word.ends_with("^*"))
+        .map(|(name, _)| *name)
+        .collect();
+    let said = named(&format!("{AS_IT_STANDS} {UNHELD}"), &read);
+    eprintln!("changed-checks: {said}");
+}
 
 /// The derivations Nix said a build built, in `said`, what it wrote on
 /// its standard output asked for `--json`: nix 2.35.6 writes a list,
@@ -106,21 +137,43 @@ impl Compared<'_> {
         if !other.is_empty() {
             return Some(line(MOVED, &other));
         }
-        // Another program's words, so said without control
-        // characters and cut short.
         let strange: Vec<String> = built
             .iter()
-            .filter(|built| !self.checks.iter().any(|(_, compared)| compared == built))
-            .map(|built| {
-                built
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(SAID_AT_MOST)
-                    .collect()
-            })
+            .filter(|built| self.compared_for_none(built))
+            .map(|built| again_said(built))
             .collect();
         let strange: Vec<&str> = strange.iter().map(String::as_str).collect();
         (!strange.is_empty()).then(|| line(STRANGE, &strange))
+    }
+
+    /// Whether `built`, a derivation Nix named, is one the run
+    /// compared for none of the checks.
+    fn compared_for_none(&self, built: &str) -> bool {
+        !self.checks.iter().any(|(_, compared)| *compared == built)
+    }
+
+    /// What is said after the line of checks built as other
+    /// derivations: the first of them, the derivation compared for
+    /// it, and one Nix named that was compared for no check. By the
+    /// two a reader tells a tree that moved from a Nix that names a
+    /// derivation in another spelling than its evaluation wrote: one
+    /// real build showed nix 2.35.6 names it letter for letter, and
+    /// no case can show that of every Nix. None where each check was
+    /// built as compared, or Nix named nothing this can read, which
+    /// that line says.
+    pub fn spelled(&self, said: &[u8]) -> Option<String> {
+        let built = derivations(said)?;
+        let moved = |(_, compared): &&(&str, &str)| !built.contains(*compared);
+        let (name, compared) = self.checks.iter().find(moved)?;
+        let named = match built.iter().find(|built| self.compared_for_none(built)) {
+            Some(stranger) => again_said(stranger),
+            None if built.is_empty() => "none".to_owned(),
+            None => "only derivations compared for other checks".to_owned(),
+        };
+        let compared = again_said(compared);
+        Some(format!(
+            "{name} was compared as {compared}, and Nix named {named}"
+        ))
     }
 
     /// Whether the build, having passed and written `said` on its
@@ -130,6 +183,9 @@ impl Compared<'_> {
         let unmet = self.unmet(said);
         if let Some(unmet) = &unmet {
             eprintln!("changed-checks: {unmet}");
+            if let Some(spelled) = self.spelled(said) {
+                eprintln!("changed-checks: {spelled}");
+            }
         }
         unmet.is_none()
     }

@@ -165,6 +165,18 @@ pub struct LedgerNote {
     pub keeps: bool,
     /// The rest of the sentence after the path.
     pub tail: String,
+    /// Where in a ledger it went wrong, said after `tail` but not judged
+    /// by, since a ledger rewritten at a new length moves it; empty where
+    /// there's no place to say.
+    pub place: String,
+}
+
+impl LedgerNote {
+    /// Whether this says what `other` says, all but where.
+    #[must_use]
+    pub fn says_as(&self, other: &LedgerNote) -> bool {
+        self.keeps == other.keeps && self.tail == other.tail
+    }
 }
 
 /// What a survey found of mycelium's ledgers: what it noted of each it
@@ -194,7 +206,7 @@ impl LedgerNotes {
         }
         let mut anew = Vec::new();
         for (path, note) in self.noted {
-            if said.get(&path) != Some(&note) {
+            if said.get(&path).is_none_or(|was| !note.says_as(was)) {
                 said.insert(path.clone(), note.clone());
                 anew.push((path, note));
             }
