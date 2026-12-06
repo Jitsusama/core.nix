@@ -66,6 +66,22 @@ pub fn refused_as_anothers(why: String) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, Anothers(why))
 }
 
+/// Why a parked presence stood against the node's own presence of its
+/// session ([`Store::put_own_presence`]), as that refusal says after
+/// whose the session is: the process it names may be long gone, so
+/// each clause that kept the park is said in words of its own.
+pub(crate) const PARK_NAMES_NO_WAKE: &str = "its park names no hold that wakes it";
+pub(crate) const PARK_NAMES_A_WAKE_SAID_BELOW_NONE: &str =
+    "its park names a hold that wakes it, and this presence is said below none";
+pub(crate) const PARK_NAMES_ANOTHER_WAKE: &str =
+    "its park names another hold than the one this presence is said below";
+pub(crate) const PARK_NAMES_NO_PROCESS: &str =
+    "its park names no process that wrote it, of which nothing can be asked";
+pub(crate) const PARKS_WRITER_NOT_ENDED: &str =
+    "the process that wrote its park hasn't ended, or another has its number where no start reads";
+pub(crate) const PARK_OVER_A_HELD_PRESENCE: &str =
+    "its park was laid over a presence this node held of it";
+
 /// Whether `error` is the refusal of a presence whose session is
 /// another's ([`refused_as_anothers`]), and no other refusal.
 #[must_use]
@@ -686,6 +702,14 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// parked or woken: that refusal alone is [`refused_as_anothers`],
     /// which the node ends its hold of the session on, and with it the
     /// store keeps nothing of what the node said of the session before.
+    /// A parked one gives way, though, where the node holds no presence
+    /// of the session, the process that wrote the park has ended and
+    /// the park's `wake` is the one `body` says; where it stands, the
+    /// refusal says which of those kept it. So the `wake` in `body`
+    /// decides whose park is written over, and the store takes it as
+    /// given: whoever calls this must have taken away any `wake` a
+    /// session said and set the node's own word, the hold the process
+    /// that connected runs below, or none.
     /// One whose facts don't read is refused as invalid data before
     /// anything is written, and any other refusal is the write's own;
     /// neither says whose the session is, so what was kept before
