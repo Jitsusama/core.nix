@@ -10121,13 +10121,40 @@ link alone, and the node writes each `Lent` it answers as a line:
 then `"Done"`; or `{"Refused": {"status", "why"}}`, before the head or
 after it, which ends it. A node named no lender refuses every lend 403,
 so a lender's own node hands none on. One whose lender no link reaches
-now, or whose link ends before the lender said anything of it, asks it
-again every quarter second for up to two minutes, since a lender's
-node restarting ends every link to it for a few seconds; it then
-refuses it 503. One whose link ends partway through its answer is
-refused 503 at once, since pi's answer has begun, as is one the link
-took but the lender never answered, which asking again might lend
-twice. A client that hangs up lets the lend go, waiting or not.
+now asks each other machine a link here reaches for the lend at once,
+in the order of their names and once a lend, and never while a link to
+its lender stands, whatever that lender answers. Each machine asked
+judges for itself: a room lends a room beside it of what it was handed,
+as below, and any other refuses. One that refuses, says nothing
+before its link ends, or can't be asked at all, as one too old to
+lend, is passed over for the next. One whose link ended after it took
+the lend may have asked it upstream, so the next may ask it again, as
+pi asking again would. A link's end asks a lend only of an end whose
+name a pinned key or a dialled line proved, whatever that end says or
+declares it is, and never of a worker of its own machine: it refuses
+each 403 itself, naming the machine and the proof missing. That holds
+for the lender too, so a borrower whose lender's link nothing proved
+borrows nothing. So a lender's node restarting, which ends every link
+to it for a few seconds, borrows beside it for that gap, bounded by
+the part of its day a room lends the rooms beside it. Where none
+lends, or its lender's link ends before the lender said anything of it, the node
+asks its lender again every quarter second for up to two minutes; it
+then refuses it 503, saying too what each machine asked beside it
+said, or that no link reaches one. Its journal says once that lends go
+to the rooms beside it, and once that they go to its lender again,
+each time that changes. A node whose lender's last word refused it
+whatever it asks, as cut off, as lent nothing, or as past its day's
+cap, asks no machine beside it while no link reaches that lender: it
+refuses the lend at once with that status and those words, until the
+lender lends to it again, so no hand beside it lends past a cut or a
+cap. A refusal of one request's shape, or a failure, keeps nothing
+and lets nothing go. It keeps this in memory alone, so not through
+its own start; and a capped room whose lender stays away past the
+day's turn borrows nothing until that lender answers. One whose link
+ends partway through its answer is refused 503 at once, since pi's
+answer has begun, as is one the link took but the lender never
+answered, which asking again might lend twice. A client that hangs
+up lets the lend go, waiting or not.
 
 A lender may hand a borrowing machine a budget of its own instead.
 Its file's vm entry names one as `"hands": NAME`, a budget whose
