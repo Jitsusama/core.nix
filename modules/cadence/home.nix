@@ -115,6 +115,7 @@
 }:
 let
   cfg = config.jitsusama.cadence;
+  owners = import ./owners.nix { inherit lib; };
   package = pkgs.callPackage ./package.nix { };
   spec = pkgs.callPackage ./spec/package.nix { };
   # The path's sampler, shellcheck run on it as it builds.
@@ -501,29 +502,15 @@ in
     # order's names are refused the same marks by their type.
     assertions =
       lib.mapAttrsToList (prefix: address: {
-        assertion =
-          prefix != "hour:"
-          && !(lib.hasInfix "=" prefix)
-          && lib.all (mark: !(lib.hasInfix mark "${prefix}${address}")) [
-            "\n"
-            "\r"
-            "\\"
-            "%"
-            "$"
-          ];
+        assertion = owners.carried prefix address;
         message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a return, a backslash, a `%` or a `$`.";
       }) cfg.owners
-      # Held here as the hour holds it (src/hour/owing.rs, `address`), so a
-      # line that names no reader stops the build that brings it in, where
-      # the hour could only say so in its journal, an hour at a time.
+      # Held here as the hour holds it (owners.nix, `reader`), so a line
+      # that names no reader stops the build that brings it in, where the
+      # hour could only say so in its journal, an hour at a time.
       ++ [
         {
-          assertion =
-            let
-              named = lib.trim (cfg.owners.nones or "");
-            in
-            named == ""
-            || (builtins.match "[A-Z0-9]{6,8}" named != null && builtins.match "[0-9]+" named == null);
+          assertion = owners.reader (cfg.owners.nones or "");
           message = "jitsusama.cadence.owners: `nones` names `${cfg.owners.nones or ""}`, which reads as no session's address: six to eight capitals and digits, a capital among them.";
         }
       ];

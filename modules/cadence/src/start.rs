@@ -56,36 +56,45 @@ fn remembered(path: &Path, bytes: &[u8]) -> Memory {
 
 /// The quest of `s` as its record under `quests` has it, read with what
 /// was left out of it: a record short a file is one `judge` starts
-/// nothing on (see `revive::Quest::partial`). None where it names no
+/// nothing on (see `revive::Quest::short`). None where it names no
 /// quest, or its quest's README is missing or can't be read.
 fn recorded(quests: &Path, s: &Seen) -> Option<revive::Quest> {
     let record = crate::record::read(&quests.join(s.quest.as_ref()?)).ok()??;
     Some(revive::Quest {
-        partial: !record.left.is_empty(),
+        short: record.left.first().cloned(),
         ..revive::quest(&record.readme)
     })
 }
 
 /// The line that says `s` runs on `here` while its quest's record has it
-/// on another machine (see `revive::misnamed`), where the hour hasn't
-/// said it yet: the one sign that this machine is read under another
-/// name than its sessions' records give it, said in the journal alone.
+/// on another machine (see `revive::misnamed`), where the day hasn't
+/// said it of that session yet: the one sign that this machine is read
+/// under another name than its sessions' records give it. A machine so
+/// misread starts none of its sessions again, so the day's first such
+/// line is put among `defects`, which go to the orchestrator; the rest
+/// are for the journal alone, since a room's file that still holds a
+/// session carried back here says the same of it and asks nothing.
 fn misnamed(
     memory: &mut Memory,
     s: &Seen,
     quest: Option<&revive::Quest>,
     here: &str,
     now: i64,
+    defects: &mut Vec<String>,
 ) -> Option<String> {
     let host = revive::misnamed(s, quest, here)?;
-    revive::strand(memory, &format!("named {}", s.session), now).then(|| {
-        format!(
-            "{} runs here, yet its quest's record has it on {host}: if that is this \
-             machine, which cadence reads as {here}, no session whose record names it is \
-             started again.",
-            s.address
-        )
-    })
+    if !revive::daily(memory, &format!("named {}", s.session), now) {
+        return None;
+    }
+    let line = format!(
+        "{} runs here, yet its quest's record has it on {host}: if that is this machine, \
+         which cadence reads as {here}, no session whose record names it is started again.",
+        s.address
+    );
+    if revive::daily(memory, "named, the day's first", now) {
+        defects.push(line.clone());
+    }
+    Some(line)
 }
 
 /// Looks once, starting every watched session that died, one at a time,
@@ -128,7 +137,8 @@ pub fn revive(
             memory.homes.insert(s.session.clone(), ws);
         }
         let quest = recorded(&reviving.quests, s);
-        said.extend(misnamed(&mut memory, s, quest.as_ref(), &here, now));
+        let odd = misnamed(&mut memory, s, quest.as_ref(), &here, now, &mut defects);
+        said.extend(odd);
         let hold = revive::holding(s, node.as_deref(), is_pi, is_viewer, |counts| {
             held(&s.session, counts)
         });
@@ -141,7 +151,7 @@ pub fn revive(
                 // down would otherwise have left its sessions down unsaid.
                 if revive::strand(&mut memory, &s.session, now) {
                     let line = format!("{} died and is left down, since {why}.", s.address);
-                    stranded.extend(tell(reviving, s, &line));
+                    stranded.extend(tell_of_down(reviving, s, &line));
                     said.push(line);
                 }
                 continue;
@@ -213,6 +223,20 @@ fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
         if !told.iter().any(|(peer, _)| peer == to) {
             told.push((to.clone(), line.to_owned()));
         }
+    }
+    told
+}
+
+/// Whom `line`, of `s` left down, is for: those `tell` names but the
+/// session itself, which is down and hears nothing. Where that leaves
+/// nobody, as for the orchestrator itself with no watcher set, the
+/// orchestrators named beside it hear instead.
+fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
+    let mut told = tell(reviving, s, line);
+    told.retain(|(to, _)| to != &s.address);
+    if told.is_empty() {
+        let beside = reviving.orchestrators.iter().filter(|to| **to != s.address);
+        told.extend(beside.map(|to| (to.clone(), line.to_owned())));
     }
     told
 }
@@ -864,15 +888,9 @@ mod tests {
         );
     }
 
-    /// What reviving takes of a session's quest and says of its machine:
-    /// a record short a file is marked so, for `judge` to start nothing
-    /// on, and a session running here that its record has on another
-    /// machine is said once an hour.
-    #[test]
-    fn a_record_short_a_file_is_marked_and_a_session_named_elsewhere_is_said_once() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let store = folder.path();
-        let of = |named: &str| Seen {
+    /// A session that runs here, of this boot, on the quest `named`.
+    fn of(named: &str) -> Seen {
+        Seen {
             address: "ADDR01".into(),
             session: "one".into(),
             orchestrated_by: None,
@@ -885,48 +903,143 @@ mod tests {
             orchestrates: false,
             ended: None,
             hosted: None,
+        }
+    }
+
+    /// A session left down hears nothing, so its line never goes to it:
+    /// the orchestrator itself, with no watcher set, was told to nobody.
+    #[test]
+    fn a_session_left_down_is_told_to_someone_other_than_itself() {
+        let reviving = |watcher: Option<&str>| Reviving {
+            orchestrator: "TOP".into(),
+            watcher: watcher.map(str::to_owned),
+            orchestrators: vec!["TOP".into(), "NEXT".into()],
+            skip: Vec::new(),
+            restart: String::new(),
+            quests: PathBuf::new(),
         };
+        let top = Seen {
+            address: "TOP".into(),
+            ..of("Q")
+        };
+        let led = Seen {
+            orchestrated_by: Some("LEAD".into()),
+            ..of("Q")
+        };
+        let to = |told: Vec<(String, String)>| -> Vec<String> {
+            told.into_iter().map(|(to, _)| to).collect()
+        };
+        assert_eq!(
+            [
+                to(tell_of_down(&reviving(None), &top, "down")),
+                to(tell_of_down(&reviving(Some("WATCH")), &top, "down")),
+                to(tell_of_down(&reviving(Some("TOP")), &top, "down")),
+                to(tell_of_down(&reviving(Some("WATCH")), &led, "down")),
+            ],
+            [
+                vec!["NEXT".to_owned()],
+                vec!["WATCH".to_owned()],
+                vec!["NEXT".to_owned()],
+                vec!["TOP".to_owned(), "LEAD".to_owned(), "WATCH".to_owned()],
+            ],
+            "a session left down was told to itself, to nobody, or not to those above it"
+        );
+        // One started again hears of its own start, as before.
+        assert_eq!(
+            to(tell(&reviving(None), &top, "started")),
+            ["TOP"],
+            "an orchestrator started again no longer hears of it"
+        );
+    }
+
+    /// What reviving takes of a session's quest and says of its machine:
+    /// a record short a file is marked with what was left out, for
+    /// `judge` to start nothing on, and a session running here that its
+    /// record has on another machine is said once a day, the day's
+    /// first such line to the orchestrator too.
+    #[test]
+    fn a_record_short_a_file_is_marked_and_a_session_named_elsewhere_is_said_once() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let store = folder.path();
         let readme = "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    \
                       status: active\n    process:\n      hostId: room-7\n---\n# Q\n";
+        // A whole quest is a bare README: only the short one keeps a
+        // folder of machines' files, and a torn file in it.
         for named in ["WHOLE", "SHORT"] {
-            let attachments = store.join(named).join("attachments");
-            fs::create_dir_all(&attachments).expect("a quest's folder");
+            fs::create_dir_all(store.join(named)).expect("a quest's folder");
             fs::write(store.join(named).join("README.md"), readme).expect("its README");
-            if named == "SHORT" {
-                fs::write(
-                    attachments.join("sessions-from-torn.json"),
-                    "{\"sessions\": [",
-                )
-                .expect("a torn file");
-            }
         }
+        let torn = store.join("SHORT/attachments/sessions-from-torn.json");
+        fs::create_dir_all(store.join("SHORT/attachments")).expect("its machines' folder");
+        fs::write(&torn, "{\"sessions\": [").expect("a torn file");
         let whole = recorded(store, &of("WHOLE"));
         let short = recorded(store, &of("SHORT"));
+        let path = torn.display().to_string();
+        let names_torn = |q: &revive::Quest| q.short.as_ref().map(|left| left.starts_with(&path));
         assert_eq!(
             (
-                whole.as_ref().map(|q| (q.partial, q.sessions.len())),
-                short.as_ref().map(|q| (q.partial, q.sessions.len())),
+                whole.as_ref().map(|q| (names_torn(q), q.sessions.len())),
+                short.as_ref().map(|q| (names_torn(q), q.sessions.len())),
                 recorded(store, &of("ABSENT")),
             ),
-            (Some((false, 1)), Some((true, 1)), None),
-            "a record short a file wasn't marked so, one read whole was, a session of \
-             either was lost, or a quest with no README was read as one"
+            (Some((None, 1)), Some((Some(true), 1)), None),
+            "a record short a file wasn't marked with what was left out, one read whole \
+             was, a session of either was lost, or a quest with no README was read as one"
         );
-        let mut memory = Memory::default();
-        let mut said = |now: i64| misnamed(&mut memory, &of("WHOLE"), whole.as_ref(), "desk", now);
-        assert_eq!(
-            said(7200).as_deref(),
-            Some(
-                "ADDR01 runs here, yet its quest's record has it on room-7: if that is this \
-                 machine, which cadence reads as desk, no session whose record names it is \
-                 started again."
+        // The README has the session on room-7, which leaves it there;
+        // judged on that room, it is told with the file that was left out.
+        let died = Seen {
+            running: false,
+            ..of("SHORT")
+        };
+        assert!(
+            matches!(
+                revive::judge(&died, short.as_ref(), |_| false, false, "room-7"),
+                Verdict::Stranded(why) if why.contains("sessions-from-torn.json couldn't be read")
             ),
+            "a died session of a record short a file wasn't told what was left out"
+        );
+        let (mut memory, mut defects) = (Memory::default(), Vec::new());
+        let mut said = |session: &str, now: i64| {
+            let named = Seen {
+                session: session.into(),
+                ..of("WHOLE")
+            };
+            misnamed(
+                &mut memory,
+                &named,
+                whole.as_ref(),
+                "desk",
+                now,
+                &mut defects,
+            )
+        };
+        let line = "ADDR01 runs here, yet its quest's record has it on room-7: if that is this \
+                    machine, which cadence reads as desk, no session whose record names it \
+                    is started again.";
+        assert_eq!(
+            said("one", 7200).as_deref(),
+            Some(line),
             "a session running here that its record has on another machine went unsaid"
         );
+        // Another session of the same record an hour on is said too,
+        // and neither again until a day has passed.
+        let day = 24 * 3600;
         assert_eq!(
-            (said(7300), said(10_800).is_some()),
-            (None, true),
-            "it was said twice in one hour, or not again in the next"
+            [
+                said("one", 7300).is_some(),
+                said("one", 10_800).is_some(),
+                said("two", 10_800).is_some(),
+                said("two", 7200 + day - 1).is_some(),
+                said("one", 7200 + day).is_some(),
+            ],
+            [false, false, true, false, true],
+            "it was said twice in a day, not of a second session, or not again a day on"
+        );
+        assert_eq!(
+            defects,
+            [line, line],
+            "the orchestrator wasn't told the first such line of each day, or was told more"
         );
     }
 }

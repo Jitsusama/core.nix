@@ -37,11 +37,22 @@ pub fn owner(
 /// handed its unit to a broad `unstamped:` line's owner.
 #[must_use]
 pub fn lined(unit: &str, owners: &BTreeMap<String, String>) -> Option<String> {
+    spoken_under(unit, owners).and_then(|key| owner_of(&key, owners))
+}
+
+/// The key `unit` is spoken for under: the first of the three kinds any
+/// line of `owners` is for, and none where none is.
+fn spoken_under(unit: &str, owners: &BTreeMap<String, String>) -> Option<String> {
     ["unit", "unstamped", "failed"]
         .iter()
         .map(|kind| format!("{kind}:{unit}"))
         .find(|key| has_a_line(key, owners))
-        .and_then(|key| owner_of(&key, owners))
+}
+
+/// Whether any line of `owners` speaks for `unit`, name an address or
+/// not (see [`lined`]).
+pub(crate) fn spoken_for(unit: &str, owners: &BTreeMap<String, String>) -> bool {
+    spoken_under(unit, owners).is_some()
 }
 
 /// Who is told of the tick's broken unit `unit`, whose spell is `key`: a
@@ -469,6 +480,39 @@ pub(crate) mod tests {
             "a failure whose day's key names no address was told to the owner of its \
              readiness, by the tick or the day, or a finding of a unit kept from every \
              owner was ranked under one"
+        );
+    }
+
+    /// A line for the day's key naming no address leaves a failure to the
+    /// session its unit's name carries, by the tick as by the day, with
+    /// a broad readiness line for the same unit never asked.
+    #[test]
+    fn a_failure_under_a_blank_line_is_its_names_session_s_by_tick_and_day() {
+        let owners: BTreeMap<String, String> =
+            [("failed:garbage-", ""), ("unstamped:garbage-", "OTHER1")]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect();
+        let known = known();
+        let unit = "garbage-bound-mon-2af2dh.service";
+        let key = format!("failed:{unit}");
+        assert_eq!(
+            (
+                told(&key, unit, &owners, &known),
+                crate::findings::holder(&key, &owners, &known),
+            ),
+            (Some("2AF2DH".to_owned()), Some("2AF2DH".to_owned())),
+            "a failure under a blank line for its day's key didn't reach the session \
+             its unit's name carries, by the tick or by the day"
+        );
+        assert_eq!(
+            (
+                told(&key, unit, &owners, &BTreeSet::new()),
+                crate::findings::holder(&key, &owners, &BTreeSet::new()),
+            ),
+            (None, None),
+            "with no session the mesh knows in its name, a failure under a blank \
+             line went to the owner of its readiness"
         );
     }
 

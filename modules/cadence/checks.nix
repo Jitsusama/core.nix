@@ -183,8 +183,11 @@ onLinux {
   # prefix and in an address, and plain lines, one with no address and
   # the reader of a None among them, are not. The reader of a None is
   # held to an address's form besides, as the hour holds it, each way
-  # one misses it refused and one set in spaces, or left blank, taken;
-  # given an orchestrator, the tick's, the day's and the hour's units each
+  # one misses it refused and one set in spaces, or left blank, taken:
+  # one such word is tried on a machine, to show the rule is asked there,
+  # and the rest on the rule itself (owners.nix), from the list a test of
+  # the hour's own reads (tests/readers.json, src/hour/measures/owner.rs).
+  # Given an orchestrator, the tick's, the day's and the hour's units each
   # carry a plain line whole, as one argument after `--owner`.
   cadence-refuses-owners-it-would-misread =
     let
@@ -199,6 +202,8 @@ onLinux {
           lib.filter (check: !check.assertion && lib.hasPrefix "jitsusama.cadence.owners:" check.message)
             (account { inherit owners; }).assertions
         );
+      inherit (import ./owners.nix { inherit lib; }) reader;
+      words = lib.importJSON ./tests/readers.json;
       asked = account {
         orchestrator = "ABOVE";
         owners."hour:apps:launcher" = "ADDRESS";
@@ -239,19 +244,10 @@ onLinux {
             "crashes" = "A=B";
             "nones" = "READER";
           } == 0
-        && lib.all (named: refused { "nones" = named; } == 1) [
-          "reader"
-          "READ-ER"
-          "READE"
-          "READER789"
-          "123456"
-        ]
-        && lib.all (named: refused { "nones" = named; } == 0) [
-          ""
-          " "
-          " READER7 "
-          "R2345678"
-        ]
+        && refused { "nones" = "reader"; } == 1
+        && words.refused != [ ]
+        && !lib.any reader words.refused
+        && lib.all reader (words.reader ++ words.none)
       );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
