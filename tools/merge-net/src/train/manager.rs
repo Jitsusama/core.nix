@@ -530,7 +530,7 @@ fn unrun(asked: &str, why: &io::Error) -> Failed {
 }
 
 /// Whether what ended so was stopped by `timeout` at its bound.
-fn cut_off(status: ExitStatus) -> bool {
+pub(super) fn cut_off(status: ExitStatus) -> bool {
     status.code() == Some(STOPPED) || status.signal() == Some(KILLED)
 }
 

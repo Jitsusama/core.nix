@@ -15,7 +15,7 @@ use super::*;
 #[test]
 fn a_candidate_no_builder_took_has_its_ref_taken_back_through_the_git_given() {
     for held in [false, true] {
-        let (remote, state, [head, _]) = riders_room(&format!("elsewhere-untaken-{held}"));
+        let (remote, state, [head, _]) = cloned_with_riders(&format!("elsewhere-untaken-{held}"));
         let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
         if held {
             way(&state, &Ended::Moved);

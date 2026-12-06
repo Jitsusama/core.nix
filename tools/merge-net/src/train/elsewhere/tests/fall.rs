@@ -17,7 +17,7 @@ use super::*;
 // would make the next red after it fell every rider aboard.
 #[test]
 fn the_fall_takes_each_rider_the_turn_knew_through_the_git_given_and_starts_afresh() {
-    let (remote, state, [head, unknown]) = riders_room("elsewhere-fall-known");
+    let (remote, state, [head, unknown]) = cloned_with_riders("elsewhere-fall-known");
     let main = git_in(&remote, &["rev-parse", "main"]).unwrap();
     let other = "e".repeat(40);
     aboard(&state, &other);

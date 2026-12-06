@@ -1703,7 +1703,7 @@ fn a_fetch_that_gives_no_answer_is_stopped_at_its_bound_and_said_so() {
     answers_after("sleep 5");
     let stalled = run_git_within(&["timeout", "-k", "1", "0.3"], &checkout, &fetch);
     assert!(
-        matches!(&stalled, Err(why) if why.contains("gave no answer in time")),
+        matches!(&stalled, Err(why) if why.ends_with(STOPPED)),
         "a fetch that gave no answer wasn't stopped at its bound, or wasn't said to have \
          given none: {stalled:?}"
     );

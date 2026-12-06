@@ -304,7 +304,7 @@ fn settled(hub: &dyn Hub, number: u64, why: &str, last: String) -> Merge {
 
 /// `text` as one line of at most 300 characters, for train.log: gh's
 /// errors can run long and over several lines.
-fn one_line(text: &str) -> String {
+pub(super) fn one_line(text: &str) -> String {
     let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match joined.char_indices().nth(300) {
         Some((at, _)) => format!("{} ...", &joined[..at]),
