@@ -628,7 +628,8 @@ pub fn rounds(
         owner: owner.to_owned(),
         behind: each.iter().map(|late| late.line(fixes_read)).collect(),
     };
-    let whole = local_read && fixes_read && mirrors_read;
+    // REDMUT: a thin day's merge files no line of its own
+    let whole = local_read && fixes_read && mirrors_read && !few;
     each.retain(|late| {
         whole && late.caught.is_empty() && late.unread == 0 && late.away_unread == 0
     });
