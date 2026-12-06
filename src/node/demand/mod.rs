@@ -10,10 +10,9 @@
 //! the cells that need a network such as [`WORLD`] by saying it reaches
 //! it.
 //!
-//! Long because a room's keeping, a make's budget and its marks are read
-//! from the same settings and held by the one [`Demand`], and the cordon
-//! file's field and its one call, whose every bound is in `cordon.rs`,
-//! took it past eight hundred lines.
+//! Long because a room's keeping, a make's budget and its marks are held
+//! by the one [`Demand`], and the cordon file's field and its one call,
+//! whose every bound is in `cordon.rs`, took it past eight hundred lines.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
