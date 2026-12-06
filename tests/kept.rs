@@ -604,3 +604,99 @@ fn a_link_a_hold_ends_leaves_its_machine_out_of_reach() {
         "a machine whose link a hold ended reads as linked still"
     );
 }
+
+/// Where `home`'s node says it keeps its folders.
+fn kept(home: &Path) -> Value {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    let mut asking = UnixStream::connect(socket).expect("the node is reached");
+    asking
+        .set_read_timeout(Some(PATIENCE))
+        .expect("its answer is waited for");
+    asking
+        .write_all(b"{\"Keeps\":{}}\n")
+        .expect("the node is asked");
+    let mut line = String::new();
+    BufReader::new(asking)
+        .read_line(&mut line)
+        .expect("the node answers");
+    let said: Value = serde_json::from_str(&line)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}): {line}"));
+    said["Ok"]["Keeps"].clone()
+}
+
+// A node says where it keeps its folders and said nothing of its
+// holds, so the word that sets one couldn't tell a node that reads
+// them from one started before any was read (the round on omni's
+// route to this word, 6 December 2026).
+#[test]
+fn a_node_says_where_it_reads_its_holds() {
+    let home = tempfile::tempdir().expect("a home");
+    // As the node itself reads where it stands.
+    let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
+    let _node = serving(&home, &["--machine", "kestrel"].map(OsStr::new));
+
+    let holds = home.join("s").join("mycelium").join("held-off");
+    assert_eq!(
+        kept(&home)["holds"],
+        json!(holds),
+        "it says the folder its links read their holds in, from the root"
+    );
+    // Its word is kept there, and says no more than that it stands.
+    let (held, said) = held_off(&home, &["osprey", "--minutes", "10"]);
+    assert!(held, "the word failed: {said}");
+    assert!(holds.join("osprey").is_file(), "the hold isn't kept there");
+    assert_eq!(
+        said.lines().count(),
+        1,
+        "a word its node reads says more than that it stands: {said}"
+    );
+}
+
+// A node started before holds were read refuses no link for one, and
+// the word answered `is held off until` all the same: whoever held a
+// machine off there read that it was, and its link stood (the round
+// on omni's route to this word, 6 December 2026).
+#[test]
+fn the_word_says_when_its_node_reads_no_hold() {
+    // One from before holds, which says its folders and no holds; and
+    // one from before that ask, which says none.
+    let folders = |state: &Path| {
+        json!({"Ok": {"Keeps": {
+            "steers": "/st", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": state,
+        }}})
+        .to_string()
+    };
+    let unknown = "not a request: unknown variant `Keeps`, expected one of `Sessions`, `Machines`";
+    for says_folders in [true, false] {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        runtime_in(home);
+        let (state, answer) = if says_folders {
+            let state = home.join("told");
+            let answer = folders(&state);
+            (state, answer)
+        } else {
+            let state = home.join("s").join("mycelium");
+            (state, json!({"Err": unknown}).to_string())
+        };
+        let asked = stood_in(home, Some(answer));
+
+        let (held, said) = held_off(home, &["osprey", "--minutes", "10"]);
+        assert!(held, "the word failed: {said}");
+        assert!(asked.try_recv().is_ok(), "its node wasn't asked: {said}");
+        // The hold is kept all the same, for an end dialled since.
+        assert!(
+            state.join("held-off").join("osprey").is_file(),
+            "the hold isn't kept in its node's own folder: {said}"
+        );
+        let [_until] = times(&said)[..] else {
+            panic!("it names no one time the hold ends: {said}");
+        };
+        let more = said.lines().nth(1).unwrap_or_default();
+        assert!(
+            more.contains("node") && more.contains("started"),
+            "it doesn't say its node reads no hold until started again: {said}"
+        );
+    }
+}
