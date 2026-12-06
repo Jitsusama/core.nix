@@ -8312,11 +8312,11 @@ mod tests {
             (255, vec![nowhere.to_owned()]),
             "a node from before the words refuses without them, and it ends as before"
         );
-        let relayed = format!("osprey refused the run: {taken_now}");
-        let (code, ..) = taken(working(&["cores=12"]), &[Went::Refused(relayed)]);
+        let further_in = format!("osprey says: {taken_now}");
+        let (code, ..) = taken(working(&["cores=12"]), &[Went::Refused(further_in)]);
         assert_eq!(
             code, 255,
-            "only a refusal that opens with them is read by them"
+            "the words are read where a refusal opens, never further in"
         );
     }
 

@@ -16893,6 +16893,13 @@ fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp)
     }
 }
 
+/// A run's refusal `why`, said as it was `recast` or not ([`sent_as`]),
+/// behind `first`, the words it opens with whoever it is said to.
+#[cfg(test)]
+fn said_first(_first: &str, recast: Option<Recast>, why: String) -> String {
+    sent_as(recast, why)
+}
+
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
 fn nowhere_now(misses: &[Miss]) -> String {
@@ -41897,6 +41904,21 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nine is more than either has in all, so no later asking finds them"
         );
+        // Our council's round: the cores in all are those work there
+        // may use, which a machine may declare fewer than it shows.
+        let mut given_four = two_taken_of("osprey", 8);
+        given_four.declared.as_mut().expect("declared").cores = Some(4);
+        let given_four = [given_four];
+        assert_eq!(
+            told_first(&given_four, vec![cores_free(4)]),
+            CORES_TAKEN_NOW,
+            "two of the four work there may use are taken now"
+        );
+        assert_eq!(
+            told_first(&given_four, vec![cores_free(6)]),
+            "",
+            "it shows eight, but work there may never use six"
+        );
     }
 
     #[test]
@@ -41909,7 +41931,18 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "its cores freed, it still reaches no harbour"
         );
-        let mut away = two_taken_of("osprey", 8);
+    }
+
+    // Our council's round: what placement says of a machine that can't
+    // say its cores free is no word that they are only taken now.
+    #[test]
+    fn a_machine_that_cant_say_its_cores_free_tells_no_run_to_ask_again() {
+        let osprey = two_taken_of("osprey", 8);
+        assert_eq!(
+            told_first(std::slice::from_ref(&osprey), vec![cores_free(7)]),
+            CORES_TAKEN_NOW
+        );
+        let mut away = osprey.clone();
         away.state = Readiness::Unreachable;
         assert_eq!(
             told_first(&[away], vec![cores_free(7)]),
@@ -41922,6 +41955,67 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nor is one that says no runs in hand known to have them later"
         );
+        let mut uncounted = osprey;
+        let room = uncounted.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
+        in_hand.waiting = 1;
+        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+        assert_eq!(
+            told_first(&[uncounted], vec![cores_free(7)]),
+            "",
+            "nor one a run that said no cores waits on, whose cores taken nobody can count"
+        );
+    }
+
+    // Our council's round: each reason of a miss is read, and the
+    // machine it names is one of those judged.
+    #[test]
+    fn only_a_miss_for_cores_alone_of_a_machine_judged_tells_a_run_to_ask_again() {
+        use placement::Because;
+        let osprey = [two_taken_of("osprey", 8)];
+        let seven = || Because::Lacks(cores_free(7));
+        let told = |machine: &str, because: Vec<Because>| {
+            let miss = Miss {
+                machine: machine.to_owned(),
+                because,
+            };
+            taken_now(&[miss], &osprey, jiff::Timestamp::now())
+        };
+        assert_eq!(told("osprey", vec![seven()]), CORES_TAKEN_NOW);
+        assert_eq!(
+            told("osprey", vec![Because::Unreachable, seven()]),
+            "",
+            "one away that lacks them too misses for more than cores"
+        );
+        assert_eq!(
+            told("osprey", vec![seven(), Because::Unknown(cores_free(7))]),
+            "",
+            "every reason is read, not the first"
+        );
+        assert_eq!(
+            told("osprey", Vec::new()),
+            "",
+            "a miss that gives no reason gives none of cores"
+        );
+        assert_eq!(
+            told("wren", vec![seven()]),
+            "",
+            "nor is a machine that wasn't judged known to have them in all"
+        );
+    }
+
+    // Our council's round: the words come first however the refusal is
+    // said, since their asker reads them only where it opens.
+    #[test]
+    fn the_words_open_a_runs_refusal_however_it_is_said_to_its_asker() {
+        let nowhere = "nowhere: osprey lacks 7 cores free";
+        for recast in [None, Some(Recast::AnAgentsBooking), Some(Recast::NoBooking)] {
+            let why = said_first(CORES_TAKEN_NOW, recast, nowhere.to_owned());
+            assert!(
+                why.starts_with(CORES_TAKEN_NOW) && why.ends_with(nowhere),
+                "{recast:?}: {why}"
+            );
+        }
     }
 
     #[test]
@@ -41938,44 +42032,82 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
-    // The words open the refusal as the node says it, since their asker
-    // reads them there and nowhere else.
-    #[tokio::test]
-    async fn a_runs_refusal_for_cores_taken_now_opens_with_the_words_its_asker_reads() {
-        let home = tempfile::tempdir().expect("a temporary folder");
-        let mut tern = on_a_calm_machine(home.path(), None);
-        tern.runs = Arc::new(runs_of(&home.path().join("node.sock")));
+    /// A node on tern, asked by the person, whose runs are kept in
+    /// `home`.
+    fn tern_asked_by_the_person(home: &Path) -> Shared<Memory> {
+        let mut tern = on_a_calm_machine(home, None);
+        tern.runs = Arc::new(runs_of(&home.join("node.sock")));
         tern.vouched = Some(Arc::new(Vouched {
             by: By::Person,
             charged: None,
             unfenced: None,
             sprouted_from: None,
         }));
+        tern
+    }
+
+    /// Why `tern` runs `run` nowhere.
+    async fn refused_by(tern: &Shared<Memory>, run: Run) -> String {
+        tokio::time::timeout(PATIENCE, tern.run(run))
+            .await
+            .expect("the run is answered in time")
+            .expect_err("no machine takes it")
+    }
+
+    // The words open the refusal as the node says it, since their asker
+    // reads them there and nowhere else. Tern is the machine the test
+    // runs on, so what it says of its own cores is no part of these.
+    #[tokio::test]
+    async fn a_runs_refusal_for_cores_taken_now_opens_with_the_words_its_asker_reads() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let tern = tern_asked_by_the_person(home.path());
         tern.store
             .put_machine(&saying_two_of_eight("osprey"))
             .expect("kept");
         let refused = async |asked: u32| {
             let mut run = run_of("osprey", "true");
             run.work.needs.push(cores_free(asked));
-            tokio::time::timeout(PATIENCE, tern.run(run))
-                .await
-                .expect("the run is answered in time")
-                .expect_err("osprey has six of its eight cores free")
+            refused_by(&tern, run).await
         };
-        assert_eq!(
-            CORES_TAKEN_NOW, "the cores it needs are taken now, so ask again later; ",
-            "as PROTOCOL.md says them"
+        assert!(
+            include_str!("../../PROTOCOL.md")
+                .contains(&format!("`{}`", CORES_TAKEN_NOW.trim_end())),
+            "PROTOCOL.md says the words as the node does"
         );
         let why = refused(7).await;
-        assert_eq!(
-            why,
-            format!("{CORES_TAKEN_NOW}nowhere: tern isn't osprey; osprey lacks 7 cores free"),
-            "the words first, then the refusal as it was"
+        let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
+        assert!(
+            rest.starts_with("nowhere: tern isn't osprey")
+                && rest.ends_with("; osprey lacks 7 cores free"),
+            "the words first, then the refusal as it was: {why}"
         );
         let why = refused(9).await;
-        assert_eq!(
-            why, "nowhere: tern isn't osprey; osprey lacks 9 cores free",
-            "a run osprey never has the cores for is refused as it was"
+        assert!(
+            why.starts_with("nowhere: tern isn't osprey")
+                && why.ends_with("; osprey lacks 9 cores free"),
+            "a run osprey never has the cores for is refused as it was: {why}"
+        );
+    }
+
+    // Our council's round: a run that may wait for a machine out of
+    // reach is refused in other words, which the same words open.
+    #[tokio::test]
+    async fn a_run_that_may_wait_for_a_machine_away_is_told_of_one_in_reach_all_the_same() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let tern = tern_asked_by_the_person(home.path());
+        let mut wren = saying_two_of_eight("wren");
+        wren.state = Readiness::Unreachable;
+        for room in [saying_two_of_eight("osprey"), wren] {
+            tern.store.put_machine(&room).expect("kept");
+        }
+        let mut run = run_of("osprey", "true");
+        run.work.needs = vec![Need::Other("tern".to_owned()), cores_free(7)];
+        run.work.may_wait = true;
+        let why = refused_by(&tern, run).await;
+        let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
+        assert!(
+            rest.starts_with("nowhere now, though a machine out of reach would do: "),
+            "wren would do once back, and osprey once its cores are free: {why}"
         );
     }
 
