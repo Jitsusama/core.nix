@@ -435,12 +435,12 @@ ShellRoot {
     // while the next session's window is waited for; not as niri tells the
     // walk's own focus of that one's place, on niri's last for a number
     // past it, as niri lists them then, up to that workspace's last column,
-    // the floating window furthest right when one is active and all their
-    // places are told, an empty workspace from another, or the shell's own
-    // focus carried out there, any asked before them spent once niri tells
-    // it, nor into a window it placed, nor
-    // one niri hasn't listed until it's listed as none of its own; and a
-    // wait then gives back to where he went.
+    // a floating one when one is active and none is told further right, an
+    // empty workspace from another, or the shell's own focus carried out
+    // there, any asked before them, in turn and twice where asked twice,
+    // spent once niri tells it, nor into a window it placed, nor one niri
+    // hasn't listed until it's listed as none of its own; and a wait then
+    // gives back to where he went.
     function followsHim() {
         const cases = root.cases;
         cases.laptopHolds([7, 50, 95]);
@@ -546,10 +546,14 @@ ShellRoot {
         Niri.current = 91;
         const floats = x => ({ "pos_in_scrolling_layout": null,
             "tile_pos_in_workspace_view": [x, 0] });
-        const floating = (at93, at94) => {
-            Niri.windows = Object.assign({}, Niri.windows, {
+        const floating = (at93, at94, at97) => {
+            const windows = Object.assign({}, Niri.windows, {
                 "93": { id: 93, pid: 930, "workspace_id": 14, opened: "kitty", layout: at93 },
-                "94": { id: 94, pid: 940, "workspace_id": 14, opened: "kitty", layout: at94 } });
+                "94": { id: 94, pid: 940, "workspace_id": 14, opened: "kitty", layout: at94 },
+                "97": { id: 97, pid: 970, "workspace_id": 14, opened: "kitty", layout: at97 } });
+            if (at97 === undefined)
+                delete windows["97"];
+            Niri.windows = windows;
         };
         const untold = { "pos_in_scrolling_layout": null };
         for (const [at93, at94, which] of [[floats(500), untold, "its own"],
@@ -563,6 +567,19 @@ ShellRoot {
             front(10);
             Niri.current = 91;
         }
+        // One told further right says it's no last column, whatever's
+        // untold; an untold one may be niri's furthest right.
+        floating(floats(500), floats(100), untold);
+        Sessions.reopening.waiting = landing();
+        front(14);
+        Niri.current = 94;
+        Expect.expect("one with another told further right is the walk's, another's place untold",
+            at(91, 91) && !told(), JSON.stringify(Sessions.reopening));
+        Niri.current = 97;
+        Expect.expect("and the untold one ends it", at(91, 91) && told(),
+            JSON.stringify(Sessions.reopening));
+        front(10);
+        Niri.current = 91;
         floating(floats(500), floats(100));
         Sessions.reopening.waiting = landing();
         front(14);
@@ -577,6 +594,7 @@ ShellRoot {
         const windows = Object.assign({}, Niri.windows);
         delete windows["93"];
         delete windows["94"];
+        delete windows["97"];
         Niri.windows = windows;
         // A focus the shell asked after the landing's own, carried out in
         // its last column, says niri carried those out before it.
@@ -671,6 +689,60 @@ ShellRoot {
         Niri.current = 96;
         Expect.expect("and one asked before that one, carried out after, leaves it told too",
             at(96, 96), JSON.stringify(Sessions.reopening));
+        // One asked after the landing's own, told in its last column,
+        // spends those asked before them too.
+        front(10);
+        Niri.current = 91;
+        Sessions.reopening.focusing = [90];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        Sessions.reopening.focusing = [95];
+        front(14);
+        Niri.current = 95;
+        Sessions.reopening.focusing = [90];
+        front(6);
+        Niri.current = 90;
+        front(14);
+        Niri.current = 96;
+        Expect.expect("one asked after them, told in its last column, spends those asked before",
+            at(96, 96), JSON.stringify(Sessions.reopening));
+        // A window asked twice, with another between, is two asks niri
+        // carries out, so the landing's own are still to come after both.
+        front(10);
+        Niri.current = 91;
+        Sessions.reopening.focusing = [95, 90, 95, 90];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        for (const [space, id] of [[14, 95], [6, 90], [14, 95], [6, 90]]) {
+            front(space);
+            Niri.current = id;
+        }
+        front(14);
+        Niri.current = 96;
+        Expect.expect("one asked twice before them, carried out twice, leaves the walk's to come",
+            at(91, 91) && !told(), JSON.stringify(Sessions.reopening));
+        Niri.current = 95;
+        Niri.current = 96;
+        Expect.expect("till niri tells it", at(96, 96), JSON.stringify(Sessions.reopening));
+        // Those asked with no walk running were asked before the walk's,
+        // so carrying one out passes none of the walk's.
+        front(10);
+        Niri.current = 91;
+        Sessions.focusingAlone = [95];
+        Sessions.reopening.focusing = [90];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        front(14);
+        Niri.current = 95;
+        front(6);
+        Niri.current = 90;
+        front(14);
+        Niri.current = 96;
+        Expect.expect("one asked alone, then the walk's, carried out in turn, leaves it the walk's",
+            at(91, 91) && !told(), JSON.stringify(Sessions.reopening));
+        Niri.current = 95;
+        Niri.current = 96;
+        Expect.expect("till niri tells that", at(96, 96), JSON.stringify(Sessions.reopening));
         // The empty thirds go, as a place is taken from the monitor's first.
         const workspaces = Object.assign({}, Niri.workspaces);
         delete workspaces["19"];
@@ -759,11 +831,12 @@ ShellRoot {
         Sessions.focusingAlone = [93, 95];
         Sessions.reopening.focusing = [91, 93];
         const asked = Sessions.landsOnFor(2, Sessions.reopening);
-        Expect.expect("every focus asked and not yet carried out is kept once as it's asked",
-            JSON.stringify(asked.before) === "[91,93,95]", JSON.stringify(asked));
+        Expect.expect("every focus asked and not yet carried out is kept in the order asked",
+            JSON.stringify(asked.before) === "[93,95,91,93]", JSON.stringify(asked));
         Sessions.leftWhenFocused = { to: 96, own: [] };
-        Expect.expect("the last walk's end's among them", JSON.stringify(Sessions.landsOnFor(2,
-            Sessions.reopening).before) === "[91,93,95,96]", JSON.stringify(asked));
+        const ending = Sessions.landsOnFor(2, Sessions.reopening);
+        Expect.expect("the last walk's end's among them where neither list holds it",
+            JSON.stringify(ending.before) === "[93,95,91,93,96]", JSON.stringify(ending));
         Sessions.leftWhenFocused = { to: 95, own: [] };
         Sessions.reopening.focusing = [];
         Sessions.focusingAlone = [95];
@@ -780,6 +853,23 @@ ShellRoot {
         Niri.current = 91;
         Expect.expect("and its end carried out with no list holding it is followed",
             at(91, 91), JSON.stringify(Sessions.reopening));
+        // And with a landing open, the end carried out elsewhere opens it
+        // again, so niri telling it after is the walk's.
+        front(14);
+        Niri.current = 95;
+        Sessions.leftWhenFocused = { to: 91, own: [] };
+        Sessions.reopening.focusing = [];
+        Sessions.focusingAlone = [];
+        Sessions.reopening.waiting = Object.assign(landing(), {
+            landsOn: Sessions.landsOnFor(2, Sessions.reopening) });
+        front(10);
+        Niri.current = 91;
+        Expect.expect("an end carried out with a landing open, elsewhere, opens it again",
+            at(91, 91) && !told(), JSON.stringify(Sessions.reopening));
+        front(14);
+        Niri.current = 95;
+        Expect.expect("so niri telling it after is the walk's", at(91, 91) && told(),
+            JSON.stringify(Sessions.reopening));
         Sessions.reopening = null;
         Sessions.reopenStartedAt = 0;
         Sessions.reopenSoon();

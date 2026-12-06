@@ -4,9 +4,10 @@
   taking the keys from every window focused before it too; a session he asked for keeps it, a
   wait gives back to it, and he's followed out of it and back, to an empty workspace too, but
   not as niri tells the walk's own focus of a place, on that workspace, or the screen's last
-  for a number past it as niri lists them then, up to its last column, the floating window
-  furthest right where their places are told, an empty workspace from another or the shell's
-  own focus carried out there, every focus asked before spent once niri tells it, unless the
+  for a number past it as niri lists them then, up to its last column, no floating window
+  with one told further right, an empty workspace from another or the shell's own focus
+  carried out there, every focus asked before, in turn and twice where asked twice, spent
+  once niri tells it, unless the
   keys were there as it asked, however the wait ends, with no window counting only on that
   workspace; nor behind the lock, nor into a window niri hasn't listed until it's listed as
   none of the walk's; niri carrying out the walk's own focus, a give-back spending every focus
