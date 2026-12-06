@@ -125,7 +125,8 @@ fn kept(path: &Path, now: i64) -> io::Result<Told> {
         let aside = path.with_extension("json.torn");
         let held = String::from_utf8_lossy(&bytes);
         let mut line = serde_json::json!({"at": now, "held": held}).to_string();
-        line.push('\n');
+        // REDMUT: each record set aside runs into the next
+        line.push(' ');
         let appended = fs::OpenOptions::new()
             .create(true)
             .append(true)
