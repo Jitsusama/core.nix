@@ -7,6 +7,7 @@
 //! from before `"Sprout"`, and only once the session started.
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
@@ -437,5 +438,26 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
             "{more:?} is refused here: {said}"
         );
     }
+    // A zone is plain words, so one that isn't text is refused here
+    // rather than sent as a name the room would cut nothing for.
+    let no_text = std::ffi::OsStr::from_bytes(b"areas/\xffrows");
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "sprout", "--on", "wren", "--in"])
+        .arg(no_text)
+        .args(["make", "tea"])
+        .current_dir(&rows)
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("r"))
+        .env("XDG_STATE_HOME", home.path().join("s"))
+        .env("MYCELIUM_WORKER_SOCKET", &worker)
+        .env("MYCELIUM_REALM", "work")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("isn't text"),
+        "a zone that isn't text is refused here: {said}"
+    );
     assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
 }

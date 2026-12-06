@@ -6,6 +6,8 @@
 use tokio::sync::mpsc;
 
 use super::super::super::super::Shared;
+use super::super::super::super::fences;
+use super::super::super::Processes;
 use super::*;
 use crate::link::membership::{Membership as _, Realm};
 use crate::placement::tests::machine;
@@ -22,6 +24,9 @@ use crate::wire::Maker;
 fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
+    // Each room declares an agent fence beside the strict one, as a
+    // room's image does.
+    declares_agent_fence(&node_given.declared, |_| {});
     let store = Memory::default();
     let mut own = presence("01a1", "4UHC5Q");
     // Its owner is the program hold `5e551011` keeps.
@@ -64,6 +69,72 @@ fn skiff_beside_rooms(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
     (room, given, book)
 }
 
+/// `name` as a room, its node in `dir`: no person works there, its
+/// sessions run as an account of their own through the launchers it
+/// declares, its agent fence opens no forge and no secret, and it cuts
+/// a tree for a start's zone with the program answered last. It holds
+/// the session `01a1`, answering to `4UHC5Q`, in hold `5e551011`, with
+/// this process below that hold's program, and a link's end that SSH
+/// started asks it as process 31. What it starts goes through a
+/// stand-in holder that writes what it was given to the file answered.
+fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
+    let socket = dir.join("mycelium").join("work.sock");
+    let (mut node_given, given) = sprouting(dir, &socket, None);
+    declares_agent_fence(&node_given.declared, |_| {});
+    let cut = dir.join("cut");
+    let mut said = crate::declared::read(&node_given.declared).expect("it declares");
+    said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+    fs::write(
+        &node_given.declared,
+        serde_json::to_vec(&said).expect("JSON"),
+    )
+    .expect("written");
+    let procs = dir.join("proc");
+    for (pid, status) in [
+        (30, "Name:\tsshd\nPPid:\t1\n"),
+        (31, "Name:\tmycelium\nPPid:\t30\n"),
+    ] {
+        let process = procs.join(pid.to_string());
+        fs::create_dir_all(&process).expect("its folder is made");
+        fs::write(process.join("status"), status).expect("its status is written");
+        let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
+        fs::write(process.join("cgroup"), group).expect("its group is written");
+        let stat = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}0 0\n");
+        fs::write(process.join("stat"), stat).expect("its stat is written");
+    }
+    node_given.processes = Processes::Folder(procs).unattended();
+    let store = Memory::default();
+    let mut own = presence("01a1", "4UHC5Q");
+    own["owner"] = json!({"pid": 4242});
+    store.start_here("01a1", own, true);
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: name.to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let (mut room, _) = Shared::of(store, (membership.hello(), socket), node_given, to_dial);
+    room.fences = Arc::new(fences::Seen::at(dir.join("fences.json")));
+    room.fences_held = true;
+    room.starts_apart = true;
+    room.launches_as = Some(rustix::process::geteuid().as_raw());
+    let theirs = dir.join("worker");
+    fs::create_dir_all(&theirs).expect("the sessions' home");
+    room.launches_home = Some(theirs);
+    room.client = Some(31);
+    room.client_started = Some(310);
+    room.read_sessions();
+    (room, given, cut)
+}
+
+/// The fence the stand-in holder was last started in, by the words it
+/// kept in `given`.
+fn fenced_by(given: &Path) -> Option<&'static str> {
+    let words = fs::read_to_string(given).ok()?;
+    ["FENCED=fence", "FENCED=strict"]
+        .into_iter()
+        .find(|fence| words.contains(fence))
+}
+
 /// What `room` answers the sprout `asked` of it by this process, as
 /// the worker socket reads one.
 async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String> {
@@ -78,9 +149,11 @@ async fn sprouts(room: &Shared<Memory>, asked: Value) -> Result<Started, String>
 // began only below its asker's hold, on its own machine. KP0L6A
 // 3a087efa, b8c0974a: it names a room beside its own, which cuts a
 // tree of its own for the zone named, since the asker's tree isn't
-// there and a folder named there could be another seat's.
+// there and a folder named there could be another seat's. KP0L6A
+// d29c68d1: a room's image starts no session strict, so the start
+// declares the agent fence, which the room asked keeps or refuses.
 #[tokio::test]
-async fn a_session_sprouts_a_strict_lane_on_a_room_beside_its_own() {
+async fn a_session_sprouts_a_lane_on_a_room_beside_its_own_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, given, book) = skiff_beside_rooms(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
@@ -108,14 +181,19 @@ async fn a_session_sprouts_a_strict_lane_on_a_room_beside_its_own() {
     );
     assert_eq!(
         start.work.fence.as_ref().map(|fence| fence.kind),
-        Some(FenceKind::Strict),
-        "told the strict fence: {start:?}"
+        Some(FenceKind::Fence),
+        "declaring the agent fence, a lane's level on a room: {start:?}"
     );
-    let [pi, first] = start.command.as_slice() else {
-        panic!("a bare pi and its first words: {start:?}");
-    };
+    // A sprout's own command, which a room can tell opens a new pi and
+    // so keeps the fence it declares for, its guard ending it where it
+    // would begin in that room's home.
     assert!(
-        pi == "pi" && first.contains(words) && first.contains("4UHC5Q"),
+        crate::sprout::is_a_sprouts(&start.command),
+        "a sprout's own command, word for word: {start:?}"
+    );
+    let told = |word: &&String| word.contains(words) && word.contains("4UHC5Q");
+    assert!(
+        start.command.iter().any(|word| told(&word)),
         "its first words carry the words and who sprouted it: {start:?}"
     );
     assert_eq!(
@@ -136,11 +214,7 @@ async fn a_session_sprouts_a_strict_lane_on_a_room_beside_its_own() {
         .expect("the book keeps its start");
     assert_eq!(
         (&line["machine"], &line["by"], &line["started_by"]),
-        (
-            &json!("tern"),
-            &json!({"Agent": "strict"}),
-            &json!("4UHC5Q")
-        ),
+        (&json!("tern"), &json!({"Agent": "fence"}), &json!("4UHC5Q")),
         "counted toward its cell, as landed on tern: {line}"
     );
     assert_eq!(line["sprouted_from"], "5e551011", "{line}");
@@ -151,6 +225,132 @@ async fn a_session_sprouts_a_strict_lane_on_a_room_beside_its_own() {
     assert!(
         !kept_by(&room.runs.journal).join("7e7e7e7e").exists(),
         "kept as no sprout of a hold here, which a sweep would end with that hold"
+    );
+    // A machine keeping no record of what made it, as the person's own
+    // keeps none, holds no machine out as that one: the room asked is
+    // the judge.
+    fs::remove_file(dir.path().join("state").join("made-by")).expect("the record goes");
+    let asked = json!({"words": [words], "on": "kestrel", "zone": "areas/rows"});
+    let sprouted = sprouts(&room, asked).await.expect("it sprouts on kestrel");
+    assert_eq!(sprouted.held, "0f0f0f0f", "where kestrel says it began");
+    // A hold this node said it started strict sprouts no looser a lane
+    // than its own, on whichever room.
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    let asked = json!({"words": [words], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it is asked of tern");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    assert_eq!(
+        asked
+            .last()
+            .and_then(|start| start.work.fence)
+            .map(|fence| fence.kind),
+        Some(FenceKind::Strict),
+        "a strict hold's lane beside declares strict: {asked:?}"
+    );
+}
+
+// The start a seat's sprout sends a room beside its own, handed to that
+// room's own node as its link hands one on: begun at the room's agent
+// fence, in a tree the room cuts for the zone, where the link's key
+// proved the asking room and the room's agent fence opens nothing of
+// the person's; refused, nothing begun, anywhere else, since strict it
+// would begin at home (9R6RA6, 23 November).
+#[tokio::test]
+async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_level() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _, _) = skiff_beside_rooms(dir.path());
+    let sent = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&skiff, asked).await.expect("it sprouts on tern");
+    let start = sent.lock().expect("what tern was asked")[0].clone();
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let (tern, given, cut) = a_room(far.path(), "tern");
+    let refused = |answered: Result<Response, String>, why: &str| match answered {
+        Err(said) => assert!(
+            said.contains(start::AT_HOME_STRICTLY),
+            "{why}, it is held strict and refused a home to begin in: {said}"
+        ),
+        other => panic!("{why}, it is refused: {other:?}"),
+    };
+    refused(
+        tern.relayed_over("skiff", start.clone(), false).await,
+        "over a link no key proved",
+    );
+    declares_agent_fence(&tern.declared, |doors| {
+        doors.forges.insert("github".to_owned());
+    });
+    refused(
+        tern.relayed_over("skiff", start.clone(), true).await,
+        "on a machine whose agent fence opens a forge",
+    );
+    assert!(!given.exists(), "and nothing began either time");
+    declares_agent_fence(&tern.declared, |_| {});
+    match tern.relayed_over("skiff", start, true).await {
+        Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
+        other => panic!("a room begins it: {other:?}"),
+    }
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=fence"),
+        "at its agent fence"
+    );
+    let words = fs::read_to_string(&given).expect("its words");
+    assert!(
+        words.contains(&*cut.display().to_string()) && words.contains("areas/rows"),
+        "behind the cut of a tree for its zone: {words}"
+    );
+}
+
+// A room's image starts no session strict: its fence level is a lane's
+// there (KP0L6A d29c68d1). So a seat's sprout below its own hold on a
+// room declares the agent fence, and anywhere a person works, or the
+// agent fence opens something of theirs, it is strict as it was; and
+// a hold started strict sprouts strict whatever the machine.
+#[tokio::test]
+async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let book = dir.path().join("mycelium").join("starts.jsonl");
+    let below = || json!({"words": ["hello"]});
+    let sprouted = sprouts(&room, below()).await.expect("it sprouts here");
+    assert_eq!(sprouted.machine, "skiff");
+    assert_eq!(fenced_by(&given), Some("FENCED=fence"), "on a room");
+    let kept = fs::read_to_string(&book).expect("a book");
+    let line: Value = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["held"] == json!(sprouted.held))
+        .expect("the book keeps its start");
+    assert_eq!(
+        (&line["by"], &line["sprouted_from"]),
+        (&json!({"Agent": "fence"}), &json!("5e551011")),
+        "booked at that fence, a sprout of its hold: {line}"
+    );
+    let unattended = room.processes.clone();
+    room.processes = Arc::new(unattended.kernel().clone());
+    sprouts(&room, below()).await.expect("it sprouts here");
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=strict"),
+        "where a person works"
+    );
+    room.processes = unattended;
+    declares_agent_fence(&room.declared, |doors| {
+        doors.secrets.insert("a-key".to_owned());
+    });
+    sprouts(&room, below()).await.expect("it sprouts here");
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=strict"),
+        "where the agent fence opens a secret"
+    );
+    declares_agent_fence(&room.declared, |_| {});
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    sprouts(&room, below()).await.expect("it sprouts here");
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=strict"),
+        "from a hold started strict"
     );
 }
 
