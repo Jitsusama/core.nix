@@ -599,12 +599,13 @@ impl Drop for Reaching {
 /// Hands a start the other end, the machine `from`, asks of `here` to
 /// this machine's node at `node`, pinned to this machine, so nothing is
 /// made for it here, and as relayed, since `from`'s node already judged,
-/// counted and booked it; `proven` says this end's key proved `from`.
+/// counted and booked it; `proven` says this end's key proved `from`,
+/// and `made` that `from` is the machine kept as having made this one.
 pub(super) async fn answer(
     node: PathBuf,
     (here, from): (String, String),
     mut start: Start,
-    proven: bool,
+    (proven, made): (bool, bool),
 ) -> Reply {
     start.work.needs.push(Need::Machine(here));
     start.may_cost = false;
@@ -612,6 +613,7 @@ pub(super) async fn answer(
         from,
         start,
         proven,
+        made,
     };
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&relayed)).await;
     match asked {
@@ -778,6 +780,7 @@ mod tests {
             asked_by: None,
             quest: None,
             proven: false,
+            made: false,
         };
         let started = asked_of_kestrel(async |asks: Asks| {
             let _ = asks.ask("kestrel", start).await;
