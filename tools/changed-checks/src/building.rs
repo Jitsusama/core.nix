@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -205,6 +205,23 @@ struct Asked<'a> {
     /// Those whose derivation isn't written as a path in the store's
     /// folder.
     elsewhere: BTreeSet<&'a str>,
+    /// Those whose derivation is written there where no file is.
+    gone: BTreeSet<&'a str>,
+}
+
+/// What Nix said it couldn't obtain of the derivations a build handed
+/// it by their files (`lost`).
+#[derive(Debug, Default, PartialEq)]
+struct Lost<'a> {
+    /// The checks whose derivations those are.
+    checks: Vec<&'a str>,
+    /// Whether nothing else failed in that build, by what Nix said.
+    alone: bool,
+}
+
+/// A stand-in, so the cases compile: it reads nothing.
+fn lost<'a>(_errors: &[String], _handed: &BTreeMap<&str, Vec<&'a str>>) -> Lost<'a> {
+    Lost::default()
 }
 
 impl Kept<'_> {
@@ -228,7 +245,7 @@ impl Kept<'_> {
             .filter(|name| asked.elsewhere.contains(name))
             .collect();
         if !elsewhere.is_empty() {
-            eprintln!("changed-checks: {}", passed_over(&elsewhere));
+            eprintln!("changed-checks: {}", named(ELSEWHERE, &elsewhere));
         }
         let word = |name: &&str| {
             if let Some(derivation) = asked.lacked.get(name) {
@@ -253,20 +270,21 @@ impl Kept<'_> {
     }
 }
 
-/// The line naming the checks built from the flake for how their
-/// derivations are written, `NAMED_AT_MOST` of them and how many more.
-/// Their names are held to a name's letters; the words are never said.
-fn passed_over(checks: &[&str]) -> String {
+/// What is said of checks built from the flake for how their
+/// derivations are written.
+const ELSEWHERE: &str =
+    "built from the flake, as their derivations aren't written as paths in the store's folder";
+
+/// The line saying `what` of `checks`, `NAMED_AT_MOST` of them named
+/// and how many more. Their names are held to a name's letters; their
+/// derivations' words are never said.
+fn named(what: &str, checks: &[&str]) -> String {
     let named = &checks[..checks.len().min(NAMED_AT_MOST)];
     let and_more = match checks.len() - named.len() {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
-    format!(
-        "built from the flake, as their derivations aren't written as paths in the store's \
-         folder: {}{and_more}",
-        named.join(", ")
-    )
+    format!("{what}: {}{and_more}", named.join(", "))
 }
 
 /// The line saying the store couldn't be asked of `count` derivations,
@@ -376,7 +394,13 @@ fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked
 /// another store some other way, each derivation is taken for one
 /// outside it and its check built from the flake, named.
 fn stores_folder() -> PathBuf {
-    env::var_os("NIX_STORE_DIR")
+    folder_named(env::var_os("NIX_STORE_DIR"))
+}
+
+/// The store's folder where `NIX_STORE_DIR` holds `named`: that
+/// folder, and `/nix/store` where it holds none or nothing.
+fn folder_named(named: Option<OsString>) -> PathBuf {
+    named
         .filter(|folder| !folder.is_empty())
         .map_or_else(|| PathBuf::from("/nix/store"), PathBuf::from)
 }
