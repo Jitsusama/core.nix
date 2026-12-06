@@ -33759,15 +33759,16 @@ mod tests {
 
     /// Who skiff next says was given each quest and who reaches each,
     /// as tern hears them over `lines` once it has said `said`: what
-    /// it says within twelve looks, each counted on `looks`, or none
-    /// where it says no shares in them.
-    async fn beside_heard(
+    /// it says within `within` looks, each counted on `looks`, or
+    /// none where it says no shares in them.
+    async fn beside_heard_within(
         (lines, far): (&mut FarLines, &mut WriteHalf<DuplexStream>),
         said: Vec<Frame>,
         looks: &mut u64,
+        within: u64,
     ) -> Option<(Value, Value)> {
         let mut said = Some(said);
-        for _ in 0..12 {
+        for _ in 0..within {
             *looks += 1;
             let saying = said.take().unwrap_or_default();
             let heard = shares_unasked(lines, far, saying, *looks).await;
@@ -33779,6 +33780,16 @@ mod tests {
             }
         }
         None
+    }
+
+    /// [`beside_heard_within`] twelve looks, two more than pass
+    /// between two looks at who was given what.
+    async fn beside_heard(
+        ends: (&mut FarLines, &mut WriteHalf<DuplexStream>),
+        said: Vec<Frame>,
+        looks: &mut u64,
+    ) -> Option<(Value, Value)> {
+        beside_heard_within(ends, said, looks, 12).await
     }
 
     /// The rooms named of more than the most a quest, `room-00` on,
@@ -33801,6 +33812,35 @@ mod tests {
         }
     }
 
+    /// A link the node holding `asks` keeps to `room` in its own
+    /// process, until what this answers is dropped.
+    fn kept_link(asks: &starts::Asks, room: &str) -> impl Sized + use<> {
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        (asks.reach(room, there), asks.keep(room))
+    }
+
+    /// A runtime with one thread to block on, kept however long a
+    /// test takes: a link looks at its shares there, so what the log
+    /// said of them can be read there ([`looked_said`]).
+    fn looking_on_one() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .max_blocking_threads(1)
+            .thread_keep_alive(Duration::from_secs(600))
+            .build()
+            .expect("a runtime")
+    }
+
+    /// What follows `words` in each line holding them that the log
+    /// said where the links of [`looking_on_one`] looked.
+    async fn looked_said(words: &str) -> Vec<String> {
+        let said = tokio::task::spawn_blocking(crate::lines::said).await;
+        let said = said.expect("the lines said where the links looked");
+        let after = |line: String| Some(line.split_once(words)?.1.to_owned());
+        said.into_iter().filter_map(after).collect()
+    }
+
     // KP0L6A 53cdfec3, toward a quest read on a room while the
     // machine that made it sleeps (6 December 2026): an end named the
     // first 32 machines by name, and a room's name ends in a number
@@ -33808,20 +33848,11 @@ mod tests {
     // of them stopped or gone, the four newest rooms were named to
     // no room beside them, so none answered them, and every room
     // made after would sort behind those. The machines a link here
-    // reaches now are named first, in each of the three cuts alike.
+    // reaches now are named first, in each of the three cuts alike,
+    // and so is one that links after.
     #[test]
     fn an_end_names_first_the_machines_a_link_of_its_node_reaches_now() {
-        // One thread to block on, kept however long the test takes:
-        // a link looks at its shares there, so what the log said of
-        // them can be read there.
-        let one = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .start_paused(true)
-            .max_blocking_threads(1)
-            .thread_keep_alive(Duration::from_secs(600))
-            .build()
-            .expect("a runtime");
-        one.block_on(linked_rooms_are_named_first());
+        looking_on_one().block_on(linked_rooms_are_named_first());
     }
 
     /// What [`an_end_names_first_the_machines_a_link_of_its_node_reaches_now`]
@@ -33844,26 +33875,33 @@ mod tests {
         held.give("tern", TOP).expect("given to tern");
         let under = under_top(&held, 0);
         given_to_rooms(&held, &under);
-        let mut named = Vec::new();
+        let (mut named, mut later) = (Vec::new(), Vec::new());
         for (home, kept) in [(given, "given"), (reached, "reached"), (held, "held")] {
             // Skiff's node keeps a link to the last room by name and
             // to one before it, and to no other.
             let asks = starts::Asks::default();
-            let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-            let _linked = (
-                asks.reach("room-33", Arc::clone(&there)),
-                asks.reach("room-20", there),
-            );
+            let _linked = (kept_link(&asks, "room-33"), kept_link(&asks, "room-20"));
             let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join(kept), &asks, home);
-            let opening = tern_opening(Some(declares(true)));
-            let (told, reaching) = beside_heard((&mut lines, &mut far), opening, &mut 0)
-                .await
-                .expect("skiff says what it shares");
-            named.push(match kept {
+            let cut = |(told, reaching): (Value, Value)| match kept {
                 "given" => told[CHILD].clone(),
                 "reached" => reaching[CHILD].clone(),
                 _ => told[under.as_str()].clone(),
-            });
+            };
+            let opening = tern_opening(Some(declares(true)));
+            let mut looks = 0;
+            let heard = beside_heard((&mut lines, &mut far), opening, &mut looks).await;
+            named.push(cut(heard.expect("skiff says what it shares")));
+            // Our council 000090: a room that links after is named
+            // in each cut alike, on skiff's next look.
+            let before = looks;
+            let _after = kept_link(&asks, "room-32");
+            let heard = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
+            later.push(cut(heard.expect("skiff says what it shares again")));
+            assert!(
+                looks - before <= 2,
+                "{kept}: after {} looks",
+                looks - before
+            );
         }
         let linked_first = rooms_named(&[20, 33]);
         assert_eq!(
@@ -33872,33 +33910,55 @@ mod tests {
             "the two rooms linked are named, with the first thirty by name of the rest, \
              to a room given the quest, to one that reaches it, and of one it reaches"
         );
-        let said = tokio::task::spawn_blocking(crate::lines::said).await;
-        let cut: Vec<String> = (said
-            .expect("the lines said where the links looked")
-            .into_iter())
-        .filter(|line| {
-            line.contains("told 32: the 2 a link here reaches now, then the first by name")
-        })
-        .collect();
-        assert!(
-            cut.len() == 3 && cut.iter().all(|line| line.contains("34 machines beside")),
-            "and the log says of each cut which were named: {cut:?}"
+        let linked_after = rooms_named(&[20, 32, 33]);
+        assert_eq!(
+            later,
+            [linked_after.clone(), linked_after.clone(), linked_after],
+            "and a room that links after takes the place of the last named by name alone"
         );
+        let cuts = [
+            format!("{CHILD} is given to 34 machines beside tern, which is told "),
+            format!("{CHILD} is reached by 34 machines beside tern, which is told "),
+            format!(
+                "{under}, which tern reaches and isn't served, is given to 34 machines \
+                 beside it, and tern is told "
+            ),
+        ];
+        for cut in cuts {
+            assert_eq!(
+                looked_said(&cut).await,
+                [
+                    "32: the 2 a link here reaches now, then the first by name",
+                    "32: the 3 a link here reaches now, then the first by name"
+                ],
+                "the log says of each cut which were named, and again as a link moves \
+                 them: {cut}"
+            );
+        }
     }
 
     // KP0L6A 53cdfec3, bound two: "a new machine joins". A room that
     // links after an exchange's making is named to the rooms that
-    // already had their names within ten looks, and one whose link
-    // goes gives its place back. Where every machine fits, or one
-    // named already links, the set stands and nothing is said again.
-    #[tokio::test(start_paused = true)]
-    async fn a_room_that_links_later_is_named_within_ten_looks_and_the_same_set_is_not_said_again()
-    {
+    // already had their names on the next look (our council 000090:
+    // ten looks left a room that linked first the oldest names while
+    // the rest dialled), and the log says the cut again. Where every
+    // machine fits, or one named already links, the set stands and
+    // nothing is said again. A machine whose link another process
+    // carries to the node's socket is none the node keeps, and is
+    // named no sooner. One whose link goes keeps its place a minute,
+    // so a node starting again on a new build moves nothing.
+    #[test]
+    fn a_room_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again() {
+        looking_on_one().block_on(a_room_links_later());
+    }
+
+    /// What [`a_room_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again`]
+    /// holds, on the runtime it makes.
+    async fn a_room_links_later() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let home = top_and_child(&dir.path().join("many"), Some("tern"));
         given_to_rooms(&home, CHILD);
         let asks = starts::Asks::default();
-        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join("many"), &asks, home);
         let opening = tern_opening(Some(declares(true)));
         let mut looks = 0;
@@ -33911,28 +33971,51 @@ mod tests {
             "no room but tern is linked, so the first by name are named"
         );
         let before = looks;
-        let last = asks.reach("room-33", Arc::clone(&there));
+        let last = kept_link(&asks, "room-33");
         let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
             .await
             .expect("skiff says what it shares again");
         assert!(
-            given[CHILD] == rooms_named(&[33]) && looks - before <= 10,
-            "the room linked since is named to tern, which had its names, within ten \
-             looks: {given} after {} looks",
+            given[CHILD] == rooms_named(&[33]) && looks - before <= 2,
+            "the room linked since is named to tern, which had its names, on skiff's \
+             next look: {given} after {} looks",
             looks - before
         );
+        assert_eq!(
+            looked_said("is given to 34 machines beside tern, which is told ").await,
+            [
+                "the first 32 by name",
+                "32: the 1 a link here reaches now, then the first by name"
+            ],
+            "the log says which were named as the link opened, and again once a room \
+             linked"
+        );
         // A room named already links: the order alone moves.
-        let _named = asks.reach("room-05", Arc::clone(&there));
+        let _named = kept_link(&asks, "room-05");
         let again = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
         assert_eq!(again, None, "the same set is said no second time");
+        // Another process carries a link of room-32's to the node's
+        // socket, as any client of the socket may say it does.
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let _carried = asks.reach("room-32", there);
+        let again = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
+        assert_eq!(
+            again, None,
+            "a machine the node keeps no link to is named no sooner"
+        );
         drop(last);
-        let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
+        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 55).await;
+        assert_eq!(
+            soon, None,
+            "a room whose link went keeps its place most of a minute"
+        );
+        let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 8)
             .await
             .expect("skiff says what it shares once more");
         assert_eq!(
             given[CHILD],
             rooms_named(&[5]),
-            "a room whose link is gone gives its place back to the next by name"
+            "and a minute on gives it back to the next by name"
         );
 
         // Fewer rooms than the most: a link that comes moves nothing.
@@ -33945,7 +34028,7 @@ mod tests {
         let opening = tern_opening(Some(declares(true)));
         let mut looks = 0;
         let first = beside_heard((&mut lines, &mut far), opening, &mut looks).await;
-        let _linked = asks.reach("room-02", there);
+        let _linked = kept_link(&asks, "room-02");
         let again = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
         assert!(
             first
@@ -33953,6 +34036,40 @@ mod tests {
                 && again.is_none(),
             "every room fits, so one linking is said nothing of: {again:?}"
         );
+    }
+
+    // Our council 000090: with more machines linked than an end
+    // names, the last linked by name went unnamed and the log read
+    // as though every one linked were named. The cap stands, the
+    // first by name of the linked are named, none a link doesn't
+    // reach, and the log says how many a link reaches.
+    #[test]
+    fn an_end_with_more_machines_linked_than_it_names_says_how_many_are() {
+        looking_on_one().block_on(async {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let home = top_and_child(&dir.path().join("many"), Some("tern"));
+            given_to_rooms(&home, CHILD);
+            // Skiff's node keeps a link to every room but the first.
+            let asks = starts::Asks::default();
+            let rooms = (1..MOST_NAMED_GIVEN + 2).map(|room| format!("room-{room:02}"));
+            let _linked: Vec<_> = rooms.map(|room| kept_link(&asks, &room)).collect();
+            let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join("many"), &asks, home);
+            let opening = tern_opening(Some(declares(true)));
+            let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut 0)
+                .await
+                .expect("skiff says what it shares");
+            let named = (1..=MOST_NAMED_GIVEN).map(|room| format!("room-{room:02}"));
+            assert_eq!(
+                given[CHILD],
+                json!(named.collect::<Vec<String>>()),
+                "as many as the most are named, each one a link reaches, the first by name"
+            );
+            assert_eq!(
+                looked_said("is given to 34 machines beside tern, which is told ").await,
+                ["the first 32 by name of the 33 a link here reaches now"],
+                "and the log says more are linked than were named"
+            );
+        });
     }
 
     // KP0L6A d201c81b, on our council 000067: the most an end says
