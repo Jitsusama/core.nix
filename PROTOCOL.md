@@ -936,7 +936,11 @@ The lines are:
    that frame goes and until its node takes a word that says so,
    and the node counts no word of a line held back from before the
    time `.apart` holds: so the word that it was sent, come late,
-   never has its sender told that no link sent it. The end writes
+   has no sender told that no link sent it. One ordering is left
+   open: a word that the line was held back, still on its way as
+   the line goes, is taken after that time and counts until the
+   word that it was sent is taken, a round trip where the node is
+   quick and some fifteen seconds where it is slow. The end writes
    `.apart` so for three minutes too where a bound made it drop
    such a word. Nothing is read from what an end
    didn't say: a line it named in no word is told of to nobody
