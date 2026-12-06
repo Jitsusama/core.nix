@@ -5,6 +5,7 @@
 //! thread.
 
 use super::*;
+use crate::sense::Sorts;
 use crate::sense::tests::{lists, unit};
 
 #[test]
@@ -63,28 +64,40 @@ fn a_unit_is_a_channel_a_thread_or_what_waits_and_of_this_workspace_alone() {
 
 #[test]
 fn a_conversation_is_direct_wherever_slack_lists_it_as_one_whatever_its_letters() {
-    let listed = lists(&["C2", "D1", "G1", "C7"], &["D1", "G1", "C7"]);
-    assert_eq!(listed.sort("C2"), Some(Sort::Channel), "a channel listed");
+    let listed = lists(&["D1", "G1", "C7"]);
+    let mut sorts = Sorts::default();
     for direct in ["D1", "G1", "C7"] {
         assert_eq!(
-            listed.sort(direct),
+            sorts.of(direct, &listed),
             Some(Sort::Direct),
             "{direct} is listed as a direct message, one person's or a group's, and a \
              group's may be lettered as a channel is"
         );
     }
     assert_eq!(
-        listed.sort("C8"),
+        sorts.of("C2", &listed),
         None,
-        "one Slack lists as neither is of no sort yet"
+        "one Slack doesn't list as direct is of no sort until Slack says what it is"
     );
-    // Slack's list of direct messages is the one believed, whether or
-    // not the conversation is among all it listed.
-    let only_direct = lists(&[], &["C7"]);
+    sorts.learn("C2", Sort::Channel);
     assert_eq!(
-        only_direct.sort("C7"),
+        sorts.of("C2", &listed),
+        Some(Sort::Channel),
+        "once Slack said a channel, it is one"
+    );
+    // Slack's list of direct messages is believed over what it said
+    // before: a conversation is direct on either of its words.
+    sorts.learn("C7", Sort::Channel);
+    assert_eq!(
+        sorts.of("C7", &listed),
         Some(Sort::Direct),
-        "one listed as a direct message alone is one"
+        "one listed as a direct message is one, whatever was said of it"
+    );
+    sorts.keep(|id| id == "C7");
+    assert_eq!(
+        sorts.of("C2", &listed),
+        None,
+        "and what was learnt of one nothing names any more is forgotten"
     );
 }
 
