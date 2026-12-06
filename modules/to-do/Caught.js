@@ -12,6 +12,16 @@
 // names nothing he could read, so it's none of these.
 const CHANGES = ["review", "slack-link"];
 
+// A review asked on the host the reviews receptor reads, as the daemon
+// tells one: in a word of its own, so a reader from before that host
+// takes it for nothing, where `review` it would take for GitHub's.
+const ELSEWHERE = "review-elsewhere";
+
+// The word each source's change is told in. A record is a change only
+// where its source is one of these and its word is that source's, so a
+// source not known here opens nothing, and never GitHub by default.
+const TOLD = new Map([["github", "review"], ["slack", "slack-link"], ["reviews", ELSEWHERE]]);
+
 // An owner or a repository's name as the receptors take one
 // (receptor-say's `named`): its letters, digits, dashes, underscores and
 // dots, at most 100, not opening with a dash and not dots alone, so
@@ -31,9 +41,6 @@ const STAMPED = /^\d{4}-\d{2}-\d{2}T/u;
 // its machine said (caught.rs's `place`): https, a host's name and
 // nothing after it, so a link is that, a repository and a number.
 const PLACE = /^https:\/\/[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/u;
-
-// The source whose changes are another host's than GitHub's.
-const ELSEWHERE = "reviews";
 
 function isName(word) {
     return NAME.test(word) && !word.startsWith("-") && NOT_DOTS.test(word);
@@ -55,23 +62,35 @@ function when(since) {
     return Number.isFinite(at) ? at : null;
 }
 
+// Whether a record's word is its source's own, of a source known here.
+function isTold(one) {
+    return TOLD.has(one.source) && TOLD.get(one.source) === one.item;
+}
+
 // Where a record's change opens: null for GitHub, the place its record
 // says for the reviews receptor's, and undefined where that says none,
 // or what is no place. Only the reviews receptor's record is asked
 // where, so no other source's can send a row anywhere but GitHub.
 function placeOf(one) {
-    if (one.source !== ELSEWHERE) {
+    if (one.item !== ELSEWHERE) {
         return null;
     }
     return typeof one.at === "string" && PLACE.test(one.at) ? one.at : undefined;
 }
 
-// Whether a record is a change a receptor caught: a kind it names, a
-// repository as the receptors name one, a whole number past nought that
-// prints as its digits, a time, and, of the reviews receptor's, a place
-// it opens at, since one with none has no page to open.
+// How a record's change was caught, as CHANGES names it: a review asked
+// is that on whichever host.
+function kindOf(one) {
+    return one.item === ELSEWHERE ? "review" : one.item;
+}
+
+// Whether a record is a change a receptor caught: a source known here
+// telling it in its own word, a repository as the receptors name one, a
+// whole number past nought that prints as its digits, a time, and, of
+// the reviews receptor's, a place it opens at, since one with none has
+// no page to open.
 function isChange(one) {
-    return one !== null && typeof one === "object" && CHANGES.includes(one.item)
+    return one !== null && typeof one === "object" && isTold(one)
         && isRepository(one.repo) && Number.isSafeInteger(one.number) && one.number > 0
         && when(one.since) !== null && placeOf(one) !== undefined;
 }
@@ -105,7 +124,7 @@ function changes(records) {
             key,
             repo: had.repo,
             number: had.number,
-            reasons: CHANGES.filter(kind => had.reasons.includes(kind) || kind === one.item),
+            reasons: CHANGES.filter(kind => had.reasons.includes(kind) || kind === kindOf(one)),
             since: had.since === null || first < had.since ? first : had.since,
             cell: had.cell ?? cellOf(one),
             at

@@ -25,10 +25,13 @@
 //! node's alone.
 //!
 //! A record is `caught:<source>:<repo>#<number>`, or
-//! `caught:calls:<event>`: `source`; `item`, a `review`, a `slack-link`
-//! or a `call`; `repo` and `number`, or `event`; `reason` and `since`
-//! as the file says them; `order`, its place with the newest first; and
-//! `cell`, the cell the node fed it to, null until the node says.
+//! `caught:calls:<event>`: `source`; `item`, a `review`, a `slack-link`,
+//! a `call`, or a `review-elsewhere` for the reviews receptor's, a word
+//! of its own so a reader from before that receptor takes its record
+//! for nothing and never for GitHub's; `repo` and `number`, or `event`;
+//! `reason` and `since` as the file says them; `order`, its place with
+//! the newest first; and `cell`, the cell the node fed it to, null
+//! until the node says.
 //!
 //! An item never says a host, so where a change of the reviews
 //! receptor's opens is this machine's to say ([`place`]): its record
@@ -114,7 +117,8 @@ impl Source {
     /// What an item of its is to Joel, in a word.
     fn item(self) -> &'static str {
         match self {
-            Self::Github | Self::Reviews => "review",
+            Self::Github => "review",
+            Self::Reviews => "review-elsewhere",
             Self::Slack => "slack-link",
             Self::Calls => "call",
         }
@@ -190,11 +194,18 @@ struct WrittenEvent {
     since: String,
 }
 
+/// The longest an owner's or a repository's name may be.
+const LONGEST_NAME: usize = 100;
+
 /// Whether `repo` is `owner/name`, each of letters, digits, `-`, `_`
-/// and `.`, as the node holds a change's repository.
+/// and `.`, at most [`LONGEST_NAME`] of them and not dots alone, as the
+/// node holds a change's repository: so neither half climbs out of a
+/// change's own page, wherever that page is.
 fn is_repo(repo: &str) -> bool {
     let part = |part: &str| {
         !part.is_empty()
+            && part.len() <= LONGEST_NAME
+            && part.chars().any(|c| c != '.')
             && part
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
