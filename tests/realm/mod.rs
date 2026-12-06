@@ -1,12 +1,14 @@
 //! A realm of ten thousand cells as the node holds its records, and the
 //! bar what the node makes of them is held to: within the memory each
 //! test names, and in time that grows with the cells rather than faster.
-//! Its networks are held within the 30 MB the map and the launcher hold
-//! them to, each cell holding two trees, and three in ten saying
-//! subjects, from one to as many as a cell may: more than four times a
-//! live realm's on the whole, each a little longer than a live cell's.
-//! Its cells, a record each held as the bytes it is sent as, are held
-//! within 30 MB too. The time is the processor's own for this thread,
+//! Its networks are held within 32 MB, each cell holding two trees,
+//! three in ten saying subjects, from one to as many as a cell may, more
+//! than four times a live realm's on the whole, each a little longer
+//! than a live cell's, and every session woven in a network of ties.
+//! That is past the 30 MB the map and the launcher hold them to, which
+//! a realm with none woven is made within. Its cells, a record each
+//! held as the bytes it is sent as, are held within 32 MB too. The time
+//! is the processor's own for this thread,
 //! not the clock's, so a builder busy with other work, which only makes
 //! this thread wait its turn, can't fail it. The time itself, 100 ms on
 //! the machine the bar is set for, is no builder's to hold, since
@@ -26,6 +28,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use mycelium::daemon::Record;
+use mycelium::networks::woven::Woven;
 use mycelium::node::{Formed, Holding};
 use mycelium::record::Session;
 use serde_json::{Value, json};
@@ -65,17 +68,20 @@ pub mod counting;
 
 /// That the records `making` makes of ten thousand cells hold to the bar,
 /// more than `more_than` of them, as `formed` says they should be, the
-/// build holding at most `at_most` bytes beyond what it was given and
+/// build holding at most `at_most` bytes beyond what it was given,
+/// with every session woven in a network of ties and with none
+/// (`at_most`'s two), and
 /// taking as long as `growth` lets it. Each cell's time at a tenth of the
 /// cells is told beside it, held or not, so a step at the cache's edge
-/// shows.
+/// shows. The records of all the cells are handed back, for a test that
+/// asks more of them.
 pub fn holds_the_bar(
     more_than: usize,
     formed: &str,
-    at_most: usize,
+    at_most: [usize; 2],
     growth: &Growth,
     making: impl Fn(&Holding<'_>) -> BTreeMap<String, Record>,
-) {
+) -> BTreeMap<String, Record> {
     let realm = Realm::of(CELLS);
     let before = HELD.load(Ordering::Relaxed);
     PEAK.store(before, Ordering::Relaxed);
@@ -83,6 +89,17 @@ pub fn holds_the_bar(
     let peak = PEAK.load(Ordering::Relaxed) - before;
     let kept = HELD.load(Ordering::Relaxed) - before;
     drop(records);
+    // The same realm with none woven, which is what every realm pays
+    // whoever talks in it.
+    let bare = Realm {
+        woven: Vec::new(),
+        ..Realm::of(CELLS)
+    };
+    let before = HELD.load(Ordering::Relaxed);
+    PEAK.store(before, Ordering::Relaxed);
+    drop(making(&bare.holding()));
+    let bare_peak = PEAK.load(Ordering::Relaxed) - before;
+    drop(bare);
 
     let from = growth.from;
     let tenth = CELLS / 10;
@@ -93,7 +110,8 @@ pub fn holds_the_bar(
     );
     eprintln!(
         "{tenth} cells took {least:?}; {from} took {fewer:?}; {CELLS} took {all:?}, holding \
-         {peak} bytes at most, {kept} of them the records themselves"
+         {peak} bytes at most, {kept} of them the records themselves, and {bare_peak} at \
+         most with none woven"
     );
     eprintln!(
         "each cell took {} at {tenth}, {} at {from} and {} at {CELLS}: {CELLS} took {:.1} \
@@ -112,9 +130,15 @@ pub fn holds_the_bar(
         "{formed}, but {} did",
         records.len()
     );
+    let [woven_at_most, bare_at_most] = at_most;
     assert!(
-        peak < at_most,
-        "the records of {CELLS} cells held {peak} bytes at most, past {at_most}"
+        peak < woven_at_most,
+        "the records of {CELLS} cells held {peak} bytes at most, past {woven_at_most}"
+    );
+    assert!(
+        bare_peak < bare_at_most,
+        "the records of {CELLS} cells, none woven, held {bare_peak} bytes at most, past \
+         {bare_at_most}"
     );
     assert!(
         all < fewer * growth.times,
@@ -129,6 +153,7 @@ pub fn holds_the_bar(
     } else {
         eprintln!("{all:?} for {CELLS} cells is held by its growth alone, the test naming no time");
     }
+    records
 }
 
 /// A realm of cells, as the node holds its records.
@@ -138,6 +163,9 @@ struct Realm {
     machines: BTreeMap<String, Value>,
     receptors: BTreeMap<String, Value>,
     builders: BTreeMap<String, Value>,
+    /// The networks of ties its weaving holds: every session in one, as
+    /// those of a live realm that talk are.
+    woven: Vec<Woven>,
     /// The tree networks formed, kept in a folder of its own.
     formed: Formed,
     _keeps: tempfile::TempDir,
@@ -155,6 +183,7 @@ impl Realm {
             machines: machines(cells),
             receptors: receptors(),
             builders: builders(),
+            woven: woven(cells),
             formed: Formed::at(keeps.path().join("formed.json")),
             _keeps: keeps,
         }
@@ -170,7 +199,7 @@ impl Realm {
             receptors: &self.receptors,
             builders: &self.builders,
             formed: &self.formed,
-            woven: &[],
+            woven: &self.woven,
         }
     }
 
@@ -208,6 +237,27 @@ fn fastest<const N: usize>(
 /// records from, for a test that makes them otherwise too.
 pub fn sessions(cells: usize) -> Vec<Session> {
     (0..cells).map(|n| session(n, cells)).collect()
+}
+
+/// How many cells each of a realm's networks of ties holds.
+const WOVEN: usize = 16;
+
+/// The networks of ties a realm of `cells` weaves: one for every
+/// [`WOVEN`] sessions, named for its first as a weaving names one for
+/// the cell carrying the most of it, its last a bridge.
+fn woven(cells: usize) -> Vec<Woven> {
+    (0..cells.div_ceil(WOVEN))
+        .map(|n| {
+            let members: Vec<String> = (n * WOVEN..cells.min((n + 1) * WOVEN))
+                .map(address)
+                .collect();
+            Woven {
+                name: members[0].to_lowercase(),
+                bridges: members.last().into_iter().cloned().collect(),
+                cells: members,
+            }
+        })
+        .collect()
 }
 
 /// `took` for `cells`, said for one of them.

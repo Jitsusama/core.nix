@@ -4149,8 +4149,8 @@ struct Shared<S> {
     fences: Arc<fences::Seen>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
-    /// Where each cell was woven into a network of ties last, which the
-    /// next weaving starts from.
+    /// The networks of ties as last woven, and how often a weaving
+    /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
@@ -4317,6 +4317,14 @@ struct Shared<S> {
 /// have, for the daemon interface's watches.
 struct Said {
     sessions: watch::Sender<u64>,
+    /// Told as the sessions are, whose records the networks are made
+    /// of, and as a weaving wove other networks than the one before,
+    /// which the networks of ties among them are made of.
+    networks: watch::Sender<u64>,
+    /// Told as the cells are, which the networks of ties are woven of,
+    /// and as a weaving moved at all: a network of ties' record says
+    /// its cells' order and its bridges, which no cell's does.
+    woven: watch::Sender<u64>,
     machines: watch::Sender<u64>,
     messages: watch::Sender<u64>,
     /// Told as the receptors' files change, which is what signalling
@@ -4345,6 +4353,8 @@ impl Default for Said {
     fn default() -> Self {
         Self {
             sessions: watch::Sender::new(0),
+            networks: watch::Sender::new(0),
+            woven: watch::Sender::new(0),
             machines: watch::Sender::new(0),
             messages: watch::Sender::new(0),
             receptors: watch::Sender::new(0),
@@ -4362,9 +4372,49 @@ impl Said {
     /// Tells the watches of the sessions, and of the cells, that the
     /// sessions may have changed.
     fn sessions_moved(&self) {
-        self.sessions.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.sessions_said();
+        self.cells_moved();
         self.ended_moved();
+    }
+
+    /// Tells the watches of the cells, and of the networks of ties
+    /// woven of them, that the cells may have changed.
+    fn cells_moved(&self) {
+        self.cells.send_modify(|said| *said += 1);
+        self.woven.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of the cells, of their ties and of the
+    /// networks that a session carried here was read with the cell it
+    /// brought: the cell's name and its ties change with it, and each
+    /// network's record names the session as it goes by now.
+    fn arrived(&self) {
+        self.cells_moved();
+        self.ties.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of the sessions, and of the networks made of
+    /// them, that what a session's record says may have changed, where
+    /// no cell's did.
+    fn sessions_said(&self) {
+        self.sessions.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
+    }
+
+    /// Tells the watches of what is made of a weaving that one moved
+    /// from the one before: the networks and the networks of ties
+    /// always, and the cells where some cell's network did (`cells`),
+    /// since a cell's record says nothing of the order it stands in
+    /// or of a bridge, which move with every few messages. A
+    /// session's own record says nothing of a weaving, so its watches
+    /// are left asleep.
+    fn woven_moved(&self, cells: bool) {
+        if cells {
+            self.cells.send_modify(|said| *said += 1);
+        }
+        self.woven.send_modify(|said| *said += 1);
+        self.networks.send_modify(|said| *said += 1);
     }
 
     /// Tells the watches of the ended sessions that what they are made of
@@ -4377,7 +4427,7 @@ impl Said {
     /// machines may have changed.
     fn machines_moved(&self) {
         self.machines.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.cells_moved();
     }
 
     /// Tells the watches of the messages, and of the ties, that a message
@@ -4406,7 +4456,7 @@ impl Said {
     /// and its file doesn't: so nothing that waits on the files wakes.
     fn wanted_moved(&self) {
         self.served.send_modify(|said| *said += 1);
-        self.cells.send_modify(|said| *said += 1);
+        self.cells_moved();
     }
 }
 
@@ -4768,11 +4818,15 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
         match kind {
             // A team changes only as its sessions do; a quest's new title
-            // shows with the next change to any. A network also holds the
+            // shows with the next change to any.
+            // An event comes with its session's presence.
+            "session" | team::KIND | EVENT => Some(self.said.sessions.subscribe()),
+            // A network changes as its sessions do and, for one of ties,
+            // as a weaving wove other networks, so the network a cell's
+            // record names is sent as that cell is. It also holds the
             // machines, which come and go far more seldom than sessions
             // change, so a machine come or gone shows with the next.
-            // An event comes with its session's presence.
-            "session" | team::KIND | network::KIND | EVENT => Some(self.said.sessions.subscribe()),
+            network::KIND => Some(self.said.networks.subscribe()),
             // A network forms, is left and fades as a making sees it,
             // which the minute's pass makes too, so one fading on time
             // alone is told.
@@ -4797,8 +4851,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             words::KIND | kept::KIND | hub::KIND => Some(self.said.sessions.subscribe()),
             // A network of ties is woven again as cells come, go, change or
             // arrive, which renames them, so an hour of talk never reweaves
-            // it at each message.
-            woven::KIND => Some(self.said.cells.subscribe()),
+            // it at each message, and is told as a weaving moved at all.
+            woven::KIND => Some(self.said.woven.subscribe()),
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND => Some(self.said.ended.subscribe()),
@@ -7851,10 +7905,21 @@ impl<S: Store> Shared<S> {
     }
 
     /// The records of the networks of ties `weave` holds, a session that
-    /// arrived named as it goes by.
+    /// arrived named as it goes by, each titled as the cell it is named
+    /// for is.
     fn woven_records_of(&self, weave: &woven::Weave) -> BTreeMap<String, daemon::Record> {
-        let own = self.arrivals.own(&self.lock().state.sessions());
-        woven::records(weave, &own)
+        let mut sessions = self.lock().state.sessions();
+        let own = self.arrivals.own(&sessions);
+        // Named as they stand as cells, so each network's first cell is
+        // found as the cell records name it and titled as they title it.
+        self.arrivals.named(&mut sessions);
+        let parked = standing::parked(&self.parked);
+        let read = |session: &Session| {
+            let here = session.machine == self.machine;
+            let standing = standing::standing(session, here, &parked, &self.boot);
+            network::lean(session, &self.machine, standing)
+        };
+        woven::records(weave, &own, &woven::titles(weave, &sessions, read))
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
@@ -7862,11 +7927,25 @@ impl<S: Store> Shared<S> {
     /// it did then. The time and the names are read once the weaving is
     /// taken, then the node, then its arrivals, as every reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
-        self.weaving.woven(
-            || jiff::Timestamp::now().as_millisecond(),
-            || self.who(),
-            |who, now| self.ties_named(who, now),
-        )
+        self.woven_at(|| jiff::Timestamp::now().as_millisecond())
+    }
+
+    /// [`Self::woven`] at the time `clock` says. A weaving that moved
+    /// from the one before tells those watching what is made of it: a
+    /// weaving moves with the talk as well as with who is here, and a
+    /// cell's `woven`, its networks and the networks of ties they name
+    /// are read by three watches, each on a channel of its own, so each
+    /// is told to read the one weaving that now stands. Those watching
+    /// cells are told only where a cell's network moved.
+    fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
+        let weave = self
+            .weaving
+            .woven(clock, || self.who(), |who, now| self.ties_named(who, now));
+        match self.weaving.untold() {
+            woven::Moved::Nothing => {}
+            moved => self.said.woven_moved(moved == woven::Moved::Cells),
+        }
+        weave
     }
 
     /// The records `making` makes of what the node holds, as the networks
@@ -8445,10 +8524,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now().as_millisecond();
         if self.arrivals.read(scratch, &self.machine, &sessions, now) {
-            // A cell's name and its ties both change with what arrived, and
-            // the networks are drawn from the cells.
-            self.said.cells.send_modify(|told| *told += 1);
-            self.said.ties.send_modify(|told| *told += 1);
+            self.said.arrived();
         }
     }
 
@@ -10571,7 +10647,7 @@ impl<S: Store> Shared<S> {
         });
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
-        self.said.sessions.send_modify(|said| *said += 1);
+        self.said.sessions_said();
         self.tell_carries();
         Ok(())
     }
@@ -11016,7 +11092,7 @@ impl<S: Store> Shared<S> {
             .await
             .unwrap_or_default();
             if self.fences.raise(&shown) {
-                self.said.sessions.send_modify(|said| *said += 1);
+                self.said.sessions_said();
                 told.mark_unchanged();
             }
             if told.changed().await.is_err() {
@@ -12269,7 +12345,7 @@ impl<S: Store> Shared<S> {
         }
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
-        self.said.sessions.send_modify(|said| *said += 1);
+        self.said.sessions_said();
         self.tell_carries();
         self.steer_here(&steer, std::slice::from_ref(target))
     }
@@ -30677,6 +30753,28 @@ esac
             skiff(&changed).map(|record| record["cells"].clone()),
             Some(json!(["KELP01", "REEF01", "SKIFF01"])),
             "a session joining a network is sent as what changed in it: {changed}"
+        );
+    }
+
+    /// A watcher keeps what a record says between changes, so hello
+    /// names each field that changes with no change to the record's own
+    /// subject: the weaving moves a cell's network of ties and that
+    /// network's title as other cells talk.
+    #[tokio::test]
+    async fn hello_names_what_a_weaving_changes_in_a_cell_and_in_its_network() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        let lives = |kind: &str, field: &str| {
+            let live = hello["kinds"][kind]["live"].as_array();
+            live.is_some_and(|live| live.contains(&json!(field)))
+        };
+        assert!(
+            lives("cell", "woven") && lives("woven", "title"),
+            "the network of ties a cell is woven in among what changes in its record, and \
+             a network of ties' title among what changes in its: {hello}"
         );
     }
 
@@ -54660,6 +54758,337 @@ esac
         assert!(
             !Arc::ptr_eq(&readied, &watched),
             "where a watch's records, a session come since, are woven anew"
+        );
+    }
+
+    /// Skiff holding the sessions `present` says, each by its session,
+    /// its address, what more its presence says and whether it lives,
+    /// after KELP01 and TERN01 talked each way: the two weave as one
+    /// network named for KELP01, whose name comes first of two level.
+    fn skiff_woven(dir: &Path, present: &[(&str, &str, Value, bool)]) -> (Shared<Memory>, Memory) {
+        let store = Memory::default();
+        for (session, address, more, lives) in present {
+            let mut said = json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working",
+                   "at": jiff::Timestamp::now().to_string()});
+            for (field, value) in more.as_object().into_iter().flatten() {
+                said[field] = value.clone();
+            }
+            store.start_here(session, said, *lives);
+        }
+        talked(&store, "KELP01", "TERN01");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let shared = holding_skiff(dir, store.clone(), None, processes);
+        shared.read_sessions();
+        shared.read_messages();
+        (shared, store)
+    }
+
+    /// Has `one` and `other` each ask the other a question in `store`.
+    fn talked(store: &Memory, one: &str, other: &str) {
+        for (from, to) in [(one, other), (other, one)] {
+            let draft = Draft {
+                from: from.to_owned(),
+                groups: vec![
+                    Group::new(format!("peer.{}", to.to_lowercase())).expect("a valid group"),
+                ],
+                intent: Some(Intent::Question),
+                text: "words that stay here".to_owned(),
+                re: None,
+                realm: None,
+                proposes: false,
+            };
+            let (id, body) = mesh::written(&draft, 1);
+            store.send_here(&id, body);
+        }
+    }
+
+    /// What `shared`'s record of `kind` under `name` says, or nothing
+    /// where it holds none.
+    fn said_of(shared: &Shared<Memory>, kind: &str, name: &str) -> Value {
+        let records = daemon::Holds::records(shared, kind).expect("a kind the node holds");
+        let record = records.get(&daemon::key(kind, name));
+        record.map(daemon::Record::value).unwrap_or_default()
+    }
+
+    /// Weaves `shared`'s ties as they are `later` milliseconds from now,
+    /// past the few seconds a weaving stands, as the node itself does
+    /// when next asked.
+    fn woven_later(shared: &Shared<Memory>, later: i64) {
+        let then = jiff::Timestamp::now().as_millisecond() + later;
+        shared.woven_at(|| then);
+    }
+
+    // For the map (Joel, 2026-12-05): work coalesces into networks of
+    // ties, and a page reads each from the node as it is: the network's
+    // own record says what its busiest cell works on, and each cell's
+    // record says the network it is woven in, so the page lays them out
+    // without weaving again.
+    #[tokio::test]
+    async fn a_network_of_ties_says_its_first_cells_title_and_each_of_its_cells_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let titled = json!({"questInfo": {"title": "Tides Read Live"}});
+        let (shared, _) = skiff_woven(
+            dir.path(),
+            &[
+                ("s-kelp", "KELP01", titled, true),
+                ("s-tern", "TERN01", json!({}), true),
+                ("s-gull", "GULL01", json!({}), true),
+            ],
+        );
+        let network = said_of(&shared, woven::KIND, "kelp01");
+        assert_eq!(
+            (&network["cells"], &network["title"]),
+            (&json!(["KELP01", "TERN01"]), &json!("Tides Read Live")),
+            "two cells that talk are a network of ties, titled as its first is"
+        );
+        let woven_in = |address: &str| said_of(&shared, cell::KIND, address)["woven"].clone();
+        assert_eq!(
+            (woven_in("KELP01"), woven_in("TERN01"), woven_in("GULL01")),
+            (json!("kelp01"), json!("kelp01"), Value::Null),
+            "each of its cells says it, and one that talks with nobody says none"
+        );
+    }
+
+    // A network and the cell it is named for are drawn side by side, so
+    // the network says the very title that cell's own record does: its
+    // quest's, else its window's, else what it says it works on, else
+    // the words a cell with none of them is called by.
+    #[tokio::test]
+    async fn a_network_of_ties_is_titled_as_its_first_cells_own_record_is() {
+        let said = [
+            (
+                json!({"title": "Reading the tide tables"}),
+                "Reading the tide tables",
+            ),
+            (json!({"worksOn": "Counting oars"}), "Counting oars"),
+            (json!({}), "a session without a name"),
+        ];
+        for (more, title) in said {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let present = [
+                ("s-kelp", "KELP01", more, true),
+                (
+                    "s-tern",
+                    "TERN01",
+                    json!({"title": "Another's window"}),
+                    true,
+                ),
+            ];
+            let (shared, _) = skiff_woven(dir.path(), &present);
+            let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+            let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+            assert_eq!(
+                (&network, &cell),
+                (&json!(title), &json!(title)),
+                "the network's title and its first cell's are one"
+            );
+        }
+    }
+
+    // Two sessions may go by one address, one ended and one come since,
+    // and the cell is the one that stands: the network is titled by that
+    // one, never by a session that has ended, and by none where no
+    // session stands as its first cell though the day's talk ties it yet.
+    #[tokio::test]
+    async fn a_network_of_ties_is_titled_by_the_session_standing_as_its_first_cell() {
+        let titled = |title: &str| json!({"questInfo": {"title": title}});
+        let tern = ("s-tern", "TERN01", json!({}), true);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp-1", "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Left Long Ago"), false),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        assert_eq!(
+            said_of(&shared, woven::KIND, "kelp01")["title"],
+            json!("Tides Read Live"),
+            "the session that stands, though one that ended is held after it"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp-1", "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Oars Counted"), true),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+        let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+        assert_eq!(
+            (&network, &cell),
+            (&json!("Oars Counted"), &json!("Oars Counted")),
+            "of two that stand, the one the cell's own record is of"
+        );
+
+        // The cell is the session begun last, as its id says, and one
+        // whose id says no beginning comes first, though it is held
+        // after the other.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let begun = "0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
+        let present = [
+            (begun, "KELP01", titled("Tides Read Live"), true),
+            ("s-kelp-2", "KELP01", titled("Oars Counted"), true),
+            tern.clone(),
+        ];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01")["title"].clone();
+        let cell = said_of(&shared, cell::KIND, "KELP01")["title"].clone();
+        assert_eq!(
+            (&network, &cell),
+            (&json!("Tides Read Live"), &json!("Tides Read Live")),
+            "of two that stand, the one begun last, as the cell's own record is"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [("s-kelp-1", "KELP01", titled("Left Long Ago"), false), tern];
+        let (shared, _) = skiff_woven(dir.path(), &present);
+        let network = said_of(&shared, woven::KIND, "kelp01");
+        assert_eq!(
+            (&network["name"], network.get("title")),
+            (&json!("kelp01"), None),
+            "a network named for a cell no session stands as says no title"
+        );
+    }
+
+    // A cell's `woven`, its networks and the networks they name are
+    // read by three watches. A weaving moves with the talk as well as
+    // with who is here, so one that wove other networks than the last
+    // tells those watching each: each then reads the weaving that
+    // stands, and no page holds a cell naming a network another watch
+    // of its never sent. A session's own record says nothing of a
+    // weaving, so those watching sessions are left asleep.
+    #[tokio::test]
+    async fn a_weaving_that_wove_other_networks_tells_those_watching_cells() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+            ("s-gull", "GULL01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        daemon::Holds::records(&shared, woven::KIND).expect("the networks of ties");
+        talked(&store, "GULL01", "KELP01");
+        shared.read_messages();
+        let made_of_it = [woven::KIND, cell::KIND, network::KIND];
+        let told =
+            made_of_it.map(|kind| daemon::Holds::told(&shared, kind).expect("a kind told of"));
+        let times = || told.each_ref().map(|told| *told.borrow());
+        let sessions = daemon::Holds::told(&shared, "session").expect("a kind told of");
+        let (before, asleep) = (times(), *sessions.borrow());
+
+        woven_later(&shared, 60_000);
+        woven_later(&shared, 60_000);
+        assert_eq!(
+            times(),
+            before.map(|times| times + 1),
+            "a weaving GULL01 joined a network in is told once to a watch of each of \
+             {made_of_it:?}, however many take it"
+        );
+        assert_eq!(
+            *sessions.borrow(),
+            asleep,
+            "and to none of the sessions, whose records say nothing of it"
+        );
+        assert_eq!(
+            said_of(&shared, cell::KIND, "GULL01")["woven"],
+            json!("kelp01"),
+            "and its cell says the network it joined"
+        );
+        let before = times();
+        woven_later(&shared, 120_000);
+        assert_eq!(
+            times(),
+            before,
+            "one that wove the same networks again tells none of them"
+        );
+
+        // A network's cells stand the most strongly tied first, which
+        // moves with every few messages and which no cell's record
+        // says: those watching cells are left asleep by it.
+        talked(&store, "TERN01", "KELP01");
+        talked(&store, "TERN01", "KELP01");
+        shared.read_messages();
+        let before = times();
+        woven_later(&shared, 180_000);
+        assert_eq!(
+            times(),
+            [before[0] + 1, before[1], before[2] + 1],
+            "a weaving that moved only a network's order tells its watch and the \
+             networks', and no watch of cells"
+        );
+        assert_eq!(
+            said_of(&shared, woven::KIND, "kelp01")["cells"],
+            json!(["KELP01", "TERN01", "GULL01"]),
+            "TERN01 standing before GULL01 now"
+        );
+    }
+
+    // A session carried here stands as the cell it brought, which its
+    // ties name: the network that cell carries most of is named and
+    // titled for it, by the session that arrived, and names that
+    // session among its cells by the address it goes by here.
+    #[tokio::test]
+    async fn a_network_named_for_a_cell_that_arrived_is_titled_by_its_session() {
+        const QUEST: &str = "QEST-20261112-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let present = [
+            (
+                "s-harbour",
+                "STAND1",
+                json!({"quest": QUEST, "questInfo": {"title": "Nets Mended"}}),
+                true,
+            ),
+            ("s-gull", "GULL01", json!({}), true),
+            ("s-wren", "WREN01", json!({}), true),
+        ];
+        let (mut shared, store) = skiff_woven(dir.path(), &present);
+        let handover = scratch.path().join(QUEST).join("handover/tern");
+        fs::create_dir_all(&handover).expect("a handover");
+        let brought = json!({"session": "s-harbour", "cell": "HARBOR", "ties": []});
+        fs::write(handover.join("s-harbour.cell.json"), brought.to_string()).expect("written");
+        shared.scratch = Some(scratch.path().to_owned());
+        shared.arrivals.carried(
+            "s-harbour",
+            arrival::Carried {
+                quest: QUEST.to_owned(),
+                from: "tern".to_owned(),
+                at: jiff::Timestamp::now().as_millisecond(),
+            },
+        );
+        let networks = daemon::Holds::told(&shared, network::KIND).expect("a kind told of");
+        let before = *networks.borrow();
+        shared.read_arrivals();
+        assert!(
+            *networks.borrow() > before,
+            "an arrival read tells those watching networks, whose records name the \
+             session as it goes by now"
+        );
+        // Twice with GULL01, so the order of the two is their weight's
+        // and not the moment each was heard at.
+        talked(&store, "STAND1", "GULL01");
+        talked(&store, "STAND1", "GULL01");
+        talked(&store, "STAND1", "WREN01");
+        shared.read_messages();
+
+        let network = said_of(&shared, woven::KIND, "harbor");
+        assert_eq!(
+            (&network["name"], &network["title"]),
+            (&json!("harbor"), &json!("Nets Mended")),
+            "named for the cell it brought, and titled by the session standing as it"
+        );
+        assert_eq!(
+            network["cells"],
+            json!(["STAND1", "GULL01", "WREN01"]),
+            "which its cells name as it goes by here, the more talked with first"
+        );
+        assert_eq!(
+            said_of(&shared, cell::KIND, "HARBOR")["woven"],
+            json!("harbor"),
+            "and its cell, which stands under the name it brought, says it is \
+             woven there"
         );
     }
 }

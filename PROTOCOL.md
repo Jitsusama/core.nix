@@ -11106,7 +11106,10 @@ those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
 is found by its name alone, which is its short name too, so every
 place it is drawn gives what finds it; the name after `ties.` is its
-strongest cell's, as an orchestration's is its orchestrator's. It is
+strongest cell's, as an orchestration's is its orchestrator's, and
+lasts only while that cell carries the most of its talk: what found a
+network of ties a moment ago may find none, or another, once the talk
+has moved. It is
 never found by that alone, nor by its title, which is a project's or
 a repository's; its title is the
 project holding at least
@@ -11205,10 +11208,13 @@ node runs. A tree
 whose every cell is parked counts them `dormant`, so it draws after
 the living ones. A network is heard when the latest of its cells was,
 or its team where its cells say nothing. Its records change as the
-sessions do, so a machine come or gone shows with the next change to a
-session. Ten thousand cells, each holding two trees, three in ten of
-them saying from 1 to 24 subjects, make their networks within 30 MB,
-in time that grows with them.
+sessions do, and as a weaving weaves other networks of ties than the one
+before it, so a machine come or gone shows with the next of those. Ten
+thousand cells, each holding two trees, three in ten of them saying from
+1 to 24 subjects and every session woven in a network of ties of
+sixteen, make their networks within 32 MB, in time that grows with them.
+That took 31.6 MB, and 29.6 MB with none woven: a realm whose every cell
+is woven is past the 30 MB the map and the launcher are held to.
 
 The `cell` kind holds each cell of the realm, keyed by its name: a
 session's address, a machine's name, or a receptor's source and machine,
@@ -11262,9 +11268,14 @@ among the fields that change while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
-receptor's `counts` and how many units are `wanted` of it, and the
-`networks` it joined. A session's `quest`
-is the quest it works on, a field like any other; a cell is known by its
+receptor's `counts` and how many units are `wanted` of it, the
+`networks` it joined, and a session's `woven`: the name of the network
+of ties this node's weaving names it among, as that `woven` record is
+keyed, said whether or not a `ties.<name>` network formed of it here,
+and left out for a session tied closely to nobody. It moves as the
+talk does, so `woven` is among the fields that change while a cell
+lives, and a reader keys nothing lasting on it. A session's `quest` is the
+quest it works on, a field like any other; a cell is known by its
 name alone. A builder is no cell: the machines' network names it among
 its `builders`, and it is a `builder` record. A cell is heard when its
 session's, machine's or receptor's record was, and its records change
@@ -11272,11 +11283,16 @@ as any of those do, so a machine's measure or a receptor's reading is
 sent at once. A watch is sent only the cells that changed, each with
 only the fields that moved. A node holds each record of every kind as
 the bytes it is sent as, and reads only the fields that moved, so ten
-thousand cells make their records within 30 MB while each holds two
-trees and three in ten say from 1 to 24 subjects of about 30
-characters each, in time that grows with them. Each such subject a
-cell says adds about 33 bytes to that peak, so the 30 MB holds about six
-a cell on the whole, and every cell saying 24 took about 36 MB. A
+thousand cells make their records within 32 MB while each holds two
+trees, three in ten say from 1 to 24 subjects of about 30 characters
+each and every session is woven in a network of ties of sixteen, in
+time that grows with them. That took 31.6 MB, and 29.6 MB with none
+woven: a cell's `woven` and the network of ties it names cost about 200
+bytes a cell, which takes a realm whose every cell is woven past the
+30 MB the map and the launcher are held to. Each such subject a
+cell says adds about 33 bytes to that peak, so 30 MB held about six
+a cell on the whole with none woven, and every cell saying 24 took
+about 36 MB. A
 subject costs about a byte for each of its bytes, so one of 120
 characters outside ASCII may cost up to about 480 bytes, and the
 cap counts characters, not bytes: ten thousand cells each saying 24
@@ -11403,39 +11419,136 @@ before, outside them. A rebuild holds the previous build's records
 while the next is made, beside these. The cost grows with the number
 of sessions a node holds, which nothing caps.
 
-The `woven` kind holds who works with whom now, as networks of ties:
-the node's `tie` records between two cells, each weighed by its
-strength faded to now and a 24th of each of the day's messages on it,
-so two cells that talked all day stay woven through an hour's quiet,
-the day's messages adding at most the tie's strength again and a tie
-heard later than now fading none, and woven by weighted Louvain,
-each cell moved to the network it adds most to and each network then
-parted into the pieces its ties hold together, level on level until
-nothing moves. A record is keyed
-`woven:<name>` and says its `name`, its `cells`, the most strongly
+The `woven` kind holds who works with whom now, as networks of ties: the
+node's `tie` records between two cells, each weighed by its strength
+faded to now and a 24th of each of the day's messages on it, so two
+cells that talked all day stay woven through an hour's quiet, the day's
+messages adding at most the tie's strength again and a tie heard later
+than now fading none, and woven by weighted Louvain, each cell moved to
+the network it adds most to and each network then parted into the pieces
+its ties hold together, level on level until nothing moves. A record is
+keyed `woven:<name>` and says its `name`, its `cells`, the most strongly
 tied first, and its `bridges`, the cells with a third or more of their
 weight tied outside it; it holds two cells or more, and a cell tied to
-nobody is in none. A session that arrived from another machine is
-named in `cells` and `bridges` by its own address, as its `session`
-record says it, though its ties name the cell it brought. A network
-keeps the name most of its cells were last woven under, unless
-another network keeps more of that name's cells (their weight within
-deciding a tie), and is otherwise named for its most strongly tied
-cell, in lower case and of its letters, digits and dashes alone
-(`network` where none is left), with
-`-2`, `-3` and on where that is taken or was another network's. Each
-weaving starts from where the last left each cell, so a network keeps
-its name while its cells come and go, but only while the node runs: a
-node started anew names its networks afresh. A record is heard when
-the latest of its cells' ties was. The kind is made with the
-`network` and `cell` records, off the node's main thread, and told as
-cells come, go, change or arrive from another machine, not a message
-at a time; one weaving serves the `network`, `cell` and `woven`
-records made within five seconds of it while every cell goes by the
-names it did, so a session's beat weaves nothing anew. The
-`formed` records and the minute's making weave nothing, since no tie
-forms a tree's or a folder's network. Each node weaves the ties it
-holds, so two nodes may weave a realm differently for a while.
+nobody is in none. A session that arrived from another machine is named
+in `cells` and `bridges` by its own address, as its `session` record
+says it, though its ties and its `cell` record name the cell it brought:
+a reader joins the two by the session's id, which the `cell` record says
+as its `id`. A network of ties is named for the cell that carries the
+most weight within it, the first of its `cells`, level ones for the
+address that comes first: in lower case and of its letters, digits and
+dashes alone (`network` where none is left), with `-2`, `-3` and on
+where another network of the same weaving took that. Of two that read
+alike so, one whose cell's name was of those letters already takes the
+name bare, whatever the other weighs, and then the heavier does. Its
+record says as its `title` what that cell's own `cell` record does: its
+quest's title, else its window's, else what it says it works on, else
+the words a cell saying none of them is called by, read from the session
+that stands as that cell, the one its `cell` record is of where two go
+by one address. It says none where no session the node holds stands as
+that cell, as one that has ended and whose day's talk ties it yet.
+
+Every weaving starts from each cell alone and reads only the ties, taken
+in their cells' names' order, so the same ties at the same weights weave
+the same networks under the same names whatever was woven before, and a
+node started anew weaves as one that ran all day does at that moment. So
+a network's name says who carries most of its talk now and moves when
+another cell comes to, by any margin: a reader keys nothing lasting on
+it, nor on a cell's `woven`, and reads a network again by its cells.
+Where two cells of a network carry about the same, as two that each talk
+with the same others do, one message can change which is ahead, and the
+network's name, its `woven:` key, its `ties.` network and each of its
+cells' `woven` change with it at the next weaving. Nothing damps that:
+it is open. That has a second cost. Where networks are tied to each
+other about as closely as a weaving joins them, one cell coming or going
+can group every cell otherwise and name every network anew: a ring of
+625 level streams of work, sixteen cells each, wove every other cell
+among other streams when its first stream ended, when its third did and
+when one from within it did, and moved none when its second did. A tie's
+weight is faded to the node's own now, so two nodes weave a realm alike
+only where they hold the same ties and weave them at the same moment; a
+cell level between two networks may fall either way a while apart.
+
+A tie to a receptor weaves nothing. The node weaves of its cells' talk
+and of the ties a carried cell brought, neither of which holds a
+receptor's, and a weaving passes over any end named as a receptor's is,
+so a cell whose own name opened with `receptor:` would be woven in none.
+A record is heard when the latest of its cells' ties was. The kind is
+made with the `network` and `cell` records, off the node's main thread,
+and told as cells come, go, change or arrive from another machine, and
+as a weaving weaves other networks than the one before it, not a message
+at a time. One weaving serves the `network`, `cell` and `woven` records
+made within five seconds of it while every cell goes by the names it
+did, so a session's beat weaves nothing anew, and the next is woven when
+one of those is asked for after that, never by the talk itself. A cell's
+`woven`, its `networks` and the `woven` and `network` records they name
+are read by three watches, so a weaving that moved tells those watching:
+the networks and the networks of ties always, and the cells only where a
+cell is woven in another network or in none, or its network goes by
+another name. A cell's record says nothing of the order a network's
+cells stand in or of its bridges, which move with every few messages, so
+a weaving that moved only those leaves the watches of cells asleep. Each
+watch told then reads the weaving that stands, and each such weaving
+costs it one more making of its records: the watch whose own asking wove
+it is told too, and makes again what it just made. It tells them once,
+however many waited on it, and tells no watch of sessions, teams or
+events, whose records say nothing of a weaving. A session carried here
+and read with the cell it brought tells the watches of cells, of ties
+and of networks, each of whose records names it as it goes by from then
+on. Whoever asks for one of those kinds, a worker's hold among them, may
+be the one a weaving is woven for, so a read can tell every watch of
+them, at most once in five seconds. Two asks more than five seconds
+apart may still read two weavings. Talk alone tells nobody, so a watch
+of these kinds on a realm whose sessions' records are still learns of a
+tie formed since only as the next of them changes or as something asks.
+
+A weaving of ten thousand cells, each tied to about eight, took 335 ms
+in a debug build and is held under 5 s by `tests/woven.rs`, and a
+network's title reads the one session standing as its first cell: of
+two going by one address, the one begun last, as its `cell` record is.
+Its
+time grows with the ties, which the sessions a node holds do not cap: a
+message to `peer.<name>` makes a tie to that name whether or not any
+session answers to it, so the ties are bounded by the 50,000 messages a
+node holds and the peers each names. So a session can, by sending alone,
+come to carry the most of a network, which then bears its name and its
+title, and can add ties to names that are nobody's, which every weaving
+then weighs. Both are open. The first is wider than it was: a weaving
+that started from the last one's groups kept a network's name while
+most of its cells stayed, and said no title. And it is cheap. A
+message ties its sender to every peer it names whether or not any
+answers, so a network of k cells whose first carries W within it is
+headed by a sender after about W / k messages naming all k, and is
+named for it and titled by its own presence's words at the next
+weaving. Nor does a name or a title take sending:
+
+- one message to a name that is nobody's weaves the sender and that
+  name as a network, named for whichever of the two comes first, and
+  two senders to one such name make it the first cell of a network
+  of real sessions, which then says no title;
+- a name that reads as a real cell's once made plain, as `kelp_01`
+  reads as `kelp01`, takes that name bare for a network the cell is
+  not in, whenever that cell is the first of no network itself;
+- a session whose presence lists another's address among its own
+  can take that cell's ties as its own, and with them its place at
+  the head of a network, with no message sent: of the two the one
+  read last has the name;
+- of two sessions saying one address the one whose id reads as begun
+  last titles the network, as it is that address's `cell` record, and
+  an id is read for when it began by its first twelve hex digits
+  alone, so one may read as begun any time;
+- a mesh group a session joins called `ties.<name>` takes that name
+  among the networks, so the weaving forms no network there and a
+  reader looking a cell's `woven` up among them finds the group.
+
+Each of these is open. The cures the review named are not taken here:
+weigh a tie by the lesser of what its two ends sent on it; hold a
+network's name until another cell leads by a margin, or key it by
+something other than its first cell; read an id for when it began as
+strictly as a carry does; let no alias stand over a live session's own
+address. The `formed` records and the minute's making weave nothing,
+since no tie forms a tree's or a folder's network. Each node weaves the
+ties it holds.
 
 The `ended` kind holds each session of this machine's whose work
 stopped while its quest goes on, keyed `ended:<session>`, so whoever

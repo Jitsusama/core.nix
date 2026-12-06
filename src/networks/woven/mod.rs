@@ -7,16 +7,16 @@
 //! The cells are grouped as Louvain groups a graph: each cell moves to
 //! the group it gains most by joining, measured against what its ties
 //! would gain by chance, until none moves, and then each group is folded
-//! into one cell and grouped again, until no group joins another. A
-//! weaving starts from the one before it, each cell in the group it was
-//! in, so a cell moves only when its ties have, and a network keeps its
-//! name while its cells come and go: the name most of its cells were
-//! woven under, where no network keeps more of that name's cells, or,
-//! for one new, its strongest cell's. The
-//! weaving reads nothing but the ties it is given, taking the cells and
-//! groups in their names' order every time, so the same ties always
-//! weave the same networks; `read` takes one back from the node's
-//! record of it.
+//! into one cell and grouped again, until no group joins another. Every
+//! weaving starts from each cell alone and reads nothing but the ties it
+//! is given, taking the cells and groups in their names' order, so the
+//! same ties weave the same networks whatever was woven before and on
+//! whichever node. A network is named for the cell that carries the
+//! most weight within it, so its name moves only when another cell
+//! carries more of its talk, and no word a cell says of itself moves
+//! it. A tie to a receptor is passed over: a source that feeds two
+//! cells is no talk between them. `read` takes a network back from the
+//! node's record of it.
 
 mod named;
 
@@ -43,6 +43,13 @@ const MOST_PASSES: usize = 32;
 /// What a gain must pass to move a cell, so a sum's rounding never does.
 const NOTHING: f64 = 1e-12;
 
+/// What a receptor's end of a tie opens with, as the node names one,
+/// read here in any case. The node weaves of its cells' talk and of
+/// the ties a carried cell brought, neither of which holds a
+/// receptor's tie, so this keeps any other caller's weaving to the
+/// same rule.
+pub const RECEPTOR: &str = "receptor:";
+
 /// Two cells tied, and how strongly, each said once whichever way round.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tie {
@@ -55,8 +62,8 @@ pub struct Tie {
 /// A network of ties, as one weaving made it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Woven {
-    /// Its name, kept while it keeps more of its cells than any other
-    /// network does.
+    /// Its name: the cell carrying the most weight within it, in lower
+    /// case.
     pub name: String,
     /// Its cells, the most strongly tied within it first.
     pub cells: Vec<String>,
@@ -65,54 +72,14 @@ pub struct Woven {
     pub bridges: Vec<String>,
 }
 
-/// The network each cell was in, by name, as the last weaving left it:
-/// what the next starts from.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Kept(BTreeMap<String, String>);
-
-impl Kept {
-    /// The network `cell` was in, if any.
-    #[must_use]
-    pub fn of(&self, cell: &str) -> Option<&str> {
-        self.0.get(cell).map(String::as_str)
-    }
-}
-
 /// The networks `ties` weave, each of [`FEWEST`] cells or more, the
-/// largest first, started from where `kept` left each cell, and what the
-/// next weaving starts from. A tie of no weight, or to its own cell, is
-/// passed over.
+/// largest first, every cell started alone. A tie of no weight, to its
+/// own cell or to a receptor is passed over.
 #[must_use]
-pub fn weave(ties: &[Tie], kept: &Kept) -> (Vec<Woven>, Kept) {
+pub fn weave(ties: &[Tie]) -> Vec<Woven> {
     let Graph { names, links } = Graph::of(ties);
-    // Each cell starts in the network it was in, a cell new to the
-    // weaving alone in its own.
-    let mut seeded: BTreeMap<&str, usize> = BTreeMap::new();
-    let seed: Vec<usize> = names
-        .iter()
-        .enumerate()
-        .map(|(at, name)| match kept.of(name) {
-            Some(was) => {
-                let next = seeded.len();
-                *seeded.entry(was).or_insert(next)
-            }
-            None => names.len() + at,
-        })
-        .collect();
-    let groups = louvain(&links, seed);
-    let woven = named(&names, &links, &groups, kept);
-    let kept = Kept(
-        woven
-            .iter()
-            .flat_map(|network| {
-                network
-                    .cells
-                    .iter()
-                    .map(|cell| (cell.clone(), network.name.clone()))
-            })
-            .collect(),
-    );
-    (woven, kept)
+    let groups = louvain(&links, (0..names.len()).collect());
+    named(&names, &links, &groups)
 }
 
 /// A `woven` record as the network of ties it names, or none for one
@@ -137,6 +104,12 @@ pub fn read(record: &Value) -> Option<Woven> {
     })
 }
 
+/// Whether a tie's `end` is a receptor's, which no weaving ties a cell
+/// by.
+fn fed_by(end: &str) -> bool {
+    (end.get(..RECEPTOR.len())).is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR))
+}
+
 /// The cells the ties name, in their names' order, and each cell's ties
 /// by its number, the weight of a pair tied twice summed.
 struct Graph {
@@ -149,6 +122,7 @@ impl Graph {
         let kept: Vec<&Tie> = ties
             .iter()
             .filter(|tie| tie.weight.is_finite() && tie.weight > 0.0 && tie.ends[0] != tie.ends[1])
+            .filter(|tie| !tie.ends.iter().any(|end| fed_by(end)))
             .collect();
         let names: Vec<String> = kept
             .iter()
@@ -272,9 +246,8 @@ impl Level {
     }
 
     /// `groups` with each split into the parts its cells' ties within it
-    /// hold together, so a group a weaving started from, whose cells are
-    /// no longer tied, is never kept whole because none of them gains by
-    /// leaving alone.
+    /// hold together, so a group whose cells a move left untied is never
+    /// kept whole because none of them gains by leaving alone.
     fn parted(&self, groups: &[usize]) -> Vec<usize> {
         let mut parts = vec![usize::MAX; groups.len()];
         for start in 0..groups.len() {
@@ -349,6 +322,12 @@ mod tests {
         }
     }
 
+    /// The networks `ties` weave: the one place these tests say how a
+    /// weaving is asked for.
+    fn woven(ties: &[Tie]) -> Vec<Woven> {
+        weave(ties)
+    }
+
     /// Two close threes, A, B and C, and D, E and F, joined only by a
     /// faint tie from C to D.
     fn two_threes() -> Vec<Tie> {
@@ -374,11 +353,14 @@ mod tests {
             .collect()
     }
 
+    fn names(woven: &[Woven]) -> Vec<&str> {
+        woven.iter().map(|network| network.name.as_str()).collect()
+    }
+
     #[test]
     fn cells_tied_closely_weave_a_network_each_across_a_faint_tie() {
-        let (woven, _) = weave(&two_threes(), &Kept::default());
         assert_eq!(
-            cells(&woven),
+            cells(&woven(&two_threes())),
             [["A", "B", "C"], ["D", "E", "F"]],
             "the faint tie joins nothing"
         );
@@ -386,66 +368,34 @@ mod tests {
 
     #[test]
     fn a_new_network_is_named_by_its_strongest_cell() {
-        let (woven, _) = weave(&two_threes(), &Kept::default());
-        let names: Vec<&str> = woven.iter().map(|network| network.name.as_str()).collect();
+        let threes = woven(&two_threes());
         // B and E hold 10 each within, the most.
         assert_eq!(
-            names,
+            names(&threes),
             ["b", "e"],
             "each named by its strongest, in lower case"
         );
-        assert_eq!(woven[0].cells[0], "B", "the strongest cell comes first");
+        assert_eq!(threes[0].cells[0], "B", "the strongest cell comes first");
+        // Level ones go to the name that comes first, however told.
+        let level = [tie("Q", "P", 3.0), tie("R", "Q", 3.0), tie("P", "R", 3.0)];
+        assert_eq!(names(&woven(&level)), ["p"]);
     }
 
+    // The name follows the talk: it moves when another cell comes to
+    // carry more of the network's weight, and for nothing else.
     #[test]
-    fn a_network_keeps_its_name_as_its_cells_change() {
-        let (_, kept) = weave(&two_threes(), &Kept::default());
+    fn a_network_is_named_anew_once_another_cell_carries_more_of_it() {
         let mut grown = two_threes();
-        // G joins the first three, more strongly than any of them, so a
-        // network named afresh would be named after it.
-        grown.extend([tie("G", "A", 9.0), tie("G", "B", 9.0)]);
-        let (woven, _) = weave(&grown, &kept);
-        let first = woven
+        // G carries 24 of it then, where B carries 22 and A 21.
+        grown.extend([tie("G", "A", 12.0), tie("G", "B", 12.0)]);
+        let with_g = woven(&grown);
+        let first = with_g
             .iter()
             .find(|network| network.cells.iter().any(|cell| cell == "G"))
             .expect("G in a network");
-        assert_eq!(
-            first.name, "b",
-            "the network G joined keeps the name it had"
-        );
-    }
-
-    #[test]
-    fn a_cell_tied_as_much_each_way_stays_where_it_was() {
-        // H ties to both threes alike; where it was before decides.
-        let mut both = two_threes();
-        both.extend([tie("H", "A", 3.0), tie("H", "F", 3.0)]);
-        let (woven, _) = weave(&both, &Kept::default());
-        let with_h = |woven: &[Woven]| {
-            woven
-                .iter()
-                .find(|network| network.cells.iter().any(|cell| cell == "H"))
-                .map(|network| network.name.clone())
-        };
-        let first = with_h(&woven).expect("H woven in");
-        let mut kept = Kept::default();
-        for network in &woven {
-            for cell in &network.cells {
-                kept.0.insert(cell.clone(), network.name.clone());
-            }
-        }
-        let other = woven
-            .iter()
-            .map(|network| network.name.clone())
-            .find(|name| *name != first)
-            .expect("two networks");
-        kept.0.insert("H".to_owned(), other.clone());
-        let (again, _) = weave(&both, &kept);
-        assert_eq!(
-            with_h(&again),
-            Some(other),
-            "a cell tied alike both ways stays in the network it was in"
-        );
+        assert_eq!(first.name, "g", "G carries the most within it now");
+        assert_eq!(first.cells[0], "G", "and comes first");
+        assert_eq!(names(&with_g), ["g", "e"], "the other keeps its own");
     }
 
     #[test]
@@ -455,9 +405,40 @@ mod tests {
             tie("C", "C", 3.0),
             tie("D", "E", f64::NAN),
         ];
-        let (woven, kept) = weave(&ties, &Kept::default());
-        assert!(woven.is_empty(), "no network from ties that tie nothing");
-        assert_eq!(kept, Kept::default(), "and nothing kept for the next");
+        assert!(
+            woven(&ties).is_empty(),
+            "no network from ties that tie nothing"
+        );
+    }
+
+    // A source that feeds two cells is no talk between them.
+    #[test]
+    fn a_tie_to_a_receptor_weaves_no_cell_to_another() {
+        let fed = [
+            tie("A", "receptor:mail@skiff", 9.0),
+            tie("Receptor:mail@skiff", "B", 9.0),
+            tie("receptor:mail@skiff", "receptor:chat@skiff", 9.0),
+        ];
+        assert!(
+            woven(&fed).is_empty(),
+            "two cells one source feeds are in no network for it"
+        );
+        let mut beside = two_threes();
+        beside.extend([
+            tie("C", "receptor:mail@skiff", 40.0),
+            tie("D", "receptor:mail@skiff", 40.0),
+        ]);
+        let woven = woven(&beside);
+        assert_eq!(
+            cells(&woven),
+            [["A", "B", "C"], ["D", "E", "F"]],
+            "nor does it join their networks, or stand in one"
+        );
+        assert_eq!(names(&woven), ["b", "e"], "or weigh in a name");
+        assert!(
+            woven.iter().all(|network| network.bridges.is_empty()),
+            "or make a bridge of a cell it feeds"
+        );
     }
 
     #[test]
@@ -467,7 +448,7 @@ mod tests {
         // more than a third of C's weight, and of D's, runs outside.
         ties.retain(|tie| tie.ends != ["C", "D"]);
         ties.push(tie("C", "D", 5.0));
-        let (woven, _) = weave(&ties, &Kept::default());
+        let woven = woven(&ties);
         let bridges: Vec<&str> = woven
             .iter()
             .flat_map(|network| network.bridges.iter().map(String::as_str))
@@ -480,121 +461,50 @@ mod tests {
     }
 
     #[test]
-    fn a_name_two_networks_were_left_holding_goes_to_the_heavier() {
-        // A, B, C and D were one network, kept as "old"; now A and B are
-        // tied strongly, C and D faintly, and nothing between.
-        let kept = Kept(
-            ["A", "B", "C", "D"]
-                .into_iter()
-                .map(|cell| (cell.to_owned(), "old".to_owned()))
-                .collect(),
-        );
-        let ties = [tie("A", "B", 9.0), tie("C", "D", 1.0)];
-        let (woven, _) = weave(&ties, &kept);
-        let named: BTreeMap<&str, &str> = woven
-            .iter()
-            .map(|network| (network.cells[0].as_str(), network.name.as_str()))
-            .collect();
-        assert_eq!(named.get("A"), Some(&"old"), "the heavier keeps the name");
-        assert_eq!(named.get("C"), Some(&"c"), "the lighter is named afresh");
-    }
-
-    #[test]
-    fn a_heavy_network_taking_one_cell_of_another_leaves_it_its_name() {
-        // A, B and C were "b"; now A works closely with X, Y and Z, and
-        // B and C, faintly tied, stay together.
-        let kept = Kept(
-            ["A", "B", "C"]
-                .into_iter()
-                .map(|cell| (cell.to_owned(), "b".to_owned()))
-                .collect(),
-        );
-        let ties = [
-            tie("A", "X", 9.0),
-            tie("A", "Y", 9.0),
-            tie("A", "Z", 9.0),
-            tie("X", "Y", 9.0),
-            tie("X", "Z", 9.0),
-            tie("Y", "Z", 9.0),
-            tie("B", "C", 1.0),
-        ];
-        let (woven, _) = weave(&ties, &kept);
-        let named: BTreeMap<&str, &str> = woven
-            .iter()
-            .flat_map(|network| {
-                network
-                    .cells
-                    .iter()
-                    .map(|cell| (cell.as_str(), network.name.as_str()))
-            })
-            .collect();
-        assert_eq!(
-            named.get("B"),
-            Some(&"b"),
-            "the two that stayed keep the name, though lighter"
-        );
-        assert_eq!(
-            named.get("A"),
-            Some(&"a"),
-            "the heavy new network is named afresh"
-        );
-    }
-
-    #[test]
-    fn a_new_network_named_as_another_was_is_counted_past_it() {
-        // X and Y were the network "q", and stay tied; P, Q and R are new,
-        // and Q the strongest of them.
-        let kept = Kept(
-            ["X", "Y"]
-                .into_iter()
-                .map(|cell| (cell.to_owned(), "q".to_owned()))
-                .collect(),
-        );
-        let ties = [
-            tie("X", "Y", 9.0),
-            tie("P", "Q", 5.0),
-            tie("Q", "R", 5.0),
-            tie("P", "R", 4.0),
-        ];
-        let (woven, _) = weave(&ties, &kept);
-        let named: BTreeMap<&str, &str> = woven
-            .iter()
-            .map(|network| (network.cells[0].as_str(), network.name.as_str()))
-            .collect();
-        assert_eq!(named.get("X"), Some(&"q"), "X and Y keep theirs");
-        assert_eq!(
-            named.get("Q"),
-            Some(&"q-2"),
-            "the new one is counted past the name another holds"
-        );
-    }
-
-    #[test]
     fn a_strongest_cell_named_oddly_names_its_network_plainly() {
-        let ties = [tie("Q.1/../", "R", 5.0), tie("#$", "S", 5.0)];
-        let (woven, _) = weave(&ties, &Kept::default());
-        let mut names: Vec<&str> = woven.iter().map(|network| network.name.as_str()).collect();
-        names.sort_unstable();
+        let ties = [
+            tie("Q.1/../", "R", 5.0),
+            tie("#$", "S", 5.0),
+            tie("q1", "t", 4.0),
+        ];
+        let networks = woven(&ties);
+        let named_for = |cell: &str| {
+            let network = networks.iter().find(|network| network.cells[0] == cell);
+            network.map(|network| network.name.as_str())
+        };
         assert_eq!(
-            names,
-            ["network", "q1"],
-            "only letters, digits and dashes name a network, and nothing as one"
+            (named_for("#$"), named_for("q1"), named_for("Q.1/../")),
+            (Some("network"), Some("q1"), Some("q1-2")),
+            "only letters, digits and dashes name a network, nothing as one, and of two \
+             that then read alike the cell named so plainly keeps its name, whatever \
+             the other weighs"
+        );
+
+        // Of two that both had to be made plain and read alike, the
+        // heavier takes the name bare, though the other's comes first.
+        let ties = [tie("Q 1", "R", 3.0), tie("Q.1", "S", 5.0)];
+        let networks = woven(&ties);
+        let named_for = |cell: &str| {
+            let network = networks.iter().find(|network| network.cells[0] == cell);
+            network.map(|network| network.name.as_str())
+        };
+        assert_eq!(
+            (named_for("Q.1"), named_for("Q 1")),
+            (Some("q1"), Some("q1-2")),
+            "the heavier of two named oddly keeps the name, and the other is counted"
         );
     }
 
     #[test]
-    fn two_networks_tied_closely_weave_as_one_under_the_heavier_name() {
-        let (_, kept) = weave(&two_threes(), &Kept::default());
+    fn two_networks_tied_closely_weave_as_one_under_the_heaviest_cells_name() {
         let mut joined = two_threes();
-        // E and F are tied to the first three more than they were apart.
-        joined.extend([
-            tie("A", "E", 6.0),
-            tie("B", "E", 6.0),
-            tie("C", "F", 6.0),
-            tie("B", "F", 6.0),
-            tie("A", "D", 6.0),
-        ]);
-        let (woven, _) = weave(&joined, &kept);
+        // Each cell of one three is tied to each of the other more
+        // closely than to its own.
+        joined.retain(|tie| tie.ends != ["C", "D"]);
+        for one in ["A", "B", "C"] {
+            joined.extend(["D", "E", "F"].map(|other| tie(one, other, 6.0)));
+        }
+        let woven = woven(&joined);
         assert_eq!(
             cells(&woven),
             [["A", "B", "C", "D", "E", "F"]],
@@ -602,12 +512,12 @@ mod tests {
         );
         assert_eq!(
             woven[0].name, "b",
-            "named as the heavier of the two was, ties breaking by name"
+            "named for B, which carries 28 of it as E does, and comes first"
         );
     }
 
     #[test]
-    fn a_weaving_started_from_its_own_settles() {
+    fn the_same_ties_weave_the_same_networks_in_any_order() {
         let mut ties = two_threes();
         ties.extend([
             tie("H", "A", 3.0),
@@ -616,25 +526,20 @@ mod tests {
             tie("G", "D", 2.5),
             tie("I", "G", 1.0),
         ]);
-        let (_, first) = weave(&ties, &Kept::default());
-        let (second, kept) = weave(&ties, &first);
-        let (third, again) = weave(&ties, &kept);
-        assert_eq!(third, second, "a second weaving from its own moves none");
-        assert_eq!(again, kept, "and keeps the same");
-    }
-
-    #[test]
-    fn the_same_ties_weave_the_same_networks_in_any_order() {
-        let ties = two_threes();
+        let first = woven(&ties);
         let mut turned = ties.clone();
         turned.reverse();
         for tie in &mut turned {
             tie.ends.reverse();
         }
         assert_eq!(
-            weave(&ties, &Kept::default()),
-            weave(&turned, &Kept::default()),
+            woven(&turned),
+            first,
             "the order ties come in changes nothing"
         );
+        // A cell tied alike both ways goes one way, every time.
+        let mut rolled = ties;
+        rolled.rotate_left(5);
+        assert_eq!(woven(&rolled), first, "nor does where the telling starts");
     }
 }

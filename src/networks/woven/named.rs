@@ -1,20 +1,14 @@
-//! The networks a weaving's groups make, and their names: each keeps
-//! the name most of its cells were woven under, where no network keeps
-//! more of that name's cells, and a network new to the weaving is named
-//! for its strongest cell.
+//! The networks a weaving's groups make, and their names: each is named
+//! for the cell carrying the most weight within it, level ones for the
+//! one whose name comes first.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{BRIDGING, FEWEST, Kept, NOTHING, Woven};
+use super::{BRIDGING, FEWEST, Woven};
 
 /// The networks `groups` make of the cells `names` and `links` say,
 /// each named as [`super::weave`] says, the largest first.
-pub(super) fn named(
-    names: &[String],
-    links: &[Vec<(usize, f64)>],
-    groups: &[usize],
-    kept: &Kept,
-) -> Vec<Woven> {
+pub(super) fn named(names: &[String], links: &[Vec<(usize, f64)>], groups: &[usize]) -> Vec<Woven> {
     let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (cell, group) in groups.iter().enumerate() {
         members.entry(*group).or_default().push(cell);
@@ -51,34 +45,32 @@ pub(super) fn named(
             (weighed, bridges)
         })
         .collect();
-    // The heaviest first, so the networks named afresh are named in
-    // their weight's order.
+    // One named for a cell whose name is plain as it stands comes before
+    // one whose name had to be made plain, and then the heaviest first:
+    // where two read alike a cell's own name is its network's, whatever
+    // another made of odd letters to read as it, and the other is
+    // counted.
     made.sort_by(|one, other| {
+        let odd = |cells: &[(usize, f64)]| !plain(&names[cells[0].0]);
         let weight = |cells: &[(usize, f64)]| cells.iter().map(|(_, weight)| weight).sum::<f64>();
-        weight(&other.0)
-            .total_cmp(&weight(&one.0))
+        odd(&one.0)
+            .cmp(&odd(&other.0))
+            .then_with(|| weight(&other.0).total_cmp(&weight(&one.0)))
             .then_with(|| names[one.0[0].0].cmp(&names[other.0[0].0]))
     });
-    let (mut given, mut taken) = kept_names(&made, names, kept);
-    let held: BTreeSet<&str> = kept.0.values().map(String::as_str).collect();
+    let mut taken = BTreeSet::new();
     let mut woven: Vec<Woven> = made
         .into_iter()
-        .zip(given.iter_mut())
-        .map(|((weighed, bridges), given)| {
-            let name = given
-                .take()
-                .unwrap_or_else(|| name_of(&weighed, names, &held, &mut taken));
-            Woven {
-                name,
-                cells: weighed
-                    .iter()
-                    .map(|(cell, _)| names[*cell].clone())
-                    .collect(),
-                bridges: bridges
-                    .into_iter()
-                    .map(|cell| names[cell].clone())
-                    .collect(),
-            }
+        .map(|(weighed, bridges)| Woven {
+            name: name_of(&weighed, names, &mut taken),
+            cells: weighed
+                .iter()
+                .map(|(cell, _)| names[*cell].clone())
+                .collect(),
+            bridges: bridges
+                .into_iter()
+                .map(|cell| names[cell].clone())
+                .collect(),
         })
         .collect();
     woven.sort_by(|one, other| {
@@ -95,80 +87,23 @@ pub(super) fn named(
 /// and those of them that bridge.
 type Weighed = (Vec<(usize, f64)>, Vec<usize>);
 
-/// The name each of `made` keeps, in its order, and every name given.
-/// Each network claims the name most of its cells were woven under, by
-/// how many, then by their weight within, and a name two claim goes to
-/// the one keeping more of its cells, then more of their weight. So a
-/// heavy network that took in one cell of another never takes its name
-/// from the many cells it left, and only a network's own claim is
-/// tried, so one never takes a name most of its cells didn't hold.
-fn kept_names(
-    made: &[Weighed],
-    names: &[String],
-    kept: &Kept,
-) -> (Vec<Option<String>>, BTreeSet<String>) {
-    let mut claims: Vec<(usize, &str, Held)> = made
-        .iter()
-        .enumerate()
-        .filter_map(|(at, (weighed, _))| {
-            let mut held: BTreeMap<&str, Held> = BTreeMap::new();
-            for (cell, weight) in weighed {
-                if let Some(was) = kept.of(&names[*cell]) {
-                    let held = held.entry(was).or_default();
-                    held.cells += 1;
-                    held.weight += weight;
-                }
-            }
-            let (name, held) = held
-                .into_iter()
-                .min_by(|one, other| other.1.against(&one.1).then_with(|| one.0.cmp(other.0)))?;
-            Some((at, name, held))
-        })
-        .collect();
-    claims.sort_by(|one, other| other.2.against(&one.2).then_with(|| one.0.cmp(&other.0)));
-    let mut given = vec![None; made.len()];
-    let mut taken = BTreeSet::new();
-    for (at, name, _) in claims {
-        if taken.insert(name.to_owned()) {
-            given[at] = Some(name.to_owned());
-        }
-    }
-    (given, taken)
+/// Whether a cell's `name` is of letters, digits and dashes alone, as
+/// a network's name is, so it names one without a letter left out.
+fn plain(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|each| each.is_ascii_alphanumeric() || each == '-')
 }
 
-/// How much of a network a name was held by: how many of its cells, and
-/// their weight within it.
-#[derive(Debug, Clone, Copy, Default)]
-struct Held {
-    cells: usize,
-    weight: f64,
-}
-
-impl Held {
-    /// More cells first, then more weight, a gain no sum's rounding could
-    /// make counting as none.
-    fn against(&self, other: &Self) -> std::cmp::Ordering {
-        self.cells.cmp(&other.cells).then_with(|| {
-            if (self.weight - other.weight).abs() <= NOTHING {
-                std::cmp::Ordering::Equal
-            } else {
-                self.weight.total_cmp(&other.weight)
-            }
-        })
-    }
-}
-
-/// A new name for the network of `weighed` cells: its strongest cell's,
-/// in lower case and of its letters, digits and dashes only, with a
-/// count after it where that is taken or was another network's
-/// (`held_by`). A cell's name is its peer's to choose, so a name of
-/// nothing else is named as a network.
-fn name_of(
-    weighed: &[(usize, f64)],
-    names: &[String],
-    held_by: &BTreeSet<&str>,
-    taken: &mut BTreeSet<String>,
-) -> String {
+/// The name of the network of `weighed` cells: that of the cell
+/// carrying the most weight within it, which comes first, in lower case
+/// and of its letters, digits and dashes only, with a count after it
+/// where another network of this weaving took that. A cell's name is
+/// its peer's to choose, so a name of nothing else is named as a
+/// network, and two that read alike once made plain are told apart,
+/// the one whose cell's name was plain already taking the name bare.
+fn name_of(weighed: &[(usize, f64)], names: &[String], taken: &mut BTreeSet<String>) -> String {
     let mut strongest: String = names[weighed[0].0]
         .chars()
         .filter(|each| each.is_ascii_alphanumeric() || *each == '-')
@@ -179,7 +114,7 @@ fn name_of(
     }
     let mut name = strongest.clone();
     let mut count = 1;
-    while taken.contains(&name) || held_by.contains(name.as_str()) {
+    while taken.contains(&name) {
         count += 1;
         name = format!("{strongest}-{count}");
     }
