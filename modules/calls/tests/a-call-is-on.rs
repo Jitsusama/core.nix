@@ -464,9 +464,22 @@ fn machines_past_the_most_are_said_to_go_unnamed() {
     node(&world, "1000", "work", &fleet.join(","));
     let told = world.told(&[world.runtimes()]);
     assert_eq!(told.status.code(), Some(1), "no call was one: {told:?}");
+    let stderr = String::from_utf8_lossy(&told.stderr);
     assert!(
-        String::from_utf8_lossy(&told.stderr).contains("so 6 machines past them go unnamed"),
+        stderr.contains("so 6 machines past them go unnamed"),
         "the records past the most weren't said to go unnamed: {told:?}"
+    );
+    // The 64 named, none declaring a call probe, are said in one line.
+    let unseen: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.contains("no call probe"))
+        .collect();
+    assert!(
+        matches!(unseen.as_slice(), [line] if line.contains(
+            "64 machines declare no call probe, so a call on any of them goes unseen: m00, m01, \
+             m02 and 61 more"
+        )),
+        "the machines declaring no call probe weren't said in one line: {told:?}"
     );
 }
 
