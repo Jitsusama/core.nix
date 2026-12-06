@@ -75,9 +75,11 @@ pub enum State {
     /// Its node didn't say what is wanted or take what was found, or
     /// something wanted is of a host that wasn't read.
     Failing,
-    /// The reader is leaving: no round follows this saying.
-    Off,
 }
+
+/// The state a reader says as it leaves, in mycelium's word. No round
+/// ends in it, so it is no [`State`]: nothing is asked or read to say it.
+pub const OFF: &str = "off";
 
 impl State {
     /// The state's word, as mycelium takes it.
@@ -86,7 +88,6 @@ impl State {
             Self::Reading => "reading",
             Self::Quiet => "quiet",
             Self::Failing => "failing",
-            Self::Off => "off",
         }
     }
 }

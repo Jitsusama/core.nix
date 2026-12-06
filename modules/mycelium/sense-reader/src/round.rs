@@ -198,8 +198,7 @@ impl Round<'_> {
         let (every, keeper) = (kept.every.max(1).to_string(), kept.keeper.to_string());
         let mut untold = Vec::new();
         for realm in self.realms {
-            let state = State::Off.word();
-            if let Err(why) = self.say(realm, state, &every, &keeper) {
+            if let Err(why) = self.say(realm, stand::OFF, &every, &keeper) {
                 notes.say(format_args!(
                     "the {realm} realm's node wasn't told the reader is off: {why}"
                 ));
