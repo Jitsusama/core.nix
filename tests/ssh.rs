@@ -240,3 +240,21 @@ fn a_key_asking_for_no_host_fails_rather_than_being_asked_wrongly() {
         "what it asked, and why it was refused: {kept}"
     );
 }
+
+#[test]
+fn the_build_a_program_runs_as_is_said_with_no_realm_or_environment() {
+    // As a link's far end asks the program its search path names.
+    let asked = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(mycelium::install::RUNS)
+        .env_clear()
+        .output()
+        .expect("mycelium runs");
+    let this = std::fs::canonicalize(env!("CARGO_BIN_EXE_mycelium")).expect("this program");
+
+    assert!(asked.status.success(), "it says: {asked:?}");
+    assert_eq!(
+        mycelium::install::told(&asked.stdout),
+        Some(this),
+        "its own path, every link followed, as a far end hears it"
+    );
+}
