@@ -38,8 +38,22 @@ pub fn kept(
     system: &str,
     evaluate: impl FnOnce() -> Result<Derivations, String>,
 ) -> Result<Derivations, String> {
+    kept_while(root, commit, system, evaluate, || true)
+}
+
+/// As `kept`, of a working tree that was `commit` when its run began:
+/// what `evaluate` gave is kept by neither the commit nor its tree
+/// unless `still` says, once it has, that the tree is that commit yet.
+pub fn kept_while(
+    root: &str,
+    commit: &str,
+    system: &str,
+    evaluate: impl FnOnce() -> Result<Derivations, String>,
+    still: impl FnOnce() -> bool,
+) -> Result<Derivations, String> {
     let tree = tree_of(root, commit).ok();
-    kept_in(&crate::cache(), (commit, tree.as_deref()), system, evaluate)
+    let named = (commit, tree.as_deref());
+    kept_in_while(&crate::cache(), named, system, evaluate, still)
 }
 
 /// Keep `commit`'s derivations by its tree in place of whatever its tree
@@ -71,19 +85,28 @@ fn tree_of(root: &str, commit: &str) -> Result<String, String> {
     crate::run("git", &["-C", root, "rev-parse", "--verify", &tree])
 }
 
-/// `kept` under the cache folder given, for `commit` holding `tree` when
-/// git could say.
-fn kept_in(
+/// `kept_while` under the cache folder given, for `commit` holding
+/// `tree` when git could say.
+fn kept_in_while(
     cache: &Path,
     (commit, tree): (&str, Option<&str>),
     system: &str,
     evaluate: impl FnOnce() -> Result<Derivations, String>,
+    still: impl FnOnce() -> bool,
 ) -> Result<Derivations, String> {
     if let Some(tree) = tree {
         seeded(cache, commit, tree, system);
     }
-    let found = checks::kept(&checks::keeping(cache, commit, system), evaluate)?;
-    if let Some(tree) = tree {
+    // What was kept already is the commit's own, so only what this run
+    // evaluated can be of a tree that left it.
+    let mut left = false;
+    let still = || {
+        left = !still();
+        !left
+    };
+    let path = checks::keeping(cache, commit, system);
+    let found = checks::kept_while(&path, evaluate, still)?;
+    if let Some(tree) = tree.filter(|_| !left) {
         indexed(cache, tree, system, &found);
     }
     Ok(found)
@@ -178,6 +201,49 @@ mod tests {
             .iter()
             .map(|&(name, drv)| (name.to_owned(), Some(drv.to_owned())))
             .collect()
+    }
+
+    /// As `kept_in_while`, of a tree that is its commit throughout.
+    fn kept_in(
+        cache: &Path,
+        named: (&str, Option<&str>),
+        system: &str,
+        evaluate: impl FnOnce() -> Result<Derivations, String>,
+    ) -> Result<Derivations, String> {
+        kept_in_while(cache, named, system, evaluate, || true)
+    }
+
+    // A tree evaluated as it stands may have left its commit by the
+    // time it was: what was evaluated then is given to the run and
+    // kept by neither the commit nor its tree, so no later run at that
+    // commit takes another tree's derivations for its own.
+    #[test]
+    fn a_tree_that_left_its_commit_while_evaluated_is_kept_by_neither() {
+        let cache = Scratch::new("by-tree-left");
+        let moved = derivations(&[("a", "/nix/store/moved.drv")]);
+        let given = kept_in_while(
+            &cache,
+            ("c", Some("t1")),
+            "x",
+            || Ok(moved.clone()),
+            || false,
+        );
+        assert_eq!(given, Ok(moved), "the run wasn't given what it evaluated");
+        let own = derivations(&[("a", "/nix/store/own.drv")]);
+        let again = kept_in(&cache, ("c", Some("t1")), "x", || Ok(own.clone()));
+        assert_eq!(
+            again,
+            Ok(own.clone()),
+            "a later run at the commit took what a moved tree gave"
+        );
+        let by_tree = kept_in(&cache, ("d", Some("t1")), "x", || {
+            panic!("a commit holding a tree kept already was evaluated")
+        });
+        assert_eq!(
+            by_tree,
+            Ok(own),
+            "the tree wasn't kept once it was the commit's"
+        );
     }
 
     #[test]

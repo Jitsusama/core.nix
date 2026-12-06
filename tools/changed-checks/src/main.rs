@@ -100,6 +100,7 @@ mod there;
 mod turn;
 mod whole;
 
+use std::cell::Cell;
 use std::env;
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
@@ -460,16 +461,15 @@ fn compare(
     // same commit, or one whose commit is a base kept already, evaluates
     // nothing.
     let commit = clean_commit()?;
-    // The tree as the run compares it, for what is built once more.
-    let at = commit.as_deref();
-    let passed = passed_at(at);
-    let unbuilt = |comparison: &checks::Comparison| {
-        unpassed(
-            &comparison.to_build(options.vm),
-            &passed,
-            commit.as_deref(),
-            options.build,
-        )
+    // The commit the tree is as the run begins to compare it, which
+    // pins what is built from the flake. The tree is evaluated as it
+    // stands, over minutes, so the commit is read again before each
+    // build is begun, and a tree that left it has none for this run.
+    let began_at = commit.as_deref();
+    let left = Cell::new(false);
+    let passed = passed_at(began_at);
+    let unbuilt = |comparison: &checks::Comparison, commit: Option<&str>| {
+        unbuilt_at(options, &passed, comparison, commit)
     };
     // A run that builds no VM test, as the gate before a merge, builds what
     // the ordinary checks moved while it evaluates the VM tests, rather than
@@ -491,23 +491,26 @@ fn compare(
                 ordinarily(flake, root, system, recorded.as_ref(), &mut evaluation)?;
             if beside {
                 let moved = checks::compare(&before, &after);
+                let commit = still_at(began_at, &left);
                 let targets = if moved.broken.is_empty() {
-                    unbuilt(&moved)
+                    unbuilt(&moved, commit)
                 } else {
                     Vec::new()
                 };
                 building = Some((!targets.is_empty()).then(|| {
                     let derivations = after.clone();
-                    scope.spawn(move || built(flake, at, system, held, &targets, &derivations))
+                    scope.spawn(move || built(flake, commit, system, held, &targets, &derivations))
                 }));
             }
-            let (judged, at) = ((&before, recorded.as_ref()), (base, system));
-            after.extend(vm_tests(flake, root, at, judged, vm, &mut evaluation)?);
+            let (judged, of) = ((&before, recorded.as_ref()), (base, system));
+            after.extend(vm_tests(flake, root, of, judged, vm, &mut evaluation)?);
             noted.evaluated(evaluation);
             Ok(after)
         };
-        let after = match &commit {
-            Some(commit) => by_tree::kept(root, commit, system, evaluate),
+        // What was evaluated is kept only by a tree still at its commit.
+        let still = || still_at(began_at, &left).is_some();
+        let after = match began_at {
+            Some(commit) => by_tree::kept_while(root, commit, system, evaluate, still),
             None => evaluate(),
         };
         // The tree's phase ends here, before the build beside it is waited
@@ -530,12 +533,13 @@ fn compare(
     let build = match building {
         Some(began) => began.transpose()?,
         None if whole && options.build => {
-            let targets = unbuilt(&comparison);
+            let commit = still_at(began_at, &left);
+            let targets = unbuilt(&comparison, commit);
             if targets.is_empty() {
                 None
             } else {
                 say_vm_tests(&targets);
-                Some(built(flake, at, system, held, &targets, &after)?)
+                Some(built(flake, commit, system, held, &targets, &after)?)
             }
         }
         None => None,
@@ -553,6 +557,51 @@ fn compare(
     } else {
         Compared::Failed
     })
+}
+
+/// Those of the checks `comparison` moved that a run with `options` is
+/// to build, at the `commit` it has for its tree: what `passed` at the
+/// commit the run began at says nothing of a tree that left it.
+fn unbuilt_at(
+    options: &Options,
+    passed: &[String],
+    comparison: &checks::Comparison,
+    commit: Option<&str>,
+) -> Vec<String> {
+    let passed = if commit.is_some() { passed } else { &[] };
+    unpassed(
+        &comparison.to_build(options.vm),
+        passed,
+        commit,
+        options.build,
+    )
+}
+
+/// The commit the run has for its tree: `began_at`, the one the tree was
+/// as the run began to compare it, while the tree is still that commit,
+/// and none once it is seen to have `left` it, which is said the once.
+/// A run with no commit builds from the flake as the tree stands and
+/// keeps what it evaluated by no commit, as a tree with changes does:
+/// pinned to a commit the evaluation didn't read, one build would be of
+/// two trees, and a later run at that commit would take the other
+/// tree's derivations for its own.
+fn still_at<'a>(began_at: Option<&'a str>, left: &Cell<bool>) -> Option<&'a str> {
+    let began_at = began_at.filter(|_| !left.get())?;
+    let short = |commit: &str| commit.get(..12).unwrap_or(commit).to_owned();
+    let now = match clean_commit() {
+        Ok(Some(now)) if now == began_at => return Some(began_at),
+        Ok(Some(now)) => format!("is {} now", short(&now)),
+        Ok(None) => "has changes now".to_owned(),
+        Err(why) => format!("couldn't be read again ({why})"),
+    };
+    left.set(true);
+    eprintln!(
+        "changed-checks: the working tree was {} when this run began to compare it and {now}, \
+         so this run has no commit: what it builds from the flake is built from the tree as \
+         it stands, and what it evaluated is kept by no commit",
+        short(began_at)
+    );
+    None
 }
 
 /// Evaluate the tree's ordinary checks, giving the base's derivation to

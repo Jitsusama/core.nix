@@ -320,6 +320,17 @@ pub fn kept(
     path: &Path,
     evaluate: impl FnOnce() -> Result<Derivations, String>,
 ) -> Result<Derivations, String> {
+    kept_while(path, evaluate, || true)
+}
+
+/// As `kept`, keeping what `evaluate` gave only where `still` says,
+/// once it has, that the path still names what was evaluated: a tree
+/// evaluated as it stands may have left the commit it is kept by.
+pub fn kept_while(
+    path: &Path,
+    evaluate: impl FnOnce() -> Result<Derivations, String>,
+    still: impl FnOnce() -> bool,
+) -> Result<Derivations, String> {
     let unreadable = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
     if let Some(found) = read_kept(path)? {
         return Ok(found);
@@ -333,6 +344,9 @@ pub fn kept(
         return Ok(found);
     }
     let found = evaluate()?;
+    if !still() {
+        return Ok(found);
+    }
     let writing = path.with_extension("writing");
     let text = serde_json::to_string(&found).map_err(|error| unreadable(&error))?;
     crate::whole::written(path, &writing, &text).map_err(|error| unreadable(&error))?;
