@@ -53,11 +53,15 @@ pub enum Maker {
 
 impl Maker {
     /// Which machine made this one: the other end's where `made`,
-    /// else as the one record of it under `places` says.
+    /// else as the one record of it under `places` says. A record
+    /// that is there and names no machine is one that can't be read.
     #[must_use]
     pub fn kept(made: bool, places: Option<&Places>) -> Self {
         match places.map(Places::maker) {
             _ if made => Self::TheOther,
+            _ if places.is_some_and(Places::maker_unfit) => {
+                Self::Unread("it names no machine".to_owned())
+            }
             Some(Ok(Some(maker))) => Self::Another(maker),
             Some(Ok(None)) | None => Self::Unknown,
             Some(Err(error)) => Self::Unread(error.to_string()),
@@ -233,7 +237,7 @@ impl Passing {
         // The maker's way is its own word alone: what lets keys in by
         // these ways would let in, as the maker, a key said under it.
         if let Maker::Another(by) = maker
-            && *by == name
+            && by.eq_ignore_ascii_case(&name)
         {
             return Err(format!(
                 "it is a way to {name}, the machine that made this one, kept only as its own word"

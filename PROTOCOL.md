@@ -1358,11 +1358,13 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first; and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
-    said it. One naming the machine `made-by` keeps is refused from
+    said it. One naming the machine `made-by` keeps, in whatever
+    case its letters are said, is refused from
     every end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
     would let in as the maker the key a room said under it. Where
-    `made-by` can't be read every way passed on is refused; where no
+    `made-by` can't be read, or reads and names no machine, every way
+    passed on is refused, as the log says; where no
     end has yet said it made this machine, or its node shares
     nothing, the name is unknown and none can be refused for it,
     which the log says once a link as a way is passed on. One kept so

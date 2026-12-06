@@ -795,6 +795,17 @@ impl Places {
         fault.map_or(Ok(()), Err)
     }
 
+    /// Whether the record of which machine made this one is there and
+    /// names no machine ([`sibling_name`]), as the node never wrote
+    /// it: one a hand or a failing disk left. It is no word that this
+    /// machine has no maker, so what goes by the maker's name treats
+    /// it as a record it can't read. One that can't be read at all is
+    /// not this, and [`Self::maker`] says why.
+    #[must_use]
+    pub fn maker_unfit(&self) -> bool {
+        fs::read_to_string(self.state.join(MADE_BY)).is_ok_and(|maker| !sibling_name(maker.trim()))
+    }
+
     /// Whether the end that made this machine said `machine` was
     /// given `quest` ([`Self::keep_siblings_given`]): its mark is a
     /// file there, in folders that are each a folder and no link, as
