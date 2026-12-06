@@ -8430,10 +8430,12 @@ link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
 asked. The end says it of no other carry: a room beside this one is
-refused the carry whole unless its hello says `releases`, as is the
-far end of a line this node dialled, and any other machine a key
-proved carries with no such word, as before, a room beside this one
-that says `releases` among them. The machine that made this one is
+refused the carry whole unless its hello says `releases` and that
+word stands, which it doesn't where the record names another machine
+(A Shared Quest, above), as is the far end of a line this node
+dialled, and any other machine a key proved carries with no such
+word, as before, a room beside this one whose `releases` stands
+among them. The machine that made this one is
 the one its `made-by` record names (A Shared Quest, above), so a
 record that can't be read, or that names none, lets the end say it
 of no carry; and where this machine kept none as a room beside it

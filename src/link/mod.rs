@@ -8196,10 +8196,11 @@ impl<S: Store> End<S> {
     /// by which a node that takes no asker for the person may tell
     /// this carry from an agent's. A sibling room is refused the
     /// carry before this, as any worker is, unless its hello says
-    /// its way in releases this machine, and the far end of a line
-    /// this node dialled as one no key proved; any other machine a
-    /// key proved carries as before, with no such word, such a
-    /// sibling among them while the record names another. A record
+    /// its way in releases this machine and that word stands, which
+    /// it doesn't where the record names another ([`weighed`]), and
+    /// the far end of a line this node dialled as one no key proved;
+    /// any other machine a key proved carries as before, with no such
+    /// word, a sibling whose word stands among them. A record
     /// of the maker that can't be read, or that names none, vouches
     /// for none. Where none is kept as a link opens, the first end
     /// a key proved to say it made this machine is kept, a room
@@ -19020,15 +19021,13 @@ mod tests {
     #[tokio::test]
     async fn a_carry_a_room_beside_asks_saying_it_made_this_one_is_unproven_by_the_record() {
         the_makers_is_proven().await;
+        // The record names kestrel, so tern's word that it made skiff
+        // reads as unsaid ([`weighed`]) and tern is a room beside it.
         let (why, marked) = carry_asked_of_skiff(Carrier::Claimant).await;
-        assert!(
-            why.ends_with(UNTAKEN),
-            "its hello keeps it from a worker's refusal: {why}"
-        );
+        assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
         assert_eq!(
-            marked,
-            [false],
-            "the record names kestrel, whatever tern says"
+            why, "skiff carries nothing for a worker",
+            "its hello kept it from a worker's refusal"
         );
     }
 
