@@ -717,6 +717,11 @@ pub struct Run {
     /// cleared, and set from the session it proves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked. Nothing says it yet,
+    /// and it is neither read nor written with a run.
+    #[serde(skip)]
+    pub proven: bool,
 }
 
 /// What is asked of a node's book of starts.
@@ -1220,6 +1225,34 @@ mod tests {
                 .expect("a run writes")
                 .contains("asked_by"),
             "a run no node recast says nothing of it"
+        );
+    }
+
+    #[test]
+    fn a_run_says_a_link_proved_it_only_where_one_did() {
+        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+            panic!("a run: {said}");
+        };
+        assert!(
+            !run.proven,
+            "a run saying nothing of it is proven by no link"
+        );
+        assert!(
+            !serde_json::to_string(&run)
+                .expect("a run writes")
+                .contains("proven"),
+            "and says nothing of it, as nodes before it wrote runs"
+        );
+        let proven = Run {
+            proven: true,
+            ..run
+        };
+        let written = serde_json::to_string(&proven).expect("a run writes");
+        assert!(written.contains(r#""proven":true"#), "{written}");
+        assert_eq!(
+            serde_json::from_str::<Run>(&written).expect("it reads back"),
+            proven
         );
     }
 

@@ -6697,6 +6697,7 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         };
         run_once(socket, &run)
     };
@@ -8389,6 +8390,7 @@ mod tests {
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         };
         let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
         let Went::Unanswered { kind, why } = went else {
