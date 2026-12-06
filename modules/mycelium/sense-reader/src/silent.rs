@@ -189,6 +189,56 @@ mod tests {
     }
 
     #[test]
+    fn a_silence_stamped_ahead_is_counted_from_the_round_that_found_it_so() {
+        let mut silent = Silent::default();
+        silent.met("work", 5000);
+        silent.turn(900, 60);
+        silent.turn(1000, 60);
+        assert_eq!(
+            silent.met("work", 1000),
+            100,
+            "a round that didn't meet it again counts it from the round that found it \
+             stamped ahead, at 900, not from its own time"
+        );
+        let mut silent = Silent::default();
+        silent.met("work", 5000);
+        silent.turn(900, 60);
+        silent.turn(1261, 60);
+        assert_eq!(
+            silent,
+            Silent::default(),
+            "and it is let go a round's wait and five minutes after that round, not held \
+             until the clock passes its stamp"
+        );
+    }
+
+    #[test]
+    fn only_a_silence_its_round_met_is_held_to_that_rounds_end() {
+        let mut silent = Silent::default();
+        silent.met("home", 1000);
+        silent.met("work", 1060);
+        let as_met = silent.clone();
+        assert!(
+            !silent.until(1060, 1060) && !silent.until(1060, 1000),
+            "a round that ended as it began, or before by a clock set back, moves none on"
+        );
+        assert_eq!(silent, as_met, "and leaves each as it was met");
+
+        assert!(
+            silent.until(1060, 1090),
+            "a round that ran moves on what it met"
+        );
+
+        silent.turn(1361, 60);
+        assert_eq!(
+            (silent.met("home", 1361), silent.met("work", 1361)),
+            (0, 301),
+            "the one it met is held as met at its end, at 1090, and the one an earlier \
+             round met stays as last met at 1000, so it is let go 361 s on"
+        );
+    }
+
+    #[test]
     fn a_silence_may_be_a_start_only_while_the_next_round_comes_within_five_minutes() {
         for (lasted, every, may) in [
             (0, 60, true),
