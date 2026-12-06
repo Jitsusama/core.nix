@@ -5,13 +5,16 @@
 # (modules/quickshell/checks/core.nix). So it can't pass by seeing nothing,
 # each way a source's binding strays is shown to fail first: the launcher's
 # own open read on a property's line, in a binding's block, in an object of
-# the source's, beside a read that holds with no launcher, after a function,
-# a handler and an object have closed, and in a source's part; launcherOpen
-# and-ed on its line, on the next and through a part's path; a function
-# reading the launcher's open bound, and one that calls it; as a folder
-# holding no source is, a file whose braces don't come out even, a function
-# bound more times than it waits and one waiting more times than it's bound.
-# What may stand passes, each a line that a looser reading would fail.
+# the source's, beside a read that holds with no launcher, after an arrow
+# has closed, in what a template works out, after a function, a handler and
+# an object's handler have closed, and in a source's part; launcherOpen
+# and-ed on its line, on the next, from the one before, past a comment's
+# line and through a part's path; a function reading the launcher's open
+# bound, one that calls it, one of Provider.qml's and one of a part's; as a
+# folder holding no source is, a file whose braces slip either way, a
+# function bound more times than it waits and one waiting more times than
+# it's bound. What may stand passes, each a line that a looser reading
+# would fail.
 set -eu
 python=$1 script=$2 sources=$3
 shift 3
@@ -38,6 +41,15 @@ says() {
   fi
 }
 
+# Fail if the check, as last run, said this of a file it couldn't read.
+silent() {
+  if grep -qF -- "$1" said; then
+    echo "The check of what follows the launcher's open spoke of a file it couldn't read:"
+    cat said
+    exit 1
+  fi
+}
+
 # Plant a source holding the lines given inside its braces.
 source_of() {
   rm -rf planted
@@ -51,6 +63,16 @@ strays() {
   shift
   source_of "$@"
   says "$told"
+}
+
+# Plant, beside what is planted, what every source has as its own: a
+# function reading the launcher's own open, and the one a binding asks.
+handed() {
+  printf '%s\n' 'Scope {' '    id: provider' \
+    '    function heldKeys() {' '        return launcher && launcher.open ? launcher.held : [];' \
+    '    }' '    function openHere() {' \
+    '        return provider.launcherOpen && provider.launcher?.open === true;' '    }' '}' \
+    > planted/place/Provider.qml
 }
 
 # A function of the source's that reads the launcher's own open.
@@ -68,8 +90,17 @@ strays 'Source.qml:4: running: provider.launcher.open' \
 # Beside a read that holds with no launcher, which excuses only itself.
 strays 'Source.qml:3: readonly property bool live: (launcher?.open ?? true) && launcher.open' \
   '    readonly property bool live: (launcher?.open ?? true) && launcher.open'
-# Once a function, a handler's block and an object have each closed, what
-# follows is a binding again.
+# What follows an arrow that has closed is worked out with the binding, as
+# what a template works out is, though the rest of it is words.
+strays 'Source.qml:3: readonly property bool live: rows.some(row => row.ok) && launcher.open' \
+  '    readonly property bool live: rows.some(row => row.ok) && launcher.open'
+strays 'Source.qml:3: readonly property var act: ({ run: () => shut(), live: launcher.open })' \
+  '    readonly property var act: ({ run: () => shut(), live: launcher.open })'
+template="\`agents\${launcher.open ? \"\" : \"-shut\"}\`"
+strays "Source.qml:3: readonly property string place: $template" \
+  "    readonly property string place: $template"
+# Once a function and a handler's block have each closed, what follows is
+# a binding again, as is what follows a handler of one line in an object.
 strays 'Source.qml:6: readonly property bool live: launcher.open' \
   "${opened[@]}" '    readonly property bool live: launcher.open'
 strays 'Source.qml:6: readonly property bool live: launcher.open' \
@@ -86,6 +117,13 @@ strays 'Source.qml:4: && launcherOpen' \
   '    readonly property bool drawn: provider.wanted' '        && launcherOpen'
 strays 'Source.qml:4: live: provider.launcherOpen' \
   '    Daemon {' '        live: provider.launcherOpen' '            && provider.wanted' '    }'
+strays 'Source.qml:4: live: provider.launcherOpen' \
+  '    Daemon {' '        live: provider.launcherOpen' \
+  '            // Only while its rows are wanted.' '            && provider.wanted' '    }'
+strays 'Source.qml:4: provider.launcherOpen' \
+  '    readonly property bool drawn: provider.wanted &&' '        provider.launcherOpen'
+strays 'Source.qml:3: readonly property bool stepped: held.some(step => step.row) && launcherOpen' \
+  '    readonly property bool stepped: held.some(step => step.row) && launcherOpen'
 strays 'Source.qml:3: readonly property bool live: opened() (through opened' \
   '    readonly property bool live: opened()' "${opened[@]}"
 strays "call what reads the launcher's own open; ask openHere()" \
@@ -93,36 +131,68 @@ strays "call what reads the launcher's own open; ask openHere()" \
 strays 'Source.qml:3: readonly property bool live: deeper() (through deeper' \
   '    readonly property bool live: deeper()' "${opened[@]}" \
   '    function deeper() {' '        return opened() && true;' '    }'
-# A braces' slip: the function never closes, so what follows reads as its.
-strays "place/Source.qml" \
+# A function that reads it after an arrow has closed is a reader too.
+strays 'Source.qml:3: readonly property bool live: any() (through any' \
+  '    readonly property bool live: any()' \
+  '    function any() {' '        return rows.some(row => row.ok) && launcher.open;' '    }'
+# One of Provider.qml's, which every source has as its own, is the source's
+# to wait for, in a source and through a part's path.
+source_of '    readonly property var keys: heldKeys()'
+handed
+says 'Source.qml:3: readonly property var keys: heldKeys() (through heldKeys'
+# A braces' slip, of which nothing else is said, what waits there least of
+# all: a function never closes, so what follows reads as its to the last
+# line;
+strays 'place/Source.qml:8' \
   '    function look() {' '        if (launcher.open) {' '            provider.shut();' '    }' \
   '    readonly property bool live: launcher.open'
-says "have braces this couldn't follow"
+says "have braces this couldn't follow from the line named" 'place/Source.qml look 1'
+silent 'Lower each'
+# and a brace too many closes the source early, where a function left open
+# after it would bring the count out even: a stray before it isn't said.
+strays 'place/Source.qml:8' \
+  '    readonly property bool shown: launcher.open' \
+  '    function look() {' '        provider.shut();' '    }' '    }' \
+  '    function more() {' '    readonly property bool live: launcher.open'
+silent 'Source.qml:3'
 
 # A source's part, given the source it's of, is held as the source is, by
-# whatever path it reaches the source through.
+# whatever path it reaches the source through, and by its own name for a
+# function of its own.
 rm -rf planted
 mkdir -p planted/place
 printf '%s\n' 'Scope {' '    id: part' '    required property var provider' \
   '    readonly property bool live: part.provider.launcherOpen && part.provider.wanted' \
-  '    readonly property bool shown: part.provider.launcher.open' '}' > planted/place/Part.qml
+  '    readonly property bool shown: part.provider.launcher.open' \
+  '    readonly property var keys: part.provider.heldKeys()' \
+  '    readonly property bool drawn: part.opened()' "${opened[@]}" '}' > planted/place/Part.qml
+handed
 says 'Part.qml:4: readonly property bool live: part.provider.launcherOpen && part.provider.wanted'
 says 'Part.qml:5: readonly property bool shown: part.provider.launcher.open'
+says 'Part.qml:6: readonly property var keys: part.provider.heldKeys() (through heldKeys'
+says 'Part.qml:7: readonly property bool drawn: part.opened() (through opened'
 
 # A folder whose only QML is neither a source nor a part holds nothing to read.
 printf '%s\n' 'Item {' '    property bool live: launcher.open' '}' > planted/place/Part.qml
 says 'holds no launcher source'
 
-# What may stand: launcherOpen alone, or-ed and negated; openHere beside
-# something else, in a source and in its part; the launcher's own open where
-# no launcher counts as open; a function, a handler, an arrow on its line
-# and in a block, a comment and a string that read it; a write to it, in a
-# function a binding calls; and
-# a file that is neither a source nor a part.
+# What may stand: launcherOpen alone, or-ed on its line and from the one
+# before, and negated; openHere beside something else, in a source and in
+# its part, though it reads the launcher's own open itself; the launcher's
+# own open where no launcher counts as open; a function, a handler, an arrow
+# on its line and in a block, a comment, a string and a template's words
+# that read it; a write to it, in a function a binding calls; one of
+# Provider.qml's the source writes again; and a file that is neither a
+# source nor a part.
+template="\`launcher.open \${wanted}\`"
 source_of \
   '    readonly property bool live: provider.launcherOpen' \
   '    readonly property bool kept: provider.launcherOpen || provider.wanted' \
+  '    readonly property bool either: provider.wanted ||' '        launcherOpen' \
   '    readonly property bool resting: !launcherOpen && reading' \
+  "    readonly property string named: $template" \
+  '    readonly property var keys: heldKeys()' \
+  '    function heldKeys() {' '        return [];' '    }' \
   '    readonly property bool stepped: provider.openHere() && launcher.held.length > 0' \
   '    readonly property var all: provider.launcher?.open ?? true ? listed() : []' \
   '    readonly property bool waiting: provider.launcher?.open !== false' \
@@ -141,6 +211,7 @@ printf '%s\n' 'Scope {' '    id: part' '    required property var provider' \
   '    readonly property bool live: part.provider.openHere() && part.provider.wanted' \
   '    readonly property bool shown: part.provider.launcherOpen' '}' > planted/place/Part.qml
 printf '%s\n' 'Item {' '    property bool live: launcher.open' '}' > planted/place/Surface.qml
+handed
 "$python" "$script" planted
 # A function waits only while a binding calls it as a reader of the
 # launcher's open: look, which none calls, waits for nothing.

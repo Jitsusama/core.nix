@@ -1025,7 +1025,8 @@ in
   # first (tests/every-source-follows-the-launchers-open-cases.sh). Read
   # over every module's QML, since a source lives with what it shows. The
   # functions bound before the rule wait, each as many times as bindings
-  # called it then, in every-source-follows-the-launchers-open-waiting/.
+  # called it then, in tests/rules/every-source-follows-the-launchers-open-waiting/,
+  # beside every other rule's list, where merge-net knows an entry by its path.
   every-source-follows-the-launchers-open =
     let
       sources = lib.fileset.toSource {
@@ -1034,7 +1035,7 @@ in
       };
       waiting =
         (import ../../../tests/rules/waiting.nix { inherit lib; }).counts
-          ../every-source-follows-the-launchers-open-waiting;
+          ../../../tests/rules/every-source-follows-the-launchers-open-waiting;
       waits = lib.mapAttrsToList (bound: times: "${bound} ${toString times}") waiting;
     in
     pkgs.runCommandLocal "every-source-follows-the-launchers-open" { } ''
