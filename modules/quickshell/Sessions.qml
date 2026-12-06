@@ -1416,7 +1416,7 @@ Singleton {
     }
     // Whether moveTo or moveQuietly asked niri for anything.
     property bool askedNiri: false
-    function ask(action) {
+    function askNiri(action) {
         root.askedNiri = true;
         Niri.act(action);
     }
@@ -1436,11 +1436,12 @@ Singleton {
                 return null;
             if (into !== workspace.id) {
                 root.focusedToPlace();
-                root.ask({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
+                root.askNiri({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
                     focus: true } });
             }
             if (into !== workspace.id || workspace.idx !== where.index)
-                root.ask({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
+                root.askNiri({ MoveWorkspaceToIndex: { index: where.index,
+                    reference: { Id: into } } });
             return into;
         }
         if (workspace.id === where.join) {
@@ -1449,21 +1450,21 @@ Singleton {
             const to = Places.columnTo(where, column, beside);
             if (to !== column) {
                 root.focusedToPlace();
-                root.ask({ FocusWindow: { id } });
-                root.ask({ MoveColumnToIndex: { index: to } });
+                root.askNiri({ FocusWindow: { id } });
+                root.askNiri({ MoveColumnToIndex: { index: to } });
             }
         } else {
             root.focusedToPlace();
-            root.ask({ FocusWindow: { id: where.after ?? where.before } });
-            root.ask({ MoveWindowToWorkspace: { window_id: id, reference: { Id: where.join },
+            root.askNiri({ FocusWindow: { id: where.after ?? where.before } });
+            root.askNiri({ MoveWindowToWorkspace: { window_id: id, reference: { Id: where.join },
                 focus: true } });
             if (where.before !== undefined) {
-                root.ask({ FocusWindow: { id } });
-                root.ask({ MoveColumnLeft: {} });
+                root.askNiri({ FocusWindow: { id } });
+                root.askNiri({ MoveColumnLeft: {} });
             }
         }
         if (where.under)
-            root.ask({ ConsumeOrExpelWindowLeft: { id } });
+            root.askNiri({ ConsumeOrExpelWindowLeft: { id } });
         return where.join;
     }
     // Where a session was kept, a workspace and a window sit, as the
@@ -1498,10 +1499,11 @@ Singleton {
         if (into === null)
             return null;
         if (into !== workspace.id)
-            root.ask({ MoveWindowToWorkspace: { window_id: window.id,
+            root.askNiri({ MoveWindowToWorkspace: { window_id: window.id,
                 reference: { Id: into }, focus: false } });
         if (where.make && (into !== workspace.id || workspace.idx !== where.index))
-            root.ask({ MoveWorkspaceToIndex: { index: where.index, reference: { Id: into } } });
+            root.askNiri({ MoveWorkspaceToIndex: { index: where.index,
+                reference: { Id: into } } });
         return into;
     }
     // The workspace a window given one of its own goes to: the one it's on
