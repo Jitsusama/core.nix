@@ -16,14 +16,16 @@ under the name alone and its names a target tall.
 A page's words stay hidden until every face of the families they are set
 in has loaded, and are shown only then, so no word is drawn in no face and
 moved when its face arrives, which the pixels probe would read as the
-sheet's own shift. A face that doesn't load in WAITED_MS, or fails, refuses
-the page before anything is measured, since words in no face are no width
-to measure. One property is set on the page's root after the kit's sheets:
-the voice's softness, to a figure no theme gives, since the theme this is
-built over cuts the voice as it cuts a title and the two couldn't be told
-apart. The kit's path comes from WEB_KIT and the
-skill's from WEB_SKILL, as the check running this sets them, and its
-browser from probe_browser.py, loaded as a plugin.
+sheet's own shift. So the shift that probe counts isn't held here, only
+its width. A face that doesn't load in WAITED_MS, or fails, refuses the
+page before anything is measured, since words in no face are no width to
+measure; one case spoils a face and one holds one back to show each. One
+property is set on the page's root after the kit's sheets: the voice's
+softness, to a figure no theme gives, since the theme this is built over
+cuts the voice as it cuts a title and the two couldn't be told apart. The
+kit's path comes from WEB_KIT and the skill's from WEB_SKILL, as the check
+running this sets them, and its browser from probe_browser.py, loaded as a
+plugin.
 """
 
 import os
@@ -42,9 +44,9 @@ ORIGIN = "http://parts.test/"
 SHEETS = ("theme.css", "base.css", "parts.css")
 # What the page may ask the kit for, by the path under kit/ it asks with:
 # the three sheets and the faces, each with what it's sent as.
-SERVED = {sheet: (KIT / sheet, "text/css; charset=utf-8") for sheet in SHEETS} | {
-    f"fonts/{face.name}": (face, "font/woff2") for face in (KIT / "fonts").glob("*.woff2")
-}
+SERVED = {
+    sheet: (KIT / sheet, "text/css; charset=utf-8") for sheet in SHEETS if (KIT / sheet).is_file()
+} | {f"fonts/{face.name}": (face, "font/woff2") for face in (KIT / "fonts").glob("*.woff2")}
 # The voice's softness on this test's pages, which is neither a title's nor
 # the words' in any theme, so a part cut as the voice can be told from both.
 VOICE_SOFT = 37
@@ -60,6 +62,17 @@ TARGET = 44
 FLOOR = 12
 # What the thread's number computes as: its pages' own counter, two digits.
 COUNTED = "counter(pages, decimal-leading-zero)"
+# What base.css sets on a label, and parts.css sets again on a row's.
+LABELLED = (
+    "color",
+    "font-family",
+    "font-feature-settings",
+    "font-size",
+    "font-variation-settings",
+    "font-weight",
+    "letter-spacing",
+    "text-transform",
+)
 # A property a sheet reads, and one it sets.
 READ = re.compile(r"var\((--[a-z0-9-]+)")
 SET = re.compile(r"(--[a-z0-9-]+)\s*:")
@@ -81,26 +94,38 @@ EDGES = """([selector, words]) => {
 # Loads every face of the families the page's words are set in, each the
 # first its element names, then shows the words, and gives those families
 # and how each of their faces ended: loaded, failed as "error", or still
-# "loading" once WAITED_MS had passed. A stand-in, there for the moment
-# before a face arrives, is no element's first, and fails where the machine
-# has no face of its own, as the build's sandbox hasn't, so it isn't asked.
-FACES = f"""async () => {{
+# "loading" once the wait it is given, in milliseconds, had passed. Words
+# an element draws before or after itself count as its own, since a
+# number a sheet counts is set in a face its element may not name. A
+# stand-in, there for the moment before a face arrives, is no element's
+# first, and fails where the machine has no face of its own, as the
+# build's sandbox hasn't, so it isn't asked.
+FACES = """async (waited) => {
   const named = (family) => family.split(",")[0].trim().replace(/^["']|["']$/g, "");
-  const worded = [...document.querySelectorAll("main *")].filter((node) =>
-    [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== ""));
-  const setIn = new Set(worded.map((node) => named(getComputedStyle(node).fontFamily)));
+  const setIn = new Set();
+  for (const node of document.querySelectorAll("main *")) {
+    if ([...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== "")) {
+      setIn.add(named(getComputedStyle(node).fontFamily));
+    }
+    for (const part of ["::before", "::after"]) {
+      const drawn = getComputedStyle(node, part);
+      if (!["none", "normal", '""'].includes(drawn.content)) {
+        setIn.add(named(drawn.fontFamily));
+      }
+    }
+  }
   const faces = [...document.fonts].filter((face) => setIn.has(named(face.family)));
   await Promise.race([
     Promise.allSettled(faces.map((face) => face.load())),
-    new Promise((late) => setTimeout(late, {WAITED_MS})),
+    new Promise((late) => setTimeout(late, waited)),
   ]);
   document.querySelector("main").hidden = false;
   document.body.getBoundingClientRect();
-  return {{
+  return {
     setIn: [...setIn].sort(),
-    faces: faces.map((face) => `${{named(face.family)}} ${{face.style}}: ${{face.status}}`),
-  }};
-}}"""
+    faces: faces.map((face) => `${named(face.family)} ${face.style}: ${face.status}`),
+  };
+}"""
 
 
 def sample() -> str:
@@ -112,16 +137,19 @@ def sample() -> str:
     return shown.group(1)
 
 
-def opened(tab: Page, body: str, *, spoiled: str = "") -> list[str]:
+def opened(
+    tab: Page, body: str, *, spoiled: str = "", held: str = "", waited_ms: int = WAITED_MS
+) -> None:
     """Open `body` as a page linking the kit's three sheets, shown once its faces are in.
 
     Anything asked for but the page and the kit's own sheets and faces is
-    refused, whatever its origin, and named in the list given back, which
-    is empty as this returns and grows should the page ask again after. A
-    page is refused too where a family its words are set in has no face of
-    the kit's, or any face of one didn't load. `spoiled` names a file under
+    refused, whatever its origin, and named: a file the kit's sheets name
+    and the kit lacks apart from anything else. A page is refused too
+    where a family its words are set in has no face of the kit's, or any
+    face of one didn't load in `waited_ms`. `spoiled` names a file under
     kit/ to answer with bytes that are no face, as a face that arrives and
-    can't be drawn.
+    can't be drawn, and `held` one to leave unanswered, as a face that
+    never arrives.
     """
     links = "".join(f'<link rel="stylesheet" href="kit/{sheet}">' for sheet in SHEETS)
     told_apart = f"<style>:root {{ --voice-soft: {VOICE_SOFT}; }}</style>"
@@ -136,6 +164,9 @@ def opened(tab: Page, body: str, *, spoiled: str = "") -> list[str]:
         name = asked.removeprefix(f"{ORIGIN}kit/")
         if asked == ORIGIN:
             route.fulfill(content_type="text/html; charset=utf-8", body=page)
+        elif name != asked and name == held:
+            # Left unanswered; the tab's close ends it.
+            pass
         elif name != asked and name in SERVED:
             file, sent_as = SERVED[name]
             route.fulfill(
@@ -148,7 +179,9 @@ def opened(tab: Page, body: str, *, spoiled: str = "") -> list[str]:
     tab.unroute_all()
     tab.route("**/*", answer)
     tab.goto(ORIGIN)
-    drawn = tab.evaluate(FACES)
+    drawn = tab.evaluate(FACES, waited_ms)
+    lacking = [asked for asked in refused if asked.startswith(f"{ORIGIN}kit/")]
+    assert lacking == [], "the kit's sheets name a file the kit doesn't hold"
     assert refused == [], "the page asked for more than the kit's sheets and faces"
     assert drawn["setIn"], "the page set no words to draw"
     faceless = [
@@ -159,11 +192,10 @@ def opened(tab: Page, body: str, *, spoiled: str = "") -> list[str]:
     assert faceless == [], "words are set in a family the kit holds no face of"
     undrawn = [face for face in drawn["faces"] if not face.endswith(": loaded")]
     assert undrawn == [], (
-        f"{'; '.join(undrawn)}: faces the page's words are set in didn't load in {WAITED_MS} ms,"
-        " each fetched and then failed or still loading; in a build, see FONTCONFIG_FILE in"
-        " checks.nix"
+        f"{'; '.join(undrawn)}: faces the page's words are set in didn't load in {waited_ms} ms."
+        " One in error was fetched and couldn't be drawn: its bytes are no face, or in a build"
+        " Chromium was given no FONTCONFIG_FILE (checks.nix). One still loading never arrived."
     )
-    return refused
 
 
 def edges(tab: Page, selector: str, *, words: bool = False) -> dict[str, float]:
@@ -200,7 +232,9 @@ def test_no_property_the_parts_read_is_a_name_no_sheet_sets() -> None:
     assert unset == []
 
 
-def test_a_counts_number_is_cut_as_a_title_and_the_threads_names_as_the_voice(tab: Page) -> None:
+def test_a_counts_number_is_cut_as_a_title_and_its_unit_and_the_threads_names_as_the_voice(
+    tab: Page,
+) -> None:
     opened(tab, sample())
     cuts = {
         level: f'"SOFT" {styled(tab, "html", f"--{level}-soft")}, '
@@ -267,6 +301,11 @@ def test_a_pairs_label_ends_where_its_figure_does(tab: Page) -> None:
 
 
 def test_the_thread_numbers_its_pages_apart_from_their_names(tab: Page) -> None:
+    opened(tab, sample())
+    # The list's own numbers would number each page twice, and a list
+    # stacked is no thread.
+    assert styled(tab, ".pages > li", "list-style-type") == "none"
+    assert edges(tab, ".pages > li:nth-child(2)")["top"] == edges(tab, ".pages > li")["top"]
     tab.set_viewport_size(PHONE)
     opened(tab, sample())
     assert styled(tab, ".pages > li", "counter-increment") == "pages 1"
@@ -304,13 +343,21 @@ def test_a_rows_label_is_beside_its_words_at_a_desk_and_over_them_on_a_phone(tab
     assert edges(tab, ".tally > .number")["bottom"] <= edges(tab, ".tally > div")["top"]
 
 
+def test_a_rows_label_is_set_as_the_kits_label_is(tab: Page) -> None:
+    opened(tab, sample())
+    # parts.css repeats base.css's label by hand, less its end margin.
+    for asked in LABELLED:
+        assert styled(tab, ".entries dt", asked) == styled(tab, ".paired .label", asked)
+
+
 def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page) -> None:
     probes = {probe: (SKILL / probe).read_text() for probe in ("pixels.js", "floor.js")}
     tab.set_viewport_size(PHONE)
-    refused = opened(tab, sample())
+    opened(tab, sample())
+    # Of the pixels probe, only that nothing runs wider than the window is
+    # held here: a page shown once its faces are in has no shift to count.
     said = {probe: tab.evaluate(script) for probe, script in probes.items()}
     assert said == {"pixels.js": [], "floor.js": []}
-    assert refused == [], "a probe had the page ask for more than the kit's sheets and faces"
     # Each probe speaks on this page when there is something to say.
     opened(tab, sample() + TOO_WIDE + TOO_SMALL)
     wide, small = (tab.evaluate(probes[probe]) for probe in ("pixels.js", "floor.js"))
@@ -319,6 +366,14 @@ def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page)
 
 
 def test_a_page_is_refused_when_a_face_its_words_are_set_in_cant_be_drawn(tab: Page) -> None:
-    slanted = next(name for name in sorted(SERVED) if name.endswith("-italic.woff2"))
-    with pytest.raises(AssertionError, match="didn't load"):
-        opened(tab, sample(), spoiled=slanted)
+    slanted = [name for name in sorted(SERVED) if name.endswith("-italic.woff2")]
+    assert slanted != [], "the kit holds no slanted face to spoil"
+    with pytest.raises(AssertionError, match="italic: error"):
+        opened(tab, sample(), spoiled=slanted[0])
+
+
+def test_a_page_is_refused_when_a_face_its_words_are_set_in_never_arrives(tab: Page) -> None:
+    upright = [name for name in sorted(SERVED) if name.endswith(".woff2") and "italic" not in name]
+    assert upright != [], "the kit holds no upright face to hold back"
+    with pytest.raises(AssertionError, match="normal: loading"):
+        opened(tab, sample(), held=upright[0], waited_ms=300)

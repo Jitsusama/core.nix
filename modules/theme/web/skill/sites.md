@@ -295,9 +295,12 @@ label put all three on most of them.
 (`kit/parts.css` in a site that stands alone, `../local-sites/web/parts.css`
 in a live one). The sheet is in a kit only once its machine is built from a
 core that holds it, so look for the file before linking it: a page that links
-one its `kit/` or its server lacks draws the parts unstyled, and nothing
-refuses it. Where it's missing, rebuild the machine and recopy the folder. Each
-is read only under its own class. They are what the
+one its `kit/` or its server lacks draws the parts unstyled. On a live page
+the looks probe names the sheet as answering 404; a new site that stands
+alone has no earlier run to be held to, and nothing refuses it. Where the
+file is missing, stop and tell Joel the machine's core predates the sheet:
+building or switching a machine is his step, never a page's. Each is read
+only under its own class. They are what the
 Forest Floor drew by hand (`examples/diagnosis.md`), and a site turns each to
 its own world: its hues for how things stand and what they become, its scale,
 its ornament.
