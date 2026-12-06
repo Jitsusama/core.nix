@@ -179,3 +179,40 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         "a link that says it carries a quest's ask is handed it"
     );
 }
+
+// KP0L6A's 6b75f718, 6 December 2026: what a room's node asks the
+// machine that made it of a source goes over a link that machine
+// dialled, which is the room's image's build and may be older than the
+// ask. The node reads the link's own word for it as it connects.
+#[tokio::test]
+async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let units = vec!["threads/harbour/rooms/1".to_owned()];
+    let older = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = shared.asks.senses("tern", "threads", units.clone(), 7) => refused,
+    };
+    assert_eq!(
+        refused,
+        Err("tern's link here is too old to carry what a room senses".to_owned()),
+        "the node answers the ask itself, and writes the link nothing"
+    );
+    // Another machine's link says it carries one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.senses("wren", "threads", units, 7));
+    assert_eq!(
+        handed(&mut lines, &mut asking).await,
+        json!({"ask": 0, "asked": {"Senses": {
+            "source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7,
+        }}}),
+        "a link that says it carries what a room senses is handed it"
+    );
+}
