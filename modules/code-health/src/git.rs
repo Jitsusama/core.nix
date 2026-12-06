@@ -156,7 +156,7 @@ fn merges(
     let format = "--format=%H%x09%ct%x09%P%x09%s%x09%b";
     let mut asked = vec!["log", "-z", "--first-parent", "--merges", &since];
     asked.extend(most.as_deref());
-    asked.extend([format, reference]);
+    asked.extend([format, reference, "--"]);
     let log = git(checkout, &asked, None)?;
     let mut merged = Vec::new();
     for record in String::from_utf8_lossy(&log).split('\0') {
@@ -181,7 +181,7 @@ fn merges(
         };
         let range = format!("{line_before}..{brought}");
         let title = titled(checkout, subject, title, &range)?;
-        let authored = git(checkout, &["log", "--format=%at", &range], None)?;
+        let authored = git(checkout, &["log", "--format=%at", &range, "--"], None)?;
         let first = String::from_utf8_lossy(&authored)
             .lines()
             .filter_map(|time| time.parse::<i64>().ok())
@@ -229,8 +229,13 @@ const A_REQUESTS: &str = "Merge pull request #";
 
 /// Whether `title` speaks of a merge: its first word is `merge`, in any
 /// case, after a commit's kind where it names one, as `chore(link): `.
+/// A kind is one word, so a colon later in a title's own words, as in
+/// `Merge main into the pull: keep both readers`, opens no kind.
 fn says_a_merge(title: &str) -> bool {
-    let words = title.split_once(": ").map_or(title, |(_, words)| words);
+    let words = match title.split_once(": ") {
+        Some((kind, words)) if !kind.contains(char::is_whitespace) => words,
+        _ => title,
+    };
     words
         .split_whitespace()
         .next()
@@ -253,7 +258,14 @@ fn titled(checkout: &str, subject: &str, title: &str, range: &str) -> Result<Str
     }
     let newest = git(
         checkout,
-        &["log", "--no-merges", "--max-count=1", "--format=%s", range],
+        &[
+            "log",
+            "--no-merges",
+            "--max-count=1",
+            "--format=%s",
+            range,
+            "--",
+        ],
         None,
     )?;
     let newest = String::from_utf8_lossy(&newest).trim().to_owned();
@@ -540,6 +552,18 @@ mod tests {
             "asked",
         ];
         commit_at(path, 4_100, &[merge.as_slice(), &hosts].concat());
+        // A train's merge whose body titles the pull in its author's
+        // words, which stand over its newest commit's.
+        commit_at(path, 5_000, &["checkout", "-q", "-b", "worded"]);
+        commit_at(path, 5_000, &[empty.as_slice(), &["a last touch"]].concat());
+        commit_at(path, 5_100, &["checkout", "-q", "main"]);
+        let worded = [
+            "Merge 4e5f6a7b on the merge train",
+            "-m",
+            "Readers Say Their Source",
+            "worded",
+        ];
+        commit_at(path, 5_100, &[merge.as_slice(), &worded].concat());
         let checkout = path.to_str().expect("the folder's path isn't text");
         let titles: Vec<String> = merged(checkout, "main", START + 1_500, 0, 0)
             .expect("the merges weren't read")
@@ -548,10 +572,15 @@ mod tests {
             .collect();
         assert_eq!(
             titles,
-            ["Merge Two Readers", "Merge only", "second edit"],
+            [
+                "Readers Say Their Source",
+                "Merge Two Readers",
+                "Merge only",
+                "second edit"
+            ],
             "a train's merge of a pull that ends in a merge of main wasn't titled by the \
              newest change it brought, one that brought only a merge lost its title, or a \
-             request's own title was passed over"
+             request's own title or a train's that speaks of no merge was passed over"
         );
     }
 
@@ -566,16 +595,17 @@ mod tests {
             "A merge is titled by what it brought",
             "fix(merges): a title is cut at a word",
             "",
+            "Merge main into the pull: keep both readers",
         ]
         .into_iter()
         .map(says_a_merge)
         .collect();
         assert_eq!(
             read,
-            [true, true, true, true, false, false, false, false],
+            [true, true, true, true, false, false, false, false, true],
             "a title was read as speaking of a merge, or not, wrongly: the word first in \
              three cases and after a kind, then a longer word, the word later on, a kind \
-             naming merges, and no title"
+             naming merges, no title, and the word first with a colon later on"
         );
     }
 

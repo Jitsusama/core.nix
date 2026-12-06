@@ -475,6 +475,9 @@ fn filed_by_kind(
     if let Some(what) = on_the_way(&m.key) {
         return vec![on_the_way_asked(m, &what, says)];
     }
+    if unowned(m) {
+        return Vec::new();
+    }
     let owners = by_owner(m);
     let (is, yours) = told_as(rank);
     if !owners.is_empty() {
@@ -823,8 +826,7 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
 /// is (`asked_whole`), and is left out: filed, it was an ask no one was
 /// told of and no answer could close, which each reader of these owners
 /// then had to tell from an ask of someone's. Where every line is no
-/// one's, the measure's owner is asked of the whole, as of a measure
-/// with no lines.
+/// one's the measure files nothing (`unowned`).
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
@@ -841,6 +843,20 @@ pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
         }
     }
     owners
+}
+
+/// Whether a routed measure's lines are all said with no owner, which
+/// `by_owner` then leaves empty. It files nothing: asked of the whole,
+/// its own owner was woken for lines that woke nobody before they were
+/// left out. One with no lines at all is still its owner's, whole.
+fn unowned(m: &Measure) -> bool {
+    let said: Vec<&str> = m
+        .behind
+        .iter()
+        .filter_map(|line| line.rsplit_once(" · "))
+        .map(|(_, owner)| owner)
+        .collect();
+    routed(m) && !said.is_empty() && said.iter().all(|owner| owner.is_empty())
 }
 
 /// Whether a measure's lines each name their own owner, after ` · `, so
@@ -3139,9 +3155,9 @@ mod tests {
             "an outside backtick stayed, which marks cadence's own commands"
         );
         assert_eq!(
-            quoted("abc1234 A title\u{202e}txet: 14 min\u{2028}2. next"),
+            quoted("abc1234 A title\u{202e}txet: 14 min\u{2066}2. next"),
             "\"abc1234 A title txet: 14 min 2. next\"",
-            "a direction mark or a line separator in outside words stayed"
+            "a direction mark or an isolate in outside words stayed"
         );
     }
 
@@ -3307,6 +3323,35 @@ mod tests {
             "an ask was filed for a line no one owns: {ledger:?}"
         );
         assert_eq!(ledger.len(), 1, "an ask was filed for no one: {ledger:?}");
+    }
+
+    /// A routed measure whose every line is said with no owner files
+    /// nothing, where one with no lines is its owner's, whole: asked of
+    /// the whole, its owner was woken for lines that woke nobody before.
+    #[test]
+    fn a_routed_measure_whose_lines_all_name_no_owner_files_no_ask() {
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            90.0,
+            Some(60.0),
+        );
+        slow.behind = vec![
+            "aaa1111 Idle tells: 95 min · ".to_owned(),
+            "ccc3333 Night bars: 70 min · ".to_owned(),
+        ];
+        let looked = heavy_runs(&["a nix build no cell started ran for 4 min to 08:26 · "]);
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slow, looked], "2026-12-06", 1000);
+        assert!(
+            told.is_empty() && ledger.is_empty(),
+            "a measure whose lines no one owns was asked of whole: {told:?} {ledger:?}"
+        );
+        let bare = filed(&heavy_runs(&[]), None, None);
+        assert!(
+            bare.len() == 1 && bare[0].owner == "ORCH",
+            "a routed measure with no lines wasn't its owner's, whole"
+        );
     }
 
     /// Three hours running: each hour's ask closes at the next that
