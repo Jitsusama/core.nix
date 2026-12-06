@@ -478,7 +478,7 @@ const NEWS_REST: f64 = 3600.0;
 /// time that holds.
 #[must_use]
 pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
-    let rested = |ran: f64| !(0.0..NEWS_REST).contains(&(now - ran));
+    let rested = |ran: f64| now - ran >= NEWS_REST;
     ran.is_none_or(rested) && changed(watch, ran, said_then)
 }
 
