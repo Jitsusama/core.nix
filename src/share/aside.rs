@@ -10,7 +10,8 @@
 //! deleted moves there, or is copied there where the folder is on another
 //! filesystem ([`aside_file`]), and one cut to nothing is copied
 //! ([`copy_aside`]). What is kept so of a quest is held to a size, the
-//! oldest going first ([`held_to`]).
+//! oldest going first, and what an hour kept to four times it
+//! ([`held_to`]).
 
 use std::fs;
 use std::io;
@@ -196,8 +197,13 @@ fn unheld(kept: &Path) -> PathBuf {
 }
 
 /// How many seconds before the lot just made another is kept with
-/// it, whatever the size ([`held_to`]).
+/// it, past the size ([`held_to`]).
 const KEPT_WITH: i64 = 60 * 60;
+
+/// How many times the size what is kept of a quest is held to the
+/// lots kept with the one just made may come to with it
+/// ([`held_to`]).
+const KEPT_WITH_TIMES: u8 = 4;
 
 /// Whether the lot named `stamp` is kept with the one named
 /// `newest`, just made: itself, one made less than [`KEPT_WITH`]
@@ -221,12 +227,16 @@ fn kept_with(stamp: &str, newest: &str) -> bool {
 /// `quest` is named by the stamp of when its files went, and the
 /// oldest are taken away, whole, until the rest is within both; never
 /// `newest`, the one just made, so what went last is kept whatever its
-/// size, nor one made within the hour before it ([`kept_with`]): a
-/// sweep that takes more than a second is heard as several words and
-/// kept as several lots, and held to size by the last alone, the
-/// first of them went as it was made. So within that hour what is
-/// kept is held to no size. Answers each stamp taken away with how
-/// many files it held.
+/// size, nor one made after it, as another link makes one meanwhile.
+/// One made within the hour before it ([`kept_with`]) goes only once
+/// all older has gone and what is left is past [`KEPT_WITH_TIMES`]
+/// times `files` or `bytes`, the oldest of the hour first: a sweep
+/// that takes more than a second is heard as several words and kept
+/// as several lots, and held to size by the last alone, the first of
+/// them went as it was made; held to no size, a file cut and written
+/// again each second kept a copy each time, for as long as the disk
+/// had room. Answers each stamp taken away with how many files it
+/// held.
 pub fn held_to(
     quest: &Path,
     newest: &str,
@@ -241,13 +251,23 @@ pub fn held_to(
     stamps.sort();
     let mut all = stamps.iter().map(|(_, held, _)| held).sum::<usize>();
     let mut sized = (stamps.iter()).fold(0_u64, |sized, (_, _, size)| sized.saturating_add(*size));
+    let wide = (
+        files.saturating_mul(usize::from(KEPT_WITH_TIMES)),
+        bytes.saturating_mul(u64::from(KEPT_WITH_TIMES)),
+    );
+    let (with, older): (Vec<_>, Vec<_>) = stamps
+        .into_iter()
+        .partition(|(stamp, ..)| kept_with(stamp, newest));
+    // Each stamp kept with the newest reads as a time, as it does,
+    // so the earlier of two is the lesser.
+    let with = with
+        .into_iter()
+        .filter(|(stamp, ..)| stamp.as_str() < newest);
+    let older = older.into_iter().map(|lot| (lot, (files, bytes)));
     let mut taken = Vec::new();
-    for (stamp, held, size) in stamps {
+    for ((stamp, held, size), (files, bytes)) in older.chain(with.map(|lot| (lot, wide))) {
         if all <= files && sized <= bytes {
             break;
-        }
-        if kept_with(&stamp, newest) {
-            continue;
         }
         let at = quest.join(&stamp);
         if at.is_dir() {

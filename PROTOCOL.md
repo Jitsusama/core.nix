@@ -3917,11 +3917,14 @@ it comes to be kept took nothing, and refuses nothing.
 What is kept so of a quest is held to 8,192 files and one gibibyte.
 As a line says files kept, the oldest `<when>` goes, whole, until the
 rest is within both, and the log says each that went; nothing else
-sweeps it. The one just made never goes, nor one made within the hour
-before it, since a sweep heard as several words is kept as several:
-within that hour what is kept is held to no size. A file kept is
-brought back by
-moving it to its place: it is this machine's write then, newer than
+sweeps it. The one just made never goes, nor one made after it. One
+made within the hour before it stays past that size, since a sweep
+heard as several words is kept as several, and goes only once all
+older has gone and what is left is past four times it, 32,768 files
+or four gibibytes, the oldest of the hour first: so a file cut and
+written again each second keeps no more of a quest than that, but
+for the lot just made where it alone is more. A file kept is brought
+back by moving it to its place: it is this machine's write then, newer than
 the deletion, and is shared again.
 
 Of a deletion forgotten, the ledger keeps the file's key and every
