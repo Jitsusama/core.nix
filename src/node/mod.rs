@@ -1994,6 +1994,10 @@ pub struct Given {
     /// their ledgers in, where it shares, or it says no folder at all
     /// ([`folders_said`]).
     pub state: PathBuf,
+    /// Where its membership reads which machines it holds off, if it
+    /// reads any, which it says with its folders ([`folders_said`])
+    /// for the word that holds one off to know it is read.
+    pub holds: Option<PathBuf>,
     /// Where the machine tells who runs its processes, which says whether
     /// a client asking to steer as the person is an agent's.
     pub processes: Processes,
@@ -4037,6 +4041,8 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
         mesh: whole_or_unsaid(&mut unsaid, "the mesh's store", &given.mesh),
         state,
         shares,
+        holds: (given.holds.as_ref())
+            .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -6356,6 +6362,7 @@ impl<S: Store> Shared<S> {
             held: held_here,
             mesh: _,
             state: _,
+            holds: _,
             processes,
             carries,
             runs,
@@ -18974,6 +18981,7 @@ mod tests {
             held: "/nowhere/held".into(),
             mesh: "/nowhere/mesh".into(),
             state: "/nowhere/state".into(),
+            holds: None,
             processes: Processes::Folder("/nowhere/proc".into()),
             carries: "/nowhere/carries.jsonl".into(),
             runs: run::Given::default(),
@@ -19405,6 +19413,7 @@ mod tests {
             held,
             mesh: socket.with_file_name("mesh"),
             state,
+            holds: None,
             processes,
             carries,
             runs,

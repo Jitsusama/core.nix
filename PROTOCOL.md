@@ -3328,6 +3328,24 @@ Three seams shape a link:
   theirs. And no record but the refusals kept
   says a hold was set or lifted.
 
+  A node says where it reads its holds, as `holds` in the answer
+  that says its folders, and the word says a line in error after
+  its own, ending well all the same, when that isn't the folder it
+  kept the hold in; two folders are one where they resolve to one,
+  every link followed. A node that says none may still read them, as
+  one started by a build from before it said so does, so the line
+  claims no more: `this machine's node doesn't say it reads holds,
+  as one started by an older build doesn't: if it is from before
+  holds were read, the links it runs itself stand and are admitted
+  until it is started again`. A node that says another folder, as
+  when the word is told a `--state` that isn't its node's, leaves
+  the hold to an end told that folder, since each dialled end keeps
+  its node's: `this machine's node reads its holds in X, not in Y
+  where this one is kept: no link reads it but an end told that
+  folder`. Lifting a hold, the word says only of the second: `this
+  machine's node reads its holds in X, not in Y: a hold kept there
+  stands`.
+
 ## A Shared Quest
 
 `mycelium share QEST-...` shares a quest from this machine, and each link
@@ -6429,7 +6447,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link reaches through it, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
@@ -7966,7 +7984,26 @@ another machine's node is pinned to this one, which is never looser
 than itself. A node run as a systemd unit
 starts each holder in a scope of its own, `mycelium-pi-<held>.scope` in
 `agents.slice`, so the session outlives the node and is weighed as an
-agent's, never on the floor kept for the person's own programs. A
+agent's, never on the floor kept for the person's own programs. The
+scope is made with `OOMPolicy=continue`, as one a terminal's hold is
+started in is: where the kernel kills a process in it for memory, as
+a tool the session ran, that process ends by the signal and the
+holder and its program go on, where a scope given no policy is
+stopped whole. Nothing then stops the scope, whichever process was
+killed: where it is the program, its run ends as a killed run does,
+and where it is the holder the hold is lost, its program left with
+no terminal, which ends pi but not every program. In both, what
+the program started and that doesn't end with it runs on in the
+scope, named in no list of holds, until it ends, the machine shuts
+down or the scope is stopped by hand, as
+`systemctl --user stop mycelium-pi-<held>.scope` does. A scope keeps
+the policy it was made with through every park and wake, as
+`systemctl --user show -p OOMPolicy mycelium-pi-<held>.scope` says
+of it, so one made with none is stopped whole still until its hold
+is ended and its session held anew.
+The policy answers the kernel's kill alone: a service that kills a
+whole group for memory, as `systemd-oomd` does one it is set over,
+ends the session whole. A
 start placed on
 another machine is asked of it through the link this node keeps to it,
 without the tools its work prefers, since a node too old to read one
@@ -8893,10 +8930,14 @@ the quests' waiting files (`--waiting`); `parked`, where the harness
 marks each session it parks; `held`, its realm's folder of held
 sessions; `mesh`, the mesh's own store (`--mesh`); `state`,
 mycelium's own folder (`--state`), where its realm, claims and
-ledgers are kept; and `shares`, where it keeps the quests it shares,
+ledgers are kept; `shares`, where it keeps the quests it shares,
 as `{"quests", "scratch", "home"}`: the quest store, the quests'
 scratch folders and the account's home, left out by a node sharing
-none. A folder the node was told from where it stands is said from
+none; and `holds`, where its own links read which machines they
+hold off (`mycelium hold-off`, A Link), left out by a node that
+reads none and by one from a build before it said so; an answer
+whose `holds` isn't whole doesn't read. A folder the node was told
+from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
 which no line holds, refuses the ask in a line naming it and what it
