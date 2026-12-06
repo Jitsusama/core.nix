@@ -7878,10 +7878,16 @@ impl<S: Store> End<S> {
     /// proved them ([`crate::carry::through::for_a_link`]): the word
     /// by which a node that takes no asker for the person may tell
     /// this carry from an agent's. A sibling room is refused the
-    /// carry before this, as any worker is, and the far end of a line
+    /// carry before this, as any worker is, unless its hello says
+    /// its way in releases this machine, and the far end of a line
     /// this node dialled as one no key proved; any other machine a
-    /// key proved carries as before, with no such word. A record of
-    /// the maker that can't be read vouches for none.
+    /// key proved carries as before, with no such word, such a
+    /// sibling among them while the record names another. A record
+    /// of the maker that can't be read, or that names none, vouches
+    /// for none. Where none is kept as a link opens, the first end
+    /// a key proved to say it made this machine is kept, a room
+    /// beside this one as readily as its maker, which writing the
+    /// record as the machine is made closes.
     fn carry(&self, ask: u64, (quest, to): (String, String), checked: bool) {
         let answering = self.answering.clone();
         let hands = if !self.proven {
