@@ -6,9 +6,10 @@
 
 mod common;
 
+use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::executable;
 
@@ -51,6 +52,29 @@ exit "$(cat "$0.ends")"
 
 const TERN: &str = "changes/git.example/jsama/tern";
 
+thread_local! {
+    /// When the round a case is making first read its clock, none
+    /// before it has.
+    static STARTED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// How long the case says that round runs.
+    static RUNS: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+}
+
+/// The clock a case's round reads: the moment of its first reading,
+/// and at every reading after it that moment and how long the case says
+/// the round runs, however long the builder took over it. A case makes
+/// its round on its own thread, so each has a clock of its own.
+fn clock() -> Instant {
+    STARTED.get().map_or_else(
+        || {
+            let now = Instant::now();
+            STARTED.set(Some(now));
+            now
+        },
+        |started| started + RUNS.get(),
+    )
+}
+
 /// A machine's stand-ins: mycelium, the reader's state and what it's told.
 struct Machine {
     folder: tempfile::TempDir,
@@ -61,7 +85,7 @@ struct Machine {
     /// What keeps its rounds coming, where a case is of the reader
     /// saying itself.
     kept: Option<Kept>,
-    /// How long each round is taken to have run: no time at all, so
+    /// How long each round's clock says it ran: no time at all, so
     /// what is said of how often is the wait alone however loaded the
     /// builder, unless a case is of a slow round.
     ran: Duration,
@@ -120,6 +144,8 @@ impl Machine {
         let realms: Vec<String> = realms.iter().map(|&realm| realm.to_owned()).collect();
         let credentials = self.at("credentials");
         let mut notes = Vec::new();
+        STARTED.set(None);
+        RUNS.set(self.ran);
         let outcome = Round {
             source: "changes",
             mycelium: &self.at("mycelium"),
@@ -133,7 +159,7 @@ impl Machine {
                 ..Patience::default()
             },
             kept: self.kept,
-            ran: Some(self.ran),
+            clock,
         }
         .make(&mut notes);
         (outcome, String::from_utf8(notes).expect("notes are text"))
@@ -702,8 +728,9 @@ fn a_slow_round_says_its_own_length_with_the_wait_so_it_isnt_read_as_late() {
     assert_eq!(
         sayings(&machine),
         ["--realm home receptors say changes --state reading --every 180 --pid 7"],
-        "a round that ran 125 s, its rounds a minute apart, says its sayings come three \
-         minutes apart: the wait and the round's length in whole tens of seconds"
+        "a round whose clock moved 125 s between its start and its saying, its rounds a \
+         minute apart, says its sayings come three minutes apart: the wait and the round's \
+         length in whole tens of seconds"
     );
 }
 

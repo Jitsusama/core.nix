@@ -101,10 +101,11 @@ pub fn sentence(answer: &Value) -> Option<String> {
             // A scope refused its thaw that systemd calls not frozen is
             // said with its refusal, as systemd's word can be wrong and
             // the refusal is then the only sign a thaw was tried. A guard
-            // from before it said these says none.
-            let not_frozen = match &answer["not_frozen"] {
-                Value::Null => Vec::new(),
-                listed => listed
+            // from before it said these says none, and leaves the field
+            // out: one that names it null says nothing a thaw could mean.
+            let not_frozen = match answer.get("not_frozen") {
+                None => Vec::new(),
+                Some(listed) => listed
                     .as_array()?
                     .iter()
                     .map(refused_but_unfrozen)
@@ -124,9 +125,11 @@ pub fn sentence(answer: &Value) -> Option<String> {
 
 /// The line for a scope the guard says systemd refused to thaw but calls
 /// not frozen, with the refusal, or none for an entry short of either.
+/// The refusal is systemd's own words, held to one line, as the launcher
+/// shows each scope's on a line of its own.
 fn refused_but_unfrozen(refused: &Value) -> Option<String> {
     let unit = refused["unit"].as_str()?;
-    let refusal = refused["refusal"].as_str()?;
+    let refusal = terminal_kit::layout::one_line(refused["refusal"].as_str()?);
     let end = if refusal.ends_with('.') { "" } else { "." };
     let said = "isn't frozen, though its thaw was refused";
     Some(format!("{unit} {said}: {refusal}{end}"))
@@ -271,6 +274,11 @@ mod tests {
                     "not_frozen": [{"unit": "a.service", "refusal": "Unit gone."}]}),
                 "a.service isn't frozen, though its thaw was refused: Unit gone.",
             ),
+            (
+                json!({"schema": "disk-guard.thaw/1", "thawed": [],
+                    "not_frozen": [{"unit": "a.service", "refusal": "Unit busy\nfor now"}]}),
+                "a.service isn't frozen, though its thaw was refused: Unit busy for now.",
+            ),
         ];
         for (answer, said) in cases {
             assert_eq!(sentence(&answer).as_deref(), Some(said), "{answer}");
@@ -287,6 +295,7 @@ mod tests {
         // Read as nothing done, any of these would say "Nothing is
         // frozen." of a thaw that may have thawed or been refused.
         let malformed = [
+            Value::Null,
             json!("a.service"),
             json!(["a.service"]),
             json!([{"refusal": "not loaded"}]),

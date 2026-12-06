@@ -27,6 +27,8 @@
 //! - `core/`: the net's own checkout of the repository it watches.
 //! - `drv/`: the derivation each check builds at a commit, named
 //!   `<commit>-<check>`, so a search evaluates each once.
+//! - `pin-caches/`: a fetcher cache for each ask `ready` makes of Nix
+//!   about a pin, gone when the ask ends (`earlier/pins/afresh.rs`).
 //! - `pause`: while it's there, the net starts nothing.
 //! - `at-once.json`: the count of VM tests the net last started at, and
 //!   what was wrong with the count its environment said, for `status`.

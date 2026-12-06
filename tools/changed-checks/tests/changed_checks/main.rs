@@ -95,7 +95,8 @@ esac
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
-/// seconds. Asked how many
+/// seconds. Once a test writes `collected`, a build removes each file
+/// it lists, as a store that collects beside a build does. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -115,6 +116,9 @@ case "$1" in
     shift
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    if [ -e "$STAND_IN/collected" ]; then
+      while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
+    fi
     if [ -e "$STAND_IN/builds-meet" ]; then
       mkdir "$STAND_IN/building.$$"
       tries=0
@@ -221,15 +225,22 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// paths as valid, it answers as nix-store 2.35.6 was seen to on 6
 /// December, and records what it was asked in `validity-asked`, a line
 /// an ask:
+/// - its store's folder is the stand-in's own, and a path is in it by
+///   the folder its file is in, however that is spelled; a path within
+///   a folder there is answered of as that folder; a path elsewhere,
+///   or not written from the root, is not in the store, which fails
+///   the ask whole;
 /// - it holds each path that is a file but those `invalid` lists, once a
 ///   test writes it; told to `--print-invalid`, it names each it doesn't
-///   hold and ends well, and otherwise says of the first what Nix says
-///   and fails;
+///   hold as the store spells it and ends well, and otherwise says of
+///   the first what Nix says and fails;
 /// - a word beginning `-` before a `--` is an option taken, which it
 ///   records in `flags-taken`, and one after it is an unknown flag;
-/// - a path not written from the root is not in the store, which fails
-///   the ask whole;
-/// - once a test writes `store-down`, it can't be asked, and says so.
+/// - once a test writes `store-down`, it can't be asked, and says so;
+/// - once a test writes `store-slow`, it dwells a moment before it
+///   answers, so asks made beside each other are under way together;
+/// - once a test writes `names-also`, it names each path that lists
+///   too, as it would a path asked of under another spelling.
 const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
   cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
@@ -238,6 +249,7 @@ fi
 if [ "$1" = --check-validity ]; then
   shift
   echo "$@" >> "$STAND_IN/validity-asked"
+  [ -e "$STAND_IN/store-slow" ] && sleep 0.3
   if [ -e "$STAND_IN/store-down" ]; then
     echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
 No such file or directory" >&2
@@ -259,11 +271,18 @@ No such file or directory" >&2
       /*) ;;
       *) echo "error: path \"$path\" is not in the Nix store" >&2; exit 1 ;;
     esac
+    in=$(cd "$(dirname "$path")" 2>/dev/null && pwd)
+    case "$in" in
+      "$STAND_IN") path="$in/$(basename "$path")" ;;
+      "$STAND_IN"/*) within=${in#"$STAND_IN"/}; path="$STAND_IN/${within%%/*}" ;;
+      *) echo "error: path '$path' is not in the Nix store" >&2; exit 1 ;;
+    esac
     if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null || [ ! -e "$path" ]; then
       [ -n "$listed" ] || { echo "error: path '$path' is not valid" >&2; exit 1; }
       echo "$path"
     fi
   done
+  [ -n "$listed" ] && cat "$STAND_IN/names-also" 2>/dev/null
   exit 0
 fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1
@@ -332,6 +351,22 @@ impl StandIn {
     fn made(test: &str, here: bool) -> Self {
         let folder =
             std::env::temp_dir().join(format!("changed-checks-{}-{test}", std::process::id()));
+        // A derivation's file here is taken for one only where its path
+        // is written as a store's is, in a store path's letters with
+        // each part named and none `.` or `..`, so a temporary folder
+        // named otherwise fails cases for a reason they don't say.
+        let written = folder.to_string_lossy().into_owned();
+        assert!(
+            written
+                .bytes()
+                .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter))
+                && written
+                    .split('/')
+                    .skip(1)
+                    .all(|part| !["", ".", ".."].contains(&part)),
+            "the temporary folder {written} isn't written as a store's path is, which the \
+             stand-in's derivations must be: name TMPDIR otherwise"
+        );
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("bin")).expect("a folder for the stand-ins");
         let _starting = starting();
@@ -425,6 +460,9 @@ impl StandIn {
             // No stall, whatever the machine running the tests holds.
             .env("CHANGED_CHECKS_PRESSURE", self.folder.join("pressure"))
             .env("CHANGED_CHECKS_STRACE", self.folder.join("bin/strace"))
+            // The stand-in nix-store's store is its folder, as Nix is
+            // told of a store elsewhere than /nix/store.
+            .env("NIX_STORE_DIR", &self.folder)
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

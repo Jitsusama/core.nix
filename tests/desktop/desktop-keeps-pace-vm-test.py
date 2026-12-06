@@ -157,7 +157,8 @@ FREEZING = timedelta(minutes=3)
 # leaves keys queued under load shows in the run, and a step whose frame is shorter than its
 # heard part fails, since its frame wasn't timed from the press its lateness counts from (F43 on
 # #7087). Under load a place's middle step may take twice its middle with the load frozen and
-# STEPPED_MORE ms more, as a key may. Each place is moved in once after its step, and the drawer
+# STEPPED_MORE ms more, as a key may, and 110 ms where that comes to less (keeps_pace.py's
+# floored_bar). Each place is moved in once after its step, and the drawer
 # made for the row moved onto, off the key's path as the selection rests, is timed by the
 # launcher from the work begun for it to its frame (Launcher.qml's drawerMade), and the
 # launcher's own making of it is held to the same. Its wait for its frame and its drawing are
@@ -166,6 +167,10 @@ FREEZING = timedelta(minutes=3)
 # to 183 ms, where polish and render took 0 to 12. Judged whole, the same commit passed in one
 # run and failed in the next (2026-11-11). The render thread's swap reaches QML only queued,
 # behind whatever the GUI thread does, so it can't be taken out as a key's is.
+# A step's bar is never under twice keeps_pace.py's STEPPED_LEAST (floored_bar), since its
+# frozen middle is one of three samples and one that came in fast lowered the bar by itself: on
+# 5 December Recent's frozen middles of 32, 30 and 26 ms set bars of 114, 110 and 102 under
+# loaded middles of 95, 103 and 105, so the 105 failed, and passed at 97 on the next run.
 ROUNDS = 6
 STEPPED_MORE = 50
 STEP_SAID = re.compile(r'"\u2192 ([^"]+)" took (\d+) ms to its frame, (\d+) ms searching')
@@ -183,7 +188,7 @@ SOUNDINGS = "soundings"
 # opened each time as Joel opens it after one: People listing as many as Joel's lists, 486 on
 # 2026-11-10's first opening, and the shell's own start work (Launcher.qml's, 5 s after it
 # starts) done, as it is by the time he opens it. A first opening under load may take twice its
-# time with the load frozen and STEPPED_MORE ms more, as a step may.
+# time with the load frozen and STEPPED_MORE ms more, as a step may above its floor.
 STARTS = 4
 CROWD = "/run/user/1000/crowd"
 LISTED = 500
@@ -867,8 +872,8 @@ def test_each_programs_place_is_stepped_into_soon_while_every_core_is_busy(
             f" {sorted(free.get(place, []))} with the load frozen; its slowest said"
             f" {slowest[place][1]}"
         )
-        if place in free and middle(under[place]) > (
-            SLOWER_MOST * middle(free[place]) + STEPPED_MORE
+        if place in free and middle(under[place]) > keeps_pace.floored_bar(
+            middle(free[place]), SLOWER_MOST, STEPPED_MORE, keeps_pace.STEPPED_LEAST
         ):
             slowed.append(place)
     drawers_slowed = slowed_drawers(drawn)

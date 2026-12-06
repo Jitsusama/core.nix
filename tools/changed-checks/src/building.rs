@@ -4,9 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::OsStr;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::OnceLock;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::checks::Derivations;
@@ -21,6 +23,23 @@ use crate::{offload_dir, run, state};
 /// with every run waiting on it, for good. An hour is chosen wide, so a
 /// check that's only slow isn't failed.
 const SILENT_LONGEST: &str = "3600";
+
+/// How long nix-store is given to say which paths the store holds. On
+/// 6 December it answered of 152 derivations in 0.19 s and then 0.08 s
+/// on an idle machine; a gate asks beside its VM tests' evaluation,
+/// where nobody has timed it, so the limit is a hundred times that.
+/// Past it the store isn't answering. The build after it may then wait
+/// on the same store with nothing said, as `nix path-info` did that day
+/// on a socket that listened and never answered, so the line saying
+/// the store couldn't be asked is the one word its reader gets.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(20);
+
+/// How long a nix-store ended for not answering is given to be gone.
+const REAPED_WITHIN: Duration = Duration::from_secs(1);
+
+/// The most checks named in one line of those built from the flake for
+/// how their derivations are written.
+const NAMED_AT_MOST: usize = 8;
 
 /// Set on the far side's run to the checks that passed at its commit
 /// already, which it builds none of again (`passed_at` says how).
@@ -90,10 +109,15 @@ pub fn built(
         bytes: None,
         failed: BTreeSet::new(),
     };
+    let kept = Kept {
+        targets: targets.iter().map(String::as_str).collect(),
+        after,
+        asked: OnceLock::new(),
+    };
     if !blocking.is_empty() {
-        sent = build(flake, system, &blocking, after)?;
+        sent = build(flake, system, &blocking, &kept)?;
     }
-    for (name, alone) in each_alone(flake, system, &quarantined, after)? {
+    for (name, alone) in each_alone(flake, system, &quarantined, &kept)? {
         if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
             if entry.excuses(&alone.failed) {
                 let why = entry.said(&alone.failed);
@@ -134,14 +158,14 @@ fn each_alone<'a>(
     flake: &str,
     system: &str,
     names: &[&'a str],
-    after: &Derivations,
+    kept: &Kept,
 ) -> Result<Vec<(&'a str, Sent)>, String> {
     let mut ended = Vec::new();
     for some in names.chunks(ALONE_AT_ONCE) {
         let these = std::thread::scope(|scope| {
             let started: Vec<_> = some
                 .iter()
-                .map(|name| scope.spawn(move || build(flake, system, &[name], after)))
+                .map(|name| scope.spawn(move || build(flake, system, &[name], kept)))
                 .collect();
             // Every one is joined, so none outlives the scope, before the
             // first that couldn't be run ends the rest.
@@ -159,14 +183,111 @@ fn each_alone<'a>(
     Ok(ended)
 }
 
+/// A run's targets and the derivations evaluated for them, and which of
+/// those the store holds: asked of it by the first build made here and
+/// only then, once a run however many builds it makes. Each check main
+/// quarantines is built by a build of its own, six beside each other,
+/// and a store refuses connections just when many runs are live.
+struct Kept<'a> {
+    targets: Vec<&'a str>,
+    after: &'a Derivations,
+    asked: OnceLock<Asked<'a>>,
+}
+
+/// What asking the store of a run's derivations came to (`asked`), by
+/// the check each is of.
+#[derive(Debug, Default, PartialEq)]
+struct Asked<'a> {
+    /// Those to build from their derivations, each with it.
+    held: BTreeMap<&'a str, &'a str>,
+    /// Those whose derivation is a file the store says it doesn't hold.
+    lacked: BTreeMap<&'a str, &'a str>,
+    /// Those whose derivation isn't written as a path in the store's
+    /// folder.
+    elsewhere: BTreeSet<&'a str>,
+}
+
+impl Kept<'_> {
+    /// The word Nix is given to build each of `targets` from: its
+    /// derivation where the store was found to hold it, and otherwise
+    /// the flake, why being said here, by the build that builds it, so
+    /// nothing is said of a check the lent builder built.
+    ///
+    /// The store was asked when the first build here began, and a check
+    /// built alone is built once that build has ended, minutes on. A
+    /// derivation only evaluated has no root, so a store that collects
+    /// beside a build removes it, file and all: the file is looked for
+    /// again here, which waits on no daemon.
+    fn words(&self, flake: &str, system: &str, targets: &[&str]) -> Vec<String> {
+        let asked = self
+            .asked
+            .get_or_init(|| asked(&self.targets, self.after, &stores_folder()));
+        let elsewhere: Vec<&str> = targets
+            .iter()
+            .copied()
+            .filter(|name| asked.elsewhere.contains(name))
+            .collect();
+        if !elsewhere.is_empty() {
+            eprintln!("changed-checks: {}", passed_over(&elsewhere));
+        }
+        let word = |name: &&str| {
+            if let Some(derivation) = asked.lacked.get(name) {
+                eprintln!(
+                    "changed-checks: {name}'s derivation {derivation} is a file the store says \
+                     it doesn't hold, so {name} is built from the flake"
+                );
+            }
+            match asked.held.get(name) {
+                Some(derivation) if Path::new(derivation).exists() => {
+                    return format!("{derivation}^*");
+                }
+                Some(derivation) => eprintln!(
+                    "changed-checks: {name}'s derivation {derivation} is a file gone since the \
+                     store was asked, so {name} is built from the flake"
+                ),
+                None => {}
+            }
+            format!("{flake}#checks.{system}.{name}")
+        };
+        targets.iter().map(word).collect()
+    }
+}
+
+/// The line naming the checks built from the flake for how their
+/// derivations are written, `NAMED_AT_MOST` of them and how many more.
+/// Their names are held to a name's letters; the words are never said.
+fn passed_over(checks: &[&str]) -> String {
+    let named = &checks[..checks.len().min(NAMED_AT_MOST)];
+    let and_more = match checks.len() - named.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(
+        "built from the flake, as their derivations aren't written as paths in the store's \
+         folder: {}{and_more}",
+        named.join(", ")
+    )
+}
+
+/// The line saying the store couldn't be asked of `count` derivations,
+/// and `why`. It is said of those asked of, some of which the lent
+/// builder may build, so it promises a build of none.
+fn unasked(count: usize, why: &str) -> String {
+    let of = match count {
+        1 => "whether it holds the one derivation kept as a file, so that is built from its \
+              file if it is built here"
+            .to_owned(),
+        many => format!(
+            "which of the {many} derivations kept as files it holds, so each built here is \
+             built from its file"
+        ),
+    };
+    format!("the store couldn't be asked {of}: {why}")
+}
+
 /// Build `targets` on the lent builder while one stands, and otherwise
-/// here, each from the derivation `after` evaluated for it.
-pub fn build(
-    flake: &str,
-    system: &str,
-    targets: &[&str],
-    after: &Derivations,
-) -> Result<Sent, String> {
+/// here, each from the derivation `kept` has for it.
+fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sent, String> {
     if there::lent(&offload_dir()) {
         let journal = state().join("nix-offload/there.jsonl");
         match published().and_then(|fetched| there::build(&fetched, system, targets, &journal)) {
@@ -179,17 +300,13 @@ pub fn build(
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
     // store says it doesn't hold, collected since or never registered,
     // is built from the flake, as before.
-    let registered = registered(targets, after);
     let (built, failed) = quarantine::heard(
         Command::new("nix")
             .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
             .args(["--keep-going", "-L"])
             .args(PURE)
             .args(standing())
-            .args(targets.iter().map(|name| match registered.get(name) {
-                Some(derivation) => format!("{derivation}^*"),
-                None => format!("{flake}#checks.{system}.{name}"),
-            })),
+            .args(kept.words(flake, system, targets)),
     )
     .map_err(|error| format!("running nix: {error}"))?;
     Ok(Sent {
@@ -200,15 +317,22 @@ pub fn build(
     })
 }
 
-/// Those of `targets` to build from the derivation `after` has for
-/// them, each with it: one written as a path, whose file is there, and
-/// which the store doesn't say it lacks. On 6 December a gate ended red
+/// What the store says of the derivations `after` has for `targets`.
+/// One is built from its derivation where that is written as a path in
+/// `store`, the store's folder, its file is there, and the store
+/// doesn't say it lacks it. On 6 December a gate ended red
 /// with no build failed: Nix was asked to build a derivation by its
 /// path, said it didn't know how to build that path, built the other 151
 /// of 152, and ended "failed to obtain derivation of" it. A file in the
 /// store's folder isn't a path the store holds, so the store is asked,
 /// once, which of the files that are there it doesn't hold, and each it
-/// names is said and built from the flake.
+/// names is built from the flake, which the build that builds it says.
+///
+/// A derivation not written as a path in the store's folder is asked
+/// of nowhere and built from the flake, its check named: one outside
+/// the store fails nix-store's whole ask, one within a path the store
+/// holds is answered of as that path, and one spelled otherwise is
+/// answered of under the store's spelling, which matches no word asked.
 ///
 /// A store that couldn't be asked has said nothing of any of them, so
 /// each file is taken at its word, as before the store was asked at
@@ -216,49 +340,66 @@ pub fn build(
 /// every check of a gate in one evaluator, past the chunks and the
 /// memory guard an evaluation is held to, and a store refuses
 /// connections just when many runs are live.
-fn registered<'a>(targets: &[&'a str], after: &'a Derivations) -> BTreeMap<&'a str, &'a str> {
-    let mut there: BTreeMap<&str, &str> = targets
-        .iter()
-        .filter_map(|name| Some((*name, after.get(*name)?.as_deref()?)))
-        .filter(|(_, derivation)| written_as_a_path(derivation) && Path::new(derivation).exists())
-        .collect();
-    if there.is_empty() {
-        return there;
+fn asked<'a>(targets: &[&'a str], after: &'a Derivations, store: &Path) -> Asked<'a> {
+    let mut asked = Asked::default();
+    for name in targets {
+        let Some(derivation) = after.get(*name).and_then(Option::as_deref) else {
+            continue;
+        };
+        if !written_as_a_path(derivation) || Path::new(derivation).parent() != Some(store) {
+            asked.elsewhere.insert(*name);
+        } else if Path::new(derivation).exists() {
+            asked.held.insert(*name, derivation);
+        }
     }
-    let all: Vec<&str> = there.values().copied().collect();
+    if asked.held.is_empty() {
+        return asked;
+    }
+    let all: Vec<&str> = asked.held.values().copied().collect();
     match unheld(&all) {
-        Ok(unheld) => there.retain(|name, derivation| {
-            let lacked = unheld.contains(*derivation);
-            if lacked {
-                eprintln!(
-                    "changed-checks: {name}'s derivation {derivation} is a file the store says \
-                     it doesn't hold, so {name} is built from the flake"
-                );
-            }
-            !lacked
-        }),
-        Err(why) => eprintln!(
-            "changed-checks: the store couldn't be asked which of the {} derivations kept as \
-             files it holds, so each is built from its file: {why}",
-            all.len()
-        ),
+        Ok(unheld) => {
+            let (lacked, held) = std::mem::take(&mut asked.held)
+                .into_iter()
+                .partition(|(_, derivation)| unheld.contains(*derivation));
+            (asked.lacked, asked.held) = (lacked, held);
+        }
+        Err(why) => eprintln!("changed-checks: {}", unasked(all.len(), &why)),
     }
-    there
+    asked
+}
+
+/// The folder Nix takes for its store: the one `NIX_STORE_DIR` names,
+/// which Nix reads, and otherwise `/nix/store`. It isn't read off the
+/// derivations' words, which the flake a run evaluates chooses: one
+/// that wrote most of them in a folder of its own would have its files
+/// there asked of and built by their paths. Where Nix is told of
+/// another store some other way, each derivation is taken for one
+/// outside it and its check built from the flake, named.
+fn stores_folder() -> PathBuf {
+    env::var_os("NIX_STORE_DIR")
+        .filter(|folder| !folder.is_empty())
+        .map_or_else(|| PathBuf::from("/nix/store"), PathBuf::from)
 }
 
 /// Whether `derivation` is written as a derivation's path in a store
 /// is: from the root, ending `.drv`, in the letters a store path is
-/// made of. The flake a run evaluates chooses the word, so one written
-/// otherwise is never looked for under the folder the run is in, given
-/// to nix-store, which reads one beginning `-` as an option, or said in
-/// the log, where one holding a line's end would begin a line of its
-/// own. Its check is built from the flake.
+/// made of, each folder on the way named and none `.` or `..`. The
+/// flake a run evaluates chooses the word, so one written otherwise is
+/// never looked for under the folder the run is in, given to nix-store,
+/// which reads one beginning `-` as an option and answers of one
+/// spelled with `//` or `..` under another spelling, or said in the
+/// log, where an escape in one would reach its reader's terminal. Its
+/// check is built from the flake.
 fn written_as_a_path(derivation: &str) -> bool {
     let letters = derivation
         .bytes()
         .all(|letter| letter.is_ascii_alphanumeric() || b"+-._?=/".contains(&letter));
     let named = Path::new(derivation).extension() == Some(OsStr::new("drv"));
-    derivation.starts_with('/') && named && letters
+    let spelled = derivation
+        .split('/')
+        .skip(1)
+        .all(|part| !["", ".", ".."].contains(&part));
+    derivation.starts_with('/') && named && letters && spelled
 }
 
 /// Those of `paths` the store says it doesn't hold, or why it couldn't
@@ -268,13 +409,98 @@ fn written_as_a_path(derivation: &str) -> bool {
 /// reach. It takes an option that sets one of Nix's settings anywhere
 /// among its words until a `--`, which ends them.
 fn unheld(paths: &[&str]) -> Result<BTreeSet<String>, String> {
-    answered(
-        Command::new("nix-store")
-            .args(["--check-validity", "--print-invalid", "--"])
-            .args(paths)
-            .stdin(Stdio::null())
-            .output(),
-    )
+    let mut asking = Command::new("nix-store");
+    asking
+        .args(["--check-validity", "--print-invalid", "--"])
+        .args(paths)
+        .stdin(Stdio::null());
+    asked_only(answered(within(asking, ANSWERS_WITHIN))?, paths)
+}
+
+/// What `command` says and how it ends, if it ends within `limit`: past
+/// that it is ended, and the error says it didn't answer. A store that
+/// takes a connection and never answers would otherwise hold the run
+/// before any build, with nothing said; the file test the ask took the
+/// place of could never wait on a daemon. What it says isn't bounded:
+/// nix-store names only paths it was asked of.
+fn within(mut command: Command, limit: Duration) -> io::Result<Output> {
+    let child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    heard_within(child, limit)
+}
+
+/// What `child`, started with both it says piped, says and how it ends
+/// within `limit` of now. Apart from its start, so a case can begin the
+/// limit once its child is where the case wants it: a machine running a
+/// gate takes its own time to start one.
+fn heard_within(mut child: Child, limit: Duration) -> io::Result<Output> {
+    // Each is read as it's written, so a child that says much never
+    // waits on a full pipe while this waits on the child.
+    let (stdout, stderr) = (whole(child.stdout.take()), whole(child.stderr.take()));
+    let by = Instant::now() + limit;
+    let mut ended = None;
+    let status = loop {
+        if ended.is_none() {
+            ended = match child.try_wait() {
+                Ok(ended) => ended,
+                Err(error) => {
+                    end(&mut child);
+                    return Err(error);
+                }
+            };
+        }
+        // A child of its own can hold its pipes open past its end, so
+        // the limit is on all it says as well as on how long it runs.
+        if let Some(ended) = ended.filter(|_| stdout.is_finished() && stderr.is_finished()) {
+            break ended;
+        }
+        if Instant::now() >= by {
+            let seconds = limit.as_secs_f64();
+            // One that ended has nothing left to end: what it started
+            // isn't this run's to end, and it is said as it is.
+            let why = if ended.is_some() {
+                format!(
+                    "nix-store ended, but what it started held what it said open past {seconds} s"
+                )
+            } else {
+                end(&mut child);
+                format!("nix-store didn't answer within {seconds} s")
+            };
+            return Err(io::Error::new(io::ErrorKind::TimedOut, why));
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+/// Ends `child` and reaps it, given `REAPED_WITHIN` to go: a process in
+/// a read the kernel won't break off, as of a store on a stalled disk,
+/// takes no signal until the read ends, and a wait on it with no limit
+/// would hold the run past the limit it was ended for.
+fn end(child: &mut Child) {
+    let _ = child.kill();
+    let by = Instant::now() + REAPED_WITHIN;
+    while Instant::now() < by && matches!(child.try_wait(), Ok(None)) {
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// All `pipe` is written, read beside whoever waits on its writer.
+fn whole<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut said = Vec::new();
+        if let Some(mut pipe) = pipe {
+            // What was read before a pipe failed is what was said.
+            let _ = pipe.read_to_end(&mut said);
+        }
+        said
+    })
 }
 
 /// What nix-store's run came to: the paths it named, where it ended
@@ -282,9 +508,14 @@ fn unheld(paths: &[&str]) -> Result<BTreeSet<String>, String> {
 /// said so in or by how it ended. Its own line begins "error:", as a
 /// failed build's last line does, so it is given without that, to be
 /// said within a line of changed-checks' own: a reader of a red takes
-/// each line beginning so for Nix's word on the build.
+/// each line beginning so for Nix's word on the build. An error with a
+/// trace begins with an "error:" of no words and gives its reason on a
+/// later one, set in from the margin, so the first with words is read.
 fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
-    let ran = ran.map_err(|error| format!("nix-store couldn't be run: {error}"))?;
+    let ran = ran.map_err(|error| match error.kind() {
+        io::ErrorKind::TimedOut => error.to_string(),
+        _ => format!("nix-store couldn't be run: {error}"),
+    })?;
     if ran.status.success() {
         let named = String::from_utf8_lossy(&ran.stdout);
         return Ok(named.lines().map(str::to_owned).collect());
@@ -292,12 +523,25 @@ fn answered(ran: io::Result<Output>) -> Result<BTreeSet<String>, String> {
     let said = String::from_utf8_lossy(&ran.stderr);
     let why = said
         .lines()
-        .find_map(|line| line.strip_prefix("error:"))
-        .map(str::trim);
+        .filter_map(|line| line.trim_start().strip_prefix("error:"))
+        .map(str::trim)
+        .find(|why| !why.is_empty());
     Err(why.map_or_else(
         || format!("nix-store ended with {}", ran.status),
         |why| format!("nix-store said: {why}"),
     ))
+}
+
+/// `named`, the paths nix-store said the store doesn't hold, if each
+/// was asked of. It names a path as the store spells it, so a name that
+/// wasn't asked of is of a path asked under another spelling, and what
+/// the store said of the paths that were asked isn't known.
+fn asked_only(named: BTreeSet<String>, asked: &[&str]) -> Result<BTreeSet<String>, String> {
+    if named.iter().all(|path| asked.contains(&path.as_str())) {
+        Ok(named)
+    } else {
+        Err("nix-store named a path it wasn't asked of".to_owned())
+    }
 }
 
 /// What a build here asks for: the standing builders, where the machine

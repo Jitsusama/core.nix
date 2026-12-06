@@ -4214,10 +4214,16 @@ onLinux {
   # their timer are part of that unit and ordered after it, so systemd
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
-  # said off.
+  # said off. That is what systemd and sd-switch do given those words,
+  # which nothing here runs (readers.nix says where each was read), so
+  # the unit is held to what they rest on: no word of its own lets
+  # another unit's stop or restart take it down, its stop is given at
+  # least as long as saying the reader off can take, by the reader's own
+  # source, and the timer names no switch method, so a switch that
+  # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4290,6 +4296,35 @@ onLinux {
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
+          # A unit no switch stops or restarts and no other unit's stop
+          # or restart takes down, as `kept` holds of a node in
+          # mycelium-lends-from-the-store.
+          stays =
+            unit:
+            unit.X-SwitchMethod or null == "keep-old"
+            && unit.X-Restart-Triggers or [ ] == [ ]
+            && !(unit ? PartOf)
+            && !(unit ? BindsTo)
+            && !(unit ? Requires);
+          # The seconds the one line of FILE that opens as NAMED gives,
+          # more than any stop is given where no line or several do.
+          secs =
+            file: named:
+            let
+              said = "${named}Duration::from_secs\\(([0-9]+)\\)[,;]";
+              lines = lib.splitString "\n" (builtins.readFile file);
+              found = lib.filter (words: words != null) (map (builtins.match said) lines);
+            in
+            if lib.length found == 1 then lib.toInt (lib.head (lib.head found)) else 86400;
+          # How long saying the reader off can take: each of the two
+          # realms' nodes in turn, given the reader's patience for a
+          # saying and then its grace to be ended in.
+          off =
+            2
+            * (
+              secs ./sense-reader/src/round.rs " *saying: "
+              + secs ./sense-reader/src/run.rs "const GRACE: Duration = "
+            );
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4313,6 +4348,7 @@ onLinux {
         && stands.Service.Type == "oneshot"
         && stands.Service.RemainAfterExit
         && stands.Service.TimeoutStopSec == "90s"
+        && off <= 90
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
         # A round in flight and the timer that would start another stop
@@ -4329,7 +4365,17 @@ onLinux {
               services.sense-reader-changes
               timers.sense-reader-changes
             ]
-        && stands.Unit.X-SwitchMethod == "keep-old"
+        && stays stands.Unit
+        && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
+        && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
+        && !stays (stands.Unit // { X-Restart-Triggers = [ "/nix/store/reader" ]; })
+        && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
+        && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
+        && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        # A switch to an account from before that unit stops it, and the
+        # timer with it; sd-switch starts the timer again only as a
+        # unit that names no method of its own.
+        && !(timers.sense-reader-changes.Unit ? X-SwitchMethod)
         &&
           hosts."github.com".programs == [
             github
@@ -6127,3 +6173,165 @@ onLinux {
       touch $out
     '';
 }
+# Each system's own build of the locked mycelium, as omni's routes are
+# asked, since three of these callers run only on a Mac.
+// (
+  let
+    mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+    named = file: lib.removePrefix "${toString ../..}/" (toString file);
+    sources = import ./sources.nix;
+    # How a receptor may stand (receptor-say's `State`).
+    states = [
+      "reading"
+      "quiet"
+      "failing"
+      "off"
+    ];
+    # receptor-say's own spelling of each source and state, in its order.
+    # Read line by line, since a regex over the whole file overflows Nix's
+    # stack.
+    spelled = lib.concatMap (
+      line: lib.defaultTo [ ] (builtins.match " *Self::[A-Za-z]+ => \"([a-z]+)\"," line)
+    ) (lib.splitString "\n" (builtins.readFile ../receptor-say/src/lib.rs));
+    realm = [
+      "--realm"
+      "work"
+    ];
+    # How receptor-say says one receptor stands, with each count it may give.
+    says =
+      source: state:
+      realm
+      ++ [
+        "receptors"
+        "say"
+        source
+        "--state"
+        state
+        "--hour"
+        "1"
+        "--today"
+        "2"
+        "--addressed"
+        "0"
+        "--every"
+        "60"
+        "--pid"
+        "1"
+      ];
+    # What slack and repos add, naming what each count is of.
+    owned = [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1"
+    ];
+    # What call-transcripts adds: the calendar's event, in its test's form.
+    evented = [
+      "--event"
+      "6kq3ehb1c4p0bt2oq1i5u4tq4c_20261118T150000Z"
+    ];
+    # The calls to mycelium callers.nix lists, not yet every one in core's
+    # tree: its file, the text that makes it as written there (`marks`),
+    # the command it means, and its words, a stand-in for each value.
+    calls = import ./callers.nix {
+      inherit
+        realm
+        says
+        owned
+        evented
+        ;
+    };
+    # Whether `text` holds `mark`, by splitting at it, since lib.hasInfix's
+    # regex over a whole source file overflows Nix's stack.
+    marked = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
+    unmarked = lib.concatMap (
+      call:
+      map (mark: "${named call.file} holds no ${mark}") (
+        lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
+      )
+    ) calls;
+    # A table for each caller's file, a line a call, as the script reads it.
+    tables = lib.mapAttrs (
+      _file: own:
+      pkgs.writeText "mycelium-calls" (
+        lib.concatMapStrings (
+          call: lib.concatStringsSep "\t" ([ "mycelium ${call.command}" ] ++ call.words) + "\n"
+        ) own
+      )
+    ) (lib.groupBy (call: named call.file) calls);
+    asks = lib.concatStrings (
+      lib.mapAttrsToList (file: table: ''
+        bash ${../omni/runs-what-mycelium-takes.sh} ${mycelium} ${table} ${
+          lib.escapeShellArgs [
+            file
+            "the call"
+            "${file} and its row in modules/mycelium/callers.nix"
+          ]
+        } || failed=1
+      '') tables
+    );
+    # A line of the sayings: the source, the state, then the words.
+    saying =
+      source: state: more:
+      lib.concatStringsSep "\t" (
+        [
+          source
+          state
+        ]
+        ++ says source state
+        ++ more
+      );
+    # Each source in each state, and the words some add, for real.
+    sayings = pkgs.writeText "mycelium-receptors-sayings" (
+      lib.concatMapStrings (line: line + "\n") (
+        lib.concatMap (source: map (state: saying source state [ ]) states) sources
+        ++ [
+          (saying "slack" "reading" owned)
+          (saying "github" "reading" owned)
+          (saying "calls" "quiet" evented)
+        ]
+      )
+    );
+  in
+  {
+    # The words core's own programs hand mycelium, beyond the node's
+    # flags, the link key's, the changes reader's and omni's routes, which
+    # the checks above and omni's hold, so far as callers.nix lists them:
+    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
+    # start, pain-points' sessions and send, system's machines and health)
+    # aren't asked. Each call callers.nix lists is asked
+    # of the locked mycelium for its help, each caller's apart. Help shows
+    # what mycelium's parser refuses (a command, a flag or a value of a
+    # kind it lacks) and no more: a flag the lock newly requires, what
+    # follows `--`, and a value it checks once parsed pass here. So what
+    # receptor-say tells, each source in each state with the words slack,
+    # repos and call-transcripts add, is also run for real where no node
+    # listens, which mycelium keeps in a receptor's file itself. Each call's
+    # marks, its text as its file writes it, must still be there, so a call
+    # that drops or changes a word fails until its row moves; one that
+    # gains a word, or a new call, isn't seen, so callers.nix is read again
+    # beside any call to mycelium a change adds. receptor-say's spelling of
+    # sources and states is held to sources.nix, which the check of the
+    # locked mycelium's own sources holds. Kept in Nix because each call's
+    # table and the locked program come from this evaluation.
+    mycelium-takes-its-callers-words =
+      assert lib.assertMsg (spelled == sources ++ states) (
+        "receptor-say spells sources and states as ${lib.concatStringsSep " " spelled}, where "
+        + "modules/mycelium/sources.nix names ${lib.concatStringsSep " " sources} and the states "
+        + "mycelium takes are ${lib.concatStringsSep " " states}"
+      );
+      assert lib.assertMsg (unmarked == [ ]) (
+        "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
+        + lib.concatStringsSep "; " unmarked
+        + ". Change each call's row to the call as it is now, "
+        + "and the call too if the lock refuses it."
+      );
+      pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
+        failed=
+        ${asks}
+        bash ${./takes-each-receptor-s-say.sh} ${mycelium} ${sayings} || failed=1
+        [ -z "$failed" ]
+        touch $out
+      '';
+  }
+)

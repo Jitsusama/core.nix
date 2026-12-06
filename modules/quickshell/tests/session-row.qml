@@ -2,14 +2,19 @@
 // JavaScript engine, the one the shell runs it in. The
 // `the-launcher-says-how-each-session-stands` check copies
 // modules/quickshell/launcher/SessionRow.js, SessionDrawer.js, Holders.js,
-// Landed.js and ReopenTally.js beside this file and runs
+// Landed.js and ReopenTally.js beside this file, with the launcher's words
+// and the Agents view's source as text, and runs
 // `qml -platform offscreen session-row.qml`. How each session stands, in
 // the one order every list keeps (needs you, working, in line, listening,
 // paused, parked), is the agents daemon's (modules/agents/src/standing.rs),
 // as is how Agents lays them out, each under the one orchestrating it
 // (modules/agents/src/tree.rs),
 // as are what a row says at its right and its drawer (drawer.rs), whose
-// times alone are worded here.
+// times alone are worded here. Long because its cases gather into the one
+// list of failures a run says whole, SessionRow.js's sharing the acts,
+// words and rows built as they go; SessionDrawer.js's, Holders.js's,
+// Landed.js's and ReopenTally.js's are the first to go to a file of their
+// own, with a check of its own, when this is next added to.
 import QtQuick
 import "SessionDrawer.js" as SessionDrawer
 import "Holders.js" as Holders
@@ -17,6 +22,7 @@ import "SessionRow.js" as SessionRow
 import "Landed.js" as Landed
 import "ReopenTally.js" as ReopenTally
 import "Reading.js" as Reading
+import "Beside.js" as Beside
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -145,12 +151,75 @@ QtObject {
         if (opening !== wanted)
             failures.push(`a session's Map act opens only what the daemon served: ${opening}`);
         // Its drawer's line of acts leaves Map to the step inside, and
-        // names every other act it's offered, in their order: a fifth act
-        // took a second line from the drawer's prose (Y2YBTS, 2026-12-05).
-        const lined = SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids
-            .filter(id => SessionRow.lined(`verb:agent:${id}`)).join(" ");
-        if (lined !== "switch talk pause")
-            failures.push(`a session's drawer leaves only Map to the step inside: ${lined}`);
+        // names every other act it's offered that the words know, in their
+        // order, Return's by its mark: a fifth act took a second line from
+        // the drawer's prose, and an act a newer daemon serves, which the
+        // words say back as its key, is none this shell can do (Y2YBTS,
+        // 2026-12-05).
+        const worded = { "verb:agent:switch": "Go To", "verb:agent:talk": "Talk",
+            "verb:agent:map": "Map", "verb:agent:pause": "Pause" };
+        const line = ids => SessionRow.named(ids, "talk", key => worded[key] ?? key)
+            .map(one => `${one.key}${one.name}`).join(" ");
+        const lined = [line(SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids),
+            line(["switch", "soar", "talk", "map", "pause"]), line(["soar"]), line([])].join("; ");
+        if (lined !== "Go To \u21b5Talk Pause; Go To \u21b5Talk Pause; ; ")
+            failures.push(`a session's drawer names each act it can do, but Map: ${lined}`);
+        // Where Return's own act is the one left off, no other takes its
+        // mark: the line marks none, rather than one Return doesn't do.
+        const unmarked = ["soar", "map"].map(marked => SessionRow.named(
+            ["switch", "soar", "map", "pause"], marked, key => worded[key] ?? key)
+            .map(one => `${one.key}${one.name}`).join(" ")).join("; ");
+        if (unmarked !== "Go To Pause; Go To Pause")
+            failures.push(`a line whose marked act is left off marks none: ${unmarked}`);
+        // So an act the view makes and the words don't know would leave
+        // that line with no sign, a key Joel can press that he's never
+        // shown: each act the view's own source makes, which the check
+        // copies beside this file with the launcher's words, has a word
+        // (Y2YBTS, 2026-12-06).
+        const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
+        // A maker is read as any name the makers' record opens a line
+        // with, bare or quoted, given as a value or as a method, and the
+        // read is held to find every act the shell itself offers and Map,
+        // so a maker written as the read can't see fails here by name
+        // rather than passing unread.
+        const makerLines = view.slice(view.indexOf("const made = {"),
+            view.indexOf("SessionRow.madeBy(made, id)")).split("\n").slice(1)
+            .filter(row => /^ {12}[^ /}]/u.test(row));
+        const readAs = makerLines
+            .map(row => /^ {12}["']?([A-Za-z_][\w-]*)["']?\s*[:(]/u.exec(row));
+        // Each line of the record at its own depth that's no comment and
+        // closes nothing begins a maker, so one the read can't name fails
+        // here as it's written, whether or not any words know it.
+        const nameless = makerLines.filter((_, at) => readAs[at] === null).join(" | ");
+        if (nameless !== "")
+            failures.push(`each maker in the view's source is read by its name: ${nameless}`);
+        const makes = readAs.filter(found => found !== null).map(found => found[1]);
+        const shellOffers = ["map"];
+        for (const stands of ["working", "paused", "parked"])
+            for (const windowed of [true, false])
+                for (const id of SessionRow.acts(stands, windowed, true))
+                    if (!shellOffers.includes(id))
+                        shellOffers.push(id);
+        const unread = shellOffers.filter(id => !makes.includes(id)).join(" ");
+        if (unread !== "")
+            failures.push(`the view's source is read for each act it makes: ${unread} unread`);
+        const known = Beside.json(Qt.resolvedUrl("words.json")).things.map(thing => thing.id);
+        const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
+        if (wordless !== "")
+            failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);
+        // The daemon and the shell in a check are built of the same words,
+        // so none serves the real view an act its words lack: that its
+        // served rows are made of what worded leaves at all is held as its
+        // source says it, the one line that isn't worded's own to show.
+        // The same holds its two readings of a row whose Return act was
+        // left out: Return stepping in, and its drawer's line marking none.
+        const wired = ["make: (row, key) => provider.topMade(row, key)",
+            "const row = SessionRow.worded(served, provider.topSaid, provider.topKept);",
+            "return top.actsOf(row);", "|| SessionRow.unreturned(row)))",
+            "SessionRow.unreturned(row) ? SessionRow.unmarked(lined) : lined"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (wired !== "")
+            failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
         // An act a newer daemon serves that this shell makes nothing of
         // leaves the others whole and in their order, and is told of once
         // however often the step in is made (Y2YBTS, 2026-12-05).
@@ -173,6 +242,66 @@ QtObject {
         }).join(" ");
         if (byName !== "talk nothing nothing nothing")
             failures.push(`an act is made only by a maker of its own name: ${byName}`);
+        // A served row is made of the session's acts the shell can say:
+        // one the words don't know and the daemon didn't name is left out,
+        // wherever it stood, the rest in their order, the row saying so
+        // where it was the first, Return's; one the daemon named,
+        // or that's no session's act, stays; a name that's no word, or an
+        // empty one, names nothing; a row left with no act says nothing
+        // of Return; an act's own row is no row once its act is left out,
+        // though the daemon named the row, and the row it was with an act
+        // the words know; and a row with none left out is the row it was,
+        // not a copy.
+        const servedSoar = { key: "verb:agent:soar", ask: { ask: "soar" } };
+        const servedTalk = { key: "verb:agent:talk" };
+        const staying = [{ key: "verb:agent:dive", name: "Dive" }, { key: "verb:else:soar" },
+            { step: "rows" }];
+        const whole = { name: "Reef", acts: [servedTalk].concat(staying) };
+        const saying = key => worded[key] ?? key;
+        const talkRow = { kind: "act", name: "Talk", acts: [servedTalk] };
+        // The acts the real launcher does on a row: no step into a drawer
+        // (ReadyRows.qml's actsOf).
+        const doing = row => row.acts.filter(one => one.step !== "drawer");
+        const rows = JSON.stringify([
+            SessionRow.worded({ name: "Reef", acts: [servedSoar, servedTalk].concat(staying) },
+                saying, doing),
+            SessionRow.worded({ acts: [servedTalk, servedSoar] }, saying, doing),
+            SessionRow.worded({ acts: [servedTalk, Object.assign({ name: true }, servedSoar)] },
+                saying, doing),
+            SessionRow.worded({ acts: [servedTalk, Object.assign({ name: "" }, servedSoar)] },
+                saying, doing),
+            SessionRow.worded({ name: "Reef", acts: [servedSoar] }, saying, doing),
+            SessionRow.worded({ kind: "act", name: "Soar", acts: [servedSoar] }, saying, doing),
+            SessionRow.worded(talkRow, saying, doing) === talkRow,
+            SessionRow.worded(whole, saying, doing) === whole,
+            SessionRow.worded({ name: "Reef" }, saying, doing),
+            SessionRow.worded(null, saying, doing)
+        ]);
+        const rowsWanted = JSON.stringify([Object.assign({}, whole, { unreturned: true }),
+            { acts: [servedTalk] }, { acts: [servedTalk] }, { acts: [servedTalk] },
+            { name: "Reef", acts: [] }, null, true, true, { name: "Reef" }, null]);
+        if (rows !== rowsWanted)
+            failures.push(`a served row is made of the acts the shell can say: ${rows}`);
+        // Only a row whose Return act was left out has a Return that does
+        // none of its acts: the first the launcher does, so past a drawer's
+        // step where it takes none, as a session inside an orchestration is
+        // served, and not where it takes that step or does none of what's
+        // left. Its drawer's line then marks none, each act named as it
+        // was; a drawer naming no acts is as it was.
+        const peek = { key: "verb:details", step: "drawer" };
+        const returned = [[servedSoar, servedTalk], [servedTalk, servedSoar],
+            [peek, servedSoar, servedTalk], [peek, servedTalk, servedSoar], [servedSoar, peek]]
+            .map(acts => SessionRow.unreturned(SessionRow.worded({ acts }, saying, doing)))
+            .concat([SessionRow.worded({ acts: [peek, servedSoar, servedTalk] }, saying,
+                row => row.acts), whole, null].map(row => SessionRow.unreturned(row)));
+        const marks = JSON.stringify([returned, SessionRow.unmarked({ title: "Reef",
+            acts: [{ name: "Talk", key: "\u21b5" }, { name: "Close", key: "" }] }),
+            SessionRow.unmarked({ title: "Reef" }), SessionRow.unmarked(null)]);
+        const marksWanted = JSON.stringify([[true, false, true, false, false, false, false, false],
+            { title: "Reef", acts: [{ name: "Talk", key: "" }, { name: "Close", key: "" }] },
+            { title: "Reef" }, null]);
+        if (marks !== marksWanted)
+            failures.push(`a row whose Return act was left out marks none: ${marks}`);
         // A drawer's line named from all a row's acts leaves Map off with
         // the mark it was named with, so Return's mark stays on what
         // Return does; one with no acts named is given back as it is.

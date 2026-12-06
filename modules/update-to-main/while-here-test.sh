@@ -70,18 +70,36 @@ cat > "${work}/bin/id" << EOF
 case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
 EOF
 # loginctl lists the test's sessions file, a line a session as "ID CLASS
-# TYPE REMOTE LOCKED", and says each one's four properties as logind
-# does, failing when it's told to.
+# TYPE REMOTE LOCKED [STATE [ACTIVE]]", and the ids in listed-only, and
+# says each one's properties as logind does, leaving out one written as
+# -, taking a session with no state as active and one with no word of
+# its seat as the active one, and failing for an id the sessions file
+# doesn't hold, as for one gone between the list and its read, or when
+# it's told to.
 cat > "${work}/bin/loginctl" << EOF
 #!${BASH}
 [ ! -e ${work}/loginctl-fails ] || { echo 'Failed to connect to bus' >&2; exit 1; }
 case "\$1" in
-  list-sessions) awk '{ print \$1, 1000, "someone", "seat0", 1, \$2, "tty1", "no", "-" }' ${work}/sessions ;;
-  show-session) awk -v id="\$2" '\$1 == id { print "Class=" \$2; print "Type=" \$3; print "Remote=" \$4; print "LockedHint=" \$5 }' ${work}/sessions ;;
+  list-sessions) awk '{ print \$1, 1000, "someone", "seat0", 1, \$2, "tty1", "no", "-" }' \
+    ${work}/sessions ${work}/listed-only ;;
+  show-session) awk -v id="\$2" -f ${work}/show-session.awk ${work}/sessions ;;
   *) echo "loginctl: asked \$*" >&2; exit 3 ;;
 esac
 EOF
+cat > "${work}/show-session.awk" << 'EOF'
+$1 == id {
+  found = 1
+  split("Class Type Remote LockedHint", keys)
+  for (k = 1; k <= 4; k++) if ($(k + 1) != "-") print keys[k] "=" $(k + 1)
+  if ($6 != "-") print "State=" ($6 == "" ? "active" : $6)
+  if ($7 != "-") print "Active=" ($7 == "" ? "yes" : $7)
+}
+END {
+  if (!found) { print "Failed to get session: No session '" id "' known" > "/dev/stderr"; exit 1 }
+}
+EOF
 : > "${work}/sessions"
+: > "${work}/listed-only"
 chmod +x "${work}/bin/"*
 : > "${work}/slices"
 : > "${work}/user-said"
@@ -120,11 +138,16 @@ plain() {
   cat > "${settings}" << EOF
 {"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
  "handsOver": ["waybar*", "chat.service"],
- "waitsWhile": [{"command": ["${BASH}", "-c", "true\nexit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
+ "waitsWhile": [{"command": ["${BASH}", "-c",
+   "true\ncat ${work}/says >&2\n[ ! -e ${work}/leaves ] || { sleep 20 >&2 & }\nexit \$(cat ${work}/check)"],
+   "why": "apps are pressed"}]}
 EOF
 }
 plain
 echo 1 > "${work}/check"
+# What the check says on its error stream: a line before its last, its
+# last with a bell in it, and blank lines after.
+printf 'looking\nno pressure\a file\n\n  \n' > "${work}/says"
 
 failures=0
 fail() {
@@ -178,6 +201,39 @@ printf '2 user wayland no yes\n5 user x11 no no\n' > "${sessions}"
 run
 [[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
   || fail "one session locked and another not, it took nobody there: ${said}"
+# A session signed out, closing and no longer active is nobody there; one
+# closing but still active, or a live one listed after a closing one, is
+# someone.
+printf '2 user wayland no no closing no\n' > "${sessions}"
+run
+[[ ${answer} == 1 ]] || fail "a closing session and no mark, it ended ${answer}, not 1: ${said}"
+printf '2 user wayland no no closing yes\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a closing session still active, it took nobody there: ${said}"
+printf '2 user wayland no no closing -\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a closing session logind didn't say the activity of, it took nobody there: ${said}"
+printf '2 user wayland no no closing no\n5 user wayland no no\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a live session after a closing one, it took nobody there: ${said}"
+# A session logind says without any of its class, type, remote or lock
+# can't tell, and waits, its last line naming the session; so does one
+# gone between the list and its read.
+for short in '2 - wayland no no' '2 user - no no' '2 user wayland - no' '2 user wayland no -'; do
+  printf '%s\n' "${short}" > "${sessions}"
+  run
+  [[ ${answer} == 0 && ${said##*$'\n'} == *"it ended 2, saying logind didn't say session 2's"* ]] \
+    || fail "a session said as '${short}' didn't wait saying so: ${said}"
+done
+: > "${sessions}"
+printf '7 user\n' > "${work}/listed-only"
+run
+[[ ${answer} == 0 && ${said} == *"it ended 2, saying Failed to get session"* ]] \
+  || fail "a session gone between the list and its read didn't wait: ${said}"
+: > "${work}/listed-only"
 # A mark beside a locked session is someone typing at the lock.
 printf '2 user wayland no yes\n' > "${sessions}"
 touch "${work}/run/1001/someone-at-the-machine"
@@ -429,18 +485,39 @@ fi
 touch "${work}/run/1000/bus"
 : > "${work}/user-said"
 
-# Its own checks: 0 waits, 1 goes, anything else waits; a word holding a
-# newline is one word.
+# Its own checks: 0 waits, 1 goes, anything else waits, saying the check's
+# last line on its error stream; a word holding a newline is one word.
 echo 0 > "${work}/check"
 run
 [[ ${answer} == 0 && ${said} == *"apps are pressed"* ]] || fail "a check saying wait didn't hold it: ${said}"
 echo 2 > "${work}/check"
 again
-[[ ${answer} == 0 && ${said} == *"can't tell whether apps are pressed"* ]] \
-  || fail "a check that couldn't tell didn't hold it: ${said}"
+unsure="can't tell whether apps are pressed: it ended 2, saying no pressure file"
+[[ ${answer} == 0 && ${said} == *"${unsure}"* ]] \
+  || fail "a check that couldn't tell didn't hold it saying its last line, blanks and bells left out: ${said}"
+# A last line with no newline, a carriage return, an escape and a byte
+# past 0x7f, which a UTF-8 grep could stop at, is said without them.
+printf 'looking\nno pressure\r\033\377 file' > "${work}/says"
+again
+[[ ${answer} == 0 && ${said} == *"${unsure}"* ]] \
+  || fail "a check's last line with no newline and odd bytes wasn't said whole: ${said}"
+# How the check ended is its own status, whatever it says.
+printf 'ended 1\n' > "${work}/says"
+again
+[[ ${answer} == 0 && ${said} == *"it ended 2, saying ended 1"* ]] \
+  || fail "a check that said 'ended 1' and ended 2 was taken at its word: ${said}"
+printf 'looking\nno pressure\a file\n\n  \n' > "${work}/says"
 echo 1 > "${work}/check"
 again
 [[ ${answer} == 1 ]] || fail "a check saying go held it, its word with a newline split: ${said}"
+# A check that goes and leaves something holding its error stream holds
+# nothing up.
+touch "${work}/leaves"
+began=${SECONDS}
+again
+[[ ${answer} == 1 && $((SECONDS - began)) -lt 15 ]] \
+  || fail "a check that left a process holding its error stream held it $((SECONDS - began)) s: ${said}"
+rm "${work}/leaves"
 
 # A kept list from the clock's future is read again.
 touch -d '+1 hour' "${work}/cache/"while-here-*

@@ -23,7 +23,22 @@ let
     python.pytest
   ]);
   # A check named `name` running `test` with the skill's probes beside it,
-  # and `env` added to what every probe test is given.
+  # and `env` added to what every probe test is given. Playwright's
+  # evaluate has no bound of its own, so a page that never answers would
+  # hold a builder without a word. Five minutes ends the run, and pytest
+  # is interrupted rather than killed and names each case as it starts, so
+  # the log says which case never ended and what had failed before it.
+  # Five minutes is five times what the slowest of these, the pixels
+  # probe's, took on a busy machine outside a build on 6 December 2026:
+  # 55 s, most of it its pages' own timers, which a busy builder doesn't
+  # stretch. A run ended 124 or 137 says how long it had run and what
+  # each means, in `stopped`, since a log's reader has no comment to read.
+  stopped = lib.concatStringsSep " " [
+    "ended $status after $SECONDS s."
+    "124 is a run interrupted at its 300 s bound;"
+    "137 at 330 s or later is one killed for not leaving on the interrupt,"
+    "and 137 sooner one that something else killed"
+  ];
   probed =
     name: test: env:
     pkgs.runCommandLocal name
@@ -37,8 +52,10 @@ let
         // env;
       }
       ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p probe_browser \
-          --basetemp="$TMPDIR/pytest" ${test}
+        HOME=$TMPDIR timeout -s INT -k 30 300 ${python}/bin/python -m pytest -v \
+          -p no:cacheprovider -p probe_browser --basetemp="$TMPDIR/pytest" ${test} || status=$?
+        case "''${status:-0}" in 124 | 137) echo "${name}: ${stopped}" ;; esac
+        [ "''${status:-0}" = 0 ] || exit "$status"
         touch $out
       '';
   # Without a fontconfig, the sandbox's Chromium fails a web face it fetched
@@ -112,18 +129,21 @@ onLinux {
   # as the voice, small, slanted and on a line of its own, and a long
   # count's column grows past a short one's to hold it; a pair sits level
   # at a desk, stacks on a phone and its label ends with its figure; the
-  # thread is one line numbered by its own counter alone, the numbers
-  # apart from their names and no smaller than the floor, the names cut
-  # as the voice and slanted, each a target tall, only the one being read
-  # underlined; a row's label is set as the kit's label is, beside its
-  # words at a desk and over them on a phone; and the skill's floor probe
-  # and the width half of its pixels probe answer nothing there, and each
-  # speaks where there's something to say. A page is shown only once the
-  # faces its words are set in have loaded, so no shift is held here, and
-  # it is refused where a face failed or never arrived, as one case
-  # spoils a face and one holds one back to show. What four council
-  # rounds found unheld in the sheet and in this test, on 5 and 6
-  # December 2026.
+  # thread's list has no numbers of its own and is level at a desk, its
+  # pages numbered by its own counter, the numbers apart from their names
+  # and no smaller than the floor, the names cut as the voice and slanted,
+  # each a target tall, only the one being read underlined; a row's label
+  # is set as the kit's label is, by each property the kit's rule sets,
+  # beside its words at a desk and over them on a phone; and the skill's
+  # floor probe and the width half of its pixels probe answer nothing
+  # there, and each speaks where there's something to say. A page is
+  # shown only once the faces its words are set in have loaded, so no
+  # shift is held here, and a case shows each way it is refused: a face
+  # spoiled, a face that never arrives, the thread's numbers' face held
+  # apart from its names', a file the kit isn't served, an address
+  # elsewhere, words in no face of the kit's, and a wait of no length.
+  # What eight council rounds found unheld in the sheet and in this
+  # test, on 5 and 6 December 2026.
   the-kits-parts-draw-as-the-skill-shows =
     probed "the-kits-parts-draw-as-the-skill-shows" ./parts-test.py
       {
