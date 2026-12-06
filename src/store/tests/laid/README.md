@@ -23,8 +23,10 @@ of it that shares its helpers:
   an answering end that keeps copies, a line an end from before
   relays is read, and what other accounts laid before is taken as it
   stood; a store turns the stricter rule on as the mark is laid; under
-  it a listing leaves out what an end from before wrote, and such a
-  line sent again is new.
+  it a listing judges what an end from before wrote and leaves out
+  what it doesn't take, and such a line sent again is read and wakes
+  nobody twice; an end lays no mark while what stood is being taken,
+  and takes again what an end before it took and never marked.
 - `edges.rs`: the edges with no test before. A copy kept where nothing
   renames without replacing, one another process kept first, each
   bound of a stamp to the millisecond, what a cause refused within the

@@ -306,14 +306,14 @@ fn a_first_start_that_cant_mark_itself_takes_nothing_until_one_can() {
         assert_eq!(first.message(&id), None, "nothing is taken unmarked");
         assert!(!claims.join("messages-own").join(&file).exists());
         assert_eq!(
-            lines_saying("couldn't mark the message folder as first opened"),
+            lines_saying("couldn't mark what other accounts laid in the message folder"),
             1,
             "and the log says why"
         );
         assert_eq!(
-            lines_saying("couldn't mark what other accounts laid in the message folder"),
+            lines_saying("nothing this node's account wrote there is taken as it stood either"),
             1,
-            "of other accounts' files too"
+            "of the account's own too, which waits with theirs"
         );
     }
     fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
