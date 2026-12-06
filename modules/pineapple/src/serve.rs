@@ -896,15 +896,20 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
-        let mut told = Told::default();
-        let one = |gift, why: Option<&str>| pause::carry::Carried {
+    /// What giving `gift` of the stop `joel-1` to a machine gone came to,
+    /// failing for `why` where there is one.
+    fn one(gift: pause::carry::Gift, why: Option<&str>) -> pause::carry::Carried {
+        pause::carry::Carried {
             name: "joel-1".to_owned(),
             machine: "gone".to_owned(),
             gift,
             failed: why.map(str::to_owned),
-        };
+        }
+    }
+
+    #[test]
+    fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
+        let mut told = Told::default();
         let stop = pause::carry::Gift::Stop;
         let nowhere = one(stop, Some("nowhere (exit status: 255)"));
         assert!(told.tells(&nowhere, 0), "a failure is told");
@@ -932,12 +937,7 @@ mod tests {
     #[test]
     fn words_that_change_at_every_try_are_told_a_few_times_an_hour() {
         let mut told = Told::default();
-        let stop = |why: &str| pause::carry::Carried {
-            name: "joel-1".to_owned(),
-            machine: "gone".to_owned(),
-            gift: pause::carry::Gift::Stop,
-            failed: Some(why.to_owned()),
-        };
+        let stop = |why: &str| one(pause::carry::Gift::Stop, Some(why));
         let (hung, nowhere) = (
             stop("no answer in 30 s"),
             stop("nowhere (exit status: 255)"),
@@ -996,12 +996,6 @@ mod tests {
     #[test]
     fn a_failure_told_hourly_starts_afresh_with_a_new_gift() {
         let mut told = Told::default();
-        let one = |gift, why: Option<&str>| pause::carry::Carried {
-            name: "joel-1".to_owned(),
-            machine: "gone".to_owned(),
-            gift,
-            failed: why.map(str::to_owned),
-        };
         let stop = pause::carry::Gift::Stop;
         let nowhere = one(stop, Some("nowhere (exit status: 255)"));
         let minutes: Vec<u64> = (0..=120).map(|minute| minute * 60_000).collect();
