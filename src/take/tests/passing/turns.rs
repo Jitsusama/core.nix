@@ -327,8 +327,11 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
         // Out of reach as much as in it: its fact is as its link
         // last carried it.
         assert_eq!(
-            whom(&take, Some(&a_workers()), Ok(None), (&others, &["wren"])).ok(),
-            None,
+            whom(&take, Some(&a_workers()), Ok(None), (&others, &["wren"])),
+            Err(format!(
+                "tern's last take was of it and ended {ended}, and a build whose trial \
+                 failed in one room is passed on by no room that knows of it"
+            )),
             "a room out of reach whose trial ended {ended}"
         );
     }

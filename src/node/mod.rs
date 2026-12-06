@@ -34781,9 +34781,11 @@ exec sleep 30 >/dev/null 2>&1
         let refused = ask(socket.clone(), itself)
             .await
             .expect_err("no store path is taken");
+        let unspelled = crate::take::spelled(Path::new("/tmp/no-store-path"))
+            .expect_err("it is spelled as no store path is");
         assert!(
-            !refused.starts_with("skiff declares itself a worker"),
-            "a room takes what its own socket asks of it: {refused}"
+            refused.contains(&unspelled),
+            "a room takes what its own socket asks of it, and answers for the path: {refused}"
         );
         // Our council 000121: a declaration that failed to read
         // switched the refusal off, which a process at the socket
@@ -34814,6 +34816,16 @@ exec sleep 30 >/dev/null 2>&1
             "a declaration that can't be read holds, and says why it can't"
         );
         fs::remove_dir(&declaration).expect("the folder is taken away");
+        // A name that leads nowhere stands too, and holds as the
+        // folder did, by what the read of it said.
+        std::os::unix::fs::symlink(socket.with_file_name("nowhere"), &declaration)
+            .expect("a name that leads nowhere stands in its place");
+        assert_eq!(
+            ask(socket.clone(), take_of("wren", None)).await,
+            Err(unread_as("No such file or directory (os error 2)")),
+            "a declaration whose name leads nowhere holds, and says why it can't be read"
+        );
+        fs::remove_file(&declaration).expect("the name is taken away");
         assert_eq!(
             ask(socket.clone(), take_of("wren", None)).await,
             Err("no link reaches wren now".to_owned()),

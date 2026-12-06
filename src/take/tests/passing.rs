@@ -15,8 +15,10 @@ use crate::wire::{Reply, Response};
 
 mod turns;
 
-/// How a node refuses to ask a take of a machine that dialled it.
-const UNCROSSED: &str = "it dialled this machine, and a take goes only where this machine dialled";
+/// How a node refuses to ask a take of osprey, a machine that dialled
+/// it, as the link it carries says it for the node.
+const UNCROSSED: &str = "osprey isn't asked that: it dialled this machine, and a take goes only \
+                         where this machine dialled";
 
 /// How often a room whose ask never left its node is asked for one
 /// proof.
