@@ -4823,14 +4823,20 @@ impl Exchange {
     /// When the quest's ledger can't be read or kept.
     fn read_by_worker(&mut self, id: &str, files: BTreeMap<String, State>) -> io::Result<()> {
         // Held only where it is shared, since sharing stops under the
-        // hold too.
-        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+        // hold too. Held as it was read: a worker says what it holds
+        // again and again, and most of its words change nothing, so
+        // the ledger is copied only for one that does.
+        let Some(looked) = self.places.ledgers().hold_shared_to_look(id)? else {
             return Ok(());
         };
         if self.writes(id) {
-            self.hold_journey(id, &held.ledger, &files);
+            self.hold_journey(id, &looked.ledger, &files);
         }
-        self.sent_before(id, &held.ledger, &files);
+        self.sent_before(id, &looked.ledger, &files);
+        if !looked.ledger.would_read_by(&self.other, &files) {
+            return Ok(());
+        }
+        let mut held = looked.to_change();
         if held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
@@ -5171,7 +5177,7 @@ impl Exchange {
     /// ([`Self::takes_back_ended`]).
     fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
         let ended_by = {
-            let held = ledgers.hold(id)?;
+            let held = ledgers.hold_to_look(id)?;
             if !ledgers.shares(id) {
                 return Ok(true);
             }
@@ -21806,7 +21812,13 @@ mod tests {
         })
         .expect("heard once given");
         near.look().expect("skiff looks");
-        let read = skiff.places.ledgers().read(QUEST).expect("the ledger").read;
+        let read = skiff
+            .places
+            .ledgers()
+            .read(QUEST)
+            .expect("the ledger")
+            .read
+            .clone();
         let tern_holds = |key: &str| read.get("tern").and_then(|files| files.get(key)).cloned();
         assert_eq!(
             tern_holds(&readme.0),

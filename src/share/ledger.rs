@@ -500,6 +500,32 @@ impl Ledger {
         true
     }
 
+    /// Whether entering what `worker` said it holds of `files` would
+    /// change what the ledger holds ([`Self::read_by`]), told without
+    /// changing it, so a ledger most of a worker's words leave as it is
+    /// need not be copied to hear them: a worker not named yet, a copy
+    /// it names behind the last sent it, or a file it holds otherwise
+    /// than the ledger last entered.
+    #[must_use]
+    pub fn would_read_by(&self, worker: &str, files: &BTreeMap<String, State>) -> bool {
+        let Some(read) = self.read.get(worker) else {
+            return true;
+        };
+        let sent = self.sent.get(worker);
+        files.iter().any(|(key, state)| {
+            let named = |hash: &String| Some(hash) == state.hash.as_ref();
+            let behind = sent
+                .and_then(|sent| sent.get(key))
+                .and_then(|sent| sent.iter().position(named))
+                .is_some_and(|held| held >= 1);
+            let ours = self
+                .files
+                .get(key)
+                .filter(|ours| ours.hash.is_some() && ours.hash == state.hash);
+            behind || read.get(key) != ours.map(Entry::state).as_ref()
+        })
+    }
+
     /// Enters what `worker`, given the quest to read, said it holds of
     /// `files`, answering whether that changed what the ledger holds of
     /// it. Only a file it holds as this machine holds it, by its content's
@@ -688,6 +714,35 @@ pub struct Held {
     pub ledger: Ledger,
     path: PathBuf,
     _lock: fs::File,
+}
+
+/// A ledger held as a [`Held`] one is, nobody else on this machine
+/// reading or writing it until it is let go, and shared with the copy
+/// kept as read: its holder looks at it, and copies it only to change
+/// it ([`Self::to_change`]). On 6 December each Holds a worker said was
+/// heard under a hold that copied the ledger whole, and nearly every
+/// one changed nothing: a third of the time of a node's worker threads,
+/// on a machine sharing 309 quests with 25 workers.
+pub struct Looked {
+    /// The ledger, as it was read.
+    pub ledger: Arc<Ledger>,
+    path: PathBuf,
+    lock: fs::File,
+}
+
+impl Looked {
+    /// The ledger held still, and copied for changing: the one copy a
+    /// holder that changes it makes. One held anew, which nothing else
+    /// keeps, is handed over as it is.
+    #[must_use]
+    pub fn to_change(self) -> Held {
+        let ledger = Arc::try_unwrap(self.ledger).unwrap_or_else(|read| copy_of(&read));
+        Held {
+            ledger,
+            path: self.path,
+            _lock: self.lock,
+        }
+    }
 }
 
 impl Held {
@@ -906,13 +961,15 @@ impl Ledgers {
     }
 
     /// What this machine knows of `quest` as last kept, read without
-    /// holding it, since [`Held::keep`] writes it whole by rename.
+    /// holding it, since [`Held::keep`] writes it whole by rename, and
+    /// shared with the copy kept as read rather than copied, as a look's
+    /// is ([`Self::look`]): a reader changes nothing.
     ///
     /// # Errors
     ///
     /// When `quest` isn't a quest's id, or its ledger isn't there or
     /// can't be read.
-    pub fn read(&self, quest: &str) -> io::Result<Ledger> {
+    pub fn read(&self, quest: &str) -> io::Result<Arc<Ledger>> {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -920,14 +977,12 @@ impl Ledgers {
             ));
         }
         let path = self.folder.join(format!("{quest}.json"));
-        read_ledger(&path)?
-            .map(|ledger| copy_of(&ledger))
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("{} isn't there", path.display()),
-                )
-            })
+        read_ledger(&path)?.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} isn't there", path.display()),
+            )
+        })
     }
 
     /// What this machine knows of `quest` as last kept, an empty ledger
@@ -1298,6 +1353,19 @@ impl Ledgers {
     /// Holds `quest`'s ledger for changing, a new one if it has none,
     /// waiting for anyone else on this machine holding it.
     pub fn hold(&self, quest: &str) -> io::Result<Held> {
+        Ok(self.hold_to_look(quest)?.to_change())
+    }
+
+    /// Holds `quest`'s ledger as [`Self::hold`] does, and as it was
+    /// read, with no copy made of it: for a holder that most often
+    /// finds nothing to change, which copies it only once it does
+    /// ([`Looked::to_change`]).
+    ///
+    /// # Errors
+    ///
+    /// When `quest` isn't a quest's id, or its ledger can't be held or
+    /// read.
+    pub fn hold_to_look(&self, quest: &str) -> io::Result<Looked> {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1316,12 +1384,8 @@ impl Ledgers {
         };
         rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
         let path = self.folder.join(format!("{quest}.json"));
-        let ledger = read_ledger(&path)?.map_or_else(Ledger::default, |read| copy_of(&read));
-        Ok(Held {
-            ledger,
-            path,
-            _lock: lock,
-        })
+        let ledger = read_ledger(&path)?.unwrap_or_default();
+        Ok(Looked { ledger, path, lock })
     }
 
     /// Holds `quest`'s ledger as [`Self::hold`] does where this machine
@@ -1337,7 +1401,17 @@ impl Ledgers {
     /// When the ledger can't be held, or whether it is there can't be
     /// told, which is never read as a quest shared no longer.
     pub fn hold_shared(&self, quest: &str) -> io::Result<Option<Held>> {
-        let held = self.hold(quest)?;
+        Ok(self.hold_shared_to_look(quest)?.map(Looked::to_change))
+    }
+
+    /// Holds `quest`'s ledger as [`Self::hold_shared`] does, and as it
+    /// was read, with no copy made of it ([`Self::hold_to_look`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::hold_shared`].
+    pub fn hold_shared_to_look(&self, quest: &str) -> io::Result<Option<Looked>> {
+        let held = self.hold_to_look(quest)?;
         Ok(held.path.try_exists()?.then_some(held))
     }
 }
@@ -1762,7 +1836,8 @@ mod tests {
         drop(held);
         let parsed = || PARSED.with(std::cell::Cell::get);
         let before = parsed();
-        let journey = |ledgers: &Ledgers| ledgers.read(quest_id).ok().and_then(|l| l.journey);
+        let journey =
+            |ledgers: &Ledgers| ledgers.read(quest_id).ok().and_then(|l| l.journey.clone());
         assert_eq!(journey(&ledgers).as_deref(), Some("here"), "read as kept");
         drop(ledgers.hold(quest_id).expect("held again"));
         assert_eq!(
