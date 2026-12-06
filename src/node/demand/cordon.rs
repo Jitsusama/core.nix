@@ -417,26 +417,20 @@ mod tests {
         said.iter().filter(|line| line.contains(words)).count()
     }
 
-    // The file is read here as a packer's pass keeps it
-    // (`balance::Cordon::keep`), with no stand-in written by hand between
-    // the two: the machine it names is cordoned, and written again
-    // lifting it, with the machine as its `lifted`, it cordons none.
+    // The file is read here as a packer's pass makes and keeps it
+    // (`balance::Cordon::of` and `lifting`, kept by `keep`), nothing
+    // of it written by hand: the machine it names is cordoned for as
+    // long as the node lets a cordon stand, and the file a pass keeps
+    // as that cordon lifts is read as naming none. What a pass decides
+    // to name is the packer's own tests'.
     #[test]
     fn the_file_a_packers_pass_keeps_cordons_the_machine_it_names() {
+        use crate::balance::Cordon as Packers;
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("cordon.json");
         let now = pinned_now();
-        let kept = |cordoned: &[&str], lifted: Option<&str>| {
-            let packers = crate::balance::Cordon {
-                v: crate::balance::Cordon::V,
-                at: now.to_string(),
-                cordoned: cordoned.iter().map(|&name| name.to_owned()).collect(),
-                lifted: lifted.map(str::to_owned),
-            };
-            packers.keep(&file).expect("kept");
-        };
         let cordon = Cordon::at(Some(file.clone()));
-        kept(&["skiff"], None);
+        Packers::of("skiff", now).keep(&file).expect("kept");
         assert!(
             cordoned(&cordon, now, "skiff"),
             "the machine a packer's file names isn't cordoned: {:?}",
@@ -446,15 +440,26 @@ mod tests {
             !cordoned(&cordon, now, "tern"),
             "a machine it doesn't name is"
         );
-        kept(&[], Some("skiff"));
+        let last = now + STANDS_FOR;
         assert!(
-            !cordoned(&cordon, now, "skiff"),
+            cordoned(&cordon, last, "skiff"),
+            "a packer's file doesn't stand as long as a cordon may: {:?}",
+            said_of_it()
+        );
+        Packers::lifting(Some("skiff"), last)
+            .keep(&file)
+            .expect("kept");
+        assert!(
+            !cordoned(&cordon, last, "skiff"),
             "a packer's file lifting its cordon still cordons"
         );
         assert_eq!(
-            said_times("so it cordons no machine"),
-            0,
-            "the node faulted a packer's file: {:?}",
+            (
+                said_times("names no machine now, so none is cordoned"),
+                said_times("so it cordons no machine")
+            ),
+            (1, 0),
+            "the lift is read as one, with no fault found in either file: {:?}",
             said_of_it()
         );
     }
