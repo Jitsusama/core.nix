@@ -92,6 +92,18 @@ fn the_figure_is_the_middle_change_and_each_is_named_slowest_first() {
 }
 
 #[test]
+fn a_change_is_named_by_its_titles_first_hundred_characters() {
+    let mut long = change("aaaaaaaaaaaaaaaa", 0, 600);
+    long.title = "é".repeat(101);
+    let (_, named) = said(edit_to_merge(&[long])).expect("one merge said nothing");
+    assert_eq!(
+        named,
+        [format!("aaaaaaaaaaaa {}: 10 min", "é".repeat(100))],
+        "a title of 101 characters wasn't said in its first hundred"
+    );
+}
+
+#[test]
 fn an_even_day_takes_the_two_middle_changes_mean() {
     let day = [change("a", 0, 600), change("b", 0, 1800)];
     let (median, _) = edit_to_merge(&day).expect("two merges said nothing");

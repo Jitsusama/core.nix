@@ -818,7 +818,9 @@ pub fn built_elsewhere(
     }
     match stdout.lines().map(str::trim).rfind(|line| !line.is_empty()) {
         None => Ok(None),
-        Some(HELD) => Ok(Some(HELD.to_owned())),
+        // Its why, at the ask, is the last it said on its error stream.
+        Some(HELD) if stderr.trim().is_empty() => Ok(Some(HELD.to_owned())),
+        Some(HELD) => Ok(Some(format!("{HELD_BECAUSE}{}", last_said(&stderr)))),
         Some(path) if crate::elsewhere::is_store_path(path) => Ok(Some(path.to_owned())),
         Some(other) => Err(format!("{program} named {other:?}, not a store path")),
     }
@@ -836,8 +838,17 @@ pub const LOOK: &str = "UPDATE_TO_MAIN_LOOK";
 /// it did before the word, so a command that never prints this is run
 /// again at each look ahead, as before; one that does isn't run again
 /// at those heads until the ask. `built_elsewhere` passes it through as
-/// said, and `Look::answer` judges it.
+/// said, and `Look::answer` judges it. At the ask, it says the command
+/// holds its system on its door until the switch may go, as a door that
+/// copies only then does (`update-to-main clear`), and the follower
+/// asks again at its next look: nothing is copied for a switch that
+/// would wait, so nothing crosses a home line for a system main may move
+/// past before it runs.
 pub const HELD: &str = "held";
+
+/// How `built_elsewhere` gives `HELD` with the last line the command
+/// said on its error stream, its why.
+const HELD_BECAUSE: &str = "held: ";
 
 /// What the follower makes of a command's answer at a look.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -879,9 +890,14 @@ impl Look {
     /// it names no system, so nothing is asked.
     pub fn answer(self, said: Result<Option<String>, String>) -> Answer {
         match said {
-            Ok(Some(word)) if word == HELD => match self {
+            Ok(Some(word)) if word == HELD || word.starts_with(HELD_BECAUSE) => match self {
                 Look::Ahead => Answer::Held,
-                Look::Ask => Answer::Unbuilt(format!("the command said {HELD} at the ask")),
+                Look::Ask => Answer::Unbuilt(match word.strip_prefix(HELD_BECAUSE) {
+                    Some(why) => {
+                        format!("the command holds its system until its switch may go: {why}")
+                    }
+                    None => format!("the command said {HELD} at the ask"),
+                }),
             },
             Ok(Some(path)) => Answer::Named(path),
             Ok(None) => {
@@ -2016,6 +2032,19 @@ pub(crate) mod tests {
             heard(&format!("echo {HELD}"), Look::Ask),
             Answer::Unbuilt(format!("the command said {HELD} at the ask")),
             "a command saying held at the ask was taken as more than unbuilt"
+        );
+        // As a door that copies only once the switch may go says why not.
+        assert_eq!(
+            heard(&format!("echo a call is on >&2; echo {HELD}"), Look::Ask),
+            Answer::Unbuilt(
+                "the command holds its system until its switch may go: \"a call is on\"".to_owned()
+            ),
+            "a command holding its system at the ask didn't say its why"
+        );
+        assert_eq!(
+            heard(&format!("echo a call is on >&2; echo {HELD}"), Look::Ahead),
+            Answer::Held,
+            "a command holding its system ahead with a why wasn't heard as held"
         );
         assert!(
             matches!(

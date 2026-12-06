@@ -60,8 +60,9 @@
 //! waits at most its minute from now, never the step, and a resume or an
 //! end keeps how long its wait had grown and counts it whole from now, so
 //! it may wait up to twice that once, but a machine gone a week isn't
-//! tried at once. A clock that comes forward again then finds each such
-//! wait over, so each machine is tried once. A failure within a look is
+//! tried at once. A clock that comes forward again then shortens each
+//! such wait by the step, so each the step outlasts is tried at once. A
+//! failure within a look is
 //! stamped no earlier than the look began, so a clock stepped back while
 //! a lot runs can't free a machine that just failed for the rest of it.
 //! A failure here, or of a run that began there, waits a minute and
@@ -391,10 +392,10 @@ impl Carrier {
     /// tried each minute and would double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
     /// that couldn't start here holds back only this stop from it, for
-    /// the minute. `at` is never earlier than the look began, and within a
-    /// look a machine's stamp never moves back, so a clock read earlier
-    /// than the last answer can't cut its wait short; between looks
-    /// [`Carrier::read_as_now`] brings back one later than the clock.
+    /// the minute. `at` is never earlier than the look began, and
+    /// [`Carrier::read_as_now`] leaves no stamp later, so a failure never
+    /// moves a stamp back; the later of the two is kept all the same, so
+    /// that holds should a stamp ever come from elsewhere.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);

@@ -202,6 +202,29 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
     None
 }
 
+/// Why a switch to `system` that only the follower asked for would wait
+/// now, if it would: each check that refuses an ask or a switch, and each
+/// a built switch waits on while it may still hold it, `held` after the
+/// first wait, read once. A command for a system built elsewhere asks it
+/// before it copies that system in, so a system is copied only when its
+/// switch may go in the same pass. On 6 December a copy of 136 MB crossed
+/// a home line in one minute for a switch that then waited on its person,
+/// and main moved past it before it ran. Each command is told `system`,
+/// which needn't be in this store yet: `../while-here.sh` reads what it
+/// would restart from what the command brought of it.
+pub fn clear(refuse_while: &[Busy], system: &Path, held: Duration) -> Option<String> {
+    refuse_while
+        .iter()
+        .filter(|busy| {
+            (busy.follower_waits
+                && busy
+                    .follower_waits_at_most
+                    .is_none_or(|most| held < Duration::from_secs(most)))
+                || (!busy.follower_waits && !busy.refuses_the_ask_alone)
+        })
+        .find_map(|busy| is_busy(busy, Some(system)))
+}
+
 /// The longest a built switch's wait runs before it ends with nothing
 /// switched: an hour, or the most any check the follower waits on may hold
 /// it, whichever is longer. A check allowed three hours was cut off at the
@@ -422,6 +445,70 @@ mod tests {
             waits_at_most(&[asked_alone]),
             Duration::from_hours(1),
             "a check the follower doesn't wait on set how long it waits"
+        );
+    }
+
+    /// A check running `script`, refusing every ask but the follower's
+    /// own where `follower_waits` is false.
+    fn checking(script: &str, why: &str, follower_waits: bool) -> Busy {
+        Busy {
+            command: vec!["sh".to_owned(), "-c".to_owned(), script.to_owned()],
+            why: why.to_owned(),
+            follower_waits,
+            ..someone_here(None, false)
+        }
+    }
+
+    #[test]
+    fn a_switch_is_clear_only_when_no_check_a_switch_waits_on_holds_it() {
+        let system = Path::new("/nix/store/a-system");
+        let held = Duration::ZERO;
+        let call = checking("exit 0", "a call is on", false);
+        let nobody = checking("exit 1", "someone is at the machine", true);
+        assert_eq!(
+            clear(std::slice::from_ref(&nobody), system, held),
+            None,
+            "a switch nothing holds wasn't clear"
+        );
+        assert_eq!(
+            clear(&[nobody, call.clone()], system, held),
+            Some("a call is on".to_owned()),
+            "a check refusing every switch didn't hold it"
+        );
+        let mut ask_alone = call;
+        ask_alone.refuses_the_ask_alone = true;
+        assert_eq!(
+            clear(&[ask_alone], system, held),
+            None,
+            "a check refusing only the ask, before anything is fetched, held a switch"
+        );
+        // Each check is told the system, which isn't here yet.
+        let here = checking(
+            "[ \"$UPDATE_TO_MAIN_SYSTEM\" = /nix/store/a-system ]",
+            "someone is at the machine",
+            true,
+        );
+        assert_eq!(
+            clear(std::slice::from_ref(&here), system, held),
+            Some("someone is at the machine".to_owned()),
+            "a check a switch waits on wasn't told the system"
+        );
+        // One past the most it may hold a switch holds it no longer.
+        let mut capped = here;
+        capped.follower_waits_at_most = Some(600);
+        assert_eq!(
+            clear(
+                std::slice::from_ref(&capped),
+                system,
+                Duration::from_secs(599)
+            ),
+            Some("someone is at the machine".to_owned()),
+            "a check within its most didn't hold the switch"
+        );
+        assert_eq!(
+            clear(&[capped], system, Duration::from_secs(600)),
+            None,
+            "a check past its most still held the switch"
         );
     }
 
