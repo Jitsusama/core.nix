@@ -8446,15 +8446,21 @@ in reach missed it for nothing but cores it has in all and hasn't
 free, the node's refusal opens with
 `the cores it needs are taken now, so ask again later;` and a space,
 before its reasons, and `mycelium run` ends 75, whatever the run
-needs, since a later asking may find them free. A
-machine that misses for anything besides, one out of reach, one whose
-room says no runs in hand and one with fewer cores in all than asked
-make no such refusal, however many there are. Only a refusal that
-opens with the words is read by them: a node from before them never
-says them, and one another machine's node made of a run handed to it
-is said after that machine's name, so each still ends 255. A run
-whose first asking no node could be reached for fails as any command
-its node doesn't answer.
+needs and whether or not it may wait, since a later asking may find
+them free. That 75 says no machine was sent the run, and promises
+nothing: cores a machine's own standing work keeps busy never come
+free, and nothing here waits or asks again, so an asker bounds its own
+wait. Whatever started the command reads it as any other 75: a run
+around it asks its own command again of the next machine, and a
+holder parks it. A machine that misses for anything besides, one out
+of reach, one whose room is unheard or says no runs in hand, one whose
+cores taken can't be counted, as while a run there said none, and one
+that work may use fewer cores of in all than asked make no such
+refusal, however many there are. Only a refusal that opens with the
+words is read by them: a node from before them never says them, and a
+machine that refuses a run handed to it says so as that run's failure,
+which ends 255 whatever its words. A run whose first asking no node
+could be reached for fails as any command its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

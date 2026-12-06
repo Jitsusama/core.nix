@@ -6603,7 +6603,8 @@ const DIDNT_RUN: u8 = 255;
 /// What a run ends with when the machine it was sent to turned it away,
 /// as a machine's queue does a run past its cores (sysexits'
 /// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
-/// machine that could take it has.
+/// machine that could take it has, or where the node sent it nowhere
+/// only for cores taken now ([`node::CORES_TAKEN_NOW`]).
 const TURNED_AWAY: u8 = 75;
 
 /// How one asking of a run went.

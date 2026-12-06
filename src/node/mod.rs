@@ -8695,6 +8695,21 @@ impl<S: Store> Shared<S> {
         (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
         passed: &[Miss],
     ) -> (placement::Decision, jiff::Timestamp) {
+        let (record, now) = self.recorded(work, counts, (fence, screen, admits), passed);
+        (record.decision, now)
+    }
+
+    /// The placement [`Shared::decided_passing`] answers, kept as it
+    /// keeps it, whole: with every machine's facts as placing read
+    /// them, so what is said of work sent nowhere is said of the very
+    /// judgement that sent it there.
+    fn recorded(
+        &self,
+        work: &Work,
+        counts: Counts,
+        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        passed: &[Miss],
+    ) -> (placements::Record, jiff::Timestamp) {
         let (record, now) = self.weigh(work, counts, (fence, screen, admits), passed);
         if let Some(log) = &self.placements {
             let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
@@ -8715,29 +8730,41 @@ impl<S: Store> Shared<S> {
                 said!("a placement wasn't kept: {error}");
             }
         }
-        (record.decision, now)
+        (record, now)
     }
 
     /// Where a run of `work` is placed, as [`Shared::decided`] places it,
     /// and the count of its cores against that machine, which lasts while
     /// what this answers is held: until the run ends, its asker stops
-    /// waiting, or it fails to begin. One placed nowhere counts nothing.
+    /// waiting, or it fails to begin. One placed nowhere counts nothing,
+    /// and is answered with why, and with what its refusal opens with,
+    /// read of the machines as they were judged ([`taken_now`]).
     fn placed_to_run(
         &self,
         work: &Work,
         fence: Option<crate::declared::Kind>,
         admits: &Admits,
-    ) -> (Placement, Option<Counted>) {
-        let (decision, at) = self.decided(work, Counts::Run, fence, Screen::Run, admits);
-        let counted = match &decision.placement {
-            Placement::Placed { machine, .. } => Some(Counted {
-                inner: self.inner.clone(),
-                machine: machine.clone(),
-                at,
-            }),
-            _ => None,
+    ) -> Result<(String, Counted), Nowhere> {
+        let ground = (fence, Screen::Run, admits);
+        let (record, at) = self.recorded(work, Counts::Run, ground, &[]);
+        let (misses, away) = match record.decision.placement {
+            Placement::Placed { machine, .. } => {
+                let counted = Counted {
+                    inner: self.inner.clone(),
+                    machine: machine.clone(),
+                    at,
+                };
+                return Ok((machine, counted));
+            }
+            Placement::Pending { misses } => (misses, true),
+            Placement::Refused { misses } => (misses, false),
         };
-        (decision.placement, counted)
+        let first = taken_now(&misses, &record.machines, at);
+        Err(Nowhere {
+            misses,
+            away,
+            first,
+        })
     }
 
     /// Where `work` would be placed, as [`Shared::place`] judges it, with
@@ -15502,25 +15529,23 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Why a run sent nowhere for `misses` doesn't run: as one `refused`
-    /// says of itself and who asks ([`Self::run_refused`]), or as one
-    /// only a machine out of reach would take ([`nowhere_now`]), said
-    /// as it was `recast` or not ([`sent_as`]). It opens with
-    /// [`CORES_TAKEN_NOW`] where the misses say so of a machine as it
-    /// is now, whichever the rest says, since `mycelium run` reads the
-    /// words there alone.
+    /// Why the run `asked`, asking as `by` and placed `nowhere`, doesn't
+    /// run: as it is refused for who asks and what it names
+    /// ([`Self::run_refused`]), or as one only a machine out of reach
+    /// would take ([`nowhere_now`]), said as it was `recast` or not
+    /// behind the words it opens with ([`said_first`]).
     fn sent_nowhere(
         &self,
-        misses: &[Miss],
+        nowhere: &Nowhere,
         recast: Option<Recast>,
-        refused: Option<(&Run, By)>,
+        (asked, by): (&Run, By),
     ) -> String {
-        let why = match refused {
-            Some((asked, by)) => self.run_refused(asked, by, misses),
-            None => nowhere_now(misses),
+        let why = if nowhere.away {
+            nowhere_now(&nowhere.misses)
+        } else {
+            self.run_refused(asked, by, &nowhere.misses)
         };
-        let first = taken_now(misses, &self.machines(), jiff::Timestamp::now());
-        format!("{first}{}", sent_as(recast, why))
+        said_first(nowhere.first, recast, why)
     }
 
     /// Why the run `asked`, asking as `by`, goes nowhere, every machine
@@ -15674,13 +15699,9 @@ impl<S: Store> Shared<S> {
         // launcher sets. Its cores count against its machine for as long
         // as `counted` is held: to the end of what it says, or of this
         // where it fails to begin.
-        let (placed, counted) = self.placed_to_run(&asked.work, fence, &admits);
-        let machine = match placed {
-            Placement::Placed { machine, .. } => machine,
-            Placement::Pending { misses } => return Err(self.sent_nowhere(&misses, recast, None)),
-            Placement::Refused { misses } => {
-                return Err(self.sent_nowhere(&misses, recast, Some((&asked, by))));
-            }
+        let (machine, counted) = match self.placed_to_run(&asked.work, fence, &admits) {
+            Ok(placed) => placed,
+            Err(nowhere) => return Err(self.sent_nowhere(&nowhere, recast, (&asked, by))),
         };
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
         let id = format!(
@@ -15760,7 +15781,7 @@ impl<S: Store> Shared<S> {
             self.asks.run(&machine, asked).await?
         };
         run::journal(&self.runs.journal, &started);
-        let said = while_it_runs(said, counted);
+        let said = while_it_runs(said, Some(counted));
         Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
     }
 
@@ -16867,12 +16888,26 @@ fn awaiting_redial(placement: Placement, awaited: Option<&str>) -> Placement {
 /// from before them never says them, and its refusal ends 255 still.
 pub const CORES_TAKEN_NOW: &str = "the cores it needs are taken now, so ask again later; ";
 
-/// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines` as of
-/// `now`, and otherwise nothing: where one missed for cores alone and
-/// has as many in all as were asked. Only a machine in reach whose room
-/// says its runs in hand lately misses for lacking cores free, so one
-/// away, one unheard and one that says none never count, nor does one
-/// that misses for anything besides, which no cores freed would mend.
+/// A run placed nowhere.
+struct Nowhere {
+    /// Each machine, and why not.
+    misses: Vec<Miss>,
+    /// Whether a machine out of reach would take it once it is back.
+    away: bool,
+    /// What its refusal opens with ([`taken_now`]).
+    first: &'static str,
+}
+
+/// [`CORES_TAKEN_NOW`] where `misses` say so of one of `machines`, those
+/// judged, as of `now`, when they were, and otherwise nothing: where
+/// one missed for cores alone and has as many in all, of those work
+/// there may use, as were asked. A machine in reach lacks cores free
+/// only where its room, heard lately, says runs in hand whose cores
+/// can be counted, and one away that has fewer in all misses for being
+/// away besides. So every reason of a miss is read: one away, one
+/// unheard, one that can't count its cores taken and one that misses
+/// for anything else never count, since no cores freed would mend them
+/// or nothing says they come free.
 fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp) -> &'static str {
     let has = |name: &str, asked: u32| {
         let said = machines.iter().find(|one| one.name == name);
@@ -16894,10 +16929,10 @@ fn taken_now(misses: &[Miss], machines: &[facts::Machine], now: jiff::Timestamp)
 }
 
 /// A run's refusal `why`, said as it was `recast` or not ([`sent_as`]),
-/// behind `first`, the words it opens with whoever it is said to.
-#[cfg(test)]
-fn said_first(_first: &str, recast: Option<Recast>, why: String) -> String {
-    sent_as(recast, why)
+/// behind `first`, the words it opens with whoever it is said to:
+/// `mycelium run` reads them only where a refusal opens.
+fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
+    format!("{first}{}", sent_as(recast, why))
 }
 
 /// Why work that `misses` say only a machine out of reach would take
