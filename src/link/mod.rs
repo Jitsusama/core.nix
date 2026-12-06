@@ -36388,9 +36388,9 @@ mod tests {
     /// machine whose node knows none.
     fn tern_held() -> Result<(), String> {
         Err(
-            "tern's node was too old to run a command when last asked; it is asked again \
-             within ten minutes, or once a link this node keeps to it says a different \
-             hello"
+            "tern's node was too old to run a command when last asked; none is sent it \
+             for ten minutes after that, unless a link this node keeps to it says a \
+             different hello first, and its node started on a newer build mends it"
                 .to_owned(),
         )
     }

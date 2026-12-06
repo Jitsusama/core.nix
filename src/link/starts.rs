@@ -1535,9 +1535,9 @@ mod tests {
     /// machine whose node knows none.
     fn kestrel_held() -> Result<(), String> {
         Err(
-            "kestrel's node was too old to run a command when last asked; it is asked \
-             again within ten minutes, or once a link this node keeps to it says a \
-             different hello"
+            "kestrel's node was too old to run a command when last asked; none is sent \
+             it for ten minutes after that, unless a link this node keeps to it says a \
+             different hello first, and its node started on a newer build mends it"
                 .to_owned(),
         )
     }
@@ -1557,8 +1557,9 @@ mod tests {
         );
         assert!(asks.runless("kestrel", "a hello"), "kept first, it is news");
         assert_eq!(asks.run("kestrel", a_run()).await.map(drop), kestrel_held());
-        // A run that crossed before may answer late, and over a link
-        // that said another hello: one kept already stays as kept.
+        // A run that crossed before the first was answered may answer
+        // late: one kept already stays as it was kept, whatever hello
+        // is told with it.
         tokio::time::advance(Duration::from_secs(300)).await;
         assert!(
             !asks.runless("kestrel", "a later hello"),
@@ -1610,9 +1611,11 @@ mod tests {
         assert!(asks.runless("kestrel", "a hello"), "kept first, it is news");
         tokio::time::advance(Duration::from_secs(1199)).await;
         assert!(
-            !asks.runless("kestrel", "a hello"),
+            !asks.runless("kestrel", "a later hello"),
             "kept again within as long as its wait after it, it is no news"
         );
+        // Kept again, it is kept under the hello told with it then.
+        asks.says("kestrel", "a later hello");
         assert_eq!(
             asks.run("kestrel", a_run()).await.map(drop),
             kestrel_held(),
