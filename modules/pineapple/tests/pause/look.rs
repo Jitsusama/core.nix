@@ -264,6 +264,43 @@ fn a_wait_a_lot_changes_that_cant_be_kept_is_told_after_the_lots() {
     );
 }
 
+#[test]
+fn the_waits_a_lot_changes_are_kept_before_any_line_about_the_lots_is_told() {
+    let state = scratch("look-kept-first");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let (mut looking, _) = Looking::kept(&state, 0);
+    let mut here = Machine {
+        unreached: Some("machine=mac"),
+        ..machine()
+    };
+    let waits = state.join(WAITS);
+    let mut on_disk = None;
+    looking.look(&plan(), &state, "here", 1_000, &mut here, &mut |line| {
+        if line.starts_with("<4>couldn't give mac") {
+            on_disk = Some(fs::read_to_string(&waits));
+        }
+    });
+    let kept = on_disk.as_ref().is_some_and(|read| {
+        read.as_ref().is_ok_and(|kept| {
+            serde_json::from_str::<Value>(kept)
+                .is_ok_and(|kept| kept["machines"]["mac"].is_object())
+        })
+    });
+    assert!(
+        kept,
+        "the Mac's wait is on disk by the time its failure is told, so a caller stalled on \
+         the line can't keep it from disk: {on_disk:?}"
+    );
+}
+
+/// The lines of `lines` telling that the machines couldn't all be listed.
+fn unlisted(lines: Vec<String>) -> Vec<String> {
+    lines
+        .into_iter()
+        .filter(|line| line.starts_with("<4>couldn't list"))
+        .collect()
+}
+
 /// The journal line telling that the sessions couldn't be listed, `realm`
 /// saying where, for `why`.
 fn unlisted_line(realm: &str, why: &str) -> String {
@@ -315,6 +352,29 @@ fn a_listing_that_fails_is_told_once_ahead_of_the_gives_and_an_hour_from_a_step(
 }
 
 #[test]
+fn a_listing_that_fails_again_after_a_look_that_listed_is_told_again() {
+    let state = scratch("look-unlisted-again");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let (mut looking, _) = Looking::kept(&state, 0);
+    let mut here = Machine {
+        refusing: Some("sessions"),
+        refusal: Some("down"),
+        ..machine()
+    };
+
+    let first = unlisted(look(&mut looking, &state, 1_000, &mut here));
+    here.refusing = None;
+    let listed = unlisted(look(&mut looking, &state, 2_000, &mut here));
+    here.refusing = Some("sessions");
+    let again = unlisted(look(&mut looking, &state, 3_000, &mut here));
+    assert!(
+        first == [unlisted_line("", "down")] && listed.is_empty() && again == first,
+        "a listing that fails in the same words after one that worked is told again, as on \
+         main: {first:?} {listed:?} {again:?}"
+    );
+}
+
+#[test]
 fn a_realms_listing_is_held_apart_from_another_realms() {
     let state = scratch("look-unlisted-realms");
     keep(&state, C2, &heard("slack:C2:2.000000"));
@@ -327,11 +387,8 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
         refusing: Some("sessions --realm a"),
         ..machine()
     };
-    let mut unlisted = |at: u64, here: &mut Machine| -> Vec<String> {
-        look_under(&realms, &mut looking, &state, at, here)
-            .into_iter()
-            .filter(|line| line.starts_with("<4>couldn't list"))
-            .collect()
+    let mut unlisted_at = |at: u64, here: &mut Machine| -> Vec<String> {
+        unlisted(look_under(&realms, &mut looking, &state, at, here))
     };
 
     let mut told = Vec::new();
@@ -343,7 +400,7 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
         (5_000, "down 5"),
     ] {
         here.refusal = Some(why);
-        told.extend(unlisted(at, &mut here));
+        told.extend(unlisted_at(at, &mut here));
     }
     let in_a = |why: &str| unlisted_line(" in a", why);
     assert_eq!(
@@ -359,7 +416,7 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
     );
     here.refusing = Some("sessions --realm b");
     here.refusal = Some("down");
-    let other = unlisted(6_000, &mut here);
+    let other = unlisted_at(6_000, &mut here);
     assert_eq!(
         other,
         [unlisted_line(" in b", "down")],

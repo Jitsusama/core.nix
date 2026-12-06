@@ -1,10 +1,10 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
-//! says, why the machines couldn't all be listed when that changes, and
-//! why the waits couldn't be kept when that changes. It hands its lines to
-//! the caller rather than printing them, and takes its clock and its runs
-//! from the caller, so a case can step the clock between two looks and see
-//! what each says, and when, and what each leaves on disk.
+//! says, why the machines couldn't all be listed, told as [`Unlisted`]
+//! says, and why the waits couldn't be kept when that changes. It hands
+//! its lines to the caller rather than printing them, and takes its clock
+//! and its runs from the caller, so a case can step the clock between two
+//! looks and see what each says, and when, and what each leaves on disk.
 //!
 //! Each look reads every stamp later than its clock as now, the journal's
 //! and the carrier's alike, whether or not anything fails in it, and keeps
@@ -16,7 +16,9 @@
 //! failures the lots meet are kept only once they have all answered, so a
 //! restart among them still tries those machines again at once; they are
 //! kept before any line about the lots is told, so a caller that stalls or
-//! fails on a line can't keep them from disk.
+//! fails on a line can't keep them from disk. The early keep's line is the
+//! one told ahead of the lots, so a caller stalled on it holds back that
+//! look's gives: a warning that a restart now loses the waits is worth that.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -128,22 +130,29 @@ const TELL_AGAIN_MS: u64 = 3_600_000;
 const TELLS_AN_HOUR: usize = 4;
 
 /// Each line told within the hour of why the machines couldn't all be
-/// listed, with when, by what couldn't be listed: the words of the line
-/// before its first colon, which name the realm, so one realm's failing
-/// words hold back none of another's.
+/// listed, by what couldn't be listed: the words of the line before its
+/// first ": ", which name the realm, so one realm's failing words hold
+/// back none of another's.
 #[derive(Default)]
 struct Unlisted {
-    said: BTreeMap<String, Vec<(String, u64)>>,
+    said: BTreeMap<String, Vec<Said>>,
+}
+
+/// One line told of a realm's listing: when, and whether it still holds
+/// back the same words, as it does until a look in which its realm
+/// doesn't fail.
+struct Said {
+    line: String,
+    at: u64,
+    holds: bool,
 }
 
 impl Unlisted {
     /// Reads each line told later than `at` as told at `at`, as
     /// [`Told::read_as_now`] does.
     fn read_as_now(&mut self, at: u64) {
-        for said in self.said.values_mut() {
-            for (_, when) in said {
-                *when = (*when).min(at);
-            }
+        for said in self.said.values_mut().flatten() {
+            said.at = said.at.min(at);
         }
     }
 
@@ -152,28 +161,46 @@ impl Unlisted {
     /// when it wasn't within the hour and fewer than [`TELLS_AN_HOUR`] of
     /// its realm's were, as [`Told`] holds a failing give, so a failure
     /// that lasts is told hourly and words that change at every look cost
-    /// a few lines an hour, not one a look. A listing that works forgets
-    /// nothing, unlike a give that works, since a node that fails and lists
-    /// by turns would otherwise cost a line every other look: a failure
-    /// after it in words told within the hour isn't told again, and one in
-    /// a fifth wording waits out the hour, untold if it ends sooner.
+    /// a few lines an hour, not one a look. A look in which a realm doesn't
+    /// fail, as one with no stop standing doesn't list at all, lets the
+    /// same words be told again but keeps its count, unlike a give that
+    /// works: a failure that comes back, or meets a new stop, is told, while
+    /// a node that fails and lists by turns costs four lines an hour, not
+    /// one every other look. A fifth within the hour waits it out, untold
+    /// if it ends sooner.
     fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
-        self.said.retain(|_, said| {
-            said.retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
+        let failing: Vec<(String, String)> = listing
+            .iter()
+            .map(|why| {
+                let line = one_line(why, "; ");
+                let what = line
+                    .split_once(": ")
+                    .map_or(line.as_str(), |(what, _)| what)
+                    .to_owned();
+                (what, line)
+            })
+            .collect();
+        self.said.retain(|what, said| {
+            said.retain(|one| at < one.at.saturating_add(TELL_AGAIN_MS));
+            if !failing.iter().any(|(realm, _)| realm == what) {
+                for one in said.iter_mut() {
+                    one.holds = false;
+                }
+            }
             !said.is_empty()
         });
         let mut lines = Vec::new();
-        for why in listing {
-            let line = one_line(why, "; ");
-            let what = line
-                .split_once(": ")
-                .map_or(line.as_str(), |(what, _)| what);
-            let said = self.said.entry(what.to_owned()).or_default();
-            if said.len() < TELLS_AN_HOUR && !said.iter().any(|(told, _)| *told == line) {
+        for (what, line) in failing {
+            let said = self.said.entry(what).or_default();
+            if said.len() < TELLS_AN_HOUR && !said.iter().any(|one| one.holds && one.line == line) {
                 lines.push(format!(
                     "<4>couldn't list every machine to give a stop: {line}"
                 ));
-                said.push((line, at));
+                said.push(Said {
+                    line,
+                    at,
+                    holds: true,
+                });
             }
         }
         lines
@@ -582,6 +609,43 @@ mod tests {
             ],
             [0, 1],
             "until an hour from the first, when it is told"
+        );
+    }
+
+    #[test]
+    fn a_look_a_realm_doesnt_fail_in_lets_its_words_be_told_again_within_its_four() {
+        let mut unlisted = Unlisted::default();
+        let a = |why: &str| format!("couldn't list the sessions in a: {why}");
+        let b = |why: &str| format!("couldn't list the sessions in b: {why}");
+        let mut told = |listing: &[String], at: u64| unlisted.tells(listing, at).len();
+        assert_eq!(
+            [
+                told(&[a("down")], 0),
+                told(&[a("down")], 1),
+                told(&[], 2),
+                told(&[a("down")], 3)
+            ],
+            [1, 0, 0, 1],
+            "the same words after a look that didn't fail are told again"
+        );
+        assert_eq!(
+            [
+                told(&[b("down")], 4),
+                told(&[a("down")], 5),
+                told(&[a("down")], 6)
+            ],
+            [1, 1, 0],
+            "a look where only another realm fails is one this realm didn't fail in"
+        );
+        assert_eq!(
+            [
+                told(&[], 7),
+                told(&[a("down")], 8),
+                told(&[], 9),
+                told(&[a("down")], 10)
+            ],
+            [0, 1, 0, 0],
+            "but a realm failing and listing by turns is told four times within the hour"
         );
     }
 }
