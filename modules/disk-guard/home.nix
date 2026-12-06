@@ -379,7 +379,7 @@ in
         # it runs, Podman's prune among them, which need more than the guard
         # does.
         MemoryHigh = "256M";
-        MemoryMax = "512M";
+        MemoryMax = "0512M";
         # A command that still overruns it is killed and journaled, never
         # the guard.
         OOMPolicy = "continue";
