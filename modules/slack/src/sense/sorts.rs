@@ -13,16 +13,22 @@
 //! or can't find, rests [`RESTS_UNSAID`] asking rounds before it is
 //! asked again, and that rest is kept whether or not a unit still names
 //! it, so a cell saying ids of its own choosing costs the person's
-//! sign-in one ask for each and no more. One the asking stopped at
-//! twice, with no answer of it between and no more than
-//! [`STOP_HELD`] asking rounds apart, rests as a unit Slack wouldn't
-//! read does, so a conversation Slack answers badly of doesn't stop
+//! sign-in one ask for each and no more.
+//!
+//! Every stop of the asking is held here against the conversation
+//! asked of, whether Slack was asked its sort or what a unit of it
+//! holds ([`Sorts::stopped`]). One the asking stopped at twice, with
+//! no answer of it between and fewer than [`STOP_HELD`] asking rounds
+//! apart, rests as a unit Slack wouldn't read does, and every unit of
+//! it with it, so a conversation Slack answers badly of doesn't stop
 //! every round. A stop is held by its age alone, whatever names its
 //! conversation and wherever else the asking stops meanwhile, so no
-//! cell's choice of units unsays one. One that rested before rests
-//! again at its first stop, for as long as anything names it, so it
-//! stops one round each time its rest ends and no more; a rest
-//! running is neither cut short nor made longer by a stop. Slack's
+//! cell's choice of units unsays one, and a new thread named each
+//! round is one more stop at the same conversation. One that rested
+//! before rests again at its first stop, for as long as anything
+//! names it and until Slack answers of it, so it stops one round each
+//! time its rest ends and no more; a rest running is neither cut
+//! short nor made longer by a stop. Slack's
 //! answer is its word for a conversation only where it names the one
 //! asked of; the first that names another, or none, is said in the
 //! journal by the id asked, since were Slack's answer to change its
@@ -55,8 +61,8 @@ pub const STOP_HELD: u32 = RESTS_UNREAD;
 pub struct Sorts {
     /// What sort Slack answered each conversation is.
     learned: BTreeMap<String, Sort>,
-    /// Each conversation Slack wouldn't say the sort of, or stopped at
-    /// two times running, and the asking rounds it rests yet: none once
+    /// Each conversation Slack wouldn't say the sort of, or the asking
+    /// stopped at twice, and the asking rounds it rests yet: none once
     /// its rest is over, when it is kept only while something names it.
     /// So it holds no more than were asked of in as many rounds as the
     /// longest rest, each costing an ask to add, and those named.
@@ -87,7 +93,7 @@ impl Sorts {
     }
 
     /// Whether `id` is left unasked for now, Slack having said no sort
-    /// of it or stopped at it.
+    /// of it or the asking having stopped at it.
     pub fn rests(&self, id: &str) -> bool {
         self.unsaid.get(id).is_some_and(|rests| *rests > 0)
     }
@@ -109,25 +115,13 @@ impl Sorts {
 
     /// Keeps what Slack `said` when asked what sort of conversation
     /// `id` is, none where it gave no answer. One it won't say the sort
-    /// of, or answers of another than `id`, rests, and is unread. A stop
-    /// is held ([`STOP_HELD`]), but for the second at one `id` while
-    /// the first is, or the first at one that rested before, which
-    /// rests it; one at an `id` whose rest runs yet changes nothing;
-    /// and only an answer of `id` itself unsays a stop at it.
+    /// of, or answers of another than `id`, rests, and is unread. A
+    /// stop keeps nothing: whoever asked says it ([`Sorts::stopped`]),
+    /// as of a stop at what a unit holds, so each is held once. Any
+    /// answer of `id` itself unsays a stop at it.
     pub(super) fn took(&mut self, id: &str, said: Option<&Value>) -> Result<Sort, Short> {
         let sort = match said.map(short) {
-            None | Some(Some(Short::Stop)) => {
-                // Nothing asks of one at rest; were it asked, its rest
-                // stands as it is.
-                if !self.rests(id) {
-                    if self.stopped.remove(id).is_some() || self.unsaid.contains_key(id) {
-                        self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
-                    } else {
-                        self.stopped.insert(id.to_owned(), STOP_HELD);
-                    }
-                }
-                return Err(Short::Stop);
-            }
+            None | Some(Some(Short::Stop)) => return Err(Short::Stop),
             Some(Some(_)) => None,
             Some(None) => {
                 let of = said.filter(|said| is_of(said, id));
@@ -145,6 +139,36 @@ impl Sorts {
         self.unsaid.remove(id);
         self.learn(id, sort);
         Ok(sort)
+    }
+
+    /// Takes that the asking stopped at the conversation `id`, asked
+    /// its sort or what a unit of it holds, and answers whether it
+    /// rests now. A stop is held ([`STOP_HELD`]), but for the second at
+    /// one `id` while the first is, or the first at one that rested
+    /// before, which rests it; one at an `id` whose rest runs yet
+    /// changes nothing.
+    pub fn stopped(&mut self, id: &str) -> bool {
+        // Nothing asks of one at rest; were it asked, its rest stands
+        // as it is.
+        if !self.rests(id) {
+            if self.stopped.remove(id).is_some() || self.unsaid.contains_key(id) {
+                self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
+            } else {
+                self.stopped.insert(id.to_owned(), STOP_HELD);
+            }
+        }
+        self.rests(id)
+    }
+
+    /// Takes that Slack answered of what a unit of the conversation
+    /// `id` holds, whatever it answered: the stop held at it is unsaid,
+    /// and so is that it rested before, as its sort being said unsays
+    /// both. A rest that runs yet stands.
+    pub fn answered(&mut self, id: &str) {
+        self.stopped.remove(id);
+        if self.unsaid.get(id) == Some(&0) {
+            self.unsaid.remove(id);
+        }
     }
 
     /// Says in `notes` the first conversation Slack answered of another

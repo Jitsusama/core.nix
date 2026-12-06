@@ -132,16 +132,17 @@ fn a_stop_that_rests_a_unit_again_forgets_no_stop_at_another() {
 
 #[test]
 fn a_stop_at_a_unit_is_held_by_its_age_and_no_longer() {
-    let read = ten_channels();
+    let others = shaped(&["slack/harbour/channels/C2"]);
     let c1 = ["C1".to_owned()];
-    // The asking rounds that go by between two stops at one unit, none
-    // of them answered of it.
+    // The asking rounds that go by between two stops at one unit, its
+    // cell having dropped it after the first and named it again for
+    // the second.
     let stopped_twice = |between: u32| {
         let mut sense = sense();
         answer(&mut sense, &c1, Some(Short::Stop));
         sense.resting = 0;
         for _ in 0..between {
-            sense.due(&read, false);
+            sense.due(&others, false);
         }
         answer(&mut sense, &c1, Some(Short::Stop));
         sense
@@ -231,7 +232,10 @@ fn a_unit_that_rested_rests_again_at_its_first_stop() {
         Some(&RESTS_UNREAD),
         "one stop rests a unit that rested before, so it doesn't stop the round after too"
     );
-    assert_eq!(sense.stopped_at, None, "and no stop is counted against it");
+    assert!(
+        !sense.sorts.rests("C0"),
+        "and no other unit of its conversation rests for the one stop"
+    );
     for round in 0..RESTS_STOPPED {
         assert_eq!(
             asked(&mut sense, &read),

@@ -138,8 +138,9 @@ fn asked(sense: &mut Sense, read: &[(Unit, Wanted)]) -> Vec<String> {
 fn answer(sense: &mut Sense, channels: &[String], short: Option<Short>) -> String {
     let mut notes = Vec::new();
     for channel in channels {
-        let unit = unit(&format!("slack/harbour/channels/{channel}"));
-        if !sense.answered(&unit, short, &mut notes) {
+        let read = shaped(&[&format!("slack/harbour/channels/{channel}")]);
+        let (unit, wanted) = &read[0];
+        if !sense.answered(unit, wanted, short, &mut notes) {
             break;
         }
     }
@@ -174,9 +175,9 @@ fn a_conversation_slack_says_is_direct_is_read_for_no_cell() {
     );
     // Slack answers that C7 is a group's direct message.
     sense.sorts.learn("C7", Sort::Direct);
-    let c7 = unit("slack/harbour/channels/C7/1796497200.000200");
+    let (c7, of_c7) = &wants[1];
     assert!(
-        sense.answered(&c7, Some(Short::Direct), &mut Vec::new()),
+        sense.answered(c7, of_c7, Some(Short::Direct), &mut Vec::new()),
         "the round goes on past it"
     );
     assert_eq!(
