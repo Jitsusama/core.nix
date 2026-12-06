@@ -246,11 +246,13 @@ The harness mesh's messages and presence, carried between machines:
   that machine has. Otherwise `cordoned` is null and `why` says which:
   `no_reading`, none kept that this build reads; `old_reading`;
   `none_held`; `kept`; `absent`, the node's machines lacking it now;
-  `kit_unheard`, the node's file of kits not holding the machine's;
+  `kit_unheard`, the machine carrying no kit, a refused one or one
+  the node's file of kits doesn't hold;
   `no_bite`; `another`, `lately` or `unread`. The file is the loop's
   own, `{"v": 1, "at": "…Z", "cordoned": ["skiff"]}`, written and
-  renamed into place in a folder only the loop's account may write,
-  with no write bit but its owner's. It is written again each pass a
+  renamed into place with no write bit but its owner's, in a folder
+  of the loop's account that no other may write: where the folder
+  isn't that, the command ends as it starts. It is written again each pass a
   cordon stands, so its `at` is no older than the loop's last pass and
   whatever reads it can tell a loop that stopped; and written naming
   none, with the machine as its `lifted`, the pass the cordon lifts.
@@ -258,13 +260,17 @@ The harness mesh's messages and presence, carried between machines:
   alone: while it named another machine or lifted another that
   lately, by its own `at`, no other is named, `another` lifting the
   one it names and `lately` leaving the file as it is, and the machine
-  it lifted may be named again at once. A file that isn't the loop's
-  own, or says a time ahead of now, is replaced by a lifted one
-  (`unread`) and ten minutes are waited from there. Where the file
+  it lifted may be named again at once. A cordon ten minutes old
+  lapsed with the loop that stopped writing it, so where none is
+  wanted it is left as it stands. A file that isn't the loop's own,
+  or says a time ahead of now, is replaced by a lifted one (`unread`),
+  which says the machine a file ahead of now named, and ten minutes
+  are waited from there. Where the file
   can't be kept the line says so as its `unkept`, and where the node
   must be asked and doesn't answer nothing is decided, printed or
   written: either ends a single pass badly, and `--follow` says it
-  and goes on. It holds nothing between passes, and no unit runs it.
+  and goes on. It holds nothing between passes, every pass acts, one
+  run by hand too, and no unit runs it.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a

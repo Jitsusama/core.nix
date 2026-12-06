@@ -5244,13 +5244,18 @@ fn machines_said(socket: &Path) -> io::Result<Vec<mycelium::facts::Machine>> {
 /// are read again each pass, as the node keeps hearing them. A pass
 /// that couldn't keep its file, or that had to ask the node and got no
 /// answer, so decided nothing, is said: it ends a single pass badly,
-/// and a follower goes on to the next.
+/// and a follower goes on to the next. Before any pass it ends where
+/// the file's folder isn't this account's alone to write.
 fn pack(socket: &Path, asked: PackAsked) -> io::Result<()> {
     let PackAsked {
         cordon,
         follow,
         here,
     } = asked;
+    let unowned = |why| format!("{} can't be the loop's file: {why}", cordon.display());
+    mycelium::balance::Cordon::owned(&cordon)
+        .map_err(unowned)
+        .map_err(io::Error::other)?;
     let state = here.state.unwrap_or_else(place::state);
     loop {
         let began = std::time::Instant::now();

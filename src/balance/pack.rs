@@ -543,6 +543,33 @@ impl Cordon {
         }
     }
 
+    /// Whether `file` lies in a folder a loop may keep it in: one of
+    /// this account's own that no other may write, since whoever can
+    /// write there can say what is cordoned, or leave there what a
+    /// pass can't read or replace.
+    ///
+    /// # Errors
+    ///
+    /// Saying what its folder is instead.
+    pub fn owned(file: &Path) -> Result<(), String> {
+        use std::os::unix::fs::MetadataExt as _;
+        let folder = match file.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder,
+            _ => Path::new("."),
+        };
+        let about = fs::metadata(folder).map_err(|error| format!("its folder: {error}"))?;
+        if !about.is_dir() {
+            return Err("its folder is a file".to_owned());
+        }
+        if about.uid() != rustix::process::geteuid().as_raw() {
+            return Err("its folder is another account's".to_owned());
+        }
+        if about.mode() & 0o022 != 0 {
+            return Err("its folder may be written by its group or anyone".to_owned());
+        }
+        Ok(())
+    }
+
     /// What `file` holds. Only one of this shape, naming one machine
     /// at most and written at a time it says, is a loop's own.
     #[must_use]
@@ -567,8 +594,7 @@ impl Cordon {
     /// beside it, made new so no link there is followed and writable
     /// by its owner alone, synced, then renamed into place, so a
     /// reader never sees half of one. The folder must be the loop's
-    /// own to write: anyone who can write there can say what is
-    /// cordoned.
+    /// own alone to write ([`Cordon::owned`]).
     ///
     /// # Errors
     ///
@@ -634,8 +660,9 @@ pub enum Why {
     Kept,
     /// The node's machines now lack the machine named.
     Absent,
-    /// The node never heard the kit the machine named carries, so
-    /// whether it is the newest is unknown.
+    /// The machine named carries no kit this node heard and takes:
+    /// none, a refused one or one never heard. Nothing is cordoned
+    /// there, whatever a cordon might bite for.
     KitUnheard,
     /// A cordon on the machine named would bite for nothing.
     NoBite,
@@ -842,9 +869,12 @@ fn wanted(
 /// ten minutes by its own time lets no other be named, and a lifted
 /// one is left as it is until then, so its time stays the time of the
 /// lift. The machine a file lifted may be named again at once, so a
-/// minute that lifts it costs it that minute. A file that isn't a
-/// loop's own, or says a time ahead of now, is replaced by a lifted
-/// one, and a window is waited from there.
+/// minute that lifts it costs it that minute. A cordon a window old
+/// lapsed with the loop that stopped writing it, so where none is
+/// wanted it is left as it stands and begins no window. A file that
+/// isn't a loop's own, or says a time ahead of now, is replaced by a
+/// lifted one, which says the machine a file ahead of now named, and
+/// a window is waited from there.
 #[must_use]
 pub fn act(
     latest: Option<&Reading>,
@@ -864,7 +894,13 @@ pub fn act(
     let stood = own.and_then(|(kept, _)| kept.cordoned.first().map(String::as_str));
     let last = stood.or_else(|| own.and_then(|(kept, _)| kept.lifted.as_deref()));
     let lately = own.is_some_and(|(_, lately)| lately);
-    let lifted = || Cordon::lifting(stood, now);
+    // What a file ahead of now names: no time to count from, but still
+    // the one machine that was cordoned.
+    let ahead = match standing {
+        Standing::Kept(kept) if own.is_none() => kept.cordoned.first().or(kept.lifted.as_ref()),
+        _ => None,
+    };
+    let lifted = || Cordon::lifting(stood.or(ahead.map(String::as_str)), now);
     let wanted = wanted(latest, stands, now);
     let (cordoned, why, bites, beside, file) = match wanted {
         Ok(wanted) if unread => {
@@ -886,7 +922,7 @@ pub fn act(
         }
         Ok(wanted) => (None, Why::Lately, Vec::new(), Some(wanted.beside), None),
         Err((why, beside)) => {
-            let file = (unread || stood.is_some()).then(lifted);
+            let file = (unread || (stood.is_some() && lately)).then(lifted);
             (None, why, Vec::new(), beside, file)
         }
     };
