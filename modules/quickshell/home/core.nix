@@ -58,6 +58,7 @@
   "launcher/Parts.js"
   "launcher/Fading.js"
   "launcher/Showing.js"
+  "launcher/SearchStands.js"
   "launcher/Seen.js"
   "launcher/Pacing.js"
   "launcher/Felt.js"

@@ -29,8 +29,10 @@
       cp ${../launcher/Code.qml} source-Code.txt
       cp ${../launcher/Emoji.qml} source-Emoji.txt
       cp ${../launcher/Provider.qml} source-Provider.txt
+      cp ${../launcher/ReadyRows.qml} source-ReadyRows.txt
       cp ${../launcher/Quests.qml} source-Quests.txt
       cp ${../../chrome/Tabs.qml} source-Tabs.txt
+      cp ${../launcher/SearchStands.js} SearchStands.js
       cp ${../launcher/Showing.js} Showing.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

@@ -9,9 +9,12 @@
 // the launcher draws, with nothing it doesn't.
 import QtQuick
 import "Beside.js" as Beside
+import "SearchStands.js" as SearchStands
 import "Showing.js" as Showing
 
 QtObject {
+    id: cases
+
     Component.onCompleted: {
         try {
             run();
@@ -22,6 +25,35 @@ QtObject {
     }
 
     property int failed: 0
+
+    // A ReadyRows as SearchStands reads one and the link it searches over, only
+    // the properties a search's state says, and the report as the launcher binds
+    // it with reports on, each making counted.
+    property QtObject wired: QtObject {
+        property int asked: 0
+        property var awaited: ({})
+        property var wire: null
+        property int linesHeard: 0
+    }
+    property QtObject searched: QtObject {
+        property string asking: "tada"
+        property string reasked: ""
+        property string lostTwice: ""
+        property var found: ({ words: null, keys: [], found: 0 })
+        property var lost: null
+        property string typedAsking: ""
+        property string typedReasked: ""
+        property var typedLost: null
+        property int searchesEnded: 0
+        property bool searchless: false
+        property QtObject link: cases.wired
+    }
+    readonly property var reports: ({ made: 0 })
+    readonly property string report: {
+        reports.made += 1;
+        const held = [{ row: { from: { searchedThrough: cases.searched } } }];
+        return JSON.stringify(SearchStands.placeTurns(held));
+    }
 
     function expect(what, got, wanted) {
         if (JSON.stringify(got) !== JSON.stringify(wanted)) {
@@ -256,45 +288,79 @@ QtObject {
         ];
         expect("a session is shown by its row or its drawer, never by On's want or a place",
             shown, [true, true, false, false, false, false]);
-        // A call for the showing report says how the held place's own search
-        // stands, so a check whose rows never came inside a place says why: the
-        // deepest step held whose source says one, and nothing at home or where
-        // none does. `unasked` is a source as Provider makes it, saying none.
-        const stands = { asking: "tada", asked: 2, awaiting: ["7"], wire: true, heard: 40 };
-        const emoji = { row: { name: "Emoji", from: { searchState: () => stands } } };
-        const unasked = { row: { name: "Desktop", from: { searchState: () => null } } };
+        // The showing report says how the held place's own search stands, so a
+        // check whose rows never came inside a place says why: the turns of the
+        // rows its source searches through, as ReadyRows says its own state.
+        const rowsAsking = asking => ({ asking, reasked: "", lostTwice: "",
+            found: { words: "ta", keys: ["a", "b"], found: 5 }, lost: { words: "tad" },
+            typedAsking: "", typedReasked: "", typedLost: { within: "row", words: "t" },
+            searchesEnded: 1, searchless: false,
+            link: { asked: 2, awaited: { 7: true }, wire: {}, linesHeard: 40 } });
+        const stands = { asking: "tada", reasked: "", lostTwice: "", foundWords: "ta",
+            keysHeld: 2, foundAll: 5, lost: "tad", typedAsking: "", typedReasked: "",
+            typedLost: "row\nt", ended: 1, searchless: false };
+        const linked = { asked: 2, awaiting: ["7"], wire: true, heard: 40 };
+        expect("a search's turns and its link's counters are said apart",
+            [SearchStands.turns(rowsAsking("tada")), SearchStands.link(rowsAsking("tada")),
+                SearchStands.link(Object.assign(rowsAsking(""), { link: null }))],
+            [stands, linked, { asked: null, awaiting: [], wire: false, heard: null }]);
+        const emoji = { row: { name: "Emoji", from: { searchedThrough: rowsAsking("tada") } } };
+        const above = { row: { name: "Programs", from: { searchedThrough: rowsAsking("") } } };
+        const unasked = { row: { name: "Desktop", from: { searchedThrough: null } } };
         const sourceless = { row: { name: "Smileys" } };
         expect("a held place says how its own search stands",
-            Showing.placeSearch([emoji]), stands);
-        expect("a step beneath it says the place's still, with no source or one saying none",
-            [Showing.placeSearch([unasked, emoji, sourceless]),
-                Showing.placeSearch([emoji, unasked])], [stands, stands]);
-        const above = { row: { name: "Programs", from: { searchState: () => ({ asking: "" }) } } };
-        expect("of two places held, each saying one, the deeper's is said",
-            Showing.placeSearch([above, emoji]), stands);
-        expect("home says none, a place whose source says none, and a step with no source",
-            [Showing.placeSearch([]), Showing.placeSearch([unasked]),
-                Showing.placeSearch([sourceless, { row: { from: {} } }]),
-                Showing.placeSearch([null, {}])],
+            SearchStands.placeTurns([emoji]), stands);
+        expect("a step beneath it says the place's still, with no source or one searching none",
+            [SearchStands.placeTurns([unasked, emoji, sourceless]),
+                SearchStands.placeTurns([emoji, unasked])], [stands, stands]);
+        expect("of two places held, each searching, the deeper's is said",
+            SearchStands.placeTurns([above, emoji]), stands);
+        expect("home says none, a place searching no daemon, and a step with no source",
+            [SearchStands.placeTurns([]), SearchStands.placeTurns([unasked]),
+                SearchStands.placeTurns([sourceless, { row: { from: {} } }]),
+                SearchStands.placeTurns([null, {}])],
             [null, null, null, null]);
-        // It's added to the call's answer, the report as it was made left whole.
-        const made = JSON.stringify({ open: true, held: ["Emoji"], typed: "tada" });
-        expect("the call's answer is the report with the place's search at its end",
-            [JSON.parse(Showing.withPlaceSearch(made, [emoji])),
-                JSON.parse(Showing.withPlaceSearch(made, []))],
-            [{ open: true, held: ["Emoji"], typed: "tada", placeSearch: stands },
-                { open: true, held: ["Emoji"], typed: "tada", placeSearch: null }]);
+        // A call for the report adds the link's counters to its answer, the report
+        // as it was made left whole.
+        const made = JSON.stringify({ open: true, held: ["Emoji"], placeSearch: stands });
+        expect("the call's answer is the report with the place's link at its end",
+            [JSON.parse(SearchStands.withPlaceLink(made, [emoji])),
+                JSON.parse(SearchStands.withPlaceLink(made, []))],
+            [{ open: true, held: ["Emoji"], placeSearch: stands, placeLink: linked },
+                { open: true, held: ["Emoji"], placeSearch: stands, placeLink: null }]);
+        // With reports on the report is a binding, made again when anything it read
+        // moves, as `report` here is of the same turns: lines heard, asks sent and
+        // finds awaited with no turn make none, and a turn makes exactly one.
+        const before = reports.made;
+        wired.linesHeard += 1;
+        wired.linesHeard += 1;
+        wired.asked += 1;
+        wired.awaited = { 7: true };
+        wired.wire = {};
+        expect("lines heard, asks sent and finds awaited with no turn make no new report",
+            [reports.made - before, JSON.parse(report).lost], [0, null]);
+        searched.lost = { words: "tada" };
+        expect("a loss with rows unchanged makes exactly one, saying it",
+            [reports.made - before, JSON.parse(report).lost], [1, "tada"]);
+        searched.searchless = true;
+        expect("and a daemon that can't search one more",
+            [reports.made - before, JSON.parse(report).searchless], [2, true]);
         // The launcher's own source, which the check copies beside this file, since
-        // only the running launcher answers the call: the call adds it, and the
-        // report itself reads none of it, since with reports on the report is made
-        // again when anything it read moves, as a link's count of lines does.
+        // only the running launcher makes the report and answers the call: the
+        // report says the turns, the call adds the link, and the report reads none
+        // of the link. And ReadyRows' own, whose state is these two parts.
         const view = Beside.text(Qt.resolvedUrl("launcher-view.txt"));
-        expect("the launcher's showing call adds the held place's search, and its report"
-            + " reads none of it",
-            [view.includes("            return Held.answered(() => "
-                + "Showing.withPlaceSearch(root.showing(), root.held),\n"),
-                view.includes("placeSearch:"), view.split("Showing.placeSearch(").length,
-                view.split("Showing.withPlaceSearch(").length], [true, false, 1, 2]);
+        expect("the launcher's report says the held place's turns, its call adds the link,"
+            + " and nothing else of it reads the link",
+            [view.includes("\n            placeSearch: SearchStands.placeTurns(root.held),\n"),
+                view.includes("            return Held.answered(() => "
+                    + "SearchStands.withPlaceLink(root.showing(), root.held),\n"),
+                ["link(", "turns(", "placed("]
+                    .filter(part => view.includes(`SearchStands.${part}`)),
+                view.split(".searchState").length], [true, true, [], 2]);
+        expect("a ReadyRows says its search's state from the same two parts",
+            Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
+                + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
         // Every source that searches its daemon through ReadyRows names it as what
         // it searches through, or its place would say none as home does.
         expect("a source says the state of the rows it names as searched through",
@@ -302,7 +368,7 @@ QtObject {
                 "        return searchedThrough?.searchState() ?? null;\n"].filter(line =>
                 !Beside.text(Qt.resolvedUrl("source-Provider.txt")).includes(line)), []);
         const searching = ["Applications", "Capture", "Code", "Emoji", "Quests", "Tabs"];
-        expect("each source that searches a daemon says how its search stands",
+        expect("each source that searches a daemon names the rows it searches through",
             searching.filter(name => {
                 const source = Beside.text(Qt.resolvedUrl(`source-${name}.txt`));
                 return !source.includes("ready.search(")
