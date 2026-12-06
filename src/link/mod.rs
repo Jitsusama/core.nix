@@ -36737,6 +36737,32 @@ mod tests {
         );
     }
 
+    // What a machine's end answered is that end's own words, as long
+    // as it chose: the log quotes their first 200 letters, no more.
+    #[tokio::test]
+    async fn the_log_quotes_what_a_node_that_knows_no_run_answered_cut_short() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let hello = realm("tern").hello();
+        let (mut lines, mut far_writing) = skiff_asking_tern_as(dir.path(), hello, &asks).await;
+        let before = crate::lines::said().len();
+        let long = format!("{TERN_KNOWS_NO_RUN}{}", "x".repeat(400));
+        let run = run_tern_hears(&asks, &mut lines).await;
+        tern_fails(&mut far_writing, run, &long).await;
+        let said = crate::lines::said().into_iter().skip(before);
+        let told: Vec<String> = said
+            .filter(|line| line.contains("too old to run"))
+            .collect();
+        let [told] = told.as_slice() else {
+            panic!("the log says so once: {told:?}");
+        };
+        let kept = 200 - TERN_KNOWS_NO_RUN.chars().count();
+        assert!(
+            told.contains(&"x".repeat(kept)) && !told.contains(&"x".repeat(kept + 1)),
+            "it quotes 200 letters of what was answered: {told}"
+        );
+    }
+
     // An end older than the frame skips it as one it can't read, and its
     // asker would wait on an answer that never comes.
     #[tokio::test]
