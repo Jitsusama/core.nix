@@ -18549,6 +18549,9 @@ mod tests {
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
+    // Kept apart for the same reason: a seat carried from a room
+    // beside to a machine that keeps which one made it.
+    mod beside;
     mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
@@ -29623,12 +29626,36 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
-        for session in ["s1", QUEST] {
+        // The mark is this node's own judgement of who asked. An
+        // agent that says its start is the person's carry is sent on
+        // unmarked, so no room takes its word for one (KP0L6A
+        // 2a866da3, 6 December 2026).
+        for (session, forged) in [("s1", false), (QUEST, false), ("s1", true)] {
             let one = crate::carry::Done {
                 session: session.to_owned(),
                 started_before: None,
             };
-            let arriving = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+            let arriving = Start {
+                carries: forged,
+                ..crate::carry::arriving(QUEST, "skiff", "tern", &one, None)
+            };
+            if forged {
+                // Tern's ground is said as firm as skiff's, so an
+                // agent's start may go there at all.
+                declares_runs(&socket, true);
+                let firm = facts::Machine {
+                    state: Readiness::Ready,
+                    fences_held: true,
+                    ..fenced("tern", &["remote"])
+                };
+                let told = [
+                    link::Frame::Machine(Box::new(firm)),
+                    runs_on_tern("s-told", "TOLD01"),
+                ];
+                says(&mut tern.writing, &told).await;
+                listed(socket.clone(), "s-told").await;
+                asks_below(&socket, P7001);
+            }
             // Tern never answers it, so the ask is left as the test ends.
             let asking = tokio::spawn(ask(socket.clone(), Request::Start(arriving)));
             let sent = async {
@@ -29644,6 +29671,12 @@ esac
                 .await
                 .expect("skiff asks tern in time");
             asking.abort();
+            if forged {
+                let its = crate::carry::arrives(&start.command).map(|its| its.session.to_owned());
+                assert_eq!(its.as_deref(), Some("s1"), "the agent's ask: {start:?}");
+                assert!(!start.carries, "an agent's word marks none: {start:?}");
+                continue;
+            }
             let taken = crate::carry::sibling_arrival(&start, "skiff", "tern")
                 .map(|asked| (asked.arrives.session.to_owned(), asked.ordered.is_some()));
             assert_eq!(taken, Ok((session.to_owned(), false)), "{start:?}");
