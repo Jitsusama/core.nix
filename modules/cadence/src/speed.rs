@@ -7,9 +7,23 @@ use std::collections::BTreeMap;
 
 use crate::day::median;
 
+/// The tag the launcher's own lines open with in the shell's journal.
+const TAG: &str = "launcher: ";
+
+/// How long an opening may take to answer his keys, in ms, as
+/// docs/design.md's Latency Budgets set it: the day's bar for it.
+pub const USABLE_WITHIN: f64 = 30.0;
+
 /// The day's launcher figures, from `journalctl --user -u quickshell -o
 /// cat`, each keyed as `MEASURES` names it. A figure with no lines behind
-/// it is left out.
+/// it is left out. Only the launcher's own lines are read (see `own`),
+/// with the colours `-o cat` gives them taken off (see `plain`).
+///
+/// An opening shut, asked again or given up on before the launcher told
+/// it usable writes `opening not usable`, which isn't read here: what
+/// its wait holds differs with how its watch ended (a pick's closing is
+/// his, not the opening's), and the hour's figure in call-under-load
+/// reads that from the line. The day's is the median of those told.
 #[must_use]
 pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut presented = Vec::new();
@@ -19,7 +33,8 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut changes = Batches::default();
     let mut drawers = Batches::default();
     for line in journal.lines() {
-        let Some((_, said)) = line.split_once("launcher: ") else {
+        let line = plain(line);
+        let Some(said) = own(&line) else {
             continue;
         };
         if let Some(rest) = said.strip_prefix("opening presented ") {
@@ -62,6 +77,43 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     put("launcher.changes.presented", median(&changes.medians));
     put("launcher.drawers.presented", median(&drawers.medians));
     figures
+}
+
+/// `line` without the colours the shell's log writes around a line's
+/// level, which `-o cat` gives as they were written: each escape
+/// sequence, from its ESC and `[` through the letter that ends it. On 6
+/// December every line of the launcher's opened with one, so none read
+/// as its own by its first words.
+fn plain(line: &str) -> String {
+    let mut read = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\u{1b}' {
+            read.push(c);
+        } else if chars.next_if_eq(&'[').is_some() {
+            // Its numbers, through the mark that ends it.
+            for c in chars.by_ref() {
+                if ('@'..='~').contains(&c) {
+                    break;
+                }
+            }
+        }
+    }
+    read
+}
+
+/// The launcher's own words in a line of the shell's journal: what
+/// follows its tag where the tag opens the line, after the level Qt
+/// writes before a QML line. Another part of the shell that logs text
+/// from outside, a folder's name or a program's last line, can so hold
+/// the launcher's tag and a figure's words without their being read as
+/// the launcher's, within a line.
+fn own(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    let levelled = line
+        .split_once(" qml: ")
+        .filter(|(level, _)| !level.is_empty() && level.bytes().all(|b| b.is_ascii_uppercase()));
+    levelled.map_or(line, |(_, said)| said).strip_prefix(TAG)
 }
 
 /// The shell's summary lines of keys or changes: each batch's median,
@@ -203,6 +255,32 @@ followed, in the key's frame; on DP-4 at 60 Hz
         assert_eq!(
             figures, want,
             "an opening, a key or a change was misread, or a line that isn't one was read"
+        );
+    }
+
+    #[test]
+    fn only_the_launcher_s_own_lines_are_read_whatever_colours_they_wear() {
+        // The first two as `-o cat` gave them on 6 December; the third as
+        // the sessions list logs a folder's name it was handed.
+        let journal = "\
+\u{1b}[32m  INFO\u{1b}[97m qml\u{1b}[0m: launcher: opening usable 67 ms from the chord, its \
+longest stall 47 ms, 20 ms in
+\u{1b}[32m  INFO\u{1b}[97m qml\u{1b}[0m: launcher: opening presented 41 ms from the chord
+  INFO qml: sessions: x not reopened, since its folder, /a/launcher: opening usable 900 ms \
+/b, is gone
+  INFO qml: launcher: opening not usable 2133 ms from the chord, its longest stall 9 ms
+launcher: opening usable 21 ms from the chord
+";
+        let figures = launcher(journal);
+        let figure = |key: &str| figures.get(key).copied();
+        assert_eq!(
+            (
+                figure("launcher.opening.usable"),
+                figure("launcher.opening.presented")
+            ),
+            (Some(44.0), Some(41.0)),
+            "a coloured line went unread, another's words were read as the launcher's, or \
+             a wait the launcher never told usable was read as a usable time: {figures:?}"
         );
     }
 

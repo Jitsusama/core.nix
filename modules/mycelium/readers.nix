@@ -6,8 +6,13 @@
 # A reader is sense-reader (sense-reader/src/lib.rs): each round it asks
 # every realm's node what its cells sense of the source, runs the programs
 # named here for each host that holds some of it, and hands each node what
-# they found. GitHub's program is built in (changes-github/src/lib.rs),
-# wherever the machine has the broker it asks GitHub through.
+# they found, and then says to each how it stands as the source's
+# receptor (sense-reader/src/stand.rs), so the reader is a cell on
+# mycelium's networks whose record says how many units are wanted of it.
+# A unit beside the rounds' says it off once they end for good, as a
+# machine stops opening changes or the account's units stop.
+# GitHub's program is built in (changes-github/src/lib.rs), wherever the
+# machine has the broker it asks GitHub through.
 {
   config,
   lib,
@@ -48,10 +53,28 @@ let
     lib.filter (name: name != null) (lib.mapAttrsToList (_: host: host.credential) changes.hosts)
   );
   programs = lib.concatLists (lib.mapAttrsToList (_: host: host.programs) changes.hosts);
-  # The longest a round can take: a node has 15 s to say what is wanted
-  # and 30 s to take what was found, and a program a minute and a few
-  # seconds to be stopped (sense-reader/src/round.rs and run.rs).
-  longest = 30 + 45 * lib.length realms + 65 * lib.length programs;
+  # The longest a round can take: a node has 15 s to say what is wanted,
+  # 30 s to take what was found and 30 s to take how the reader stands,
+  # and a program a minute and a few seconds to be stopped
+  # (sense-reader/src/round.rs and run.rs).
+  longest = 30 + 75 * lib.length realms + 65 * lib.length programs;
+  # The nodes the reader speaks to, and how often its rounds are made,
+  # which it is said the source's receptor by. A round says the wait
+  # with its own length added (sense-reader/src/stand.rs), since the
+  # timer counts from a round's end and a node marks a receptor failing
+  # once it is three such times late.
+  spoken = [
+    "--mycelium"
+    (lib.getExe package)
+  ]
+  ++ lib.concatMap (realm: [
+    "--realm"
+    realm
+  ]) realms
+  ++ [
+    "--every"
+    (toString changes.every)
+  ];
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only
   # dots and not opening with `-`; the name a machine gives one is lowercase.
@@ -157,7 +180,14 @@ in
   # The reader's rounds, on a machine whose cells may sense a change.
   units = {
     services.sense-reader-changes = {
-      Unit.Description = "Reads the changes under review this machine's cells sense";
+      Unit = {
+        Description = "Reads the changes under review this machine's cells sense";
+        # A round ends before the reader is said off: stopping the unit
+        # that says it stops this first, so no round in flight says the
+        # reader reading once it has been said gone.
+        PartOf = [ "sense-reader-changes-stands.service" ];
+        After = [ "sense-reader-changes-stands.service" ];
+      };
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs (
@@ -166,13 +196,8 @@ in
             "changes"
             "--hosts"
             "${told}"
-            "--mycelium"
-            (lib.getExe package)
           ]
-          ++ lib.concatMap (realm: [
-            "--realm"
-            realm
-          ]) realms
+          ++ spoken
         );
         # When each host was last read, and a folder a host for its
         # programs' own marks, for the account alone.
@@ -189,8 +214,46 @@ in
         Slice = "background.slice";
       };
     };
+    # The rounds are said by the account's manager, which outlives them,
+    # so a reader taken away would read as failing until the login ends.
+    # This stands while the reader does and, stopped as a switch takes
+    # the reader away or the account's units stop, says it off to each
+    # node by a process of its own, which a node reads as gone at once.
+    # The rounds and their timer are ordered after it and part of it, so
+    # systemd stops them first however the stop begins, and the off is
+    # the last word said. A switch that only changes it, as one moving
+    # the reader's or mycelium's store path does, keeps it standing: the
+    # reader isn't leaving, so nothing says it off, and what it says as
+    # it next stops is what the units then hold.
+    services.sense-reader-changes-stands = {
+      Unit = {
+        Description = "Says the changes reader off once its rounds end for good";
+        X-SwitchMethod = "keep-old";
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/true";
+        ExecStop = lib.escapeShellArgs (
+          [
+            (lib.getExe reader)
+            "changes"
+            "--off"
+          ]
+          ++ spoken
+        );
+        # A node has 30 s to take how the reader stands.
+        TimeoutStopSec = "${toString (30 + 30 * lib.length realms)}s";
+        Slice = "background.slice";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
     timers.sense-reader-changes = {
-      Unit.Description = "Reads the changes this machine's cells sense every ${toString changes.every} s";
+      Unit = {
+        Description = "Reads the changes this machine's cells sense every ${toString changes.every} s";
+        PartOf = [ "sense-reader-changes-stands.service" ];
+        After = [ "sense-reader-changes-stands.service" ];
+      };
       Timer = {
         OnStartupSec = "1min";
         # Counted from a round's end, failed or not, so a slow round is

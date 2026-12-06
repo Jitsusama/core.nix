@@ -4,6 +4,8 @@
 
 mod support;
 
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -40,18 +42,53 @@ struct Running {
 /// Runs `portal gate room` against a node whose one session's cell is
 /// held, and joined by a shell running `script`.
 fn running(script: &str) -> Running {
+    opened(
+        json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", script]}),
+    )
+}
+
+/// What stands in for `mycelium` on the portal's path: it says the words
+/// it was run with, the socket's own as whether it is the one the portal
+/// was given, and stays as a join does.
+const MYCELIUM: &str = "#!/bin/sh
+printf '%s\\n' \"$1\" \"$3\" \"$4\" \"$5\" \"$6\"
+[ \"$2\" = \"$SOCKET_GIVEN\" ] && echo the socket it was given
+sleep 300
+";
+
+/// Runs `portal gate room` against a node whose one session's record is
+/// `session`.
+fn opened(session: serde_json::Value) -> Running {
     let node = start(
         json!([
             cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
             cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
         ]),
-        json!({"key": "session:id-GATE01", "held": "h1", "here": true,
-            "attach": ["sh", "-c", script]}),
+        session,
     );
     let home = Folder::new();
+    let tools = home.0.join("bin");
+    std::fs::create_dir(&tools).expect("a folder for the stand-in");
+    std::fs::write(tools.join("mycelium"), MYCELIUM).expect("the stand-in written");
+    std::fs::set_permissions(tools.join("mycelium"), Permissions::from_mode(0o755))
+        .expect("the stand-in made to run");
+    let path = std::env::var("PATH").expect("a path to find a shell on");
+    // Once the portal has gone, the shell it ran under says whether the
+    // terminal reads a line at a time and echoes again, as one given
+    // back does, and ends as the portal did.
+    let after = "\"$@\"; code=$?; stty -a | tr ' ;' '\\n\\n' | grep -x -e icanon -e echo \
+        | tr '\\n' ' '; exit $code";
     let words: Vec<String> = [
+        "sh",
+        "-c",
+        after,
+        "sh",
         "env",
         &format!("HOME={}", home.0.display()),
+        &format!("PATH={}:{path}", tools.display()),
+        &format!("SOCKET_GIVEN={}", node.socket.display()),
+        "MYCELIUM_REALM=harbour",
         "XDG_CONFIG_HOME=",
         PORTAL,
         "--socket",
@@ -147,6 +184,7 @@ impl Running {
             ),
             (mode.contains(TermMode::BRACKETED_PASTE), "a paste's marks"),
             (mode.contains(TermMode::FOCUS_IN_OUT), "word of focus"),
+            (!mode.contains(TermMode::LINE_WRAP), "lines unwrapped"),
             (!mode.contains(TermMode::SHOW_CURSOR), "the cursor"),
         ]
         .into_iter()
@@ -189,7 +227,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
             "its other screen",
             "the keyboard's protocol",
             "a paste's marks",
-            "word of focus"
+            "word of focus",
+            "lines unwrapped"
         ],
         "the window didn't take its terminal whole"
     );
@@ -205,6 +244,11 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         running.kept(),
         [""; 0],
         "closing it kept some of the terminal"
+    );
+    assert!(
+        running.rows().iter().any(|row| row == "icanon echo"),
+        "the terminal was left raw: {:#?}",
+        running.rows()
     );
 }
 
@@ -233,6 +277,11 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     // a machine that stopped answering ends it with 69, and is said.
     let released = running("exit 3");
     assert_eq!(released.ended(), Some(0), "a release ended it as a failure");
+    let said = released.rows().join("\n");
+    assert!(
+        said.contains("GATE01 was let go by what held it"),
+        "a window that went by itself went without a word: {said}"
+    );
     let gone = running("exit 69");
     assert_eq!(gone.ended(), Some(69));
     let said = gone.rows().join("\n");
@@ -245,6 +294,25 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     );
     let said = killed.rows().join("\n");
     assert!(said.contains("killed by a signal"), "it said: {said}");
+}
+
+#[test]
+fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from() {
+    let running = opened(json!({"key": "session:id-GATE01", "held": "h1", "here": true}));
+    let joined = [
+        "--socket",
+        "--realm",
+        "harbour",
+        "attach",
+        "h1",
+        "the socket it was given",
+    ];
+    running.until("the words the portal built, run", |rows| {
+        rows.iter()
+            .map(String::as_str)
+            .take(joined.len())
+            .eq(joined)
+    });
 }
 
 #[test]
@@ -261,6 +329,14 @@ fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
         running.kept(),
         [""; 0],
         "a signal's end kept some of the terminal"
+    );
+    assert!(
+        running
+            .rows()
+            .iter()
+            .any(|row| row.ends_with("icanon echo")),
+        "a signal's end left the terminal raw: {:#?}",
+        running.rows()
     );
 }
 

@@ -59,7 +59,8 @@ fn answer(
         let id = asked["id"].clone();
         let answer = match asked["ask"].as_str() {
             Some("hello") => json!({"id": id, "version": 1, "domain": "node"}),
-            Some("watch") => {
+            // Cells are all it holds to watch.
+            Some("watch") if asked["kind"] == "cell" => {
                 watched = true;
                 json!({"id": id, "records": *cells.lock().expect("the cells held")})
             }

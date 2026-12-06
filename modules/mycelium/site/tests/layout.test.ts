@@ -18,6 +18,7 @@ import {
   placeCells,
   R,
   type Realm,
+  RING_MIN,
   roomFor,
   type Seeded,
   type Seeds,
@@ -51,7 +52,12 @@ const looseOn = (id: string, hub: string, since = ""): Seeded => ({
 });
 
 /** A realm of the hubs given, their cells, and the machines and builders named. */
-const realmOf = (hubs: readonly Hub[], machines: string[] = [], builders: string[] = []): Realm => {
+const realmOf = (
+  hubs: readonly Hub[],
+  machines: string[] = [],
+  builders: string[] = [],
+  aside = false,
+): Realm => {
   const cells = hubs.flatMap((h) => h.cells);
   return {
     hubs: new Map(hubs.map((h) => [h.key, h])),
@@ -59,6 +65,7 @@ const realmOf = (hubs: readonly Hub[], machines: string[] = [], builders: string
     byId: new Map(cells.map((s) => [s.id, s])),
     machines: machines.map((name) => ({ name })),
     builders: builders.map((name) => ({ name })),
+    aside,
   };
 };
 
@@ -185,6 +192,23 @@ it("rings the networks round the machines, branches out past their parent", () =
   assert.ok(out > parent, `a branch stood ${out} out, no further than its parent at ${parent}`);
 });
 
+it("fans a hub's branches out by their rank, whatever they are named", () => {
+  // A name is a title the cell at a branch's head writes itself.
+  const laidOut = (names: readonly [string, string]): Layout => {
+    const one = hubOf("one", { name: names[0], within: "root", rank: 1 });
+    const two = hubOf("two", { name: names[1], within: "root", rank: 2 });
+    const realm = realmOf([hubOf("root", { children: [two, one] }), one, two], [], [], true);
+    const seeds: Seeds = new Map();
+    sow(seeds, realm);
+    return layOut(realm, seeds);
+  };
+  const [named, renamed] = [laidOut(["a", "b"]), laidOut(["b", "a"])];
+  assert.notDeepEqual(where(named, "one"), where(named, "two"), "two branches took one place");
+  for (const key of ["one", "two"]) {
+    assert.deepEqual(where(renamed, key), where(named, key), `${key} moved for a new name`);
+  }
+});
+
 it("puts the receptors above everything and the builders below", () => {
   const edge = hubOf("#outside", { edge: true });
   const net = hubOf("net", { machine: "kestrel" });
@@ -281,4 +305,141 @@ it("grows the shortest tree joining a network's cells", () => {
 it("bows a line to one side of the straight way, by a share of its length", () => {
   assert.deepEqual(control([0, 0], [10, 0], 0.5), [5, 5], "a line along x should bow down");
   assert.deepEqual(control([0, 0], [10, 0], 0), [5, 0], "an unbowed line should stay straight");
+});
+
+// A family's head is the cell the rest hang from (weave.ts), so it stands
+// where a network's mark would, at the middle, and the cells that hang
+// from it keep their seeds round it as a network's do.
+it("stands a hub's head at its middle, with no seed, and frees the seed it had", () => {
+  const seeds: Seeds = new Map();
+  const family = (head: string | null, cells: readonly Seeded[]) =>
+    realmOf([hubOf("round", { head, cells })]);
+  const [tern, gull, kite] = ["tern", "gull", "kite"].map((id) => cellOn(id, "round", id));
+  assert.ok(tern && gull && kite);
+  const headed = family("tern", [tern, gull, kite]);
+  sow(seeds, headed);
+  assert.deepEqual(seeds.get("round"), ["gull", "kite"], "the head takes no seed");
+  const layout = layOut(headed, seeds);
+  const pos = placeCells(headed, layout, seeds);
+  assert.deepEqual(pos.get("tern"), where(layout, "round"));
+  assert.notDeepEqual(pos.get("gull"), where(layout, "round"));
+
+  // gull becomes the head: its seed is freed, and tern takes it.
+  const moved = family("gull", [tern, gull, kite]);
+  sow(seeds, moved);
+  assert.deepEqual(seeds.get("round"), ["tern", "kite"]);
+  assert.deepEqual(
+    placeCells(moved, layOut(moved, seeds), seeds).get("gull"),
+    where(layout, "round"),
+  );
+});
+
+it("turns the hubs on the ring by their rank, ahead of their machines and names", () => {
+  const hubs = [
+    hubOf("alder", { rank: 2, machine: "kestrel" }),
+    hubOf("birch", { rank: 0, machine: "osprey" }),
+    hubOf("cedar", { rank: 1, machine: "kestrel" }),
+  ];
+  const realm = realmOf(hubs, ["kestrel", "osprey"]);
+  const layout = layOut(realm, new Map());
+  const turn = (key: string): number => {
+    const [x, y] = where(layout, key);
+    // From the top, clockwise, as the ring is walked.
+    return (Math.atan2(y, x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+  };
+  const walked = ["alder", "birch", "cedar"].sort((one, other) => turn(one) - turn(other));
+  assert.deepEqual(walked, ["birch", "cedar", "alder"]);
+  const ranked = realmOf([hubOf("alder", { rank: 0 }), hubOf("birch", { rank: 1 })]);
+  const turned = realmOf([hubOf("alder", { rank: 1 }), hubOf("birch", { rank: 0 })]);
+  assert.notEqual(layoutKeyOf(ranked, new Map()), layoutKeyOf(turned, new Map()));
+});
+
+// Laid out by who made whom and who talks with whom, a machine places
+// nothing: forty of them in a column at the middle once pushed every cell
+// so far out that the whole map drew none of them. They stand beside the
+// map instead, for when they are asked for.
+it("stands the machines beside the map where they place nothing", () => {
+  const machines = Array.from({ length: 40 }, (_, i) => `kestrel${String(i).padStart(2, "0")}`);
+  const hubs = () => [hubOf("alder"), hubOf("birch"), hubOf("cedar")];
+  const among = layOut(realmOf(hubs(), machines), new Map());
+  const aside = layOut(realmOf(hubs(), machines, [], true), new Map());
+  assert.ok(among.ring > 4 * aside.ring, "a column of machines at the middle widens the ring");
+  assert.ok(aside.ring < RING_MIN, "with nothing at its middle the ring should close up");
+  const reach = Math.max(...["alder", "birch", "cedar"].map((key) => where(aside, key)[0]));
+  const least = Math.min(...["alder", "birch", "cedar"].map((key) => where(aside, key)[0]));
+  const heights = new Set<number>();
+  for (const name of machines) {
+    const at = aside.machines.get(name);
+    assert.ok(at, `${name} was never placed`);
+    assert.ok(at[0] < least - discOf(aside, "alder"), `${name} stands among the hubs`);
+    assert.ok(Math.abs(at[1]) <= reach + discOf(aside, "alder") + 1, `${name} stands past the map`);
+    heights.add(at[1]);
+  }
+  const columns = new Set(machines.map((name) => aside.machines.get(name)?.[0]));
+  assert.ok(heights.size > 1, "forty machines should stand in more rows than one");
+  assert.ok(columns.size > 1, "forty machines should stand in more columns than one");
+  // A column is as tall as the map and no taller, so a small map with
+  // many machines draws a strip of them wider than itself. That is
+  // accepted, since they are shown only when asked for; what is held is
+  // that the strip is no wider than its columns need.
+  assert.equal(
+    columns.size,
+    Math.ceil(machines.length / heights.size),
+    "the machines should fill each column before starting the next",
+  );
+  const places = new Set(machines.map((name) => String(aside.machines.get(name))));
+  assert.equal(places.size, machines.length, "no two machines should stand in one place");
+});
+
+// A hub's machine once turned the ring so the first machine's arc sat over
+// it. Where a machine places nothing, which machine a cell at a hub's
+// middle runs on must move nothing: a cell changing machines would
+// otherwise turn the whole map.
+it("turns the ring by no machine where the machines stand aside", () => {
+  const on = (first: string, aside: boolean): Realm =>
+    realmOf(
+      [
+        hubOf("alder", { machine: first }),
+        hubOf("birch", { machine: first }),
+        hubOf("cedar", { machine: "osprey" }),
+      ],
+      ["kestrel", "osprey"],
+      [],
+      aside,
+    );
+  const places = (realm: Realm): string => JSON.stringify([...layOut(realm, new Map()).at]);
+  assert.notEqual(places(on("kestrel", false)), places(on("osprey", false)), "it turns the ring");
+  assert.equal(places(on("kestrel", true)), places(on("osprey", true)));
+  assert.equal(
+    layoutKeyOf(on("kestrel", true), new Map()),
+    layoutKeyOf(on("osprey", true), new Map()),
+    "nothing would move, so the layout is the same one",
+  );
+});
+
+// A ring is as tall as it is wide and a screen is wider than tall, so what
+// stands apart from the cells that made and talk with each other stands
+// beside them: the receptors on one side and the cells alone on the other,
+// neither on the ring, where they would read as one more family.
+it("stands the receptors and the cells alone on either side of a map laid out by its cells", () => {
+  const hubs = [
+    hubOf("alder"),
+    hubOf("birch"),
+    hubOf("cedar"),
+    hubOf("#alone", { gathered: true }),
+    hubOf("#outside", { edge: true }),
+  ];
+  const layout = layOut(realmOf(hubs, ["kestrel"], [], true), new Map());
+  const ringed = ["alder", "birch", "cedar"];
+  const left = Math.min(...ringed.map((key) => where(layout, key)[0] - discOf(layout, key)));
+  const right = Math.max(...ringed.map((key) => where(layout, key)[0] + discOf(layout, key)));
+  const [alone, outside] = [where(layout, "#alone"), where(layout, "#outside")];
+  assert.ok(alone[0] - discOf(layout, "#alone") > right, "the cells alone stand among the ring's");
+  assert.ok(outside[0] + discOf(layout, "#outside") < left, "the receptors stand among the ring's");
+  assert.equal(alone[1], 0, "the cells alone should stand level with the middle");
+  assert.equal(outside[1], 0, "the receptors should stand level with the middle");
+  const kestrel = layout.machines.get("kestrel");
+  assert.ok(kestrel && kestrel[0] < outside[0] - discOf(layout, "#outside"), "a machine on them");
+  const apart = layOut(realmOf(hubs, ["kestrel"]), new Map());
+  assert.ok(where(apart, "#outside")[1] < 0, "by its networks, the receptors stand above");
 });

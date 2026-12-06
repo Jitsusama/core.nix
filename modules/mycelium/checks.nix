@@ -3921,6 +3921,183 @@ onLinux {
         && !refused "changes/a/b/c/d/e/f/g/h"
       );
 
+  # A source no build of the node knows is said to it in the same table,
+  # by the module that reads it: the shapes its units take and the fields
+  # a reader may say of one. The table holds `sources` only where the
+  # machine says one, since a mycelium from before it read the word takes
+  # no table holding it, and saying a source opens nothing. A source the
+  # node would refuse is refused as the machine is built, each fault by
+  # its name, since the node takes a table whole or shuts every unit.
+  mycelium-node-is-told-the-sources-a-machine-says =
+    holds "mycelium-node-is-told-the-sources-a-machine-says"
+      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, or a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is."
+      (
+        let
+          opened = {
+            open = [ "threads/harbour/rooms" ];
+            fenced = [ ];
+            unfenced = [ ];
+          };
+          threads = {
+            units = [
+              [
+                [ "harbour" ]
+                [ "rooms" ]
+                "id"
+              ]
+              [
+                [ "harbour" ]
+                [ "rooms" ]
+                "id"
+                "stamp"
+              ]
+            ];
+            fields = {
+              latest = "stamp";
+              replies = "count";
+              state = [
+                "open"
+                "shut"
+              ];
+            };
+          };
+          # A machine whole, for its own pkgs, with `senses` as its table.
+          machineOf =
+            senses:
+            bareNixos [
+              self.nixosModules.workstation
+              {
+                home-manager.users.someone.jitsusama.mycelium = both // {
+                  inherit senses;
+                };
+              }
+            ];
+          machine = machineOf (opened // { sources = { inherit threads; }; });
+          plain = machineOf opened;
+          words = service: lib.splitString " " (toString service.Service.ExecStart);
+          given =
+            said:
+            let
+              at = lib.lists.findFirstIndex (word: word == "--senses") null said;
+            in
+            if at == null then null else builtins.elemAt said (at + 1);
+          services = (account machine).systemd.user.services;
+          holding = from: table: "${from.pkgs.writeText "mycelium-senses.json" (builtins.toJSON table)}";
+          saying =
+            senses:
+            linux (
+              both
+              // {
+                inherit senses;
+              }
+            );
+          # Whether a machine saying `sources` is refused, by the assertion
+          # that names each of `faults`.
+          refused =
+            sources: faults:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.senses.sources says what mycelium takes no table" check.message
+              && lib.all (fault: lib.hasInfix fault check.message) faults
+            ) (saying (opened // { inherit sources; })).assertions;
+          shape = "says a shape of unit mycelium takes none of";
+          field = "says a field mycelium takes none of";
+          name = "is no name a table may say a source by";
+          # `threads` with one of its parts said otherwise.
+          with' = part: { threads = threads // part; };
+          levels = count: lib.genList (_: "id") count;
+          # `count` names, each of its own letter after `stem`.
+          lettered =
+            stem: count:
+            lib.genList (at: "${stem}${lib.elemAt (lib.stringToCharacters "abcdefghijklmnopq") at}") count;
+          letters = count: lib.concatStrings (lib.genList (_: "a") count);
+          fieldsOf = names: lib.genAttrs names (_: "count");
+        in
+        given (words services.mycelium) == holding machine (opened // { sources = { inherit threads; }; })
+        && given (words services.mycelium-other) == given (words services.mycelium)
+        # The table every build of the node reads, where no source is said.
+        && given (words (account plain).systemd.user.services.mycelium) == holding plain opened
+        # Saying a source opens nothing, and a table opening nothing is none.
+        && given (words (saying { sources = { inherit threads; }; }).systemd.user.services.mycelium) == null
+        && !refused { inherit threads; } [ ]
+        && !refused (with' { units = [ (levels 8) ]; }) [ ]
+        # Each limit's upper edge is taken: eight shapes, sixteen words in
+        # a level and in a field, a word of 32 characters, sixteen fields,
+        # a field named in sixteen letters and sixteen sources.
+        && lib.all (part: !refused (with' part) [ ]) [
+          { units = lib.genList (at: levels (at + 1)) 8; }
+          { units = [ [ (lettered "room" 16) ] ]; }
+          { units = [ [ [ "r${letters 31}" ] ] ]; }
+          { fields.state = lettered "state" 16; }
+          { fields.state = [ "s${letters 31}" ]; }
+          { fields = fieldsOf (lettered "field" 16); }
+          { fields = fieldsOf [ (letters 16) ]; }
+        ]
+        && !refused (lib.genAttrs (lettered "source" 16) (_: threads)) [ ]
+        # A name the node keeps for itself, one of other than lowercase
+        # letters, and one past 16 of them.
+        && refused { changes = threads; } [ "changes ${name}" ]
+        && refused { Threads = threads; } [ "Threads ${name}" ]
+        && refused { abcdefghijklmnopq = threads; } [ "abcdefghijklmnopq ${name}" ]
+        && refused { sensed = threads; } [ "sensed ${name}" ]
+        && refused { mycelium = threads; } [ "mycelium ${name}" ]
+        # No shape, a ninth shape, a shape of no level, a ninth level, a
+        # kind no level is of, a word of capitals, one opening with a
+        # digit, one of 33 characters, seventeen words and a word said
+        # twice.
+        && lib.all (units: refused (with' { inherit units; }) [ "threads ${shape}" ]) [
+          [ ]
+          (lib.genList (at: levels (at + 1)) 8 ++ [ [ [ "rooms" ] ] ])
+          [ [ ] ]
+          [ (levels 9) ]
+          [ [ "count" ] ]
+          [ [ [ "Harbour" ] ] ]
+          [ [ [ "7rooms" ] ] ]
+          [ [ [ "r${letters 32}" ] ] ]
+          [ [ (lettered "room" 17) ] ]
+          [
+            [
+              [
+                "rooms"
+                "rooms"
+              ]
+            ]
+          ]
+        ]
+        # No field, a seventeenth, the field a sense's own word is, one
+        # named in capitals or in seventeen letters, a kind the node has
+        # none of, and a field of no word, of seventeen, of a word of 33
+        # characters or of one opening with a digit.
+        && lib.all (fields: refused (with' { inherit fields; }) [ "threads ${field}" ]) [
+          { }
+          (fieldsOf (lettered "field" 17))
+          { on = "count"; }
+          { Latest = "count"; }
+          { ${letters 17} = "count"; }
+          { latest = "text"; }
+          { state = [ ]; }
+          { state = lettered "state" 17; }
+          { state = [ "s${letters 32}" ]; }
+          { state = [ "7open" ]; }
+        ]
+        # Each fault is named, not only the first.
+        &&
+          refused
+            {
+              threads = threads // {
+                units = [ ];
+              };
+              node = threads;
+            }
+            [
+              "threads ${shape}"
+              "node ${name}"
+            ]
+        # A seventeenth source.
+        && refused (lib.genAttrs (lettered "source" 17) (_: threads)) [ "more than 16 sources" ]
+      );
+
   # What reads each host's changes is the machine's to say, in a shape the
   # repositories built on core set, so the shape is held: a host names its
   # programs and may name a credential and how often it is read, a round is
@@ -4030,10 +4207,17 @@ onLinux {
   # loaded by name, never written anywhere, and GitHub's own program comes
   # first for github.com wherever the machine has the broker it asks
   # through. The timer counts from a round's end, so a host due every
-  # round is never a moment early for one.
+  # round is never a moment early for one. A unit beside the rounds'
+  # stands while the reader does and, stopped, says the reader off to
+  # every realm's node in the rounds' own words, so a reader taken away
+  # isn't read as failing for as long as the login lasts. The rounds and
+  # their timer are part of that unit and ordered after it, so systemd
+  # ends a round in flight before the off is said, and a switch that only
+  # changes the unit keeps it standing, so a reader that stays is never
+  # said off.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -4057,6 +4241,19 @@ onLinux {
           home = account machine;
           inherit (home.systemd.user) services timers;
           service = services.sense-reader-changes.Service;
+          stands = services.sense-reader-changes-stands;
+          # Whom the reader speaks to and how often its rounds are made,
+          # the same for a round and for saying it off.
+          spoken = [
+            "--mycelium"
+            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
+            "--realm"
+            "home"
+            "--realm"
+            "other"
+            "--every"
+            "120"
+          ];
           built = path: lib.getExe (machine.pkgs.callPackage path { });
           github = built ./changes-github/package.nix;
           hosts = home.jitsusama.mycelium.readers.changes.hosts;
@@ -4086,7 +4283,10 @@ onLinux {
           );
           unread = settings: (linux settings).systemd.user;
           hasReader =
-            user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+            user:
+            user.services ? sense-reader-changes
+            || user.services ? sense-reader-changes-stands
+            || (user.timers or { }) ? sense-reader-changes;
           # What the switch says of the hosts an account opens and nothing
           # reads.
           warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
@@ -4098,13 +4298,38 @@ onLinux {
             "changes"
             "--hosts"
             "${told}"
-            "--mycelium"
-            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
-            "--realm"
-            "home"
-            "--realm"
-            "other"
           ]
+          ++ spoken
+        # Stopped as a switch takes the reader away or the account's units
+        # stop, it says the reader off to both realms' nodes, each given
+        # 30 s to take it.
+        &&
+          lib.splitString " " (toString stands.Service.ExecStop) == [
+            (built ./sense-reader/package.nix)
+            "changes"
+            "--off"
+          ]
+          ++ spoken
+        && stands.Service.Type == "oneshot"
+        && stands.Service.RemainAfterExit
+        && stands.Service.TimeoutStopSec == "90s"
+        && stands.Service.Slice == "background.slice"
+        && stands.Install.WantedBy == [ "default.target" ]
+        # A round in flight and the timer that would start another stop
+        # before the off is said, whatever begins the stop, and a switch
+        # that only changes the unit leaves it standing.
+        &&
+          lib.all
+            (
+              unit:
+              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
+            )
+            [
+              services.sense-reader-changes
+              timers.sense-reader-changes
+            ]
+        && stands.Unit.X-SwitchMethod == "keep-old"
         &&
           hosts."github.com".programs == [
             github
@@ -4115,8 +4340,9 @@ onLinux {
         && service.StateDirectory == "sense-reader/changes"
         && service.StateDirectoryMode == "0700"
         && service.Slice == "background.slice"
-        # Two realms' nodes to ask and tell, and three programs to run.
-        && service.TimeoutStartSec == "315s"
+        # Two realms' nodes to ask, hand what was found and tell how the
+        # reader stands, and three programs to run.
+        && service.TimeoutStartSec == "375s"
         # The first round a minute after the account's units start, which
         # nothing else would begin, and each after from the last one's end.
         && timers.sense-reader-changes.Timer.OnStartupSec == "1min"
@@ -5463,6 +5689,20 @@ onLinux {
   # between the realm and the source are written here as round.rs writes
   # them, and sense-reader's own rounds hold round.rs to the same ones
   # (its tests/round.rs), so one that changes there is changed here.
+  # What the reader says of itself (`receptors say`, its stand.rs) is
+  # held in its form and in its own source. The form, with no count
+  # where every daemon says three, is run for a source every mycelium
+  # locked here knows, each way a reader may stand: mycelium writes a
+  # receptor's file itself, asking no node, so a saying it takes ends 0
+  # with the file holding that state and no count, and one it doesn't
+  # ends as a usage error. The reader's own words, of `changes`, are run
+  # too, each way it may stand, and held to one of the two ends a round
+  # is built for: the locked mycelium takes them as it takes the form,
+  # or, being from before a receptor could be of `changes`, ends at once
+  # as a usage error (64) that writes no receptor's file, which leaves a
+  # round no shorter and is said once a day. Either passes, so a lock
+  # that comes to take them needs nothing changed here; a mycelium that
+  # hung on them, ended otherwise, or took them and kept no file fails.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
@@ -5491,22 +5731,117 @@ onLinux {
             "wants"
             "found"
           ]
+        + lib.concatMapStrings (state: ''
+          say ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              "slack"
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+          own ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              source
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+        '') standings
       ) realms;
+      # How a reader may say it stands (sense-reader/src/stand.rs).
+      standings = [
+        "reading"
+        "quiet"
+        "failing"
+        "off"
+      ];
     in
     assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
     # Kept in Nix because the locked mycelium and the reader's words come
     # from this evaluation, and a script of its own would only be handed
     # them back as words.
     pkgs.runCommandLocal "mycelium-takes-the-changes-reader-s-words" { } ''
-      # One of the reader's asks, in a home, state and runtime folder of its
-      # own, where no node listens.
-      ask() {
+      # mycelium on the reader's words, in a home, state and runtime folder
+      # of its own, where no node listens.
+      run() {
         rm -rf home state runtime
         mkdir -p home state runtime
         ended=0
         HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
           timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
           || ended=$?
+      }
+      # How the reader stands, said as the state $1: taken, it is in the
+      # receptor's file with every count at none.
+      say() {
+        state=$1
+        shift
+        run "$@"
+        if [ "$ended" != 0 ]; then
+          echo "mycelium ended $ended on how the reader says it stands:" "$@"
+          cat told
+          exit 1
+        fi
+        file=state/mycelium/receptors/slack.json
+        grep -q "\"state\":\"$state\"" "$file" \
+          && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+          echo "mycelium took the reader's standing and didn't keep it as said, with no count:" "$@"
+          cat said told "$file"
+          exit 1
+        }
+      }
+      # How the reader stands, said as the state $1 of its own source:
+      # taken as the form is, or refused at once as a usage error with
+      # no receptor's file written.
+      own() {
+        state=$1
+        shift
+        run "$@"
+        file=state/mycelium/receptors/${source}.json
+        case $ended in
+          0)
+            grep -q "\"state\":\"$state\"" "$file" \
+              && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+              echo "mycelium took the reader's own standing and didn't keep it as said:" "$@"
+              cat said told "$file"
+              exit 1
+            }
+            ;;
+          64)
+            if [ -e state/mycelium/receptors ]; then
+              echo "mycelium refused the reader's own standing and wrote of a receptor:" "$@"
+              ls state/mycelium/receptors
+              exit 1
+            fi
+            ;;
+          124 | 137) echo "mycelium hung on the reader's own standing:" "$@"; cat told; exit 1 ;;
+          *)
+            echo "mycelium ended $ended on the reader's own standing, neither taking it nor" \
+              "refusing it as a usage error:" "$@"
+            cat told
+            exit 1
+            ;;
+        esac
+      }
+      # One of the reader's asks of a node.
+      ask() {
+        run "$@"
         case $ended in
           1)
             grep -q 'no node answers' told || {
@@ -5538,8 +5873,15 @@ onLinux {
   # name lands on main before the lock-follows lock that reaches it, and no
   # hand touches the lock. At any other lock it's held as named, so a lock
   # that doesn't reach it fails, and one that reaches it and a later one
-  # that drops it fail as for any named act. Each way of straying is shown
-  # to fail first, beside the list against itself, which must pass.
+  # that drops it fail as for any named act. Once a lock brings it, read it
+  # again at that lock, since it may have changed on its way. While the
+  # merge net's round over main's lock is open, nothing in coming changes,
+  # neither an act's place nor against: the net's revert of that lock must
+  # pass this check, and it lands only where nothing newly fails
+  # (tools/merge-net/lock-after.txt says the same of omni's routes). Each
+  # way of straying is shown to fail first, beside the list against itself,
+  # which must pass. That the real call reads the coming acts at the
+  # locked rev is held by reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -5615,8 +5957,9 @@ onLinux {
         "share Name"
       ];
       # Read and named ahead of the lock that reaches them. Past `against`,
-      # each is held as named, so the change after the lock that reaches
-      # it moves it up into named, with its comment.
+      # each is held as named, so once the merge net's round over the lock
+      # that reaches it has passed, a change moves it up into named, with
+      # its comment.
       coming = {
         # The mycelium core's lock held as these were named.
         against = "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5";
@@ -5629,9 +5972,11 @@ onLinux {
           "frame Ways"
         ];
       };
-      # The coming acts whose absence is let be: those named against the
-      # lock core holds, and none at any other.
-      ahead = if (self.inputs.mycelium.rev or null) == coming.against then coming.acts else [ ];
+      # The coming acts whose absence is let be at the mycelium REV: all of
+      # them at the lock they were named against, and none at any other.
+      aheadAt = rev: if rev == coming.against then coming.acts else [ ];
+      lockedRev = self.inputs.mycelium.rev or null;
+      ahead = aheadAt lockedRev;
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       # Stand-ins the self-tests read, whatever the lists above hold: two
       # names one the start of the other, and one named ahead.
@@ -5646,6 +5991,13 @@ onLinux {
     assert lib.assertMsg (
       lib.intersectLists named coming.acts == [ ]
     ) "an act is both named and coming, so its loss would be let be as a coming act's absence";
+    assert lib.assertMsg (
+      aheadAt coming.against == coming.acts
+    ) "the coming acts weren't let be at the lock they were named against";
+    assert lib.assertMsg (
+      aheadAt "0000000000000000000000000000000000000000" == [ ]
+    ) "the coming acts were let be at a lock they weren't named against";
+    assert lib.assertMsg (aheadAt null == [ ]) "the coming acts were let be at an unrevised lock";
     assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
     assert lib.assertMsg (strays (
       [ (lib.head owed) ] ++ widened "restrict,pty," "restrict,pty,port-forwarding," (lib.tail owed)
@@ -5668,9 +6020,10 @@ onLinux {
       ${lib.concatLines keyLines}
       Owed:
       ${lib.concatLines owed}'';
-    # Kept in Nix because the locked mycelium, its key line and the names
-    # it's held to come from this evaluation, and a script of its own would
-    # only be handed them back as words, beside a comparison of two lines.
+    # Kept in Nix because the locked mycelium, its key line, the names it's
+    # held to and the lists its self-tests read all come from this
+    # evaluation, each list one store file Nix writes, and a script of its
+    # own would only be handed them back as paths.
     pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
       # Each act REACHED holds and NAMED doesn't, and each NAMED holds and
       # REACHED doesn't but for those AHEAD holds, a line each saying
@@ -5690,18 +6043,32 @@ onLinux {
       ahead=${listOf "ahead" ahead}
       held() { strays "$1" "$named" "$ahead"; }
       none=${listOf "none" [ ]}
-      # Fails with WHY unless the command after it says exactly SAID.
+      # Fails with WHY, and what was said beside what was wanted, unless
+      # the command after it says exactly SAID.
       says() {
-        local why=$1 said=$2
+        local why=$1 said=$2 got
         shift 2
-        [ "$("$@")" = "$said" ] || { echo "$why"; exit 1; }
+        got=$("$@") || got="$got (ended $?)"
+        [ "$got" = "$said" ] || {
+          printf '%s\n  said: %s\n  wanted: %s\n' "$why" "$got" "$said"
+          exit 1
+        }
       }
-      [ -z "$(held "$named")" ] \
-        || { echo "the named acts stray from themselves"; exit 1; }
-      [ -n "$(held ${listOf "gained" (named ++ coming.acts ++ [ "frame Shell" ])})" ] \
-        || { echo "an act gained went unseen"; exit 1; }
-      [ -n "$(held ${listOf "lost" (lib.tail named ++ coming.acts)})" ] \
-        || { echo "an act taken away went unseen"; exit 1; }
+      says "the named acts stray from themselves" "" held "$named"
+      # At a lock the coming acts weren't named against, one not reaching
+      # them fails on each.
+      says "a lock past against let a coming act's absence be" ${
+        lib.escapeShellArg (
+          lib.concatMapStringsSep "\n" (act: "named, no longer reached: ${act}") (
+            lib.sort lib.lessThan coming.acts
+          )
+        )
+      } strays ${listOf "unreached-past" named} "$named" \
+        ${listOf "ahead-past" (aheadAt "0000000000000000000000000000000000000000")}
+      says "an act gained went unseen" "reached, never named: frame Shell" \
+        held ${listOf "gained" (named ++ coming.acts ++ [ "frame Shell" ])}
+      says "an act taken away went unseen" "named, no longer reached: ${lib.head named}" \
+        held ${listOf "lost" (lib.tail named ++ coming.acts)}
       standIn=${listOf "stand-in" standIn}
       soon=${listOf "soon" [ "frame Soon" ]}
       says "a coming act not yet reached, at its lock, was taken for one gone" "" \
@@ -5718,16 +6085,42 @@ onLinux {
         "named, no longer reached: frame Taken" \
         strays ${listOf "taken-lost-pattern" (lib.remove "frame Taken" standIn)} "$standIn" \
         ${listOf "pattern" [ "frame T.ken" ]}
-      [ -n "$(strays "$standIn" "$standIn" "$PWD/nowhere")" ] \
-        || { echo "a list it couldn't read was read as none"; exit 1; }
+      says "a reached list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$PWD/nowhere" "$standIn" "$none"
+      says "a named list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$standIn" "$PWD/nowhere" "$none"
+      says "a coming list it couldn't read was read as none" \
+        "no list of acts at '$PWD/nowhere'" strays "$standIn" "$standIn" "$PWD/nowhere"
+      # Each act AHEAD lets be that LISTED doesn't hold, a line each.
+      unreached() {
+        comm -13 <(sort -u "$1") <(sort -u "$2") | sed 's/^/coming, not reached at this lock: /'
+      }
+      says "a coming act reached was said not reached" "" unreached "$standIn" "$soon"
+      says "a coming act not reached went unsaid" "coming, not reached at this lock: frame Soon" \
+        unreached ${listOf "soon-unreached" (lib.remove "frame Soon" standIn)} "$soon"
+      says "a coming act its name begins hid one not reached" \
+        "coming, not reached at this lock: frame Take" unreached "$standIn" \
+        ${listOf "take" [ "frame Take" ]}
+      echo "mycelium locked at ${
+        if lockedRev == null then "no revision" else lockedRev
+      }; coming named against ${coming.against}"
       mkdir home
-      HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} < /dev/null > listed
+      HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} \
+        < /dev/null > listed || {
+        echo "the locked mycelium ended $? listing the acts a link key reaches"
+        exit 1
+      }
+      unreached listed "$ahead"
       said=$(held listed)
       [ -z "$said" ] || {
-        echo "a link key reaches other acts than core names; read each, then, on main:"
-        echo "  an act reached, never named: name it in coming, with the lock core holds as against,"
-        echo "  and the lock that reaches it follows; or in named, once core's lock reaches it"
-        echo "  an act named, no longer reached: take it out of named, or out of coming"
+        echo "a link key reaches other acts than core names; read each, then:"
+        echo "  an act reached, never named: once the merge net's round over main's lock has"
+        echo "  passed, name it in coming on main, with main's lock as against, and the lock"
+        echo "  that reaches it follows; or in named, once main's lock reaches it"
+        echo "  an act named, no longer reached: take it out of named in the same change as the"
+        echo "  lock, or out of coming"
+        echo "  on the net's revert of a lock, an act moved into named or against moved while"
+        echo "  its round was open: put coming back as it was at the lock reverted to"
         echo "$said"
         exit 1
       }

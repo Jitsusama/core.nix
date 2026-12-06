@@ -32,7 +32,21 @@ onLinux {
   # held until it's said done, read in Slack, its history read once, and a
   # search says each message found and what's around one, Slack too busy
   # told apart, and a channel's notice is said a post or a thread's reply
-  # by the channel's history. A step-in holds Write in Slack's place,
+  # by the channel's history. For the cells that sense Slack it asks a
+  # stand-in mycelium what they want, reads only that, a channel's newest
+  # stamp, a thread's with its count of replies, and what waits on Joel
+  # from what it already read, and hands it on; with nothing wanted it asks
+  # Slack nothing; a direct message, one person's or a group's and however
+  # its id is lettered, is read for no cell and told of only as one more
+  # waiting; a wait Slack asks for while reading for cells leaves Joel's
+  # own unreads read; a sign-in of another workspace than the machine
+  # names reads nothing for cells; the receptor says itself failing while
+  # nothing a cell wants was read or taken; every unit read and field
+  # handed on is one the machine's table says (senses.json); and a
+  # message is planted in the stand-in Slack, held by
+  # the daemon and served to the shell, and no word of it, of who said it
+  # or of its channel's name may show in any file the daemon or its
+  # mycelium wrote, its journal among them. A step-in holds Write in Slack's place,
   # looking in Slack, until Slack answers, or no one at this address once
   # it finds nobody; Reply in Slack leads while Joel owes an answer, and a
   # conversation waits on whoever owes the other. A stand-in on the
@@ -83,6 +97,251 @@ onLinux {
         && lib.any (lib.hasPrefix "LAUNCHER_WORDS=/nix/store/") (lib.toList unit.Service.Environment)
         && lib.any (lib.hasSuffix "-slack-sign-in") (lib.toList unit.Service.Environment)
       );
+  # The daemon reads Slack for cells only where the machine says both a
+  # realm and the workspace's word: it is then told its mycelium, the
+  # realm and the word, each once whether or not the machine says the
+  # receptor's hosts and owners too, which it declares apart, and the
+  # workspace's id only where the machine says one. With the word and no
+  # realm, or a realm and no word, it is told none of them, so it asks no
+  # node and reads nothing for a cell. Where it reads, the machine's table
+  # of senses says Slack as a source in the workspace's word (source.nix),
+  # and nowhere else, its shapes and fields those of senses.json, which
+  # the reader's own tests hold it to; and the machine is warned while it
+  # opens no unit of the workspace, opens one of Slack that nothing here
+  # reads, says the word with no realm, or says the workspace's id with
+  # no word. Each thing held is named by what is wrong where it doesn't,
+  # and the check says every one that failed.
+  slack-senses-only-a-workspace-the-machine-says =
+    let
+      home =
+        settings:
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.sharedModules = [ self.homeModules.slack ];
+            home-manager.users.someone.jitsusama = settings;
+          }
+        ]);
+      told = at: lib.toList at.systemd.user.services.slack-unreads.Service.Environment;
+      # What the switch says of Slack's units and what reads them.
+      warned =
+        at:
+        lib.filter (
+          said:
+          lib.any (words: lib.hasInfix words said) [
+            "opens no unit of slack/"
+            "which nothing on"
+            "so there is no node to ask what cells sense of Slack"
+            "so the id names a workspace nothing is read from"
+          ]
+        ) at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.slack or null;
+      receptor = {
+        receptorHosts = [ "code.example" ];
+        receptorOwners.harbour = [ "acme" ];
+      };
+      opening = units: {
+        realm = "harbour";
+        senses.open = units;
+      };
+      sensing = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack.senseWorkspace = "acme";
+      };
+      teamed = home {
+        mycelium = opening [ "slack/acme" ];
+        slack = {
+          senseWorkspace = "acme";
+          senseTeam = "T0ACME";
+        };
+      };
+      both = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack = receptor // {
+          senseWorkspace = "acme";
+        };
+      };
+      saying = home {
+        mycelium.realm = "harbour";
+        slack = receptor;
+      };
+      shut = home {
+        mycelium.realm = "harbour";
+        slack.senseWorkspace = "acme";
+      };
+      strayed = home {
+        mycelium = opening [
+          "slack/acme/mentions"
+          "slack/other/channels"
+          "slack/acmes"
+        ];
+        slack.senseWorkspace = "acme";
+      };
+      wordless = home {
+        mycelium = opening [ "slack/acme/channels" ];
+        slack.senseTeam = "T0ACME";
+      };
+      realmless = home { slack.senseWorkspace = "acme"; };
+      names = prefix: lib.any (lib.hasPrefix prefix);
+      once = prefix: environment: lib.count (lib.hasPrefix prefix) environment == 1;
+      node = environment: once "MYCELIUM=/nix/store/" environment && once "MYCELIUM_REALM=" environment;
+      silent = environment: !(names "MYCELIUM" environment) && !(names "SLACK_SENSE_" environment);
+      # Slack as the table says it: each shape the reader takes
+      # (senses.json), beneath the workspace's word, and its fields.
+      grammar = builtins.fromJSON (builtins.readFile ./senses.json);
+      said = {
+        units = map (shape: [ [ "acme" ] ] ++ shape) grammar.units;
+        inherit (grammar) fields;
+      };
+      held = {
+        "a machine saying a realm and the word doesn't tell slack-unreads the word, or tells it twice" =
+          lib.elem "SLACK_SENSE_WORKSPACE=acme" (told sensing) && once "SLACK_SENSE_" (told sensing);
+        "one saying a realm and the word doesn't tell it the realm and its mycelium once each" =
+          lib.elem "MYCELIUM_REALM=harbour" (told sensing) && node (told sensing);
+        "one saying no host or owner tells it the receptor's" = !(names "SLACK_RECEPTOR_" (told sensing));
+        "one saying the workspace's id doesn't tell it the id beside the word" =
+          lib.elem "SLACK_SENSE_TEAM=T0ACME" (told teamed)
+          && lib.elem "SLACK_SENSE_WORKSPACE=acme" (told teamed);
+        "one saying the receptor's hosts and owners too doesn't tell it both, with the node once" =
+          node (told both)
+          && lib.elem "SLACK_SENSE_WORKSPACE=acme" (told both)
+          && lib.elem "SLACK_RECEPTOR_HOSTS=code.example" (told both)
+          && lib.elem "SLACK_RECEPTOR_OWNERS=harbour=acme" (told both);
+        "one saying the receptor alone isn't told the node once, or is told a workspace" =
+          node (told saying)
+          && names "SLACK_RECEPTOR_HOSTS=" (told saying)
+          && !(names "SLACK_SENSE_" (told saying));
+        "one saying a realm and no word, though it says an id, tells it something of sensing" = silent (
+          told wordless
+        );
+        "one saying the word and no realm tells it something of sensing" = silent (told realmless);
+        "a machine that senses doesn't say Slack in its table of senses as the reader reads it" =
+          source sensing == said && source teamed == said && source both == said;
+        "one that doesn't sense says Slack in its table" =
+          source saying == null && source wordless == null && source realmless == null;
+        "one opening a unit of its workspace, or the workspace whole, is warned" =
+          warned sensing == [ ] && warned teamed == [ ] && warned both == [ ];
+        "one saying the word and opening no unit of the workspace isn't warned of it once" =
+          map (lib.hasInfix "opens no unit of slack/acme,") (warned shut) == [ true ];
+        "one opening units of Slack outside its workspace isn't warned of exactly those" =
+          map (lib.hasInfix "opens slack/other/channels, slack/acmes, which nothing on") (warned strayed)
+          == [ true ];
+        "one opening a unit of Slack and saying an id with no word isn't warned of each once" =
+          lib.length (warned wordless) == 2
+          && lib.count (lib.hasInfix "opens slack/acme/channels, which nothing on") (warned wordless) == 1
+          &&
+            lib.count (lib.hasInfix "jitsusama.slack.senseTeam is T0ACME, and jitsusama.slack.senseWorkspace") (
+              warned wordless
+            ) == 1;
+        "one saying the word and no realm isn't warned that no node is asked" =
+          map (lib.hasInfix "senseWorkspace is acme, and this machine says no jitsusama.mycelium.realm") (
+            warned realmless
+          ) == [ true ];
+        "one saying the receptor alone is warned" = warned saying == [ ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "slack-senses-only-a-workspace-the-machine-says"
+      "Of what a machine says of sensing Slack: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+  # The table a machine that senses Slack gives its node, handed to the
+  # node of the mycelium locked here, started on it, with a line of every
+  # shape and field senses.json says: plain, and at the longest id and
+  # stamp and the largest count the reader hands on (src/sense/unit.rs).
+  # The reader's own cases hold it to senses.json, and its stand-in
+  # mycelium takes anything, so this is where the grammar meets the
+  # mycelium a machine runs: a table the locked node won't start on, a
+  # shape or a field it refuses, or a bound of the reader's past its own
+  # fails here and not on a machine, where a node refusing its table
+  # shuts every unit. Nothing but a stamp, a count or an id leaves for a
+  # cell by the node's own hand too: a line of a field the table doesn't
+  # say, of words where a stamp belongs or of a shape of no unit must be
+  # refused, and the node still take a sound line after. No cell wants
+  # anything, so a line taken is passed over, which is all a reader's
+  # words are held to here; what the node says of a refusal isn't read,
+  # so a lock that words it otherwise passes.
+  #
+  # The node owns its runtime folder and reads its home and state from
+  # set places, so it is started as the one user of a root of the
+  # build's own (bubblewrap), which needs the build's sandbox to let a
+  # user namespace be made; where it doesn't, the check says so and
+  # fails, rather than passing with nothing asked.
+  slack-says-its-senses-as-the-locked-node-takes-them =
+    let
+      machine = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.sharedModules = [ self.homeModules.slack ];
+          home-manager.users.someone.jitsusama = {
+            mycelium = {
+              realm = "harbour";
+              senses.unfenced = [ "slack/acme" ];
+            };
+            slack.senseWorkspace = "acme";
+          };
+        }
+      ]);
+      # The table the machine's node is started on, by its store path.
+      started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
+      table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
+      mycelium = lib.getExe self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      grammar = builtins.fromJSON (builtins.readFile ./senses.json);
+      # A value of a kind, plain or the reader's longest and largest.
+      plain = {
+        id = "C0123ABCD";
+        stamp = "1796497200.000200";
+        count = 4;
+      };
+      longest = {
+        id = lib.concatStrings (lib.genList (_: "C") 32);
+        stamp = "${lib.concatStrings (lib.genList (_: "1") 23)}.000200";
+        count = 999999999;
+      };
+      # A line of `shape` with every field, its values taken from `of`.
+      line =
+        of: shape:
+        builtins.toJSON {
+          unit = lib.concatStringsSep "/" (
+            [
+              "slack"
+              "acme"
+            ]
+            ++ map (level: if lib.isList level then lib.head level else of.${level}) shape
+          );
+          fields = lib.mapAttrs (_: kind: of.${kind}) grammar.fields;
+        };
+      sound = map (line plain) grammar.units ++ map (line longest) grammar.units;
+      one =
+        fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "slack/acme/channels/C0123ABCD";
+        };
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (one { name = "planted-words"; })
+        (one { latest = "planted words"; })
+        (one { where = "planted-words"; })
+        (one { replies = "many"; })
+        (builtins.toJSON {
+          unit = "slack/acme/people/U0123ABCD";
+          fields.waiting = 1;
+        })
+      ];
+      lines = pkgs.writeText "sound" (lib.concatLines sound);
+      refused = pkgs.writeText "unsound" (lib.concatLines unsound);
+    in
+    pkgs.runCommandLocal "slack-says-its-senses-as-the-locked-node-takes-them"
+      {
+        nativeBuildInputs = [
+          pkgs.bubblewrap
+          pkgs.coreutils
+        ];
+      }
+      ''
+        bash ${./tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused}
+        touch $out
+      '';
   # A Slack message's one row, held or found, SlackMessage.js's, run in
   # Qt's own engine (tests/slack-message.qml).
   slack-message-is-one-row =
