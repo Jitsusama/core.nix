@@ -239,8 +239,10 @@ in
   # while what it would stop or restart, read whole beforehand in the
   # system's half and each account's, names a unit spared by name or
   # slice, or one of its own checks says wait; everything it can't read
-  # whole waits; nobody there, it reads nothing; a list is kept a minute
-  # and said to the journal once (while-here-test.sh). The script a
+  # whole waits; nobody there, by swayidle's mark and the shell's lock, it
+  # reads nothing; a kept unit that hands itself over counts as
+  # restarted; a list is kept a minute and said to the journal once
+  # (while-here-test.sh). The script a
   # machine runs is the one tested with its path filled in, and the
   # settings it's given hold the keys it reads.
   update-to-main-reads-what-a-switch-stops =
@@ -259,7 +261,7 @@ in
         ];
       }
       ''
-        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${script} ${given}
+        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${./someone-is-here.sh} ${script} ${given}
         touch $out
       '';
   # With switchesWhileHere, the wait for someone at the machine is

@@ -1,0 +1,288 @@
+//! The node, asked over its socket in the daemon interface (mycelium's
+//! PROTOCOL.md, The Daemon Interface): a watch of its `cell` kind, held
+//! open for as long as the window is, and one session's record when a
+//! cell is joined. Nothing is polled: the node says each cell that moved
+//! as it moves, and the portal mends what it holds (daemon-serve's
+//! `watch`).
+
+use std::io::{self, BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use daemon_serve::watch::{Held, Watch, spoken};
+use serde_json::{Value, json};
+use terminal_kit::{Exit, Failure};
+
+/// How long to wait before asking a node that hung up again.
+const AGAIN: Duration = Duration::from_secs(2);
+/// How long a node may take to say one session, or its cells the first
+/// time.
+const ASKING: Duration = Duration::from_secs(5);
+
+/// Where a realm's node listens, and how the realm was named.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Node {
+    pub socket: PathBuf,
+    pub realm: Option<String>,
+}
+
+/// What names the node, each as the process was given it.
+#[derive(Clone, Debug, Default)]
+pub struct Named {
+    /// `--socket`, the node's socket itself.
+    pub socket: Option<String>,
+    /// `--realm`, else `MYCELIUM_REALM`.
+    pub realm: Option<String>,
+    /// `AGENTS_RUNTIME_DIR`, else `XDG_RUNTIME_DIR`.
+    pub runtime: Option<PathBuf>,
+    /// `XDG_STATE_HOME`, else `~/.local/state`.
+    pub state: Option<PathBuf>,
+}
+
+impl Named {
+    /// The node these name, as `mycelium` itself finds it: the socket
+    /// given, else the realm's under the runtime folder, the realm being
+    /// the one named, else the one the node keeps in its state folder.
+    ///
+    /// # Errors
+    ///
+    /// Its configuration is wrong, 78, where nothing names a realm or
+    /// the folder its socket is in, or the realm's name isn't a plain
+    /// one.
+    pub fn node(self) -> Result<Node, Failure> {
+        let kept = || {
+            // No kept realm is no realm named here: the failure below says
+            // that nothing names one, and how to name it.
+            let kept = std::fs::read_to_string(self.state.as_ref()?.join("mycelium/realm")).ok()?;
+            Some(kept.trim().to_owned())
+        };
+        let realm = self
+            .realm
+            .clone()
+            .filter(|realm| !realm.is_empty())
+            .or_else(|| kept().filter(|realm| !realm.is_empty()));
+        if let Some(socket) = self.socket {
+            return Ok(Node {
+                socket: PathBuf::from(socket),
+                realm,
+            });
+        }
+        let unnamed = |what: &str| {
+            Failure::new(Exit::Config, what)
+                .because("the node's socket is the realm's, under the runtime folder")
+                .try_this("portal --realm REALM CELL")
+        };
+        let realm = realm.ok_or_else(|| unnamed("nothing says which realm this is"))?;
+        let plain = realm
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !plain {
+            return Err(unnamed("a realm's name is letters, figures, - and _"));
+        }
+        let runtime = self.runtime.ok_or_else(|| {
+            Failure::new(Exit::Config, "nothing says where the runtime folder is")
+                .because(
+                    "the node's socket is under it, and neither AGENTS_RUNTIME_DIR nor \
+                     XDG_RUNTIME_DIR names a folder",
+                )
+                .try_this("portal --socket PATH CELL")
+        })?;
+        Ok(Node {
+            socket: runtime.join("mycelium").join(format!("{realm}.sock")),
+            realm: Some(realm),
+        })
+    }
+}
+
+/// What the watch's thread hands the window.
+#[derive(Debug)]
+pub enum Heard {
+    /// An answer to the watch, to mend the cells held with.
+    Answer(Value),
+    /// The node hung up; it's asked again until it answers.
+    Silent,
+}
+
+fn unavailable(node: &Node, why: &io::Error) -> Failure {
+    Failure::new(
+        Exit::Unavailable,
+        format!("the node isn't answering at {}", node.socket.display()),
+    )
+    .because(why.to_string())
+    .try_this("mycelium health")
+}
+
+/// Opens a watch of the node's cells and waits for them whole, then
+/// follows it on a thread of its own, handing `hear` each answer after.
+/// A node that hangs up is said once and asked again every two seconds;
+/// its first answer then is every cell whole, which stands for all that
+/// were held.
+///
+/// # Errors
+///
+/// Unavailable, 69, where the node isn't answering, or answers but
+/// holds no cells, as a node from before the `cell` kind doesn't, or
+/// takes the connection and then says nothing in the time a node may
+/// take to say anything.
+pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held, Failure> {
+    // The watch is opened on the thread that follows it, so the wait for
+    // its first answer can be bounded here: the watch itself reads with
+    // no bound, as it must once it's open, since a node with nothing
+    // moving says nothing.
+    let (first, opened) = mpsc::channel();
+    let socket = node.socket.clone();
+    thread::spawn(move || {
+        let mut watch = match Watch::open(&socket, "cell") {
+            Ok(watch) => watch,
+            Err(why) => {
+                // Whoever asked has gone if this isn't heard.
+                let _ = first.send(Err(why));
+                return;
+            }
+        };
+        let answer = watch.answer();
+        let answered = answer.is_ok();
+        if first.send(answer).is_err() || !answered {
+            return;
+        }
+        let mut watch = Some(watch);
+        loop {
+            let answer = match watch.as_mut() {
+                Some(open) => open.answer(),
+                None => Watch::open(&socket, "cell").and_then(|mut open| {
+                    let answer = open.answer();
+                    watch = Some(open);
+                    answer
+                }),
+            };
+            if let Ok(answer) = answer {
+                hear(Heard::Answer(answer));
+            } else {
+                if watch.take().is_some() {
+                    hear(Heard::Silent);
+                }
+                thread::sleep(AGAIN);
+            }
+        }
+    });
+    let first = opened.recv_timeout(ASKING).unwrap_or_else(|_| {
+        Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!(
+                "it took the connection and said nothing in {} seconds",
+                ASKING.as_secs()
+            ),
+        ))
+    });
+    let mut held = Held::default();
+    held.took(&first.map_err(|why| unavailable(node, &why))?);
+    Ok(held)
+}
+
+/// One session's record, as the node holds it now.
+///
+/// # Errors
+///
+/// Unavailable, 69, where the node doesn't answer in time; not found,
+/// 66, where it holds no such session.
+pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
+    let asked = || -> io::Result<Option<Value>> {
+        let mut stream = UnixStream::connect(&node.socket)?;
+        stream.set_read_timeout(Some(ASKING))?;
+        let hello = json!({"id": 1, "ask": "hello"});
+        let get = json!({"id": 2, "ask": "get", "keys": [format!("session:{id}")]});
+        writeln!(stream, "{hello}\n{get}")?;
+        for line in BufReader::new(stream).lines() {
+            let Some(answer) = spoken(&line?)? else {
+                continue;
+            };
+            if answer.get("id") == Some(&json!(2)) {
+                if let Some(refused) = answer.get("error") {
+                    return Err(io::Error::other(format!(
+                        "it refused to say the session: {refused}"
+                    )));
+                }
+                return Ok(answer["records"].get(0).cloned());
+            }
+        }
+        Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "the node hung up",
+        ))
+    };
+    asked()
+        .map_err(|why| unavailable(node, &why))?
+        .ok_or_else(|| {
+            Failure::new(Exit::NotFound, "the node holds no session for that cell")
+                .because(format!("it answered nothing for session {id}"))
+                .try_this("mycelium sessions")
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    fn named(socket: Option<&str>, realm: Option<&str>) -> Named {
+        Named {
+            socket: socket.map(str::to_owned),
+            realm: realm.map(str::to_owned),
+            runtime: Some(PathBuf::from("/run/user/1000")),
+            state: None,
+        }
+    }
+
+    #[test]
+    fn a_realm_s_node_listens_under_the_runtime_folder() {
+        let node = named(None, Some("work")).node().expect("a realm names it");
+        assert_eq!(node.socket, Path::new("/run/user/1000/mycelium/work.sock"));
+        assert_eq!(node.realm.as_deref(), Some("work"));
+    }
+
+    #[test]
+    fn no_runtime_folder_is_said_by_the_names_that_would_name_one() {
+        let named = Named {
+            realm: Some("work".to_owned()),
+            ..Named::default()
+        };
+        let failure = named.node().expect_err("no folder holds its socket");
+        assert_eq!(failure.code(), Exit::Config.code());
+        let said = failure.json(false).to_string();
+        assert!(
+            said.contains("XDG_RUNTIME_DIR") && said.contains("portal --socket PATH CELL"),
+            "the failure sends him to name a realm he has named: {said}"
+        );
+    }
+
+    #[test]
+    fn a_socket_given_is_the_node_s_whatever_the_realm() {
+        let node = named(Some("/tmp/node.sock"), None)
+            .node()
+            .expect("a socket names it");
+        assert_eq!(node.socket, Path::new("/tmp/node.sock"));
+        assert_eq!(node.realm, None);
+    }
+
+    #[test]
+    fn no_realm_and_a_realm_that_is_a_path_are_refused_as_configuration() {
+        for realm in [None, Some("../elsewhere")] {
+            let failure = named(None, realm).node().expect_err("nothing names a node");
+            assert_eq!(failure.code(), Exit::Config.code());
+        }
+    }
+
+    #[test]
+    fn a_node_that_isn_t_there_is_said_unavailable() {
+        let node = Node {
+            socket: PathBuf::from("/nowhere/at/all.sock"),
+            realm: None,
+        };
+        let failure = cells(&node, |_| {}).expect_err("nothing listens there");
+        assert_eq!(failure.code(), Exit::Unavailable.code());
+    }
+}

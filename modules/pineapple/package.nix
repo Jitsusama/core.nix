@@ -3,7 +3,8 @@
 # from this directory's crate, its tests run as it builds, reading
 # sayings.json beside it. It reads Slack
 # through Slack's own module (../slack), which reads through the pieces
-# every daemon shares, and takes its shape from the terminal kit
+# every daemon shares and the reader's units (../mycelium/sense-reader),
+# and takes its shape from the terminal kit
 # (../terminal-kit), and its tests time their steps by the test pace
 # (../test-pace), so the source is cut from the modules folder holding them
 # all, and built from this one.
@@ -28,6 +29,8 @@ rustPlatform.buildRustPackage rec {
       ../daemon-serve/src
       ../daemon-client/Cargo.toml
       ../daemon-client/src
+      ../mycelium/sense-reader/Cargo.toml
+      ../mycelium/sense-reader/src
       ../ready-rows/Cargo.toml
       ../ready-rows/src
       ../receptor-say/Cargo.toml

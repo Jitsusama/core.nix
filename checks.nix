@@ -9,7 +9,9 @@
 # module's, a hardware model's, a tool's, a VM area's or the repository's own
 # in tests/repository/ and tests/rules/, given the helpers below by name. This
 # file keeps the helpers, the virtual machines not yet in an area of
-# tests/vm/, and the checks of the roles, and gathers every folder's.
+# tests/vm/, and the checks of the roles, and gathers every folder's. Long
+# because it names every folder's checks once, a line each, so that each is
+# found gathered by opening this one file.
 {
   self,
   pkgs,
@@ -713,6 +715,7 @@ gather {
     ./modules/pipewire/checks.nix
     ./modules/plymouth/checks.nix
     ./modules/pnpm/checks.nix
+    ./modules/portal/checks.nix
     ./modules/power-profiles-daemon/checks.nix
     ./modules/processor-telemetry/checks.nix
     ./modules/programs/checks.nix

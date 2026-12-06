@@ -205,7 +205,7 @@ pub fn file(
     date: &str,
     now: i64,
 ) -> Vec<(String, String)> {
-    file_asking(ledger, measures, date, now, spared::Asking::ALL)
+    file_asking(ledger, measures, date, now, spared::Asking::ALL, None)
 }
 
 /// One drag as the ledger files it: its key, owner, words, what it names
@@ -246,8 +246,22 @@ fn asked_of_owner(what: &str, held: &str) -> String {
 
 /// Each finding behind, filed apart as each miss is, so one past a day
 /// reaches its owner though another of theirs is open; one held only by
-/// the hour's blindness isn't put to them.
-fn findings_filed(m: &Measure) -> Vec<Filed> {
+/// the hour's blindness isn't put to them. A `None` for one is counted
+/// from this machine's own messages, and a note to one address crosses
+/// machines only to where its recipient lives, so the ask names the
+/// address that reads them here, `nones`, where the machine's settings
+/// name one: a `None` sent to its finding's sender on another machine
+/// never came, and its owner was asked again each day.
+fn findings_filed(m: &Measure, nones: Option<&str>) -> Vec<Filed> {
+    let reader = nones.map_or_else(
+        || "one address, as its sender's, and not the group".to_owned(),
+        |reader| {
+            format!(
+                "{reader} alone, as the one address that reads them on cadence's machine, \
+                 and not the group"
+            )
+        },
+    );
     m.behind
         .iter()
         .filter(|line| !held_unseen(line))
@@ -269,8 +283,8 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                  change, or answering this ask, closes nothing, nor does one whose first line \
                  says still, but, though, although, however, yet, broken, fails, failing or \
                  failed, so say what it fixed on the lines after. One needing no change \
-                 closes once you, or the orchestrator, send one address, as its sender's, \
-                 and not the group, a new note, not a reply, opening `None: {short}` and \
+                 closes once you, or the orchestrator, send {reader}, \
+                 a new note, not a reply, opening `None: {short}` and \
                  then why, in words, since a reason \
                  of only ids, names or capitals closes nothing; a close on the ledger \
                  alone is filed again."
@@ -330,7 +344,7 @@ const fn told_as(rank: Option<usize>) -> (&'static str, &'static str) {
 /// one for each miss with that miss's own owner, since each owner names
 /// the check its own miss needs. One of the hour's worst, by its `rank`,
 /// is told so; any other measure only that it's past its target.
-fn filed(m: &Measure, rank: Option<usize>) -> Vec<Filed> {
+fn filed(m: &Measure, rank: Option<usize>, nones: Option<&str>) -> Vec<Filed> {
     if m.class == Class::Miss {
         return misses_filed(m);
     }
@@ -349,7 +363,7 @@ fn filed(m: &Measure, rank: Option<usize>) -> Vec<Filed> {
     if m.key.starts_with(rounds::FRUITLESS) {
         return vec![fruitless_asked(m, says)];
     }
-    filed_by_kind(m, rank, says)
+    filed_by_kind(m, rank, says, nones)
 }
 
 /// Each miss of a miss measure, filed with its own owner, each owner
@@ -402,12 +416,17 @@ fn misses_filed(m: &Measure) -> Vec<Filed> {
 /// kind of line it is: a class of cause, the findings, the worst queue,
 /// the untested misses, a routed line for each owner, or the measure's
 /// own line, with `says` its figure against its target.
-fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
+fn filed_by_kind(
+    m: &Measure,
+    rank: Option<usize>,
+    says: String,
+    nones: Option<&str>,
+) -> Vec<Filed> {
     if m.key == causes::KEY {
         return causes_asked(m);
     }
     if m.key == FINDINGS {
-        return findings_filed(m);
+        return findings_filed(m, nones);
     }
     if m.key.starts_with(QUEUE) {
         return vec![queue_asked(m, says)];
@@ -1371,12 +1390,15 @@ fn close_the_answered(
 /// Unless `asking` says so, no one is asked of a miss or of a cite for a
 /// time told Joel, and an ask about one still open closes; the card
 /// counts them all. An ask of a measure cadence retired closes too.
+/// A finding's owner is asked to send its `None` to `nones`, the address
+/// that reads them on this machine, where its settings name one.
 pub fn file_asking(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
     asking: spared::Asking,
+    nones: Option<&str>,
 ) -> Vec<(String, String)> {
     close_the_answered(ledger, measures, date, now, asking);
     let first: Vec<String> = worst(measures, FIRST_WORK)
@@ -1421,7 +1443,7 @@ pub fn file_asking(
     dragging.extend(queues::worst(measures).filter(|_| !asked_today));
     let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
-        .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
+        .flat_map(|m| filed(m, rank(m), nones).into_iter().map(move |f| (m, f)))
         .filter(|(m, _)| asking.of(m))
         .collect();
     let mut moves = moving(ledger, &filings, now);
@@ -1631,7 +1653,7 @@ mod tests {
             "the host crashed · OSPHT4{HELD}core #5800{UNRUN}cadence can't see what runs here"
         )];
         assert!(
-            filed(&m, Some(0)).is_empty(),
+            filed(&m, Some(0), None).is_empty(),
             "the owner was asked about what only the hour can mend"
         );
     }
@@ -1658,7 +1680,7 @@ mod tests {
             ),
         ];
         for m in &whole {
-            let filed = filed(m, None);
+            let filed = filed(m, None, None);
             assert!(
                 asked_whole(m)
                     && filed.len() == 1
@@ -1677,7 +1699,7 @@ mod tests {
         miss.behind = vec!["the host crashed · OSPHT4".to_owned()];
         let hold = measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0));
         for m in [cells, miss, hold] {
-            let filed = filed(&m, None);
+            let filed = filed(&m, None, None);
             assert!(
                 !asked_whole(&m)
                     && !filed.is_empty()
@@ -1706,7 +1728,7 @@ mod tests {
         m.behind = vec![format!(
             "the host crashed · OSPHT4{HELD}core #5800{UNRUN}the pi hosts don't load it yet"
         )];
-        let filed = filed(&m, Some(0));
+        let filed = filed(&m, Some(0), None);
         assert_eq!(filed.len(), 1, "the miss wasn't put to its owner");
         assert_eq!(filed[0].owner, "OSPHT4");
         assert_eq!(filed[0].key, "hour:miss-held:the host crashed");
@@ -3081,7 +3103,7 @@ mod tests {
             "a session the record doesn't name ran make for 2 min to 08:26 · ",
         ]);
         unowned.owner = String::new();
-        let asked = filed(&unowned, None);
+        let asked = filed(&unowned, None, None);
         assert!(
             asked.len() == 2
                 && asked.iter().all(|one| one
@@ -3665,6 +3687,30 @@ mod tests {
     }
 
     #[test]
+    fn a_finding_s_ask_names_who_reads_a_none_where_the_machine_names_one() {
+        // A None sent to a session on another machine never comes here to
+        // be counted, so its owner was asked again each day.
+        let mut found = measure(FINDINGS, Class::Cells, 1.0, Some(0.0));
+        found.behind = vec!["ab12 from IKQ63G: the slots · A2VLJN".to_owned()];
+        let named = file_asking(
+            &mut Vec::new(),
+            &[found],
+            "2026-11-21",
+            1000,
+            spared::Asking::ALL,
+            Some("READER"),
+        );
+        assert!(
+            named.len() == 1
+                && named[0].1.contains(
+                    "send READER alone, as the one address that reads them on cadence's \
+                     machine, and not the group, a new note, not a reply, opening `None: ab12`"
+                ),
+            "the ask doesn't name the address the machine reads a None at: {named:?}"
+        );
+    }
+
+    #[test]
     fn each_finding_reaches_its_owner_once_and_closes_once_its_line_goes() {
         let mut found = measure(FINDINGS, Class::Cells, 1.0, Some(0.0));
         found.behind = vec!["ab12 from IKQ63G: the slots · A2VLJN".to_owned()];
@@ -3727,7 +3773,7 @@ mod tests {
         ] {
             found.behind = vec![format!("cd34 from CIJMZQ: the hosts{blind} · A2VLJN")];
             assert!(
-                filed(&found, Some(0)).is_empty()
+                filed(&found, Some(0), None).is_empty()
                     && file(&mut ledger, &[found.clone()], "2026-11-21", at).is_empty()
                     && ledger.iter().filter(|e| e.open).count() == 1,
                 "a finding held by {blind:?} was put to its owner, or its drag closed"
@@ -3825,7 +3871,7 @@ mod tests {
             misses: false,
             dates: true,
         };
-        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, misses_off);
+        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, misses_off, None);
         assert!(
             spared.is_empty(),
             "spared, an owner was asked again: {spared:?}"
@@ -3842,7 +3888,7 @@ mod tests {
         );
         let mut fresh = Vec::new();
         assert_eq!(
-            file_asking(&mut fresh, &all, "2026-11-29", 1000, misses_off)
+            file_asking(&mut fresh, &all, "2026-11-29", 1000, misses_off, None)
                 .iter()
                 .map(|(to, _)| to.as_str())
                 .collect::<Vec<_>>(),
@@ -3909,6 +3955,7 @@ mod tests {
             "2026-11-30",
             1000,
             spared::Asking::ALL,
+            None,
         );
         assert!(
             asked.iter().any(|(to, _)| to == "WCJQSG"),
@@ -3921,14 +3968,14 @@ mod tests {
         let mut all = [uncited, idle];
         spared::spared(&mut all, dates_off);
         let mut fresh = Vec::new();
-        let asked = file_asking(&mut fresh, &all, "2026-11-30", 1000, dates_off);
+        let asked = file_asking(&mut fresh, &all, "2026-11-30", 1000, dates_off, None);
         assert_eq!(
             asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
             ["AAAAAA"],
             "the dates' asks off, the writer was still asked to cite, or an idle cell wasn't asked"
         );
         // The cite asked before the switch closes, so it never goes late.
-        file_asking(&mut ledger, &all, "2026-11-30", 4600, dates_off);
+        file_asking(&mut ledger, &all, "2026-11-30", 4600, dates_off, None);
         assert!(
             ledger
                 .iter()
