@@ -1,7 +1,9 @@
 //! A lane a worker's session sprouts below the hold it runs in: asked on
 //! the worker socket with words alone, started as any strict lane on this
 //! machine, counted toward the cell that asked, and ended once the hold
-//! above it is gone. Which hold that is, the node keeps in its book of
+//! above it is gone. One that names a room beside this one
+//! ([`siblings`]) is asked of that room instead, in a tree it cuts for
+//! the zone named, and is no sprout of a hold here. Which hold that is, the node keeps in its book of
 //! starts and, for as long as the sprout is held, in a file of its own
 //! beside that book ([`kept_by`]), so the book letting its line go never
 //! parts a sprout from its family.
@@ -10,8 +12,13 @@
 //! process, the node's own record of the holds names the one it runs
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries only its words and, at most, a folder within that
-//! hold's tree, so a session can't ask for a looser lane than its own,
-//! another model or settings, or a folder it may only read.
+//! hold's tree, or a room beside and a zone, so a session can't ask for
+//! a looser lane than its own, another model or settings, or a folder
+//! it may only read.
+//!
+//! Long because it holds both halves of a sprout: the ask, with where
+//! it begins, and what the node keeps of each sprout's family beside
+//! its book, with the sweep that ends an orphan by it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -22,21 +29,22 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Deserialize;
 
-use super::super::{Shared, Vouched};
+use super::super::{Shared, Vouched, cut};
 use super::own;
 use crate::declared::Kind;
 use crate::forage;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need, Work};
 use crate::record::{Session, State};
+use crate::share::exchange::Places;
 use crate::store::Store;
-use crate::wire::{By, Response, Start, Started};
+use crate::wire::{By, Maker, Response, Start, Started};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
 const WORDS_MOST: usize = 8192;
 
-/// A sprout as the worker socket takes it: its words and the folder it
-/// begins in, nothing else. Any other field refuses the ask, so nothing
+/// A sprout as the worker socket takes it: its words and where it
+/// begins, nothing else. Any other field refuses the ask, so nothing
 /// a session adds can choose a model, a fence or a setting.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,13 +55,131 @@ pub(super) struct Sprouting {
     /// from it or whole, or the tree itself where it names none.
     #[serde(default)]
     folder: Option<PathBuf>,
+    /// The room beside this one it begins on, where it names one
+    /// ([`siblings`]); else it begins here.
+    #[serde(default)]
+    on: Option<String>,
+    /// The zone that room cuts a tree of its own for, where the lane
+    /// begins: named with `on`, and only with it.
+    #[serde(default)]
+    zone: Option<PathBuf>,
+}
+
+/// Where a sprout begins.
+enum Begins {
+    /// On this machine, in a folder within its asker's tree.
+    Here(PathBuf),
+    /// On a room beside this one, in a tree that room cuts for a zone.
+    Beside { room: String, zone: PathBuf },
+}
+
+/// The rooms beside this one that a sprout here may name, in the order
+/// of their names: each machine a link here reaches now whose record
+/// declares it a worker, but for this machine and the one kept as
+/// having made it ([`Places::maker`]), which is its home whatever it
+/// declares. The room named judges the start for itself, by what its
+/// link proved ([`crate::link`]), so this only keeps an ask it would
+/// refuse from leaving, and says which names it wouldn't.
+///
+/// # Errors
+///
+/// Where which machine made this one can't be read, so no room is told
+/// from it.
+fn siblings<S: Store>(shared: &Shared<S>) -> Result<Vec<String>, String> {
+    let maker = match shared.shares.as_deref().map(Places::maker) {
+        Some(Ok(maker)) => maker,
+        Some(Err(error)) => {
+            return Err(format!(
+                "which machine made {} can't be read, so no room beside it is told from \
+                 that one: {error}",
+                shared.machine
+            ));
+        }
+        None => None,
+    };
+    let rooms: BTreeSet<String> = shared
+        .store
+        .machines()
+        .into_iter()
+        .filter(|one| {
+            one.declared
+                .as_ref()
+                .is_some_and(crate::declared::Declared::is_worker)
+        })
+        .map(|one| one.name)
+        .collect();
+    let mut beside = shared.asks.reached();
+    beside
+        .retain(|one| *one != shared.machine && maker.as_ref() != Some(one) && rooms.contains(one));
+    Ok(beside)
+}
+
+/// Where the sprout `asked` from `hold` begins: in the folder it names
+/// within that hold's tree here ([`folder_within`]); or, where it names
+/// a room beside this one ([`siblings`]), in a tree that room cuts for
+/// the zone it names, since the hold's tree isn't there and a folder
+/// named there could be another session's. Refused in a line where it
+/// names a machine that is no such room, saying which it could be; a
+/// folder with one; a zone with none; or no zone a cut may be given
+/// ([`cut::is_a_zone`]).
+fn begins<S: Store>(shared: &Shared<S>, hold: &str, asked: &Sprouting) -> Result<Begins, String> {
+    let Some(room) = asked.on.as_deref() else {
+        if asked.zone.is_some() {
+            return Err(format!(
+                "a sprout names a zone only on a room beside {}, which cuts a tree for it, \
+                 so {hold} sprouts nothing: here it begins within its own tree",
+                shared.machine
+            ));
+        }
+        let tree = crate::hold::held(&shared.held)
+            .into_iter()
+            .find(|one| one.id == hold)
+            .map(|one| one.folder)
+            .ok_or_else(|| format!("{hold} is no longer held here, so it sprouts nothing"))?;
+        return folder_within(&tree, asked.folder.as_deref())
+            .map(Begins::Here)
+            .map_err(|why| format!("{why}, so {hold} sprouts nothing there"));
+    };
+    let beside = siblings(shared)?;
+    if !beside.iter().any(|one| one == room) {
+        let could_be = if beside.is_empty() {
+            "no such room is in reach".to_owned()
+        } else {
+            format!("it could be {}", beside.join(", "))
+        };
+        return Err(format!(
+            "{room:?} is no room beside {} that a link here reaches now, so {hold} sprouts \
+             nothing there: {could_be}",
+            shared.machine
+        ));
+    }
+    if asked.folder.is_some() {
+        return Err(format!(
+            "a sprout on {room} names no folder, since {hold}'s tree isn't there: it names \
+             a zone, which {room} cuts a tree of its own for"
+        ));
+    }
+    match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
+        Some(zone) => Ok(Begins::Beside {
+            room: room.to_owned(),
+            zone: zone.to_owned(),
+        }),
+        None => Err(format!(
+            "a sprout on {room} names a zone, a path of plain parts within its checkout, \
+             which {room} cuts a tree of its own for, so {hold} sprouts nothing there"
+        )),
+    }
 }
 
 /// Starts the lane `asked` sprouts below the hold process `pid` runs in,
 /// as a bare `pi` in the strict fence on this machine, through the
 /// node's own start, so its limits, the person's stop and the machine's
 /// most sessions hold it as they hold any agent's start; or why not, in
-/// one line. It waits for no room: one refused now is refused.
+/// one line. It waits for no room: one refused now is refused. One that
+/// names a room beside this one ([`begins`]) is placed there by the
+/// same start, which asks it of that room through the link reaching
+/// it, saying which cell asked; it is kept as no sprout of the hold
+/// here, since that room's sweep knows nothing of this one's holds.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     pid: i32,
@@ -71,22 +197,29 @@ pub(super) async fn sprout<S: Store>(
     }
     let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
     let session = asking_in(shared, &hold)?;
-    let tree = crate::hold::held(&shared.held)
-        .into_iter()
-        .find(|one| one.id == hold)
-        .map(|one| one.folder)
-        .ok_or_else(|| format!("{hold} is no longer held here, so it sprouts nothing"))?;
-    let folder = folder_within(&tree, asked.folder.as_deref())
-        .map_err(|why| format!("{why}, so {hold} sprouts nothing there"))?;
     // Who asked, where and when, never the words, which are the work's.
-    said!(
-        "{} in {hold} sprouts a lane in {}",
-        session.address,
-        folder.display()
-    );
+    let (on, folder, zone) = match begins(shared, &hold, asked)? {
+        Begins::Here(folder) => {
+            said!(
+                "{} in {hold} sprouts a lane in {}",
+                session.address,
+                folder.display()
+            );
+            (shared.machine.clone(), Some(folder), None)
+        }
+        Begins::Beside { room, zone } => {
+            said!(
+                "{} in {hold} sprouts a lane on {room}, in a tree cut there for {}",
+                session.address,
+                zone.display()
+            );
+            (room, None, Some(zone))
+        }
+    };
+    let beside = on != shared.machine;
     let start = Start {
         work: Work {
-            needs: vec![Need::Machine(shared.machine.clone())],
+            needs: vec![Need::Machine(on)],
             prefers: Vec::new(),
             tolerates: Vec::new(),
             may_wait: false,
@@ -96,7 +229,7 @@ pub(super) async fn sprout<S: Store>(
                 from: FenceFrom::Spawn,
             }),
         },
-        folder: Some(folder),
+        folder,
         strict: true,
         command: vec!["pi".to_owned(), first_words(&session.address, words)],
         may_cost: false,
@@ -104,8 +237,8 @@ pub(super) async fn sprout<S: Store>(
         once: None,
         title: None,
         owner: None,
-        zone: None,
-        made_by: None,
+        zone,
+        made_by: beside.then(|| Maker::Cell(session.address.clone())),
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.
@@ -126,7 +259,9 @@ pub(super) async fn sprout<S: Store>(
                 started.held,
                 started.machine
             );
-            keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
+            if started.machine == shared.machine {
+                keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
+            }
             Ok(started)
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
