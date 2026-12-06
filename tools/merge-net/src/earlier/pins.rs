@@ -23,25 +23,25 @@
 //! ("Merge <commit> on the merge train", unsigned), so GitHub records a
 //! merge made by hand and pushed the same way: nothing here tells one
 //! from the other, and a round of this repo on the lock would read only
-//! hashes and catch neither. Its `narHash`
-//! and `lastModified` must be what Nix makes of that commit fetched
-//! afresh, since Nix takes a source whose hash it already holds without
-//! fetching it. Afresh means with a fetcher cache made for the one ask:
-//! on 6 December nix 2.35.6, having evaluated a lock that named a commit
-//! with another source's hash, gave that hash for the commit on every
-//! prefetch after, with `--refresh` too, and the commit's own only when
-//! its cache was an empty folder. It reads `NIX_CACHE_HOME` before the
-//! variable that names that folder, and so asked gave the other hash
-//! still, leaving the folder empty: that variable is dropped, and an
-//! answer that left the folder empty is refused, since Nix writes its
-//! cache there on every prefetch. A lock that names no hash or time is
-//! held to nothing, and two hashes of Nix's that differ are no answer. A
-//! branch,
-//! a pull request's head, a commit from a fork, a commit pushed straight
-//! to the trunk or a pin back to an older commit needs a round. A node
-//! added, removed or renamed, an input that follows another, or a source
-//! of anyone else's needs one too. Anything that can't be read or asked
-//! needs a round, as before, and a lock-only head is told why.
+//! hashes and catch neither.
+//!
+//! Its `narHash` and `lastModified` must be what Nix makes of that commit
+//! fetched afresh, since Nix takes a source whose hash it already holds
+//! without fetching it. Afresh means with a fetcher cache made for the
+//! one ask (`afresh`): Nix answers from its user's cache otherwise, which
+//! a lock evaluated on the machine can have tied to another source. What
+//! Nix answers about must be the source asked for, the pin's repo on
+//! GitHub at its commit: a flake registry entry of the user's or the
+//! machine's sends a ref naming a repo to another repo or a path, which
+//! no option of Nix's stops and its answer shows. A lock that names no
+//! hash or time is held to nothing, and two hashes of Nix's that differ
+//! are no answer.
+//!
+//! A branch, a pull request's head, a commit from a fork, a commit pushed
+//! straight to the trunk or a pin back to an older commit needs a round.
+//! A node added, removed or renamed, an input that follows another, or a
+//! source of anyone else's needs one too. Anything that can't be read or
+//! asked needs a round, as before, and a lock-only head is told why.
 //!
 //! What this leans on: that a pull request merged into the repo's trunk
 //! was read by a round of ours, which the repo's own merge gate keeps,
@@ -398,12 +398,22 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
         .prefetched(repo, &pin.new, left()?)
         .map_err(|why| format!("asking Nix for {repo} at {new}: {why}"))?;
     let fetched = &prefetched["locked"];
+    let elsewhere = elsewhere(fetched, repo, &pin.new);
+    if !elsewhere.is_empty() {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} answered for another source than the one asked \
+             for: its `locked` isn't the pin's in its {}, as a flake registry entry on this \
+             machine can make it",
+            elsewhere.join(", ")
+        ));
+    }
     let (theirs, hashed_at) = hash_of(&prefetched)
         .map_err(|why| format!("Nix's prefetch of {repo} at {new} gave {why}"))?;
+    // The lock's own hash is never said: its letters are its author's.
     if mine != theirs {
         return Err(format!(
-            "its narHash for {repo} at {new}, {mine}, isn't what Nix makes of that commit \
-             fetched afresh with a cache of its own, {theirs}, which its prefetch gave as its \
+            "its narHash for {repo} at {new} isn't what Nix makes of that commit fetched \
+             afresh with a cache of its own, {theirs}, which its prefetch gave as its \
              {hashed_at}"
         ));
     }
@@ -421,11 +431,34 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
     Ok(hashed_at)
 }
 
+/// The fields of `locked`, what Nix's prefetch says it fetched, that
+/// aren't those of `repo` on GitHub at `rev`, each as it is written
+/// there. With a registry entry from one GitHub repo to another, nix
+/// 2.35.6 asked to prefetch the first at a commit answered for the
+/// second, and for a path where the entry led to one; neither
+/// `--option use-registries false` nor `--no-use-registries` stopped
+/// it. What it named instead isn't said back: it is the registry's to
+/// choose the words of.
+fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<&'static str> {
+    let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
+    [
+        ("`type`", "type", "github"),
+        ("`owner`", "owner", owner),
+        ("`repo`", "repo", name),
+        ("`rev`", "rev", rev),
+    ]
+    .into_iter()
+    .filter(|(_, field, asked)| locked.get(field).and_then(Value::as_str) != Some(asked))
+    .map(|(said, ..)| said)
+    .collect()
+}
+
 /// `value` as a hash, if it has the shape Nix writes one in: `sha256-`
 /// and then base64's letters, 64 at most. A null, a number, an empty
-/// string or any other text is no hash, so two of them never agree, and
-/// a refusal that says a hash back says nothing a lock's author chose
-/// the words of.
+/// string or any other text is no hash, so two of them never agree and
+/// nothing is asked after a lock that names one. The shape still leaves
+/// room for words, so a lock's own hash is compared and never said; only
+/// Nix's is, which is what it made of a source.
 fn hash(value: Option<&Value>) -> Option<&str> {
     let hash = value?.as_str()?;
     let digest = hash.strip_prefix("sha256-")?;

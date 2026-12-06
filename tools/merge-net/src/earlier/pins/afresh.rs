@@ -4,7 +4,9 @@
 //! every prefetch after, with `--refresh` too, and the commit's own only
 //! when its cache was an empty folder. It reads `NIX_CACHE_HOME` before
 //! the variable that names that folder, and so asked gave the other hash
-//! still, leaving the folder empty.
+//! still, leaving the folder empty: that variable is dropped, and an
+//! answer that left no fetcher cache in the folder is refused, since Nix
+//! keeps one there on every prefetch.
 //!
 //! Only `asked` is given out, so nothing beside this file can build the
 //! command without the folder made for it.
@@ -18,6 +20,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// What every cache folder's name begins with.
 const NAMED: &str = "merge-net-prefetch-";
+
+/// How long a cache folder is left before a later ask removes it. No ask
+/// runs longer than the two minutes its `timeout` gives it, and Nix
+/// makes its `nix` folder in the cache as it starts, which is the last
+/// the folder itself changes, so one this old is no ask's still running.
+const LEFT_AFTER: Duration = Duration::from_hours(1);
 
 /// What `run` says of Nix's prefetch of `rev` of `repo`, the command it
 /// is handed carrying a cache made under `parent` for this one ask: the
@@ -39,8 +47,10 @@ pub(super) fn asked(
 /// it fetch, so none is passed. Nix reads `NIX_CACHE_HOME` before
 /// `XDG_CACHE_HOME`, so it goes: left set, it sends Nix back to the
 /// user's cache. With an empty cache Nix would also fetch its global
-/// flake registry from another host on every ask, which a ref naming its
-/// repo never reads, so none is named.
+/// flake registry from another host on every ask; its entries are names,
+/// which a ref naming its repo is never one of, so none is named. The
+/// user's and the machine's registries are read still and can send such
+/// a ref elsewhere, which the answer shows and `vouched` refuses.
 fn prefetch(repo: &str, rev: &str, within: Duration, cache: &Path) -> Command {
     let mut nix = Command::new("timeout");
     nix.arg(super::seconds(within))
@@ -73,9 +83,42 @@ fn with_its_own_cache(
     in_a_cache_at(&cache, ask)
 }
 
-/// A stand-in that sweeps nothing from `parent`.
+/// Removes the cache folders under `parent` last changed longer ago than
+/// `LEFT_AFTER`: an ask ended while Nix fetched leaves its folder, a
+/// copy of the pinned repo in it, and nothing else would remove it. A
+/// link of a cache's name is neither followed nor removed. One that
+/// can't be read or removed is left for the next ask to try: the ask
+/// this runs before is given a folder of another name either way.
 fn sweep(parent: &Path) {
-    let _ = parent;
+    let Ok(under) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in under.flatten() {
+        let named = entry.file_name().to_string_lossy().starts_with(NAMED);
+        // An entry's metadata is the link's own, never what it leads to.
+        let left = entry.metadata().is_ok_and(|folder| {
+            let changed = folder.modified().ok().and_then(|at| at.elapsed().ok());
+            folder.is_dir() && changed.is_some_and(|ago| ago > LEFT_AFTER)
+        });
+        if named && left {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// Whether Nix kept a fetcher cache in `cache`, as nix 2.35.6 does on
+/// every prefetch, in `nix/fetcher-cache-v4.sqlite`. Anything else left
+/// there, by Nix or by whatever ran beside it, says nothing of where the
+/// tie between a commit and its source was read from.
+fn kept_a_fetcher_cache(cache: &Path) -> bool {
+    fs::read_dir(cache.join("nix")).is_ok_and(|held| {
+        held.flatten().any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("fetcher-cache-")
+        })
+    })
 }
 
 /// What `ask` says, given the folder `cache`, made for it, its user's
@@ -84,9 +127,9 @@ fn sweep(parent: &Path) {
 /// - one that can't be made, a folder or link already at its name
 ///   included, since an ask without it is answered from the user's cache
 ///   or from whatever was planted there;
-/// - one `ask` answered from and left empty, since Nix writes its cache
-///   on every prefetch, so it kept its cache elsewhere and answered from
-///   there;
+/// - one `ask` answered from and left with no fetcher cache in it, since
+///   Nix keeps one on every prefetch, so it kept it elsewhere and
+///   answered from there;
 /// - one that can't be removed, since it holds a copy of the pinned repo
 ///   and every ask after would leave another unseen. A later ask is never
 ///   served from it, as its name isn't made again.
@@ -102,7 +145,7 @@ fn in_a_cache_at(
         )
     })?;
     let said = ask(cache);
-    let used = fs::read_dir(cache).is_ok_and(|mut held| held.next().is_some());
+    let used = kept_a_fetcher_cache(cache);
     let left = fs::remove_dir_all(cache).err().map(|why| {
         format!(
             "its own fetcher cache at {} couldn't be removed: {why}",
@@ -114,8 +157,8 @@ fn in_a_cache_at(
         (Err(why), None) => Err(why),
         (Ok(_), Some(left)) => Err(left),
         (Ok(_), None) if !used => Err(format!(
-            "Nix answered without using the cache made for it at {}, so what it said may be \
-             the user's cache's",
+            "Nix answered without using the cache made for it at {}: it kept no fetcher cache \
+             there, so what it said may be the user's cache's",
             cache.display()
         )),
         (Ok(said), None) => Ok(said),
