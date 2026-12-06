@@ -49,6 +49,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{HELD_FROM, Load, MEASURES, NOW_FILE, ROOM_MEMORY, Reading, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
+use crate::node::demand::names_a_machine;
 use crate::placement;
 use crate::record::{Session, State};
 
@@ -117,6 +118,12 @@ pub struct VerdictHeld {
     /// In how many of the last readings its reading's verdict was said
     /// as it says it: none where it says none.
     pub readings: usize,
+    /// How many readings this watch has taken since its count began,
+    /// said only where one fewer isn't held for nothing but those
+    /// being fewer than [`WINDOW`]: a watch new to its run names no
+    /// machine ([`Verdicts::take`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<usize>,
 }
 
 /// How far back the last readings go, in seconds, and no further: ten
@@ -130,9 +137,13 @@ type Said = (Verdict, Vec<String>, Option<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
 /// when it was read and which machines it kept: none said where it
-/// said no verdict, which tells what it kept no less.
+/// said no verdict, which tells what it kept no less. With them, how
+/// many readings were taken since the count last began.
 #[derive(Debug, Default)]
-pub struct Verdicts(VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>)>);
+pub struct Verdicts {
+    last: VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>)>,
+    taken: usize,
+}
 
 impl Verdicts {
     /// Takes in what a reading's `pack` says, read `at`, answering what
@@ -152,16 +163,24 @@ impl Verdicts {
     /// follower's clock's, so one read at no time it says, or before
     /// the reading it follows, as by a clock set back, is of no minute
     /// these can be counted beside: the count begins again with it.
+    /// One fewer isn't held either until [`WINDOW`] readings were
+    /// taken since the count began: a follower started again has none
+    /// of the readings its last run took, any of which may have kept
+    /// the machine, so it names none until every reading it would
+    /// look back over is its own. A line that holds one off for that
+    /// alone says how many were taken ([`VerdictHeld::taken`]).
     /// Nothing lingers as a flag does: a verdict the newest reading
     /// doesn't say isn't held, so this says when to begin, never
     /// whether to go on.
     pub fn take(&mut self, pack: Option<&Pack>, at: Option<jiff::Timestamp>) -> VerdictHeld {
         let Some(at) = at else {
-            self.0.clear();
+            self.last.clear();
+            self.taken = 0;
             return VerdictHeld {
                 verdict: None,
                 machine: None,
                 readings: 0,
+                taken: None,
             };
         };
         let said = pack.and_then(|pack| {
@@ -171,31 +190,39 @@ impl Verdicts {
             Some((verdict, pack.weighed.clone(), goes))
         });
         let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
-        if self.0.back().is_some_and(|(last, ..)| at < *last) {
-            self.0.clear();
+        if self.last.back().is_some_and(|(last, ..)| at < *last) {
+            self.last.clear();
+            self.taken = 0;
         }
-        self.0.push_back((at, said.clone(), kept));
-        self.0
+        self.last.push_back((at, said.clone(), kept));
+        self.taken = self.taken.saturating_add(1);
+        self.last
             .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
-        while self.0.len() > WINDOW {
-            self.0.pop_front();
+        while self.last.len() > WINDOW {
+            self.last.pop_front();
         }
-        let last = || self.0.iter().map(|(_, one, _)| one.as_ref());
+        let last = || self.last.iter().map(|(_, one, _)| one.as_ref());
         let readings = said
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
-        let kept_then = |goes: &String| self.0.iter().any(|(.., kept)| kept.contains(goes));
+        let kept_then = |goes: &String| self.last.iter().any(|(.., kept)| kept.contains(goes));
         let held = said.filter(|(verdict, _, goes)| {
             let spared = wanted_more || goes.as_ref().is_some_and(kept_then);
             readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && spared)
         });
+        // A watch new to its run names no machine: readings it never
+        // took may have kept the one it would name.
+        let one_fewer = |(verdict, ..): &Said| *verdict == Verdict::OneFewer;
+        let off = self.taken < WINDOW && held.as_ref().is_some_and(one_fewer);
+        let held = held.filter(|_| !off);
         let (verdict, machine) =
             held.map_or((None, None), |(verdict, _, goes)| (Some(verdict), goes));
         VerdictHeld {
             verdict,
             machine,
             readings,
+            taken: off.then_some(self.taken),
         }
     }
 }
@@ -662,6 +689,9 @@ pub enum Why {
     Kept,
     /// The node's machines now lack the machine named.
     Absent,
+    /// The machine named has a name the node reading the file would
+    /// refuse ([`names_a_machine`]), so no file names it.
+    NameRefused,
     /// The machine named carries no kit this node heard and takes:
     /// none, a refused one or one never heard. Nothing is cordoned
     /// there, whatever a cordon might bite for.
@@ -789,6 +819,9 @@ fn named(latest: Option<&Reading>, now: jiff::Timestamp) -> Result<(&Pack, &str)
     let held = pack.held.as_ref().filter(one_fewer);
     let named = held.and_then(|held| held.machine.as_deref());
     let named = named.ok_or(Why::NoneHeld)?;
+    if !names_a_machine(named) {
+        return Err(Why::NameRefused);
+    }
     if pack.kept.iter().any(|kept| kept == named) {
         return Err(Why::Kept);
     }
