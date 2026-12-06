@@ -66,6 +66,7 @@ mod holds;
 mod kit;
 mod lists;
 mod macs;
+mod manager;
 mod movers;
 mod needs;
 mod owners;

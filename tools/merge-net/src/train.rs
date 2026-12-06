@@ -599,13 +599,28 @@ fn way(root: &Path, ended: &Ended) {
 /// at once may both find it stopped, and the one whose start loses the
 /// race to the other's finds it going after all, rather than being sent
 /// off the train.
+///
+/// The user's manager is asked and the unit started through the door
+/// that answers, the machine's where the asker's own bus is fenced off;
+/// where no door answers there is no train to go.
 fn goes_or_starts(root: &Path) -> bool {
-    going() || start(root) || going()
+    let Some((door, state)) = crate::manager::reached(&SHOWN) else {
+        return false;
+    };
+    goes(&state) || start(root, &door) || door.asked(&SHOWN).is_some_and(|state| goes(&state))
 }
 
-/// Whether the train's unit goes.
+/// What the user's manager is asked of the train's unit.
+const SHOWN: [&str; 3] = ["show", UNIT, "--property=ActiveState"];
+
+/// Whether the train's unit goes, as the user's manager says through the
+/// door that answers.
 fn going() -> bool {
-    let shown = systemctl(&["show", UNIT, "--property=ActiveState"]);
+    crate::manager::reached(&SHOWN).is_some_and(|(_, state)| goes(&state))
+}
+
+/// Whether the train's unit goes, by the state the manager `shown` it in.
+fn goes(shown: &str) -> bool {
     let state = shown
         .trim()
         .strip_prefix("ActiveState=")
@@ -613,9 +628,9 @@ fn going() -> bool {
     state == "active" || state == "activating"
 }
 
-/// Start the train's unit, beside the asker in its slice: whether systemd
-/// took it.
-fn start(root: &Path) -> bool {
+/// Start the train's unit through `door`, beside the asker in its slice:
+/// whether systemd took it.
+fn start(root: &Path, door: &crate::manager::Door) -> bool {
     let Some(merge_net) = build(root, std::env::current_exe()) else {
         return false;
     };
@@ -626,38 +641,24 @@ fn start(root: &Path) -> bool {
     let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
     let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
     let path = std::env::var("PATH").unwrap_or_default();
-    Command::new("systemd-run")
-        .args([
-            "--user",
-            "--quiet",
-            "--collect",
-            "--no-block",
-            &format!("--unit={UNIT}"),
-            &format!("--description={DESCRIBED}"),
-            &format!("--slice={slice}"),
-            &format!("--working-directory={}", train.display()),
-            &format!("--setenv=PATH={path}"),
-            "--property=UnsetEnvironment=SSH_AUTH_SOCK",
-            &format!(
-                "--property=StandardOutput=append:{}",
-                train.join("train.log").display()
-            ),
-            "--property=StandardError=inherit",
-        ])
-        .arg(&merge_net)
-        .arg("ride")
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
-/// What `systemctl --user` says, asked `arguments`, or nothing.
-fn systemctl(arguments: &[&str]) -> String {
-    Command::new("systemctl")
-        .arg("--user")
-        .args(arguments)
-        .output()
-        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-        .unwrap_or_default()
+    door.started(&[
+        "--quiet".to_owned(),
+        "--collect".to_owned(),
+        "--no-block".to_owned(),
+        format!("--unit={UNIT}"),
+        format!("--description={DESCRIBED}"),
+        format!("--slice={slice}"),
+        format!("--working-directory={}", train.display()),
+        format!("--setenv=PATH={path}"),
+        "--property=UnsetEnvironment=SSH_AUTH_SOCK".to_owned(),
+        format!(
+            "--property=StandardOutput=append:{}",
+            train.join("train.log").display()
+        ),
+        "--property=StandardError=inherit".to_owned(),
+        merge_net.display().to_string(),
+        "ride".to_owned(),
+    ])
 }
 
 /// How many times a passed candidate is cut again on a main that moved

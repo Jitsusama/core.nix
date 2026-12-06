@@ -157,7 +157,8 @@ pub fn again(commit: &str) -> Result<ExitCode, String> {
 /// What the unit's description says of the commit it runs at.
 const AT: &str = "merge-net runs changed-checks again at ";
 
-/// The arguments `systemd-run` is given to start changed-checks at
+/// The arguments `systemd-run` is given, after those of the door to the
+/// user's manager, to start changed-checks at
 /// `commit` in `folder`, in `slice`, its words going to `log`. The agent
 /// socket is left out, as a gate run by hand leaves it, so nothing it
 /// does asks for a key, and `path` is the asker's own.
@@ -170,7 +171,6 @@ pub fn started(
     path: &str,
 ) -> Vec<String> {
     vec![
-        "--user".to_owned(),
         "--quiet".to_owned(),
         "--collect".to_owned(),
         "--no-block".to_owned(),
@@ -249,7 +249,13 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
     let root = crate::state::State::from_env().root;
     let log = log(&root, commit);
     let unit = unit(folder);
-    let shown = systemctl(&["show", &unit, "--property=Description,ActiveState,MainPID"]);
+    // The door to the user's manager that answers, the machine's where
+    // the asker's own bus is fenced off, is the one a run goes through.
+    let reached =
+        crate::manager::reached(&["show", &unit, "--property=Description,ActiveState,MainPID"]);
+    let (door, shown) = reached
+        .as_ref()
+        .map_or((None, ""), |(door, shown)| (Some(door), shown.as_str()));
     let field = |name: &str| {
         shown
             .lines()
@@ -276,11 +282,11 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
     };
     let done = decide(&tree);
     let begun = match done {
-        Rerun::Restart => {
-            systemctl(&["stop", &unit]);
-            start(folder, commit, &log)
-        }
-        Rerun::Start => start(folder, commit, &log),
+        Rerun::Restart => door.is_some_and(|door| {
+            door.asked(&["stop", &unit]);
+            start(door, folder, commit, &log)
+        }),
+        Rerun::Start => door.is_some_and(|door| start(door, folder, commit, &log)),
         _ => true,
     };
     if !begun {
@@ -289,9 +295,9 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option
     said(&done, commit, &log)
 }
 
-/// Start the run at `commit` in `folder`, writing to `log`: whether
-/// systemd took it.
-fn start(folder: &Path, commit: &str, log: &Path) -> bool {
+/// Start the run at `commit` in `folder` through `door`, writing to
+/// `log`: whether systemd took it.
+fn start(door: &crate::manager::Door, folder: &Path, commit: &str, log: &Path) -> bool {
     let Some(parent) = log.parent() else {
         return false;
     };
@@ -306,20 +312,7 @@ fn start(folder: &Path, commit: &str, log: &Path) -> bool {
     let Ok(merge_net) = std::env::current_exe() else {
         return false;
     };
-    Command::new("systemd-run")
-        .args(started([folder, &merge_net], commit, slice, log, &path))
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
-/// What `systemctl --user` says, asked `arguments`, or nothing.
-fn systemctl(arguments: &[&str]) -> String {
-    Command::new("systemctl")
-        .arg("--user")
-        .args(arguments)
-        .output()
-        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-        .unwrap_or_default()
+    door.started(&started([folder, &merge_net], commit, slice, log, &path))
 }
 
 /// What git says in `folder`, or nothing when it fails.
