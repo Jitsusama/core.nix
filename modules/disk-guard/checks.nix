@@ -146,9 +146,22 @@
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in
   # the state its node is started with. A ledger read elsewhere reads as a
-  # quest sharing nothing, and what it shares goes by age.
+  # quest sharing nothing, and what it shares goes by age. The home node
+  # is given no --state, so it keeps its state where the service manager's
+  # %S says, ~/.local/state under the account's default state home, which
+  # is the folder the guard's literal names; one given a --state would
+  # fail here. That a node keeps its ledgers in its state's shared/ is
+  # mycelium's own, which only its tests can show.
   disk-guard-reads-every-realms-ledgers =
     let
+      words = unit: lib.splitString " " (toString unit.Service.ExecStart);
+      stateOf =
+        unit:
+        let
+          said = words unit;
+          at = lib.lists.findFirstIndex (word: word == "--state") null said;
+        in
+        if at == null then null else builtins.elemAt said (at + 1);
       joined = account (bareNixos [
         self.nixosModules.workstation
         {
@@ -160,14 +173,18 @@
       ]);
       shared = joined.jitsusama.disk-guard.settings.sources.workspaces.shared;
       alone = (account workstation).jitsusama.disk-guard.settings.sources.workspaces.shared;
-      further = toString joined.systemd.user.services.mycelium-other.Service.ExecStart;
+      home = joined.systemd.user.services.mycelium;
+      further = stateOf joined.systemd.user.services.mycelium-other;
     in
     holds "disk-guard-reads-every-realms-ledgers"
       "The disk guard doesn't read the home realm's ledgers in mycelium's state, or a further realm's in the state its node is started with."
       (
         builtins.length shared == 2
         && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
-        && lib.hasInfix "--state ${builtins.dirOf (builtins.elemAt shared 1)} " further
+        && stateOf home == null
+        && builtins.elem "%S/mycelium" (words home)
+        && further != null
+        && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]
       );
 
