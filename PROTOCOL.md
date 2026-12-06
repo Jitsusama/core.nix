@@ -1609,8 +1609,9 @@ The lines are:
     of shut. One its link refused or answered itself, unwritten,
     holds its minute. So an ask held there longer than a minute
     holds the next
-    back no time at all. No node asks one yet, and a link the other
-    machine dialled is handed none.
+    back no time at all. No node asks one yet. A link the other
+    machine dialled carries one as it carries each ask of its node
+    (The Socket, below).
     The other end takes it only where the
     asking end is a worker of its machine by its way in, or a machine
     that way in releases, one its node made, as for a lend; where
@@ -5639,7 +5640,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -5686,7 +5687,9 @@ A `Carry` connection is how the end of a link another machine dialled
 carries what its node asks of that machine. The node writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
-{"quest", "document", "by"}}` for a quest asked of that machine, or
+{"quest", "document", "by"}}` for a quest asked of that machine,
+`{"Senses": {"source", "units", "after"}}` for what a room asks that
+machine to tell it of a source, or
 `"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
@@ -5698,6 +5701,13 @@ itself as `<machine>'s link here is too old to carry a reopening`.
 A link says `hyphae` likewise, since one older can't read a `Hypha`,
 and to one that doesn't the node answers a quest's ask itself as
 `<machine>'s link here is too old to carry a quest's ask`. A link
+says `senses` likewise, since one older can't read a `Senses`, and to
+one that doesn't the node answers such an ask itself as
+`<machine>'s link here is too old to carry what a room senses`. The
+link a room holds to the machine that made it is one that machine
+dialled, so it is its image's build, and a room asks what it senses
+only from an image that holds this at its end and at that
+machine's. A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A run isn't carried, nor a take: each goes

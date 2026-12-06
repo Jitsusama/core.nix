@@ -123,12 +123,15 @@ impl Carried {
                             machine dialled"
                     .to_owned());
             }
-            // A link the other machine dialled reads none yet.
-            Asked::Senses { .. } => {
-                return Err("it dialled this machine, and what a room senses is asked \
-                            only where this machine dialled, for now"
-                    .to_owned());
-            }
+            Asked::Senses {
+                source,
+                units,
+                after,
+            } => Self::Senses {
+                source,
+                units,
+                after,
+            },
             // A link the other machine dialled may be older than the node
             // handing it this, and couldn't read it.
             Asked::Take(_) => {
@@ -220,6 +223,7 @@ impl Carries {
         let unread = match carried.0 {
             Carried::Reopen(_) if !self.reopens => "a reopening",
             Carried::Hypha { .. } if !self.hyphae => "a quest's ask",
+            Carried::Senses { .. } if !self.senses => "what a room senses",
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -271,10 +275,10 @@ enum FromLink {
 /// takes its place. An ask still waiting then hears that the link dropped,
 /// and a lend still answering ends short.
 ///
-/// A link that doesn't say it carries a reopening or a quest's ask
-/// (`said`) is older than that ask and couldn't read one, so each is
-/// answered here instead, before a line is written, rather than handed
-/// to it.
+/// A link that doesn't say it carries a reopening, a quest's ask or
+/// an ask of what a room senses (`said`) is older than that ask and
+/// couldn't read one, so each is answered here instead, before a line
+/// is written, rather than handed to it.
 ///
 /// What the link says `machine` handed this one goes to `taking`, which
 /// takes it only where `machine` is the machine this one borrows from;
@@ -493,7 +497,7 @@ async fn carry(
         machine: machine.to_owned(),
         reopens: true,
         hyphae: true,
-        senses: false,
+        senses: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
