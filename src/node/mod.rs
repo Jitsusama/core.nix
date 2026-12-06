@@ -42037,6 +42037,33 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nor is a machine that wasn't judged known to have them in all"
         );
+        // Our council's second round: a miss for cores alone of a
+        // machine whose cores taken can't be read as of then is no
+        // word that they come free, whatever it has in all.
+        let now = jiff::Timestamp::now();
+        let lacking = |machine: facts::Machine, now: jiff::Timestamp| {
+            let miss = Miss {
+                machine: machine.name.clone(),
+                because: vec![seven()],
+            };
+            taken_now(&[miss], &[machine], now)
+        };
+        let [osprey] = osprey.clone();
+        let mut unsaid = osprey.clone();
+        unsaid.room.as_mut().expect("a room").in_hand = None;
+        assert_eq!(lacking(unsaid, now), "", "its room says no runs in hand");
+        let mut uncounted = osprey.clone();
+        let room = uncounted.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
+        in_hand.waiting = 1;
+        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+        assert_eq!(lacking(uncounted, now), "", "a run there said no cores");
+        let late = now + placement::ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
+        assert_eq!(
+            lacking(osprey, late),
+            "",
+            "its room was last heard too long before the moment asked of"
+        );
     }
 
     // Our council's round: the words come first however the refusal is
@@ -42143,6 +42170,80 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             rest.starts_with("nowhere now, though a machine out of reach would do: "),
             "wren would do once back, and osprey once its cores are free: {why}"
+        );
+    }
+
+    // Our council's second round: the words open a refusal the node
+    // recast, where its asker reads them, and the placement they were
+    // read of is kept.
+    #[tokio::test]
+    async fn a_refusal_recast_opens_with_the_words_and_its_placement_is_kept() {
+        use crate::declared::{Declared, Kind};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("placements");
+        let mut skiff = made_for(dir.path(), &[("osprey", "P9R1KI")]);
+        fs::write(dir.path().join(made::AGENT_ROOMS), "osprey\n").expect("named");
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
+        // Here and the room fence agents alike, so the room an agent
+        // booked misses the person's run, recast, for its cores alone.
+        let fencing = || {
+            let mut fences = fenced("skiff", &[])
+                .declared
+                .and_then(|said| said.fence)
+                .expect("it fences");
+            let doors = fences.remove(&Kind::Strict).expect("strictly");
+            BTreeMap::from([(Kind::Fence, doors)])
+        };
+        let here = Declared {
+            fence: Some(fencing()),
+            ..Declared::default()
+        };
+        skiff.declared = dir.path().join("declared.json");
+        fs::write(
+            &skiff.declared,
+            serde_json::to_vec(&here).expect("it is JSON"),
+        )
+        .expect("this machine's declaration is written");
+        let mut osprey = saying_two_of_eight("osprey");
+        let said = osprey.declared.as_mut().expect("declared");
+        said.costs_money = true;
+        said.fence = Some(fencing());
+        skiff.store.put_machine(&osprey).expect("kept");
+        skiff.runs = Arc::new(runs_of(&dir.path().join("node.sock")));
+        skiff.vouched = Some(Arc::new(Vouched {
+            by: By::Person,
+            charged: None,
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        let mut run = run_of("osprey", "true");
+        run.work.needs.push(cores_free(7));
+        let why = refused_by(&skiff, run).await;
+        assert!(
+            why.starts_with(CORES_TAKEN_NOW)
+                && why.contains("the person's run naming a room made for agents is sent there")
+                && why.ends_with("osprey lacks 7 cores free"),
+            "a refusal recast opens with the words all the same: {why}"
+        );
+        let days: Vec<PathBuf> = fs::read_dir(&kept)
+            .expect("the log's folder")
+            .map(|entry| entry.expect("an entry").path())
+            .collect();
+        let [day] = days.as_slice() else {
+            panic!("one day's file: {days:?}");
+        };
+        let records: Vec<placements::Record> = fs::read_to_string(day)
+            .expect("the day's file")
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a record"))
+            .collect();
+        let [record] = records.as_slice() else {
+            panic!("the run's placement kept, once: {records:?}");
+        };
+        assert!(
+            matches!(record.decision.placement, Placement::Refused { .. })
+                && record.machines.iter().any(|one| one.name == "osprey"),
+            "what the words were read of: {record:?}"
         );
     }
 
