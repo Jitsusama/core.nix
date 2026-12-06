@@ -1501,6 +1501,20 @@ async fn run_paced(
     } else {
         waiting::Waiting::default()
     };
+    let sharing = shares.is_some();
+    let exchange = shares.map(|places| {
+        let here = Hello {
+            releases,
+            ..membership.hello()
+        };
+        let exchange = exchange_with(places, &here, &other, worker, membership.proves());
+        if worker {
+            exchange.gating(gates.clone())
+        } else {
+            exchange
+        }
+    });
+    let (exchange, other) = weighed(exchange, other);
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -1547,7 +1561,7 @@ async fn run_paced(
         heard_declared: declared_heard::DeclaredHeard::default(),
         unsaid,
         homed: Homed::new(
-            shares.is_some(),
+            sharing,
             Here::opening(starting.is_some(), other.releases),
             There::opening(membership.hello().facts && other.facts),
             other.releases,
@@ -1579,18 +1593,7 @@ async fn run_paced(
         asks: HashMap::new(),
         runs,
         next_ask: 0,
-        exchange: shares.map(|places| {
-            let here = Hello {
-                releases,
-                ..membership.hello()
-            };
-            let exchange = exchange_with(places, &here, &other, worker, membership.proves());
-            if worker {
-                exchange.gating(gates.clone())
-            } else {
-                exchange
-            }
-        }),
+        exchange,
         gates,
         outbox: outbox::Outbox::new(pace, &other.machine),
         other: other.machine.clone(),
@@ -3039,6 +3042,34 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
         releases: false,
         ..other
     }
+}
+
+/// The other end's hello as this end weighs it against the record of
+/// which machine made this one. Any end a pinned key lets in can say
+/// `releases`, so where that record names another machine
+/// ([`Exchange::made_by_another`]) the word reads as unsaid to all
+/// that reads the hello after, as one said over a link this node
+/// dialled does ([`taken`]), and the log says so: the end is weighed
+/// by what it declares, a worker as a room beside this one and a
+/// lasting machine as any that made nobody here, and neither is told
+/// of a handover. A record that names none or can't be read, and a
+/// node that shares no quests and so keeps none, leave the word
+/// standing, which PROTOCOL.md says a machine's making closes.
+fn weighed(exchange: Option<Exchange>, other: Hello) -> (Option<Exchange>, Hello) {
+    if !(exchange.as_ref()).is_some_and(Exchange::made_by_another) {
+        return (exchange, other);
+    }
+    said!(
+        "{} says its way in releases this machine, whose record names another as the \
+         machine that made it: that word is taken as unsaid, so it is weighed by what it \
+         declares and told of no handover",
+        other.machine
+    );
+    let other = Hello {
+        releases: false,
+        ..other
+    };
+    (exchange, other)
 }
 
 /// What this node's dial says of its far end ([`Dialled`]): a dial
@@ -34657,6 +34688,7 @@ mod tests {
             ("neither keyed nor a line", unkeyed, &room, Some(UNKEYED)),
             ("lasting", lasting, &room, Some(NEITHER)),
             ("maker", ROOM, &maker, Some(NEITHER)),
+            ("against", ROOM, &maker, None),
             (
                 "peer",
                 ROOM,
@@ -34666,7 +34698,13 @@ mod tests {
         ] {
             let kept = dir.path().join(name);
             let here = room_holding(&kept, &[BOTH]);
-            maker_says(&here, &[BOTH], &json!({BOTH: ["tern"]}));
+            // The maker's row keeps no word of osprey's, so tern's is
+            // the first that says it made skiff; said against
+            // osprey's, as the row after says it, the word is unsaid
+            // and tern a room beside ([`weighed`]).
+            if name != "maker" {
+                maker_says(&here, &[BOTH], &json!({BOTH: ["tern"]}));
+            }
             let (mut asks, mut lines, mut far_writing, _end) =
                 skiff_linked_by_tern(&kept, here, stood, opening).await;
             let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
@@ -35575,7 +35613,9 @@ mod tests {
             "what kestrel told before stays, and the link carries on"
         );
         // An end that says after kestrel that it made skiff isn't the
-        // one kept as having made it, so what it tells is no maker's.
+        // one kept as having made it, so what it tells is no maker's:
+        // it is kept as any machine's that made nobody here is
+        // ([`weighed`]), with no mark, by which nothing starts.
         let (_ospreys_reading, mut osprey, _) =
             says_it_made_skiff(&skiff, dir.path(), ("osprey", "gull")).await;
         let carries = vec![plain];
@@ -35584,10 +35624,13 @@ mod tests {
             store.presences().iter().any(|p| p.session == "gull")
         })
         .await;
-        assert_eq!(
-            skiff.told_carries().get("osprey"),
-            None,
-            "the first end that said it made skiff is the one whose word is kept"
+        until(&skiff, |store| store.told_carries().contains_key("osprey")).await;
+        let told = skiff.told_carries();
+        let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
+        assert!(
+            !told["osprey"].iter().any(marked) && told["kestrel"].iter().all(marked),
+            "the first end that said it made skiff is the one whose word is kept as its \
+             maker's: {told:?}"
         );
     }
 

@@ -805,8 +805,10 @@ The lines are:
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo` or `paused`, and a change of those alone sends none of
-   them: a worker reads `hosted` only of its own sessions. Beyond
+   `repo`, `paused` or `strip`, and a change of those alone sends
+   none of them: a worker reads `hosted` only of its own sessions,
+   and none reads the lines another machine's session pins above
+   its window. Beyond
    that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
@@ -3359,11 +3361,20 @@ is a hand's mistake, not a power loss: it is written over for no end,
 no end is the maker and nothing is answered or asked by the record
 until it is mended, and the log says so as each link opens that says
 `releases`. The record rules whose `given`, `reaches` and told
-carries are kept, and no more: what a worker shares from a link's
-opening goes by the hello of the end that dialled, as above, so a
-machine beside this one that dials in by its own key and says
-`releases` is shared with as the machine that made it is, whatever
-the record names. Said by
+carries are kept, and it speaks against an end that says `releases`
+where it names another machine: that end's word is taken as unsaid
+from the link's opening, and the log says so. It is weighed by what
+it declares: a worker as any room beside this one, asked nothing by
+it, told no more of this machine's sessions than a room beside it
+is and carried no quest as the maker is; a lasting machine as any
+that didn't make it; and neither is told that this machine has
+handed over. Where the record names none or can't be read, and on a
+node that shares no quests and so keeps none, the hello's word
+stands as it did: what a worker shares from a link's opening goes by
+the hello of the end that dialled, as above, so a machine beside
+this one that dials in by its own key and says `releases` is shared
+with as the machine that made it is until the record names that
+one. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
 link. By that record alone a room answers a room beside it for a quest
