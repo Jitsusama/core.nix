@@ -401,7 +401,11 @@ pub fn daily(memory: &mut Memory, what: &str, now: i64) -> bool {
 /// sessions yet were found by neither. One per address, a running one
 /// over a gone one and then the newest, since a session that was
 /// replaced leaves its old presence behind; `judge` leaves those an
-/// earlier boot ended.
+/// earlier boot ended. And one per session, by address (`standing`
+/// says which): what a look keeps of one left down it keeps under its
+/// session, so two presences naming one session were each judged and
+/// marked as it, and the first by address took the hour's line and
+/// the spell's from the other, with nobody beside it told.
 #[must_use]
 pub fn watched<'a>(
     seen: &'a [Seen],
@@ -434,7 +438,51 @@ pub fn watched<'a>(
             by_address.insert(&s.address, s);
         }
     }
-    by_address.into_values().collect()
+    let mut by_session: BTreeMap<&str, &Seen> = BTreeMap::new();
+    for s in by_address.into_values() {
+        let better = by_session.get(s.session.as_str()).is_none_or(|old| {
+            standing(s, orchestrators, orchestrator) > standing(old, orchestrators, orchestrator)
+        });
+        if better {
+            by_session.insert(&s.session, s);
+        }
+    }
+    let mut kept: Vec<&Seen> = by_session.into_values().collect();
+    kept.sort_by(|a, b| a.address.cmp(&b.address));
+    kept
+}
+
+/// How far one presence of a session is taken over another of it: one
+/// that runs first, since a session has one process and a presence it
+/// left behind under an old address would read as died beside it;
+/// then the machine's orchestrator's address, and one named an
+/// orchestrator, whose lines go to those beside it; then the newest.
+fn standing<'a>(
+    s: &'a Seen,
+    orchestrators: &[String],
+    orchestrator: &str,
+) -> (bool, bool, bool, &'a str) {
+    (
+        s.running,
+        s.address == orchestrator,
+        orchestrators.contains(&s.address),
+        &s.at,
+    )
+}
+
+/// `s` as `fresh`, the presences read again, have its session: the one
+/// of them that runs or is parked, then the one at its address, then
+/// the newest; `s` itself where none names its session any more. A
+/// session queued to start is judged by this just before its own
+/// start, since the starts ahead of it wait minutes each, and one
+/// reopened by hand meanwhile says so in its presence alone.
+#[must_use]
+pub fn again<'a>(s: &'a Seen, fresh: &'a [Seen]) -> &'a Seen {
+    fresh
+        .iter()
+        .filter(|f| f.session == s.session)
+        .max_by_key(|f| (f.running || f.parked, f.address == s.address, f.at.clone()))
+        .unwrap_or(s)
 }
 
 /// How a watched session stands on the machine `here`, given its quest
@@ -1084,6 +1132,109 @@ mod tests {
                 ("STEW", true),
                 ("THEIRS", false)
             ]
+        );
+    }
+
+    /// A session whose address changed leaves its old presence behind
+    /// under the same id. Both were watched, and what a look keeps of
+    /// one left down is kept by its id: the first by address took the
+    /// other's hour and spell.
+    #[test]
+    fn two_presences_naming_one_session_are_watched_as_one() {
+        // Each is watched: STEW and NEXT as orchestrators, the rest as
+        // STEW's sessions.
+        let named = |address: &str, running: bool, at: &str| Seen {
+            session: "shared".into(),
+            ..seen(
+                address,
+                (!matches!(address, "STEW" | "NEXT")).then_some("STEW"),
+                running,
+                at,
+            )
+        };
+        let kept = |all: &[Seen]| -> Vec<(String, String)> {
+            watched(all, &strings(&["STEW", "NEXT"]), "STEW", &[])
+                .iter()
+                .map(|s| (s.address.clone(), s.at.clone()))
+                .collect()
+        };
+        let one = |address: &str, at: &str| vec![(address.to_owned(), at.to_owned())];
+        assert_eq!(
+            [
+                kept(&[named("AAA", false, "9"), named("STEW", false, "1")]),
+                kept(&[named("AAA", true, "1"), named("STEW", false, "9")]),
+                kept(&[named("AAA", false, "9"), named("NEXT", false, "1")]),
+                kept(&[named("NEXT", false, "9"), named("STEW", false, "1")]),
+                kept(&[named("ORCH", false, "1"), named("ZED", false, "2")]),
+            ],
+            [
+                one("STEW", "1"),
+                one("AAA", "1"),
+                one("NEXT", "1"),
+                one("STEW", "1"),
+                one("ZED", "2"),
+            ],
+            "two presences of one session were both watched, or the one kept wasn't the \
+             one that runs, then the machine's orchestrator's, then one named an \
+             orchestrator, then the newest"
+        );
+        // Two sessions, whose ids sort the other way than their addresses.
+        let apart = [
+            Seen {
+                session: "z".into(),
+                ..named("AAA", false, "1")
+            },
+            Seen {
+                session: "a".into(),
+                ..named("STEW", false, "1")
+            },
+        ];
+        assert_eq!(
+            kept(&apart),
+            [one("AAA", "1"), one("STEW", "1")].concat(),
+            "two sessions were watched as one, or not in their addresses' order"
+        );
+    }
+
+    /// One queued to start is read again just before its own start: a
+    /// presence of its session that runs or is parked by then is the
+    /// one judged, whatever address it is at.
+    #[test]
+    fn one_read_again_is_its_sessions_presence_that_runs_or_its_own() {
+        let named = |address: &str, running: bool, at: &str| Seen {
+            session: "shared".into(),
+            ..seen(address, None, running, at)
+        };
+        let queued = named("AAA", false, "1");
+        let parked = Seen {
+            parked: true,
+            ..named("OLD", false, "0")
+        };
+        let read = |fresh: &[Seen]| {
+            let s = again(&queued, fresh);
+            (s.address.clone(), s.at.clone(), s.running || s.parked)
+        };
+        let is = |address: &str, at: &str, alive: bool| (address.to_owned(), at.to_owned(), alive);
+        assert_eq!(
+            [
+                read(&[named("AAA", false, "2"), named("NEW", true, "0")]),
+                read(&[named("AAA", false, "2"), parked]),
+                read(&[named("NEW", false, "9"), named("AAA", false, "2")]),
+                read(&[named("NEW", false, "2"), named("OTHER", false, "9")]),
+                read(&[seen("AAA", None, true, "9")]),
+                read(&[]),
+            ],
+            [
+                is("NEW", "0", true),
+                is("OLD", "0", true),
+                is("AAA", "2", false),
+                is("OTHER", "9", false),
+                is("AAA", "1", false),
+                is("AAA", "1", false),
+            ],
+            "one read again wasn't its session's presence that runs or is parked, then \
+             the one at its address, then the newest, or another session's was taken \
+             for it"
         );
     }
 
