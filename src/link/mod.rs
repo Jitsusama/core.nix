@@ -41222,6 +41222,34 @@ mod tests {
         .is_ok()
     }
 
+    // Council 20261206T140937203-000047 (F3, F7, F19, F26), the
+    // first row of the follow-up by KP0L6A's ruling (a216c0a9): the
+    // node counted a word of a line held back as said when it took
+    // it, so one still on its way as the end sent that line and
+    // marked counted after the mark. Each word says when its end
+    // made it, by the wall clock a mark is written by, for the node
+    // to count it from.
+    #[tokio::test(start_paused = true)]
+    async fn an_ends_word_of_its_lines_says_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let before = now();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+
+        let word = tokio::time::timeout(PATIENCE, heard.recv())
+            .await
+            .expect("the end says a word to its node as it begins")
+            .expect("the node hears on");
+        let made = word["made"].as_i64();
+        assert!(
+            made.is_some_and(|made| (before..=now()).contains(&made)),
+            "its word says when it was made, between {before} and now: {word}"
+        );
+    }
+
     // KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a
     // machine another dialled, its end of that link runs apart from
     // its node, which reads nothing that end notes and so told
