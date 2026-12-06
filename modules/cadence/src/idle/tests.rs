@@ -7,6 +7,7 @@ use super::*;
 
 mod gone;
 mod since;
+mod torn;
 
 const NOW: i64 = 100_000;
 
