@@ -258,8 +258,10 @@ struct End {
     /// When it last said anything.
     last: Instant,
     /// When it last said of each line that it held it back, where
-    /// it has said nothing else of it since, and by the wall clock
-    /// in milliseconds, which a link apart's mark is read against.
+    /// it has said nothing else of it since, and when it made that
+    /// word, by the wall clock in milliseconds, which a link apart's
+    /// mark is read against: as the word says, and never later than
+    /// this node took it, which is when one that says none counts.
     said: HashMap<String, (Instant, i64)>,
 }
 
@@ -476,7 +478,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// once in [`REFUSAL_SAID_EVERY`], or [`ENDS_MOST`] ends said so
     /// lately.
     pub(super) async fn fared(&self, word: wire::Fared) -> Reply {
-        let wire::Fared { machine, lines } = word;
+        let wire::Fared {
+            machine,
+            lines,
+            made,
+        } = word;
         // Proved apart from the node's one thread and before its
         // lock is taken: it is files, as many as the asker opened.
         let process = match self.judged_charging().await {
@@ -532,6 +538,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             end.said.clear();
         }
         (end.process, end.stood, end.last) = (process, wall, now);
+        // A word on its way as its end marked that it stands apart
+        // was made before that mark, whenever it is taken; no word
+        // counts from later than this, whatever its end's clock says.
+        let heard = made.map_or(wall, |made| made.min(wall));
         (end.said).retain(|_, (said, _)| now.saturating_duration_since(*said) < SAID_WITHIN);
         for (id, fare) in lines.into_iter().take(WORD_MOST) {
             if id.len() > ID_MOST || store::folders::safe(&id).is_err() {
@@ -541,7 +551,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 self.store.note_far_has(&machine, &id, fare == Fare::Sent);
                 end.said.remove(&id);
             } else if end.said.len() < SAID_MOST || end.said.contains_key(&id) {
-                end.said.insert(id, (now, wall));
+                end.said.insert(id, (now, heard));
             }
         }
         Ok(Response::Noted)

@@ -17858,6 +17858,12 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             runs,
         }) = request
         {
+            // Judged before it reaches anything, so one refused takes
+            // no link's place and is handed nothing.
+            if let Err(why) = shared.carries_for(&machine).await {
+                let _ = write(&mut writing, &Reply::Err(why)).await;
+                return;
+            }
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
             let said = link::carried::Carries::of([
@@ -17916,7 +17922,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
-        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
+        Ok(Request::Hypha {
+            quest,
+            document,
+            asked_by,
+        }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::Steer {
             address,
             steer,
@@ -19240,7 +19250,7 @@ mod tests {
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
-    mod carried;
+    pub(in crate::node) mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
     // And a start another machine's node answered as started.
@@ -19252,6 +19262,8 @@ mod tests {
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
+    // And who a link's end says asked for a quest.
+    mod named;
     // And a line that reached nobody.
     mod nowhere;
     // And a run a room's seat asks to its end on the room beside.
@@ -20356,6 +20368,15 @@ mod tests {
         .expect("its group is written");
     }
 
+    /// Stands this process, in the stand-in for /proc beside `socket`,
+    /// as the end of the link `machine` dialled to the node there too,
+    /// holding that machine's claim under the node's state
+    /// ([`carried::stands_as_end`]): a process sshd started, judged
+    /// the person's still.
+    fn ends_link_beside(socket: &Path, machine: &str) {
+        carried::stands_as_end(&procs_of(socket), &socket.with_file_name("state"), machine);
+    }
+
     /// Where the updater of a node on `socket` is asked, beside it.
     fn updater_of(socket: &Path) -> PathBuf {
         socket.with_file_name("update.sock")
@@ -21325,9 +21346,10 @@ mod tests {
     // Our round on what waits as a node ends a link itself (F18): the
     // link's own tests drop a bare link, and this is the node's way to
     // it. A worker's line leaves with a message waiting that the
-    // worker's next link won't say again, said more than a minute
-    // before, and its machine leaves the realm; the line put back,
-    // its sender's presence comes and the message is taken.
+    // worker's next link won't say again, stamped half an hour
+    // before, past the ten minutes a link reaches back, and its
+    // machine leaves the realm; the line put back, its sender's
+    // presence comes and the message is taken.
     #[tokio::test]
     async fn what_waits_for_a_worker_whose_line_leaves_is_taken_once_the_line_is_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -21388,7 +21410,7 @@ mod tests {
             kept(&far_store, "hub001")
         })
         .await;
-        let said = jiff::Timestamp::now().as_millisecond() - 90_000;
+        let said = jiff::Timestamp::now().as_millisecond() - 1_800_000;
         let id = format!("{said}-SAK9FZ-1-1");
         far_store.send_here(
             &id,
@@ -21413,8 +21435,9 @@ mod tests {
         let (_naming, named) = link::discovery::naming(2);
         let _keeping = keep(named);
         // Our round on #893 (F22): the worker's next link says again
-        // what it said in the last minute, so only the line that the
-        // new link took up what was kept tells this from that.
+        // what it said within its reach, which this one is from
+        // before, and the line that the new link took up what was
+        // kept says so of itself.
         let taken_up = "the link with tern takes up 1 of its messages that waited";
         comes("the line put back takes up what was kept", &|| {
             crate::lines::said()
@@ -31681,6 +31704,7 @@ esac
             let asked = Request::Hypha {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
+                asked_by: None,
             };
             ask(socket.clone(), asked)
         };
@@ -34497,6 +34521,9 @@ exec sleep 30 >/dev/null 2>&1
         // The person asks it, since neither machine declares a fence, so an
         // agent's start would be refused skiff's looser ground.
         asks_as_person(&far_socket);
+        // This one process is the end of kestrel's link with skiff
+        // too, which alone carries what kestrel's node asks of skiff.
+        ends_link_beside(&far_socket, "skiff");
         // Nothing tells the test when kestrel's node has heard of
         // skiff, or when its link has taken up what the node asks of it,
         // so it asks again every few milliseconds until a start goes
@@ -35535,6 +35562,9 @@ exec sleep 30 >/dev/null 2>&1
         };
         let near = node(&Memory::default(), "skiff", vec![dial], None, &near_socket);
         asks_as_person(&far_socket);
+        // This one process is the end of kestrel's link with skiff
+        // too, which alone carries what kestrel's node asks of skiff.
+        ends_link_beside(&far_socket, "skiff");
         // Nothing tells the test when kestrel's link has taken up what its
         // node asks of skiff, so it asks again every few milliseconds
         // until the run is taken there rather than refused by the node.

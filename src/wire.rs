@@ -140,6 +140,18 @@ pub enum Request {
         /// none asks for the quest's record alone.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         document: Option<String>,
+        /// Who asked, as the link's end handing the other machine's ask
+        /// to this node says; absent where a client asks for itself.
+        /// It is logged with the ask where the node takes its asker
+        /// for a link's end, and decides nothing: said once, as JSON
+        /// of any shape but its own, it is read as absent, never as
+        /// an ask that can't be read.
+        #[serde(
+            default,
+            deserialize_with = "asked_by",
+            skip_serializing_if = "Option::is_none"
+        )]
+        asked_by: Option<AskedBy>,
     },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
@@ -972,6 +984,24 @@ pub struct Hypha {
     pub document: Option<Document>,
 }
 
+/// Who asked for a quest over a link, as the end of that link says to
+/// its own node: words for the node's log alone, which nothing weighs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedBy {
+    /// The machine at the link's other end, whose node asked.
+    pub machine: String,
+    /// Who asked that machine's node, in its words.
+    pub by: String,
+}
+
+/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
+/// of a shape this build doesn't read: it is for the log alone, so an
+/// ask is never refused for its shape.
+fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
+    let said = serde_json::Value::deserialize(said)?;
+    Ok(serde_json::from_value(said).ok())
+}
+
 /// A document asked of the node that holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Document {
@@ -1074,6 +1104,14 @@ pub struct Fared {
     pub machine: String,
     /// Each line's id, and how it fared.
     pub lines: Vec<(String, Fare)>,
+    /// When the end made this word, by the wall clock in
+    /// milliseconds, which it writes its mark that it stands apart
+    /// by too: a word that a line was held back counts as said
+    /// then, so one made before a mark and taken after it counts
+    /// as from before. An end from before this says none, and its
+    /// word counts from when its node takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<i64>,
 }
 
 /// How a line fared on a link, as that link's end judged it.

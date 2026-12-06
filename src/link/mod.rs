@@ -2502,6 +2502,9 @@ async fn asked_of(
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             let (asked, reaching) = asks.reach(machine, there.clone());
+            // Counted in one step with the reach, nothing awaited
+            // between them: what the reach puts out goes only after,
+            // so the machine is at no moment reached and uncounted.
             let kept = asks.keep(machine);
             let handing = hands::to_node(starting.node.clone(), machine, handed);
             (Some(asked), Some(Box::new((reaching, kept, handing))))
@@ -4390,8 +4393,8 @@ impl Handover {
 /// could leave: a node ends a link itself so, as when its machine's
 /// line leaves the links file, and the link, dropped where it stood,
 /// came to none of its leaving. A line put back links the worker
-/// again, which says again only what is within its reach, so what
-/// waited longer would be lost with time still to wait. What waits is
+/// again, which says again what is within its reach, and one said
+/// again that waits no more would wait afresh. What waits is
 /// kept and handed to the machine's watch here as a link that
 /// leaves does it ([`End::leave_waiting`]), which took all there
 /// was where the link did leave, so this keeps nothing twice. The
@@ -5422,9 +5425,10 @@ impl<S: Store> End<S> {
     /// tells one that waited and was taken from one that wasn't. What
     /// is kept is in the node's memory, and the line says so, since a
     /// link ends this way as its node stops too ([`Drop`] above). The
-    /// worker's next link says again only what is within its reach, a
-    /// minute before this one was last heard ([`reach_start`]), so one
-    /// that waited longer would be lost with time still to wait. Each
+    /// worker's next link says again what is within its reach, ten
+    /// minutes before this one was last heard ([`reach_start`]), and one
+    /// said again that waits no more waits afresh, its time begun
+    /// again, as one let go in those minutes does. Each kept
     /// keeps the time it came, and one no link comes for within its
     /// own time is let go and said by the machine's watch
     /// ([`settle_left`]), which is handed when each came, as given
@@ -10386,7 +10390,7 @@ impl<S: Store> End<S> {
     /// how lines fared since its last word.
     fn say_fared(&mut self) {
         if let Some(fared) = &mut self.fared {
-            fared.say();
+            fared.say(now());
         }
     }
 
@@ -10662,17 +10666,23 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
 
 /// How far back a link to `machine` reaches for messages, in milliseconds
 /// since the epoch: to when this end last heard `machine` over a link
-/// ([`Hearing::linked_until`]), a minute early for what was in flight when
-/// it was last heard, and never past the mesh's week.
-/// Messages from before two machines were ever linked never cross, since
-/// every session hearing them on the other machine would take a week of
-/// talk it was never part of as new.
+/// ([`Hearing::linked_until`]), earlier by as long as a far end's line is
+/// noted ([`store::NOTED_WITHIN`]), and never past the mesh's week. So far
+/// back for what was in flight when it was last heard and for a line this
+/// end kept late, by another machine, while no link stood: a line young
+/// enough for its sender to be told of is then one this link sends or one
+/// the other end's `Have` names, never one neither end spoke of.
+/// A machine never linked has no mark yet as this is read, so its first
+/// link reaches back to nothing: every session hearing a week of talk it
+/// was never part of would take it as new. The link after it reaches from
+/// the first one's mark, so up to ten minutes of what was said before the
+/// machines were first linked crosses then.
 fn reach_start(store: &impl Store, machine: &str) -> i64 {
     let now = now();
     let week = now.saturating_sub(millis(REACH));
     store
         .linked_until(machine)
-        .map_or(now, |until| until.saturating_sub(millis(KEEP_EVERY)))
+        .map_or(now, |until| until.saturating_sub(store::NOTED_WITHIN))
         .max(week)
 }
 
@@ -10809,7 +10819,7 @@ impl Hearing {
     /// now. A link whose other end went silent stands for minutes before
     /// it is judged gone, and what this end sent in them was written into
     /// a connection that carried nothing. Marked now, the next link would
-    /// reach back only to a minute before the end. On 22 November,
+    /// reach back from the end, then only to a minute before it. On 22 November,
     /// messages sent a minute before a Mac left the network didn't cross
     /// once it came back, which, read from the source, this explains.
     /// Marked at the last word heard, they are offered again; what the
@@ -10821,7 +10831,7 @@ impl Hearing {
     /// link that drops again before its catch-up could cross leaves the
     /// next one reaching as far back as it did. Hearing the other end is
     /// no proof that what this end wrote arrived, only that the link stood
-    /// a minute past it, which the minute's slack in the reach covers.
+    /// a minute past it, which the slack in the reach covers.
     fn linked_until(&self) -> i64 {
         let stood = self
             .caught_up
@@ -16603,12 +16613,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_held_back_stays_in_reach_of_the_next_link() {
-        // Proves a message held back from a link that drops stays within
-        // the next link's reach, though older than the last word heard,
-        // and goes there once its peer's first presence arrives, not with
-        // the catch-up its Have asks.
+        // Proves a message held back from a link that drops is the next
+        // link's to judge, though older than the last word heard, and
+        // goes there once its peer's first presence arrives, not with
+        // the catch-up its Have asks. Half an hour old, it is from before
+        // how far the next link reaches back by a stamp, so only what
+        // the last link kept brings it.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(180_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -16640,6 +16652,49 @@ mod tests {
                 .any(|frame| message_of(frame, &held)),
             "the message went before its peer's presence: {first:?} {early:?}"
         );
+    }
+
+    // KP0L6A's ruling (89403ccb) on K205V7's read of home's journal
+    // (a2f39eea), 6 December 2026: home kept a room's line 2 min 37 s
+    // after its stamp, a quarter of a second after its link to the
+    // reader's room ended, and the next link reached back a minute
+    // before that room was last heard, by each line's stamp. So home
+    // never sent the line, the room's Have never named it, and the
+    // sender was told that no link had sent a line its reader held.
+    // A link reaches back as far as a far end's line is noted.
+    #[tokio::test]
+    async fn a_line_kept_late_while_no_link_stood_is_within_the_next_links_reach() {
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        // Kept once that link ended and stamped three minutes back, as
+        // one that came late by another machine is. The reach reads a
+        // line's stamp alone, so skiff's own word stands for one.
+        let late = recent(180_000, "16V6F4", 2);
+        said(&skiff, &late, "@CIJMZQ");
+        let (_again, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+        let opening = [
+            Frame::Hello(realm("kestrel").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &late)).await;
+        let listed = |frame: &Frame| matches!(frame, Frame::Have { messages, .. } if messages.contains(&late));
+        assert!(
+            heard.iter().any(listed),
+            "and this end's Have names it, so a far end that held it is sent it no more: {heard:?}"
+        );
+        // And it is noted as sent there, which is what the node reads
+        // before it tells a sender.
+        until(&skiff, |store| sent_on(store, &late) == ["kestrel"]).await;
     }
 
     #[tokio::test]
@@ -16702,7 +16757,9 @@ mod tests {
         // Proves a link dialled again judges the messages the last one held
         // back, however long ago they were sent, sending each once its
         // peer's first presence comes, and resends nothing else the far
-        // end's Have leaves out from before the last word heard.
+        // end's Have leaves out from before its reach: the one it could
+        // use is half an hour old, past the ten minutes before the last
+        // word heard.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
@@ -16749,8 +16806,9 @@ mod tests {
         // only as the Have is answered or a presence there moves: once
         // its peer's machine has been out of reach ten minutes it goes
         // where it may be carried on, though nothing of kestrel's moved.
+        // Half an hour old, it is from before the reach.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(180_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -21042,9 +21100,9 @@ mod tests {
         let reach = reach_start(&store, "kestrel");
         assert_eq!(
             reach,
-            hearing.heard - minute,
-            "a message sent after the other end went quiet, or the minute before, which may \
-             not have crossed, is offered again, and no earlier"
+            hearing.heard - 10 * minute,
+            "a message sent after the other end went quiet, or in the ten minutes before, \
+             which may not have crossed, is offered again, and no earlier"
         );
 
         let dropped_again = Hearing {
@@ -21933,7 +21991,8 @@ mod tests {
 
     // The owner's ruling on the change that kept what waited past its
     // link: a worker says again, over its next link, one it sent in
-    // the minute before it was last heard, and where that one had
+    // the minute before it was last heard, as far as a link then
+    // reached back, and where that one had
     // waited here and was taken meanwhile, the log said "a worker can't
     // write over" of a message nothing tried to change. Its own words
     // again are let go unsaid, and other words under an id held are
@@ -22291,8 +22350,8 @@ mod tests {
         .await;
         let mut lines = BufReader::new(far_reading).lines();
         // The link runs once its machine is said; what is said here
-        // before it takes tern's Have is within the minute it reaches
-        // back, so its catching up judges it as a change would.
+        // before it takes tern's Have is within what it reaches back,
+        // so its catching up judges it as a change would.
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
         (skiff_end, far_writing, lines)
     }
@@ -22962,11 +23021,15 @@ mod tests {
         assert_eq!(taken.count(), 1, "it was taken once, as one that waited");
     }
 
-    // A worker says a message once to a link, and its next link says
-    // again only what it sent in its last minute. So one that waited
-    // longer than that as its link dropped was lost with most of its
-    // two minutes left, though its sender's presence came at once over
-    // the next link. What waits is kept for the worker's next link,
+    // A worker says a message once to a link, and its next link said
+    // again, when this was written, only what it sent in its last
+    // minute. So one that waited longer than that as its link dropped
+    // was lost with most of its two minutes left, though its sender's
+    // presence came at once over the next link. A link reaches ten
+    // minutes back now; the far end here is written by hand and says
+    // again only what the test has it say, where a worker's own end
+    // would say each of these again. What waits is kept for the
+    // worker's next link,
     // which takes it unsaid, by the time it first came; and one no
     // link comes for in its time is let go and said, once, as its own
     // time comes and no sooner.
@@ -36485,9 +36548,16 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Hypha { quest, document }) => {
+                        // Who asked is held by `hyphae`'s own tests.
+                        Ok(crate::wire::Request::Hypha {
+                            quest, document, ..
+                        }) => {
                             let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha { quest, document });
+                            let _ = heard.send(crate::wire::Request::Hypha {
+                                quest,
+                                document,
+                                asked_by: None,
+                            });
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -36604,6 +36674,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: given.to_owned(),
                 document: None,
+                asked_by: None,
             }),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
@@ -36942,7 +37013,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "skiff's node is asked for it"
         );
@@ -36977,7 +37049,8 @@ mod tests {
             asks.recv().await,
             Some(crate::wire::Request::Hypha {
                 quest: BOTH.to_owned(),
-                document: None
+                document: None,
+                asked_by: None,
             }),
             "and the next its node hears is the quest both were given again"
         );
@@ -37415,6 +37488,7 @@ mod tests {
             Some(crate::wire::Request::Hypha {
                 quest: quest.to_owned(),
                 document: None,
+                asked_by: None,
             })
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
@@ -42065,6 +42139,34 @@ mod tests {
         .is_ok()
     }
 
+    // Council 20261206T140937203-000047 (F3, F7, F19, F26), the
+    // first row of the follow-up by KP0L6A's ruling (a216c0a9): the
+    // node counted a word of a line held back as said when it took
+    // it, so one still on its way as the end sent that line and
+    // marked counted after the mark. Each word says when its end
+    // made it, by the wall clock a mark is written by, for the node
+    // to count it from.
+    #[tokio::test(start_paused = true)]
+    async fn an_ends_word_of_its_lines_says_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let before = now();
+        let (_end, _lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+
+        let word = tokio::time::timeout(PATIENCE, heard.recv())
+            .await
+            .expect("the end says a word to its node as it begins")
+            .expect("the node hears on");
+        let made = word["made"].as_i64();
+        assert!(
+            made.is_some_and(|made| (before..=now()).contains(&made)),
+            "its word says when it was made, between {before} and now: {word}"
+        );
+    }
+
     // KP0L6A's ruling (c5937279, 5ec1b36f), 6 December 2026: on a
     // machine another dialled, its end of that link runs apart from
     // its node, which reads nothing that end notes and so told
@@ -42279,6 +42381,12 @@ mod tests {
         let (hearing, mut heard) = mpsc::unbounded_channel();
         marking_node(dir.path(), &kestrel, hearing);
         let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // The wall clock moves on from when the link began, so a
+        // word that said that time over again would show.
+        let began = now();
+        while now() <= began {
+            tokio::task::yield_now().await;
+        }
         // Wren's session is known here and isn't skiff's: held back.
         let held = line(&kestrel, "KES001", "WREN09", 1);
         let mut said = async |fare: &str| {
@@ -42289,11 +42397,19 @@ mod tests {
                     .expect("the node hears on");
                 let lines = word["lines"].as_array().expect("its lines");
                 if lines.iter().any(|line| line[0] == held && line[1] == fare) {
-                    return mark;
+                    return (word["made"].as_i64(), mark);
                 }
             }
         };
-        said("held").await;
+        // Council 20261206T181326055-000053 (F2, F5, F15): the word
+        // says when it was made, not when its link began, and the
+        // word that the line was held back was made no later than
+        // the mark its end wrote as the line went.
+        let (held_made, _) = said("held").await;
+        assert!(
+            held_made.is_some_and(|made| made > began),
+            "its word was made since the link began at {began}: {held_made:?}"
+        );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
             "its node took that word, so no mark of its own stands"
@@ -42303,10 +42419,15 @@ mod tests {
         says(&mut writing, &[reached_by("s-new", &["WREN09"])]).await;
         let went = keeps_until(&mut lines, |heard| times(heard, &held) > 0).await;
         assert_eq!(times(&went, &held), 1, "the line goes once: {went:?}");
-        let mark = said("sent").await;
+        let (sent_made, mark) = said("sent").await;
         assert!(
             mark.is_some_and(|at| now() - at < 3_600_000),
             "it stood apart as its node heard the line was sent: {mark:?}"
+        );
+        assert!(
+            held_made <= mark && held_made <= sent_made,
+            "the held word, made at {held_made:?}, is from no later than the mark \
+             {mark:?} or the word that the line was sent, {sent_made:?}"
         );
         assert!(
             stands_apart_comes_to(&kestrel, false).await,
