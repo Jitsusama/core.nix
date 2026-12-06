@@ -6421,13 +6421,13 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let cwd = std::env::current_dir()?;
-    // A place's name goes to the node as said, since made whole it would
-    // name a folder here rather than the place.
-    let folder = match asked.folder {
-        Some(named) if sprout::place_named(&named, &cwd, &sprout::ThisDisk).is_some() => {
-            Some(named)
-        }
-        named => named.map(std::path::absolute).transpose()?,
+    let folder = match asked
+        .folder
+        .map(|named| folder_named(named, &cwd))
+        .transpose()?
+    {
+        Some(Err(twice)) => return refusing(&asked.output, twice),
+        named => named.and_then(Result::ok),
     };
     let sprouting = Sprout {
         words: asked.words,
@@ -6453,12 +6453,7 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     };
     let judged = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
         Ok(sprouted) => sprouted,
-        Err(refused) if asked.output.json() => {
-            return print_line(&Answer::Refused(refused));
-        }
-        Err(refused) => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
-        }
+        Err(refused) => return refusing(&asked.output, refused),
     };
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     let sprout::Sprouted {
@@ -6518,6 +6513,51 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     } else {
         Ok(())
     }
+}
+
+/// Refuses a sprout judged on this machine's own disk, before its
+/// node is asked: printed as the node answers a refusal with `-o
+/// json`, the command's own error otherwise.
+fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()> {
+    if output.json() {
+        return print_line(&Answer::Refused(refused));
+    }
+    Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
+}
+
+/// The folder or place a sprout's `--in` names as `named`, said from
+/// `cwd`, or why it names neither. A place's name goes to the node as
+/// said, since made whole it would name a folder here rather than the
+/// place. A folder is made whole from `cwd`. One said from where the
+/// command stands that `cwd` ends in already, and that isn't on this
+/// machine so made, is refused before anything is asked: said from
+/// within a zone of a tree, a zone's path names that path again below
+/// it, and a room told to cut a tree with such a zone cuts none
+/// (KP0L6A 1997422e). Any other that isn't here is left to the node,
+/// which may know it on the machine the sprout goes to, and refuses
+/// it for a sprout judged here.
+fn folder_named(
+    named: PathBuf,
+    cwd: &Path,
+) -> io::Result<Result<PathBuf, mycelium::flow::Refusal>> {
+    if mycelium::sprout::place_named(&named, cwd, &mycelium::sprout::ThisDisk).is_some() {
+        return Ok(Ok(named));
+    }
+    let whole = std::path::absolute(&named)?;
+    let said = named.strip_prefix(".").unwrap_or(&named);
+    if named.is_relative() && cwd.ends_with(said) && !whole.is_dir() {
+        let why = format!(
+            "{} isn't a folder here: --in {} was said from {}, which ends in it already, \
+             so it names it again below; a zone of the tree the command stands in is \
+             named from that tree's top, or by standing in it with no --in",
+            whole.display(),
+            named.display(),
+            cwd.display()
+        );
+        let twice = mycelium::flow::Refusal::new(mycelium::flow::Code::NotHere, why);
+        return Ok(Err(twice));
+    }
+    Ok(Ok(whole))
 }
 
 /// The folders the sprout `judged` here, as `asked` from `home`, may begin

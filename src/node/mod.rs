@@ -13977,8 +13977,9 @@ impl<S: Store> Shared<S> {
         // declared is kept (`relayed_to_a_room`). Only where the asker is
         // a link's end, never a session, one a session's claim marks, or
         // a fenced process, which could say `proven` of its own relay.
-        let speaks =
-            link_end::speaks_for_a_link(self.client, self.client_started, claims, &self.processes);
+        let (client, began) = (self.client, self.client_started);
+        let no_end = link_end::no_links_end_because(client, began, claims, &self.processes);
+        let speaks = no_end.is_none();
         // A session reopened as `reopens` reads it was raised above to
         // the strictest it ran in here, and a new one ran nowhere; one pi
         // opened any other way, or any program but pi, which may run pi
@@ -13994,10 +13995,14 @@ impl<S: Store> Shared<S> {
         let declares_looser = asked.work.fence.is_some_and(|fence| {
             crate::declared::Kind::from(fence.kind) < crate::declared::Kind::Strict
         });
+        let by = asker::relayed_to_a_room(by, asked.work.fence, room);
         if declares_looser && !room {
+            // Which bar held is said, since a room's own link's end
+            // reads from outside as one that speaks.
+            let no_end = no_end.map(|cause| format!("its asker isn't a link's end, since {cause}"));
             let why = [
                 (proven, "no link's key proved it"),
-                (speaks, "its asker isn't a link's end"),
+                (speaks, no_end.as_deref().unwrap_or_default()),
                 (told, "the session it opens can't be told"),
                 (
                     a_room,
@@ -14013,10 +14018,9 @@ impl<S: Store> Shared<S> {
             .unwrap_or_default();
             said!(
                 "a start relayed from {from:?} declares a looser fence than strict, which \
-                 isn't kept, as {why}: {judged}"
+                 isn't kept, as {why}, so it is taken as {by}'s: {judged}"
             );
         }
-        let by = asker::relayed_to_a_room(by, asked.work.fence, room);
         let looser = room && by == By::Agent(crate::declared::Kind::Fence);
         let (program, once) = (asked.command.first().cloned(), asked.once.clone());
         let charged_to = charged.clone();

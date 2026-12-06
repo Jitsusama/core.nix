@@ -248,6 +248,60 @@ async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
     );
 }
 
+// A room's journal said of a proven sibling's start only that its
+// asker wasn't a link's end, of an end that read from outside as one
+// that speaks: nothing told which bar held, nor what the start ran as
+// in place of the fence it declared. The line names both.
+#[tokio::test]
+async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let unkept = |cause: &str, started_as: &str| {
+        let wanted = format!(
+            "a start relayed from \"wren\" declares a looser fence than strict, which isn't \
+             kept, as its asker isn't a link's end, since {cause}, so it is taken as \
+             {started_as}'s: "
+        );
+        crate::lines::said()
+            .iter()
+            .any(|said| said.contains(&wanted))
+    };
+    // The id its end connected by was another's by the time it was read.
+    link.client_started = Some(311);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "an end whose id was taken again speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "its process id was taken again since it connected, or when it started can't be \
+             read now",
+            "a strictly fenced agent"
+        ),
+        "the log names the bar and what it starts as: {:?}",
+        crate::lines::said()
+    );
+    // An end a fence bars from gaining privileges, as a session's is:
+    // no link's end either, so strict too, and the line names that bar.
+    link.client_started = Some(310);
+    let status = dir.path().join("proc/31/status");
+    fs::write(&status, "Name:\tmycelium\nPPid:\t30\nNoNewPrivs:\t1\n").expect("it is barred");
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
+        Ok("FENCED=strict"),
+        "a barred end speaks for no link, so strict"
+    );
+    assert!(
+        unkept(
+            "it is barred from gaining privileges, as a fence bars it",
+            "a strictly fenced agent"
+        ),
+        "the log names that bar in its turn: {:?}",
+        crate::lines::said()
+    );
+}
+
 // The other half: a room whose node says no person works there took
 // its maker's relay as any agent's, strict where it declared no fence,
 // which a room's launcher refuses, and ran nothing asked from another
