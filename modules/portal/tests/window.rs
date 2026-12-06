@@ -7,7 +7,7 @@ mod support;
 use std::cell::RefCell;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::Event as Said;
 use alacritty_terminal::term::TermMode;
@@ -27,6 +27,9 @@ const SIZE: Size = Size {
 };
 /// How long an idle host may take over any one step.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// Longer than the half second in which a key counts as typed before
+/// Joel could have read what the window had just shown.
+const READ: Duration = Duration::from_millis(700);
 /// The title the terminal has before the portal runs in it, set by the
 /// shell the portal is run from as a person's shell sets one.
 const ITS_OWN: &str = "before the portal";
@@ -205,6 +208,29 @@ impl Running {
                 started.said(PATIENCE)
             );
         }
+    }
+
+    /// Lets what the window has just shown be read: waits out the time
+    /// in which a key counts as typed before it could have been,
+    /// answering the terminal meanwhile, and says whether the portal
+    /// ended in it.
+    fn read(&self) -> bool {
+        let started = Instant::now();
+        let mut ended = false;
+        while started.elapsed() < READ {
+            match self.hears(Duration::from_millis(50)) {
+                Some(Said::PtyWrite(answer)) => self.terminal.write(answer.into_bytes()),
+                Some(Said::ChildExit(_) | Said::Exit) => ended = true,
+                _ => {}
+            }
+        }
+        ended
+    }
+
+    /// Whether the terminal reads a line at a time and echoes again,
+    /// as the shell the portal ran under says once the portal has gone.
+    fn given_back(&self) -> bool {
+        self.rows().iter().any(|row| row.ends_with("icanon echo"))
     }
 
     fn press(&self, code: KeyCode, modifiers: KeyModifiers) {
@@ -474,24 +500,33 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     assert!(!said.contains("GATE01"), "the cell left was named: {said}");
 }
 
-/// The two sessions a node says of its cells, each joined by a shell
-/// that says which it is.
-fn two_sessions() -> serde_json::Value {
+/// The sessions a node says of its cells: two joined by a shell that
+/// says which it is, and a third with nothing to join, whose cell is
+/// named to be listed before either.
+fn two_sessions_and_one_gone() -> serde_json::Value {
     json!([
         {"key": "session:id-GATE01", "held": "h1", "here": true,
             "attach": ["sh", "-c", "echo the gate; sleep 300"]},
         {"key": "session:id-MIRROR", "held": "h2", "here": true,
-            "attach": ["sh", "-c", "echo the mirror; sleep 300"]},
+            "attach": ["sh", "-c", "echo the mirror; read -r said; echo heard $said; sleep 300"],
+            "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
+        {"key": "session:id-GONE01", "here": true},
     ])
 }
 
 #[test]
-fn with_no_cell_named_it_opens_the_one_that_needs_him_with_the_keys_the_cell_s() {
+fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_the_cell_s() {
     let cells = json!([
         cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
         cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+        cell("GONE01", "π - A Room Long Gone - world", "needs-you"),
     ]);
-    let running = asked(&[], cells, two_sessions(), None);
+    let running = asked(&[], cells, two_sessions_and_one_gone(), None);
+    // Typed as the window starts, with no cell yet there to read.
+    running.type_in("no");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    // The room long gone needs him too and is listed first, but has
+    // nothing to join, so the window opens on the next that does.
     let rows = running.until("the cell that needs him", |rows| {
         rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
     });
@@ -501,29 +536,123 @@ fn with_no_cell_named_it_opens_the_one_that_needs_him_with_the_keys_the_cell_s()
             .any(|row| row.trim_start().starts_with("Cells ")),
         "a finder floats over the cell that needs him: {rows:?}"
     );
+    assert!(
+        !rows[23].starts_with(" NOR "),
+        "the keys aren't the cell's: {:?}",
+        rows[23]
+    );
+    assert!(!running.read(), "the portal ended");
+    running.type_in("yes");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = running.until("what the cell heard", |rows| {
+        rows.iter().any(|row| row.starts_with("heard "))
+    });
+    // The cell's terminal echoes what it's sent, and under that the
+    // cell says the line it read.
+    assert_eq!(
+        rows[1..3],
+        ["yes", "heard yes"],
+        "what was typed before he could read the cell reached it, or what was typed after didn't"
+    );
 }
 
 #[test]
-fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first() {
+fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_joined() {
     let cells = json!([
-        cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
-        cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+        cell("GATE01", "π - Gate on a Room - core.nix", "quiet"),
+        cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+        cell("GONE01", "π - A Room Long Gone - world", "stuck"),
     ]);
-    let running = asked(&[], cells, two_sessions(), None);
-    // The moving cell is listed before the quiet one, so it's the one
-    // under the finder, and the finder's keys are live: what's typed
-    // narrows the list to the other, which Enter opens.
-    running.until("the finder over the first cell listed", |rows| {
-        rows[0] == "the gate"
+    let running = asked(&[], cells, two_sessions_and_one_gone(), None);
+    // Only how each stands puts the mirror before the gate, and the
+    // stuck room before both, which has nothing to join: the mirror is
+    // the cell under the finder, and the one the finder's choice rests
+    // on, whose own line is shown under the list.
+    running.until("the finder over the first cell that joins", |rows| {
+        rows[0] == "the mirror"
             && rows
                 .iter()
                 .any(|row| row.trim_start().starts_with("Cells "))
+            && rows
+                .iter()
+                .any(|row| row.trim() == "now       Polishing the glass")
     });
-    running.type_in("mirror");
+    // The finder's keys are live once he could have read it: what's
+    // typed narrows the list to the other, which Enter opens.
+    assert!(!running.read(), "the portal ended");
+    running.type_in("gate");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
-        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+        rows[0] == "the gate" && rows[23].contains("Gate on a Room")
     });
+}
+
+/// Runs `portal --hold gate room`, as the launcher's row runs it but
+/// with the cell named, the cell joined by a shell running `script`.
+fn held(script: &str) -> Running {
+    let cells = json!([cell("GATE01", "π - Gate on a Room - core.nix", "moving")]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", script]});
+    asked(&["--hold", "gate", "room"], cells, session, None)
+}
+
+/// Waits for an end said with how to close the window, sees that the
+/// window stays, and closes it with Return.
+fn held_until_return(running: &Running, said: &str) -> Option<i32> {
+    running.until("its end, and how to close the window", |rows| {
+        let all = rows.join("\n");
+        all.contains(said) && all.contains("Return closes this window.")
+    });
+    assert!(!running.read(), "a window asked to hold its end went");
+    assert!(!running.given_back(), "the portal went, its window held");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let code = running.ended();
+    assert!(
+        running.given_back(),
+        "a held end left the terminal raw: {:#?}",
+        running.rows()
+    );
+    code
+}
+
+#[test]
+fn asked_to_hold_a_failure_before_any_window_stays_on_the_screen_until_return() {
+    let running = asked(&["--hold"], json!([]), json!([]), None);
+    let code = held_until_return(&running, "the node holds no cell to open");
+    assert_eq!(code, Some(66), "a held failure ended otherwise");
+}
+
+#[test]
+fn asked_to_hold_a_join_s_own_end_stays_on_the_screen_until_return() {
+    // The window's own reader of the terminal is still there, and the
+    // Return is heard all the same.
+    let failed = held("echo no session answers; exit 7");
+    let code = held_until_return(&failed, "it last said: no session answers");
+    assert_eq!(code, Some(1), "a held failure ended otherwise");
+    assert_eq!(
+        failed.kept(),
+        [""; 0],
+        "a held end kept some of the terminal"
+    );
+    let released = held("exit 3");
+    let code = held_until_return(&released, "GATE01's join ended with 3");
+    assert_eq!(code, Some(0), "a release held ended as a failure");
+}
+
+#[test]
+fn asked_to_hold_a_window_he_closed_goes_at_once() {
+    let running = held("echo ready; sleep 300");
+    running.until("the cell", |rows| rows[0] == "ready");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0));
+    let said = running.rows().join("\n");
+    assert!(
+        !said.contains("Return closes"),
+        "a window he closed asked for Return: {said}"
+    );
 }
 
 #[test]
@@ -607,6 +736,8 @@ fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
 fn it_refuses_a_line_it_can_t_open_a_window_for() {
     for (words, why) in [
         (&[][..], "draws on a terminal"),
+        // With no terminal to read Return from, nothing is held.
+        (&["--hold"][..], "draws on a terminal"),
         (&["--sideways", "gate"][..], "--sideways"),
         (&["gate", "--realm"][..], "--realm takes a value"),
         (

@@ -1,9 +1,12 @@
 ''
   the portal, run on a pseudo-terminal against a node standing in, opens the one cell a name
   means the full width of the window over its one line, and with no name the first cell that
-  needs Joel or, where none does, the first listed under the finder, sends what's typed to
-  the cell in the keyboard modes the cell asked for, says on its line each cell that comes to need Joel as the
-  node says it, keeps Escape the cell's and stops the typing by Shift+Escape, closes by :q
+  needs Joel or, where none does, the first listed under the finder with the finder's choice
+  on it, passing over a cell with nothing to join and typing into neither what was typed as
+  the window started, holds an end he didn't ask for on the screen until Return where asked
+  to and lets go at once a window he closed, sends what's typed to the cell in the keyboard
+  modes the cell asked for, says on its line each cell that comes to need Joel as the node
+  says it, keeps Escape the cell's and stops the typing by Shift+Escape, closes by :q
   leaving the cell running and without waiting on a join that ignores the hang-up, gives its
   terminal back on closing, on a join's end and on a signal, says a join that failed with the
   join's own last words and every other end by its code, runs a record's words only on the

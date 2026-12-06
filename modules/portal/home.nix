@@ -16,17 +16,13 @@
 #
 # It is a program in the launcher too, Portal, which opens a terminal on
 # `portal` with no cell named: the first cell that needs Joel, or the
-# finder where none does (src/main.rs).
+# finder where none does (src/main.rs). The portal is all that runs in
+# that terminal's window, which goes when it does, so the row asks it to
+# hold an end Joel didn't ask for on the screen until Return.
 { lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
   portal = pkgs.callPackage ./package.nix { };
-
-  # What the launcher's row runs: the portal, with a failure held in its
-  # window until Return (opens.sh says why).
-  opens = pkgs.writeShellScript "portal-opens" ''
-    exec ${lib.getExe pkgs.bash} ${./opens.sh} ${lib.getExe portal} "$@"
-  '';
 in
 {
   imports = [ ../keys/home.nix ];
@@ -40,7 +36,7 @@ in
     portal = {
       name = "Portal";
       comment = "The cell of the mycelium that needs you";
-      exec = "${opens}";
+      exec = "${lib.getExe portal} --hold";
       terminal = true;
       categories = [ "Utility" ];
     };

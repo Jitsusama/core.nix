@@ -74,6 +74,10 @@ impl<Out: Write> Window<Out> {
         match step {
             Step::First => self.finding.choice.first(&self.finding.found),
             Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
+            Step::Shown => {
+                let found = &self.finding.found;
+                self.finding.choice.rest_on(&self.cell.address, found);
+            }
         }
         self.look();
     }
