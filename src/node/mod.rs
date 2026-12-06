@@ -9674,9 +9674,10 @@ impl<S: Store> Shared<S> {
     /// the person asked of this machine from another, and only of an
     /// asker that speaks for a link ([`link_end::speaks_for_a_link`]),
     /// which no session or fenced process here is, where sessions run
-    /// as an account of their own, so none of them opens this socket
-    /// to say a link proved what it didn't, as a relayed start's mark
-    /// is held ([`Self::opens_nothing`]). The mark is the request's
+    /// as an account of their own (`starts_apart`, the one clause of
+    /// [`Self::opens_nothing`] a carry is held to, since it opens
+    /// nothing of the fence's), so none of them opens this socket to
+    /// say a link proved what it didn't. The mark is the request's
     /// own, never a word inside what is said, which a session could be
     /// handed to pass on, and it carries nothing but where the carry
     /// goes: the person's words stay their own login's to say. And
