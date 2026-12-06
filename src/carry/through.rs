@@ -310,31 +310,62 @@ pub fn landed_nowhere(why: &str, quest: &str, to: &str) -> bool {
         .any(|step| why.starts_with(&failed_at(quest, to, step.name())))
 }
 
+/// What an ask of a carry that was refused or never answered owes the
+/// seat given for the carry, as the asks of that carry out at once
+/// found between them ([`seat_after`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owed {
+    /// Another ask of the same carry is still out, and settles the
+    /// seat once it is answered.
+    Beside,
+    /// One of them may have landed a session on the machine, or the
+    /// quest's sessions run there already.
+    Landed,
+    /// None of them can have landed a session there.
+    Nowhere,
+}
+
 /// What becomes of the seat on `quest` that [`seat_for_asked`] gave
-/// `to`, given nothing of it before, once the carry asked of `from`'s
-/// node was refused or never answered: taken back
-/// ([`Places::take_back`]) where the carry landed `nowhere`, so a room
-/// keeps no seat on a quest no session of which went to it; and left
-/// where a session may have started there, since taking it back would
-/// leave what that session writes of the quest's record there. Says
-/// which in the log, and answers it for the person, with how the seat
-/// is taken back by hand where it stands.
+/// `to`, given nothing of it before, once a carry asked of `from`'s
+/// node was refused or never answered, as `owed` says: taken back
+/// ([`Places::take_back`]) where no ask of the carry landed a session
+/// there, so a room keeps no seat on a quest no session of which went
+/// to it; left where one may have, since taking it back would leave
+/// what that session writes of the quest's record there; and left to
+/// another ask of the carry that is still out. The mark is read again
+/// before it is taken back, minutes after it was made: one given anew
+/// since, as a person's gift to write is, is no seat of this carry's
+/// and is left. Nothing holds the mark between that look and the
+/// taking, so a gift made in that moment goes. Says which in the log,
+/// and answers it for the person, with how the seat is taken back by
+/// hand where it stands.
 #[must_use]
-pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, nowhere: bool) -> String {
+pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
-    let said = match nowhere.then(|| shares.take_back(to, quest)) {
-        Some(Ok(())) => format!(
-            "{to}'s seat on {quest}, given for this carry, is taken back, since no \
-             session started there"
+    let seat = format!("{to}'s seat on {quest}, given for this carry,");
+    let said = match owed {
+        Owed::Beside => format!(
+            "{seat} is left while another carry of it there is asked, which settles it \
+             once it is answered"
         ),
-        Some(Err(error)) => format!(
-            "{to}'s seat on {quest}, given for this carry, couldn't be taken back \
-             though no session started there, so take it back with {by_hand}: {error}"
-        ),
-        None => format!(
+        Owed::Landed => format!(
             "{to} keeps the seat on {quest} given for this carry, since a session may \
              have started there; if none did, take it back with {by_hand}"
         ),
+        Owed::Nowhere if !shares.given_a_seat(to, quest) => {
+            if shares.given(to, quest) {
+                format!("{seat} was given anew since, so it is left")
+            } else {
+                format!("{seat} stands no more, so there is none to take away")
+            }
+        }
+        Owed::Nowhere => match shares.take_back(to, quest) {
+            Ok(()) => format!("{seat} is taken back, since no session started there"),
+            Err(error) => format!(
+                "{seat} couldn't be taken back though no session started there, so take \
+                 it back with {by_hand}: {error}"
+            ),
+        },
     };
     said!(
         "mycelium: the carry asked of {} didn't answer as done: {said}",

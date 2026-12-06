@@ -4539,7 +4539,15 @@ the asked node's refusal opens as its own of this carry, to this
 machine, at the step `find`, `push` or `share`. A refusal at a later
 step, or worded any other way, and an answer lost once the ask went
 to a link leave the seat, since taking it back would leave there
-what a session that did start writes of the record. The refusal the
+what a session that did start writes of the record. A carry asked to
+the machine the quest's sessions run on already leaves it whatever
+the refusal, since they are there. Asks of one carry that are out at
+once share its seat: one refused while another is out leaves the seat
+to that one, and the last of them answered takes it back only where
+none of them can have started a session, whichever gave it. An ask
+dropped with no answer counts as one that may have. The mark is read
+again before it is taken back, and one given anew since, as a
+person's gift to write is, is left. The refusal the
 person is answered ends with which it was, and how a seat left is
 taken back; the log says the same. A seat an earlier ask gave, and
 one raised from a gift to read, stand whatever comes. Nothing is shared

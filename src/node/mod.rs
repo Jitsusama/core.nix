@@ -784,6 +784,93 @@ impl Drop for AskingCarry {
     }
 }
 
+/// What the asks of one carry that are out at once know between them
+/// of the seat given for it ([`Shared::seat_for_asked`]).
+#[derive(Default)]
+struct SeatAsked {
+    /// How many of them have no answer yet.
+    out: usize,
+    /// Whether one of them gave the seat.
+    gave: bool,
+    /// Whether one of them may have landed a session there.
+    landed: bool,
+}
+
+/// The asks of carries out now, by the quest and the machine carried
+/// to ([`AskingSeat`]).
+type SeatsAsked = Arc<Mutex<HashMap<(String, String), SeatAsked>>>;
+
+/// One ask of a carry this node makes of another machine's node,
+/// counted among those of the same quest to the same machine that are
+/// out ([`Shared::asking_seat`]). The seat given for the carry is one
+/// seat whichever of them gave it, and each that follows finds it
+/// standing, so what becomes of it is settled by the last of them
+/// answered, on what they all found ([`Self::over`]). Dropped with no
+/// answer, as one whose task unwinds is, it counts as one that may
+/// have landed a session, so the seat is left.
+struct AskingSeat {
+    /// The asks out, this one among them.
+    seats: SeatsAsked,
+    /// The quest it carries, and the machine it carries to.
+    carry: (String, String),
+    /// Whether it was answered, and so counted out already.
+    over: bool,
+}
+
+impl AskingSeat {
+    /// Counts this ask as answered, having given the seat or not
+    /// (`gave`) and perhaps landed a session there or not (`landed`),
+    /// and answers what `settle` makes of what it owes the seat: none
+    /// where no ask out with it gave one. `settle` runs while the
+    /// count is held, so an ask of the carry begun meanwhile is
+    /// counted only once the seat is settled, and finds none standing
+    /// that is then taken from under it.
+    fn over<T>(
+        mut self,
+        gave: bool,
+        landed: bool,
+        settle: impl FnOnce(Option<through::Owed>) -> T,
+    ) -> T {
+        use through::Owed;
+        self.over = true;
+        let seats = Arc::clone(&self.seats);
+        let seats = seats.lock();
+        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let found = seats.get_mut(&self.carry).map(|asked| {
+            asked.gave |= gave;
+            asked.landed |= landed;
+            asked.out = asked.out.saturating_sub(1);
+            (asked.gave, asked.out, asked.landed)
+        });
+        if matches!(found, Some((_, 0, _))) {
+            seats.remove(&self.carry);
+        }
+        settle(found.and_then(|found| match found {
+            (false, ..) => None,
+            (true, 0, false) => Some(Owed::Nowhere),
+            (true, 0, true) => Some(Owed::Landed),
+            (true, ..) => Some(Owed::Beside),
+        }))
+    }
+}
+
+impl Drop for AskingSeat {
+    fn drop(&mut self) {
+        if self.over {
+            return;
+        }
+        let seats = self.seats.lock();
+        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(asked) = seats.get_mut(&self.carry) {
+            asked.landed = true;
+            asked.out = asked.out.saturating_sub(1);
+            if asked.out == 0 {
+                seats.remove(&self.carry);
+            }
+        }
+    }
+}
+
 /// The lines [`said_lapsed`] says of `lapsed`, in order.
 fn lapsed_lines(
     lapsed: &[chain::Lapsed],
@@ -1447,10 +1534,12 @@ fn carried_nowhere(answered: &Result<Reply, Unsent>, quest: &str, to: &str) -> b
 
 /// Whether `answered`, the answer of the node of `from` to a carry of
 /// `quest` to `to` this node asked of it, says no session of the quest
-/// is on `to`. Nothing yet reads where they run.
+/// is on `to`: the carry landed none there ([`carried_nowhere`]), and
+/// `to` isn't `from`, the machine its sessions run on already. A
+/// carry to that machine is refused at its first step, and they are
+/// there all the same.
 fn asked_nowhere(answered: &Result<Reply, Unsent>, quest: &str, (from, to): (&str, &str)) -> bool {
-    let _ = from;
-    carried_nowhere(answered, quest, to)
+    from != to && carried_nowhere(answered, quest, to)
 }
 
 /// Why `answered`, a cloud machine's answer within `within` to a start
@@ -4014,6 +4103,9 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The asks among them that may have given a machine a seat on the
+    /// quest carried, counted by carry ([`Self::asking_seat`]).
+    seats_asked: SeatsAsked,
     /// The holds carried sessions left parked that are being let go, or
     /// couldn't be, by their ids: a look starts no second end of one.
     letting_go: Arc<Mutex<HashSet<String>>>,
@@ -4352,6 +4444,7 @@ impl<S: Clone> Clone for Shared<S> {
             hostname: Arc::clone(&self.hostname),
             unreadable: Arc::clone(&self.unreadable),
             carries_asking: Arc::clone(&self.carries_asking),
+            seats_asked: Arc::clone(&self.seats_asked),
             letting_go: Arc::clone(&self.letting_go),
             reads: Arc::clone(&self.reads),
             log: Arc::clone(&self.log),
@@ -6202,6 +6295,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             carries_asking: Arc::default(),
+            seats_asked: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             letting_go: Arc::default(),
@@ -9250,9 +9344,12 @@ impl<S: Store> Shared<S> {
     /// Before it asks another node, `to` is given a seat on the quest
     /// where this node serves it as a worker ([`Self::seat_for_asked`]).
     /// A seat given so to a machine given nothing of the quest is
-    /// taken back where that node's answer says no session can have
-    /// started there ([`carried_nowhere`]), and left where one may
-    /// have; the refusal answered says which ([`Self::seat_after`]).
+    /// taken back where that node's answer says no session of the
+    /// quest is there ([`asked_nowhere`]), and left where one may be.
+    /// The asks of one carry out at once share the seat, so the last
+    /// of them answered settles it, on what they all found
+    /// ([`AskingSeat`]); the refusal answered says what became of it
+    /// ([`Self::seat_after`]).
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -9263,6 +9360,9 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            // Counted before the seat is looked at, so no ask of the
+            // carry answered meanwhile takes back the seat this finds.
+            let asked = self.asking_seat(quest, to);
             let seated = self.seat_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
@@ -9271,13 +9371,13 @@ impl<S: Store> Shared<S> {
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
             self.asking_over(asking);
-            let nowhere = carried_nowhere(&carried, quest, to);
-            return match carried.map_err(String::from).and_then(|reply| reply) {
-                Err(why) if seated => {
-                    let seat = self.seat_after((quest, &from, to), nowhere).await;
-                    Err(format!("{why}; {seat}"))
-                }
-                carried => carried,
+            let landed = !asked_nowhere(&carried, quest, (&from, to));
+            let carried = carried.map_err(String::from).and_then(|reply| reply);
+            let found = (seated, landed, carried.is_err());
+            let seat = self.seat_after(asked, (quest, &from, to), found).await;
+            return match (carried, seat) {
+                (Err(why), Some(seat)) => Err(format!("{why}; {seat}")),
+                (carried, _) => carried,
             };
         }
         let shares = self
@@ -9317,20 +9417,50 @@ impl<S: Store> Shared<S> {
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
     }
 
-    /// Takes back or leaves the seat on `quest` this node gave `to`
-    /// for a carry asked of `from`'s node that was refused or never
-    /// answered, as landing `nowhere` or not says
-    /// ([`through::seat_after`]), answering which for the person.
-    async fn seat_after(&self, (quest, from, to): (&str, &str, &str), nowhere: bool) -> String {
-        let Some(shares) = self.shares.clone() else {
-            return format!("{to}'s seat on {quest} is left, this machine sharing no quests");
-        };
+    /// Counts an ask of a carry of `quest` to `to` that this node is
+    /// about to make among those of that carry out ([`AskingSeat`]).
+    fn asking_seat(&self, quest: &str, to: &str) -> AskingSeat {
+        let carry = (quest.to_owned(), to.to_owned());
+        let seats = self.seats_asked.lock();
+        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
+        seats.entry(carry.clone()).or_default().out += 1;
+        drop(seats);
+        AskingSeat {
+            seats: Arc::clone(&self.seats_asked),
+            carry,
+            over: false,
+        }
+    }
+
+    /// Counts `asked`, an ask of a carry of `quest` to `to` made of
+    /// `from`'s node, as answered ([`AskingSeat::over`]): whether it
+    /// gave `to` the seat, whether a session of the quest may be
+    /// there, and whether it was refused or never answered. One that
+    /// was has the seat taken back or left as the asks of the carry
+    /// found between them ([`through::seat_after`]), and answers
+    /// which for the person; none where no ask out with it gave a
+    /// seat, or it answered as done.
+    async fn seat_after(
+        &self,
+        asked: AskingSeat,
+        (quest, from, to): (&str, &str, &str),
+        (gave, landed, refused): (bool, bool, bool),
+    ) -> Option<String> {
+        let shares = self.shares.clone();
         let carry = (quest.to_owned(), from.to_owned(), to.to_owned());
         tokio::task::spawn_blocking(move || {
-            through::seat_after(&shares, (&carry.0, &carry.1), &carry.2, nowhere)
+            asked.over(gave, landed, |owed| {
+                let (owed, shares) = (owed.filter(|_| refused)?, shares?);
+                let seat = through::seat_after(&shares, (&carry.0, &carry.1), &carry.2, owed);
+                Some(seat)
+            })
         })
         .await
-        .unwrap_or_else(|error| format!("{to}'s seat on {quest} is left as it stands: {error}"))
+        .unwrap_or_else(|error| {
+            Some(format!(
+                "{to}'s seat on {quest} is left as it stands: {error}"
+            ))
+        })
     }
 
     /// Tells, with this node's carries, of the carry of `quest` from
