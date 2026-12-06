@@ -244,6 +244,24 @@ impl Daemon {
         self.paths.root.join("nix/var/nix/profiles/system")
     }
 
+    /// Asks again for the watches on the folders it reads its to-dos
+    /// and sign-ins in: the same watch where the folder stands, a new
+    /// one where it was made again, since the kernel let the old one go
+    /// with the old folder. A new one is kept among the fixed, so no
+    /// to-do leaving lets it go, and is heard as any change, the
+    /// sign-ins' too, which judges all the same.
+    fn watch_its_own(&mut self) {
+        for folder in [&self.paths.waiting, &self.paths.signins] {
+            // A folder that is gone has no watch to ask for: its name
+            // made again wakes the tick that asks.
+            if let Ok(watch) = self.watches.add(folder, own_mask())
+                && !self.fixed.contains(&watch)
+            {
+                self.fixed.push(watch);
+            }
+        }
+    }
+
     /// Reads again what the to-dos wait on, each only while one does.
     fn read_facts(&mut self, todos: &[ToDo]) {
         let signals: Vec<&Signal> = todos
@@ -267,6 +285,8 @@ impl Daemon {
         };
         self.facts.files.clear();
         let before: Vec<WatchDescriptor> = self.folders.values().cloned().collect();
+        // Before any watch toward a waited file, which adds to these.
+        self.watch_its_own();
         // A folder no to-do waits toward any more is heard for the
         // shell alone. What is heard there while this tick runs is
         // judged after it, by what it found.
@@ -833,6 +853,16 @@ fn hear(
     });
 }
 
+/// What is heard in a folder the daemon reads or tells the shell of.
+fn own_mask() -> WatchMask {
+    WatchMask::CLOSE_WRITE
+        | WatchMask::MOVED_TO
+        | WatchMask::MOVED_FROM
+        | WatchMask::DELETE
+        | WatchMask::CREATE
+        | WatchMask::ATTRIB
+}
+
 /// The programs the daemon runs itself, apart from the checks' PATH.
 struct Tools {
     git: PathBuf,
@@ -851,12 +881,7 @@ fn run(
     fs::create_dir_all(&paths.signins)?;
     let inotify = Inotify::init()?;
     let mut watches = inotify.watches();
-    let mask = WatchMask::CLOSE_WRITE
-        | WatchMask::MOVED_TO
-        | WatchMask::MOVED_FROM
-        | WatchMask::DELETE
-        | WatchMask::CREATE
-        | WatchMask::ATTRIB;
+    let mask = own_mask();
     let waiting = watches.add(&paths.waiting, mask)?;
     let mut signals = vec![watches.add(&paths.signins, mask)?];
     let profiles = paths.root.join("nix/var/nix/profiles");
