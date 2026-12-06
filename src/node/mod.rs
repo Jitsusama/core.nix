@@ -18675,6 +18675,8 @@ mod tests {
     mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
+    // And a start another machine's node answered as started.
+    mod far;
     mod from_demand;
     // Kept apart for the same reason: a machine that keeps which one
     // made it.

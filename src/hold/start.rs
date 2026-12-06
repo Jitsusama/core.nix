@@ -689,6 +689,28 @@ mod tests {
     use super::*;
     use std::fs;
 
+    // PUR3W9 3f740a7c, 6 December: four starts on a room were each
+    // answered as started, each hold was gone inside a minute, and no
+    // line on any log said how. A holder that kept no outcome was said
+    // to have ended "before its program started" whatever its program
+    // had done by then, with the signal that killed it left out, so a
+    // holder killed read the same as a command that never began.
+    #[test]
+    fn a_holder_gone_keeping_no_outcome_says_its_signal_and_no_more_than_is_known() {
+        use std::os::unix::process::ExitStatusExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let killed = std::process::ExitStatus::from_raw(9);
+        let how = failed_at_once(dir.path(), "a1", Some(killed)).expect("a holder killed failed");
+        assert!(
+            how.contains("killed by signal 9"),
+            "the signal that ended its holder is said whole: {how}"
+        );
+        assert!(
+            !how.contains("before its program started"),
+            "no outcome kept says nothing of whether its program began: {how}"
+        );
+    }
+
     #[test]
     fn a_nodes_holder_says_how_its_runs_end_on_the_nodes_log() {
         assert!(

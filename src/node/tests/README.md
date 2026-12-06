@@ -28,6 +28,10 @@ module of its `tests` that shares its helpers:
   arrival is noted, so it stands as the cell it left as, only on the
   proofs that machine can check, and renames nothing that stands
   there.
+- `far.rs`: a start another machine's node answered as started. Where
+  no session of it is ever present there, the node that asked it says
+  so once on its own log, a sprout's patience on, naming the machine,
+  the hold and the quest, and ends nothing.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
