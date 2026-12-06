@@ -7080,14 +7080,21 @@ a start that doesn't read: said twice, nested deeper than a line is read
 to, a number past any kept, or a string that is no text. One left out
 names none, and a node older than `made_by` passes over it, and writes a
 book it keeps without it. Each node names a session's `made_by` from its
-own book as it names its `owner`, in the shape the start said it: the
-newest line for a hold says, so a hold started again by a start naming
-none names none, and a third machine names none, as the link carries
-none. A record's `made_by` that a reader can't read is read as none, as
-a line's is. No cell record says it yet, and no command. It is no kin of
-`made-by`, the file in which a machine keeps the machine that made it:
-that name is proven by the way in it came over and `given` rests on it,
-where `made_by` is an asker's word for one cell and nothing rests on it.
+own book as it names its `owner`, in the shape the start said it, and
+from nothing a presence says: the newest line for a hold says, so a
+hold started again by a start naming none names none, and a third
+machine names none, as the link carries none. So does a session
+carried, whose arrival is a start naming none, and one whose line the
+book has let go. A record naming none says only that this node's book
+names none now, never that nobody asked. A record's `made_by` that a
+reader can't read is read as none, as a line's is, and only what a
+line's read holds as nothing at all is a record that doesn't read, one
+said twice among them. `mycelium sessions` prints it with the record.
+The networks' `cell` record doesn't say it yet, and no command gives a
+start one. It is no kin of `made-by`, the file in which a machine keeps
+the machine that made it: that name is as good as the way in that
+proved it, and `given` and the ways passed on rest on it, where
+`made_by` is an asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule

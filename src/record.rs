@@ -167,10 +167,15 @@ pub struct Session {
     pub starter_quest: Option<String>,
     /// Who its start's asker said asked for its cell, a cell or the
     /// person, where the same book keeps one: a word, not a proof, to
-    /// be drawn and never weighed. One a later build says in a shape
-    /// this one can't read is read as none, so it costs a reader the
-    /// word and not the record. Kept apart from the record, since few
-    /// sessions have one and each record held pays for its room.
+    /// be drawn and never weighed. None says only that this node's
+    /// book names none now, never that nobody asked: a carry, a hold
+    /// started again and a line the book let go each end it. One a
+    /// later build says in a shape this one can't read is read as
+    /// none, so it costs a reader the word and not the record. Boxed,
+    /// so a record naming none pays a pointer for it, as each record
+    /// held pays for its room; one naming a maker pays a block more
+    /// each time it is copied, to be weighed again should most name
+    /// one.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
