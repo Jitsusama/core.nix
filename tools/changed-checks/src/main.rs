@@ -575,14 +575,22 @@ struct Working<'a> {
 impl<'a> Working<'a> {
     /// The tree at `root`, which `flake` names as it stands, at `commit`.
     fn of(flake: &str, root: &'a str, commit: Option<&'a str>) -> Self {
-        // A stand-in for the red: the tree is read as it stands, and
-        // what the change reaches is asked of the tree, whatever
-        // commit it is.
-        let _ = commit;
+        let flake = commit.map_or_else(
+            || flake.to_owned(),
+            |commit| {
+                let short = commit.get(..12).unwrap_or(commit);
+                eprintln!(
+                    "changed-checks: the working tree is its commit, {short}, and is read at \
+                     it: what is saved or committed in the checkout while this run goes is no \
+                     part of it"
+                );
+                format!("{flake}?rev={commit}")
+            },
+        );
         Self {
             root,
-            commit: None,
-            flake: flake.to_owned(),
+            commit,
+            flake,
         }
     }
 }
