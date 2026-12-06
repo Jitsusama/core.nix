@@ -33880,7 +33880,7 @@ mod tests {
         held.give("tern", TOP).expect("given to tern");
         let under = under_top(&held, 0);
         given_to_rooms(&held, &under);
-        let (mut named, mut later) = (Vec::new(), Vec::new());
+        let (mut named, mut later, mut last) = (Vec::new(), Vec::new(), Vec::new());
         for (home, kept) in [(given, "given"), (reached, "reached"), (held, "held")] {
             // Skiff's node keeps a link to the last room by name and
             // to one before it, and to no other.
@@ -33907,6 +33907,17 @@ mod tests {
                 "{kept}: after {} looks",
                 looks - before
             );
+            // And so is the next to link, by the sets as they were
+            // last found, with no look at the marks between.
+            let before = looks;
+            let _next = kept_link(&asks, "room-31");
+            let heard = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
+            last.push(cut(heard.expect("skiff says what it shares once more")));
+            assert!(
+                looks - before <= 2,
+                "{kept}: after {} looks",
+                looks - before
+            );
         }
         let linked_first = rooms_named(&[20, 33]);
         assert_eq!(
@@ -33921,6 +33932,12 @@ mod tests {
             [linked_after.clone(), linked_after.clone(), linked_after],
             "and a room that links after takes the place of the last named by name alone"
         );
+        let linked_last = rooms_named(&[20, 31, 32, 33]);
+        assert_eq!(
+            last,
+            [linked_last.clone(), linked_last.clone(), linked_last],
+            "as does the next"
+        );
         let cuts = [
             format!("{CHILD} is given to 34 machines beside tern, which is told "),
             format!("{CHILD} is reached by 34 machines beside tern, which is told "),
@@ -33934,7 +33951,8 @@ mod tests {
                 looked_said(&cut).await,
                 [
                     "32: the 2 a link here reaches now, then the first by name",
-                    "32: the 3 a link here reaches now, then the first by name"
+                    "32: the 3 a link here reaches now, then the first by name",
+                    "32: the 4 a link here reaches now, then the first by name"
                 ],
                 "the log says of each cut which were named, and again as a link moves \
                  them: {cut}"
@@ -33950,8 +33968,7 @@ mod tests {
     // machine fits, or one named already links, the set stands and
     // nothing is said again. A machine whose link another process
     // carries to the node's socket is none the node keeps, and is
-    // named no sooner. One whose link goes keeps its place a minute,
-    // so a node starting again on a new build moves nothing.
+    // named no sooner.
     #[test]
     fn a_room_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again() {
         looking_on_one().block_on(a_room_links_later());
@@ -33976,7 +33993,7 @@ mod tests {
             "no room but tern is linked, so the first by name are named"
         );
         let before = looks;
-        let last = kept_link(&asks, "room-33");
+        let _last = kept_link(&asks, "room-33");
         let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
             .await
             .expect("skiff says what it shares again");
@@ -34007,20 +34024,6 @@ mod tests {
         assert_eq!(
             again, None,
             "a machine the node keeps no link to is named no sooner"
-        );
-        drop(last);
-        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 55).await;
-        assert_eq!(
-            soon, None,
-            "a room whose link went keeps its place most of a minute"
-        );
-        let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 8)
-            .await
-            .expect("skiff says what it shares once more");
-        assert_eq!(
-            given[CHILD],
-            rooms_named(&[5]),
-            "and a minute on gives it back to the next by name"
         );
 
         // Fewer rooms than the most: a link that comes moves nothing.
@@ -34088,6 +34091,155 @@ mod tests {
                 looked_said("is given to 34 machines beside tern, which is told ").await,
                 ["the first 32 by name of the 33 a link here reaches now"],
                 "and the log says more are linked than were named"
+            );
+        });
+    }
+
+    /// Skiff's end of a link to tern as [`skiff_keeping_tern`] makes
+    /// it, sharing a quest more rooms than the most were given, once
+    /// skiff's node keeps a link to the last of them by name and
+    /// tern has heard that room named: the link's far end, the looks
+    /// counted so far, and the link kept to the room.
+    async fn tern_told_the_last_room(
+        dir: &std::path::Path,
+        asks: &starts::Asks,
+    ) -> ((FarLines, WriteHalf<DuplexStream>), u64, impl Sized + use<>) {
+        let home = top_and_child(dir, Some("tern"));
+        given_to_rooms(&home, CHILD);
+        let (mut lines, mut far) = skiff_keeping_tern(dir, asks, home);
+        let last = kept_link(asks, "room-33");
+        let opening = tern_opening(Some(declares(true)));
+        let mut looks = 0;
+        let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut looks)
+            .await
+            .expect("skiff says what it shares");
+        assert_eq!(given[CHILD], rooms_named(&[33]), "the room linked is named");
+        ((lines, far), looks, last)
+    }
+
+    // Our council 000090: a room whose link to the machine that made
+    // it dropped for a moment, as its node starts again on a new
+    // build, lost its place on every room beside it, and kept none
+    // if that machine slept before the link was back. It counts as
+    // linked a minute from when its link last stood, so one that
+    // links again within it moves nothing, and gives its place back
+    // after.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_link_went_keeps_its_place_a_minute_from_when_it_last_stood() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let ((mut lines, mut far), mut looks, last) =
+            tern_told_the_last_room(dir.path(), &asks).await;
+        drop(last);
+        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 20).await;
+        assert_eq!(soon, None, "a room whose link went keeps its place");
+        // It links again and that link goes too: the minute is
+        // counted from then.
+        let again = kept_link(&asks, "room-33");
+        let stood = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
+        drop(again);
+        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 55).await;
+        assert_eq!(
+            (stood, soon),
+            (None, None),
+            "most of a minute from when its link last stood"
+        );
+        let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 8)
+            .await
+            .expect("skiff says what it shares again");
+        assert_eq!(
+            given[CHILD],
+            rooms_named(&[]),
+            "and a minute on gives it back to the next by name"
+        );
+    }
+
+    // Our councils 000090 and 000091, KP0L6A d5e5f8d9: who is linked
+    // was read from the map of which link takes the node's asks of
+    // each machine, which a link another process carries is put in.
+    // One laid over a link the node keeps and then dropped took the
+    // room out of that map while the node's own link to it stood,
+    // and the room lost its place on every room beside it. The
+    // links the node keeps are what is read.
+    #[tokio::test(start_paused = true)]
+    async fn a_carry_laid_over_a_link_the_node_keeps_and_dropped_moves_no_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let ((mut lines, mut far), mut looks, _last) =
+            tern_told_the_last_room(dir.path(), &asks).await;
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        drop(asks.reach("room-33", there));
+        assert!(
+            asks.keeps("room-33") && !asks.reached().contains(&"room-33".to_owned()),
+            "the node's link stands, and no link takes its asks of the room"
+        );
+        let after = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 66).await;
+        assert_eq!(
+            after, None,
+            "the room keeps its place past the minute a link gone has"
+        );
+    }
+
+    // Our council 000091: what the log last said of a cut was kept
+    // one for all the quests cut, so two quests whose cuts named
+    // another count of linked machines each said its line again at
+    // every look at the marks, two lines every ten seconds a link
+    // for good. The first quest of a cut speaks for it, and no line
+    // is said twice while nothing moves.
+    #[test]
+    fn the_log_says_a_cut_once_while_nothing_moves_however_many_quests_are_cut() {
+        looking_on_one().block_on(async {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let home = top_and_child(dir.path(), Some("tern"));
+            home.offer(TOP, &[]).expect("the quest above shared too");
+            given_to_rooms(&home, CHILD);
+            // The quest above is given to as many, the last room by
+            // name not among them.
+            for room in (0..=MOST_NAMED_GIVEN).chain([40]) {
+                (home.give(&format!("room-{room:02}"), TOP)).expect("given to a room");
+            }
+            let asks = starts::Asks::default();
+            let _last = kept_link(&asks, "room-33");
+            let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home);
+            let opening = tern_opening(Some(declares(true)));
+            let mut looks = 0;
+            let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut looks)
+                .await
+                .expect("skiff says what it shares");
+            let by_name = (0..MOST_NAMED_GIVEN).map(|room| format!("room-{room:02}"));
+            assert_eq!(
+                (&given[TOP], &given[CHILD]),
+                (
+                    &json!(by_name.collect::<Vec<String>>()),
+                    &rooms_named(&[33])
+                ),
+                "one cut names no linked room and the other names one"
+            );
+            let ends = (&mut lines, &mut far);
+            let again = beside_heard_within(ends, Vec::new(), &mut looks, 25).await;
+            assert_eq!(
+                again, None,
+                "nothing moves over two looks at the marks and more"
+            );
+            // A room given both quests links: each cut names one more
+            // linked, and the first quest still speaks for both.
+            let _next = kept_link(&asks, "room-32");
+            let ends = (&mut lines, &mut far);
+            let moved = beside_heard_within(ends, Vec::new(), &mut looks, 2).await;
+            let ends = (&mut lines, &mut far);
+            let again = beside_heard_within(ends, Vec::new(), &mut looks, 12).await;
+            assert!(
+                moved.is_some_and(|(given, _)| given[CHILD] == rooms_named(&[32, 33]))
+                    && again.is_none(),
+                "the room that links is named, once: {again:?}"
+            );
+            assert_eq!(
+                looked_said("machines beside tern, which is told ").await,
+                [
+                    "the first 32 by name",
+                    "32: the 1 a link here reaches now, then the first by name"
+                ],
+                "the first quest cut speaks for the cut, once each time it moves"
             );
         });
     }
