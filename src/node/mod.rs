@@ -18747,6 +18747,7 @@ mod tests {
     // made it.
     mod makers;
     // And a room's hand lent a room beside it.
+    mod borrows_beside;
     mod lends_beside;
     // And a line that reached nobody.
     mod nowhere;
