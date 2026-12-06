@@ -2689,6 +2689,63 @@ const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -
     }
 }
 
+/// Whether a quest this machine's node asks is sent over a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sends {
+    /// It is sent.
+    Quest,
+    /// Not yet: nothing proves the other end, and this machine's own
+    /// node has yet to say whether it is a worker.
+    NotYet,
+    /// Not over this link: this machine is a worker, and nothing
+    /// proves the other end.
+    Unproven,
+}
+
+impl Sends {
+    /// Why `here` asks `other` no quest over this link, where it
+    /// doesn't: the machine and the proof missing. The node knows
+    /// each by its last words ([`crate::node`]'s worker socket, and
+    /// PROTOCOL.md), so one reworded is reworded there too.
+    fn refusal(self, here: &str, other: &str) -> Option<String> {
+        let unproven = format!(
+            "neither a key nor a line of {here}'s SSH file proves this link is {other}'s, \
+             so no quest is asked of it"
+        );
+        match self {
+            Self::Quest => None,
+            Self::NotYet => Some(format!(
+                "{here} has yet to say whether it is a worker, and {unproven} yet; ask again"
+            )),
+            Self::Unproven => Some(format!("{here} is a worker, and {unproven}")),
+        }
+    }
+}
+
+/// Whether a quest this machine's node asks is sent to the other
+/// end, by what this machine is (`here`) and whether the other end
+/// is `proven` to be its machine ([`End::proved`]). What an end
+/// answers is read as its machine's copy, under the name it says,
+/// and a room asks the machines beside it with no record naming
+/// them where the one it hangs from can't be asked (KP0L6A
+/// 3aa67042). So a worker asks a quest only over a link that came in
+/// by the other machine's key or that its node dialled by a line of
+/// its SSH file, the machine that made it included: that an end
+/// made this one is its own hello's word wherever no record names a
+/// maker, so it is no way through (KP0L6A 374553f1). A lasting
+/// machine, and an end no node stands behind, ask as they always
+/// did.
+const fn sends_a_quest(here: Here, proven: bool) -> Sends {
+    if proven {
+        return Sends::Quest;
+    }
+    match here {
+        Here::Lasting | Here::Unjudged => Sends::Quest,
+        Here::Asking | Here::Unsaid => Sends::NotYet,
+        Here::Worker => Sends::Unproven,
+    }
+}
+
 /// What a room asks to be told of an outside source
 /// ([`Frame::Senses`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5728,6 +5785,14 @@ impl<S: Store> End<S> {
         if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
             self.too_old(&ask.asked, why, ask.answer);
+            return Ok(());
+        }
+        if matches!(ask.asked, Asked::Hypha { .. })
+            && let Some(why) =
+                sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
+        {
+            // The asker may have given up; then nobody hears it.
+            let _ = ask.answer.send(Err(why));
             return Ok(());
         }
         let id = self.next_ask;
@@ -36798,6 +36863,31 @@ mod tests {
             matches!(heard.last(), Some(Frame::Hypha { quest, .. }) if quest == QUEST),
             "a proven room beside is asked: {heard:?}"
         );
+
+        // No test stands an end that has yet to hear what its
+        // machine declares, so the judge is asked itself, as the
+        // one that answers a room beside is.
+        for here in [Here::Asking, Here::Unsaid, Here::Worker] {
+            let sent = sends_a_quest(here, true);
+            assert_eq!(sent, Sends::Quest, "{here:?}, over a proven link");
+        }
+        for here in [Here::Lasting, Here::Unjudged] {
+            let sent = sends_a_quest(here, false);
+            assert_eq!(sent, Sends::Quest, "{here:?} asks as it always did");
+        }
+        assert_eq!(sends_a_quest(Here::Worker, false), Sends::Unproven);
+        for here in [Here::Asking, Here::Unsaid] {
+            let sent = sends_a_quest(here, false);
+            assert_eq!(sent, Sends::NotYet, "{here:?}, over a link nothing proves");
+            assert_eq!(
+                sent.refusal("skiff", "tern").as_deref(),
+                Some(
+                    "skiff has yet to say whether it is a worker, and neither a key nor a \
+                     line of skiff's SSH file proves this link is tern's, so no quest is \
+                     asked of it yet; ask again"
+                )
+            );
+        }
     }
 
     /// A node at `socket` as a link another machine dialled finds it:
