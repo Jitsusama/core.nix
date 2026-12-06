@@ -12,6 +12,7 @@
 //! command without the folder made for it.
 
 use std::fs::{self, DirBuilder};
+use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::{self, Command};
@@ -132,7 +133,11 @@ fn kept_a_fetcher_cache(cache: &Path) -> bool {
 ///   answered from there;
 /// - one that can't be removed, since it holds a copy of the pinned repo
 ///   and every ask after would leave another unseen. A later ask is never
-///   served from it, as its name isn't made again.
+///   served from it, as its name isn't made again;
+/// - one gone before the ask ended, which an ask stopped or asleep past
+///   `LEFT_AFTER` has done to it by the next ask's sweep. Nothing holds
+///   what it said to a cache, and asking again is the cure, so that is
+///   said.
 fn in_a_cache_at(
     cache: &Path,
     ask: impl FnOnce(&Path) -> Result<String, String>,
@@ -147,6 +152,13 @@ fn in_a_cache_at(
     let said = ask(cache);
     let used = kept_a_fetcher_cache(cache);
     let left = fs::remove_dir_all(cache).err().map(|why| {
+        if why.kind() == io::ErrorKind::NotFound {
+            return format!(
+                "its own fetcher cache at {} was gone before its ask ended, as another ask's \
+                 sweep leaves one last changed over an hour ago: ask again",
+                cache.display()
+            );
+        }
         format!(
             "its own fetcher cache at {} couldn't be removed: {why}",
             cache.display()
