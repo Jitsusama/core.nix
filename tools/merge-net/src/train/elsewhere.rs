@@ -26,13 +26,19 @@
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
-//! ride there takes back every name kept. Reading the refs, and
-//! holding one to its age by its name, is `ready`'s, in a change of
-//! its own: until then a ref holds nothing.
+//! ride there takes back every name kept. A push stopped at its
+//! bound may still be taken, so its name stays kept until a later
+//! listing lacks it; one git itself failed never went up, and its
+//! name is let go. A `runs-up` that can't be read is never written
+//! over: nothing is put up or taken back until it reads.
+//!
+//! Reading the refs, and holding one to its age by its name, is
+//! `ready`'s, in a change of its own: until then a ref holds nothing.
 
 use std::collections::hash_map::RandomState;
 use std::fs;
 use std::hash::BuildHasher;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::right_of_way::{self, Ended, Way};
@@ -62,14 +68,52 @@ pub(super) fn began(name: &str) -> Option<u64> {
         .flatten()
 }
 
-/// The names kept for the train under `root`.
-fn kept(root: &Path) -> Vec<String> {
-    // No file is a room whose train put no ref up, and one that
-    // can't be read names none to take back: a ref left so is
-    // another reader's to hold to its age.
-    let said = fs::read_to_string(kept_file(root)).unwrap_or_default();
+/// The names kept for the train under `root`: none where there is
+/// no file, as in a state folder whose train put no ref up.
+///
+/// # Errors
+///
+/// When the file is there and can't be read. Its names are the only
+/// word of which refs are this train's to take back, so it is left
+/// as it is for someone to mend, never taken as empty and written
+/// over.
+fn kept(root: &Path) -> Result<Vec<String>, String> {
+    let file = kept_file(root);
+    let said = match fs::read_to_string(&file) {
+        Ok(said) => said,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(format!(
+                "{}, which names the refs this train put up, couldn't be read ({error}), so \
+                 the train puts none up and takes none back until it reads or is taken away",
+                file.display()
+            ));
+        }
+    };
     let names = said.lines().filter(|name| began(name).is_some());
-    names.map(str::to_owned).collect()
+    Ok(names.map(str::to_owned).collect())
+}
+
+/// Whether a push that failed as `why` says was stopped at its
+/// bound. One so stopped may have reached the remote, and may be
+/// taken after a listing that lacks it; one git itself failed was
+/// not taken.
+fn stopped(why: &str) -> bool {
+    why.ends_with(super::STOPPED)
+}
+
+/// What is said of a push that failed as `why` says while the remote
+/// listed its refs. Where git itself failed it, the remote refused:
+/// the one failure no pause mends, said so that one line of the log
+/// tells it from a link that stalls.
+fn refused(why: String) -> String {
+    if stopped(&why) {
+        return why;
+    }
+    format!(
+        "{why}; the remote lists its refs and took no push of a ref under {RUNS}, so a train \
+         whose git may not write there can never cut"
+    )
 }
 
 /// Keep `names` as those the train under `root` has up.
@@ -110,7 +154,7 @@ fn push(git: Git, puts: Option<&str>, takes: &[String]) -> Result<(), String> {
 pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<String, String> {
     let salt = RandomState::new().hash_one(now) & 0xffff_ffff;
     let name = format!("{RUNS}{now}-{salt:08x}");
-    let before = kept(root);
+    let before = kept(root)?;
     let with = |names: &[String]| -> Vec<String> { names.iter().chain([&name]).cloned().collect() };
     // Kept before it is pushed, so a train killed between the two
     // leaves a name the next ride here takes back.
@@ -127,24 +171,46 @@ pub(super) fn put_up(root: &Path, git: Git, base: &str, now: u64) -> Result<Stri
     // at its bound may have been taken. So what is up is read: a ref
     // of this run's there is up, the names before it still there are
     // taken away with one more push, and those gone are forgotten.
-    let up = up(git).map_err(|unread| format!("{why}; nor could what is up be read: {unread}"))?;
-    let still: Vec<String> = before
+    let up = match up(git) {
+        Ok(up) => up,
+        Err(unread) => {
+            // Unread, a stopped push's name stays kept with those
+            // before it; one git failed is let go, or each try
+            // would add a name for a ref that was never up.
+            if !stopped(&why) {
+                let _ = keep(root, &before);
+            }
+            return Err(format!("{why}; nor could what is up be read: {unread}"));
+        }
+    };
+    let mut held: Vec<String> = before
         .iter()
         .filter(|old| up.contains(old))
         .cloned()
         .collect();
-    let (pushed, held) = if up.contains(&name) {
-        (Ok(()), with(&still))
-    } else if still.len() == before.len() {
-        (Err(why), still)
+    // Whether the new name is, or may yet be, up.
+    let (pushed, named) = if up.contains(&name) {
+        (Ok(()), true)
+    } else if held.len() == before.len() {
+        let may = stopped(&why);
+        (Err(why), may)
     } else {
-        match push(git, Some(&puts), &still) {
-            Ok(()) => (Ok(()), with(&[])),
-            Err(again) => (Err(again), with(&still)),
+        match push(git, Some(&puts), &held) {
+            Ok(()) => {
+                held.clear();
+                (Ok(()), true)
+            }
+            Err(again) => {
+                let may = stopped(&why) || stopped(&again);
+                (Err(again), may)
+            }
         }
     };
+    if named {
+        held.push(name.clone());
+    }
     let _ = keep(root, &held);
-    pushed.map(|()| name)
+    pushed.map(|()| name).map_err(refused)
 }
 
 /// Do to the ref of the train under `root`, through `git`, what a run
@@ -163,7 +229,10 @@ pub(super) fn follow(root: &Path, ended: &Ended, git: Git) -> Option<String> {
 /// up: what is said of one that couldn't be, which stays kept for
 /// the next ride there.
 pub(super) fn take_back(root: &Path, git: Git) -> Option<String> {
-    let names = kept(root);
+    let names = match kept(root) {
+        Ok(names) => names,
+        Err(why) => return Some(why),
+    };
     if names.is_empty() {
         return None;
     }

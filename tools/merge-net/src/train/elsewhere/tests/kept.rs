@@ -147,37 +147,39 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
     }
 }
 
-// Where the first push was stopped at its bound, its name may yet
-// go up, whatever the second push came to: it stays kept.
+// Where either push of a put was stopped at its bound, its name may
+// yet go up, whatever the other came to: it stays kept.
 #[test]
-fn a_stopped_push_keeps_its_name_though_the_one_after_it_is_refused() {
-    let (remote, state, main) = room("elsewhere-stopped-then-refused");
-    let asked = RefCell::new(Vec::new());
-    let takes = asking(&state, &asked, |_| false);
-    let gone = put_up(&state, &takes, &main, 100).unwrap();
-    git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
-    let (pushes, checkout) = (Cell::new(0), checkout_in(&state));
-    let git = |arguments: &[&str]| {
-        if arguments[0] != "push" {
-            return git_in(&checkout, arguments);
+fn a_stopped_push_keeps_its_name_though_the_other_push_of_its_put_is_refused() {
+    for (first, second) in [(STOPPED, DENIED), (DENIED, STOPPED)] {
+        let (remote, state, main) = room(&format!("elsewhere-one-stopped-{}", first.len()));
+        let asked = RefCell::new(Vec::new());
+        let takes = asking(&state, &asked, |_| false);
+        let gone = put_up(&state, &takes, &main, 100).unwrap();
+        git_in(&remote, &["update-ref", "-d", &gone]).unwrap();
+        let (pushes, checkout) = (Cell::new(0), checkout_in(&state));
+        let git = |arguments: &[&str]| {
+            if arguments[0] != "push" {
+                return git_in(&checkout, arguments);
+            }
+            pushes.set(pushes.get() + 1);
+            let why = if pushes.get() == 1 { first } else { second };
+            Err(format!("git push: {why}"))
+        };
+        let put = put_up(&state, &git, &main, 200);
+        let whens: Vec<_> = names_kept(&state)
+            .iter()
+            .filter_map(|name| began(name))
+            .collect();
+        assert!(
+            matches!(&put, Err(why) if why.contains(second)) && pushes.get() == 2 && whens == [200],
+            "a put whose first push ended {first:?} and whose second ended {second:?} didn't \
+             give the second's words, or wasn't two pushes, or its name isn't the one kept: \
+             {put:?}, {} pushes, kept the runs begun at {whens:?}",
+            pushes.get()
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
         }
-        pushes.set(pushes.get() + 1);
-        let why = if pushes.get() == 1 { STOPPED } else { DENIED };
-        Err(format!("git push: {why}"))
-    };
-    let put = put_up(&state, &git, &main, 200);
-    let whens: Vec<_> = names_kept(&state)
-        .iter()
-        .filter_map(|name| began(name))
-        .collect();
-    assert!(
-        matches!(&put, Err(why) if why.contains(DENIED)) && pushes.get() == 2 && whens == [200],
-        "a push stopped at its bound, the one after it refused, didn't give the refusal, or \
-         wasn't two pushes, or its name isn't the one kept: {put:?}, {} pushes, kept the \
-         runs begun at {whens:?}",
-        pushes.get()
-    );
-    for folder in [&remote, &state] {
-        fs::remove_dir_all(folder).unwrap();
     }
 }

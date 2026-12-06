@@ -52,7 +52,7 @@ fn names_up(remote: &Path) -> Vec<String> {
 
 /// The names kept for the train under `state`.
 fn names_kept(state: &Path) -> Vec<String> {
-    kept(state)
+    kept(state).unwrap()
 }
 
 /// Git in the checkout of the train under `state`, each ask kept in
