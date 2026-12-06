@@ -988,7 +988,10 @@ mod tests {
 
         let mut told = Told::default();
         let tail = "x".repeat(1_000);
-        assert!(told.tells(&stop(&format!("a{tail}")), 0));
+        assert!(
+            told.tells(&stop(&format!("a{tail}")), 0),
+            "a long failure is told the first time"
+        );
         let mut cut_away = tail.clone();
         cut_away.replace_range(500..501, "y");
         assert!(
