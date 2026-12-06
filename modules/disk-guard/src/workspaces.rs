@@ -201,6 +201,19 @@ pub fn prune(common: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Prunes each repository a gone workspace's trees were linked to, so none
+/// still lists a tree that's gone, saying why of each it couldn't.
+#[must_use]
+pub fn prune_each(linked: &[PathBuf]) -> Vec<String> {
+    linked
+        .iter()
+        .filter_map(|common| {
+            let error = prune(common).err()?;
+            Some(format!("pruning {}: {error}", common.display()))
+        })
+        .collect()
+}
+
 /// The trees every concluded or retired quest lists in its README's
 /// frontmatter, as `trees:` entries of `- path: ...`: their builds are
 /// spent with the quest. A README that can't be read lists nothing.

@@ -10,5 +10,6 @@
   while the walk may still find one of that tally's folders gone, else in one of its own, as
   once only a window given up on or the harness's sessions keep the walk, each session once by
   the id it was asked by, whichever list queued it, and told again as a list joins a tally
-  already told of one gone
+  already told of one gone; and words from outside, a hand-over's folder or quest, are said in
+  its lines quoted with no line end left whole, a long one keeping its head and its tail
 ''

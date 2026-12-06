@@ -15,6 +15,7 @@ use serde_json::Value;
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
 use crate::idle::{dated, resting, routes, step_due};
+use crate::mesh::led_by;
 
 /// How long a cell may sit idle with a step it could take: a peer silent
 /// this long is one the orchestrator is told of, by its overnight rule of
@@ -118,6 +119,9 @@ struct Cell<'a> {
     at: Option<i64>,
     next: Option<&'a str>,
     wanting: bool,
+    /// Whom it is orchestrated by: the one the node names, else the one
+    /// orchestration it hears that isn't its own (see `led_by`), in the
+    /// group's letters.
     orchestrator: Option<&'a str>,
     quest_status: Option<&'a str>,
     /// The machine it runs on, as the node names it.
@@ -186,16 +190,28 @@ impl Cell<'_> {
 fn read(session: &Value) -> Option<Cell<'_>> {
     let state = session["state"].as_str()?;
     let presence = &session["presence"];
-    Some(Cell {
-        address: session["address"].as_str()?,
-        also: presence["addresses"]
+    let listed = |of: &'static str| {
+        presence[of]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .collect(),
+    };
+    let address = session["address"].as_str()?;
+    let quest = session["quest"].as_str();
+    let also: Vec<&str> = listed("addresses").collect();
+    // Its own orchestration is one named by an address it keeps or by
+    // its quest, whose cell it is though it goes by another address.
+    let own: Vec<&str> = also
+        .iter()
+        .copied()
+        .chain([address])
+        .chain(quest.map(short_id))
+        .collect();
+    Some(Cell {
+        address,
         id: session["id"].as_str(),
-        quest: session["quest"].as_str(),
+        quest,
         state,
         presence: presence["state"].as_str(),
         said: (!session["host"].is_null() && presence["ended"].is_null())
@@ -208,7 +224,9 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         wanting: !presence["wanting"].is_null(),
         orchestrator: session["orchestrated_by"]
             .as_str()
-            .filter(|o| !o.is_empty()),
+            .filter(|o| !o.is_empty())
+            .or_else(|| led_by(listed("groups"), &own)),
+        also,
         quest_status: presence["questInfo"]["status"].as_str(),
         machine: session["machine"].as_str().filter(|m| !m.is_empty()),
     })
@@ -426,19 +444,23 @@ impl Owners<'_> {
     /// since a question wakes it and an ended one beside it hears none;
     /// else the first name it has (see `named`), which the mesh passes on
     /// where no session goes by it, since no cell of the quest's is left
-    /// to ask in its place; else the hour's orchestrator.
+    /// to ask in its place, in capitals as an address is written, since
+    /// one read from a group comes in the group's letters; else the
+    /// hour's orchestrator.
     fn of_quest(&self, q: &Quest, stuck: Option<&Cell>) -> String {
         let named = self.named(Some(q.id.as_str()), None);
         let [_, mates, parent] = named;
         let itself = stuck
             .filter(|c| named.iter().any(Option::is_some) && c.there(self.now))
             .map(|c| c.address);
+        let unreached = || {
+            mates
+                .or(parent)
+                .map_or_else(|| self.fallback.to_owned(), str::to_ascii_uppercase)
+        };
         self.above(named, &|c| c.on(q))
             .or(itself)
-            .or(mates)
-            .or(parent)
-            .unwrap_or(self.fallback)
-            .to_owned()
+            .map_or_else(unreached, str::to_owned)
     }
 
     /// Whom a line about the cell `c` goes to: the nearest cell above it
@@ -2311,6 +2333,83 @@ pub(super) mod tests {
             ],
             "a quest with no cell to ask left the name its tree gives it, or one nothing \
              names left the hour's orchestrator"
+        );
+    }
+
+    /// On 5 December 1047D864 and 81FBF942, each hearing
+    /// #orchestration/ikq63g and naming no orchestrator, had their idle
+    /// lines laid to the hour's orchestrator, which holds neither.
+    #[test]
+    fn a_cell_naming_no_orchestrator_is_laid_to_the_one_orchestration_it_hears() {
+        let hearing = |address: &str, by: Option<&str>, groups: &[&str]| {
+            let mut c = idling(address, by);
+            c["presence"]["groups"] = json!(groups);
+            c
+        };
+        // A successor on its quest, going by another address than the
+        // quest's own, and a cell that keeps a seat's address beside its
+        // own: each hears its own orchestration.
+        let mut successor = hearing("SUCC01", None, &["#orchestration/qstown"]);
+        successor["quest"] = json!("QEST-20261116-QSTOWN");
+        let mut keeps = hearing("KEEPS1", None, &["#orchestration/seat01"]);
+        keeps["presence"]["addresses"] = json!(["KEEPS1", "SEAT01"]);
+        let mut ended = cell("ZZZZZZ", "ended", "ZZZZZZ");
+        ended["presence"]["groups"] = json!(["#orchestration/gone99"]);
+        let answers = [answer(&[
+            hearing("AAAAAA", None, &["#quest/aaaaaa", "#orchestration/orch"]),
+            hearing(
+                "BBBBBB",
+                None,
+                &["#Orchestration/ORCH", "#orchestration/orch"],
+            ),
+            hearing("CCCCCC", Some("OTHER1"), &["#orchestration/orch"]),
+            hearing(
+                "DDDDDD",
+                None,
+                &["#orchestration/orch", "#orchestration/other1"],
+            ),
+            hearing("EEEEEE", None, &["#orchestration/eeeeee"]),
+            hearing(
+                "GGGGGG",
+                None,
+                &["#orchestration/gggggg", "#orchestration/orch"],
+            ),
+            hearing(
+                "HHHHHH",
+                None,
+                &["#orchestrations/orch", "#orchestration/", "orch"],
+            ),
+            successor,
+            keeps,
+            ended,
+            orch(),
+            cell("OTHER1", "busy", "OTHER1"),
+        ])];
+        let quests = [quest_of("ZZZZZZ", "active", "driving", None)];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            asked(&all),
+            [
+                "AAAAAA · ORCH",
+                "BBBBBB · ORCH",
+                "CCCCCC · OTHER1",
+                "DDDDDD · FALLBK",
+                "EEEEEE · FALLBK",
+                "GGGGGG · ORCH",
+                "HHHHHH · FALLBK",
+                "SUCC01 · FALLBK",
+                "KEEPS1 · FALLBK",
+            ],
+            "a cell naming no orchestrator wasn't laid to the one orchestration it hears, \
+             whatever letters the group has it in; or one it hears outranked the one it \
+             names; or it was laid to one of two, to its own by its address, its quest \
+             or an address it keeps, or to a group that is no orchestration's"
+        );
+        assert_eq!(
+            measure(&all, "quests-cells-ended").behind,
+            ["ZZZZZZ driving, every cell ended · GONE99"],
+            "a quest whose ended cell heard an orchestration no cell goes by wasn't laid \
+             to its name, in capitals as an address is written"
         );
     }
 

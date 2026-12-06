@@ -275,6 +275,25 @@ fn either_daemon_says_where_nix_is_and_which_generations_stay() {
     }
 }
 
+// Every realm's ledgers are read from where they're named, so a second
+// realm's named relative would be read from wherever the guard was
+// started.
+#[test]
+fn a_realms_ledgers_named_relative_are_refused() {
+    let text = with(
+        USER,
+        r#""sources": {"#,
+        r#""sources": { "ws": { "kind": "workspaces", "path": "/home/u/ws",
+            "quests": "/home/u/quests",
+            "shared": ["/home/u/mycelium/shared", "mycelium/other/shared"] },"#,
+    );
+    let error = Config::parse(&text).unwrap_err();
+    assert!(
+        error.contains("mycelium/other/shared is not an absolute path"),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn refusals_say_why() {
     let refused = [

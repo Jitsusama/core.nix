@@ -191,8 +191,14 @@ or launchd, and [`home.nix`][2] the account's.
   a quest at work on one machine is idle on the others, and on 6 December
   a laptop's guard took three shared folders 12 hours unwritten, which
   the share then took from the machine at work on them. The share takes
-  them away itself once the quest has ended everywhere, and a ledger
-  there but unreadable keeps every folder. A quest a live session works
+  them away itself once the quest has ended everywhere. Each realm's node
+  keeps its own ledgers, so the guard reads every realm's the machine
+  joins, and asks them again just before a pass takes what they spared,
+  since a quest can start sharing hours after the survey. A ledger there
+  but unreadable, without mycelium's `files`, or naming a folder other
+  than by its bare name keeps every folder. Mycelium never shares `tmp/`,
+  and leaves out a `target`, a `node_modules` or a hidden folder at any
+  depth, so no other source meets what it shares. A quest a live session works
   on keeps all it left beside `tmp/`, and in
   `tmp/` what it wrote within two days awake: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote

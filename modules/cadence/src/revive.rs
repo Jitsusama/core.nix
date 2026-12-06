@@ -171,6 +171,9 @@ pub fn ended_on_purpose(record: &str, zone: &TimeZone) -> Option<String> {
 pub struct Quest {
     pub status: String,
     pub sessions: Vec<QuestSession>,
+    /// Whether a file of its record was left out as it was read (see
+    /// `record::read`), so its sessions are short a machine's word.
+    pub partial: bool,
 }
 
 /// One session entry of a quest: where it ran, whether it is still
@@ -186,6 +189,12 @@ pub struct QuestSession {
     pub host: Option<String>,
 }
 
+/// Why a session whose quest's record is short a file is left down, and
+/// what brings it back.
+const SHORT: &str = "a file of its quest's record couldn't be read, and it may run on the \
+                     machine that file is for: mend or remove the file in its quest's \
+                     attachments, and cadence judges it again";
+
 /// How a watched session stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -196,8 +205,9 @@ pub enum Verdict {
     Died {
         cwd: String,
     },
-    /// Died in a host that won't bring it back, for the reason given, and
-    /// left for its orchestrator to start in a host again, never here.
+    /// Died in a host that won't bring it back, or with its quest's record
+    /// short a file, for the reason given, and left for its orchestrator
+    /// to bring back, never started here.
     Stranded(String),
 }
 
@@ -225,7 +235,9 @@ pub struct Memory {
     pub starts: BTreeMap<String, Vec<i64>>,
     #[serde(default)]
     pub defects: BTreeMap<String, i64>,
-    /// The hour each session left down in a host was last said in.
+    /// The hour each session left down in a host was last said in, and,
+    /// under `named` and its id, each said to run here against its
+    /// record (see `misnamed`).
     #[serde(default)]
     pub stranded: BTreeMap<String, i64>,
 }
@@ -334,7 +346,11 @@ pub fn judge(
     // and its folder one of that machine's, so the pid isn't looked up
     // here, where it is some other process, nor the session started
     // here in a folder this machine may not have.
-    if let Some(host) = entry.host.as_deref().filter(|host| *host != here) {
+    if let Some(host) = entry
+        .host
+        .as_deref()
+        .filter(|host| bare(host) != bare(here))
+    {
         return Verdict::Left(format!("its quest's record has it on {host}"));
     }
     if entry.pid.is_some_and(runs) {
@@ -370,6 +386,16 @@ pub fn judge(
         };
         return Verdict::Stranded(format!("its host, {}, {why}", h.host));
     }
+    // A record short a file may be short a room's word of this very
+    // session, carried there under its id: started here on the README's
+    // word alone, it would run twice on one log. So it is left down, and
+    // told as one its host won't bring back is: a file a room since
+    // removed left torn doesn't heal, and left unsaid it would keep every
+    // session of its quest down with nobody to mend it. Judged last, so
+    // what a host is asked for a hosted one is still what is said.
+    if quest.partial {
+        return Verdict::Stranded(SHORT.into());
+    }
     Verdict::Died {
         cwd: entry.cwd.clone(),
     }
@@ -396,6 +422,28 @@ pub fn gate(memory: &Memory, session: &str, now: i64) -> Gate {
         };
     }
     Gate::Go
+}
+
+/// A machine's name as far as two words of it are compared: up to its
+/// first dot. The harness writes a session's `hostId` as the hostname
+/// whole, which may carry `.local` or a domain, and the kit's name for
+/// this machine is cut there; compared whole, the two would differ on
+/// such a machine and `judge` would leave every session of it down.
+fn bare(machine: &str) -> &str {
+    machine.split('.').next().unwrap_or(machine)
+}
+
+/// The machine `seen`'s record has it on, where that isn't `here` though
+/// its process runs here, of this boot: either another machine's file
+/// holds a session that runs here too, or cadence reads this machine's
+/// name otherwise than the harness wrote it, and then `judge` leaves
+/// each of its sessions down once it dies, which nothing else says.
+#[must_use]
+pub fn misnamed<'a>(seen: &Seen, quest: Option<&'a Quest>, here: &str) -> Option<&'a str> {
+    let entry = quest?.sessions.iter().find(|e| e.id == seen.session)?;
+    let host = entry.host.as_deref()?;
+    let runs_here = seen.running && seen.this_boot && entry.status == "active";
+    (runs_here && bare(host) != bare(here)).then_some(host)
 }
 
 /// Whether what keeps `session` down is still to be said this hour.
@@ -443,7 +491,10 @@ pub fn quest(readme: &str) -> Quest {
             } else if let Some(pid) = value("      pid:") {
                 entry.pid = pid.parse().ok();
             } else if let Some(host) = value("      hostId:") {
-                entry.host = Some(host).filter(|host| !host.is_empty());
+                // Quoted where its writer takes it for no plain word, as a
+                // name of digits alone is.
+                let host = host.trim_matches(['"', '\'']);
+                entry.host = Some(host.to_owned()).filter(|host| !host.is_empty());
             }
         }
     }
@@ -890,6 +941,7 @@ mod tests {
                 pid,
                 host: None,
             }],
+            partial: false,
         }
     }
 
@@ -924,6 +976,7 @@ mod tests {
                 pid: None,
                 host: None,
             }],
+            partial: false,
         };
         assert_eq!(
             judge(&forged, Some(&forged_quest), |_| false, false),
@@ -1381,19 +1434,131 @@ mod tests {
             Verdict::Alive,
             "a process named for it runs here, whatever its record says"
         );
-        let home = on(HERE);
+        // The harness writes the hostname whole, which may carry a domain
+        // the kit's name for this machine is cut short of.
+        for home in [on(HERE), on("desk.local"), on("desk.lan.example")] {
+            assert_eq!(
+                [
+                    judge(&gone, Some(&home), |pid| pid == 9, false),
+                    judge(&gone, Some(&home), |_| false, false),
+                ],
+                [
+                    Verdict::Alive,
+                    Verdict::Died {
+                        cwd: "/work".into()
+                    }
+                ],
+                "a session its record has on this machine was left as another's: {home:?}"
+            );
+        }
         assert_eq!(
-            [
-                judge(&gone, Some(&home), |pid| pid == 9, false),
-                judge(&gone, Some(&home), |_| false, false),
-            ],
-            [
-                Verdict::Alive,
-                Verdict::Died {
-                    cwd: "/work".into()
-                }
-            ],
-            "a session its record has on this machine was left as another's"
+            super::judge(&gone, Some(&on("desk")), |_| false, false, "desk.local"),
+            Verdict::Died {
+                cwd: "/work".into()
+            },
+            "this machine named with its domain wasn't taken for itself"
+        );
+        assert_eq!(
+            judge(&gone, Some(&on("desktop")), |_| false, false),
+            Verdict::Left("its quest's record has it on desktop".into()),
+            "a machine whose name only opens as this one's was taken for it"
+        );
+    }
+
+    /// A record short a room's file may be short the room's word that it
+    /// holds this session, carried there under its id.
+    #[test]
+    fn a_session_whose_record_is_short_a_file_is_left_unless_named_here() {
+        let gone = seen("A", None, false, "1");
+        let mut short = quest_with("active", "active", Some(9));
+        short.partial = true;
+        assert_eq!(
+            judge(&gone, Some(&short), |_| false, false),
+            Verdict::Stranded(SHORT.into()),
+            "a session was started on a record short a file, or left down with nobody \
+             told"
+        );
+        // One a host held is still told by what its host is asked for,
+        // and one its host resumes is the host's still.
+        let hosted = |holds, back| Seen {
+            hosted: Some(Hosting {
+                host: "work-background".into(),
+                holds,
+                back,
+            }),
+            ..gone.clone()
+        };
+        assert_eq!(
+            judge(&hosted(true, false), Some(&short), |_| false, false),
+            Verdict::Stranded(
+                "its host, work-background, is down or gone: bring the host back, which resumes it"
+                    .into()
+            ),
+            "a record short a file kept a host left down from being asked for"
+        );
+        assert_eq!(
+            judge(&hosted(true, true), Some(&short), |_| false, false),
+            Verdict::Left("its host, work-background, resumes it".into()),
+            "a record short a file took a session from the host that resumes it"
+        );
+        let earlier = Seen {
+            this_boot: false,
+            ..gone.clone()
+        };
+        assert_eq!(
+            judge(&earlier, Some(&short), |_| false, false),
+            Verdict::Left("it ended with an earlier boot".into()),
+            "one an earlier boot ended was told as left down for its record"
+        );
+        assert_eq!(
+            judge(&gone, Some(&short), |_| false, true),
+            Verdict::Alive,
+            "a process named for it runs here, whatever its record lacks"
+        );
+        short.sessions[0].status = "detached".into();
+        assert_eq!(
+            judge(&gone, Some(&short), |_| false, false),
+            Verdict::Left("it was ended (detached)".into()),
+            "a session its README ended was said short a file instead"
+        );
+    }
+
+    /// A session that runs here while its record names another machine
+    /// shows this machine read under another name than the harness wrote.
+    #[test]
+    fn a_session_running_here_that_its_record_has_elsewhere_is_named() {
+        let on = |host: Option<&str>, status: &str| {
+            let mut quest = quest_with("active", status, Some(9));
+            quest.sessions[0].host = host.map(str::to_owned);
+            quest
+        };
+        let runs = seen("A", None, true, "1");
+        let found =
+            |seen: &Seen, quest: &Quest| misnamed(seen, Some(quest), HERE).map(str::to_owned);
+        assert_eq!(
+            found(&runs, &on(Some("this machine"), "active")).as_deref(),
+            Some("this machine"),
+            "a session running here that its record has elsewhere wasn't named"
+        );
+        let earlier = Seen {
+            this_boot: false,
+            ..runs.clone()
+        };
+        let gone = seen("A", None, false, "1");
+        let unnamed = [
+            found(&runs, &on(Some("desk.local"), "active")),
+            found(&runs, &on(Some(HERE), "active")),
+            found(&runs, &on(None, "active")),
+            found(&runs, &on(Some("room-7"), "detached")),
+            found(&gone, &on(Some("room-7"), "active")),
+            found(&earlier, &on(Some("room-7"), "active")),
+            misnamed(&runs, None, HERE).map(str::to_owned),
+        ];
+        assert!(
+            unnamed.iter().all(Option::is_none),
+            "a session on this machine by its record, one naming no machine, one ended, \
+             one not running here or of an earlier boot, or one with no quest was named: \
+             {unnamed:?}"
         );
     }
 
@@ -1428,7 +1593,12 @@ mod tests {
         let readme = "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    \
                       status: detached\n    process:\n      hostId: desk\n      pid: 12\n  \
                       - id: two\n    cwd: /b\n    \
-                      status: active\n      pid: 34\nlinks: []\n---\n\n# Title\nstatus: no\n";
+                      status: active\n      pid: 34\n  \
+                      - id: three\n    cwd: /c\n    \
+                      status: active\n    process:\n      hostId: \"42\"\n  \
+                      - id: four\n    cwd: /d\n    \
+                      status: active\n    process:\n      hostId: ''\n\
+                      links: []\n---\n\n# Title\nstatus: no\n";
         let q = quest(readme);
         assert_eq!(q.status, "active");
         assert_eq!(
@@ -1448,7 +1618,23 @@ mod tests {
                     pid: Some(34),
                     host: None,
                 },
-            ]
+                // Quoted, as a name of digits alone is written.
+                QuestSession {
+                    id: "three".into(),
+                    cwd: "/c".into(),
+                    status: "active".into(),
+                    pid: None,
+                    host: Some("42".into()),
+                },
+                QuestSession {
+                    id: "four".into(),
+                    cwd: "/d".into(),
+                    status: "active".into(),
+                    pid: None,
+                    host: None,
+                },
+            ],
+            "an entry's fields, or a host its writer quoted, weren't read"
         );
     }
 }

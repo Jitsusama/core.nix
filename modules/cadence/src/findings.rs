@@ -307,12 +307,30 @@ const FELL_WHEN: &str =
 /// was written to keep them from.
 #[must_use]
 pub fn owner_of(key: &str, owners: &BTreeMap<String, String>) -> Option<String> {
+    line_for(key, owners)
+        .filter(|address| !address.trim().is_empty())
+        .cloned()
+}
+
+/// What the longest line of `owners` for `key` names, an address or
+/// nothing, and none where no line is for it.
+fn line_for<'a>(key: &str, owners: &'a BTreeMap<String, String>) -> Option<&'a String> {
     owners
         .iter()
         .filter(|(prefix, _)| key.starts_with(prefix.as_str()))
         .max_by_key(|(prefix, _)| prefix.len())
-        .map(|(_, address)| address.clone())
-        .filter(|address| !address.trim().is_empty())
+        .map(|(_, address)| address)
+}
+
+/// Whether any line of `owners` is for `key`, name an address or not.
+pub(crate) fn has_a_line(key: &str, owners: &BTreeMap<String, String>) -> bool {
+    line_for(key, owners).is_some()
+}
+
+/// Whether the lines of `owners` keep `key` from every owner: its
+/// longest names no address. A key no line is for is kept from none.
+fn kept_out(key: &str, owners: &BTreeMap<String, String>) -> bool {
+    line_for(key, owners).is_some_and(|address| address.trim().is_empty())
 }
 
 /// Who holds `key`: its owner line, or, for a unit that failed or
@@ -339,9 +357,14 @@ fn unit_of(key: &str) -> Option<&str> {
 /// none where only the unit's name carries a session. His order ranks a
 /// finding under an owner by this alone, never by who the ledger has it
 /// with, so no session moves a rank by what it files, names or holds.
+/// A line for the key that names no address speaks for it all the same:
+/// the lines for its unit are not then asked.
 #[must_use]
 pub fn lined(key: &str, owners: &BTreeMap<String, String>) -> Option<String> {
-    owner_of(key, owners).or_else(|| unit_of(key).and_then(|unit| holders::lined(unit, owners)))
+    if has_a_line(key, owners) {
+        return owner_of(key, owners);
+    }
+    unit_of(key).and_then(|unit| holders::lined(unit, owners))
 }
 
 /// Brings `ledger` up to `day`, whose worse findings are `worse`: one
@@ -425,12 +448,18 @@ pub fn update(
     // after a finding opened takes it, with a day of its own to answer,
     // rather than the watcher keeping it for as long as it stays open. A
     // must keeps the quest that filed it, and one put to a hub its holder.
+    // One with no holder keeps whom it had, since a line taken away, or
+    // a unit's session ended, names nobody to take it; but a line that
+    // now keeps it from every owner takes it from the one it had, or
+    // the wider line's owner went on being asked of what the line was
+    // written to keep from it, for as long as the finding stayed open.
     for entry in ledger
         .iter_mut()
         .filter(|e| e.open && e.kind.is_none() && e.hub.is_none())
     {
         let owner = holder(&entry.key, owners, known);
-        if owner.is_some() && owner != entry.owner {
+        let taken = owner.is_some() || kept_out(&entry.key, owners);
+        if taken && owner != entry.owner {
             entry.owner = owner;
             entry.due = day.to + DAY;
             entry.told = None;
@@ -1165,6 +1194,30 @@ pub(crate) mod tests {
             ledger[0].told.as_deref(),
             Some("d2"),
             "an owner that didn't change was told again"
+        );
+    }
+
+    #[test]
+    fn a_line_that_names_no_address_takes_an_open_finding_from_the_wider_owner() {
+        let mut ledger = Vec::new();
+        let worse = [found("crashes:tec:core"), found("switch:slow")];
+        update(&mut ledger, &day("d1", DAY), &worse, &owners());
+        tell(&mut ledger, "d1", Some("W"));
+        let mut blanked = owners();
+        blanked.insert("crashes:tec".to_owned(), " ".to_owned());
+        // A line taken away names nobody to take its finding, which
+        // stays with whom it had.
+        blanked.remove("switch");
+        update(&mut ledger, &day("d2", 2 * DAY), &[], &blanked);
+        let had: Vec<_> = ledger
+            .iter()
+            .map(|entry| (entry.owner.as_deref(), entry.told.as_deref()))
+            .collect();
+        assert_eq!(
+            had,
+            [(None, None), (Some("C"), Some("d1"))],
+            "a finding open under a line that now names no address stayed with the \
+             wider line's owner, or one whose line was taken away lost its owner"
         );
     }
 

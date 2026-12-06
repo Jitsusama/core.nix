@@ -1105,8 +1105,10 @@ fn owed(ledger: &str, key: &str) -> Option<String> {
 /// A quest whose README is there and can't be read is said, since the
 /// hour otherwise passes it over as no quest at all; a folder with no
 /// README, and a file lying in the store, are no quests and say nothing.
-/// The hour reads the quests for a realm's cells, so it is given a realm,
-/// whose node doesn't answer here.
+/// A machine's file left out of a quest that was read is said too, with
+/// why, or a room's live session reads as none with nothing to find it
+/// by. The hour reads the quests for a realm's cells, so it is given a
+/// realm, whose node doesn't answer here.
 #[test]
 fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
     let account = account();
@@ -1116,6 +1118,14 @@ fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
     fs::create_dir_all(store.join("QEST-1-BARRED/README.md")).expect("a README that is a folder");
     fs::create_dir_all(store.join("QEST-2-BARE")).expect("a folder with no README");
     fs::write(store.join("notes.txt"), "no quest").expect("a file in the store");
+    let room = store.join("QEST-3-ROOM/attachments");
+    fs::create_dir_all(&room).expect("a quest a room keeps a file of");
+    fs::write(
+        store.join("QEST-3-ROOM/README.md"),
+        "---\nid: QEST-3-ROOM\nstatus: active\n---\n# Room\n",
+    )
+    .expect("its README");
+    fs::write(room.join("sessions-from-torn.json"), "{\"sessions\": [").expect("a torn file");
     let ran = hour(account.path(), &["--realm", "main"]);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
@@ -1125,6 +1135,33 @@ fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
             && !said.contains("notes.txt"),
         "a README that couldn't be read went unsaid, or a folder or file that is no quest \
          was said as one: {said}"
+    );
+    assert!(
+        said.contains(
+            "QEST-3-ROOM/attachments/sessions-from-torn.json couldn't be read, so what it \
+             holds of its quest is left out: it holds no record of sessions"
+        ),
+        "a machine's file left out of a quest went unsaid: {said}"
+    );
+}
+
+/// An owner line for who reads a `None` that names no session's address
+/// is said, or each finding's ask goes on naming no reader with nothing
+/// to find the line by.
+#[test]
+fn a_line_for_who_reads_a_none_that_names_no_address_is_said() {
+    let account = account();
+    let ran = hour(
+        account.path(),
+        &["--to", "WCJQSG", "--owner", "nones=reader"],
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success()
+            && said.contains(
+                "the owner line `nones` names `reader`, which reads as no session's address"
+            ),
+        "a line naming no session's address as who reads a None went unsaid: {said}"
     );
 }
 
