@@ -80,8 +80,10 @@ async fn what_a_room_senses_is_told_only_to_the_nodes_own_process() {
         shared.client = client;
         let why = refused(&shared, "changes", &[TERN]);
         assert!(
-            why.contains("never to a client of its socket"),
-            "a client naming a room is told nothing of what it senses: {why}"
+            why.contains("only to a link this node keeps in its own process"),
+            "a client naming a room is told nothing of what it senses, and why says which \
+             link is answered, since one the other machine dialled asks from a process of \
+             its own: {why}"
         );
     }
     shared.client = own;
@@ -289,5 +291,26 @@ async fn an_answer_is_cut_to_what_one_holds_and_says_the_count_to_ask_on_from() 
         (seen.len(), answers > 1),
         (1030, true),
         "and asked on from each count in turn, every unit is told"
+    );
+}
+
+#[tokio::test]
+async fn a_node_whose_tray_lanes_say_into_tells_no_room() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    shared.sensing.tray.stand(&one(&[TERN]), 1_000);
+    let lines = vec![line(12, json!({"draft": "no"}))];
+    let taken = shared.lanes_found("changes".to_owned(), lines).await;
+    assert!(
+        matches!(taken, Ok(Response::Found { moved: 1, .. })),
+        "the lanes' find is taken: {taken:?}"
+    );
+
+    let why = refused(&shared, "changes", &[TERN]);
+
+    assert!(
+        why.contains("what its lanes say"),
+        "a line told a room carries no mark of whose word it is, so a tray that holds \
+         the lanes' word, never the source's own, tells a room none of it: {why}"
     );
 }
