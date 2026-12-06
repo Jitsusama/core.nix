@@ -2713,6 +2713,11 @@ struct Sensing {
     within: Duration,
     /// What the log said of asks refused or dropped, each once.
     told: HashSet<String>,
+    /// The other way about: the asks of what this machine, a room,
+    /// senses that its node made of an end that never said it tells
+    /// one, after the first, which was told so; none until that first
+    /// ([`End::too_old`]).
+    unheard: Option<Vec<oneshot::Sender<Reply>>>,
 }
 
 impl Sensing {
@@ -2725,6 +2730,7 @@ impl Sensing {
             held: HashMap::new(),
             within: SENSES_WITHIN,
             told: HashSet::new(),
+            unheard: None,
         }
     }
 
@@ -3265,7 +3271,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         ),
         Asked::End { .. } => (said.ends, "end held sessions"),
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
-        Asked::Senses { .. } => (false, "tell a room what it senses"),
+        Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
     };
     (!carries).then_some(cannot)
 }
@@ -5550,6 +5556,35 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Answers `asked`, which the other end is too old to carry,
+    /// with `why`, save an ask of what a room senses after the first
+    /// over this link to be told so. That first is answered why,
+    /// which the log says; each after it is held unanswered until the
+    /// link ends or its asker gives up. So this machine's node is
+    /// told once a link, and asks again of the link that opens after,
+    /// the only one that can bring an end that says the word. An ask
+    /// whose asker had gone tells nobody, and so isn't that first.
+    fn too_old(&mut self, asked: &Asked, why: String, answer: oneshot::Sender<Reply>) {
+        if !matches!(asked, Asked::Senses { .. }) {
+            // The asker may have given up; then nobody hears it.
+            let _ = answer.send(Err(why));
+            return;
+        }
+        if let Some(held) = &mut self.sensing.unheard {
+            // Those whose askers gave up are let go as the next waits.
+            held.retain(|asker| !asker.is_closed());
+            held.push(answer);
+            return;
+        }
+        if answer.send(Err(why.clone())).is_ok() {
+            said!(
+                "senses: {why}; each later ask waits unanswered until this link ends or its \
+                 asker gives up"
+            );
+            self.sensing.unheard = Some(Vec::new());
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -5558,11 +5593,8 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
-            // The asker may have given up; then nobody hears it.
-            let _ = ask.answer.send(Err(format!(
-                "{}'s mycelium is too old to {cannot}",
-                self.other
-            )));
+            let why = format!("{}'s mycelium is too old to {cannot}", self.other);
+            self.too_old(&ask.asked, why, ask.answer);
             return Ok(());
         }
         let id = self.next_ask;
@@ -5623,7 +5655,16 @@ impl<S: Store> End<S> {
                 document,
                 by,
             },
-            Asked::Senses { .. } => unreachable!("an ask of senses is refused above"),
+            Asked::Senses {
+                source,
+                units,
+                after,
+            } => Frame::Senses(Senses {
+                ask: id,
+                source,
+                units,
+                after,
+            }),
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };

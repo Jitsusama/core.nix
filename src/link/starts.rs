@@ -44,6 +44,28 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 /// start's files waits on the same clock, as a steer does.
 pub const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
 
+/// How long what a room asked to be told of a source has to be
+/// answered, from when it is sent: as long as the answering
+/// machine's end waits on its own node, which is the hour that node
+/// may hold it until something moves and a minute, and one minute
+/// more for the crossing.
+pub const SENSES_ANSWERED_WITHIN: Duration =
+    super::SENSES_WITHIN.saturating_add(Duration::from_secs(60));
+
+/// How soon after a machine was asked of a source it is asked of
+/// that source again: a machine that refuses at once, as one whose
+/// node answers none does, or that answers at once what moves
+/// nothing on, would else be asked again at once and without end,
+/// by as many as ask.
+pub const SENSES_AGAIN_AFTER: Duration = Duration::from_secs(60);
+
+/// How soon it is asked again where the ask before never left this
+/// machine, no link reaching the other, or was answered with what
+/// moved: at once but for a floor no answer lifts, since what moved
+/// is read from what the other end chose to say, and it may say so
+/// every time.
+pub const SENSES_SOONEST: Duration = Duration::from_secs(1);
+
 /// How long a start asked of another machine has to be answered: its
 /// holder has ten seconds to hold, and the link carries the rest. On
 /// 2026-11-22 a carried session's start landed on a Mac after this end
@@ -193,7 +215,9 @@ struct Links {
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
-    /// When each machine and source may next be asked.
+    /// When each machine and source may next be asked
+    /// ([`Asks::senses`]), let go as that time comes: no more of
+    /// them than were asked of in the last [`SENSES_AGAIN_AFTER`].
     sensed: HashMap<(String, String), tokio::time::Instant>,
 }
 
@@ -462,7 +486,29 @@ impl Asks {
         })
     }
 
-    /// Asks `machine` what `units` hold of `source` after `after`.
+    /// Asks `machine`, the one that made this room, what `units` hold
+    /// of the outside `source` it reads, after the count `after`,
+    /// through the link reaching it, answering as that end does, or
+    /// why no answer came. That end holds the ask until something
+    /// moved, so once sent it is waited on for
+    /// [`SENSES_ANSWERED_WITHIN`]. Only an answer to what a room
+    /// senses, of no more lines and no more units shut than that end
+    /// passes on of its own node's, is taken: the other end chooses
+    /// what it says, and the node's asker reads it as what moved.
+    ///
+    /// Each ask first waits its turn ([`Self::sensed_in_turn`]): a
+    /// machine is asked of a source no sooner than
+    /// [`SENSES_AGAIN_AFTER`] after the ask of it before, however
+    /// many ask and whatever became of that one; or
+    /// [`SENSES_SOONEST`] after, where that one never left this
+    /// machine or was answered with what moved, which is a count
+    /// past `after` or one of `units` shut. So one held there longer
+    /// than the first holds the next back no time. The turn is the
+    /// first's to wake, in no order, and one already waiting isn't
+    /// woken as a wait is cut short: it is made for the one asker a
+    /// source a node keeps, `units` being its room's whole cover.
+    /// Nothing here holds `machine` to the one that made this room,
+    /// or `source` to a source's word: both are the caller's to keep.
     pub async fn senses(
         &self,
         machine: &str,
@@ -470,12 +516,70 @@ impl Asks {
         units: Vec<String>,
         after: u64,
     ) -> Reply {
+        let sought = (machine.to_owned(), source.to_owned());
+        let began = self.sensed_in_turn(&sought).await;
         let asked = Asked::Senses {
             source: source.to_owned(),
-            units,
+            units: units.clone(),
             after,
         };
-        self.send(machine, asked, Some(ANSWERED_WITHIN)).await?
+        let most = super::SENSED_MOST;
+        let sent = self
+            .send(machine, asked, Some(SENSES_ANSWERED_WITHIN))
+            .await;
+        let unleft = matches!(&sent, Err(unsent) if !unsent.sent);
+        let reply = match sent {
+            Ok(Ok(Response::RoomSensed { lines, count, shut }))
+                if lines.len() <= most && shut.len() <= most =>
+            {
+                Ok(Response::RoomSensed { lines, count, shut })
+            }
+            Ok(Ok(Response::RoomSensed { .. })) => Err(format!(
+                "{machine} answered more of what a room senses than an answer holds"
+            )),
+            Ok(Ok(_)) => Err(format!(
+                "{machine} answered what a room senses as none of it is answered"
+            )),
+            Ok(Err(why)) => Err(why),
+            Err(unsent) => Err(unsent.into()),
+        };
+        let moved = matches!(
+            &reply,
+            Ok(Response::RoomSensed { count, shut, .. })
+                if *count > after || shut.iter().any(|unit| units.contains(unit))
+        );
+        if moved || unleft {
+            let mut links = self.lock();
+            // A later ask's mark stands: that one is out still.
+            if links.sensed.get(&sought) == Some(&(began + SENSES_AGAIN_AFTER)) {
+                links.sensed.insert(sought, began + SENSES_SOONEST);
+            }
+        }
+        reply
+    }
+
+    /// Waits until `sought`, a machine and a source, may be asked
+    /// again, marks that the ask after this one may go
+    /// [`SENSES_AGAIN_AFTER`] from then, and says when then is. The
+    /// mark is read anew after each wait, so of many that wait out
+    /// the same one only the first to wake asks, and the rest wait
+    /// out its mark. Marks whose time has come are let go here.
+    async fn sensed_in_turn(&self, sought: &(String, String)) -> tokio::time::Instant {
+        loop {
+            let now = tokio::time::Instant::now();
+            let until = {
+                let mut links = self.lock();
+                links.sensed.retain(|_, next| now < *next);
+                let Some(next) = links.sensed.get(sought).copied() else {
+                    links
+                        .sensed
+                        .insert(sought.clone(), now + SENSES_AGAIN_AFTER);
+                    return now;
+                };
+                next
+            };
+            tokio::time::sleep_until(until).await;
+        }
     }
 
     /// Sends `asked` to `machine` through the link reaching it, and waits

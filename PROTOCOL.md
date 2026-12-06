@@ -1557,7 +1557,25 @@ The lines are:
     or of a field; `after` is the count it has read up to, none where
     left out. An end sends it only to one saying `senses`, and one
     heard from an end that didn't say it is dropped unanswered, which
-    the log says once a link. The other end takes it only where the
+    the log says once a link. An end sends it as its own node asks,
+    a room's of the machine that made it. Where the other end didn't
+    say `senses`, the first ask over the link whose asker still
+    waits is answered that its mycelium is too old to tell a room
+    what it senses, which the log says, and each ask after it is
+    held unanswered until the link ends or its asker gives up: the
+    node is told once a link, and asks again of the link that opens
+    after. The asking node waits 62 minutes on an answer, the hour
+    and a minute the other end may hold it and one for its
+    crossing; takes only an answer to it within the counts below;
+    and asks a machine of a source no sooner than a minute after
+    the ask of it before, however many ask and whatever became of
+    that one, or a second after where that one never left this
+    machine, no link reaching the other, or was answered with what
+    moved: a count past the one asked after, or a unit asked of
+    shut. So an ask held there longer than a minute holds the next
+    back no time at all. No node asks one yet, and a link the other
+    machine dialled is handed none.
+    The other end takes it only where the
     asking end is a worker of its machine by its way in, or a machine
     that way in releases, one its node made, as for a lend; where
     that way in pinned the asking end's name, by a key its link came
