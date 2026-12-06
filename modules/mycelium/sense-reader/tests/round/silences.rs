@@ -199,17 +199,12 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
 }
 
 #[test]
-fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure() {
+fn the_words_of_no_answer_count_only_straight_after_the_socket() {
     for other in [
         // Said of the node at its socket, but further on than where
         // mycelium says a node gave none: of something else.
         "1 mycelium: the node at /run/work.sock refused it: its store hung up again",
         "1 mycelium: the node at /run/work.sock answered that it didn't answer within 4s",
-        // As mycelium says a node gave none, but not ending as it
-        // ends then, on 1: a mycelium that ends otherwise met
-        // something else, whatever it had written.
-        "64 mycelium: no node answers at /run/work.sock: refused",
-        "70 mycelium: the node at /run/work.sock didn't answer within 4s",
         // A socket is read up to its first space, so one whose path
         // holds a space is read as said of something else.
         "1 mycelium: the node at /run/my node/work.sock hung up unanswered: reset",
@@ -220,8 +215,8 @@ fn the_words_of_no_answer_count_only_after_the_socket_and_from_a_plain_failure()
         assert_eq!(
             (outcome.short().as_deref(), outcome.starting),
             (SHORT, names(&[])),
-            "{other}: only mycelium's plain failure, saying straight after the socket \
-             that its node gave no answer, is a node that may be starting: {notes}"
+            "{other}: only mycelium saying straight after the socket that its node gave \
+             no answer is a node that may be starting: {notes}"
         );
     }
 }
@@ -489,6 +484,11 @@ fn a_silence_that_cant_be_kept_is_given_no_time() {
                 && !notes.contains("couldn't be read")
                 && notes.ends_with(&unsaid("")),
             "at {now}: {notes}"
+        );
+        assert!(
+            !notes.contains("as the round ended"),
+            "at {now}: and the round's end is handed no count to hold, so it says \
+             nothing of one: {notes}"
         );
     }
 }

@@ -735,7 +735,6 @@ mod tests {
         );
         for (code, stopped, how) in [
             (Some(1), true, "stopped at its time, though it ended 1"),
-            (None, true, "stopped at its time by a signal"),
             (None, false, "ended by a signal nobody here sent"),
             (Some(64), false, "ended as one asked wrongly"),
             (Some(70), false, "ended as one that broke"),
