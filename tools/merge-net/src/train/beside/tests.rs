@@ -9,6 +9,8 @@ use super::super::tests::{aboard, based, git_in, root};
 use super::*;
 use crate::state::short;
 
+mod unclosed;
+
 /// Commit `writes`, each file with its words, and the removal of each
 /// of `removes`, in `repo` on `from`, giving the commit.
 fn commit(repo: &Path, from: &str, writes: &[(&str, &str)], removes: &[&str]) -> String {
@@ -276,6 +278,10 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
     }
     right_of_way::run_ends(&root);
     assert!(!mark.exists(), "the end of a run left its mark behind");
+    assert!(
+        closes(&root).is_ok() && !mark.exists(),
+        "a run with no mark wasn't closed as it stood, or was left an empty one"
+    );
     fs::create_dir(&mark).unwrap();
     right_of_way::run_begins(&root, 200, &log);
     assert_eq!(
@@ -291,9 +297,12 @@ fn a_change_merges_beside_a_run_the_train_says_one_may_and_no_other() {
         "a run begun after another's mark wasn't one a change merges beside"
     );
     assert_eq!(
-        landing(&root, || runs_beside(&root, 260)),
-        None,
-        "a change merged beside a train that lands"
+        landing(&root, |_| (
+            runs_beside(&root, 260),
+            right_of_way::runs(&root, 260)
+        )),
+        Ok((None, Some(200))),
+        "a change merged beside a train that lands, or its run didn't stand as it landed"
     );
     assert_eq!(
         right_of_way::runs(&root, 260),
@@ -336,7 +345,151 @@ fn a_mark_that_cant_be_taken_away_is_emptied_and_names_no_run() {
         closed.is_ok() && runs_beside(&root, 160).is_none(),
         "a mark that couldn't be taken away still said a change may merge beside: {closed:?}"
     );
+    // Taken away after all, as by a user no folder's mode binds, it
+    // showed nothing of the emptying.
+    let left = fs::read_to_string(train.join("beside")).map_err(|why| why.kind());
+    assert_eq!(
+        left,
+        Ok(String::new()),
+        "the mark wasn't emptied where it stood: its folder's mode didn't keep it"
+    );
     fs::remove_dir_all(&root).unwrap();
+}
+
+// A mark that can be neither taken away nor emptied still names its
+// run, so `ready` goes on telling a change apart to merge: a disk
+// gone read-only after an error, or a full one that writes nothing in
+// place. The landing went ahead with a line in the train's own log,
+// and a change merged between its merges had every one reverted. It
+// lands nothing now, and says why. A mark no reader can read, as a
+// folder in its place, or one that names no run, keeps no landing.
+#[test]
+fn a_run_that_cant_be_closed_to_a_change_beside_it_isnt_landed() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = root("beside-unclosed");
+    let (train, log) = (folder(&root), root.join("gate.log"));
+    fs::create_dir_all(&train).unwrap();
+    aboard(&root, "aaa");
+    right_of_way::run_begins(&root, 100, &log);
+    let mark = train.join("beside");
+    let modes = |of_mark, of_train| {
+        fs::set_permissions(&mark, fs::Permissions::from_mode(of_mark)).unwrap();
+        fs::set_permissions(&train, fs::Permissions::from_mode(of_train)).unwrap();
+    };
+    modes(0o444, 0o555);
+    let mut looked = false;
+    let landed = landing(&root, |_| looked = true);
+    modes(0o644, 0o755);
+    assert!(
+        matches!(&landed, Err(why) if why.contains("landed nothing")) && !looked,
+        "a train whose run stayed open to a change beside it looked at main to land, or \
+         didn't say why it landed nothing: {landed:?}"
+    );
+    assert!(
+        runs_beside(&root, 160).is_some(),
+        "the run didn't stay open: its folder's mode didn't keep the mark, so the case \
+         showed nothing"
+    );
+    right_of_way::run_ends(&root);
+    fs::create_dir(&mark).unwrap();
+    right_of_way::run_begins(&root, 200, &log);
+    assert_eq!(
+        landing(&root, |_| true),
+        Ok(true),
+        "a mark that no reader can read kept the train from landing"
+    );
+    fs::remove_dir(&mark).unwrap();
+    right_of_way::run_begins(&root, 300, &log);
+    fs::write(&mark, "the run\n").unwrap();
+    modes(0o444, 0o555);
+    let landed = landing(&root, |_| true);
+    modes(0o644, 0o755);
+    assert_eq!(
+        landed,
+        Ok(true),
+        "a mark that names no run, left as it stood, kept the train from landing"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+// The mark is read before a change is judged, and the judging
+// fetches each rider the asker's checkout lacks and reads them all:
+// seconds, with riders aboard, in which the gate may pass and the
+// landing begin, or a rider nothing here judged may board. The head
+// was told to merge beside a run that was landing by then, and landed
+// between the train's merges. The mark is read again once the
+// judging is done, and a run that isn't as it was is boarded.
+#[test]
+fn a_run_that_closes_or_takes_a_rider_while_a_change_is_judged_isnt_merged_beside() {
+    let (remote, main) = repository("beside-judged-remote");
+    let asker = root("beside-judged-asker");
+    let (from, to) = (remote.display().to_string(), asker.display().to_string());
+    git_in(&remote, &["clone", "--quiet", &from, &to]).unwrap();
+    let lacked = ["one.txt", "two.txt", "three.txt", "four.txt"]
+        .map(|file| commit(&remote, &main, &[(file, "a rider's\n")], &[]));
+    let own = commit(&asker, &main, &[("own.txt", "its own\n")], &[]);
+    let root = root("beside-judged-state");
+    let (train, log) = (folder(&root), root.join("gate.log"));
+    fs::create_dir_all(&train).unwrap();
+    // What the remote does as it is fetched from, which is while the
+    // change is judged: `during`, then what it would have done.
+    let fetched = |during: &str| {
+        let serves = format!("{during}; git upload-pack");
+        git_in(&asker, &["config", "remote.origin.uploadpack", &serves]).unwrap();
+    };
+    let decided = |now: u64| {
+        let mut told = Vec::new();
+        let boards = || Some("it boards".to_owned());
+        let said = decided(
+            &root,
+            now,
+            (&asker, &main),
+            &own,
+            &mut |line| told.push(line),
+            boards,
+        );
+        (said, told.join("\n"))
+    };
+    let boarded = |(said, told): &(Option<String>, String)| {
+        said.as_deref() == Some("it boards")
+            && told.contains("while it was judged")
+            && !told.contains("merges beside")
+    };
+    aboard(&root, &lacked[0]);
+    right_of_way::run_begins(&root, 100, &log);
+    fetched(&format!("rm '{}'", train.join("beside").display()));
+    let closed = decided(160);
+    assert!(
+        boarded(&closed),
+        "a change judged apart merged beside a run that closed while it was judged, or \
+         wasn't told so: {closed:?}"
+    );
+    right_of_way::run_begins(&root, 200, &log);
+    aboard(&root, &lacked[1]);
+    aboard(&root, &lacked[2]);
+    let (held, rides) = (
+        root.join("held.json"),
+        train.join("riders").join(format!("{}.json", lacked[2])),
+    );
+    fs::rename(&rides, &held).unwrap();
+    fetched(&format!("mv '{}' '{}'", held.display(), rides.display()));
+    let joined = decided(260);
+    assert!(
+        boarded(&joined),
+        "a change judged apart merged beside a run that took aboard a rider nothing \
+         judged, or wasn't told so: {joined:?}"
+    );
+    aboard(&root, &lacked[3]);
+    fetched("true");
+    let (said, told) = decided(260);
+    assert!(
+        said.is_none() && told.contains("merges beside") && told.contains("4 riders"),
+        "a change judged apart beside a run that stood as it was didn't merge beside it: \
+         {said:?}, {told:?}"
+    );
+    for folder in [remote, asker, root] {
+        fs::remove_dir_all(folder).unwrap();
+    }
 }
 
 // What `ready` does with a change that would merge alone: beside a

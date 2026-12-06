@@ -157,7 +157,7 @@ fn told(root: &Path) -> Vec<(String, String)> {
     told
 }
 
-fn rider(head: &str, at: u64) -> Rider {
+pub(super) fn rider(head: &str, at: u64) -> Rider {
     Rider {
         head: head.to_owned(),
         branch: format!("jitsusama/{head}"),
@@ -209,7 +209,7 @@ fn fallen(head: &str, pull: Option<u64>, author: Option<&str>, merged: Option<&s
 }
 
 /// The rider at `head` of pull request `number`, opened by `author`.
-fn opened(head: &str, number: u64, author: &str) -> Merging {
+pub(super) fn opened(head: &str, number: u64, author: &str) -> Merging {
     Merging {
         author: Some(author.to_owned()),
         ..merging(head, number)
@@ -1310,7 +1310,7 @@ fn a_rider_that_fell_rides_no_more_and_runs_again_alone() {
 }
 
 /// `said` as the heads they are.
-fn heads(said: &[&str]) -> Vec<String> {
+pub(super) fn heads(said: &[&str]) -> Vec<String> {
     said.iter().map(|head| (*head).to_owned()).collect()
 }
 
