@@ -495,8 +495,8 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
     let asked = node_answering(&worker, vec![refusing(), refusing(), refusing()]);
     let beside = ["--on", "wren", "--in", "areas/rows"];
-    let named = [&beside[..], &["--once", "01J-mine"]].concat();
-    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &named);
+    let mine = [&beside[..], &["--once", "01J-mine"]].concat();
+    let (ran, said) = worker_sprouts(home.path(), &rows, &worker, &mine);
     assert!(
         !ran && said.contains("asked of the worker socket") && said.contains("--once 01J-mine"),
         "the node's refusal, and the name to ask again under: {said}"
@@ -513,10 +513,10 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         .iter()
         .map(|ask| ask["Sprout"]["once"].as_str().expect("a name"))
         .collect();
-    let [mine, one, another] = names.as_slice() else {
+    let [given, one, another] = names.as_slice() else {
         panic!("three asks, each under a name: {asks:?}");
     };
-    assert_eq!(*mine, "01J-mine", "the name it was given");
+    assert_eq!(*given, "01J-mine", "the name it was given");
     assert!(
         one != another
             && [one, another]
