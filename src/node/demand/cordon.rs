@@ -912,8 +912,7 @@ mod tests {
         };
         let demand = Demand::of(given, "work");
 
-        let mut osprey = declaring("osprey");
-        let mut silent = heard("wren");
+        let mut machines = [declaring("osprey"), heard("wren")];
         for _ in 0..2 {
             let tainted = demand.tainted();
             assert_eq!(
@@ -921,11 +920,12 @@ mod tests {
                 taints_said(lines),
                 "what the taints file gives is its own lines' and nothing more"
             );
-            taint(&mut osprey, &tainted);
-            taint(&mut silent, &tainted);
-            demand.cordoned(now).give(&mut osprey);
-            demand.cordoned(now).give(&mut silent);
+            for one in &mut machines {
+                taint(one, &tainted);
+            }
+            demand.cordon_over(now, "skiff", &mut machines);
         }
+        let [osprey, silent] = machines;
         let carried: Vec<_> = osprey
             .declared
             .iter()
