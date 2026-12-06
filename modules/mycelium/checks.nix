@@ -5532,8 +5532,12 @@ onLinux {
   # `ssh --acts` lists them. So one mycelium gains fails here until it's
   # read and named, rather than reaching every linked machine unseen, and
   # one named that mycelium no longer lists fails too, so the list stays
-  # true. Order is not reach, so it isn't held. Each way of straying is
-  # shown to fail first, beside the list against itself, which must pass.
+  # true. Order is not reach, so it isn't held. An act read and named ahead
+  # of the lock that brings it is coming: once reached it's named like the
+  # rest, and until then its absence isn't straying, so its name lands
+  # before the lock that reaches it and the lock stays the program's alone.
+  # Each way of straying is shown to fail first, beside the list against
+  # itself, which must pass.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -5608,6 +5612,14 @@ onLinux {
         # withheld for its size, which this node then offers it.
         "share Name"
       ];
+      # Read and named ahead of the lock that reaches them; each moves up
+      # into named once the lock does.
+      coming = [
+        # Two rooms passing on the ways they hold, said only where both ends
+        # say `ways`, between a machine and its maker or two workers, and
+        # never over an unpinned key (mycelium d3570d19).
+        "frame Ways"
+      ];
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       mycelium = lib.getExe locked;
@@ -5639,21 +5651,34 @@ onLinux {
     # only be handed them back as words, beside a comparison of two lines.
     pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
       # Each act the first list holds and the second doesn't, and each the
-      # second holds and the first doesn't, a line each saying which.
+      # second holds and the first doesn't but for those the third, the
+      # coming, holds, a line each saying which.
       strays() {
         comm -23 <(sort -u "$1") <(sort -u "$2") | sed 's/^/reached, never named: /'
-        comm -13 <(sort -u "$1") <(sort -u "$2") | sed 's/^/named, no longer reached: /'
+        comm -13 <(sort -u "$1") <(sort -u "$2") | { grep -vxFf "$3" || true; } \
+          | sed 's/^/named, no longer reached: /'
       }
       named=${listOf "named" named}
-      [ -z "$(strays "$named" "$named")" ] \
+      all=${listOf "all" (named ++ coming)}
+      coming=${listOf "coming" coming}
+      none=${listOf "none" [ ]}
+      [ -z "$(strays "$named" "$named" "$none")" ] \
         || { echo "the named acts stray from themselves"; exit 1; }
-      [ -n "$(strays ${listOf "gained" (named ++ [ "frame Shell" ])} "$named")" ] \
+      [ -n "$(strays ${listOf "gained" (named ++ [ "frame Shell" ])} "$named" "$none")" ] \
         || { echo "an act gained went unseen"; exit 1; }
-      [ -n "$(strays ${listOf "lost" (lib.tail named)} "$named")" ] \
+      [ -n "$(strays ${listOf "lost" (lib.tail named)} "$named" "$none")" ] \
         || { echo "an act taken away went unseen"; exit 1; }
+      [ -z "$(strays "$named" "$all" "$coming")" ] \
+        || { echo "a coming act not yet reached was taken for one gone"; exit 1; }
+      [ -z "$(strays "$all" "$all" "$coming")" ] \
+        || { echo "a coming act once reached was taken for one never named"; exit 1; }
+      [ -n "$(strays ${listOf "lost-beside" (lib.tail named)} "$all" "$coming")" ] \
+        || { echo "a coming act hid a named one taken away"; exit 1; }
+      [ -n "$(strays ${listOf "gained-beside" (named ++ [ "frame Shell" ])} "$all" "$coming")" ] \
+        || { echo "a coming act hid one gained"; exit 1; }
       mkdir home
       HOME="$PWD/home" timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs acts} < /dev/null > listed
-      said=$(strays listed "$named")
+      said=$(strays listed "$all" "$coming")
       [ -z "$said" ] || {
         echo "a link key reaches other acts than core names; read each, then name it here:"
         echo "$said"
