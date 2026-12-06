@@ -4298,6 +4298,8 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
+    // One value: the folder its membership reads is the one it says.
+    let holds = HeldOff(state.join(HELD_OFF));
     let flows = flows_given(node.flows_to, node.flows_from, &state)?;
     // Its name before its realm: the realm is what lets a link in, so a
     // link that finds it finds the name its node goes by. Opening the
@@ -4328,7 +4330,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         held: told.held,
         mesh: told.mesh,
         state: state.clone(),
-        holds: Some(state.join(HELD_OFF)),
+        holds: Some(holds.0.clone()),
         processes,
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(place::trees()),
@@ -4377,7 +4379,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Each ends with the process, when the node does.
         keeps(declared, ways_given(node.way, node.ways, &state, &machine));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
-        let membership = Holding::new(membership, HeldOff(state.join(HELD_OFF)));
+        let membership = Holding::new(membership, holds);
         node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,
@@ -4748,6 +4750,7 @@ fn kept_by_node(
     let part = folders
         .into_iter()
         .chain(shared)
+        .chain(&keeps.holds)
         .find(|folder| !folder.is_absolute())
         .map(|folder| {
             format!(
@@ -4860,7 +4863,8 @@ const HELD_OFF: &str = "held-off";
 /// The hold is kept where this machine's node at `socket` says it
 /// keeps its own folder, unless `here` names one, since only a node's
 /// links read it; and where that node doesn't say it reads its holds
-/// there, a second line says so ([`unread_by`]).
+/// there, a line said in error after it says so ([`unread_by`]), the
+/// word ending well all the same, since the hold is kept.
 fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Result<()> {
     let kept =
         kept_by_node(socket, (std::time::Duration::ZERO, HEALTH_WITHIN)).map_err(|error| {
@@ -4887,34 +4891,61 @@ fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Resul
             (None, until) => format!("{machine} is held off until {until}"),
         }
     };
-    let mut out = io::stdout().lock();
-    writeln!(out, "{said}")?;
-    match unread_by(read.as_deref(), &holds.0) {
-        Some(unread) => writeln!(out, "{unread}"),
+    writeln!(io::stdout().lock(), "{said}")?;
+    match unread_by(read.as_deref(), &holds.0, minutes == 0) {
+        Some(unread) => writeln!(io::stderr().lock(), "{unread}"),
         None => Ok(()),
     }
 }
 
-/// What the word that holds a machine off says of a node that reads no
-/// hold in `kept`, where the word keeps it: one that says it reads
-/// them in `read`, another folder, or that says none, as a node
-/// started before any hold was read does. The links such a node runs
-/// itself stand and are admitted as before; only a dialled end, a
-/// process of its own that keeps the same folder, reads the hold.
-fn unread_by(read: Option<&Path>, kept: &Path) -> Option<String> {
-    let runs = "the links it runs itself stand and are admitted";
-    match read {
-        Some(read) if std::path::absolute(kept).is_ok_and(|kept| kept == read) => None,
-        Some(read) => Some(format!(
-            "this machine's node reads its holds in {}, not in {} where this one is kept: \
-             {runs} as before",
-            read.display(),
-            kept.display()
-        )),
-        None => Some(format!(
-            "this machine's node doesn't say it reads holds, as one started before any was \
-             read doesn't: {runs} until it is started again"
-        )),
+/// What the word that holds a machine off says of a node that
+/// doesn't say it reads its holds in `kept`, where the word kept or
+/// lifted one. A node that says it reads them in `read`, another
+/// folder, leaves this one to an end told that folder, since each
+/// dialled end keeps its node's; one that says none may read them
+/// all the same, as a build from before it said so does, so the
+/// line says which node reads none and no more. Where the word
+/// `lifts`, only a hold the node reads elsewhere is said of.
+fn unread_by(read: Option<&Path>, kept: &Path, lifts: bool) -> Option<String> {
+    let (read, kept) = match read {
+        Some(read) if same_folder(read, kept) => return None,
+        Some(read) => (read.display(), kept.display()),
+        None if lifts => return None,
+        None => {
+            return Some(
+                "this machine's node doesn't say it reads holds, as one started by an older \
+                 build doesn't: if it is from before holds were read, the links it runs itself \
+                 stand and are admitted until it is started again"
+                    .to_owned(),
+            );
+        }
+    };
+    Some(if lifts {
+        format!(
+            "this machine's node reads its holds in {read}, not in {kept}: a hold kept there \
+             stands"
+        )
+    } else {
+        format!(
+            "this machine's node reads its holds in {read}, not in {kept} where this one is \
+             kept: no link reads it but an end told that folder"
+        )
+    })
+}
+
+/// Whether `one` and `other` name one folder, however each is
+/// spelled: as each resolves with every link followed, or, where it
+/// isn't made yet, as the folder it is in resolves so.
+fn same_folder(one: &Path, other: &Path) -> bool {
+    let resolved = |folder: &Path| {
+        std::fs::canonicalize(folder).ok().or_else(|| {
+            let within = std::fs::canonicalize(folder.parent()?).ok()?;
+            Some(within.join(folder.file_name()?))
+        })
+    };
+    match (resolved(one), resolved(other)) {
+        (Some(one), Some(other)) => one == other,
+        _ => std::path::absolute(one).is_ok_and(|one| other == one),
     }
 }
 

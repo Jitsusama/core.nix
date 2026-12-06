@@ -2677,14 +2677,7 @@ Three seams shape a link:
   writes the time the hold ends, to the second as RFC 3339 says it
   and N at most 30, to the file `held-off/MACHINE` in the folder its
   machine's node says it keeps as its own (`Keeps`, The Socket), and
-  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Where
-  that node doesn't say it reads its holds in that very folder
-  (`holds`, in the same answer), as one started before any hold was
-  read says none, a second line says so: `this machine's node doesn't
-  say it reads holds, as one started before any was read doesn't: the
-  links it runs itself stand and are admitted until it is started
-  again`. The hold is kept all the same, and only a dialled end, a
-  process of its own that keeps the same folder, reads it. Until
+  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Until
   then every membership on that machine, its node's and each dialled
   end's, refuses that machine's hello as `osprey is held off until
   TIME by a word said on kestrel (mycelium hold-off)`, kept and given
@@ -2719,6 +2712,24 @@ Three seams shape a link:
   alone and on a person's machine is every unfenced process of
   theirs. And no record but the refusals kept
   says a hold was set or lifted.
+
+  A node says where it reads its holds, as `holds` in the answer
+  that says its folders, and the word says a line in error after
+  its own, ending well all the same, when that isn't the folder it
+  kept the hold in; two folders are one where they resolve to one,
+  every link followed. A node that says none may still read them, as
+  one started by a build from before it said so does, so the line
+  claims no more: `this machine's node doesn't say it reads holds,
+  as one started by an older build doesn't: if it is from before
+  holds were read, the links it runs itself stand and are admitted
+  until it is started again`. A node that says another folder, as
+  when the word is told a `--state` that isn't its node's, leaves
+  the hold to an end told that folder, since each dialled end keeps
+  its node's: `this machine's node reads its holds in X, not in Y
+  where this one is kept: no link reads it but an end told that
+  folder`. Lifting a hold, the word says only of the second: `this
+  machine's node reads its holds in X, not in Y: a hold kept there
+  stands`.
 
 ## A Shared Quest
 
@@ -8080,9 +8091,10 @@ ledgers are kept; `shares`, where it keeps the quests it shares,
 as `{"quests", "scratch", "home"}`: the quest store, the quests'
 scratch folders and the account's home, left out by a node sharing
 none; and `holds`, where its own links read which machines they
-hold off (`mycelium hold-off`, A Link), left out by a node
-started before any hold was read. A folder the node was told from
-where it stands is said from
+hold off (`mycelium hold-off`, A Link), left out by a node that
+reads none and by one from a build before it said so; an answer
+whose `holds` isn't whole doesn't read. A folder the node was told
+from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
 which no line holds, refuses the ask in a line naming it and what it
