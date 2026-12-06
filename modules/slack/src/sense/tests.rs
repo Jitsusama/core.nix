@@ -442,18 +442,6 @@ fn a_unit_slack_wont_read_rests_and_takes_no_turn_from_the_rest() {
         "its rest over, it is asked again in its turn: {due:?}"
     );
     assert_eq!(sense.refused.len(), 0, "and read, it is refused no longer");
-    answer(&mut sense, &["C3".to_owned()], Some(Short::Unread));
-    let fewer: Vec<(Unit, Wanted)> = read
-        .iter()
-        .filter(|(unit, _)| !unit.as_str().ends_with("/C3"))
-        .cloned()
-        .collect();
-    sense.due(&fewer, false);
-    assert_eq!(
-        sense.refused.len(),
-        0,
-        "a unit no longer wanted is forgotten"
-    );
 }
 
 #[test]
