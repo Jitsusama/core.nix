@@ -24557,6 +24557,12 @@ esac
         here("s-quay", "5e551011");
         assert_eq!(looks(), 0, "nor a hold another session stands in here");
         store.start_here("s-quay", json!({"session": "s-quay"}), false);
+        // Carried on from the hold in its turn, and held nowhere yet:
+        // the newest carry naming a hold judges it alone (round
+        // 000023, F1, F7).
+        let first = carried_later(&socket, "s-quay");
+        assert_eq!(looks(), 0, "nor one a later carry names, not yet held");
+        fs::write(socket.with_file_name("carries.jsonl"), first).expect("taken away");
         let refused = json!({"session": "s-harbour", "why": "a push is running", "at": at});
         writes_since(&refusal, &refused.to_string());
         assert_eq!(looks(), 0, "nor one whose session refused the carry");
@@ -24621,6 +24627,19 @@ esac
             None,
             "a machine a person works on names no hold in its carry's line"
         );
+    }
+
+    /// Keeps beside `socket` a later carry of `session`'s, naming the
+    /// hold the one carry kept there names: what the file held before.
+    fn carried_later(socket: &Path, session: &str) -> String {
+        let lines = socket.with_file_name("carries.jsonl");
+        let first = fs::read_to_string(&lines).expect("the carry is kept");
+        let mut later = carry_kept(socket);
+        later["session"] = json!(session);
+        later["address"] = json!(session);
+        later["at"] = json!(jiff::Timestamp::now().to_string());
+        fs::write(&lines, format!("{first}{later}\n")).expect("a later carry is kept");
+        first
     }
 
     /// The one carry kept beside `socket`, as its line says it.
