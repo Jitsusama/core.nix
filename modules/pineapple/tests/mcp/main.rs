@@ -4,7 +4,7 @@
 //! told through the tool that sends to him alone is in phone.rs.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::{fs, thread};
@@ -173,6 +173,20 @@ fn program(dir: &Path, then: &str) -> PathBuf {
         .status()
         .expect("chmod runs");
     program
+}
+
+/// An address on this machine nothing answers at for as long as the two
+/// ends beside it are kept. It is where a listener stood, which took one
+/// connection and was let go: the connection keeps the port, so no fake
+/// gateway asking for any port is given it, and nothing listens there. A
+/// port only taken and let go is the next listener's to take, and a fake
+/// gateway that took it would answer.
+fn unanswered() -> (SocketAddr, (TcpStream, TcpStream)) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let at = listener.local_addr().expect("its address");
+    let near = TcpStream::connect(at).expect("a connection to it");
+    let (far, _) = listener.accept().expect("the connection taken");
+    (at, (near, far))
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -714,16 +728,13 @@ fn a_session_that_wont_open_is_not_reached_since_the_tool_was_never_asked() {
 #[test]
 fn a_gateway_not_there_is_not_reached() {
     let dir = scratch("unreachable");
-    let port = TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("a port nobody holds once let go");
-    let mut gateway = Gateway::new(&format!("http://{port}/mcp"), sign_in(&dir).as_os_str());
+    let (nobody, _kept) = unanswered();
+    let mut gateway = Gateway::new(&format!("http://{nobody}/mcp"), sign_in(&dir).as_os_str());
+    let called = gateway.call("slack_who_am_i", &json!({}));
     assert!(
-        matches!(
-            gateway.call("slack_who_am_i", &json!({})),
-            Err(Called::NotReached(_))
-        ),
-        "a gateway nobody answers for is said as not reached, so nothing it was asked was done"
+        matches!(called, Err(Called::NotReached(_))),
+        "a gateway nobody answers for is said as not reached, so nothing it was asked was \
+         done: {called:?}"
     );
     let _ = fs::remove_dir_all(&dir);
 }
