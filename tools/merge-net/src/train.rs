@@ -1263,7 +1263,8 @@ fn cut_for_a_run(
     }
     // The ref a miss left up is taken back through the same git: a
     // remote that still refuses keeps it, said with its command.
-    way_by(root, &Ended::Otherwise, git);
+    // A stand-in for the red: the fall asks no git to take the ref back.
+    way_by(root, &Ended::Otherwise, &|_| Ok(String::new()));
     elsewhere::yields_no_more(root);
     unsaid.since = None;
     *splitting = Splitting::default();

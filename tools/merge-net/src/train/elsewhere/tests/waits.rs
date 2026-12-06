@@ -189,3 +189,53 @@ fn each_wait_of_the_ride_with_no_run_takes_its_ref_back() {
         fs::remove_dir_all(folder).unwrap();
     }
 }
+
+// The ref goes up before the cut, so it is up before anything says
+// a run follows. Where the cut merges no rider none does: the ref
+// then said a run to every other checkout that this one's own state
+// folder knew nothing of, until a later run replaced it or the ride
+// ended. So it is taken back there. Not where the train holds the
+// right of way, which it was given after a miss to keep main still
+// for its next run: the ref stays up with it, as after the miss.
+// Whether it holds one is read by the clock the train is given, as
+// its cut is. It was read by the machine's own, so a right of way
+// that had lapsed by the one read as held by the other. And a
+// search for a red stands as it stood: no run ended.
+#[test]
+fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() {
+    for ago in [None, Some(60), Some(right_of_way::RIGHT_OF_WAY)] {
+        let name = format!("elsewhere-no-run-{}", ago.unwrap_or(0));
+        let (remote, state, _) = cloned_with_riders(&name);
+        if let Some(ago) = ago {
+            right_of_way::give(&state, NOW - ago);
+        }
+        let held = ago == Some(60);
+        let (clock, asked) = (Cell::new(NOW), RefCell::default());
+        let (now, pause) = (|| clock.get(), |_: Duration| ());
+        let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
+        let takes = asking(&state, &asked, |_| false);
+        let searching = || {
+            let mut splitting = Splitting::default();
+            let _ = splitting.red(&["a".repeat(40), "b".repeat(40)]);
+            splitting
+        };
+        let mut splitting = searching();
+        let cut = cut_for_a_run(&state, &takes, &turn_of(&[]), &mut unsaid, &mut splitting);
+        let (up, stands) = (names_up(&remote), usize::from(held));
+        assert!(
+            matches!(cut, Ok(None)) && up.len() == stands && names_kept(&state) == up,
+            "after a cut that merged no rider, the right of way {}, the ref put up for it \
+             {}: given {ago:?} s before, {cut:?}, up {up:?}, kept {:?}",
+            if held { "held" } else { "not held" },
+            if held { "was taken back" } else { "stayed up" },
+            names_kept(&state)
+        );
+        assert!(
+            splitting == searching(),
+            "a cut that merged no rider changed the search it was given: {splitting:?}"
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
+    }
+}

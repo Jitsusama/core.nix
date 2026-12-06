@@ -61,7 +61,10 @@ fn a_candidate_no_builder_took_has_its_ref_taken_back_through_the_git_given() {
 // no builder took the train's candidates for 30 minutes, after two
 // tries a yield apart. A train that yields tries no builder, so the
 // wait stands still while it does, as the count of refusals does,
-// and goes on after: the minutes on both sides of the yield add up.
+// and goes on after. It goes on from the cut that ends the yield:
+// counted from the next candidate none took, what the train's own
+// candidate waited for a builder after the yield went uncounted
+// with it, however long that was.
 #[test]
 fn a_yield_between_two_candidates_no_builder_took_isnt_a_wait_for_a_builder() {
     let (remote, state, [head, _]) = cloned_with_riders("elsewhere-untaken-yield");
@@ -84,23 +87,32 @@ fn a_yield_between_two_candidates_no_builder_took_isnt_a_wait_for_a_builder() {
         cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting)
     });
     git_in(&remote, &["update-ref", "-d", &other]).unwrap();
-    let mut untaken = |after| unsent(&state, &candidate, &log, &run, &mut splitting, NOW + after);
-    // A minute before the yield and a minute after it are counted.
-    let tries = [120 + UNTAKEN_FOR, 59 + 2 * UNTAKEN_FOR].map(&mut untaken);
+    let cut_at = NOW + 120 + UNTAKEN_FOR;
+    clock.set(cut_at);
+    let cut = cut_for_a_run(&state, &git, &turn, &mut unsaid, &mut splitting);
+    let mut untaken = |after| {
+        let now = cut_at + after;
+        unsent(&state, &candidate, &log, &run, &mut splitting, now)
+    };
+    // The minute before the yield is counted, and the time since
+    // the cut that ended it.
+    let tries = [600, UNTAKEN_FOR - 61].map(&mut untaken);
     assert!(
         first
             && yields.iter().all(|cut| matches!(cut, Ok(None)))
+            && matches!(cut, Ok(Some(_)))
             && tries == [true; 2]
             && rider_at(&state, &head).is_some(),
         "a train that yielded for longer than the wait for a builder, between two \
          candidates none took, didn't try again with its rider aboard: first {first}, \
-         yields {yields:?}, tries {tries:?}, fell as {:?}",
+         yields {yields:?}, cut {cut:?}, tries {tries:?}, fell as {:?}",
         fell(&state, &head)
     );
     assert!(
-        !untaken(60 + 2 * UNTAKEN_FOR) && rider_at(&state, &head).is_none(),
-        "the wait for a builder didn't go on after a yield, so a train no builder takes \
-         kept its rider past it"
+        !untaken(UNTAKEN_FOR - 60) && rider_at(&state, &head).is_none(),
+        "the wait for a builder didn't go on from the cut that ended a yield, so what the \
+         train's own candidate waited after it went uncounted, and a train no builder \
+         takes kept its rider past the wait"
     );
     for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();

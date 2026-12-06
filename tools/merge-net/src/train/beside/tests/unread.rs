@@ -2,7 +2,8 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use super::super::super::{Rider, board, riders_read};
+use super::super::super::manager::stand_ins::{StandIns, nothing};
+use super::super::super::{Rider, board, rider_at, riders_read};
 use super::*;
 
 // A file among the train's riders that doesn't read as one closes
@@ -160,6 +161,14 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
 // word of the file. Riders that can't be listed at all read the
 // same. Each closes the run now and is said. Of several files the
 // lesser name is the one said, so each ask names the same one.
+// The change then does as `ready` has it do beside a run, and that
+// counted the riders by the same reading: none read was none
+// aboard, a run that holds no change, so it merged alone, told
+// nothing. A stand-in for that reckoning held this case and
+// nothing else, so the reckoning itself is asked here, down to the
+// manager's answer. Riders that can't be read may well ride the
+// run: the change boards it, or, where they can't be listed, waits,
+// told what the listing said and not to take that folder away.
 #[test]
 fn a_run_none_of_whose_riders_can_be_read_or_listed_takes_no_change_beside_it() {
     let (repo, main) = repository("beside-unread-none");
@@ -180,31 +189,72 @@ fn a_run_none_of_whose_riders_can_be_read_or_listed_takes_no_change_beside_it() 
     }
     begins(&root, 100);
     fs::write(folder(&root).join("runs"), "100\n").unwrap();
-    let decided = || {
-        let mut told = Vec::new();
-        let boards = || Some("it boards".to_owned());
-        let here = (repo.as_path(), main.as_str());
-        let said = decided(&root, 160, here, &own, &mut |line| told.push(line), boards);
-        (said, told.join("\n"))
-    };
+    let stand_ins = StandIns::new("beside-unread-none", "plain");
+    stand_ins.shows(&format!(
+        "ActiveState=active\nWorkingDirectory={}\n",
+        folder(&root).display()
+    ));
+    let decided = || asked_beside(&stand_ins, &root, (repo.as_path(), main.as_str()), &own);
+    let unread = "the merge train runs with riders aboard that can't be read";
     let (said, told) = decided();
     assert!(
-        said.as_deref() == Some("it boards")
+        said.starts_with(unread)
+            && said.contains("rides it rather than merge alone")
+            && rider_at(&root, &own).is_some()
             && told.contains("bbb.json and 1 more among the merge train's riders")
             && !told.contains("ccc.json"),
-        "a change beside a run whose every rider's file is damaged wasn't held and told \
-         the lesser of them, and how many more: {said:?}, {told:?}"
+        "a change beside a run whose every rider's file is damaged didn't board it, told \
+         the lesser of them and how many more: {said:?}, {told:?}"
     );
     fs::remove_dir_all(&riders_in).unwrap();
     fs::write(&riders_in, "").unwrap();
     let (said, told) = decided();
     let listed = riders_in.display().to_string();
     assert!(
-        said.as_deref() == Some("it boards") && told.contains(&listed),
-        "a change beside a run whose riders can't be listed wasn't held and told where \
-         they are kept: {said:?}, {told:?}"
+        said.starts_with(unread)
+            && said.contains("neither merges alone")
+            && told.contains(&listed)
+            && told.contains("os error")
+            && !told.contains("taken away"),
+        "a change beside a run whose riders can't be listed wasn't held, told where they \
+         are kept and what the listing said, and not to take that folder away: {said:?}, \
+         {told:?}"
+    );
+    // Where a rider reads, the run is said by the riders that do.
+    fs::remove_file(&riders_in).unwrap();
+    aboard(&root, &"a".repeat(40));
+    fs::write(riders_in.join("bbb.json"), "{\"head\": \"").unwrap();
+    let (said, told) = decided();
+    assert!(
+        said.starts_with("the merge train runs with 1 rider aboard, so")
+            && told.contains("bbb.json among the merge train's riders"),
+        "a change beside a run one of whose two riders reads wasn't told of the one that \
+         does and the file that doesn't: {said:?}, {told:?}"
     );
     for folder in [repo, root] {
         let _ = fs::remove_dir_all(folder);
     }
+}
+
+/// What the change at `own` does beside the train under `root` at
+/// 160, and what it is told, judged in the checkout `here`: as
+/// `gives_way` has it, but for the state folder and the manager,
+/// which are `root` and the one `stand_ins` reach.
+fn asked_beside(
+    stand_ins: &StandIns,
+    root: &Path,
+    here: (&Path, &str),
+    own: &str,
+) -> (String, String) {
+    let mut told = Vec::new();
+    let said = stand_ins.with(nothing, |manager| {
+        let asked = right_of_way::Asked {
+            now: 160,
+            kit_held: || false,
+            branch: || "its-branch".to_owned(),
+        };
+        let ready = || right_of_way::gives_way_as(root, manager, own, asked);
+        decided(root, 160, here, own, &mut |line| told.push(line), ready)
+    });
+    (said.unwrap_or_default(), told.join("\n"))
 }

@@ -214,10 +214,10 @@ pub fn gives_way(head: &str) -> Option<String> {
 /// `now`: whether it waits on a run of its own for the kit, read only
 /// where the train yields, and the branch it was asked from, read only
 /// where it may board.
-struct Asked<K: FnOnce() -> bool, B: FnOnce() -> String> {
-    now: u64,
-    kit_held: K,
-    branch: B,
+pub(super) struct Asked<K: FnOnce() -> bool, B: FnOnce() -> String> {
+    pub(super) now: u64,
+    pub(super) kit_held: K,
+    pub(super) branch: B,
 }
 
 /// As `gives_way`, of the train under `root` and the manager `manager`
@@ -225,7 +225,7 @@ struct Asked<K: FnOnce() -> bool, B: FnOnce() -> String> {
 /// still goes and then for the boarding, and either may be the one it
 /// gives no answer to: the change is held and told the same after
 /// both, whichever the train yields by.
-fn gives_way_as<K: FnOnce() -> bool, B: FnOnce() -> String>(
+pub(super) fn gives_way_as<K: FnOnce() -> bool, B: FnOnce() -> String>(
     root: &Path,
     manager: &super::manager::Manager,
     head: &str,
