@@ -16,7 +16,8 @@
 //!
 //! Apart from the right of way, a train running a candidate with riders
 //! aboard takes a change `ready` would merge alone too (`yields`), since
-//! that merge would move main beside its run. It does so only while the
+//! that merge would move main beside its run, unless the change shares
+//! nothing with any rider (`beside`). It does so only while the
 //! run is clear, searching no red and waiting on no builder, as
 //! `train/runs` says from when it began, and for `RIGHT_OF_WAY` of the
 //! run at most: a change boarding a red's search could fall for a red not
@@ -361,10 +362,12 @@ fn runs_log_file(root: &Path) -> PathBuf {
 pub fn run_begins(root: &Path, began: u64, log: &Path) {
     let _ = crate::whole::write(&runs_log_file(root), &format!("{}\n", log.display()));
     let _ = crate::whole::write(&runs_file(root), &format!("{began}\n"));
+    super::beside::run_begins(root, began);
 }
 
 /// Say that the train under `root` runs nothing clear.
 pub fn run_ends(root: &Path) {
+    let _ = super::beside::closes(root);
     let _ = fs::remove_file(runs_file(root));
     let _ = fs::remove_file(runs_log_file(root));
 }
