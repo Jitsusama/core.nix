@@ -5488,17 +5488,24 @@ it is asked of on one line, and on the next, where that ask marks
 the machine as beginning the quest too, `began it for this carry`.
 The mark goes once the last ask of that
 carry out is answered, whatever the answer, after the seat is
-settled; it stays where the last of them is dropped with no answer.
-A node that starts on one
-was stopped as it waited, and settled nothing: a seat that still
+settled; it stays where the last of them, or the one that gave the
+seat, is dropped with no answer, whatever asks of that carry come
+after. A node that starts on one
+has no answer to that carry, stopped as it waited or having
+dropped the ask, and settled nothing: a seat that still
 reads as the carry's own is left, since a session may have started
 there, and the log says so once, naming the machine asked and
 `mycelium unshare QEST-... --from MACHINE`; of one a person gave
-anew since, or that stands no more, nothing is said. The mark goes
-either way. The seat given
+anew since, or that stands no more, nothing is said. Where the
+mark says its ask marked the machine as beginning the quest too
+and that mark stands, the log says once that it is left, and that
+taking the seat back by hand leaves it. The carry's mark goes
+either way; the folder it lay in stays. The seat given
 so is marked as the carry's own: its mark in `given` holds the one
 line `seat for a carry`, ended as a line is, and it is served as
-any seat is. A person's word that gives the machine the quest
+any seat is. It is written aside, as `given.new` in the shares'
+state, and renamed into place, so no look reads it empty, as a
+gift to read. A person's word that gives the machine the quest
 writes the mark as their gift from then, whether `--seat`,
 `--write`, `--read`, `--attachments` or a share that only names the
 machine, and the log says so where it stays a seat. The mark is
@@ -5513,7 +5520,10 @@ word of a person's that gives a machine a quest or takes it back
 holds it, as does the carry's seat as it is given, and as it is
 taken back, its mark being read once more under the lock. So a gift
 made as the carry is refused stands before that look and is left,
-or waits until the seat is gone. Where the lock can't be had the
+or waits until the seat is gone. A lock another holds is waited on
+for five seconds and no longer, by the node and by a person's word
+alike, since the node asks for it holding a quest's ledger and its
+count of the carry's asks. Where the lock can't be had the
 seat is left, and the refusal says how it is taken back by hand.
 Whoever holds a quest's ledger too takes that first; reading a mark
 holds nothing, nor does a quest's end, nor a node's start as it
@@ -5532,17 +5542,22 @@ neither. Nor is one given while a file of the quest's handover on
 this machine names a secret, or while that can't be told: a machine
 seated on a quest may ask that handover by name, and a carry made
 from here gives no worker such a one. That look is made once, as
-the seat is given, and of the handover alone: a machine seated on a
-quest may ask by name any file of a scratch folder the quest's
-ledger shares, and nothing looks at what is written to the handover
-after, nor at the other folders. So each file a machine asks by
-name is judged as it is asked, where its seat is the carry's own:
-one whose name, or a folder's above it, says it holds a secret is
-refused, whenever it was written, and the log says so as it says
-any ask by name refused. A seat a person gave is sent what they
-shared. The quest's ledger is held
+the seat is given, and of the handover alone, though a machine
+seated on a quest may ask by name any file of a scratch folder the
+quest's ledger shares. What is written to the handover after, and
+each other folder, is judged by name instead, where the machine
+doesn't hold the quest by a person's word, as one whose seat is
+the carry's own doesn't, nor one whose mark can't be read: a file
+whose name, or a folder's above it, says it holds a secret is
+refused as it is asked and stays home at each look and each send,
+whenever it was written and whatever gift stood when it was first
+named. The log says so as it says any ask by name refused, with
+the word that gives the seat by hand. A seat a person gave is sent
+what they shared. The quest's ledger is held
 from that judging until the seat is marked, so no end or stop of
-the quest comes between the two. Where the seat is withheld the
+the quest comes between the two, and the seat is looked for once
+more under it, so two asks of one carry begun together give one
+seat, the carry's. Where the seat is withheld the
 carry is asked all the same, and the log says why and that
 what is written where the session lands stays there. A quest a
 worker began is here by a worker's word alone, so a machine given

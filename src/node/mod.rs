@@ -831,7 +831,9 @@ type SeatsAsked = Arc<Mutex<HashMap<(String, String), SeatAsked>>>;
 /// answer, as one whose task unwinds is, it counts as one that may
 /// have landed a session, so the seat is left, and so is the carry's
 /// mark as asked, which the node's next start speaks of
-/// ([`through::asked_as_stopped`]).
+/// ([`through::asked_as_stopped`]): where the one dropped gave the
+/// seat, no ask answered after it knows one was given, so none
+/// settles it or takes that mark.
 struct AskingSeat {
     /// The asks out, this one among them.
     seats: SeatsAsked,
@@ -9627,7 +9629,7 @@ impl<S: Store> Shared<S> {
     /// which for the person; none where no ask out with it gave a
     /// seat, or it answered as done. The last of them answered,
     /// refused or not, takes the carry's mark as asked away
-    /// ([`through::settled`]).
+    /// ([`through::settled`]), where one answered gave the seat.
     async fn seat_after(
         &self,
         asked: AskingSeat,

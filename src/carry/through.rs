@@ -235,7 +235,10 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// the carry is asked all the same, and the log says why and that
 /// what is written where it lands stays there. The quest's ledger is
 /// held from that judging until the seat is marked, so no end or
-/// stop of the quest comes between the two. On a quest a
+/// stop of the quest comes between the two, and the seat is looked
+/// for once more under that hold: an ask of the same carry begun
+/// beside this one may have given it meanwhile, and its seat, read
+/// as a gift, would be made a person's that nothing takes back. On a quest a
 /// worker began, `to`, given nothing of it, is first marked as
 /// beginning it too ([`Places::begun_beside`]), so the seat reads as
 /// no person's gift: what `to` writes of the record comes home, and
@@ -278,6 +281,11 @@ pub fn seat_for_asked(
             return Ok(false);
         }
     };
+    // Looked for again under the hold: an ask beside this one gives
+    // the carry's seat holding it too.
+    if shares.given_a_seat(to, quest) || shares.given_to_write(to, quest) {
+        return Ok(false);
+    }
     let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
@@ -397,15 +405,23 @@ pub fn settled(
     said
 }
 
-/// Says, as a node starts, what became of each carry it was stopped
-/// waiting on ([`Places::carries_asking`]): the asks of a carry keep
+/// Says, as a node starts, what became of each carry it has no
+/// answer to ([`Places::carries_asking`]): the asks of a carry keep
 /// what they found in the node alone, so one stopped before the last
-/// of them was answered settled nothing ([`settled`]). A seat that
+/// of them was answered settled nothing ([`settled`]), and neither
+/// did one whose ask that gave the seat was dropped with no answer,
+/// whatever asks of that carry came after. A seat that
 /// still reads as the carry's own ([`Places::seated_for_a_carry`]) is
 /// left, since a session may have started there, and the log says so
 /// once, with how it is taken back by hand; one a person gave anew
 /// since, or that stands no more, is theirs or gone, and nothing is
-/// said of it. The mark goes either way. Nothing holds the seat's
+/// said of it. Where the carry's mark says its ask marked the
+/// machine as beginning the quest too ([`Places::carry_began`]) and
+/// that mark stands, it is left as well, since nothing here tells a
+/// seat a session used from one none did, and the log says so once:
+/// the carry's mark was the one record of whose it was, and taking
+/// the seat back by hand leaves it. The carry's mark goes either
+/// way. Nothing holds the seat's
 /// mark between that look and the line, so a gift made in that
 /// moment is spoken of as the carry's.
 pub fn asked_as_stopped(shares: &Places) {
@@ -421,18 +437,26 @@ pub fn asked_as_stopped(shares: &Places) {
     };
     for (to, quest, from) in asking {
         let stands = shares.seated_for_a_carry(&to, &quest);
+        let from = if from.is_empty() {
+            "another machine"
+        } else {
+            &from
+        };
+        let from = crate::declared::controls_escaped(from);
         if stands {
-            let from = if from.is_empty() {
-                "another machine"
-            } else {
-                &from
-            };
             said!(
-                "mycelium: {to} keeps the seat on {quest} given for a carry asked of {}, \
-                 which this node was stopped as it waited on, since a session may have \
+                "mycelium: {to} keeps the seat on {quest} given for a carry asked of \
+                 {from}, which this node has no answer to, since a session may have \
                  started there; if none did, take it back with `mycelium unshare \
-                 {quest} --from {to}`",
-                crate::declared::controls_escaped(from)
+                 {quest} --from {to}`"
+            );
+        }
+        if shares.carry_began(&to, &quest) && shares.began(&to, &quest) {
+            said!(
+                "mycelium: {to} stays marked as one that began {quest} too, by a carry \
+                 asked of {from} which this node has no answer to: no gate it asks of \
+                 the quest is answered, and taking its seat back by hand leaves that \
+                 mark"
             );
         }
         // Said first, so a node stopped between the two says it again
@@ -568,9 +592,11 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: 
 /// through for a file that names a secret ([`secrets::first_in`]),
 /// once, as the seat is given, as a carry made from here looks
 /// through it and gives no worker such a handover: none is seated
-/// while one is found, nor while that can't be told. Nothing looks
-/// at what is written there after, nor at the other folders it may
-/// ask. The ledger is held while all that is read, and handed
+/// while one is found, nor while that can't be told. That look is
+/// made once, of the handover alone; what is written there after,
+/// and each other folder it may ask, is judged by name as it is
+/// asked and as it is sent
+/// ([`crate::share::exchange::Exchange::stays_home`]). The ledger is held while all that is read, and handed
 /// back held, so it stands until the seat is marked; no lock is
 /// made for a quest that has no ledger.
 fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, String> {
