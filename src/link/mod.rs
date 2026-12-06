@@ -2720,11 +2720,11 @@ pub struct Senses {
 }
 
 /// The most units one ask of what a room senses names.
-const SENSES_MOST: usize = 1024;
+pub(crate) const SENSES_MOST: usize = 1024;
 
 /// The most lines one answer to it holds, and the most units it says
 /// are shut.
-const SENSED_MOST: usize = 1024;
+pub(crate) const SENSED_MOST: usize = 1024;
 
 /// The longest line this machine's node answers one in, in bytes,
 /// its end counted: what one answer may cost this end to hold and
@@ -2732,7 +2732,7 @@ const SENSED_MOST: usize = 1024;
 /// answer within the counts can pass it, as a source whose fields
 /// run long does; one past it is refused whole, so a node is to cut
 /// what it answers to fit and say the count to ask on from.
-const SENSED_LONGEST: usize = 1024 * 1024;
+pub(crate) const SENSED_LONGEST: usize = 1024 * 1024;
 
 /// How many sources' asks a link holds at once.
 const SENSES_AT_ONCE: usize = 8;
