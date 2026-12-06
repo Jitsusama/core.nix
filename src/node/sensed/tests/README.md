@@ -3,11 +3,22 @@
 The tray's tests past those in `../tests.rs`, one file to an area, each
 a module of `tests.rs` that shares its helpers:
 
+- `bounds.rs`: what a node's log says of a room past a bound on
+  what rooms ask of, and what such an ask leaves standing, on the
+  helpers of `rooms.rs` and `refusals.rs`. Each room past its own
+  share is said once an hour, whatever another asks, apart from the
+  rooms' bound, for sixteen rooms an hour at most, the sixteenth
+  said as the last. The rooms' bound's line names the sixteen rooms
+  that ask of most and counts the rest, and says how many the ask
+  named and how many of its room's it would take the place of. An
+  ask refused leaves its room's last of that source standing, and
+  that lapses five minutes from when it was asked.
 - `links.rs`: whose link makes a machine a room a node answers, on
   the helpers of `rooms.rs`. A machine only a link another process
   carries reaches is told and kept nothing. A room a link the node
   keeps reaches, run here as the node runs one, is refused once
-  that link ended, though a carried link still reaches it; stays
+  that link ended, though a carried link still reaches it, and
+  what it asked of stays kept meanwhile; stays
   answered though a client of the node's socket took the node's
   asks of it and hung up; and, where two links the node keeps
   reached it, stays answered as the newer goes, and as the older
@@ -24,10 +35,12 @@ a module of `tests.rs` that shares its helpers:
   lanes say into says so once a run, naming the room and the file
   the mark rests in, and keeps nothing of the ask; and an ask past
   what the rooms may ask of between them, over every source
-  together, or past one room's share, is refused with no count of
-  the others back, takes no place of what its room asked of before,
-  and is said once an hour at most, naming the room, no unit, and
-  what each room asks of, the most first.
+  together, or past one room's share, is refused in the bound's
+  words alone, the same whatever the others hold, and takes no
+  place of what its room asked of another source. The rooms' bound
+  is said once an hour at most, naming the room, no unit, and what
+  each room asks of, the most first; a room's own with how many it
+  would ask of.
 - `rest.rs`: what a node takes up again of a file that rested. A count
   past what a node reaches is said and never counted on from, and a
   change that rested as said after now is held as said now, at a
@@ -41,8 +54,10 @@ a module of `tests.rs` that shares its helpers:
   counts that rest as no map of whole numbers are counts of none.
 - `taken.rs`: that a line a room is told is one its source's reader
   may say, on the helpers of `rooms.rs`. A change its reader ended
-  while it was held open is told in a line that reader takes, and
-  the node taking it holds the change as ended.
+  while it was held open is told without its state and every other
+  field whole, in a line that reader takes, and the node taking it
+  holds the change as ended. One a file at rest has a node hold
+  merged and going on is told without its state too.
 - `rooms.rs`: what a room is told of the units its own cells sense.
   Only the node's own process is answered, as a link it keeps asks,
   the refusal saying which link that is; a room is told each held

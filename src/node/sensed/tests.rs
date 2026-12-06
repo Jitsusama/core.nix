@@ -12,6 +12,7 @@ use crate::link::membership::{Membership as _, Realm};
 use crate::sense::{Refused, Sense, Wanted};
 use crate::store::memory::Memory;
 
+mod bounds;
 mod links;
 mod named;
 mod refusals;

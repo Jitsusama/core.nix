@@ -150,6 +150,11 @@ async fn a_room_whose_kept_link_ended_is_refused_though_a_carried_link_reaches_i
         skiff.asks.there("wren").is_some(),
         "while the node's asks of wren still go through the carried link"
     );
+    assert_eq!(
+        found(&skiff.sensing.tray, &[line(12, json!({"draft": "no"}))], 2).moved,
+        1,
+        "and what wren asked of stays kept its five minutes though its link ended"
+    );
 }
 
 #[tokio::test]

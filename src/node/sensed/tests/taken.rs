@@ -1,6 +1,7 @@
 //! That a line a room is told is one its source's reader may say, so
 //! the room's node takes it as it takes its own reader's, on the
-//! helpers of `rooms.rs`.
+//! helpers of `rooms.rs`: a change held with a state its ending
+//! disagrees with is told without that state.
 
 use super::rooms::{asked_by_its_link, told_to};
 use super::*;
@@ -24,9 +25,15 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
 
     let lines = told_to(&shared, "wren", &[TERN], 0);
 
+    let change = format!("{TERN}/12");
+    assert_eq!(
+        lines,
+        [json!({"unit": change, "fields": {"draft": "no"}, "ends": true})],
+        "it is told without the state its ending disagrees with, and every other \
+         field whole"
+    );
     // The room's node, a cell of which senses the change.
     let room = tray();
-    let change = format!("{TERN}/12");
     room.stand(&one(&[&change]), 4_000);
     let taken = found(&room, &lines, 5);
     assert_eq!(
@@ -40,5 +47,39 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
         read(&room, 0)[0]["state"],
         "ended",
         "and the room's node holds the change as ended, as the node that told it does"
+    );
+}
+
+#[tokio::test]
+async fn a_change_a_file_at_rest_held_merged_and_going_on_is_told_in_a_line_its_reader_takes() {
+    let dir = tempfile::tempdir().expect("a folder");
+    // No reader's line has a node hold a change so: only a file at
+    // rest does, one planted or mended by hand.
+    let folder = dir.path().join("receptors");
+    fs::create_dir(&folder).expect("made");
+    let mut rested = line(12, json!({"state": "merged", "draft": "no"}));
+    rested["ends"] = json!(false);
+    rested["said"] = json!(1);
+    let rested = json!({"seq": 1, "units": [rested]});
+    fs::write(folder.join("sensed.json"), rested.to_string()).expect("written");
+    let shared = asked_by_its_link(dir.path());
+
+    let lines = told_to(&shared, "wren", &[TERN], 0);
+
+    let change = format!("{TERN}/12");
+    assert_eq!(
+        lines,
+        [json!({"unit": change, "fields": {"draft": "no"}, "ends": false})],
+        "its reader says no change merged and going on, so it is told without the \
+         state its ending disagrees with"
+    );
+    let room = tray();
+    room.stand(&one(&[&change]), 4_000);
+    let taken = found(&room, &lines, 5);
+    assert_eq!(
+        (taken.moved, taken.refused),
+        (1, 0),
+        "and the line told is one the room's node takes: {:?}",
+        taken.why
     );
 }

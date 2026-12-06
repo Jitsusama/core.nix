@@ -2,8 +2,8 @@
 //! it: a room no link of the node's process reaches, a process that
 //! isn't the node's, a tray lanes say into, and an ask past what
 //! one room or the rooms between them may ask of, each said in a
-//! bounded number of lines: the first two once, and the bounds once
-//! an hour at most.
+//! bounded number of lines. What the log says of the bounds past
+//! that is in `bounds.rs`.
 
 use std::time::Duration;
 
@@ -18,8 +18,18 @@ fn strangers(from: i32, count: usize) -> Vec<i32> {
     others.take(count).collect()
 }
 
+/// Why a room past what the rooms may ask of between them is
+/// refused, whatever they ask of.
+const FULL: &str = "the rooms of this machine ask of at most 4096 units between them, and \
+                    this ask would pass that";
+
+/// Why a room past what one room may ask of is refused, whatever it
+/// asks of.
+pub(super) const SHARE: &str = "one room asks of at most 1024 units over all its sources, \
+                                and this ask would pass that";
+
 /// Each of `count` changes of tern, from its first.
-fn terns(count: u32) -> Vec<String> {
+pub(super) fn terns(count: u32) -> Vec<String> {
     (0..count)
         .map(|number| format!("{TERN}/{number}"))
         .collect()
@@ -27,7 +37,7 @@ fn terns(count: u32) -> Vec<String> {
 
 /// Each line this thread said from its `from`th on that holds
 /// `word`.
-fn said_of(from: usize, word: &str) -> Vec<String> {
+pub(super) fn said_of(from: usize, word: &str) -> Vec<String> {
     let since = crate::lines::said().into_iter().skip(from);
     since.filter(|line| line.contains(word)).collect()
 }
@@ -192,24 +202,33 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_room_as
 }
 
 #[tokio::test]
-async fn a_room_refused_at_the_bound_is_told_nothing_of_what_the_others_ask_of() {
-    let dir = tempfile::tempdir().expect("a folder");
-    let shared = asked_by_its_link(dir.path());
+async fn a_room_refused_at_the_rooms_bound_is_told_the_bound_and_no_count() {
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
-    }
-    let before = crate::lines::said().len();
+    // Why siskin's ask of `asked` units is refused where three rooms
+    // ask of 1,024 each and plover of `plover`, and what a node's
+    // log says of it.
+    let refused_past = |plover: usize, asked: usize| {
+        let dir = tempfile::tempdir().expect("a folder");
+        let shared = asked_by_its_link(dir.path());
+        for room in ["wren", "heron", "dipper"] {
+            told_to(&shared, room, &many, 0);
+        }
+        told_to(&shared, "plover", &many[..plover], 0);
+        let before = crate::lines::said().len();
+        let why = asks_as(&shared, "siskin", "changes", &many[..asked], 0);
+        (why.expect_err("one too many"), said_of(before, "siskin"))
+    };
 
-    let why = asks_as(&shared, "siskin", "changes", &many[..1], 0).expect_err("one too many");
+    let (why, said) = refused_past(1024, 1);
+    let (other, _) = refused_past(1000, 30);
 
-    assert!(
-        why.contains("at most 4096 units between them") && !why.contains("4097"),
-        "a room is told the bound is reached and never how many the rooms ask of, \
-         which would tell it of the others: {why}"
+    assert_eq!(
+        why, FULL,
+        "a room is told the bound it is past and no count of what the rooms ask of, \
+         which would say what the others hold"
     );
-    let said = said_of(before, "siskin");
+    assert_eq!(why, other, "in the same words whatever the others hold");
     assert!(
         said.len() == 1 && said[0].contains("4097"),
         "the count is this node's log's to say: {said:?}"
@@ -232,10 +251,10 @@ async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
 
     let why = asks_as(&shared, "wren", "threads", &[room], 0).expect_err("one too many");
 
-    assert!(
-        why.contains("at most 1024 units over all its sources") && !why.contains("harbour"),
+    assert_eq!(
+        why, SHARE,
         "one room may not take the rooms' whole share, so its ask of another source \
-         past its own is refused, with no unit back: {why}"
+         past its own is refused, with the bound and no unit or count back"
     );
     let said = said_of(before, "wren");
     assert!(
