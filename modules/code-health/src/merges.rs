@@ -80,7 +80,7 @@ pub fn put(
     match files_per_change(&merged, since, || read(back, back, 0)) {
         Ok(wide) => keep(FILES_PER_CHANGE, wide),
         Err(error) => {
-            health.left(FILES_PER_CHANGE, &format!("its week unread: {error}"));
+            // REDMUT: a week unread is said of no measure
             return Err(format!(
                 "files-per-change left out, its week unread: {error}"
             ));
