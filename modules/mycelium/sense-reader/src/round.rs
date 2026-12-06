@@ -37,8 +37,18 @@ use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
 use crate::run::{Ran, ended_well, run, said_on};
+use crate::silent::{self, STARTS_WITHIN, Silent};
 use crate::stand::{self, Kept, State, Unsaid};
 use crate::unit::{self, Unit};
+
+/// Why a node said nothing of what its cells sense.
+enum Unanswered {
+    /// It gave no answer: it couldn't be asked or ended badly, as a
+    /// node that is starting does.
+    Silent(String),
+    /// It answered what is no unit of the source.
+    Misread(String),
+}
 
 /// How long each step of a round may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +107,10 @@ pub struct Outcome {
     pub answered: Vec<String>,
     /// The realms whose nodes didn't.
     pub unanswered: Vec<String>,
+    /// Those of them whose nodes have given no answer for less than
+    /// [`STARTS_WITHIN`], as a node that is starting gives none: they
+    /// leave a round no shorter.
+    pub starting: Vec<String>,
     /// The hosts a program read some of.
     pub read: Vec<String>,
     /// The hosts whose every program read none.
@@ -114,8 +128,14 @@ pub struct Outcome {
 impl Outcome {
     /// What fell short, in a line, or none where nothing did.
     pub fn short(&self) -> Option<String> {
+        let silent: Vec<String> = self
+            .unanswered
+            .iter()
+            .filter(|realm| !self.starting.contains(realm))
+            .cloned()
+            .collect();
         let parts: Vec<String> = [
-            ("no answer from the realm", &self.unanswered),
+            ("no answer from the realm", &silent),
             ("nothing read of", &self.unread),
             ("not all taken by the realm", &self.untaken),
         ]
@@ -144,6 +164,7 @@ impl Round<'_> {
         let mut notes = Notes(notes);
         let mut outcome = Outcome::default();
         let mut wants: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
+        let mut unanswered = Vec::new();
         for realm in self.realms {
             match self.wants(realm) {
                 Ok(units) => {
@@ -151,13 +172,12 @@ impl Round<'_> {
                     wants.insert(realm, units);
                 }
                 Err(why) => {
-                    notes.say(format_args!(
-                        "the {realm} realm's node didn't say what its cells sense: {why}"
-                    ));
                     outcome.unanswered.push(realm.clone());
+                    unanswered.push((realm.as_str(), why));
                 }
             }
         }
+        self.silences(&unanswered, &mut outcome, &mut notes);
         let found = self.read(&wants, &mut outcome, &mut notes);
         for (realm, wanted) in &wants {
             let lines = found.found(wanted);
@@ -357,12 +377,80 @@ impl Round<'_> {
 
     /// What `realm`'s node says its cells want of the source, or why it
     /// said nothing.
-    fn wants(&self, realm: &str) -> Result<Vec<Unit>, String> {
-        let ran = self.mycelium(realm, "wants", &[], Vec::new(), self.patience.asking)?;
+    fn wants(&self, realm: &str) -> Result<Vec<Unit>, Unanswered> {
+        let ran = self
+            .mycelium(realm, "wants", &[], Vec::new(), self.patience.asking)
+            .map_err(Unanswered::Silent)?;
         if !ended_well(&ran) {
-            return Err(said_on(&ran));
+            return Err(Unanswered::Silent(said_on(&ran)));
         }
-        unit::wanted(&ran.said, self.source)
+        unit::wanted(&ran.said, self.source).map_err(Unanswered::Misread)
+    }
+
+    /// Says each of `unanswered`, a realm and why its node said nothing,
+    /// and counts how long each silence has lasted (silent.rs): a node
+    /// that has given no answer for less than [`STARTS_WITHIN`] is said
+    /// in `outcome` as starting, which leaves the round no shorter.
+    /// Where the count can't be read or kept, none is.
+    fn silences(
+        &self,
+        unanswered: &[(&str, Unanswered)],
+        outcome: &mut Outcome,
+        notes: &mut Notes,
+    ) {
+        let file = silent::file(self.state);
+        let uncounted = "so no node's silence is taken as a start";
+        let (mut silent, mut counted) = match Silent::read(&file) {
+            Ok(silent) => (silent, true),
+            Err(why) => {
+                notes.say(format_args!(
+                    "{} couldn't be read, {uncounted}: {why}",
+                    file.display()
+                ));
+                (Silent::default(), false)
+            }
+        };
+        let before = silent.clone();
+        for realm in &outcome.answered {
+            silent.answered(realm);
+        }
+        let lasted: Vec<Option<u64>> = unanswered
+            .iter()
+            .map(|(realm, why)| match why {
+                Unanswered::Silent(_) => Some(silent.lasted(realm, self.now)),
+                Unanswered::Misread(_) => {
+                    silent.answered(realm);
+                    None
+                }
+            })
+            .collect();
+        silent.keep_only(|realm| self.realms.iter().any(|named| named == realm));
+        if silent != before
+            && let Err(why) = silent.keep(&file)
+        {
+            notes.say(format_args!(
+                "{} couldn't be kept, {uncounted}: {why}",
+                file.display()
+            ));
+            counted = false;
+        }
+        for ((realm, why), lasted) in unanswered.iter().zip(lasted) {
+            let (Unanswered::Silent(why) | Unanswered::Misread(why)) = why;
+            let how = match lasted.filter(|_| counted) {
+                Some(lasted) if lasted < STARTS_WITHIN => {
+                    outcome.starting.push((*realm).to_owned());
+                    format!(
+                        ", as one starting doesn't, so the round is no shorter for it until \
+                         it has said nothing for {STARTS_WITHIN} s"
+                    )
+                }
+                Some(lasted) => format!(", and hasn't for {lasted} s"),
+                None => String::new(),
+            };
+            notes.say(format_args!(
+                "the {realm} realm's node didn't say what its cells sense{how}: {why}"
+            ));
+        }
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,

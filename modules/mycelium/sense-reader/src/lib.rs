@@ -14,6 +14,11 @@
 //! cell on mycelium's networks whose record says how many units are
 //! wanted of it.
 //!
+//! A node that gives no answer is left out of the round, and ends it
+//! short only once it has given none for five minutes: a node that is
+//! starting, as one is each time its machine takes a new one, is no
+//! failure of the reader's (silent.rs).
+//!
 //! A host's program is run as `PROGRAM read`, the wanted units a JSON
 //! line each on its input, and says what each holds now a JSON line each
 //! on its output (line.rs). It is never run when nothing of its host is
@@ -32,5 +37,6 @@ pub mod line;
 pub mod marks;
 pub mod round;
 pub mod run;
+pub mod silent;
 pub mod stand;
 pub mod unit;

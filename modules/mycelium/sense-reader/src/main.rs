@@ -62,11 +62,12 @@ fn help() -> Help {
     )
     .exit(
         Exit::Failed,
-        "a host was read nothing of, or a node didn't answer or take what was found",
+        "a host was read nothing of, or a node gave no answer for five minutes or didn't \
+         take what was found",
     )
     .exit(
         Exit::Unavailable,
-        "no realm's node said what its cells sense",
+        "no realm's node said what its cells sense, and none of them is newly silent",
     )
     .exit(
         Exit::Config,
@@ -221,7 +222,9 @@ fn round(asked: &Asked) -> Result<(), Failure> {
         clock: Instant::now,
     }
     .make(&mut io::stderr().lock());
-    if outcome.answered.is_empty() {
+    // A node newly silent may be one starting, which is no failure of
+    // the reader's: the round ends well, having said what it met.
+    if outcome.answered.is_empty() && outcome.starting.is_empty() {
         return Err(
             Failure::new(Exit::Unavailable, "no node said what its cells sense")
                 .because(format!("asked of {}", asked.realms.join(", ")))
