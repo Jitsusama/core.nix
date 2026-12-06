@@ -99,6 +99,15 @@ fn handed<'a>(targets: &[&'a str], words: &'a [String]) -> BTreeMap<&'a str, Vec
     handed
 }
 
+/// What the checks `names` would weigh together, evaluated from the
+/// flake by one evaluator, where that is more than an evaluation is
+/// held to (`checks::WEIGHT`).
+pub(super) fn too_heavy(names: &[&str]) -> Option<usize> {
+    // A stand-in for the red: nothing is too heavy.
+    let _ = names;
+    None
+}
+
 /// A line of Nix's as it is said again: cut short, and without control
 /// characters, though Nix's own line has been passed on already.
 fn again_said(line: &str) -> String {

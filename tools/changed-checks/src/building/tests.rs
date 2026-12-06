@@ -1,7 +1,7 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
-use super::once_more::lost;
+use super::once_more::{lost, too_heavy};
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -388,6 +388,32 @@ fn what_nix_itself_said_of_files_it_couldnt_obtain_is_read_as_their_loss_alone()
         read(TWO_UNOBTAINED),
         ("a b".to_owned(), true),
         "Nix's words of two files it couldn't obtain weren't read as those losses alone"
+    );
+}
+
+// One evaluator holds everything its checks share, and a VM test four
+// times an ordinary check's, so what is built once more from the flake
+// is weighed as a chunk of an evaluation is, and held to one chunk.
+#[test]
+fn what_is_built_once_more_is_too_heavy_past_one_chunk_of_an_evaluation() {
+    let named = |count: usize, vm: bool| -> Vec<String> {
+        let kind = if vm { "vm-" } else { "" };
+        (0..count).map(|check| format!("{kind}n{check}")).collect()
+    };
+    let heavy = |names: &[String]| {
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        too_heavy(&names)
+    };
+    assert_eq!(
+        (
+            heavy(&named(40, false)),
+            heavy(&named(41, false)),
+            heavy(&named(10, true)),
+            heavy(&named(11, true)),
+            heavy(&[named(9, true), named(5, false)].concat()),
+        ),
+        (None, Some(41), None, Some(44), Some(41)),
+        "what one evaluator may be given wasn't weighed as a chunk of an evaluation is"
     );
 }
 

@@ -372,3 +372,134 @@ fn a_check_built_once_more_is_judged_by_the_subtests_its_second_log_names() {
         "the subtest the build once more failed in wasn't named: {said}"
     );
 }
+
+/// The commit a stand-in's tree is once a case makes it clean.
+const COMMIT: &str = "fedcba9876543210fedc";
+
+// A check with no file the store holds is built from the flake by its
+// first build, and handed over again by that same word where another's
+// file was lost. Left as it was, that word read the tree as it stood
+// at each build, beside words pinned to the commit: one build of two
+// trees, the line naming only the pinned. Where the tree was its
+// commit every flake word names it, from the first build on.
+#[test]
+fn every_flake_word_of_a_tree_that_was_its_commit_names_that_commit() {
+    let stand_in = kept_as_files("obtaining-every-word-pinned", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+
+    let said = passed(&stand_in);
+
+    let flake = flake(&stand_in, Some(COMMIT));
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            changed.display()
+        ),
+        "a flake word of a tree that was its commit didn't name the commit, in the first \
+         build or handed over again: {said}"
+    );
+}
+
+// A file gone between the two builds is built from the flake too, and
+// at the commit as the lost ones are: built from the tree as it stands
+// by then, it would pass as something the run never compared under a
+// line that says the build is at the commit.
+#[test]
+fn a_file_gone_before_the_build_once_more_is_built_at_the_trees_commit_too() {
+    let stand_in = kept_as_files("obtaining-gone-at-its-commit", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+    fs::write(
+        stand_in.path("collected-later"),
+        format!("{}\n", new.display()),
+    )
+    .expect("written");
+
+    let said = passed(&stand_in);
+
+    let flake = flake(&stand_in, Some(COMMIT));
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {}^* {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            new.display(),
+            changed.display()
+        ),
+        "a file gone since the first build wasn't built at the commit the run compared: {said}"
+    );
+}
+
+/// A stand-in with `count` new checks, `n00` on, each kept as a file
+/// that Nix can't obtain, and nothing else changed.
+fn many_unobtained(test: &str, count: usize) -> StandIn {
+    let stand_in = StandIn::new(test);
+    stand_in.checks("base", BASE_ALONE);
+    let mut working = vec![r#""a": "a.drv""#.to_owned()];
+    let mut unobtained = String::new();
+    for check in 0..count {
+        let file = stand_in.path(&format!("n{check:02}.drv"));
+        fs::write(&file, "").expect("a derivation");
+        working.push(format!(r#""n{check:02}": "{}""#, file.display()));
+        unobtained.push_str(&format!("{}\n", file.display()));
+    }
+    stand_in.checks("working", &format!("{{{}}}", working.join(", ")));
+    fs::write(stand_in.path("unobtained"), unobtained).expect("written");
+    stand_in
+}
+
+/// A base of one check, which a case's tree leaves as it is.
+const BASE_ALONE: &str = r#"{"a": "a.drv"}"#;
+
+// Every check built once more is evaluated from the flake by one
+// evaluator, and an evaluation is held to chunks of forty by weight
+// and to the memory guard between them, so a gate's worth can't fill
+// a machine other work shares. A collection that outlasts the first
+// build can lose most of a gate's files at once: past what one chunk
+// weighs none is built once more, and the run fails saying how many
+// and that the store is to be looked at.
+#[test]
+fn more_lost_checks_than_one_evaluation_is_held_to_are_built_no_more_and_said() {
+    let within = many_unobtained("obtaining-within-a-chunk", 40);
+    let said = passed(&within);
+    assert_eq!(
+        within.built().lines().count(),
+        2,
+        "forty lost checks, as many as an evaluation is held to, weren't built once more: {said}"
+    );
+
+    let past = many_unobtained("obtaining-past-a-chunk", 41);
+    let ran = past.run(&BUILDING);
+    let said = text(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a run that lost more than is built once more passed: {said}"
+    );
+    assert_eq!(
+        past.built().lines().count(),
+        1,
+        "more lost checks than an evaluation is held to went to one evaluator: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: Nix couldn't obtain the derivations of 41 checks from the files it \
+             was handed, which built once more from the flake would weigh 41 in one evaluator \
+             where an evaluation is held to 40, so none is built once more and the run fails \
+             though no build of theirs failed; the store is to be looked at: n00, n01, n02, \
+             n03, n04, n05, n06, n07 and 33 more\n"
+        ),
+        "that too many were lost to build once more, and how many, wasn't said: {said}"
+    );
+}
