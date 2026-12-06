@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause;
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, WAITS, unreached};
 
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
 use super::{Machine, machine, scratch};
@@ -202,6 +202,50 @@ fn a_gone_machine_owed_many_resumes_costs_a_run_an_hour_for_them_all() {
         [C1, C2, C3].map(|name| gave(name, "mac", Gift::Resume)),
         "back in reach, the first is given when the wait ends, and the rest follow it in \
          the same look once it has landed"
+    );
+}
+
+#[test]
+fn a_restart_takes_up_each_machines_wait_where_it_stood() {
+    let state = scratch("carry-kept-waits");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    resumes_owed(&state, &[C1], &mut carrier, &mut here);
+    let failed = asleep_an_hour(&state, &mut carrier, &mut here);
+    carrier.keep(&state).expect("the waits are kept");
+    let due = Some(failed + AGAIN_MOST_MS);
+
+    let mut restarted = Carrier::kept(&state, failed + 5_000).expect("the waits are read");
+    assert_eq!(
+        restarted.again_at("mac", Gift::Resume, C1),
+        due,
+        "a restart waits out the hour the machine stood at, not a minute"
+    );
+    let asked = runs_on_mac(&here);
+    let early = carry(&mut restarted, &state, failed + AGAIN_MS, &mut here);
+    assert!(
+        early.is_empty() && runs_on_mac(&here) == asked,
+        "so it isn't tried a minute on: {early:?}"
+    );
+
+    assert_eq!(
+        Carrier::kept(&state, failed - 1)
+            .expect("the waits are read")
+            .again_at("mac", Gift::Resume, C1),
+        None,
+        "a wait kept from later than the clock reads now, as after it stepped back, is let go"
+    );
+    assert_eq!(
+        Carrier::kept(&scratch("carry-no-waits"), failed)
+            .expect("none kept is none waiting")
+            .again_at("mac", Gift::Resume, C1),
+        None,
+        "with nothing kept, nothing waits"
+    );
+    fs::write(state.join(WAITS), "{").expect("a torn file");
+    assert!(
+        Carrier::kept(&state, failed).is_err(),
+        "a torn file is said, not read as nothing kept"
     );
 }
 

@@ -63,8 +63,10 @@
 //! machine is never given up on, since
 //! mycelium says a laptop asleep is nowhere just as it says a room gone
 //! is, and a laptop that wakes still holds the stop until it's given the
-//! resume. How long each waits is kept only while pineapple serves, so a
-//! restart tries each at once and starts again from a minute.
+//! resume. How long each waits is kept in the state folder, so a restart
+//! takes each wait up where it stood: on 6 Dec, with a switch restarting
+//! pineapple every 20 minutes or so, each restart began the doubling again
+//! from a minute, and a wait never grew past 32 minutes.
 //!
 //! A stop is kept there under the same file name as here, never its id:
 //! a stop read from an answer that couldn't be read is kept apart from
@@ -89,6 +91,10 @@ use super::{Plan, Runs, quoted};
 /// The folder under the state folder where what each machine was given
 /// is kept.
 pub const CARRIED: &str = "carried";
+
+/// The file under the state folder where how long each machine waits is
+/// kept, so a restart takes each wait up where it stood.
+pub const WAITS: &str = "carry-waits.json";
 
 /// How long a machine that couldn't take a stop waits to be tried again
 /// the first time, in milliseconds, and the longest it waits to be given
@@ -149,11 +155,14 @@ pub struct Carrier {
     /// When each machine that couldn't take what it was given last
     /// failed, and how long it waits for a resume or an end, by its name.
     again: BTreeMap<String, Waiting>,
+    /// The waits as the state folder last kept them, so an unchanged one
+    /// isn't written again at each look.
+    on_disk: BTreeMap<String, Waiting>,
 }
 
 /// A machine that couldn't take what it was given, waiting to be tried
 /// again.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Waiting {
     /// When it last failed anything, in milliseconds: nothing is tried
     /// there within a minute of it, and a standing stop no later.
@@ -190,7 +199,91 @@ struct Here<'a> {
     at: u64,
 }
 
+impl Waiting {
+    /// The wait as the state folder keeps it, or none where it can't be
+    /// read whole.
+    fn read(kept: &Value) -> Option<Self> {
+        Some(Self {
+            failed_at: kept["failed_at"].as_u64()?,
+            backed_from: kept["backed_from"].as_u64()?,
+            wait: kept["wait"].as_u64()?.clamp(AGAIN_MS, AGAIN_MOST_MS),
+            tried: kept["tried"]
+                .as_array()?
+                .iter()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect(),
+        })
+    }
+
+    /// The wait as the state folder keeps it.
+    fn kept(&self) -> Value {
+        json!({
+            "failed_at": self.failed_at,
+            "backed_from": self.backed_from,
+            "wait": self.wait,
+            "tried": self.tried,
+        })
+    }
+}
+
 impl Carrier {
+    /// A carrier taking up the waits [`Carrier::keep`] left under `state`,
+    /// so a restart doesn't try every machine gone at once and begin its
+    /// wait again from a minute. A machine whose wait can't be read whole,
+    /// or whose last failure reads later than `at`, as after the clock
+    /// stepped back, waits on nothing, as it would with nothing kept.
+    ///
+    /// # Errors
+    ///
+    /// When the file is there but can't be read, or isn't JSON.
+    pub fn kept(state: &Path, at: u64) -> io::Result<Self> {
+        let text = match fs::read_to_string(state.join(WAITS)) {
+            Ok(text) => text,
+            // None kept yet, as before any machine first failed, is none
+            // waiting.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(error) => return Err(error),
+        };
+        let kept: Value = serde_json::from_str(&text).map_err(io::Error::other)?;
+        let again: BTreeMap<String, Waiting> = kept["machines"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(machine, waiting)| Some((machine.clone(), Waiting::read(waiting)?)))
+            .filter(|(_, waiting)| waiting.failed_at <= at && waiting.backed_from <= at)
+            .collect();
+        Ok(Self {
+            on_disk: again.clone(),
+            again,
+        })
+    }
+
+    /// Keeps how long each machine waits under `state`, for
+    /// [`Carrier::kept`] to take up after a restart, when it has changed
+    /// since it was last kept.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written; it's tried again at the next call.
+    pub fn keep(&mut self, state: &Path) -> io::Result<()> {
+        if self.again == self.on_disk {
+            return Ok(());
+        }
+        let machines: serde_json::Map<String, Value> = self
+            .again
+            .iter()
+            .map(|(machine, waiting)| (machine.clone(), waiting.kept()))
+            .collect();
+        let path = state.join(WAITS);
+        let written = path.with_extension("new");
+        fs::write(&written, format!("{:#}\n", json!({ "machines": machines })))?;
+        fs::rename(&written, &path)?;
+        self.on_disk = self.again.clone();
+        Ok(())
+    }
+
     /// Gives each other machine, from `host`, every live stop under
     /// `state` as its record stands now, and the end of each it was given
     /// that is kept here no longer, at `at` in milliseconds; answers each

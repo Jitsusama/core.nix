@@ -254,9 +254,16 @@ fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
 /// the machines couldn't all be listed each time that changes, not each
 /// time it looks.
 fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
-    let mut carrier = pause::carry::Carrier::default();
+    let mut carrier = pause::carry::Carrier::kept(state, now_ms()).unwrap_or_else(|error| {
+        eprintln!(
+            "<4>couldn't read how long each machine waits to be given a stop again, so each \
+             is tried at once: {error}"
+        );
+        pause::carry::Carrier::default()
+    });
     let mut told = Told::default();
     let mut unlisted = Vec::new();
+    let mut unkept = String::new();
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
         let at = now_ms();
@@ -278,6 +285,17 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                 eprintln!("{}", carried_line(&one, wait));
             }
         }
+        let keeping = match carrier.keep(state) {
+            Ok(()) => String::new(),
+            Err(error) => error.to_string(),
+        };
+        if keeping != unkept && !keeping.is_empty() {
+            eprintln!(
+                "<4>couldn't keep how long each machine waits, so a restart tries each at \
+                 once: {keeping}"
+            );
+        }
+        unkept = keeping;
         std::thread::sleep(CARRY_EVERY);
     }
 }
