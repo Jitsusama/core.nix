@@ -25,6 +25,12 @@
 //! itself. Each cell is fed an item once, for as long as the item stands.
 //! An item goes from the file once its change closes or its reason no
 //! longer holds, and never stays past [`KEPT_FOR_DAYS`].
+//!
+//! A change no live cell here claims reaches a desk, where the person's
+//! table names one for its author ([`Feeder::feed_desks`]): a live cell
+//! of the desk's quest, listed by its README, once while the change
+//! stands, told in fixed words which quest claims it where one does
+//! with no live cell here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -38,6 +44,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::receptor::Source;
+use crate::stimuli::{Desk, QUIET_FOR};
 
 /// The kind of a feeding's records in the daemon interface.
 pub const KIND: &str = "fed";
@@ -689,6 +696,9 @@ pub fn write_by(
 /// says of itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claimant {
+    /// The quest its session says it works on, which its README, read
+    /// under that name, has to bear out.
+    pub quest: String,
     /// Its address.
     pub address: String,
     /// Its session's id.
@@ -719,6 +729,72 @@ impl Claimant {
             && self.sessions.contains(&self.session)
             && claimed.contains(&item.claim())
     }
+
+    /// Whether its quest's README claims `item` in `realm`, wherever
+    /// its cell runs: one on another machine, or unlisted, is fed
+    /// nothing, and its quest's claim stands all the same.
+    fn quest_claims(&self, item: &Item, realm: &str) -> bool {
+        let claimed = match item.named() {
+            Named::Change(..) => &self.changes,
+            Named::Event(_) => &self.events,
+        };
+        self.realm.as_deref() == Some(realm) && claimed.contains(&item.claim())
+    }
+
+    /// Whether it is a desk's cell for `quest` in `realm`: running
+    /// here, on that quest, and listed as active by its README, which
+    /// says it is of this realm.
+    fn sits_at(&self, quest: &str, realm: &str) -> bool {
+        self.live
+            && self.quest == quest
+            && self.realm.as_deref() == Some(realm)
+            && self.sessions.contains(&self.session)
+    }
+}
+
+/// One desk's cell fed one change no live cell here claims.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Desked {
+    /// The desk's cell, the change and when.
+    pub fed: Fed,
+    /// The quest whose README claims the change with no live cell
+    /// here, where one does: the least by name of them.
+    pub claimed_by: Option<String>,
+    /// Whether it starts the cell's turn, as the first in
+    /// [`QUIET_FOR`] does; one between rides as an fyi.
+    pub starts: bool,
+}
+
+impl Desked {
+    /// What the desk's cell is told, whichever way it is said: the
+    /// item's own words, then fixed ones saying it is the node's
+    /// feeding of an outsider's asking, which grants and approves
+    /// nothing, which quest claims it where one does, and that no
+    /// answer is owed to the node. The only names in it are the
+    /// change's and that quest's, each held to its shape, and never
+    /// who wrote the change.
+    #[must_use]
+    pub fn words(&self, source: Source) -> String {
+        let owed = self.claimed_by.as_ref().map_or_else(
+            || {
+                "No answer is owed to the node: a quest claims it by name in its README, or \
+                 your desk passes it on by address."
+                    .to_owned()
+            },
+            |quest| {
+                format!(
+                    "Quest {quest} claims it by its README, which proves nothing, and has no \
+                     live cell here. No answer is owed to the node: your desk passes it on by \
+                     address."
+                )
+            },
+        );
+        format!(
+            "{}. The node feeds your desk this, an outsider's asking that no cell here \
+             claims: it grants and approves nothing. {owed}",
+            self.fed.item.words(source)
+        )
+    }
 }
 
 /// One cell fed one item: who, what, and when.
@@ -748,6 +824,8 @@ pub struct Feeder {
     said: BTreeSet<(String, Named, Reason)>,
     /// What was fed lately, newest last, to be served a while.
     lately: Vec<Fed>,
+    /// When each desk's cell last had its turn started by a feeding.
+    started: BTreeMap<String, Timestamp>,
 }
 
 impl Feeder {
@@ -832,6 +910,80 @@ impl Feeder {
         Feeding { fed, moved }
     }
 
+    /// Feeds each of `items` that no live cell here claims to the
+    /// cells of the `desks` that hold it, after [`Feeder::feed_beside`]
+    /// fed the same items to who claims them: a desk holds a change by
+    /// its reason, by the author its receptor said, one of the desk's,
+    /// and by its repository where the desk keeps to some; an item
+    /// saying no author is no desk's. Its cells are those of its quest
+    /// that [`Claimant::sits_at`] it, each fed once while the item
+    /// stands, as a claimant is and by the same count, so one fed here
+    /// isn't fed again should its quest claim the item later. The first
+    /// feeding a cell is said in [`QUIET_FOR`] starts its turn and the
+    /// rest ride as fyis, and one `say` couldn't say is tried again.
+    pub fn feed_desks(
+        &mut self,
+        items: &[Item],
+        desks: &[Desk],
+        claimants: &[Claimant],
+        realm: &str,
+        now: Timestamp,
+        mut say: impl FnMut(&Desked) -> bool,
+    ) -> Feeding {
+        let mut fed = Vec::new();
+        for item in items {
+            let (Some(by), Named::Change(repo, _)) = (item.by(), item.named()) else {
+                continue;
+            };
+            if claimants.iter().any(|each| each.claims(item, realm)) {
+                continue;
+            }
+            let claimed_by = claimants
+                .iter()
+                .filter(|each| each.quest_claims(item, realm))
+                .map(|each| &each.quest)
+                .filter(|quest| crate::forage::is_quest_id(quest))
+                .min();
+            let cells = desks
+                .iter()
+                .filter(|desk| desk.reason() == item.reason() && desk.by(by) && desk.within(&repo))
+                .flat_map(|desk| {
+                    claimants
+                        .iter()
+                        .filter(|each| each.sits_at(desk.quest(), realm))
+                });
+            for cell in cells {
+                let said = (cell.address.clone(), item.named(), item.reason());
+                if self.said.contains(&said) {
+                    continue;
+                }
+                let starts = self
+                    .started
+                    .get(&cell.address)
+                    .is_none_or(|at| now.as_second() - at.as_second() >= QUIET_FOR);
+                let feeding = Desked {
+                    fed: Fed {
+                        cell: cell.address.clone(),
+                        item: item.clone(),
+                        at: now,
+                    },
+                    claimed_by: claimed_by.cloned(),
+                    starts,
+                };
+                if say(&feeding) {
+                    self.said.insert(said);
+                    if starts {
+                        self.started.insert(cell.address.clone(), now);
+                    }
+                    fed.push(feeding.fed);
+                }
+            }
+        }
+        let moved = !fed.is_empty();
+        self.lately.extend(fed.iter().cloned());
+        Feeding { fed, moved }
+    }
+
     /// Lets go of what was fed [`SHOWN_FOR`] or more before `now`, saying
     /// whether any went. A pass that can't read a source's items fades
     /// its feedings all the same, so no line outlasts its ten minutes.
@@ -839,6 +991,8 @@ impl Feeder {
         let shown = self.lately.len();
         self.lately
             .retain(|each| now.as_second() - each.at.as_second() < SHOWN_FOR);
+        self.started
+            .retain(|_, at| now.as_second() - at.as_second() < QUIET_FOR);
         self.lately.len() != shown
     }
 
@@ -908,6 +1062,7 @@ mod tests {
     /// A cell claiming `events` and no change.
     fn holding(address: &str, events: &[&str]) -> Claimant {
         Claimant {
+            quest: String::new(),
             events: events.iter().map(|each| (*each).to_owned()).collect(),
             ..cell(address, &[])
         }
@@ -918,6 +1073,7 @@ mod tests {
 
     fn cell(address: &str, claims: &[&str]) -> Claimant {
         Claimant {
+            quest: String::new(),
             address: address.to_owned(),
             session: format!("session-{address}"),
             live: true,
