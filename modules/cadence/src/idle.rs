@@ -108,6 +108,16 @@ pub const WAKE_AFTER: i64 = 20 * 60;
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
 
+/// How long after a wake to its quest a spell may begin and be the
+/// wake's answer, in seconds: ten minutes, the two ticks after the
+/// wake's own. One whose turns ran on past them was under way at two
+/// ticks running, which is work and no answer (`told::ANSWERS_WITHIN`).
+/// Held to the wake's whole two hours, one that took its quest up,
+/// worked a hundred and ten minutes and stopped was never asked again
+/// in that spell, and its orchestrator was told that its turns since
+/// the wake had moved nothing.
+pub const ANSWER_FOR: i64 = 10 * 60;
+
 /// Whether a resting cell's next step, starting at `starts`, is due at
 /// `now` as the hour's idle-cells measure counts it: in the `IDLE_FOR`
 /// after its start. A start passed longer ago is read for days by
@@ -653,15 +663,18 @@ fn wakes(
 }
 
 /// Whether the spell begun at `since` is one an answer to `w`, a wake to
-/// a session's quest, began: after the wake, and inside the two hours
-/// the wake holds another back. So the wake is this stretch's own: one
-/// from the day before, its session at work since, or first seen two
-/// hours idle after a night's pause, counts for nothing, and that
-/// session is asked first as ever. It is measured from the wake, never
-/// from how long the spell has run: held to two hours of the spell, the
-/// tick two hours after the wake, a minute short of them, asked again.
+/// a session's quest, began: after the wake, and within `ANSWER_FOR`
+/// of it. So the wake is this stretch's own, and what followed it an
+/// answer: one from the day before, its session at work since, or
+/// first seen two hours idle after a night's pause, counts for
+/// nothing, and neither does one whose session worked on past an
+/// answer's time before it stopped. Each of those is asked as ever,
+/// once the wake's two hours are out. It is measured from the wake to
+/// the spell's start, never from how long the spell has run: held to
+/// two hours of the spell, the tick two hours after the wake, a
+/// minute short of them, asked again.
 fn answered(w: &Woken, since: i64) -> bool {
-    (1..IDLE_FOR).contains(&(since - w.at))
+    (1..ANSWER_FOR).contains(&(since - w.at))
 }
 
 /// Whether `by`'s line on `s`, naming no step in the spell begun at

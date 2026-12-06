@@ -387,6 +387,41 @@ fn one_that_answers_its_quest_wake_is_told_of_not_asked_again() {
 }
 
 #[test]
+fn one_that_worked_on_past_an_answers_time_is_asked_again_as_before() {
+    // Woken to its quest, one whose spell began a second inside the
+    // ten minutes an answer takes is left to its orchestrator's line.
+    // One that took the quest up and worked on to the second they end
+    // is asked again two hours after the wake, as it was before: left
+    // to that line, it was never asked in the spell, and its
+    // orchestrator was told its turns since the wake moved nothing.
+    // The ticks start once each spell has begun.
+    for (began, asked, last) in [
+        (NOW + ANSWER_FOR - 1, false, 30),
+        (NOW + ANSWER_FOR, true, 25),
+    ] {
+        let mut told = Told::default();
+        let woken = due(&[stepless(NOW - WAKE_AFTER)], &mut told, NOW, clock);
+        let every: Vec<i64> = (2..=last).map(|tick| NOW + tick * 300).collect();
+        assert!(
+            every.contains(&(NOW + IDLE_FOR)),
+            "no tick two hours after the wake"
+        );
+        let tells = ticks(&mut told, &[stepless(began)], &every);
+        assert!(
+            woken.len() == 1 && tells.len() == 1 && tells[0].wakes == asked,
+            "a spell begun {} s after its quest wake was asked again, or left to its \
+             orchestrator's line, the wrong way round: {tells:?}",
+            began - NOW
+        );
+        assert!(
+            !asked || tells[0].text.contains("has sat idle 1 h 50 min"),
+            "it wasn't asked again at the tick two hours after its wake: {}",
+            tells[0].text
+        );
+    }
+}
+
+#[test]
 fn a_quest_wake_of_another_stretch_leaves_none_to_its_orchestrators_line() {
     // Woken to its quest and heard of, it works on through the night's
     // pause, and is first seen again three hours idle: asked first, as
