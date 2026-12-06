@@ -8,8 +8,14 @@
 //! than an hour of it; and each one still idle two hours past it is named to
 //! the orchestrator its presence names, once the question has had twenty
 //! minutes to take. A session is asked once for each step and told of
-//! once for each idle spell. On 18 November OX4WFV sat idle from 07:52 to
-//! 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
+//! once for each idle spell, and once a day only for a step it was asked
+//! of or while it is spared its wake, until it is seen naming another
+//! step, on another quest or spared no longer, or two ticks running find
+//! it under way: each turn begins a spell, so on 6 December
+//! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
+//! held none, and its orchestrator was told at 01:22, the old ask cited,
+//! that it had sat idle two hours. On 18 November OX4WFV sat idle from
+//! 07:52 to 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
 //! two hours, and each host restart began its spell again. That evening
 //! SEYNT2 sat idle from 20:25 to 23:11 unwoken, naming no step and with
 //! two alarm loops running for hours. Everything here is a decision over
@@ -17,15 +23,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
-
 use crate::ANSWERS_GO;
 use crate::mesh::Presence;
 
 pub mod dated;
 mod tell;
+mod told;
 
 pub use tell::wake;
+pub use told::{Told, Woken};
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -185,6 +191,8 @@ pub struct Quiet {
     /// When its last turn ended, in seconds, as its presence says; none
     /// once the presence's day began again at midnight.
     pub turned: Option<i64>,
+    /// Whether a run of it is under way, as its presence's state says.
+    pub busy: bool,
     /// When its idle spell began, as far as what was read says: its last
     /// turn's end, else its log's last write, else its pi's start. A
     /// restart begins no spell, since a session resumed idle is as idle as
@@ -256,6 +264,7 @@ impl Quiet {
             listening: p.state == "listening" && !parked,
             running: this_boot && runs(p),
             turned,
+            busy: p.state == "busy",
             since: ended.or(started),
             started,
             unstarted: started.is_some() && ended < started,
@@ -283,6 +292,12 @@ impl Quiet {
         if self.spared || (self.working && now - since < WORKS_AT_MOST) {
             return None;
         }
+        self.named()
+    }
+
+    /// The step it names now, the empty step where it names none on its
+    /// quest; none while it waits on an answer or on Joel.
+    fn named(&self) -> Option<&str> {
         self.next.as_deref().or(self.stepless.then_some(""))
     }
 
@@ -318,49 +333,6 @@ impl Quiet {
             None => format!("{whose} last turn ended at {}", clock(since)),
         }
     }
-}
-
-/// A step a session was asked to take up: the spell it was asked in, when,
-/// and the step, so it isn't asked of the same step twice.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Woken {
-    pub since: i64,
-    pub at: i64,
-    /// The step, or empty when it was woken to its quest, naming none.
-    #[serde(default)]
-    pub next: String,
-    /// When it was last woken to its quest, so one going back and forth
-    /// between a step and none is woken to its quest at most once in
-    /// `IDLE_FOR`, and its orchestrator hears of it in time.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub to_quest: Option<i64>,
-}
-
-impl Woken {
-    /// Whether it asked the session of `next`, a step starting at `starts`:
-    /// a wake before the step's start, as one before this read starts
-    /// gave, didn't ask it of the step.
-    #[must_use]
-    pub fn asked_of(&self, next: &str, starts: Option<i64>) -> bool {
-        self.next == next && starts.is_none_or(|starts| self.at >= starts)
-    }
-}
-
-/// The spells already told and steps already woken to, by session, so
-/// each is done once.
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct Told {
-    #[serde(default)]
-    pub spells: BTreeMap<String, i64>,
-    #[serde(default)]
-    pub woken: BTreeMap<String, Woken>,
-    /// The end of the last turn each session's presence named, so a spell
-    /// read once it names none begins no earlier: on 19 November a host
-    /// restart left 04TNWT's presence naming no turn, and the spell it was
-    /// woken in the day before, which its turns since had ended, was read
-    /// as 16 h 28 min idle.
-    #[serde(default)]
-    pub turns: BTreeMap<String, i64>,
 }
 
 /// A line for a session itself, to wake it, or for its orchestrator.
@@ -407,21 +379,36 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
         told.woken.remove(&tell.session);
     } else {
         told.spells.remove(&tell.session);
+        told.heard.remove(&tell.session);
     }
 }
 
 /// Keeps in `told` each of `sessions`' last turn, forgetting a session no
 /// longer seen, since its spell needn't be remembered, so a spell still
 /// reads from its true last turn once the presence names none after
-/// midnight. It runs under a pause too, which
-/// stops only what is sent: a session woken at 17:50 that works until
-/// 23:50 under the night's pause is otherwise read at 09:00 as idle since
-/// before 18:00.
-pub fn watch(sessions: &[Quiet], told: &mut Told) {
+/// midnight. What an orchestrator heard of one is forgotten as well once
+/// it is seen naming another step, on another quest or spared no longer,
+/// or once the ticks, of which this is the one at `now`, have seen it
+/// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since
+/// makes its next idleness news, where an answer that moved nothing
+/// doesn't. It runs under a pause too, which stops only what is sent: a
+/// session woken at 17:50 that works until 23:50 under the night's pause
+/// is otherwise read at 09:00 as idle since before 18:00.
+pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
+    for s in sessions {
+        if let Some(heard) = told.heard.get_mut(&s.session) {
+            heard.sees(s, now);
+        }
+    }
+    told.heard.retain(|session, heard| {
+        sessions
+            .iter()
+            .any(|s| &s.session == session && heard.stands(s))
+    });
     for s in sessions {
         if let Some(turned) = s.turned {
             let last = told.turns.entry(s.session.clone()).or_insert(turned);
@@ -439,7 +426,7 @@ pub fn due(
     now: i64,
     clock: impl Fn(i64) -> String,
 ) -> Vec<Tell> {
-    watch(sessions, told);
+    watch(sessions, told, now);
     let mut tells = wakes(sessions, told, now, &clock);
     for s in sessions {
         let (Some(by), Some(since)) = (s.led(), spell(s, told)) else {
@@ -468,6 +455,12 @@ pub fn due(
         if step.is_some() && woken.as_ref().is_none_or(|w| now - w.at < WAKE_AFTER) {
             continue;
         }
+        // Each turn begins a spell, so one that answers and sits again with
+        // the step it was asked of, or still spared, is heard of once.
+        if told.has_heard(s, step, by, now) {
+            continue;
+        }
+        told.hears(s, step, by, now);
         told.spells.insert(s.session.clone(), since);
         let minutes = (now - since) / 60;
         let on = s
@@ -575,6 +568,7 @@ fn wakes(
         );
         let minutes = (now - since) / 60;
         let (h, m) = (minutes / 60, minutes % 60);
+        let hears = told.promise(s, next, by, now);
         // Its work's end would have woken it, so one still running past
         // the hour is said, in case it is what the session waits on.
         let how = if s.working {
@@ -596,7 +590,7 @@ fn wakes(
                  conclude` it, or `quest park` with a note if closing it is another's; if \
                  its work moved to another session, `quest session-detach` this one. {READ_BY} \
                  Answer this with re, saying which. \
-                 {ANSWERS_GO} {by} hears of it at two hours idle.",
+                 {ANSWERS_GO} {hears}",
                 address = s.address,
                 quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
             )
@@ -609,7 +603,7 @@ fn wakes(
                  the background, say when it ends and leave the quest moving; if it is \
                  another's, hand it to them by name. \
                  {READ_BY} Answer this with re, saying which. \
-                 {ANSWERS_GO} {by} hears of it at two hours idle.",
+                 {ANSWERS_GO} {hears}",
                 address = s.address,
                 next = quoted(next),
             )
