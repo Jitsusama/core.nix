@@ -615,8 +615,12 @@ in
         what it names, and `ahead` while the spacing after a switch holds
         the ask: ahead it may have the system built and signed elsewhere
         and print nothing, bringing it in only at the ask, so a system a
-        newer one overtakes is never copied. None to have the follower's
-        asks built as any other.
+        newer one overtakes is never copied; that counts the heads as
+        looked at ahead, said once, and the command isn't run again at
+        them until the ask. Only `ahead` may hold a copy back: none, or
+        any other word, is the ask, since a follower from before this sets
+        none and a command run by hand hears none. None to have the
+        follower's asks built as any other.
       '';
     };
     health = mkOption {

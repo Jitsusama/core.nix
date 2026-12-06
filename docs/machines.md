@@ -358,7 +358,13 @@ for, and one whose ask failed or was refused waits by its path as one at
 the heads waits at them. Files that don't name whole commits are asked
 at the heads looked at, for the daemon to refuse. While the command
 names none, or fails, it asks nothing at those heads, so nothing is
-built here, and says why once. A command that prints a system behind
+built here, and says why once. While the spacing after a switch holds
+the ask it runs the command ahead, with `UPDATE_TO_MAIN_LOOK=ahead` in
+its environment, and `ask` at the ask: ahead the command may have the
+system built and signed elsewhere and name nothing, bringing it in only
+at the ask, which counts the heads as looked at ahead, says so once and
+runs the command no more at them until the ask. Only `ahead` may hold a
+copy back; none, or any other word, is the ask. A command that prints a system behind
 the heads wants a follower that asks for it this way: an older one is
 refused each time, so the command prints one only once the machine runs
 this follower, and stops before going back past it. Where the daemon has refused

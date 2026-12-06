@@ -412,7 +412,8 @@ impl Follower {
     /// elsewhere restarts nothing here, so only the ask waits. It's had
     /// once at each heads, only at heads the machine doesn't run, and not
     /// after a refusal for a load, a call or a battery, which a copy into
-    /// the store would add to.
+    /// the store would add to. A command that names nothing ahead, as it
+    /// may (`Look::Ahead`), counts them as had too (`looked_ahead`).
     pub fn should_build_ahead(
         &mut self,
         heads: &Followed,
@@ -425,6 +426,32 @@ impl Follower {
             && !self.busy
             && self.behind(heads)
             && self.built_ahead.as_ref() != Some(heads)
+    }
+
+    /// Which look, if any, the command for a system built elsewhere is
+    /// run in at these heads, where `elsewhere` says the machine has one:
+    /// the ask where it would ask, else ahead where the spacing after a
+    /// switch holds the ask and it has these heads built elsewhere then.
+    pub fn look(
+        &mut self,
+        heads: &Followed,
+        ended: &str,
+        now: Instant,
+        every: Duration,
+        elsewhere: bool,
+    ) -> Option<Look> {
+        if self.should_ask(heads, ended, now, every) {
+            return Some(Look::Ask);
+        }
+        (elsewhere && self.should_build_ahead(heads, ended, now, every)).then_some(Look::Ahead)
+    }
+
+    /// Counts these heads as looked at ahead where the command named
+    /// nothing ahead, as it may, so it isn't run again at each look until
+    /// the ask: it has had the system built elsewhere, and brings it in
+    /// then.
+    pub fn looked_ahead(&mut self, heads: &Followed) {
+        self.built_ahead = Some(heads.clone());
     }
 
     /// Counts a system built elsewhere at `at` as had ahead at a look at
@@ -793,8 +820,21 @@ pub fn built_elsewhere(
 }
 
 /// The name of the word in its environment that tells a command for a
-/// system built elsewhere which look runs it (`Look`).
+/// system built elsewhere which look runs it (`Look`). Only `ahead` may
+/// hold a copy back: none, or any other word, is the ask, since a
+/// follower from before this sets none.
 pub const LOOK: &str = "UPDATE_TO_MAIN_LOOK";
+
+/// What a look comes to where the command named no system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NamedNone {
+    /// At the ask: nothing is asked, for this why, said once until it
+    /// changes.
+    Unbuilt(&'static str),
+    /// Ahead: the command has the system built elsewhere and brings it
+    /// in at the ask, so the heads count as looked at ahead, said once.
+    LookedAhead,
+}
 
 /// Which look runs a command for a system built elsewhere, told it as
 /// `LOOK`. On 6 December a machine's home line took ten copies of signed
@@ -819,6 +859,22 @@ impl Look {
             Look::Ask => "ask",
         }
     }
+
+    /// What this look comes to where the command named no system.
+    pub fn named_none(self) -> NamedNone {
+        match self {
+            Look::Ask => NamedNone::Unbuilt("no system is built elsewhere at these heads yet"),
+            Look::Ahead => NamedNone::LookedAhead,
+        }
+    }
+}
+
+/// Says the follower looked ahead at `heads` and the command brought
+/// nothing in, as it may until the ask.
+pub fn looked_ahead_at(heads: &Followed) -> String {
+    let at = asking_at(heads, None);
+    let at = at.strip_prefix("asking at ").unwrap_or(&at);
+    format!("looked ahead at {at}; the command brings nothing in until the ask")
 }
 
 /// The most of each stream a command for a system built elsewhere says
@@ -1883,23 +1939,83 @@ pub(crate) mod tests {
     fn a_command_for_a_system_built_elsewhere_is_told_which_look_runs_it() {
         let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
         let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
-        // As a door may ask ahead and copy only at the ask.
-        let script = format!("[ \"${LOOK}\" = ask ] && echo {system}; true");
+        // As a door may ask ahead and copy only at the ask, holding back on
+        // ahead alone, so a follower that says no word still has it copy.
+        // The name is spelt out, since doors read it by name.
+        let script = format!("[ \"$UPDATE_TO_MAIN_LOOK\" = ahead ] || echo {system}");
         assert_eq!(
             built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ask),
             Ok(Some(system.clone())),
-            "a command asked at once wasn't told it was the ask"
+            "a command asked at once was told it looked ahead"
         );
         assert_eq!(
             built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ahead),
             Ok(None),
             "a command run ahead of the ask wasn't told it looked ahead"
         );
-        let script = format!("[ \"${LOOK}\" = ahead ] && echo {system}; true");
+        let script = format!("[ \"$UPDATE_TO_MAIN_LOOK\" = ask ] && echo {system}; true");
         assert_eq!(
-            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ahead),
+            built_elsewhere(&built_by(&script), &heads, WITHIN, Look::Ask),
             Ok(Some(system)),
-            "a command run ahead heard some other word than ahead"
+            "a command asked at once heard some other word than ask"
+        );
+    }
+
+    #[test]
+    fn a_command_naming_nothing_is_said_at_the_ask_and_looked_at_once_ahead() {
+        assert_eq!(
+            Look::Ask.named_none(),
+            NamedNone::Unbuilt("no system is built elsewhere at these heads yet"),
+            "a command naming nothing at the ask wasn't said as unbuilt"
+        );
+        assert_eq!(
+            Look::Ahead.named_none(),
+            NamedNone::LookedAhead,
+            "a command naming nothing ahead wasn't counted as looked at ahead"
+        );
+        assert_eq!(
+            looked_ahead_at(&at("a")),
+            "looked ahead at core@a; the command brings nothing in until the ask",
+            "a look ahead that brought nothing in didn't say its heads"
+        );
+    }
+
+    #[test]
+    fn the_ask_is_its_own_look_and_the_spacing_after_a_switch_looks_ahead_once() {
+        let mut f = Follower::default();
+        let t = Instant::now();
+        assert_eq!(
+            f.look(&at("a"), "", t, EVERY, true),
+            Some(Look::Ask),
+            "heads it would ask at weren't looked at as the ask"
+        );
+        f.saw_switch(t);
+        let soon = t + LOOK_EVERY;
+        assert_eq!(
+            f.look(&at("a"), "", soon, EVERY, false),
+            None,
+            "a machine with nothing built elsewhere looked ahead"
+        );
+        assert_eq!(
+            f.look(&at("a"), "", soon, EVERY, true),
+            Some(Look::Ahead),
+            "the spacing after a switch didn't look ahead"
+        );
+        f.looked_ahead(&at("a"));
+        assert_eq!(
+            f.look(&at("a"), "", soon + LOOK_EVERY, EVERY, true),
+            None,
+            "heads looked at ahead, the command naming nothing, were looked at again"
+        );
+        assert_eq!(
+            f.look(&at("b"), "", soon + LOOK_EVERY, EVERY, true),
+            Some(Look::Ahead),
+            "heads that moved after a look ahead weren't looked at"
+        );
+        assert_eq!(
+            f.look(&at("a"), "", t + SWITCH_EVERY, EVERY, true),
+            Some(Look::Ask),
+            "heads looked at ahead weren't asked for once the spacing ended"
         );
     }
 
