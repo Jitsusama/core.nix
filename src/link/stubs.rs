@@ -1362,4 +1362,69 @@ mod tests {
              each stub told stands through the hold"
         );
     }
+
+    /// `count` machines' names that begin with `letter`, in order.
+    fn named(letter: char, count: usize) -> Vec<String> {
+        (0..count).map(|n| format!("{letter}{n:03}")).collect()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_that_came_back_waits_afresh_the_next_time_it_leaves() {
+        // The round on a room saying a sibling gone once it stayed out:
+        // a sibling on an older build ends and returns many times an
+        // hour, and a wait kept from its last return would be spent
+        // when it next left, so the second return moved what is said.
+        let held = Duration::from_secs(20);
+        let wren = || vec!["wren".to_owned()];
+        let mut linked = Linked::default();
+        linked.here = linked.saying(wren(), |_| true, held);
+        linked.here = linked.saying(Vec::new(), |_| true, held);
+        assert_eq!(linked.here, wren(), "wren left and is said still");
+
+        tokio::time::advance(Duration::from_secs(15)).await;
+        linked.here = linked.saying(wren(), |_| true, held);
+        assert!(linked.leaving.is_empty(), "wren came back, so none waits");
+        linked.here = linked.saying(Vec::new(), |_| true, held);
+        tokio::time::advance(Duration::from_secs(15)).await;
+
+        assert!(
+            !linked.leaves_due(|_| true, held),
+            "wren has been out 15 seconds this time, whatever it was the last"
+        );
+        assert_eq!(
+            linked.saying(Vec::new(), |_| true, held),
+            wren(),
+            "so it is said still"
+        );
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(linked.leaves_due(|_| true, held), "its time is up");
+        assert!(
+            linked.saying(Vec::new(), |_| true, held).is_empty(),
+            "and it is said gone"
+        );
+    }
+
+    #[test]
+    fn a_machine_said_still_takes_no_place_from_one_found_at_the_most_said() {
+        // The same round: what is said was cut to its most by name over
+        // those found and those said still together, so machines with
+        // no session left pushed out ones that had, and their home went
+        // on telling this machine stubs of sessions it holds itself.
+        let held = Duration::from_secs(20);
+        let mut linked = Linked::default();
+        linked.here = linked.saying(named('a', MOST), |_| true, held);
+
+        let found = named('b', MOST);
+        linked.here = linked.saying(found.clone(), |_| true, held);
+        assert_eq!(
+            linked.here, found,
+            "each machine found is said, and none of those that left"
+        );
+
+        linked.here = linked.saying(named('b', MOST - 1), |_| true, held);
+        assert_eq!(
+            linked.here, found,
+            "one that left is said still where there is room for it"
+        );
+    }
 }

@@ -32354,12 +32354,41 @@ mod tests {
         );
     }
 
+    // A room's own node that stops, as to take a build, ends its links
+    // with no drop marked and marks each session held through them out
+    // of reach (`store::stop_seeing_out_of_reach`), and the room's end
+    // with its home runs on apart. So no wait stands for a machine a
+    // session of which is held out of reach, whatever the links' marks
+    // say.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_at_once_whose_session_went_out_of_reach_unmarked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let (began, left) = (tokio::time::Instant::now(), now());
+        store::out_of_reach(&store, "wren", left, Some(left));
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        assert!(
+            link_stands(&store, "wren"),
+            "no drop was marked, so the marks say wren's link stands"
+        );
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's session is held out of reach, so skiff says at once that it links \
+             it no longer: {took:?}"
+        );
+    }
+
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
     // room is still not left the time an end is held with no word of
-    // its sessions from anywhere.
+    // its sessions from anywhere. Nothing tells of the drop, so a look
+    // finds it.
     #[tokio::test(start_paused = true)]
-    async fn a_room_says_a_sibling_gone_at_once_whose_link_dropped_after_its_session_ended() {
+    async fn a_room_says_a_sibling_gone_within_a_look_whose_link_dropped_after_its_session_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
@@ -32375,7 +32404,9 @@ mod tests {
         );
         // What skiff's own session starting brings is let by, a pass
         // for who started it among it: no change in presence tells of
-        // the drop, so only a look is left to find it.
+        // the drop, so only a look is left to find it. Long enough,
+        // since a look that asks only the time leaves this red, as it
+        // would not were that pass still to come.
         tokio::time::sleep(5 * LOOK_EVERY).await;
         let began = tokio::time::Instant::now();
         store.mark_ended("wren", now()).expect("the drop marked");
@@ -32416,6 +32447,17 @@ mod tests {
         assert!(
             !link_stands(&store, "wren"),
             "it dropped since, so none stands"
+        );
+        store.mark_admitted("wren", 3_000).expect("a link let in");
+        assert!(
+            !link_stands(&store, "wren"),
+            "one let in at the millisecond of the last drop reads as dropped, so \
+             nothing waits for it"
+        );
+        store.mark_admitted("wren", 3_001).expect("a link let in");
+        assert!(
+            link_stands(&store, "wren"),
+            "one let in a millisecond after the last drop stands"
         );
     }
 
