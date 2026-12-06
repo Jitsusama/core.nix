@@ -92,6 +92,24 @@ const SYSTEMD_RUN: [&str; 1] = ["/nonexistent/systemd-run"];
 const STOPPED: i32 = 124;
 const KILLED: i32 = 9;
 
+/// How `timeout` ends when it ran nothing: by the first where its own
+/// fork failed, and by the second where it found the program and
+/// couldn't run it. GNU timeout 9.12 did on 6 December, the first
+/// under a limit of one process, saying "fork system call failed:
+/// Resource temporarily unavailable". The second it gave for a
+/// program its asker may not run and for one named through a file,
+/// which stand, and gives for one the machine had no memory to run,
+/// which passes. Only its words tell those apart, in whatever
+/// language its shell speaks, so both are held as what passes is: a
+/// held asker reads the words and asks again, where one refused for
+/// a want that passed lost its place. A program that isn't there
+/// ends it 127, which stands and stays a refusal. A `systemctl` that
+/// ended by one of these itself would be held too: systemd 262's
+/// manual gives it the codes 0 to 4, and a `systemd-run` that waits
+/// on no unit, as none here does, its own failure alone.
+const UNFORKED: i32 = 125;
+const FOUND_UNRUN: i32 = 126;
+
 /// How much of a refusal is said on.
 const SAID_AT_MOST: usize = 300;
 
@@ -121,7 +139,8 @@ pub enum Failed {
     /// It was refused, or couldn't be made.
     Refused(String),
     /// It gave no answer: stopped at its bound, or never asked at
-    /// all, its program kept from running by a want that passes.
+    /// all, its program kept from running by a want that passes,
+    /// whether the program is the bound or what the bound runs.
     Silent(String),
     /// The unit was shown still stopping, so no start of it was made
     /// or taken.
@@ -270,7 +289,10 @@ impl Manager<'_> {
             Ok(status) if cut_off(status) => Err(Failed::Silent(format!(
                 "{asked} gave no answer in time and was stopped"
             ))),
-            Ok(_) => Err(Failed::Refused(format!("{asked} was refused"))),
+            Ok(status) => Err(never_run(&asked, status).map_or_else(
+                || Failed::Refused(format!("{asked} was refused")),
+                Failed::Silent,
+            )),
             Err(why) => Err(unrun(&asked, &why)),
         }
     }
@@ -355,13 +377,28 @@ impl Door {
 /// gave no answer where `timeout` stopped it, else the last line of its
 /// standard error, without control characters and cut short, as words
 /// from another program are wherever a session told to act reads them.
+/// That line is `timeout`'s own where it ran nothing, and is then a
+/// silence's and no refusal's.
 fn refusal(asked: &str, said: &Output) -> Failed {
     if cut_off(said.status) {
         return Failed::Silent(format!("{asked} gave no answer in time and was stopped"));
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
-    Failed::Refused(last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on))
+    match never_run(asked, said.status) {
+        Some(unsaid) => Failed::Silent(last.map_or(unsaid, said_on)),
+        None => Failed::Refused(
+            last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on),
+        ),
+    }
+}
+
+/// What is said of `asked` where it ended as `timeout` does when it
+/// ran nothing, and nothing where it ended any other way.
+fn never_run(asked: &str, status: ExitStatus) -> Option<String> {
+    let code = status.code()?;
+    matches!(code, UNFORKED | FOUND_UNRUN)
+        .then(|| format!("{asked} ended {code}, its program never run"))
 }
 
 /// How an ask or a start failed whose program, `asked`, couldn't be

@@ -544,12 +544,17 @@ fn an_ask_and_a_start_whose_program_couldnt_be_run_are_silent_as_they_are_told()
 // does, and is held all the same: `timeout` ends 126 for a want that
 // passes as well, only its words tell the two apart, and they are
 // another program's, in whatever language its shell speaks. They are
-// said on, so an asker held by what stands reads why.
+// said on, so an asker held by what stands reads why. The stand-in
+// bound answers the machine's door well, so an ask that went on to
+// it after a silence would be answered, and one refused is.
 #[test]
 fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
     let stand_ins = StandIns::new("unforked", "plain");
     let ended = |code: i32, said: &str| {
-        let script = format!("echo \"timeout: {said}\" >&2; exit {code}");
+        let script = format!(
+            "case \"$*\" in *--machine=*) exit 0 ;; esac\n\
+             echo \"timeout: {said}\" >&2; exit {code}"
+        );
         let bound = ["/bin/sh", "-c", &script, "timeout"];
         stand_ins.within(&bound, nothing, |manager| {
             (
@@ -582,10 +587,10 @@ fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
     let absent = "failed to run command 'systemctl': No such file or directory";
     let (asked, started) = ended(127, absent);
     assert!(
-        matches!(&asked, Err(Failed::Refused(told)) if *told == format!("timeout: {absent}"))
+        asked == Ok((Door::Machine("1001".to_owned()), String::new()))
             && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
-        "a program that isn't there wasn't a refusal of the ask and of the start: \
-         {asked:?}, {started:?}"
+        "a program that isn't there wasn't a refusal of the ask, which goes on to the \
+         machine's door, and of the start: {asked:?}, {started:?}"
     );
     assert_eq!(
         stand_ins.order(),
