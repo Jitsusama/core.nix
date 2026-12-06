@@ -200,6 +200,9 @@ pub struct Inputs {
     /// The account's home folder, which a folder to reopen in is said
     /// from.
     pub home: String,
+    /// The realm's map, by its address, where the daemon was started with
+    /// one, which each session's Map act opens its place on.
+    pub map: Option<String>,
     /// The windows daemon's `workspace` records, which say where each
     /// window's workspace is.
     pub workspaces: Held,
@@ -842,6 +845,7 @@ impl Inputs {
             needs: &to_dos,
             shape: &shaped,
             put_off: &put_off,
+            map: self.map.as_deref(),
         };
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);

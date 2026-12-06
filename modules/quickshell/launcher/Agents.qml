@@ -120,7 +120,7 @@ Provider {
         paced: provider.launcher
         make: (row, key) => provider.topStood(top.thing(row, key,
             Object.assign(provider.topReopens(row), provider.topDrawer(row),
-                provider.topNetwork(row))), row)
+                provider.topNetwork(row), provider.topStepOnly(row))), row)
         actMade: (key, one, row) => provider.topTalk(key, one, row)
             ?? provider.topGoTo(one)
             ?? provider.topCarryBack(key, one, row)
@@ -343,7 +343,10 @@ Provider {
             drawer: () => {
                 const acts = top.actsOf(row);
                 const steps = acts.some(one => one.step === "rows");
-                return top.actsNamed(provider.drawerOf(address), steps ? [] : acts, null);
+                const drawer = provider.drawerOf(address);
+                // Those that stand on its line: Map is a step inside (SessionRow.lined).
+                return steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
+                    top.actsNamed(drawer, acts, null), acts.map(one => one.key));
             },
             operands: () => {
                 const quest = QuestId.of(provider.sessionAt(address));
@@ -351,6 +354,15 @@ Provider {
                     : provider.copyOperand("fact:agent:address", address)];
             }
         };
+    }
+
+    // An orchestration's act served as a row inside it that its drawer's
+    // line leaves to the step inside, Map (SessionRow.lined): the drawer
+    // names a row stepping into rows by what's inside it (Showing.acted),
+    // so the row says so itself.
+    function topStepOnly(row) {
+        return row?.kind === "act" && !SessionRow.lined(String(row.thing ?? ""))
+            ? { stepOnly: true } : {};
     }
 
     // A network's row in Networks, whose y copies its short name, the one
@@ -1317,8 +1329,9 @@ Provider {
         // Return marked on the act it does, which for one paused is Resume,
         // not the first.
         const { ids, marked } = offeredOf(session);
+        // Those that stand on its line: Map is a step inside (SessionRow.lined).
         return Object.assign({}, drawer, {
-            acts: ids.map(id => ({
+            acts: ids.filter(id => SessionRow.lined(`verb:agent:${id}`)).map(id => ({
                 name: Words.name(`verb:agent:${id}`),
                 key: id === marked ? "\u21b5" : ""
             }))
@@ -1688,10 +1701,17 @@ Provider {
 
     // A session's own acts, in the order its row offers them, each steering
     // it through its inbox but Go To; an orchestrator's row is its
-    // session's, with its talks after them.
+    // session's, with its talks after them. One the daemon serves that
+    // this shell has no making of is passed over, and said once in the
+    // journal (SessionRow.madeOf).
     function sessionActs(session) {
-        return offeredOf(session).ids.map(id => sessionAct(session, id));
+        return SessionRow.madeOf(offeredOf(session).ids, id => sessionAct(session, id),
+            actsUnmade, id => console.info("launcher: agents was served an act this shell "
+                + `has no making of, and passed over it: ${id}`));
     }
+
+    // The served acts sessionActs passed over and said so of, by their ids.
+    readonly property var actsUnmade: ({})
 
     // What Close leaves of a session, its worktree or folder and its quest's
     // to-dos, as the agents daemon serves it with its row's Close (row.rs's
@@ -1806,7 +1826,8 @@ Provider {
         orchestrators.start(one);
     }
 
-    // One of a session's acts, by its id in SessionRow.js's acts. Go To
+    // One of a session's acts, by its id in SessionRow.js's acts, or null
+    // for an id this shell makes nothing of, as a newer daemon's. Go To
     // and Wake take the session as it stands when pressed, since its row
     // is kept while its window moves, and Switch would otherwise go to
     // the old one (Y2YBTS's review of #2521).
@@ -1875,6 +1896,18 @@ Provider {
             // The void is talked to on Super+S's line, its one place (lineOpened).
             talk: () => provider.isVoid(session.address) ? lineOpened("verb:agent:talk")
                 : talked(),
+            // Its place on the realm's map, in the browser, the launcher closing
+            // as Go To's does: what its row was served to open as it's pressed,
+            // the link the daemon's, so one served none opens nothing (Joel,
+            // 2026-12-05: "go from it to the web or a terminal").
+            map: () => act("map", { later: true, run: () => {
+                const served = rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts;
+                // The launcher has closed by now, so one that opened
+                // nothing, its row gone or served no link since the step
+                // in, says so in the journal.
+                if (!SessionRow.opened(served, "map", command => Niri.spawn(command)))
+                    console.info(`launcher: ${session.address}'s Map was served nothing to open`);
+            } }),
             // Wake keeps the launcher, its row reading as it will be at once,
             // since the session wakes in its own window without the focus.
             wake: () => act("wake", { stays: true, run: () => provider.wakeNow(current()) }),
@@ -1894,7 +1927,10 @@ Provider {
                 leaves: leaves(session), askedAs: session.address }, costly(session),
                 Words.ending("verb:agent:close")))
         };
-        return made[id]();
+        // Not made[id]?.(): with that, on niri, every act of a session
+        // came back as nothing and its row's Return read "open"
+        // (2026-12-05).
+        return SessionRow.madeBy(made, id);
     }
 
     // When a session started, as a clock says it, with its day when that

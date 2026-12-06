@@ -25,10 +25,16 @@
   # Ctrl+R +. Its last case holds the shell to wrapping the rows that moved
   # while it was shut a few a frame, each share in a frame of its own or on
   # the fallback's timer, the run asked as a kept opening's whose frame is
-  # drawn already, by the counts, frames and word it says.
+  # drawn already, by the counts, frames and word it says. The daemon is
+  # told of the realm's map, so a session's Map act, a step inside it,
+  # has a link, and a stand-in for xdg-open, which the sandbox has none
+  # of, writes what it was asked to open where the cases read it.
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
+    inputs = [
+      (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
+    ];
     given = [
       "MYCELIUM=${lib.getExe self.inputs.mycelium.packages.x86_64-linux.default}"
       "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"
@@ -433,7 +439,10 @@
       touch $out
     '';
 
-  # A pi session offers its acts as it stands, its drawer's times are
+  # A pi session offers its acts as it stands, its place on the map opened
+  # only as the link served with that act and left off its drawer's line
+  # of acts, an act served that the shell has no making of passed over and
+  # told of once, its drawer's times are
   # worded, and the sessions beside the one drawn are found to watch their
   # drawers ahead, as modules/quickshell/tests/session-row.qml holds
   # launcher/SessionRow.js and SessionDrawer.js to them in Qt's own engine, and

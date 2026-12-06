@@ -98,6 +98,11 @@ pub struct Known<'a> {
     /// Whether Joel put off what a session wants of him, for the hour
     /// Put It Off holds it (wants.rs's `PutOff`).
     pub put_off: &'a dyn Fn(Session) -> bool,
+    /// The realm's map, by its address, where the daemon was told of one
+    /// (`--map`): each session's place on it hangs from there. None where
+    /// the machine serves no map, so no row offers a link that leads
+    /// nowhere.
+    pub map: Option<&'a str>,
 }
 
 /// Where a row is placed: how deep, and whether it orchestrates others.
@@ -165,6 +170,11 @@ pub struct Row {
     /// the launcher ties what it says of the talk to the row; none
     /// where no talk waits.
     pub talk: Option<serde_json::Value>,
+    /// Its place on the realm's map, as a link a browser opens, where the
+    /// daemon was told of a map; none where it wasn't. Served only as
+    /// what its Map act opens (`act`).
+    #[serde(skip)]
+    pub on_map: Option<String>,
     pub ranked: Ranked,
 }
 
@@ -298,6 +308,27 @@ fn noted(session: Session, note: &str, words: &Words) -> String {
     }
 }
 
+/// What a session spent today as its row says it: its own, or all its
+/// quest's and those under it where it orchestrates, and nothing while
+/// the screen is shared.
+fn spent_said(session: Session, place: Place, known: &Known, words: &Words) -> String {
+    let quest = session.quest();
+    let spent = if known.sharing {
+        None
+    } else {
+        (known.spent)(session.id())
+    };
+    let family = if place.orchestrates && !quest.is_empty() && !known.sharing {
+        (known.family)(quest)
+    } else {
+        None
+    };
+    family.map_or_else(
+        || spent.unwrap_or_default(),
+        |all| words.agents.fill("allOf", &[("spent", &all)]),
+    )
+}
+
 /// A session's row, `place`d in the tree.
 pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row {
     let presence = session.presence();
@@ -321,20 +352,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     } else {
         words.agents.fill("under", &[("address", orchestrator)])
     };
-    let spent = if known.sharing {
-        None
-    } else {
-        (known.spent)(session.id())
-    };
-    let family = if place.orchestrates && !quest.is_empty() && !known.sharing {
-        (known.family)(quest)
-    } else {
-        None
-    };
-    let figure = family.map_or_else(
-        || spent.unwrap_or_default(),
-        |all| words.agents.fill("allOf", &[("spent", &all)]),
-    );
+    let figure = spent_said(session, place, known, words);
     let listed = place
         .orchestrates
         .then(|| (known.listed)(address))
@@ -369,6 +387,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     .chain(items.iter().cloned())
     .filter(|item| !item.said.is_empty())
     .collect();
+    let placed = on_map(known.map, address);
     Row {
         key: format!("agent:{address}"),
         name: title,
@@ -395,9 +414,10 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         } else {
             standing::returns(stands, windowed)
         },
-        acts: standing::acts(stands, windowed, session.here()),
+        acts: standing::acts(stands, windowed, session.here(), placed.is_some()),
         leaves: leaves(session, known, words),
         talk: None,
+        on_map: placed,
         ranked: Ranked {
             note: joined(&[&under, &noted]),
             side: said_of(&ranked_items),
@@ -428,8 +448,14 @@ impl Row {
     /// served ("Close 8IDU4E? Its worktree and 1 to-do stay."), and
     /// whether it costs enough to ask at all, by the session's turn.
     /// The launcher's own `costly` on Close is a stopgap this serves in
-    /// place of (modules/keys/language.toml).
+    /// place of (modules/keys/language.toml). Map asks the daemon nothing:
+    /// it's served as a link to open, whole (ready-rows.md's open act), so
+    /// the shell builds no link of its own, opens only what was served, and
+    /// a served row does it as any row's open act is done.
     pub fn act(&self, id: &str) -> Value {
+        if let Some(open) = self.on_map.as_ref().filter(|_| id == "map") {
+            return json!({"key": "verb:agent:map", "open": open});
+        }
         let address = self.key.trim_start_matches("agent:");
         let mut act = json!({"key": format!("verb:agent:{id}"),
             "ask": {"ask": id, "address": address}});
@@ -462,6 +488,29 @@ impl Row {
         self.says_first(said);
         self.talk = Some(serde_json::json!({"id": talk, "stage": stage}));
     }
+}
+
+/// A cell's place on the realm's map, as the map reads one from its
+/// address (modules/mycelium/site/view.js's fromHash): the cell's address
+/// after `#cell=`, encoded as the map's own links encode one
+/// (`encodeURIComponent`), so an address with anything a link reads as its
+/// own, a receptor's name with a space or a slash, still names that cell.
+/// None where the daemon was told of no map, or for one with no address,
+/// which is no cell the map could find.
+fn on_map(map: Option<&str>, address: &str) -> Option<String> {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let map = map.filter(|_| !address.is_empty())?;
+    let mut link = format!("{map}#cell=");
+    for byte in address.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+            link.push(char::from(byte));
+        } else {
+            link.push('%');
+            link.push(char::from(HEX[usize::from(byte >> 4)]));
+            link.push(char::from(HEX[usize::from(byte & 15)]));
+        }
+    }
+    Some(link)
 }
 
 /// How a session stands to Joel, how it would stand wanting nothing when
@@ -596,6 +645,7 @@ mod tests {
         jobs: Vec<Value>,
         sharing: bool,
         put_off: Vec<String>,
+        map: Option<&'static str>,
     }
 
     fn given() -> Given {
@@ -604,6 +654,7 @@ mod tests {
             jobs: Vec::new(),
             sharing: false,
             put_off: Vec::new(),
+            map: None,
         }
     }
 
@@ -624,6 +675,7 @@ mod tests {
             needs: &|quest| usize::from(quest == "QEST-B"),
             shape: &|id| (id == "s-lead").then_some("shapeSquare"),
             put_off: &|one| given.put_off.contains(&one.address().to_owned()),
+            map: given.map,
         };
         row(Session(record), place, &known, &words())
     }
@@ -972,6 +1024,38 @@ mod tests {
     }
 
     #[test]
+    fn told_of_a_map_it_opens_its_place_there_by_its_address_encoded_and_none_untold() {
+        let mapped = Given {
+            map: Some("http://sites.localhost:8484/mycelium/"),
+            ..given()
+        };
+        let mut record = working();
+        // A receptor's name may hold what a link reads as its own.
+        record["presence"]["addresses"] = json!(["reef watch/2#é"]);
+        let row = made(&record, Place::default(), &mapped);
+        assert_eq!(row.acts.join(" "), "switch talk map pause stop close");
+        assert_eq!(
+            row.act("map"),
+            json!({"key": "verb:agent:map",
+                "open": "http://sites.localhost:8484/mycelium/#cell=reef%20watch%2F2%23%C3%A9"}),
+            "it asks the daemon nothing, and says its link whole"
+        );
+        assert_eq!(
+            row.act("talk").get("open"),
+            None,
+            "no other act opens anything"
+        );
+        // Told of no map, none is offered, so there's never a dead link;
+        // nor for one with no address, which is no cell the map finds.
+        let untold = made(&record, Place::default(), &given());
+        assert_eq!(untold.acts.join(" "), "switch talk pause stop close");
+        assert_eq!(untold.act("map").get("open"), None);
+        record["presence"]["addresses"] = json!([]);
+        let unnamed = made(&record, Place::default(), &mapped);
+        assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
+    }
+
+    #[test]
     fn a_full_context_leads_and_warns() {
         let mut record = working();
         record["presence"]["usage"] = json!({"context": {"used": 842, "limit": 1000}});
@@ -1010,6 +1094,7 @@ mod tests {
             needs: &|_| 0,
             shape: &|_| None,
             put_off: &|_| false,
+            map: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1050,6 +1135,7 @@ mod tests {
             needs: &|_| 0,
             shape: &|_| None,
             put_off: &|_| false,
+            map: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1098,6 +1184,7 @@ mod tests {
             needs: &|_| 0,
             shape: &|_| None,
             put_off: &|one| one.address() == "A",
+            map: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1140,6 +1227,7 @@ mod tests {
             needs: &|_| 0,
             shape: &|_| None,
             put_off: &|_| false,
+            map: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
