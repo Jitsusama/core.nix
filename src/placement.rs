@@ -696,8 +696,10 @@ impl Weights {
 
     /// What weighs a run: the starting weights, keeping to nothing, so
     /// it goes to the machine with the most room. No start is kept for
-    /// a run, so nothing counts one against its machine until its room
-    /// shows it, and a burst of them would all fill the tightest.
+    /// a run: until its room shows it, only the cores it names count
+    /// against its machine ([`Load::cores`]), and those weigh nothing
+    /// in its headroom, so a burst of them kept to rooms being filled
+    /// would all fill the tightest.
     pub(crate) const fn for_a_run() -> Self {
         Self {
             keeps: None,
@@ -806,24 +808,57 @@ pub struct Load {
     pub sessions: u32,
     /// The starts placed on it that its room doesn't yet show.
     pub placed: u32,
+    /// The cores of the runs placed on it that still go on and that
+    /// its room doesn't yet show: read as taken there, beside those its
+    /// room says, where a run that names cores is sent first, and left
+    /// out of its headroom, which its busy cores weigh once they run.
+    #[serde(default, skip_serializing_if = "none_placed")]
+    pub cores: u32,
+}
+
+/// Whether `carried` is what a load starts with, which it then leaves
+/// unsaid.
+fn none_placed<T: Default + PartialEq>(carried: &T) -> bool {
+    *carried == T::default()
 }
 
 /// Each machine's load, by name; a machine not in it carries none.
 pub type Loads = BTreeMap<String, Load>;
 
-/// The starts a node placed lately, kept in memory only: each is load on
-/// its machine until that machine says its room [`A_START_SHOWS_AFTER`]
-/// it or later, as its room then shows it, or for [`STARTS_COUNT_FOR`] at
-/// most, and is then forgotten.
+/// The starts a node placed lately, and the runs taking cores, kept in
+/// memory only: each is load on its machine until that machine says its
+/// room [`A_START_SHOWS_AFTER`] it or later, as its room then shows it,
+/// or for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run is
+/// forgotten as soon as it ends besides ([`Starts::ended`]), so its
+/// cores are counted only while it may hold them.
 #[derive(Debug, Default)]
 pub struct Starts {
     placed: Vec<(String, jiff::Timestamp)>,
+    ran: Vec<(String, u32, jiff::Timestamp)>,
 }
 
 impl Starts {
     /// Keeps that a start was placed on `machine` at `at`.
     pub fn placed(&mut self, machine: &str, at: jiff::Timestamp) {
         self.placed.push((machine.to_owned(), at));
+    }
+
+    /// Keeps that a run taking `cores` was placed on `machine` at `at`.
+    pub fn ran(&mut self, machine: &str, cores: u32, at: jiff::Timestamp) {
+        self.ran.push((machine.to_owned(), cores, at));
+    }
+
+    /// Forgets the run kept as placed on `machine` at `at`, which ended,
+    /// never began, or whose asker stopped waiting, so its cores count
+    /// there no longer. One already forgotten, as its machine's room
+    /// showed it, or that took no cores, is left so. Nothing tells
+    /// apart two placed on one machine at one instant, so both are
+    /// forgotten as either ends, rather than the one still going
+    /// forgotten and the one ended left counted: the count errs to more
+    /// cores read free ([`cores_free`]).
+    pub fn ended(&mut self, machine: &str, at: jiff::Timestamp) {
+        self.ran
+            .retain(|(one, _, when)| !(one == machine && *when == at));
     }
 
     /// Forgets the start kept as placed on `machine` at `at`, which it
@@ -848,8 +883,8 @@ impl Starts {
     }
 
     /// Each of `machines`' load as of `now`, with `sessions` naming the
-    /// machine each session running runs on; forgets each start its
-    /// machine's room now shows, or that is past its time.
+    /// machine each session running runs on; forgets each start and
+    /// each run its machine's room now shows, or that is past its time.
     pub fn loads<'a>(
         &mut self,
         machines: &[Machine],
@@ -860,16 +895,18 @@ impl Starts {
             .iter()
             .map(|one| (one.name.as_str(), said_at(one)))
             .collect();
-        self.placed.retain(|(machine, at)| {
+        let counts = |machine: &str, at: jiff::Timestamp| {
             let shown = said
-                .get(machine.as_str())
+                .get(machine)
                 .copied()
                 .flatten()
                 // By this node's clock at the latest, so a room whose
                 // clock leads shows no start the moment it is placed.
-                .is_some_and(|said| said.min(now).duration_since(*at) >= A_START_SHOWS_AFTER);
-            !shown && now.duration_since(*at) < STARTS_COUNT_FOR
-        });
+                .is_some_and(|said| said.min(now).duration_since(at) >= A_START_SHOWS_AFTER);
+            !shown && now.duration_since(at) < STARTS_COUNT_FOR
+        };
+        self.placed.retain(|(machine, at)| counts(machine, *at));
+        self.ran.retain(|(machine, _, at)| counts(machine, *at));
         let mut loads: Loads = machines
             .iter()
             .map(|one| (one.name.clone(), Load::default()))
@@ -882,8 +919,36 @@ impl Starts {
             let load = loads.entry(machine.clone()).or_default();
             load.placed = load.placed.saturating_add(1);
         }
+        for (machine, cores, _) in &self.ran {
+            let load = loads.entry(machine.clone()).or_default();
+            load.cores = load.cores.saturating_add(*cores);
+        }
         loads
     }
+}
+
+/// The cores a run of `work` placed on `machine`, which carried `load`
+/// as it was weighed at `now`, is counted as taking there
+/// ([`Starts::ran`]): the most it needs, which the room of a machine it
+/// was placed on said free, else the most it prefers that the machine
+/// was read to have free of those counted there too, and none where it
+/// names none. A preference the machine didn't meet counts nothing: the
+/// run was sent where the cores weren't, so counting them would read
+/// cores taken that nothing takes.
+#[must_use]
+pub fn cores_counted(
+    work: &Work,
+    machine: &Machine,
+    load: Load,
+    now: jiff::Timestamp,
+) -> Option<u32> {
+    let named = |need: &Need| match need {
+        Need::Cores(asked) => Some(asked.get()),
+        _ => None,
+    };
+    let free = |asked: &u32| cores_free(machine, *asked, load.cores, now) == Some(true);
+    let needed = work.needs.iter().filter_map(named).max();
+    needed.or_else(|| work.prefers.iter().filter_map(named).filter(free).max())
 }
 
 /// Where work went, and how each machine was judged for it.
@@ -924,7 +989,9 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_lively: bool,
-    /// How many of the work's preferences it met.
+    /// How many of the work's preferences it met, each count of cores
+    /// the work needs being one more, met where the machine had them
+    /// free of the runs counted there too ([`Load::cores`]).
     pub preferred: usize,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
@@ -1796,7 +1863,9 @@ struct Judged {
     hard: Vec<Because>,
     /// Taints that would rather not have it.
     rather_not: Vec<Taint>,
-    /// Whether it meets each preference, in the work's order.
+    /// Whether it meets each preference, in the work's order, after
+    /// whether it has each count of cores the work needs free of the
+    /// runs counted there too ([`Load::cores`]).
     preferred: Vec<bool>,
     /// The room it has for more work, as [`headroom`] weighs it.
     headroom: f64,
@@ -2003,6 +2072,14 @@ fn judge(
         }
     }
     let away = machine.state != Readiness::Ready;
+    // Whether it has what is asked with its cores free of the runs
+    // placed there that its room doesn't yet show, as well as of those
+    // it shows. That only ranks it: its room may show such a run
+    // already, so a run its room's own word fits is never kept from it.
+    let free = |need: &Need| match need {
+        Need::Cores(asked) => cores_free(machine, asked.get(), load.cores, now),
+        _ => is(machine, need, now),
+    };
     for need in &work.needs {
         // A machine away is judged for cores by what no return changes
         // alone: what its room last said of them says nothing of them
@@ -2063,10 +2140,11 @@ fn judge(
         name: machine.name.clone(),
         hard,
         rather_not,
-        preferred: work
-            .prefers
-            .iter()
-            .map(|need| is(machine, need, now) == Some(true))
+        // A need of cores is a preference too, and the first: for a
+        // machine with them free of the runs counted there as well.
+        preferred: (work.needs.iter().filter(|need| names_cores(need)))
+            .chain(&work.prefers)
+            .map(|need| free(need) == Some(true))
             .collect(),
         headroom: headroom(machine, load, weighed, lately, weights),
         over,
@@ -2101,7 +2179,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
             .declared
             .as_ref()
             .map(|declared| declared.trees.is_some()),
-        Need::Cores(asked) => cores_free(machine, asked.get(), now),
+        Need::Cores(asked) => cores_free(machine, asked.get(), 0, now),
         Need::Other(name) => Some(&machine.name != name),
     }
 }
@@ -2112,9 +2190,21 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 /// cores busy where the queue reads its load, each counted whole, so a
 /// run sent by this is seldom turned away there, and the queue's word
 /// is still the last.
-fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
+///
+/// Taken besides are `placed`, the cores of the runs placed there that
+/// its room doesn't yet show ([`Starts::ran`]): none where a need is
+/// judged, which a machine's own word alone refuses, and those counted
+/// where a machine is ranked ([`judge`]). Its room may already show a
+/// run still counted, which is then counted twice, so the count only
+/// ever sends a run elsewhere first and never keeps one from a machine.
+fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
     let (cores, taken) = cores_taken(machine, now)?;
-    Some(taken + f64::from(asked) <= f64::from(cores))
+    Some(taken + f64::from(placed) + f64::from(asked) <= f64::from(cores))
+}
+
+/// Whether `need` is of cores.
+fn names_cores(need: &Need) -> bool {
+    matches!(need, Need::Cores(_))
 }
 
 /// The cores work on `machine` may use and how many of them are taken
@@ -2123,7 +2213,9 @@ fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<boo
 /// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
 /// those runs said no cores and nothing covers them. One count, for
 /// placing a run that names its cores and for weighing whether the
-/// machines that cost money pack ([`crate::balance`]), so the two agree.
+/// machines that cost money pack ([`crate::balance`]), so the two agree
+/// on which machines may take a run; which of them a run is sent to
+/// first also minds the runs just placed ([`cores_free`]).
 ///
 /// Its cores are those it declares work may use, as [`headroom`] counts
 /// them, else those it shows ([`cores_of`]). Taken are the greater of
@@ -2304,6 +2396,7 @@ pub(crate) mod tests {
             Load {
                 sessions: 0,
                 placed: 4,
+                cores: 0,
             },
         )]);
         let work = needing(Vec::new());
@@ -2331,6 +2424,7 @@ pub(crate) mod tests {
         let running = costs(Load {
             sessions: 8,
             placed: 0,
+            cores: 0,
         });
         assert!(
             (running - RUNNING_WEIGHT).abs() < 1e-9,
@@ -2339,6 +2433,7 @@ pub(crate) mod tests {
         let started = costs(Load {
             sessions: 0,
             placed: 8,
+            cores: 0,
         });
         assert!(
             (started - SESSION_WEIGHT).abs() < 1e-9,
@@ -2363,6 +2458,7 @@ pub(crate) mod tests {
                 Load {
                     sessions: 48,
                     placed: 0,
+                    cores: 0,
                 },
             ),
             (
@@ -2370,6 +2466,7 @@ pub(crate) mod tests {
                 Load {
                     sessions: 10,
                     placed: 0,
+                    cores: 0,
                 },
             ),
         ]);
@@ -2464,6 +2561,7 @@ pub(crate) mod tests {
             - weighed(Load {
                 sessions: 8,
                 placed: 0,
+                cores: 0,
             });
         assert!(
             (running - SESSION_WEIGHT).abs() < 1e-9,
@@ -2723,6 +2821,7 @@ pub(crate) mod tests {
             Load {
                 sessions: 0,
                 placed: 1,
+                cores: 0,
             },
         )]);
         assert_eq!(
@@ -3994,6 +4093,7 @@ pub(crate) mod tests {
             Load {
                 sessions: 8,
                 placed: 0,
+                cores: 0,
             },
         )]);
         assert_eq!(
@@ -4768,7 +4868,8 @@ pub(crate) mod tests {
             starts.loads(std::slice::from_ref(&kestrel), sessions, later)["kestrel"],
             Load {
                 sessions: 2,
-                placed: 1
+                placed: 1,
+                cores: 0,
             },
             "a start its room doesn't yet show counts beside its sessions"
         );
@@ -5526,7 +5627,7 @@ pub(crate) mod tests {
 
     /// `machine` whose room says its runs in hand said `said` cores and
     /// those waiting `waiting`, with its cores `busy` where given.
-    fn with_runs(
+    pub(crate) fn with_runs(
         mut machine: Machine,
         said: u32,
         waiting: Option<u32>,
@@ -5694,6 +5795,281 @@ pub(crate) mod tests {
             Some(vec![Because::Unknown(cores(1))]),
             "and a machine that doesn't say how many it has hasn't said"
         );
+    }
+
+    // KP0L6A 10ff695c: nothing counted a run just placed against its
+    // machine, so every run placed before its room next said its runs
+    // in hand read the same cores free, and a burst went to one room.
+    #[test]
+    fn a_run_placed_takes_its_cores_while_its_room_doesnt_show_it() {
+        let kestrel = with_runs(machine("kestrel", "linux", 60, &[]), 2, None, None);
+        let realm = [
+            kestrel.clone(),
+            with_runs(machine("osprey", "linux", 8, &[]), 2, None, None),
+        ];
+        let none = std::iter::empty;
+        let mut starts = Starts::default();
+        starts.ran("kestrel", 4, now());
+        let loads = starts.loads(&realm, none(), now());
+        let carried = Load {
+            sessions: 0,
+            placed: 0,
+            cores: 4,
+        };
+        assert_eq!(loads["kestrel"], carried, "its cores, and no start");
+        assert_eq!(loads["osprey"], Load::default(), "on its machine alone");
+        let decided = |work: &Work, loads: &Loads| {
+            let unheard = (&[][..], &Kits::default());
+            let run = Weights::for_a_run();
+            decide_at(work, &realm, loads, unheard, now(), &mut first, &run)
+        };
+        let went = |work: &Work, loads: &Loads| match decided(work, loads).placement {
+            Placement::Placed { machine, .. } => machine,
+            _ => String::new(),
+        };
+        let before = Loads::new();
+        let needing_cores = |asked| needing(vec![cores(asked)]);
+        assert_eq!(
+            (
+                went(&needing_cores(2), &before),
+                went(&needing_cores(2), &loads)
+            ),
+            ("kestrel".to_owned(), "kestrel".to_owned()),
+            "two said and four placed of eight leave two, on the roomier of the two"
+        );
+        assert_eq!(
+            (
+                went(&needing_cores(3), &before),
+                went(&needing_cores(3), &loads)
+            ),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "a run that needs more than they leave goes first where they are free"
+        );
+        let preferring = Work {
+            prefers: vec![cores(3)],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            (went(&preferring, &before), went(&preferring, &loads)),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "as does one that prefers them"
+        );
+        let met = |work: &Work, loads: &Loads| {
+            let judged = decided(work, loads).judged;
+            (judged[0].preferred, judged[1].preferred)
+        };
+        assert_eq!(
+            (
+                met(&needing_cores(3), &before),
+                met(&needing_cores(3), &loads)
+            ),
+            ((1, 1), (0, 1)),
+            "kept as a preference each machine met, but kestrel once they are counted"
+        );
+        assert_eq!(
+            decided(&needing_cores(3), &before).judged[0]
+                .headroom
+                .to_bits(),
+            decided(&needing_cores(3), &loads).judged[0]
+                .headroom
+                .to_bits(),
+            "and its headroom is weighed the same, by what is busy there"
+        );
+        let alone = std::slice::from_ref(&kestrel);
+        starts.ran("kestrel", 1, now());
+        let half = jiff::SignedDuration::from_secs(30);
+        let mut shown = kestrel.clone();
+        shown.room.as_mut().expect("a room").said_at = (now() + half).to_string();
+        let later = now() + half + jiff::SignedDuration::from_secs(1);
+        assert_eq!(
+            (
+                starts.loads(alone, none(), later)["kestrel"].cores,
+                starts.loads(&[shown], none(), later)["kestrel"].cores,
+                starts.loads(alone, none(), later)["kestrel"].cores,
+            ),
+            (5, 0, 0),
+            "each run placed adds its own, until its room is said half a minute after"
+        );
+        starts.ran("kestrel", 4, now());
+        let most = jiff::SignedDuration::from_mins(5);
+        let nearly = now() + most - jiff::SignedDuration::from_secs(1);
+        assert_eq!(
+            (
+                starts.loads(alone, none(), nearly)["kestrel"].cores,
+                starts.loads(alone, none(), now() + most)["kestrel"].cores,
+            ),
+            (4, 0),
+            "and for five minutes at most where its room isn't said after"
+        );
+    }
+
+    // Our council's rounds on the count: held against a need, a run its
+    // room already showed was counted twice, so a run that fit was
+    // refused, which isn't asked again; and the last of a burst was
+    // refused at once where its machine's queue would have turned it
+    // away, which is.
+    #[test]
+    fn a_run_is_never_refused_for_the_cores_counted() {
+        let mut kestrel = with_runs(machine("kestrel", "linux", 60, &[]), 8, None, None);
+        kestrel.cpu.cores = Some(16);
+        let osprey = with_runs(machine("osprey", "linux", 8, &[]), 2, None, None);
+        let realm = [kestrel, osprey];
+        // The eight kestrel's room says are the eight placed there, so
+        // they are counted twice.
+        let mut starts = Starts::default();
+        starts.ran("kestrel", 8, now());
+        let loads = starts.loads(&realm, std::iter::empty(), now());
+        let went = |asked, machines: &[Machine]| {
+            let work = needing(vec![cores(asked)]);
+            match place_at(&work, machines, &loads, now(), &mut first) {
+                Placement::Placed { machine, .. } => machine,
+                _ => String::new(),
+            }
+        };
+        assert_eq!(
+            went(4, &realm),
+            "osprey",
+            "a run goes first where its cores are free of those counted too"
+        );
+        assert_eq!(
+            went(8, &realm),
+            "kestrel",
+            "one that only kestrel's room has the cores for goes there all the same"
+        );
+        assert_eq!(
+            went(4, &realm[..1]),
+            "kestrel",
+            "as does one with nowhere else to go, for its queue to take or turn away"
+        );
+        assert_eq!(
+            went(9, &realm),
+            "",
+            "and only what a room itself says of its cores refuses a run"
+        );
+    }
+
+    // Our council's round on the count: a run turned away, or ended, was
+    // counted until its room was next said all the same, so its cores
+    // read taken with nothing taking them.
+    #[test]
+    fn a_run_that_ended_is_counted_no_longer() {
+        let realm = [
+            with_runs(machine("kestrel", "linux", 60, &[]), 2, None, None),
+            with_runs(machine("osprey", "linux", 8, &[]), 2, None, None),
+        ];
+        let mut starts = Starts::default();
+        let earlier = now() - jiff::SignedDuration::from_secs(1);
+        starts.ran("kestrel", 4, now());
+        starts.ran("kestrel", 1, now());
+        starts.ran("kestrel", 2, earlier);
+        starts.ran("osprey", 2, now());
+        let counted = |starts: &mut Starts| {
+            let loads = starts.loads(&realm, std::iter::empty(), now());
+            (loads["kestrel"].cores, loads["osprey"].cores)
+        };
+        assert_eq!(
+            counted(&mut starts),
+            (7, 2),
+            "each run placed, on its machine"
+        );
+        starts.ended("kestrel", earlier);
+        assert_eq!(
+            counted(&mut starts),
+            (5, 2),
+            "one ended, the one placed then"
+        );
+        starts.ended("tern", now());
+        starts.ended("osprey", earlier);
+        assert_eq!(counted(&mut starts), (5, 2), "and no other in its place");
+        // Nothing tells two placed on one machine at one instant apart,
+        // so neither is left counted once the other's run has ended.
+        starts.ended("kestrel", now());
+        assert_eq!(counted(&mut starts), (0, 2), "two placed at once, together");
+        starts.ended("kestrel", now());
+        assert_eq!(counted(&mut starts), (0, 2), "and none for one ended twice");
+    }
+
+    // Our council's round on the count: the first cores named were
+    // counted, needed or not, and a preference no machine met was
+    // counted against the machine that hadn't the cores.
+    #[test]
+    fn a_run_is_counted_the_most_cores_it_needs_else_the_most_it_prefers_free() {
+        let kestrel = with_runs(machine("kestrel", "linux", 60, &[]), 2, None, None);
+        let counted = |needs: &[u32], prefers: &[u32], machine: &Machine, placed: u32| {
+            let work = Work {
+                prefers: prefers.iter().copied().map(cores).collect(),
+                ..needing(needs.iter().copied().map(cores).collect())
+            };
+            let load = Load {
+                sessions: 0,
+                placed: 0,
+                cores: placed,
+            };
+            cores_counted(&work, machine, load, now())
+        };
+        assert_eq!(
+            (
+                counted(&[2, 6, 3], &[], &kestrel, 0),
+                counted(&[2], &[4], &kestrel, 0),
+                counted(&[6], &[], &kestrel, 4),
+                counted(&[], &[], &kestrel, 0),
+            ),
+            (Some(6), Some(2), Some(6), None),
+            "the most it needs, before any it prefers and whatever is counted, and none named none"
+        );
+        assert_eq!(
+            (
+                counted(&[], &[3, 6, 5], &kestrel, 0),
+                counted(&[], &[3, 7], &kestrel, 0),
+                counted(&[], &[7], &kestrel, 0),
+            ),
+            (Some(6), Some(3), None),
+            "else the most it prefers that two said of eight leave free"
+        );
+        assert_eq!(
+            (
+                counted(&[], &[2, 3], &kestrel, 4),
+                counted(&[], &[3], &kestrel, 4),
+            ),
+            (Some(2), None),
+            "free of the cores already counted there too"
+        );
+        let unsaid = machine("kestrel", "linux", 60, &[]);
+        assert_eq!(
+            (
+                counted(&[3], &[], &unsaid, 0),
+                counted(&[], &[3], &unsaid, 0)
+            ),
+            (Some(3), None),
+            "and on a machine that says no runs in hand, what it needs alone"
+        );
+    }
+
+    // A record kept before runs were counted says no cores, and one
+    // kept since says none where none were placed, so both read alike.
+    #[test]
+    fn a_load_says_the_cores_placed_only_where_there_are_some() {
+        let before = r#"{"sessions":0,"placed":1}"#;
+        let read: Load = serde_json::from_str(before).expect("a load kept before");
+        let carried = Load {
+            sessions: 0,
+            placed: 1,
+            cores: 0,
+        };
+        assert_eq!(read, carried, "a load kept before runs were counted");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it is JSON"),
+            before,
+            "is written as it was"
+        );
+        let counted = Load {
+            cores: 4,
+            ..carried
+        };
+        let said = serde_json::to_string(&counted).expect("it is JSON");
+        assert_eq!(said, r#"{"sessions":0,"placed":1,"cores":4}"#);
+        let back: Load = serde_json::from_str(&said).expect("a load");
+        assert_eq!(back, counted, "and one with cores placed reads back");
     }
 
     // What nobody said is covered only by what is busy now.

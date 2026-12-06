@@ -5923,13 +5923,40 @@ where `Place` tells it names none.
 The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
-holds the cores between the placing and the run, and nothing counts a
-run just placed against its machine: every run placed until the
-machine's room next says its runs in hand reads the same cores free.
-Several placed together may so all be sent to the last cores of one
-machine, whose queue takes what fits and turns the rest away, and one
-asked again at once may be sent there again unless it asks for another
-machine, as `mycelium run` does (`"Run"`, below).
+holds the cores between the placing and the run, so the node that
+places a run counts its cores against its machine while the run goes
+on and the machine's room doesn't yet show it (the `cores` of its
+`loads`, below). The count begins as the run is placed. It ends as
+the run ends, as its asker stops waiting, or as it fails to begin; or
+once the machine's room is said half a minute or more after the
+placing, as a start placed is counted; or after five minutes at most.
+Counted are the most cores the run needs, else the most it prefers
+that its machine was read to have free, so a run sent where the cores
+it prefers weren't counts none. Two runs placed on one machine at one
+instant are forgotten together, as either ends.
+
+The count ranks and never refuses. A run that needs cores is kept
+only off a machine whose room, by its own word, hasn't them free. Of
+the machines left it goes first to one that has them free of the
+cores counted there as well, the two summed: each count of cores it
+needs is weighed as its first preferences are, met where the machine
+has them so, and cores it prefers are met only so. Runs placed
+together by one node so spread over the machines with room, rather
+than all going to the last cores of one. Where no machine has the
+cores free of those counted, the run still goes to one whose room
+says them free, whose queue takes it or turns it away, as before
+there was a count. A room may already show a run still counted, which
+is then counted twice until the count ends: that sends a run to
+another machine first, and keeps none from a machine. A record the
+node is told of may be older than the room's `said_at`, so a run may
+stop counting before its room shows it. An ask of where places
+nothing and a start takes no cores, so neither counts any. The count
+is this node's alone, kept in memory: a run another node placed, or
+one this node placed before it started again, counts only once its
+room shows it. Such runs may still be sent to the same cores, whose
+queue takes what fits and turns the rest away, and one turned away
+and asked again at once may be sent there again unless it asks for
+another machine, as `mycelium run` does (`"Run"`, below).
 
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
@@ -6153,11 +6180,13 @@ for each day of the machine's calendar, so a monitor can judge how well
 work was placed and a replay can place it again under other weights:
 `at`, `start` (whether it was a start, or an ask to start answered
 here), the `work`, every machine's facts as placing read them
-(`machines`), each machine's `loads` (`sessions` and `placed` starts
-beyond what its room says), and the `decision`: the `placement`
+(`machines`), each machine's `loads` (`sessions`, `placed` starts
+beyond what its room says and, where runs it placed there still count
+any, their `cores`), and the `decision`: the `placement`
 answered and, for each machine, how it was `judged` (`machine`,
 `qualifies`, `over`, `unheard`, how many preferences it met as
-`preferred`, its `headroom`, and its `chance` of being the one chosen,
+`preferred`, each count of cores a run needs being one more, its
+`headroom`, and its `chance` of being the one chosen,
 one in as many as the draw was among and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
 `running`, `rather_not`, `filling`, `near_best` and `keeps`; a record
