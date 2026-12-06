@@ -930,9 +930,14 @@ impl Places {
     /// and then put in place whole, so no reader finds it half
     /// written, a power loss leaves the whole name or no record, and
     /// two ends that say it at once keep one of them. A record
-    /// that names none ([`Self::maker`]) is written over by the
-    /// first end that says it after, and read again, so an end
-    /// written over in that moment is another. Nothing makes that
+    /// that names none ([`Self::maker`]) and holds nothing, as a
+    /// power loss leaves one, is written over by the first end a
+    /// key proved that says it after, and read again, so an end
+    /// written over in that moment is another. One that holds
+    /// anything else a hand wrote, as the machine's making may, and
+    /// wrote wrongly: it is written over for no end, and no end is
+    /// the maker until it is mended ([`Self::left_by_no_hand`]).
+    /// Nothing makes that
     /// first of two as a hard link does: two that write over one
     /// and read it again in the same instant may each be kept for
     /// that link's life, and the record keeps the later. The log says
@@ -941,8 +946,9 @@ impl Places {
     ///
     /// # Errors
     ///
-    /// When the file can't be read or put in place, or `other` is no
-    /// name a machine is kept by ([`sibling_name`]).
+    /// When the file can't be read or put in place, holds what names
+    /// no machine, or `other` is no name a machine is kept by
+    /// ([`sibling_name`]).
     fn made_by(&self, other: &str, proven: bool) -> io::Result<Maker> {
         if !sibling_name(other) {
             let unfit = format!("{other:?} is no name a machine is kept by");
@@ -959,6 +965,7 @@ impl Places {
         if let Some(maker) = self.maker()? {
             return Ok(kept_as(maker));
         }
+        self.left_by_no_hand()?;
         if !proven {
             return Ok(Maker::NoneKept);
         }
@@ -979,8 +986,10 @@ impl Places {
                 if let Some(maker) = self.maker()? {
                     return Ok(kept_as(maker));
                 }
-                // A record stands there that names none: this name
-                // takes its place, whole, unless another's did since.
+                // A record stands there that names none and holds
+                // nothing: this name takes its place, whole, unless
+                // another's did since.
+                self.left_by_no_hand()?;
                 fs::rename(&new, &kept)?;
                 if let Some(maker) = self.maker()?.filter(|maker| maker != other) {
                     return Ok(Maker::Another(maker));
@@ -1004,6 +1013,40 @@ impl Places {
         });
         let _ = fs::remove_file(&new);
         put
+    }
+
+    /// That the record of which machine made this one, where it
+    /// names none ([`Self::maker`]), holds nothing either: no file,
+    /// or one with only blank or zero bytes in it, as a power loss
+    /// could leave what an older build wrote. Such a record may be
+    /// written over. One that holds anything else is a hand's, since
+    /// PROTOCOL.md has a machine's making write the record, and a
+    /// name written wrongly there, with a dot in it say, is no leave
+    /// to keep the first end that asks: written over, the hand's
+    /// close of the first word would fail open and the log would
+    /// blame a power loss.
+    ///
+    /// # Errors
+    ///
+    /// When the record holds anything but blank and zero bytes, or
+    /// can't be read.
+    fn left_by_no_hand(&self) -> io::Result<()> {
+        let left = match fs::read(self.state.join(MADE_BY)) {
+            Ok(left) => left,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        if left
+            .iter()
+            .all(|byte| *byte == 0 || byte.is_ascii_whitespace())
+        {
+            return Ok(());
+        }
+        let unfit = format!(
+            "{MADE_BY}: holds what names no machine and isn't written over: it must hold \
+             the name of the machine that made this one alone, letters, digits and `-`"
+        );
+        Err(io::Error::new(io::ErrorKind::InvalidData, unfit))
     }
 
     /// This machine's ledgers.
@@ -2728,7 +2771,9 @@ impl Exchange {
                     "{} says it made this machine, and no machine is kept as the one that \
                      did: its word isn't kept, nor its word of the machines given its \
                      quests, since no key pinned to its name let its link in, which the \
-                     first word of that asks",
+                     first word of that asks: it is kept from its next link once such a \
+                     key lets it in or the record names it, as PROTOCOL.md says a \
+                     machine's making writes it",
                     self.other
                 );
                 self.made = Made::Neither;
@@ -24991,6 +25036,37 @@ mod tests {
                 .collect();
             assert_eq!(names, [MADE_BY], "{left:?}: nothing is left beside it");
         }
+        // What a hand wrote is no such leaving (our council 000079):
+        // a machine's making may write the record, and one written
+        // wrongly was written over for the first end that asked.
+        let skiff = Machine::new("skiff");
+        let kept = skiff.places.state.join(MADE_BY);
+        fs::create_dir_all(&skiff.places.state).expect("its state");
+        for wrong in [
+            "kestrel.example\n",
+            "build_box",
+            "kestrel\nosprey\n",
+            "# kestrel",
+        ] {
+            fs::write(&kept, wrong).expect("a record a hand wrote wrongly");
+            for proven in [true, false] {
+                let read = skiff.places.made_by("osprey", proven);
+                assert_eq!(
+                    read.as_ref().map_err(io::Error::kind),
+                    Err(io::ErrorKind::InvalidData),
+                    "{wrong:?}: no end is kept over what a hand wrote: {read:?}"
+                );
+            }
+            let stands = fs::read_to_string(&kept).expect("its record");
+            assert_eq!(stands, wrong, "and it stands as it was written");
+        }
+        fs::write(&kept, "kestrel\n").expect("a record a hand wrote");
+        let read = skiff.places.made_by("osprey", true).expect("read");
+        assert_eq!(
+            read,
+            Maker::Another("kestrel".to_owned()),
+            "a name with a newline after it is the machine kept"
+        );
     }
 
     // The same finding: where no maker is kept, any end whose hello
