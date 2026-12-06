@@ -75,6 +75,7 @@ pub mod tally;
 mod usable;
 mod waiting;
 pub mod ways;
+mod ways_passed;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;

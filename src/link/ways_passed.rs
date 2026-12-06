@@ -1,0 +1,312 @@
+//! The passing of ways over one link, as each end keeps it for its
+//! own machine. Two machines that link say the ways they hold to each
+//! other ([`Passing`]), so one made while its maker's machine is out
+//! of reach of the others is told to them by whichever it does reach. A
+//! machine's own word of its way, said over its own link, replaces
+//! what is held; a way passed on is kept only from the machine that
+//! made this one or from one that has said its own, only where none
+//! is held for its name, and never for that maker's name from
+//! another, so no machine's way is written over by another's word.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use jiff::{SignedDuration, Timestamp};
+
+use super::ways::{
+    AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, Said, Unkept, Way, held_in, keep_one,
+    kept,
+};
+use crate::share::exchange::Places;
+
+/// How much later a way must have been said for it to be said again
+/// over a link, and how often a link reads the ways held though
+/// nothing seems to have moved: a way's day is kept alive by its own
+/// machine saying it, and an hour is small beside a day.
+const SAID_AGAIN: SignedDuration = SignedDuration::from_hours(1);
+
+/// How long since the folder of ways last changed before a read of it
+/// is taken to have seen all that change: a file's time is told apart
+/// no finer than the clock that stamps it ticks.
+const SETTLES_IN: Duration = Duration::from_secs(2);
+
+/// How many refusals one link keeps, so each is said once: past them a
+/// refusal is let go unsaid, since whoever says ways chooses how many
+/// differ.
+const MOST_REFUSED: usize = 64;
+
+/// Which machine made this one, as a link that hears ways knows it.
+#[derive(Debug)]
+pub enum Maker {
+    /// The other end's machine.
+    TheOther,
+    /// Another machine, by the name kept of it.
+    Another(String),
+    /// None any end has said, or this node keeps no record of one.
+    Unknown,
+    /// The record of it can't be read, for the reason given.
+    Unread(String),
+}
+
+impl Maker {
+    /// Which machine made this one: the other end's where `made`,
+    /// else as the one record of it under `places` says.
+    #[must_use]
+    pub fn kept(made: bool, places: Option<&Places>) -> Self {
+        match places.map(Places::maker) {
+            _ if made => Self::TheOther,
+            Some(Ok(Some(maker))) => Self::Another(maker),
+            Some(Ok(None)) | None => Self::Unknown,
+            Some(Err(error)) => Self::Unread(error.to_string()),
+        }
+    }
+}
+
+/// One link's passing of ways between this machine and the other end's.
+#[derive(Debug)]
+pub struct Passing {
+    /// The folder this machine's ways are kept in.
+    folder: PathBuf,
+    /// This machine's name.
+    machine: String,
+    /// The other end's machine, by the link's own name for it.
+    other: String,
+    /// Whether this machine made the other end's.
+    made_it: bool,
+    /// Whether the link's log was told that ways are let go over it.
+    let_go: bool,
+    /// The way last said to the other end or heard from it for each
+    /// machine, with its time, so none is said back or said twice.
+    told: BTreeMap<String, (Way, Timestamp)>,
+    /// When the folder had last changed as it was last read, and when
+    /// that was.
+    read: Option<(Option<SystemTime>, Timestamp)>,
+    /// What the log was told of ways let go, each once.
+    refused: BTreeSet<String>,
+    /// What the other end said while this machine had yet to say what
+    /// it declares, where that decides whether they are kept
+    /// ([`Self::wait`]): the latest, no more than a node holds.
+    waiting: Vec<Said>,
+}
+
+impl Passing {
+    /// The passing of ways over a link between `machine`, this one, and
+    /// `other`, which this one made where `made_it`; none where this
+    /// process's links were told no folder to keep ways in.
+    #[must_use]
+    pub fn over(machine: &str, other: &str, made_it: bool) -> Option<Self> {
+        Some(Self {
+            folder: KEPT_IN.get()?.clone(),
+            machine: machine.to_owned(),
+            other: other.to_owned(),
+            made_it,
+            let_go: false,
+            told: BTreeMap::new(),
+            read: None,
+            refused: BTreeSet::new(),
+            waiting: Vec::new(),
+        })
+    }
+
+    /// Whether this machine made the other end's.
+    #[must_use]
+    pub const fn made_it(&self) -> bool {
+        self.made_it
+    }
+
+    /// Whether the link's log is yet to be told that ways are let go
+    /// over it, which it then is; those that waited go with them.
+    pub fn lets_go(&mut self) -> bool {
+        self.waiting.clear();
+        !std::mem::replace(&mut self.let_go, true)
+    }
+
+    /// Keeps `said` until this machine says what it declares, to be
+    /// heard then ([`Self::hear`]) or let go: the latest, no more than
+    /// a node holds. Answers whether they are the first that wait, so
+    /// the link's log is told once of those that do.
+    pub fn wait(&mut self, said: Vec<Said>) -> bool {
+        let first = self.waiting.is_empty();
+        self.waiting.extend(said);
+        let over = self.waiting.len().saturating_sub(MOST_HELD);
+        self.waiting.drain(..over);
+        first && !self.waiting.is_empty()
+    }
+
+    /// Whether any the other end said wait on what this machine
+    /// declares.
+    #[must_use]
+    pub const fn waits(&self) -> bool {
+        !self.waiting.is_empty()
+    }
+
+    /// The ways to say to the other end as of `now`: each this machine
+    /// holds, its own first, that the other end neither said nor is the
+    /// machine of, and that differs from what was last said or was said
+    /// by its machine an hour or more after. The folder is read only
+    /// where it changed since, or an hour on.
+    pub fn say(&mut self, now: Timestamp) -> Vec<Said> {
+        let changed = fs::metadata(&self.folder)
+            .and_then(|folder| folder.modified())
+            .ok();
+        if let Some((read, at)) = self.read
+            && read == changed
+            && now.duration_since(at) < SAID_AGAIN
+        {
+            return Vec::new();
+        }
+        // One changed this very moment may change again within what
+        // its time can tell apart, so it is read at the next look too.
+        let settled = changed
+            .is_none_or(|changed| (changed.elapsed()).is_ok_and(|since| since >= SETTLES_IN));
+        self.read = settled.then_some((changed, now));
+        // What can't be held is the node's to say, which keeps them all.
+        let Ok(mut held) = held_in(&self.folder, None, now, &mut BTreeMap::new()) else {
+            return Vec::new();
+        };
+        held.sort_by_key(|heard| heard.way.machine != self.machine);
+        let mut says = Vec::new();
+        for heard in held {
+            let name = &heard.way.machine;
+            if *name == self.other || heard.from == self.other {
+                continue;
+            }
+            let said = self.told.get(name).is_some_and(|(way, at)| {
+                *way == heard.way && heard.at.duration_since(*at) < SAID_AGAIN
+            });
+            if !said {
+                says.push(Said {
+                    way: heard.way.to_string(),
+                    at: heard.at.to_string(),
+                });
+                self.told.insert(name.clone(), (heard.way, heard.at));
+            }
+        }
+        says
+    }
+
+    /// Keeps what the other end `said` as of `now`, this machine made
+    /// by `maker`, the first as many as a node holds, after what it
+    /// said that waited ([`Self::wait`]), and tells the log once of
+    /// each way let go.
+    pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, maker: &Maker) {
+        let waited = std::mem::take(&mut self.waiting);
+        for said in waited.into_iter().chain(said.into_iter().take(MOST_HELD)) {
+            if let Err(why) = self.hear_one(&said, now, maker) {
+                self.tell(format!("a way {} said is let go: {why}", self.other));
+            }
+        }
+    }
+
+    /// Tells the log `line` where it wasn't told it over this link,
+    /// the first [`MOST_REFUSED`] such lines.
+    fn tell(&mut self, line: String) {
+        if self.refused.len() < MOST_REFUSED && !self.refused.contains(&line) {
+            said!("{line}");
+            self.refused.insert(line);
+        }
+    }
+
+    /// Keeps the one way `said`, or says why it is let go.
+    fn hear_one(&mut self, said: &Said, now: Timestamp, maker: &Maker) -> Result<(), String> {
+        let way: Way = said.way.parse()?;
+        let name = way.machine.clone();
+        // This machine's own way is the one it is told, never one heard.
+        if name == self.machine {
+            return Ok(());
+        }
+        let file = self.folder.join(&name);
+        let written = |error: io::Error| format!("its way to {name} can't be kept: {error}");
+        if name == self.other {
+            // Its own word of its own way, as of when it was heard.
+            self.told.insert(name.clone(), (way.clone(), now));
+            let heard = Heard {
+                way,
+                from: name.clone(),
+                at: now,
+            };
+            return keep_one(&file, &heard).map_err(written);
+        }
+        // The maker's way is its own word alone: what lets keys in by
+        // these ways would let in, as the maker, a key said under it.
+        if let Maker::Another(by) = maker
+            && *by == name
+        {
+            return Err(format!(
+                "it is a way to {name}, the machine that made this one, kept only as its own word"
+            ));
+        }
+        if let Maker::Unread(why) = maker {
+            return Err(format!(
+                "it is a way to {name}, passed on while the maker's record can't be read: {why}"
+            ));
+        }
+        if !matches!(maker, Maker::TheOther) && !self.vouched(now) {
+            return Err(format!(
+                "it is a way to {name}, and one passed on is kept only from the machine that \
+                 made this one or from one that has said its own way over its own link"
+            ));
+        }
+        if matches!(maker, Maker::Unknown) {
+            self.tell(format!(
+                "{} passes ways on while no machine is kept as the one that made this one",
+                self.other
+            ));
+        }
+        let at: Timestamp = (said.at.parse())
+            .map_err(|_| format!("its way to {name} says no time its machine said it"))?;
+        if at.duration_since(now) > AHEAD_AT_MOST {
+            return Err(format!(
+                "its way to {name} is said from more than an hour to come"
+            ));
+        }
+        if now.duration_since(at) > LAPSES_AFTER {
+            return Ok(());
+        }
+        let held = match kept(&file, &name, now) {
+            Ok(held) => held,
+            Err(Unkept::None) => None,
+            Err(Unkept::Refused(why)) => {
+                return Err(format!("the way held to {name} stands unread: {why}"));
+            }
+        };
+        match held {
+            Some(held) if held.way != way => Err(format!(
+                "its way to {name} differs from the one held, heard from {}",
+                held.from
+            )),
+            Some(held) => {
+                self.told.insert(name.clone(), (way, at.max(held.at)));
+                if at > held.at {
+                    keep_one(&file, &Heard { at, ..held }).map_err(written)?;
+                }
+                Ok(())
+            }
+            None => {
+                let holds = fs::read_dir(&self.folder).map_or(0, Iterator::count);
+                if holds >= MOST_HELD {
+                    return Err(format!(
+                        "its way to {name} is one more than the {MOST_HELD} a node holds"
+                    ));
+                }
+                self.told.insert(name.clone(), (way.clone(), at));
+                let heard = Heard {
+                    way,
+                    from: self.other.clone(),
+                    at,
+                };
+                keep_one(&file, &heard).map_err(written)
+            }
+        }
+    }
+
+    /// Whether the other end's machine has said its own way over its own
+    /// link with this machine, and that way stands as of `now`.
+    fn vouched(&self, now: Timestamp) -> bool {
+        kept(&self.folder.join(&self.other), &self.other, now)
+            .is_ok_and(|held| held.is_some_and(|held| held.from == self.other))
+    }
+}
