@@ -506,6 +506,17 @@ pub const CPU_PRESSURE: &str = "cpu-pressure";
 /// of its queue's does.
 pub const KEPT_LIVELY: &str = "kept-lively";
 
+/// The key of the taint a machine being emptied carries, as `prefer_not`:
+/// it ranks the machine after every other ranked as it is but for the
+/// taint, as well as weighing as any taint does, so new work goes to it
+/// only once no machine standing as well takes it, however idle it is.
+/// It ranks before every machine standing worse (kept lively, over,
+/// saturated or unheard), since emptying one machine must never send
+/// work somewhere worse, and it refuses nothing, so it never has a
+/// machine made. The key means that whoever sets it: the machine of
+/// itself, or a node of a machine it knows.
+pub const CORDONED: &str = "cordoned";
+
 /// How long a start placed counts against its machine at most, where its
 /// room isn't said after it sooner.
 pub const STARTS_COUNT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
@@ -989,8 +1000,9 @@ pub struct Judgement {
     /// before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_lively: bool,
-    /// Stands in till a cordon is judged: read as not.
-    #[cfg(test)]
+    /// Whether it carried [`CORDONED`] and the work didn't tolerate it,
+    /// so it ranked after machines otherwise standing as it did. Records
+    /// kept before it was judged read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
@@ -1497,8 +1509,7 @@ fn decide_at(
             unheard: one.unheard,
             saturated: one.saturated,
             kept_lively: !matches!(one.kept, Kept::Not),
-            #[cfg(test)]
-            cordoned: false,
+            cordoned: is_cordoned(&one.rather_not),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
@@ -1583,16 +1594,20 @@ const fn tier(one: &Judged) -> u8 {
 /// queue's, after those over too and before those saturated; and past
 /// its ceiling or saturated after every other heard machine, so other
 /// machines take what they can before it. Unheard, it ranks with the
-/// unheard, since an unheard room shows no room for work.
-const fn rank(one: &Judged) -> u8 {
+/// unheard, since an unheard room shows no room for work. Wherever that
+/// puts it, one [`CORDONED`] goes after every machine put there that
+/// isn't, and before every machine put later: so one heard with room
+/// goes after every other such and before one kept lively.
+fn rank(one: &Judged) -> u8 {
     let tier = tier(one);
-    match one.kept {
+    let standing = match one.kept {
         Kept::Not => tier * 2,
         _ if tier == 3 => 6,
         Kept::Within if tier == 0 => 1,
         Kept::Within if tier == 1 => 3,
         _ => 5,
-    }
+    };
+    standing * 2 + u8::from(is_cordoned(&one.rather_not))
 }
 
 /// Whether a machine is kept lively, as the work judging it sees it.
@@ -1783,6 +1798,12 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         scarcest: 0.0,
         unshown: 0,
     }
+}
+
+/// Whether one of `rather_not`, the taints a machine would rather not
+/// take the work for, is [`CORDONED`].
+fn is_cordoned(rather_not: &[Taint]) -> bool {
+    rather_not.iter().any(|taint| taint.key == CORDONED)
 }
 
 /// The taints a machine carries now: those its configuration declares,

@@ -6632,7 +6632,24 @@ so in a realm of mixed builds each part holds only for work begun on
 a node that reads it. A part's shape widens only once every node
 reads the wider one: a node of this build or later reading only the
 narrower reads the wider part strictly, so the machine is past it as
-above, while an older node reads it as its own build did. Within a
+above, while an older node reads it as its own build did. A machine
+carrying the taint `cordoned`, `prefer_not`, is one being emptied.
+Besides weighing as any such taint does, the key ranks it: wherever the
+rest of this paragraph puts the machine, it goes after every machine
+put there that isn't cordoned and before every machine put later. So
+one heard with room takes new work only once no other heard with room
+does, however idle it is and however loaded they are within their
+room, and still takes it before a machine kept lively, over a limit,
+saturated or unheard does, since emptying one machine never sends work
+somewhere worse. It refuses no work, so work only it fits goes to it,
+placed and not past room, and no machine is made for the taint. Work
+tolerating `cordoned` ranks it as any machine. The key means this
+whoever sets it, the machine of itself or a node of a machine it
+knows. The placement log's judgement of such a machine carries
+`"cordoned": true`, left out otherwise, and hindsight counts work kept
+from it as neither a herd nor a regret. A node older than the key
+only weighs it, so it ranks only for work placed by a node that reads
+it. Within a
 tier, the most
 preferences met goes first; then, for work needing `"cloud"`, the
 machine whose kit path this node first heard latest, as the newest,

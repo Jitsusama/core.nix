@@ -350,10 +350,10 @@ fn judged_by<'r>(
 /// band.
 fn regret(one: &Placed, reading: &Reading, load: f64) -> Option<Regret> {
     // A machine the work couldn't have gone to is no better choice, nor
-    // one kept lively, which placement passes on purpose.
+    // one kept lively or cordoned, which placement passes on purpose.
     let could = |machine: &str| {
         one.judgement(machine)
-            .is_none_or(|judged| one.could_go_to(judged) && !judged.kept_lively)
+            .is_none_or(|judged| one.could_go_to(judged) && !judged.kept_lively && !judged.cordoned)
     };
     let better = reading
         .machines
@@ -416,8 +416,8 @@ fn herds(placed: &[Placed]) -> Vec<Herd> {
 }
 
 /// A machine the work `one` placed could have gone to with more headroom
-/// than the one it did, beyond the dead band, and wasn't kept lively,
-/// since placement passes one kept lively on purpose.
+/// than the one it did, beyond the dead band, and was neither kept
+/// lively nor cordoned, since placement passes each of those on purpose.
 fn roomier<'a>(one: &Placed<'a>) -> Option<&'a str> {
     let chosen = one.judgement(one.machine)?.headroom;
     one.record
@@ -431,6 +431,7 @@ fn roomier<'a>(one: &Placed<'a>) -> Option<&'a str> {
                 && !other.unheard
                 && !other.saturated
                 && !other.kept_lively
+                && !other.cordoned
         })
         .find(|other| other.headroom > chosen + NEAR_BEST)
         .map(|other| other.machine.as_str())
