@@ -100,16 +100,6 @@ struct Refusal {
     at: u64,
 }
 
-/// A refusal as the file keeps it: with when it was said, or as a
-/// reader before this one kept it, its words alone, which reads as said
-/// long ago.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum KeptRefusal {
-    Dated(Refusal),
-    Undated(String),
-}
-
 /// Why each realm's node last refused to be told how the reader stands,
 /// by the realm, kept so a refusal is said once a day.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -132,18 +122,7 @@ impl Unsaid {
             Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(why) => return Err(why.to_string()),
         };
-        let kept: BTreeMap<String, KeptRefusal> =
-            serde_json::from_str(&text).map_err(|why| why.to_string())?;
-        let refusals = kept
-            .into_iter()
-            .map(|(realm, kept)| {
-                let refusal = match kept {
-                    KeptRefusal::Dated(refusal) => refusal,
-                    KeptRefusal::Undated(why) => Refusal { why, at: 0 },
-                };
-                (realm, refusal)
-            })
-            .collect();
+        let refusals = serde_json::from_str(&text).map_err(|why| why.to_string())?;
         Ok(Self { refusals })
     }
 
@@ -309,21 +288,16 @@ mod tests {
     }
 
     #[test]
-    fn refusals_that_cant_be_read_say_why_and_one_kept_undated_is_said_once_more() {
+    fn refusals_that_cant_be_read_say_why() {
         let folder = tempfile::tempdir().expect("a folder");
         let file = file(folder.path());
         fs::write(&file, "{\"home\": ").expect("half a file is written");
         let why = Unsaid::read(&file).expect_err("half a file is no refusals");
         assert!(why.contains("EOF"), "{why}");
-        fs::write(&file, "{\"home\": \"it ended 2\"}").expect("an earlier reader's file");
-        let mut unsaid = Unsaid::read(&file).expect("an earlier reader's file is read");
+        fs::write(&file, "{\"home\": \"it ended 2\"}").expect("words with no date");
         assert!(
-            unsaid.refused("home", "it ended 2", 1_800_000_000),
-            "what an earlier reader kept with no date reads as said long ago"
-        );
-        assert!(
-            !unsaid.refused("home", "it ended 2", 1_800_000_060),
-            "and once said again it holds for its day"
+            Unsaid::read(&file).is_err(),
+            "a refusal kept in no form a reader has written is none read"
         );
     }
 }
