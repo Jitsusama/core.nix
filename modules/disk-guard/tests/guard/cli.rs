@@ -5,13 +5,17 @@
 //! source module as this folder's README says, and every command's cases
 //! share the one `Machine` they run on.
 
+use crate::freezer::{Told, UNIT, manager, once};
+use crate::freezer_thaw::OTHER;
 use disk_guard::band::Band;
-use disk_guard::cli::{Command, Env, help, parse, run};
+use disk_guard::cli::{Command, Env, help, parse, run, thaw_over};
 use disk_guard::units::{Size, Span};
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
-use terminal_kit::{Context, Environment, Exit, Format, Room, layout};
+use terminal_kit::{Context, Environment, Exit, Failure, Format, Room, layout};
 
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(String::from).collect()
@@ -88,6 +92,242 @@ fn the_commands_that_answer_read_their_options() {
             config: None
         }
     );
+}
+
+/// A stderr a test's dial reads while the command still writes to it.
+#[derive(Clone, Default)]
+struct Shared(Arc<Mutex<Vec<u8>>>);
+
+impl Shared {
+    fn said(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_thaw_says_its_wait_on_stderr_before_its_dial_but_for_json() {
+    // A dial may hold for seconds, so the wait is out before it. The
+    // launcher's Thaw It reads the whole of stderr as one JSON error, so
+    // under JSON nothing but that error may be said there.
+    let (wait, end) = ("asking the service manager to thaw", "the thaw failed");
+    for (line, waits) in [
+        ("thaw", true),
+        ("--json thaw", false),
+        ("--format jsonl thaw", false),
+    ] {
+        let mut err = Shared::default();
+        let (heard, seen) = (err.clone(), Arc::new(Mutex::new(None)));
+        let saw = Arc::clone(&seen);
+        let gone = move || -> zbus::Result<zbus::blocking::Connection> {
+            *saw.lock().unwrap() = Some(heard.said());
+            Err(zbus::Error::Failure("the bus went".to_owned()))
+        };
+        let context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
+        let ended = thaw_over(gone, &context, &mut Vec::new(), &mut err);
+        let failure = ended.expect_err("a thaw over a bus gone ended well");
+        let exit = failure.exit;
+        assert_eq!(exit, Exit::Unavailable, "{line}: not told from refused");
+        let what = "the service manager couldn't be asked";
+        assert_eq!(failure.what, what, "{line}: not said as unasked");
+        let why = failure.why.unwrap_or_default();
+        assert!(why.contains("the bus went"), "{line}: not why: {why}");
+        let before = seen.lock().unwrap().take().expect("never dialled");
+        let said = err.said();
+        if waits {
+            let early = before.contains(wait);
+            assert!(early, "{line}: no wait before its dial: {before:?}");
+            assert!(!before.contains(end), "{line}: its end out before its dial");
+            let whole = format!("{wait}\n\u{2715} {end}\n");
+            assert_eq!(said, whole, "{line}: not its wait, ended as failed");
+        } else {
+            assert!(said.is_empty(), "{line}: stderr not left to JSON: {said:?}");
+        }
+    }
+}
+
+/// Thaws `units`, each in its freezer state, over the fake manager, the
+/// first `refused` of them refused by reply, as `line` asks: what it
+/// ended with, then what it said on stdout and on stderr.
+fn thaw_these(
+    line: &str,
+    units: &[(&'static str, &'static str)],
+    refused: u32,
+) -> (Result<(), Failure>, String, String) {
+    thaw_told(line, units, |told| {
+        *told.thaws_refused.lock().unwrap() = refused;
+    })
+}
+
+/// Thaws as `thaw_these` does, the fake manager first told as `tell`
+/// says.
+fn thaw_told(
+    line: &str,
+    units: &[(&'static str, &'static str)],
+    tell: impl FnOnce(&Told),
+) -> (Result<(), Failure>, String, String) {
+    let names: Vec<&'static str> = units.iter().map(|(name, _)| *name).collect();
+    let (connection, told) = manager(&names);
+    for &(unit, state) in units {
+        told.units.lock().unwrap().insert(unit.to_owned(), state);
+    }
+    tell(&told);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
+    let ended = thaw_over(once(connection), &context, &mut out, &mut err);
+    let out = String::from_utf8(out).unwrap();
+    (ended, out, String::from_utf8(err).unwrap())
+}
+
+/// Two scopes, both frozen, `UNIT` sorted first.
+const BOTH_FROZEN: [(&str, &str); 2] = [(UNIT, "frozen"), (OTHER, "frozen")];
+
+#[test]
+fn a_thaw_the_manager_carries_out_says_every_scope_thawed() {
+    let (ended, out, err) = thaw_these("thaw", &BOTH_FROZEN, 0);
+    ended.expect("a thaw the manager carried out failed");
+    let thawed = format!("Thawed {UNIT}.\nThawed {OTHER}.\n");
+    assert_eq!(out, thawed, "not every scope thawed said");
+    let said = "asking the service manager to thaw\nasked the service manager\n";
+    assert_eq!(err, said, "not its wait, ended as done");
+    let (ended, out, err) = thaw_these("--json thaw", &BOTH_FROZEN, 0);
+    ended.expect("a thaw the manager carried out failed under JSON");
+    assert!(err.is_empty(), "stderr not left to JSON: {err:?}");
+    let answer: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(answer["schema"], "disk-guard.thaw/1", "not a thaw's: {out}");
+    let both = serde_json::json!([UNIT, OTHER]);
+    assert_eq!(answer["thawed"], both, "not every scope thawed said: {out}");
+    let none = serde_json::json!([]);
+    assert_eq!(answer["not_frozen"], none, "a scope refused said: {out}");
+}
+
+#[test]
+fn a_thaw_refused_for_a_scope_no_longer_frozen_ends_well_and_says_the_refusal() {
+    // systemd's word on a scope can be wrong, and the refusal is then the
+    // only sign a thaw was tried, so it's said as the daemon says it.
+    let units = [(UNIT, "running"), (OTHER, "frozen")];
+    let (ended, out, err) = thaw_these("thaw", &units, 1);
+    ended.expect("a thaw that left nothing frozen failed");
+    let mut lines = out.lines();
+    let thawed = format!("Thawed {OTHER}.");
+    let first = lines.next();
+    assert_eq!(first, Some(thawed.as_str()), "not the thawed: {out}");
+    let refused = lines.next().unwrap_or_default();
+    let lead = format!("{UNIT} isn't frozen, though its thaw was refused: ");
+    let said = refused.starts_with(&lead) && refused.contains("not loaded");
+    assert!(said, "the refusal not said: {out}");
+    assert_eq!(lines.next(), None, "more than was done: {out}");
+    let done = "asking the service manager to thaw\nasked the service manager\n";
+    assert_eq!(err, done, "not its wait, ended as done");
+    let (ended, out, err) = thaw_these("--json thaw", &units, 1);
+    ended.expect("a thaw that left nothing frozen failed under JSON");
+    assert!(err.is_empty(), "stderr not left to JSON: {err:?}");
+    let answer: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let other = serde_json::json!([OTHER]);
+    assert_eq!(answer["thawed"], other, "not the thawed: {out}");
+    let refused = &answer["not_frozen"][0];
+    let refusal = refused["refusal"].as_str().unwrap_or_default();
+    let one = answer["not_frozen"].as_array().map(Vec::len) == Some(1);
+    let said = one && refused["unit"] == UNIT && refusal.contains("not loaded");
+    assert!(said, "the refusal not said: {out}");
+}
+
+#[test]
+fn a_thaw_the_manager_falls_silent_on_says_what_it_answered_before() {
+    // A retry that meets the same silence would never show a refusal
+    // answered before it, so the failure carries it, and the exit is
+    // the manager's, not a refusal's.
+    let (release, held) = mpsc::channel::<()>();
+    let (ended, out, err) = thaw_told("thaw", &BOTH_FROZEN, |told| {
+        *told.thaws_refused.lock().unwrap() = 1;
+        *told.thaw_held.lock().unwrap() = Some(held);
+    });
+    let failure = ended.expect_err("a thaw left unanswered ended well");
+    assert_eq!(failure.exit, Exit::Unavailable, "not the manager's silence");
+    let what = "the service manager stopped answering";
+    assert_eq!(failure.what, what, "not said as silent");
+    let why = failure.why.unwrap_or_default();
+    let parts: Vec<&str> = why.split("; ").collect();
+    let silence = format!("thawing {OTHER}: ");
+    let first = parts[0].starts_with(&silence) && parts[0].contains("timed out");
+    assert!(first, "the silence not named first: {why}");
+    let refusal = parts.get(1).copied().unwrap_or_default();
+    let kept = refusal.starts_with(&format!("{UNIT}: ")) && refusal.contains("not loaded");
+    let kept = kept && parts.len() == 2;
+    assert!(kept, "the refusal before it not kept: {why}");
+    assert!(out.is_empty(), "said as done: {out}");
+    let ended = "asking the service manager to thaw\n\u{2715} the thaw failed\n";
+    assert_eq!(err, ended, "not its wait, ended as failed");
+    drop(release);
+}
+
+// A script tells a scope left frozen from a manager away by the exit,
+// so thaw's help names both.
+#[test]
+fn thaw_help_names_each_way_a_thaw_fails() {
+    let whole = help();
+    let thaw = whole.subs.iter().find(|sub| sub.name == "thaw");
+    let exits = thaw.expect("no help for thaw").exits.clone();
+    let away = "the service manager isn't answering".to_owned();
+    let owed = [
+        (Exit::Failed, "a scope wasn't thawed".to_owned()),
+        (Exit::Unavailable, away),
+    ];
+    assert_eq!(exits, owed, "not each way a thaw fails");
+}
+
+#[test]
+fn a_thaw_refused_for_a_scope_says_which_stay_frozen_and_why() {
+    // The manager answered, so a refusal is a thaw that failed, naming
+    // each scope still frozen with its refusal, and those thawed, rather
+    // than a manager that couldn't be asked.
+    let both = [UNIT, OTHER];
+    for (asked, refused, what) in [
+        (&both[..], 1, "1 of 2 scopes not thawed"),
+        (&both[..], 2, "2 of 2 scopes not thawed"),
+        (&both[..1], 1, "the scope wasn't thawed"),
+    ] {
+        let thawed = &asked[refused..];
+        let units: Vec<(&str, &str)> = asked.iter().map(|unit| (*unit, "frozen")).collect();
+        for json in [false, true] {
+            let line = if json { "--json thaw" } else { "thaw" };
+            let (ended, out, err) = thaw_these(line, &units, refused.try_into().unwrap());
+            let failure = ended.expect_err("a thaw refused for a scope ended well");
+            assert_eq!(failure.exit, Exit::Failed, "{line}: not a failed thaw");
+            assert_eq!(failure.what, what, "{line}: not said as refused");
+            let then = failure.then.as_deref();
+            assert_eq!(then, Some("disk-guard thaw"), "{line}: not asked again");
+            let why = failure.why.unwrap_or_default();
+            let mut parts = why.split("; ");
+            for unit in &asked[..refused] {
+                let part = parts.next().unwrap_or_default();
+                let said = part.starts_with(&format!("{unit}: ")) && part.contains("not loaded");
+                assert!(said, "{line}: {unit}'s refusal not said: {why}");
+            }
+            let rest: Vec<String> = parts.map(str::to_owned).collect();
+            let owed: Vec<String> = thawed.iter().map(|unit| format!("thawed {unit}")).collect();
+            assert_eq!(rest, owed, "{line}: not the scopes thawed: {why}");
+            let lines: Vec<String> = thawed.iter().map(|u| format!("Thawed {u}.\n")).collect();
+            let ended = "\u{2715} not every scope was thawed";
+            let waited = format!("asking the service manager to thaw\n{ended}\n");
+            let (out_owed, err_owed) = if json {
+                (String::new(), String::new())
+            } else {
+                (lines.concat(), waited)
+            };
+            assert_eq!(out, out_owed, "{line}: not what was thawed");
+            assert_eq!(err, err_owed, "{line}: not its wait, ended as failed");
+        }
+    }
 }
 
 #[test]

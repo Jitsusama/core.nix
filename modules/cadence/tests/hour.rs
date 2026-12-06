@@ -506,9 +506,12 @@ fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
     let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
     assert_eq!(
         (&carried["caught"], carried["open"].as_array().map(Vec::len)),
-        (&serde_json::json!(["the talk line hid"]), Some(1)),
-        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
-         can't see was: {carried}"
+        (
+            &serde_json::json!(["the talk line hid\tcore #4481"]),
+            Some(1)
+        ),
+        "a miss whose check runs here wasn't kept caught with that check, or one whose \
+         check the hour can't see was: {carried}"
     );
 }
 
@@ -839,6 +842,43 @@ fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
     );
 }
 
+/// The hour keeps where the next counts the heavy runs from only once it
+/// has read its ledger: one that files nothing asks of no run, so the
+/// next counts its runs again (#8245's round, F2).
+#[test]
+fn where_the_heavy_runs_are_counted_from_moves_only_once_the_ledger_is_read() {
+    for unreadable in [false, true] {
+        let account = account();
+        let kept = account.path().join("state/cadence");
+        let queue = account
+            .path()
+            .join("state/pi/agentic-harness.pi/priority-workflow");
+        fs::create_dir_all(&kept).expect("cadence's folder");
+        fs::create_dir_all(&queue).expect("the queue's folder");
+        let walk = r#"{"kind": "world-walk", "ended": "2026-11-26T16:40:45.896Z"}"#;
+        fs::write(queue.join("outcomes.jsonl"), format!("{walk}\n")).expect("its record");
+        fs::write(kept.join("hour.json"), r#"{"heavy_through": 1}"#).expect("last hour");
+        if unreadable {
+            fs::create_dir_all(kept.join("findings.jsonl")).expect("a ledger unreadable");
+        }
+
+        let ran = hour(account.path(), &["--to", "WCJQSG"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+        let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour");
+        assert!(
+            carried.get("open").is_some(),
+            "the hour wasn't kept anew, so nothing is shown of what it kept: {carried} {said}"
+        );
+        assert_eq!(
+            carried["heavy_through"] == 1,
+            unreadable,
+            "an hour that read its ledger left the heavy runs counted from where they \
+             were, or one that couldn't moved it: {carried} {said}"
+        );
+    }
+}
+
 /// One of the work system's findings, two days open and sent to its
 /// owner, counts on the card beside Joel's misses rather than among them,
 /// and its owner is owed its drag, whatever else leads the hour.
@@ -1007,5 +1047,56 @@ fn the_run_sending_the_card_keeps_the_hour_and_owes_its_drag() {
         kept.iter()
             .any(|file| file.starts_with("state/pi/agentic-harness.pi/mesh-workflow/messages/")),
         "the card and the owner's finding weren't sent: {kept:?}"
+    );
+}
+
+/// A measure is owed to whom the machine's owner lines name for it, not
+/// to the owner the program that wrote its figure names: the launcher's
+/// opening time went on asking the address its seat had left.
+#[test]
+fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
+    let account = account();
+    let apps = account.path().join("state/apps-under-load");
+    fs::create_dir_all(&apps).expect("apps-under-load's folder");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past 1970")
+        .as_secs();
+    fs::write(
+        apps.join("hour.json"),
+        serde_json::json!({"at": now, "measures": [
+            {"measure": "launcher open ms p99", "now": 57, "target": 50,
+             "lower_is_better": true, "owner": "XY9H5C", "behind": []},
+            {"measure": "call fps p10", "now": 20, "target": 30,
+             "lower_is_better": false, "owner": "5193FV", "behind": []}]})
+        .to_string(),
+    )
+    .expect("his apps' hour");
+
+    // The second is a line for the day's findings, which lays no measure.
+    let lines = ["hour:apps:launcher=0AC8C136", "apps:call=Y2YBTS"];
+    let ran = hour(
+        account.path(),
+        &["--to", "WCJQSG", "--owner", lines[0], "--owner", lines[1]],
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
+        .expect("the ledger");
+    let owed = |key: &str| {
+        ledger
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .find(|entry| entry["key"] == key)
+            .and_then(|entry| entry["owner"].as_str().map(str::to_owned))
+    };
+    assert_eq!(
+        (
+            owed("hour:apps:launcher open ms p99").as_deref(),
+            owed("hour:apps:call fps p10").as_deref()
+        ),
+        (Some("0AC8C136"), Some("5193FV")),
+        "a measure wasn't owed to whom its owner line names, or one no line for the \
+         hour names left its own owner: {ledger}"
     );
 }

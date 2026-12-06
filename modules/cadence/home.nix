@@ -236,17 +236,19 @@ in
         `unit:google.service`, and a failed one to the owner of the day's
         key for it first, as `failed:serve-a-*.service`. A machine gone down goes to the
         orchestrator and the owner of `down:<machine>`, never the watcher.
-        The owner of `switch.` is also
-        asked the tick's alarms only a switch answers (a merge not on the
-        machine, updates failing, the follower held, another machine's
-        update failing), in place of the
-        watcher, and only its replies settle them.
+        The owner of `switch.` is also asked the tick's alarms only a switch
+        answers (a merge not on the machine, updates failing, the follower
+        held, another machine's update failing), in place of the watcher,
+        and only its replies settle them.
         The key `review` names the owner of Friday's `cadence review`,
         which since 29 November is kept in its folder and sent to no one.
         The same lines, `prefix=ADDRESS`, are written to
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
+        A prefix opening `hour:` names who `cadence hour` asks of a measure
+        instead of the owner its figure's writer names: the longest whose
+        rest opens the measure's key, as `hour:apps:launcher`.
       '';
     };
     order = lib.mkOption {
@@ -262,19 +264,17 @@ in
               lib.types.submodule {
                 options = {
                   name = lib.mkOption {
-                    # Never blank, which the day reads as no rank, nor holding
-                    # `%`, `$` or a backslash, which systemd reads in a unit's
-                    # command line, nor a line break.
-                    type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
+                    # Holding a letter or a digit, since the day reads as no
+                    # rank one of blanks alone, of any kind, and no `%`, `$` or
+                    # backslash, which systemd reads, nor a line break.
+                    type = lib.types.strMatching "[^=%$\\\r\n]*[A-Za-z0-9][^=%$\\\r\n]*";
                     description = "What the rank is, as the orchestrator reads it.";
                   };
                   covers = lib.mkOption {
-                    type = lib.types.nonEmptyListOf (
-                      lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
-                    );
+                    type = lib.types.nonEmptyListOf (lib.types.strMatching "[^,%$\\\r\n]*[A-Za-z0-9][^,%$\\\r\n]*");
                     description = ''
-                      Each a prefix of a finding's key, or the address of the
-                      owner the ledger lays one to.
+                      Each a prefix of a finding's key, or an address his
+                      owner lines lay one to.
                     '';
                   };
                 };
@@ -300,20 +300,20 @@ in
         holds.
 
         A rank covers a finding whose key starts with one of its covers,
-        or whose owner is one of them, by the address the ledger lays it
-        to, in either case. No other name that owner's session goes by
-        covers it, since a session lists those of itself. A cover by
-        owner holds while the ledger keeps that owner: one of the day's
-        own findings whose owner's session is gone has none, and one a
-        hub round moved is ranked by its key alone until it closes or
-        reopens, while a line of the hour's keeps its owner though that
-        session is gone. So cover a quest's work by key to rank it whoever
-        holds it. The hour's red lines are said as one count, at the
-        highest rank any of them takes, saying how many of the lines it
-        counts are of it. A must a session filed itself with `cadence owe`
-        takes no rank, past its outside time or not, since that session
-        chose its key and its owner; a day nobody is judged says only such
-        musts, so it ranks nothing.
+        or one an owner line of his lays to an address among them, in
+        either case: the line `owners` holds for the key, or for its
+        unit. Nothing a session says of itself ranks it: not the owner
+        the ledger keeps, which a peer's word, a hub round or a unit's
+        name may have set, nor any other name a session goes by. An ask
+        of the hour's has an owner line only where `owners` names its
+        key, so rank those by key, as `hour:<measure>`, and a quest's
+        work likewise, whoever holds it. The hour's red lines are said
+        as one count, at the highest rank any of them takes, saying how
+        many of the lines it counts are of it. A must a session filed
+        itself with `cadence owe` takes no rank, past its outside time
+        or not: that session chose its key and its owner, may file none
+        under `hour:`, and takes nothing from a finding of the day's
+        under its key. A day nobody is judged says only such musts.
 
         The orchestrator's message holds every line. The day's note
         shows eight lines in all, these first, so on a day with more of
@@ -662,6 +662,7 @@ in
             ]) cfg.checkouts
           )
           ++ reading
+          ++ owning
         );
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes

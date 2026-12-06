@@ -508,10 +508,30 @@ or launchd, and [`home.nix`][2] the account's.
   dials is dialled so (`src/dial.rs`): the notice's session bus, the
   system bus it reads the power profile from, and `disk-guard thaw`'s,
   so a bus that takes the socket and never answers holds the guard's
-  no longer than a patience. The command waits on its one dial five,
-  as nothing takes up a dial it gave up on, and a person thaws when
-  the machine is slowest. A step puts the rest
-  owed off again, keeping when each was first put off, so past the
+  no longer than a patience. The command waits on its dial five, as
+  nothing takes up a dial it gave up on, and a person thaws when the
+  machine is slowest; it dials afresh only when a kept dial fails, as
+  the daemon would, says its wait on stderr but for `--json`, whose
+  stderr the launcher reads whole as the error, and names the five when
+  they run out. It asks the manager to thaw every scope of the guard's
+  past one it refuses by reply, so one refused keeps none after it
+  frozen; one refused that the manager no longer has, or calls running
+  or thawing, is no miss, but is said with its refusal, in text and as
+  `not_frozen` in its JSON, as the daemon journals one, since systemd's
+  word can be wrong. Any other state counts as frozen. When any refused
+  may stay frozen it says how many of how many weren't thawed, each with
+  its refusal, and which were, and exits failed, suggesting the thaw
+  again; the lines it writes then are a courtesy, so a failed write
+  never takes the refusals' place. A call short of a reply is the
+  manager's silence, so it ends the thaw unavailable, as the daemon's
+  look stops at its first unanswered ask, saying the ask it left
+  unanswered and all it answered before. A system bus connection on
+  which no profile
+  read got a reply, a bus's word that no daemon has the name being
+  one, is dropped and dialled afresh at the next read once the read
+  before it is stale, as one whose bus restarted answers nothing and
+  would read unsaved for good. A
+  step puts the rest owed off again, keeping when each was first put off, so past the
   first two silences a step makes two spent asks at most, and no count
   of units that never answer, nor a step come late, can hold a writer
   for good: each put off since is served after it. One owed walked

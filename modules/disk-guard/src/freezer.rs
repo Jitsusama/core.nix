@@ -67,24 +67,77 @@ type Listed = (
 /// a few patiences rather than one, and still never hangs.
 pub const COMMAND_PATIENCES: u32 = 5;
 
+/// What a thaw came to: the scopes thawed, in order; each the manager
+/// refused to thaw and still calls frozen, or wouldn't say, with its
+/// refusal; each it refused but calls running or no longer has, with
+/// its refusal, kept as the daemon keeps one since the refusal is the
+/// only sign a thaw was tried if systemd's word proves wrong; and the
+/// ask the manager left unanswered, which ended the thaw, if one did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Thawing {
+    pub thawed: Vec<String>,
+    pub unthawed: Vec<(String, String)>,
+    pub not_frozen: Vec<(String, String)>,
+    pub unanswered: Option<String>,
+}
+
+/// Whether a scope in `state`, or gone where `None`, is known not to be
+/// frozen: running, or on its way there. Any state else, one this code
+/// never names among them, counts as frozen, as a thaw is its remedy.
+fn known_unfrozen(state: Option<&str>) -> bool {
+    matches!(state, None | Some("running" | "thawing"))
+}
+
 /// Thaws every scope the guard made, over the service manager `dial`
-/// connects to, saying which, in order.
+/// connects to, saying which; or why the manager couldn't be asked.
 pub fn thaw_by(
     dial: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-) -> Result<Vec<String>, String> {
+) -> Result<Thawing, String> {
     let mut dialler = Dialler::new("the session bus", dial);
     let freezer = Freezer::new(dialler.connect_within(COMMAND_PATIENCES)?);
     thaw_all(&freezer).map_err(|error| error.to_string())
 }
 
-/// Thaws every scope the guard made, saying which, in order.
-pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Vec<String>> {
+/// Thaws every scope the guard made, in order, saying which; or why the
+/// manager couldn't be asked for the list. A refusal by reply is the
+/// manager's word on one scope, so those after it are still asked, and
+/// one refused keeps none sorted after it frozen, on this thaw or the
+/// next; one the manager no longer has, or calls running, was refused
+/// but isn't frozen, so it's no miss, though it's kept with its refusal.
+/// Anything short of a reply is the manager's silence, and each ask
+/// after it would wait out a patience too, so it ends the thaw, as the
+/// daemon's look stops at its first unanswered ask; what was answered
+/// before it is kept, so a retry that meets the same silence still
+/// learns of a scope refused.
+pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
     let mut units = freezer.ours()?;
     units.sort();
-    for unit in &units {
-        freezer.thaw(unit)?;
+    let mut thawing = Thawing::default();
+    for unit in units {
+        let refused = match freezer.thaw(&unit) {
+            Ok(()) => {
+                thawing.thawed.push(unit);
+                continue;
+            }
+            Err(refused @ zbus::Error::MethodError(..)) => refused.to_string(),
+            Err(silence) => {
+                thawing.unanswered = Some(format!("thawing {unit}: {silence}"));
+                break;
+            }
+        };
+        match freezer.state(&unit) {
+            Ok(state) if known_unfrozen(state.as_deref()) => {
+                thawing.not_frozen.push((unit, refused));
+            }
+            Ok(_) | Err(zbus::Error::MethodError(..)) => thawing.unthawed.push((unit, refused)),
+            Err(silence) => {
+                thawing.unanswered = Some(format!("asking after {unit}: {silence}"));
+                thawing.unthawed.push((unit, refused));
+                break;
+            }
+        }
     }
-    Ok(units)
+    Ok(thawing)
 }
 
 impl Freeze for Freezer {
@@ -284,9 +337,16 @@ impl Freezer {
     /// has, as a scope whose processes all ended, isn't: any other failure
     /// says nothing either way.
     pub fn frozen(&self, unit: &str) -> zbus::Result<bool> {
+        let state = self.state(unit)?;
+        Ok(state.is_some_and(|state| state == "frozen" || state == "freezing"))
+    }
+
+    /// `unit`'s freezer state as systemd names it, or `None` for one it no
+    /// longer has.
+    pub fn state(&self, unit: &str) -> zbus::Result<Option<String>> {
         match self.property(unit, "FreezerState") {
-            Ok(state) => Ok(state == "frozen" || state == "freezing"),
-            Err(zbus::Error::MethodError(name, ..)) if name.as_str() == NO_SUCH_UNIT => Ok(false),
+            Ok(state) => Ok(Some(state)),
+            Err(zbus::Error::MethodError(name, ..)) if name.as_str() == NO_SUCH_UNIT => Ok(None),
             Err(error) => Err(error),
         }
     }

@@ -219,7 +219,7 @@ pub fn says(config: &Config, system: &Path, own: &str) -> Result<Says, String> {
 }
 
 /// Whether `word` is a whole commit as git writes it: 40 hex, lowercase.
-fn is_lowercase_commit(word: &str) -> bool {
+pub(crate) fn is_lowercase_commit(word: &str) -> bool {
     held::is_commit(word) && !word.bytes().any(|b| b.is_ascii_uppercase())
 }
 

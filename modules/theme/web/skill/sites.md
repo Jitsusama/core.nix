@@ -188,7 +188,7 @@ a page still loading its own `kit/`:
 ```
 
 The server holds two folders there that sound alike. `/local-sites/web/`
-is the theme's web kit: `theme.css`, `base.css` and the fonts.
+is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 `/local-sites/kit/` is the sites' own scripts and switch: `feed.js`,
 `keys.js`, `document.js`, the rest built from the kit's TypeScript, and
 `switch.css` and `head.css`. Neither holds the other's files.
@@ -289,6 +289,47 @@ label put all three on most of them.
   back. A stand-in the gate's browser can't load is newly `broken` under
   its new name, which `looksMeant` can't excuse, so that browser needs
   one of its local faces first: Courier New, Liberation Mono or Cousine.
+
+**Four parts a page to read starts from** are in `parts.css`, beside
+`base.css` in the kit and linked after it by a page that uses them
+(`kit/parts.css` in a site that stands alone, `../local-sites/web/parts.css`
+in a live one). The sheet is in a kit only once its machine is built from a
+core that holds it, so look for the file before linking it: a page that links
+one its `kit/` or its server lacks draws the parts unstyled, and nothing
+refuses it. Where it's missing, rebuild the machine and recopy the folder. Each
+is read only under its own class. They are what the
+Forest Floor drew by hand (`examples/diagnosis.md`), and a site turns each to
+its own world: its hues for how things stand and what they become, its scale,
+its ornament.
+
+```html
+<!-- The pages of one site, the same line on every page. -->
+<ol class="pages">
+  <li><a href="index.html" aria-current="page">where it stands</a></li>
+  <li><a href="model.html">what a mycelium does</a></li>
+</ol>
+
+<!-- One idea drawn twice: today, then what it becomes. -->
+<div class="paired">
+  <figure><span class="label">today</span><svg>...</svg></figure>
+  <figure><span class="label">what it becomes</span><svg>...</svg></figure>
+</div>
+
+<!-- A count: the number, what it counts, where and when it was read. -->
+<div class="tally">
+  <p class="number">68 <span class="unit">in a hundred</span></p>
+  <div>
+    <p>messages pass through the same four cells.</p>
+    <p class="note">Read on the laptop at 09:40 on 5 December.</p>
+  </div>
+</div>
+
+<!-- Rows that label and decide. -->
+<dl class="entries">
+  <div><dt>Retires</dt><dd>Nine timers that carry lines by hand.</dd></div>
+  <div><dt>Known when</dt><dd>A line crosses and the laptop never holds it.</dd></div>
+</dl>
+```
 
 A site names properties, never a value. Where it needs one the kit lacks,
 derive it from the colours (`color-mix()` of two) and say why in a

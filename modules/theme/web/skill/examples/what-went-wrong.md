@@ -9,7 +9,9 @@ the kit's `theme.css` and `base.css`, under a web-design skill of 864 to
 897 lines that ranked five gates first and "the look" last. The four sites
 he's proud of were built outside that skill or before it: the Ledger and
 the Crossing with their own stylesheets, Slack Water with its own faces,
-the Spring taking the kit's colours but not its base. Read this once per
+the Spring taking the kit's colours but not its base. A fifth he loved came
+after, the Forest Floor (`diagnosis.md`), and links both of the kit's sheets
+under its own: the kit was never the fault, stopping at it was. Read this once per
 site, so you know the engineered page on sight.
 
 ## The Template They Share
@@ -37,7 +39,10 @@ ones.
   pages have one standing line led by a glyph, saying where the work is.
 - **Mono for names and labels everywhere.** Row titles in mono on Your
   Sites, "APP" kind tags, "Asks:" labels, "Worth a look" tags on every row
-  of Your System Now: labels and tags the loved pages never use.
+  of Your System Now: labels and tags the loved pages never use. A row's
+  own title, kind or state is what's meant. A short label beside a sentence
+  written in the serif, the same few on every entry ("Retires", "Known
+  when"), is the Forest Floor's and the kit's `.entries`, and is no tell.
 - **Filled card rows.** The selected row is a bright filled box with
   rounded corners (Your Sites, Your System Now, Code). The loved pages part
   rows with hairlines and show the cursor by weight.
@@ -75,7 +80,8 @@ built the engineered page:
 - A line of key hints or a switch sits at the top right.
 - There's no drawing on the first screen.
 - There's no eyebrow over the title, or the lede is upright.
-- Row titles, kinds or states are in mono capitals.
+- Row titles, kinds or states are in mono capitals (a recurring label
+  beside a sentence in the serif is not one of these).
 - A selected row is a filled, rounded box.
 - Every row carries the same tag ("Worth a look", "APP").
 - The page's colours are the kit's, untouched, and nothing in it comes

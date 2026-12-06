@@ -51,6 +51,48 @@ novel mode and lost its pithy title. this is not what i meant" (2026-11-06).
   used.** A domain word with character may stay when its meaning is a hover,
   focus or tap away.
 
+## Words That Label and Decide
+
+He said of the Forest Floor that "the text is pretty nice to read"
+(2026-12-05). There is very little of it. This is how it was written, for any
+page that makes a case from drawings.
+
+- **Draw it, then write only what the drawing can't say**: a label, a rule, a
+  decision. A paragraph that explains a drawing means the drawing is wrong.
+- **A heading says who does what.** "Software Moves the Work, *Not a
+  Session*"; "The Dead *Stay Listed*". A subject and a verb make a claim that
+  can be true or false, and the headings read alone are then the argument.
+- **One rule a part, set large**: the sentence a reader would repeat to
+  someone else. "One name opens the same cell, lane or receptor in the
+  launcher, the terminal and the web."
+- **Rows, with labels that recur.** A label of a word or two and one or two
+  sentences beside it: "You see", "You find", "Retires", "Known when",
+  "Missing". A reader learns the labels on the first row and scans the rest. A
+  row that needs a third sentence is two rows, or a fold.
+- **A change says what it retires**, named and counted: "nine timers that carry
+  lines by hand". A change that retires nothing is an addition, and is said as
+  one or dropped.
+- **"Known when" is something a person could watch happen.** Never "works" or
+  "is improved": "A line from one room reaches another, and the laptop's
+  record never holds it."
+- **A count says where it was read and when**, in a quiet line under it: whose
+  view, and the minute. Where two views differ, both are given. It never says
+  worse than is so, and a claim the page can't back is cut.
+- **What isn't known is said as not known**: "asked and not answered", with
+  who was asked.
+- **What's made up is said as made up.** "The cells, lanes and counts in these
+  sketches are made up. They are shapes, not designs."
+- **His words for his things.** What he calls a thing, the page calls it. A
+  part that answers something he said quotes the sentence it answers, whole,
+  with its time.
+- **One actor a sentence, in the present.** "The node starts work where there
+  is room." No "should", no "would be able to", no verb borrowed from a slide.
+- **The method is one quiet line of words.** How a count was read goes in a
+  fold, in a sentence. Commands and paths stay off the page, a link away.
+- **Close on what waits on him**, in one sentence. Most often it's nothing,
+  and saying so lets him stop reading: "Nothing to pick. Look at the four
+  sketches and say where one is wrong for how you work."
+
 ## Say What's True Now
 
 - **The present, not the history.** The page says where things stand, never

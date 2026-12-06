@@ -89,23 +89,31 @@ const CORE_HELD: &str = "integration/core-held.json";
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
-/// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
+/// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
+/// [--owner PREFIX=ADDRESS]...`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
 /// keeping nothing. Each
 /// checkout is another repository whose main says which of the misses'
 /// checks merged, beside core's and the harness's; each realm's node says
 /// whether a machine is crowded beside one with room, and where its
-/// sessions run.
+/// sessions run; each owner line whose prefix opens `hour:` names who a
+/// measure goes to (see `measures::laid`), split at its first `=` as
+/// the tick splits it.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
     let mut realms = Vec::new();
+    let mut owning = Vec::new();
     while let Some(flag) = args.next() {
         match (flag.as_str(), args.next()) {
             ("--to", Some(address)) => to = Some(address),
             ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
             ("--realm", Some(realm)) => realms.push(realm),
+            ("--owner", Some(line)) if line.contains('=') => {
+                let (prefix, address) = line.split_once('=').unwrap_or_default();
+                owning.push((prefix.to_owned(), address.to_owned()));
+            }
             _ => {
                 return Err(wrongly(
                     "hour",
@@ -114,7 +122,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             }
         }
     }
-    hour(to.as_deref(), &checkouts, &realms).map_err(failed)
+    hour(to.as_deref(), &checkouts, &realms, &owning).map_err(failed)
 }
 
 /// What the hour kept, in its folder; the axes read it there too.
@@ -160,7 +168,12 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
         .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
 }
 
-fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
+fn hour(
+    to: Option<&str>,
+    checkouts: &[String],
+    realms: &[String],
+    owning: &[(String, String)],
+) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
     // Only the timer's hour, which sends, is paused: a look by hand still
@@ -201,11 +214,11 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // The queue's record is this machine's own, so its heavy runs are
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
-    heavy_runs(&mut measures, &outcomes, &sessions, &mut kept, to);
+    let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
-    // closed before last hour stays so.
-    measures::held(&misses, &mut measures, &kept.open);
+    // the last hour judged gone stays so.
+    measures::held(&misses, &mut measures, kept.seen());
     // The loop itself, judged by its red lines falling against a week back,
     // counted once the misses are held, so it counts the lines the card
     // shows; only the definition's own count, which must hold this one to
@@ -220,10 +233,13 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     measures.push(good::undefined(&measures));
     // Held again, so a miss whose check names one of those two is held by
     // it as by any other; a miss already held isn't held twice.
-    measures::held(&misses, &mut measures, &kept.open);
+    measures::held(&misses, &mut measures, kept.seen());
+    // Every measure there is, each goes to whom the machine's owner
+    // lines name for it, before the card or any ask says an owner.
+    measures::laid(&mut measures, owning);
     let said = measures::said(&misses, &TimeZone::system());
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
-    next.catch(&misses, &measures);
+    next.catch(&misses, &measures, &kept);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,
@@ -276,6 +292,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
             return Err(err);
         }
     };
+    // Moved only now the ledger is read: an hour that files nothing asks
+    // of no run, so the next counts its runs again (#8245's round, F2).
+    next.heavy_through = Some(heavy_through);
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
@@ -439,19 +458,21 @@ impl Outcomes {
 /// Counts the heavy runs started on this machine into `measures`, from
 /// the queue's `outcomes`, each laid to its cell by the realms'
 /// `sessions`, with `to` the owner where no cell is named; a look by
-/// hand names no orchestrator. `kept` holds where the last hour that
-/// judged them stopped counting, and is left holding where this one did
-/// if it judged them, for the next to count from: kept only by the hour
-/// that sends, so a look by hand or an hour that fails moves it nowhere.
+/// hand names no orchestrator. `through` is where the last hour stopped
+/// counting them, and what's given back is where the next counts from:
+/// where this one stopped if it judged them, else where it counted from.
+/// The hour keeps it only once it sends and has read its ledger, so a
+/// look by hand, or an hour that fails or files nothing, moves it
+/// nowhere.
 fn heavy_runs(
     measures: &mut Vec<Measure>,
     outcomes: &Outcomes,
     sessions: &[(String, String)],
-    kept: &mut Kept,
+    through: Option<i64>,
     to: Option<&str>,
-) {
+) -> i64 {
     let window = measures::heavy::Window {
-        through: kept.heavy_through,
+        through,
         read: outcomes.at,
     };
     let counted = measures::heavy::heavy(
@@ -462,7 +483,7 @@ fn heavy_runs(
         to.unwrap_or_default(),
     );
     measures.push(counted.measure);
-    kept.heavy_through = counted.through.or(kept.heavy_through);
+    counted.through
 }
 
 /// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
@@ -997,6 +1018,9 @@ fn gather(
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
     all.push(measures::pains(pains.as_deref(), read_at, owner));
     let outcomes = Outcomes::read(state_home);
+    // The moment before the read, as the outcomes' is: every send the
+    // text holds ended by then, though the hour began minutes ago.
+    let sends_at = now_ms() / 1000;
     let sends = tail(&state_home.join("nix-offload/there.jsonl"), RECORD_READ);
     let train = state_home.join("net/train");
     let landed = tail(&train.join("landed.jsonl"), RECORD_READ);
@@ -1004,7 +1028,7 @@ fn gather(
     all.extend(measures::queues::queues(
         &measures::queues::Records {
             outcomes: outcomes.text.as_deref(),
-            sends: sends.as_deref(),
+            sends: sends.as_deref().map(|text| (text, sends_at)),
             landed: landed.as_deref(),
             aboard: aboard.as_deref(),
         },
@@ -1709,26 +1733,24 @@ mod tests {
     #[test]
     fn the_hour_keeps_where_it_stopped_counting_heavy_runs_only_once_it_judged_them() {
         let read = 1_796_459_200;
-        let mut kept = Kept::default();
         let mut measures = Vec::new();
         let judged = Outcomes {
             text: Some(String::new()),
             at: read,
         };
-        heavy_runs(&mut measures, &judged, &[], &mut kept, Some("ORCH"));
-        let stopped = kept.heavy_through;
+        let stopped = heavy_runs(&mut measures, &judged, &[], None, Some("ORCH"));
         assert!(
-            stopped.is_some_and(|at| at < read && at > read - 60),
+            stopped < read && stopped > read - 60,
             "an hour that judged the heavy runs kept no stop a moment before its read: \
-             {stopped:?}"
+             {stopped}"
         );
         let unread = Outcomes {
             text: None,
             at: read + 3600,
         };
-        heavy_runs(&mut measures, &unread, &[], &mut kept, None);
+        let carried = heavy_runs(&mut measures, &unread, &[], Some(stopped), None);
         assert_eq!(
-            kept.heavy_through, stopped,
+            carried, stopped,
             "an hour that couldn't judge the heavy runs moved or forgot the last stop"
         );
         let shown: Vec<(&str, Option<f64>, &str)> = measures

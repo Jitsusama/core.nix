@@ -34,6 +34,7 @@
 import qs
 import Quickshell
 import QtQuick
+import "Hearing.js" as Hearing
 import "launcher" as Launcher
 
 ShellRoot {
@@ -1999,6 +2000,86 @@ ShellRoot {
         expect("a parked session's notices are gathered under it",
             underParked?.items.length === 2 && now.cellsTold.includes("Session R"),
             JSON.stringify([underParked?.items.length ?? null, now.cellsTold]));
+        // Who reads the notices' history says what each took where it's set
+        // inside its daemon's telling while an opening listens (Hearing.js's
+        // telling), the join with what it joined over, so a stall keeping a
+        // line from notices names who. On a clock that counts its reads, so
+        // no time is judged, and none reads it where no opening listens.
+        const clockRead = { times: 0 };
+        const counting = () => {
+            clockRead.times += 1;
+            return clockRead.times;
+        };
+        const toldTo = Hearing.telling("notices", counting, () => {
+            Notices.history = [raised];
+        });
+        const unheard = [clockRead.times, toldTo > 0];
+        // What a reader works over says when it was read, on that clock:
+        // the session's addresses and a notice's program for the join, the
+        // notice's urgency for the holding, so each of those spans is held
+        // to have its reader's work inside it and not only to be named. A
+        // span begun after its work, or ended before it, would say the
+        // join took nothing and leave its time in the line's remainder.
+        // The banding and the saying they moved read nothing of a notice
+        // themselves: the banding reads the items it last banded, and
+        // the saying tells the launcher Now changed, so the first is held
+        // by when those were read and the second by when the launcher
+        // was told. It's banded as at a moment past any the day's clock
+        // gives, so the banding reads what it kept whichever minute this
+        // runs in, and no time is judged.
+        const workAt = { addresses: [], app: [], urgency: [], banded: [], moved: [] };
+        const liftedWas = now.liftedAt;
+        const movedHeard = () => workAt.moved.push(clockRead.times);
+        Sessions.parked = [{ address: "REED02", title: "Session R", get presence() {
+                workAt.addresses.push(clockRead.times);
+                return ahead.presence;
+            } }];
+        const mailed = Object.assign({}, raised, { id: 12 });
+        for (const [field, value] of [["app", "mail"], ["urgency", raised.urgency]]) {
+            Object.defineProperty(mailed, field, { enumerable: true, get: () => {
+                    workAt[field].push(clockRead.times);
+                    return value;
+                } });
+        }
+        now.liftedAt = Date.now() + 366 * 86400000;
+        Object.defineProperty(now.bandsKept, "items", { configurable: true, get: () => {
+                workAt.banded.push(clockRead.times);
+                return null;
+            }, set: () => undefined });
+        now.changed.connect(movedHeard);
+        Hearing.listen(true);
+        Hearing.telling("notices", counting, () => {
+            Notices.history = [raised, Object.assign({}, raised, { id: 11 }), mailed];
+        });
+        const readerSpans = Hearing.listen(false);
+        now.changed.disconnect(movedHeard);
+        Object.defineProperty(now.bandsKept, "items", { configurable: true, enumerable: true,
+            writable: true, value: null });
+        now.liftedAt = liftedWas;
+        const spanNames = readerSpans.map(span => span.name);
+        const whoRead = spanNames.filter((name, at) => spanNames.indexOf(name) === at).sort();
+        const workedIn = (span, at) => at.some(when => span.from <= when && when < span.to);
+        // Each span named so, and whether every one of them holds all of
+        // the work given. The holding runs again as what the join gave it
+        // moves, so it may be said more than once; no other is.
+        const spansOf = named => readerSpans.filter(span => span.name.startsWith(named));
+        const hold = (named, work) => spansOf(named).every(
+            span => work.every(at => workedIn(span, at)));
+        const once = ["joining ", "Now's banding ", "Now's saying "].map(
+            named => spansOf(named).length);
+        expect("Now's readers of the notices' history say what each took of a line, their work"
+            + " inside what they say, and read no clock unless an opening listens",
+            JSON.stringify(unheard) === "[0,true]" && JSON.stringify(whoRead) === JSON.stringify([
+                "For You's holding after a line from notices",
+                "Now's banding after a line from notices",
+                "Now's saying they moved after a line from notices",
+                "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"])
+                && JSON.stringify(once) === "[1,1,1]"
+                && hold("joining ", [workAt.addresses, workAt.app])
+                && hold("For You's ", [workAt.urgency])
+                && hold("Now's banding ", [workAt.banded])
+                && hold("Now's saying ", [workAt.moved]),
+            JSON.stringify([unheard, readerSpans, workAt]));
         Sessions.parked = [];
         Sessions.running = [];
         Notices.history = [];
