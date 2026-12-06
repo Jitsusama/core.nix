@@ -62,6 +62,28 @@ fn relayed(messages: &Path, tail: &str) -> (String, Value) {
     (id, said)
 }
 
+/// The lock's name among the claims.
+const LOCK: &str = "ends.keep-copies.lock";
+
+/// The end [`end_serves`] says, given `within` to wait for another
+/// that holds the laying of the mark: told here alone, so these
+/// tests stand on the code from before an end was given a wait.
+fn end_waits(
+    mesh: &Path,
+    claims: &Path,
+    within: std::time::Duration,
+) -> (Folders, std::io::Result<()>) {
+    _ = within;
+    end_serves(mesh, claims)
+}
+
+/// The end whose store `store` is answers a link, as [`end_answers`]
+/// says one does: told here alone, as that is.
+fn end_marks(store: &Folders) -> std::io::Result<()> {
+    _ = store;
+    Ok(())
+}
+
 /// The twin of the pin beside it in `modes.rs`, for a room made
 /// before its answering end followed what the node took: no end of a
 /// build that keeps copies answers there, so no mark stands, and a
@@ -222,19 +244,26 @@ fn a_store_turns_the_stricter_close_on_as_the_mark_is_laid() {
 /// alone takes what stood and lays the mark: an end that answers
 /// while another holds the laying waits for it, lays none until that
 /// one lets go, and then finds the mark laid and takes nothing, a
-/// line written since the mark least of all.
+/// line written since the mark least of all. No change says an end
+/// is waiting, so the test looks a while for the mark it must not
+/// lay, and then holds it to having ended only once the lock was
+/// let go.
 #[test]
 fn an_end_waits_while_another_end_holds_the_laying_of_the_mark() {
+    use std::time::{Duration, Instant};
     let (_dir, mesh, claims) = unmarked();
-    let laying = fs::File::create(claims.join("ends.keep-copies.lock")).expect("the lock");
+    let laying = fs::File::create(claims.join(LOCK)).expect("the lock");
     laying.lock().expect("held as another end holds it");
-    let (end, laid, since) = std::thread::scope(|scope| {
-        let answering = scope.spawn(|| end_serves(&mesh, &claims));
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(
-            !claims.join(MARK).exists(),
-            "no mark while another holds it"
-        );
+    let (end, laid, since, waited) = std::thread::scope(|scope| {
+        let answering = scope.spawn(|| (end_serves(&mesh, &claims), Instant::now()));
+        let looked = Instant::now();
+        while looked.elapsed() < Duration::from_millis(200) {
+            assert!(
+                !claims.join(MARK).exists(),
+                "no mark while another holds it"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
         // What the end that held it leaves: each taking marked done,
         // and the mark.
         let done = format!(r#"{{"began":{0},"done":{0}}}"#, now());
@@ -243,13 +272,192 @@ fn an_end_waits_while_another_end_holds_the_laying_of_the_mark() {
         }
         fs::write(claims.join(MARK), now().to_string()).expect("the other's mark");
         let (since, _) = relayed(&mesh.join("messages"), "w1");
+        let let_go = Instant::now();
         laying.unlock().expect("let go");
-        let (end, laid) = answering.join().expect("the end answers");
-        (end, laid, since)
+        let ((end, laid), ended) = answering.join().expect("the end answers");
+        (end, laid, since, ended >= let_go)
     });
+    assert!(waited, "it answered only once the laying was let go");
     laid.expect("it finds the mark laid");
     assert_eq!(end.message(&since), None, "and takes nothing written since");
     assert!(!claims.join("messages-own").join(file(&since)).exists());
+}
+
+/// An end waits for the laying no longer than it is given, so one
+/// stopped part-way holds no link down: past that it lays no mark,
+/// takes nothing, names the lock, and serves with the stricter
+/// close off.
+#[test]
+fn an_end_waits_for_the_laying_no_longer_than_it_is_given() {
+    use std::time::{Duration, Instant};
+    let (_dir, mesh, claims) = unmarked();
+    let laying = fs::File::create(claims.join(LOCK)).expect("the lock");
+    laying.lock().expect("held as another end holds it");
+    let began = Instant::now();
+    let (end, laid) = end_waits(&mesh, &claims, Duration::from_millis(60));
+    let waited = began.elapsed();
+    let fault = laid.expect_err("it says it couldn't");
+    assert_eq!(fault.kind(), std::io::ErrorKind::WouldBlock, "{fault}");
+    assert!(fault.to_string().contains(LOCK), "{fault}");
+    assert!(
+        waited >= Duration::from_millis(60),
+        "having waited as given"
+    );
+    assert!(waited < Duration::from_secs(10), "and no longer");
+    assert!(!claims.join(MARK).exists(), "it lays no mark");
+    let taking = claims.join("messages.first-closed");
+    assert!(!taking.exists(), "and takes nothing");
+    let (id, said) = relayed(&mesh.join("messages"), "n1");
+    assert_eq!(end.message(&id), Some(said), "it serves with the close off");
+}
+
+/// The end that takes holds the laying until its mark is laid: all
+/// the while a taking is marked and no mark stands, nobody else can
+/// have it. The lock is the account's alone to open, since an
+/// account that may open a file may hold its lock.
+#[test]
+fn an_end_holds_the_laying_until_its_mark_is_laid() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (_dir, mesh, claims) = unmarked();
+    for line in 0..200 {
+        relayed(&mesh.join("messages"), &format!("h{line}"));
+    }
+    let ended = AtomicBool::new(false);
+    let (laid, free) = std::thread::scope(|scope| {
+        let answering = scope.spawn(|| {
+            let (_end, laid) = end_serves(&mesh, &claims);
+            ended.store(true, Ordering::Relaxed);
+            laid
+        });
+        let marked = || claims.join(MARK).exists();
+        let mut free = 0;
+        while !ended.load(Ordering::Relaxed) {
+            let taking = claims.join("messages.first-closed").exists() && !marked();
+            let Some(laying) = (taking.then(|| fs::File::open(claims.join(LOCK)).ok())).flatten()
+            else {
+                std::thread::yield_now();
+                continue;
+            };
+            // Had while a taking was marked and no mark stood yet.
+            if laying.try_lock().is_ok() && !marked() {
+                free += 1;
+            }
+        }
+        (answering.join().expect("the end answers"), free)
+    });
+    laid.expect("it lays its mark");
+    assert_eq!(free, 0, "the laying was never free while it took");
+    let lock = mode_of(&claims.join(LOCK));
+    assert_eq!(lock, 0o600, "and the lock is its alone to open");
+}
+
+/// What stands where the lock goes holds no end: a FIFO there is
+/// never waited on for a reader, and a link is never followed, so
+/// the end makes no file where it points. Either way it lays no
+/// mark and serves as it is.
+#[test]
+fn a_lock_that_is_no_plain_file_holds_no_end_and_lays_no_mark() {
+    use std::time::Duration;
+    let (dir, mesh, claims) = unmarked();
+    let made = std::process::Command::new("mkfifo")
+        .arg(claims.join(LOCK))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "the FIFO is made");
+    let (_end, laid) = end_waits(&mesh, &claims, Duration::from_secs(1));
+    assert!(laid.is_err(), "a FIFO is no lock");
+    assert!(!claims.join(MARK).exists(), "so no mark is laid");
+    fs::remove_file(claims.join(LOCK)).expect("the FIFO goes");
+    let elsewhere = dir.path().join("elsewhere");
+    std::os::unix::fs::symlink(&elsewhere, claims.join(LOCK)).expect("a link");
+    let (_end, laid) = end_waits(&mesh, &claims, Duration::from_secs(1));
+    assert!(laid.is_err(), "a link is no lock");
+    assert!(!elsewhere.exists(), "and nothing is made where it points");
+    assert!(!claims.join(MARK).exists(), "so no mark is laid");
+}
+
+/// A folder that is the account's alone holds nothing to take: an
+/// end that answers over such folders lays its mark and marks no
+/// taking, so where one is given to others later its first closed
+/// opening takes what stands then.
+#[test]
+fn an_end_over_folders_of_the_accounts_alone_lays_its_mark() {
+    let (_dir, mesh, claims) = unmarked();
+    let messages = mesh.join("messages");
+    for own in ["presence", "messages"] {
+        fs::set_permissions(mesh.join(own), fs::Permissions::from_mode(0o755)).expect("its own");
+    }
+    let (_end, laid) = end_serves(&mesh, &claims);
+    laid.expect("with nothing to take");
+    assert!(claims.join(MARK).is_file(), "it lays the mark");
+    for kind in ["messages", "presence", "leases"] {
+        let taking = claims.join(format!("{kind}.first-closed"));
+        assert!(!taking.exists(), "{kind}: nothing is marked as taken");
+    }
+    fs::set_permissions(&messages, fs::Permissions::from_mode(0o770)).expect("shared");
+    let (id, said) = relayed(&messages, "o1");
+    let later = Folders::open(&mesh, &claims).expect("the folders open");
+    assert_eq!(later.message(&id), Some(said), "its first closing takes");
+    let taking = marker(&claims, "messages.first-closed");
+    assert!(taking.get("done").is_some(), "and marks that it did");
+}
+
+/// An end lays no mark over a folder it can't open, or the next
+/// store to open it would take what stands there after the mark: it
+/// says which, and the next end that can open it lays the mark.
+#[test]
+fn an_end_lays_no_mark_over_a_folder_it_cant_open() {
+    let (_dir, mesh, claims) = unmarked();
+    let store = Folders::open(&mesh, &claims).expect("the folders open");
+    let presence = mesh.join("presence");
+    fs::remove_dir_all(&presence).expect("the folder goes");
+    fs::write(&presence, "no folder").expect("a file where the folder was");
+    let why = end_marks(&store).expect_err("it says it couldn't");
+    let why = why.to_string();
+    assert!(
+        why.contains("the presence folder couldn't be opened"),
+        "{why}"
+    );
+    assert!(!claims.join(MARK).exists(), "and lays no mark");
+    fs::remove_file(&presence).expect("the file goes");
+    fs::create_dir(&presence).expect("the folder");
+    fs::set_permissions(&presence, fs::Permissions::from_mode(0o770)).expect("shared");
+    let (_next, laid) = end_serves(&mesh, &claims);
+    laid.expect("the next end answers");
+    assert!(claims.join(MARK).is_file(), "and lays the mark");
+}
+
+/// The account's own in the messages waits with what other accounts
+/// laid there: an end whose store couldn't mark theirs as taken lays
+/// no mark and marks no taking of its own, or theirs would never be
+/// taken as it stood. The next end takes it and lays the mark.
+#[test]
+fn an_end_lays_no_mark_where_others_files_arent_marked_as_taken() {
+    let (dir, mesh, claims) = unmarked();
+    if bounds::opens_anything(dir.path()) {
+        return;
+    }
+    let id = sent_by("TERN0001", 3_000, "j1");
+    let said = says(&id, "TERN0001", "a line of a seat let go since");
+    lay(&mesh.join("messages"), &id, &said, true);
+    for own in ["messages-own", "presence-own"] {
+        fs::create_dir_all(claims.join(own)).expect("its own");
+        fs::set_permissions(claims.join(own), fs::Permissions::from_mode(0o700)).expect("alone");
+    }
+    fs::set_permissions(&claims, fs::Permissions::from_mode(0o500)).expect("read only");
+    let store = Folders::open(&mesh, &claims).expect("the folders open");
+    assert_eq!(store.message(&id), None, "theirs is not taken unmarked");
+    fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");
+    let why = end_marks(&store).expect_err("it says it couldn't");
+    let why = why.to_string();
+    assert!(why.contains("isn't marked as taken"), "{why}");
+    assert!(!claims.join(MARK).exists(), "and lays no mark");
+    let taking = claims.join("messages.first-closed");
+    assert!(!taking.exists(), "nor marks its own as taken");
+    let (next, laid) = end_serves(&mesh, &claims);
+    laid.expect("the next end answers");
+    assert!(claims.join(MARK).is_file(), "and lays the mark");
+    assert_eq!(next.message(&id), Some(said), "having taken theirs");
 }
 
 /// A taking marked begun and never done, as by an end stopped
@@ -331,8 +539,9 @@ fn an_end_lays_no_mark_where_a_taking_cant_be_marked() {
         "{why}"
     );
     assert!(!claims.join(MARK).exists(), "and lays no mark");
-    let read = end.message(&id);
-    assert_eq!(read.as_ref(), Some(&said), "it serves with the close off");
+    let (fresh, written) = relayed(&mesh.join("messages"), "t2");
+    let read = end.message(&fresh);
+    assert_eq!(read, Some(written), "it serves with the close off");
     fs::remove_dir(&taking).expect("the marker can be laid");
     let (next, laid) = end_serves(&mesh, &claims);
     laid.expect("the next end answers");
@@ -342,8 +551,8 @@ fn an_end_lays_no_mark_where_a_taking_cant_be_marked() {
 
 /// An end that takes again takes the account's own alone: where the
 /// account's marker stands with none of other accounts', theirs were
-/// judged since, and the marker is written over and never taken
-/// away, so nothing of theirs is taken as it stands.
+/// judged since, and the end finds the marker standing as it opens
+/// the folder, so nothing of theirs is taken as it stands.
 #[test]
 fn an_end_that_takes_again_takes_nothing_other_accounts_laid() {
     let (_dir, mesh, claims) = unmarked();

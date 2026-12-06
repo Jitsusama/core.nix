@@ -28,7 +28,10 @@ of it that shares its helpers:
   nobody twice; an end takes what stood and lays its mark with the
   laying locked, takes again whatever an end before it took, takes
   nothing other accounts laid then, and lays no mark where a taking
-  can't be marked.
+  can't be marked, a folder can't be opened, theirs isn't marked as
+  taken or the lock isn't had in the time given; it holds the lock
+  until its mark is laid, a lock that is no plain file holds no end,
+  and a folder of the account's alone is marked by nobody.
 - `edges.rs`: the edges with no test before. A copy kept where nothing
   renames without replacing, one another process kept first, each
   bound of a stamp to the millisecond, what a cause refused within the
