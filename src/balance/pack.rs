@@ -60,6 +60,10 @@ pub struct Pack {
     /// Their names, in order: what a watch holds of the verdict, it
     /// holds of these.
     pub weighed: Vec<String>,
+    /// Those of them kept by their own word, in order: never the one
+    /// to go.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -79,10 +83,6 @@ pub struct Pack {
     pub memory: Option<u64>,
     /// How much of it is in use, in bytes.
     pub memory_used: Option<u64>,
-    /// Those of them kept, in order, by their own word or that of a
-    /// machine that runs within them: never the one to go.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub kept: Vec<String>,
     /// The one that would go first, where there are two or more and
     /// any may be drained.
     pub emptiest: Option<Emptiest>,
@@ -121,9 +121,10 @@ pub struct VerdictHeld {
 /// never an eleventh.
 const LAST_SECONDS: i64 = 600;
 
-/// What a reading said of the pack: its verdict, of which machines
-/// and, where it is one fewer, the machine that would go first.
-type Said = (Verdict, Vec<String>, Option<String>);
+/// What a reading said of the pack: its verdict, of which machines,
+/// where it is one fewer the machine that would go first, and which
+/// of them were kept.
+type Said = (Verdict, Vec<String>, Option<String>, Vec<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
 /// when it was read: none where it said no verdict.
@@ -138,8 +139,9 @@ impl Verdicts {
     /// machines and, where it is one fewer, named the same machine to
     /// go first. So a verdict is held with at most two of its ten
     /// minutes unread, and never on what was said of other machines,
-    /// as before one was made or let go. One fewer isn't held while
-    /// any of them said one more, and one more is held whatever they
+    /// as before one was made or let go, nor with other machines
+    /// kept. One fewer isn't held while any of them said one more or
+    /// kept the machine it names, and one more is held whatever they
     /// said: the two are opposite, and a machine drained in error is
     /// the dearer. A reading that says no verdict, as one with a
     /// machine unsaid or with no machine that costs money, counts for
@@ -163,7 +165,7 @@ impl Verdicts {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
-            Some((verdict, pack.weighed.clone(), goes))
+            Some((verdict, pack.weighed.clone(), goes, pack.kept.clone()))
         });
         if self.0.back().is_some_and(|(last, _)| at < *last) {
             self.0.clear();
@@ -179,11 +181,13 @@ impl Verdicts {
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
-        let held = said.filter(|(verdict, ..)| {
-            readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && wanted_more)
+        let kept_then = |goes: &String| last().flatten().any(|(.., kept)| kept.contains(goes));
+        let held = said.filter(|(verdict, _, goes, _)| {
+            let spared = wanted_more || goes.as_ref().is_some_and(kept_then);
+            readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && spared)
         });
         let (verdict, machine) =
-            held.map_or((None, None), |(verdict, _, goes)| (Some(verdict), goes));
+            held.map_or((None, None), |(verdict, _, goes, _)| (Some(verdict), goes));
         VerdictHeld {
             verdict,
             machine,
@@ -314,7 +318,7 @@ pub(super) fn read(
     let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
     names.sort();
-    let stays = counted.iter().filter(|one| kept(one, machines));
+    let stays = counted.iter().filter(|one| kept(one));
     let mut staying: Vec<String> = stays.map(|one| one.name.clone()).collect();
     staying.sort();
     let mut pack = Pack {
@@ -376,20 +380,15 @@ pub(super) fn read(
 }
 
 /// Whether `machine` is kept: never software's to drain or stop, by
-/// what it declares ([`crate::declared::Declared::kept`]) or what one
-/// of `machines` that runs within it does, since a host that goes
-/// takes with it what runs within. This is the one place that reads
-/// it: a kept machine is weighed as any other and never the one to go.
-fn kept(machine: &Machine, machines: &[Machine]) -> bool {
-    let says = |one: &Machine| {
-        let declared = one.declared.as_ref();
-        declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
-    };
-    let within = |one: &&Machine| {
-        let host = one.declared.as_ref().and_then(|said| said.within.as_ref());
-        host.is_some_and(|host| host.machine == machine.name)
-    };
-    says(machine) || machines.iter().filter(within).any(says)
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other and
+/// never the one to go. Its own word alone keeps it: a machine that
+/// runs within it isn't weighed, and that one's word, which lapses
+/// with its node and which any machine could say of another, keeps no
+/// host.
+fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those

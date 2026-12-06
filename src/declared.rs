@@ -883,6 +883,12 @@ pub fn read(file: &Path) -> Option<Declared> {
             file.display()
         );
     }
+    if declared.kept == Kept::Yes && declared.within.is_some() {
+        said!(
+            "{}: `kept` keeps nothing of a machine that runs within another: say it of its host",
+            file.display()
+        );
+    }
     Some(declared)
 }
 
