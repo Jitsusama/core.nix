@@ -651,16 +651,22 @@ fn a_to_do_waiting_on_joels_word_itself_is_done_as_it_is_written() {
 }
 
 #[test]
-fn the_folder_of_its_to_dos_made_again_beside_joels_word_wakes_it() {
-    let dir = tempfile::tempdir().unwrap();
-    let (mut running, told) = beside_his_word(dir.path());
-    refusal(&told).expect("the daemon said nothing of the file beside");
-    fs::remove_dir(dir.path().join("waiting")).unwrap();
-    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
-    // A name beside his word that is the daemon's own to read: the
-    // tick it wakes tells the shell its to-dos' folder stands again.
-    fs::create_dir(dir.path().join("waiting")).unwrap();
-    refusal(&told).expect("its to-dos' folder made again woke no tick");
+fn a_folder_it_reads_made_again_beside_joels_word_is_heard_afresh() {
+    for own in ["waiting", "signins"] {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut running, told) = beside_his_word(dir.path());
+        refusal(&told).expect("the daemon said nothing of the file beside");
+        fs::remove_dir(dir.path().join(own)).unwrap();
+        refusal(&told).unwrap_or_else(|| panic!("{own} going woke no tick"));
+        assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+        // A name beside his word that is the daemon's own to read: the
+        // tick it wakes watches the folder afresh, so a file in it is heard.
+        fs::create_dir(dir.path().join(own)).unwrap();
+        refusal(&told).unwrap_or_else(|| panic!("{own} made again woke no tick"));
+        assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+        fs::write(dir.path().join(own).join("github"), "").unwrap();
+        refusal(&told).unwrap_or_else(|| panic!("a file in {own} made again woke no tick"));
+    }
 }
 
 #[test]
