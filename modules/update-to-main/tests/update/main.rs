@@ -4661,17 +4661,19 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
     );
     let waited = asked(&world);
     assert!(
-        (1..5).contains(&waited),
+        (1..=2).contains(&waited),
         "a system held three of someone's five seconds didn't wait what was left: asked {waited}"
     );
-    world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(5))];
+    // A cap far from the clock, below the time held, so only whether held
+    // is counted decides how often the launcher is asked.
+    world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(1000))];
     let person = world.signed("a person's");
     let path = built_apart(&world, &person);
     assert_eq!(
         update::update_at(
             &world.config,
             &|| false,
-            &at(&person, &path, "10"),
+            &at(&person, &path, "2000"),
             &mut |_| {}
         ),
         done(&person),
@@ -4681,6 +4683,39 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         launcher_asked(&world),
         3,
         "a person's ask counted a held time against what every ask waits on"
+    );
+    // Anyone who may ask can say `follow`, so a follower's held time
+    // shortens no check every ask waits on either.
+    world.config.refuse_while = vec![Busy {
+        every_ask_waits: true,
+        ..waits_on(
+            &world,
+            "the launcher is in use",
+            "launcher-again",
+            2,
+            Some(1000),
+        )
+    }];
+    let follower = world.signed("a follower's");
+    let path = built_apart(&world, &follower);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&follower, &path, "2000"),
+            &mut |_| {}
+        ),
+        done(&follower),
+        "a follower's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        world
+            .read("launcher-again")
+            .trim()
+            .parse::<usize>()
+            .unwrap_or(0),
+        3,
+        "a follower's held time was counted against what every ask waits on"
     );
 }
 

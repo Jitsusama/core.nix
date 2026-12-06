@@ -162,9 +162,10 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// switch waits on (`clear`). Begun at nothing, a system held to a
 /// check's longest wait and then asked for would wait it all again, so
 /// someone staying at the machine held a switch twice as long as they
-/// may. A person's ask counts none of it, and the hour, or the longest
-/// any check may hold, is root's own, as are the seconds it says it
-/// waited.
+/// may. A person's ask counts none of it, nor does a check every ask
+/// waits on, since anyone who may ask can say `follow`, and the hour,
+/// or the longest any check may hold, is root's own, as are the seconds
+/// it says it waited.
 pub fn quiet(
     config: &Config,
     following: &dyn Fn() -> bool,
@@ -177,10 +178,12 @@ pub fn quiet(
     while !run::stopping() {
         let waited = began.elapsed();
         let follower = following();
-        let counted = if follower {
-            waited.saturating_add(held)
-        } else {
-            waited
+        let counted = |busy: &Busy| {
+            if follower && !busy.every_ask_waits {
+                waited.saturating_add(held)
+            } else {
+                waited
+            }
         };
         let Some((why, busy)) = config
             .refuse_while
@@ -190,11 +193,12 @@ pub fn quiet(
                     && (follower || busy.every_ask_waits)
                     && busy
                         .follower_waits_at_most
-                        .is_none_or(|most| counted < Duration::from_secs(most))
+                        .is_none_or(|most| counted(busy) < Duration::from_secs(most))
             })
             .find_map(|busy| is_busy(busy, Some(system)).map(|why| (why, busy)))
         else {
             if let Some((_, busy)) = said {
+                let counted = counted(busy);
                 let before = if counted > waited {
                     format!(" beside {} s its command held it", held.as_secs())
                 } else {

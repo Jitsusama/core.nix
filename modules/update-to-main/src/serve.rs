@@ -466,7 +466,8 @@ fn at_said(at: &Followed) -> String {
         .collect();
     // Said after the system it's beside, though it sorts before it.
     if let Some(seconds) = at.get(HELD_FOR) {
-        said.push_str(&format!(", {HELD_FOR} {seconds} s before"));
+        let before = format!(", {HELD_FOR} {seconds} s before");
+        said.push_str(&before);
     }
     said
 }
