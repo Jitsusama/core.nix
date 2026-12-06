@@ -34114,15 +34114,19 @@ mod tests {
         ((lines, far), looks, last)
     }
 
-    // Our council 000090: a room whose link to the machine that made
-    // it dropped for a moment, as its node starts again on a new
-    // build, lost its place on every room beside it, and kept none
-    // if that machine slept before the link was back. It counts as
-    // linked a minute from when its link last stood, so one that
-    // links again within it moves nothing, and gives its place back
-    // after.
+    // Our councils 000090 and 000092: a room whose link to the
+    // machine that made it dropped for a moment, as its node starts
+    // again on a new build, lost its place on every room beside it,
+    // and kept none if that machine slept before the link was back.
+    // A minute's grace ended a second or two before a node's fifth
+    // dial of a room down half a minute, and before each dial of one
+    // whose link stands a moment at a time, so such a room lost its
+    // place and took it back on every room beside it. It counts as
+    // linked two minutes and a half from when its link last stood,
+    // past two of those dials, so one that links again within them
+    // moves nothing, and gives its place back after.
     #[tokio::test(start_paused = true)]
-    async fn a_room_whose_link_went_keeps_its_place_a_minute_from_when_it_last_stood() {
+    async fn a_room_whose_link_went_keeps_its_place_past_two_dials_from_when_it_last_stood() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asks = starts::Asks::default();
         let ((mut lines, mut far), mut looks, last) =
@@ -34130,24 +34134,24 @@ mod tests {
         drop(last);
         let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 20).await;
         assert_eq!(soon, None, "a room whose link went keeps its place");
-        // It links again and that link goes too: the minute is
+        // It links again and that link goes too: the looks are
         // counted from then.
         let again = kept_link(&asks, "room-33");
         let stood = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
         drop(again);
-        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 55).await;
+        let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 148).await;
         assert_eq!(
             (stood, soon),
             (None, None),
-            "most of a minute from when its link last stood"
+            "a hundred and fifty looks from when its link last stood, but two"
         );
-        let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 8)
+        let (given, _) = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 5)
             .await
             .expect("skiff says what it shares again");
         assert_eq!(
             given[CHILD],
             rooms_named(&[]),
-            "and a minute on gives it back to the next by name"
+            "and the look past them gives it back to the next by name"
         );
     }
 
@@ -34170,10 +34174,10 @@ mod tests {
             asks.keeps("room-33") && !asks.reached().contains(&"room-33".to_owned()),
             "the node's link stands, and no link takes its asks of the room"
         );
-        let after = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 66).await;
+        let after = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 156).await;
         assert_eq!(
             after, None,
-            "the room keeps its place past the minute a link gone has"
+            "the room keeps its place past the looks a link gone has"
         );
     }
 
@@ -34225,11 +34229,18 @@ mod tests {
             let moved = beside_heard_within(ends, Vec::new(), &mut looks, 2).await;
             let ends = (&mut lines, &mut far);
             let again = beside_heard_within(ends, Vec::new(), &mut looks, 12).await;
-            assert!(
-                moved.is_some_and(|(given, _)| given[CHILD] == rooms_named(&[32, 33]))
-                    && again.is_none(),
-                "the room that links is named, once: {again:?}"
+            let above = (0..MOST_NAMED_GIVEN - 1).chain([MOST_NAMED_GIVEN]);
+            let above = above.map(|room| format!("room-{room:02}"));
+            let named = (
+                json!(above.collect::<Vec<String>>()),
+                rooms_named(&[32, 33]),
             );
+            assert_eq!(
+                moved.map(|(given, _)| (given[TOP].clone(), given[CHILD].clone())),
+                Some(named),
+                "the room that links is named of each quest, by that quest's own set"
+            );
+            assert_eq!(again, None, "and once");
             assert_eq!(
                 looked_said("machines beside tern, which is told ").await,
                 [
@@ -34276,6 +34287,64 @@ mod tests {
              not by the look its link brought: {reaching} after {} looks",
             looks - before
         );
+    }
+
+    // Our council 000092: nothing held that a look a link's coming
+    // brought reads no mark, as the words say, nor that a set a
+    // later look at the marks found within the most is cut no more.
+    // A machine given a quest as a room links is named by the next
+    // look at the marks, never by the look the link brought, which
+    // would pair marks as they are with judgements as they were;
+    // and once marks are taken back so that all left are named, a
+    // link's coming says nothing.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_that_a_link_brought_reads_no_mark_and_cuts_no_set_found_whole_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(dir.path(), Some("tern"));
+        given_to_rooms(&home, CHILD);
+        let asks = starts::Asks::default();
+        let _last = kept_link(&asks, "room-33");
+        let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home.clone());
+        let opening = tern_opening(Some(declares(true)));
+        let mut looks = 0;
+        let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut looks)
+            .await
+            .expect("skiff says what it shares");
+        assert_eq!(given[CHILD], rooms_named(&[33]), "the room linked is named");
+        // A machine that sorts ahead of every room is given the quest
+        // and a room links in one breath.
+        home.give("osprey", CHILD).expect("given to a machine");
+        let _next = kept_link(&asks, "room-32");
+        let at_once = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
+        assert_eq!(
+            at_once.map(|(given, _)| given[CHILD].clone()),
+            Some(rooms_named(&[32, 33])),
+            "the room that links is named at once, of the set as it was last found"
+        );
+        let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
+            .await
+            .expect("skiff says what it shares again");
+        let rooms = |rooms: Vec<usize>| rooms.into_iter().map(|room| format!("room-{room:02}"));
+        let with: Vec<String> = std::iter::once("osprey".to_owned())
+            .chain(rooms((0..MOST_NAMED_GIVEN - 3).chain([32, 33]).collect()))
+            .collect();
+        assert_eq!(
+            given[CHILD],
+            json!(with),
+            "and the machine given it by the next look at the marks"
+        );
+        // Marks are taken back until all left are named.
+        for machine in ["osprey", "room-00", "room-01"] {
+            home.take_back(machine, CHILD).expect("taken back");
+        }
+        let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
+            .await
+            .expect("skiff says what it shares again");
+        let left: Vec<String> = rooms((2..MOST_NAMED_GIVEN + 2).collect()).collect();
+        assert_eq!(given[CHILD], json!(left), "every machine left is named");
+        let _named = kept_link(&asks, "room-31");
+        let after = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
+        assert_eq!(after, None, "no set is past the most, so none is cut anew");
     }
 
     // KP0L6A d201c81b, on our council 000067: the most an end says
