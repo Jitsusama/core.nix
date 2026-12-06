@@ -4921,6 +4921,41 @@ mod tests {
         assert!(!lives, "a pid reused by a later process has ended");
     }
 
+    // That a process can't be signalled says nothing of whether it
+    // runs: it is another account's, as a room's seat is to the room's
+    // node. The machine's first process is one this account may not
+    // signal anywhere but inside a build's own sandbox, where the
+    // signal reaches it and this passes either way.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_process_this_account_may_not_signal_lives_while_its_start_stands() {
+        let boot = boot_id();
+        let first = Owner {
+            pid: 1,
+            boot_id: boot.clone(),
+            start_ticks: start_ticks(1),
+        };
+        assert!(
+            first.lives(boot.as_deref()),
+            "the machine's first process runs, signalled or not"
+        );
+        assert!(
+            process_exists(1),
+            "and its number is held, so an end said of it is kept until it is free"
+        );
+        if let Some(began) = first.start_ticks {
+            let another = Owner {
+                start_ticks: Some(began + 1),
+                ..first
+            };
+            assert!(
+                !another.lives(boot.as_deref()),
+                "one that began at another time has ended, whether or not the \
+                 process that took its number may be signalled"
+            );
+        }
+    }
+
     /// A child that sleeps until it is killed, present in `store` as
     /// `session`.
     #[cfg(target_os = "linux")]
