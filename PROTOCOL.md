@@ -1933,7 +1933,9 @@ The lines are:
     `Started`, its reply `{"Hypha": {"record", "document"}}`. A quest
     is pulled when asked and never pushed. `by` is who asked the
     asking end's node, in its words, which the answering end's log
-    says and nothing weighs.
+    says and nothing weighs; the answering end hands it to its node
+    with the asking machine's name, for the node's own log
+    ([One Document of a Quest](#one-document-of-a-quest)).
     The other end answers where this end is its worker, or a
     machine its node made which its way in releases, as for a lend.
     A machine that declares itself a worker refuses it, as it does
@@ -6499,7 +6501,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
-| `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
+| `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
@@ -14263,7 +14265,22 @@ one is asked for:
   document only where the hypha names it, so nothing an asker made up
   is written there. A kept token is said by its shape, in the node's
   own words. A client of the node's own socket is named as the kernel
-  names it, by its process, its account and its control group.
+  names it, by its process, its account and its control group. The
+  end of a link is such a client, and the kernel names it alike for
+  every machine it answers, so it says with its ask who asked:
+  `asked_by`, the machine at its other end and who asked that
+  machine's node. The node writes the two beside the end, as
+  `, for "5e551011" of "tern" by its link's end's word,`, each cut to
+  one line of 64 letters, for thirty askers a minute: an ask said to
+  be by one more is written
+  `, for one its link's end named past 30 a minute,`, since the other
+  machine chooses the names and what it can have written here is
+  bounded by count. It writes them only where the kernel shows the
+  asker is a process of the node's own account, as a link's end is;
+  said by any other they are dropped and the line reads as it would
+  without them. They decide nothing: who is answered, and what,
+  is the same with them and without. A node older than the field
+  ignores it, and an end older than it says none.
 
 The shapes of a token, few, and each told in one walk of the text
 however it was written:
