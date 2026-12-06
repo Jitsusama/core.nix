@@ -681,7 +681,7 @@ ShellRoot {
     property var looksBefore: ({})
     property int weighedBefore: 0
     // Every notice's made row, by notice, as search holds them (Desktop's
-    // are copied as they're listed, so can't be told apart this way).
+    // are its copies of its own place's rows, held by its own case).
     // Taken before a count and after its read, so making none adds to it.
     function heldMade() {
         const held = { every: {} };
@@ -813,10 +813,14 @@ ShellRoot {
             expect("and the rows past the page go as the launcher closes",
                 pastNotices.pastWhole.kept === null,
                 JSON.stringify(pastNotices.pastWhole.kept?.keys));
-            // Desktop's own rows are let go as it shuts, so its copies of
-            // them go too, rather than holding each for the shell's life.
+            // Desktop's copies go as it shuts, so none is held for the
+            // shell's life, and a listing made while it's shut, which
+            // nothing shows, keeps none either.
             expect("and Desktop's copies of its rows with them",
                 copied > 0 && copies() === 0, `${copied} held, ${copies()} left`);
+            expect("and listed while the launcher is shut, Desktop keeps no copy",
+                pastNotices.desktopRows([1, 3]).length > 0 && copies() === 0,
+                `${copies()} held`);
             root.rowsAskedShut = noticesDaemon.rowsAsked;
             expect("and nothing's on its way as it closes",
                 root.asksNone(root.rowsAskedShut), root.asksSaid(root.rowsAskedShut));
