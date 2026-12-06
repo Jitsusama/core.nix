@@ -8,22 +8,26 @@ use super::*;
 /// what a start is given.
 const SHORT: Option<&str> = Some("no answer from the realm work");
 
+/// How the stand-in mycelium ends where nothing answers at work's
+/// socket, in mycelium's own words of that.
+const NONE_AT_WORK: &str = "it ended 1: mycelium: no node answers at /run/work.sock: refused";
+
 /// The line a round says of work's node having given no answer, with
 /// `how` between what it didn't do and why.
 fn unsaid(how: &str) -> String {
     format!(
-        "sense-reader: the work realm's node didn't say what its cells sense{how}: it ended \
-         1: no node answers\n"
+        "sense-reader: the work realm's node didn't say what its cells sense{how}: \
+         {NONE_AT_WORK}\n"
     )
 }
 
-/// What a round says, as a warning, of the `realm` realm's node not
-/// having done `did` where it may be starting, ending `why`.
-fn starting(realm: &str, did: &str, why: &str) -> String {
+/// What a round says, as a warning, of work's node not having said
+/// what its cells sense where it may be starting.
+fn starting() -> String {
     format!(
-        "<4>sense-reader: the {realm} realm's node didn't {did}, as one starting doesn't, so \
-         the round is no shorter for it while the next comes within 300 s of its first \
-         silence: {why}\n"
+        "<4>sense-reader: the work realm's node didn't say what its cells sense, as one \
+         starting doesn't, so the round is no shorter for it while the next comes within \
+         300 s of its first silence: {NONE_AT_WORK}\n"
     )
 }
 
@@ -54,11 +58,7 @@ fn a_node_newly_silent_ends_no_round_short_while_the_next_comes_within_five_minu
     assert_eq!(outcome.short(), None, "it may be starting: {notes}");
     assert_eq!(
         notes,
-        starting(
-            "work",
-            "say what its cells sense",
-            "it ended 1: no node answers"
-        ),
+        starting(),
         "and the round says so as a warning, since nothing else of it does"
     );
     let mut last = String::new();
@@ -150,8 +150,10 @@ fn a_silence_is_given_no_time_where_the_next_round_comes_too_late_to_say_it() {
 #[test]
 fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
     for gone in [
-        "1 the node at /run/work.sock didn't answer within 4s",
-        "1 the node at /run/work.sock hung up unanswered: reset",
+        "1 mycelium: no node answers at /run/work.sock: no such file",
+        "1 mycelium: the node at /run/work.sock didn't answer within 4s",
+        "1 mycelium: the node at /run/work.sock hung up unanswered: reset",
+        "1 mycelium: the node at /run/work.sock hung up before it read the ask whole: reset",
     ] {
         let machine = told_every(60);
         fs::write(machine.at("fails-wants-work"), gone).expect("how work's node fails");
@@ -159,8 +161,16 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
         assert_eq!(outcome.starting, names(&["work"]), "{gone}: {notes}");
     }
     for other in [
-        "64 mycelium takes no such word",
-        "1 this machine keeps no realm named work",
+        "64 mycelium: mycelium takes no such word",
+        "1 mycelium: this machine keeps no realm named work",
+        // The words of no answer, but not as mycelium opens with them:
+        // quoted from something else, or said of something else.
+        "1 mycelium: the node refused it: a change is titled the node at CI hung up again",
+        "1 mycelium: it was told that no node answers at /run/work.sock",
+        "1 mycelium: the node at /run/work.sock answered what can't be read",
+        "1 no node answers at /run/work.sock: refused",
+        // And not on the line the round says, which is its first.
+        "1 mycelium: a word of its own first\\nmycelium: no node answers at /run/work.sock",
     ] {
         let machine = told_every(60);
         fs::write(machine.at("fails-wants-work"), other).expect("how mycelium fails");
@@ -183,40 +193,137 @@ fn only_a_node_mycelium_says_gave_no_answer_may_be_starting() {
 }
 
 #[test]
-fn a_node_gone_as_it_is_handed_what_was_found_is_read_as_newly_silent() {
+fn a_mycelium_stopped_at_its_time_is_no_node_starting_whatever_it_said() {
     let mut machine = told_every(60);
-    machine.wants("home", &[TERN]);
-    let git = machine.program(
-        "git",
-        &[holds("changes/git.example/jsama/tern/12", &json!({}))],
-        0,
-    );
-    machine.reads("git.example", vec![git], None);
-    let gone = "no node answers at /run/home.sock";
-    fs::write(machine.at("fails-found-home"), format!("1 {gone}")).expect("home's node goes");
+    let said = "mycelium: no node answers at /run/work.sock: refused";
+    fs::write(machine.at("fails-wants-work"), format!("1 {said}")).expect("what it says");
+    fs::write(machine.at("hangs-wants-work"), "").expect("and then it never ends");
+    // Only the mycelium that never ends is asked in this round, so a
+    // short patience can stop nothing that a loaded machine merely
+    // slowed.
+    machine.asking = Duration::from_millis(300);
 
-    let (outcome, notes) = machine.round(&["home"], 1000);
+    let (outcome, notes) = machine.round(&["work"], 1000);
 
-    assert_eq!(outcome.untaken, names(&["home"]));
-    assert_eq!(outcome.starting, names(&["home"]));
     assert_eq!(
-        (outcome.short(), notes),
-        (
-            None,
-            starting(
-                "home",
-                "take all that was found",
-                &format!("it ended 1: {gone}")
-            )
+        (outcome.short().as_deref(), outcome.starting),
+        (SHORT, names(&[])),
+        "a mycelium that had to be stopped says nothing of its node, so the silence is \
+         given no time: {notes}"
+    );
+    assert_eq!(
+        notes,
+        format!(
+            "sense-reader: the work realm's node didn't say what its cells sense: it was \
+             stopped at its time: {said}\n"
         ),
-        "a node taken while the hosts were read ends the round no shorter than one taken \
-         before it"
+        "and the round says it was stopped, with what it had said"
     );
-    let (outcome, notes) = machine.round(&["home"], 1300);
+    assert!(
+        !machine.at("state/silent.json").exists(),
+        "nor is it counted as a silence for a later round to read"
+    );
+}
+
+#[test]
+fn a_node_that_doesnt_take_what_was_found_ends_the_round_short_whatever_mycelium_says() {
+    for gone in [
+        "mycelium: no node answers at /run/home.sock: refused",
+        "mycelium: the node at /run/home.sock didn't answer within 30s",
+        "mycelium: the node at /run/home.sock hung up unanswered: reset",
+    ] {
+        let mut machine = told_every(60);
+        machine.wants("home", &[TERN]);
+        let git = machine.program(
+            "git",
+            &[holds("changes/git.example/jsama/tern/12", &json!({}))],
+            0,
+        );
+        machine.reads("git.example", vec![git], None);
+        fs::write(machine.at("fails-found-home"), format!("1 {gone}")).expect("its node goes");
+
+        let (outcome, notes) = machine.round(&["home"], 1000);
+
+        let short = outcome.short();
+        assert_eq!(
+            (outcome.untaken, outcome.starting),
+            (names(&["home"]), names(&[])),
+            "{gone}: {notes}"
+        );
+        assert_eq!(
+            (short.as_deref(), notes),
+            (
+                Some("not all taken by the realm home"),
+                format!(
+                    "sense-reader: the home realm's node didn't take all that was found: it \
+                     ended 1: {gone}\n"
+                )
+            ),
+            "{gone}: its host is marked read, so what it didn't take isn't handed it again \
+             until that host is next due, and the round that lost it says so by its end"
+        );
+        assert!(
+            !machine.at("state/silent.json").exists(),
+            "{gone}: and no silence is kept of it, which only an ask every round could \
+             meet again"
+        );
+    }
+}
+
+#[test]
+fn a_round_that_ran_long_lets_no_silence_go_by_its_own_length() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(361);
+    let (short, notes) = round_at(&machine, 1000);
+    assert_eq!(short, None, "newly silent, it may be starting: {notes}");
     assert_eq!(
-        outcome.short().as_deref(),
-        Some("not all taken by the realm home"),
-        "and past a start's time it does: {notes}"
+        machine.text("state/silent.json"),
+        r#"{"work":[1000,1361]}"#,
+        "the silence is held as met until the round's end, which the next round's wait \
+         is counted from"
+    );
+
+    // The timer waits from a round's end, so the next starts its
+    // wait after the six minutes this one ran.
+    let (short, notes) = round_at(&machine, 1421);
+
+    assert_eq!(
+        (short.as_deref(), notes),
+        (SHORT, unsaid(", and first gave no answer 421 s ago")),
+        "a round longer than a start's time is no answer of the node's, so the silence \
+         is the same one still and past a start's time"
+    );
+}
+
+#[test]
+fn a_silence_that_cant_be_held_to_the_rounds_end_is_given_no_time_after_all() {
+    let mut machine = told_every(60);
+    machine.ran = Duration::from_secs(1);
+    machine.wants("home", &[TERN]);
+    // A program that, while the round reads, puts a folder where the
+    // count's draft goes: kept as the round began, it can't be kept as
+    // the round ends.
+    let spoils = machine.at("spoils");
+    executable(
+        &spoils,
+        "#!/bin/sh\ncat > /dev/null\nmkdir \"$(dirname \"$0\")/state/silent.json.new\"\n",
+    );
+    machine.reads("git.example", vec![spoils], None);
+
+    let (short, notes) = round_at(&machine, 1000);
+
+    assert_eq!(
+        short.as_deref(),
+        SHORT,
+        "a silence the next round may let go by how long this one ran is given no time, \
+         as one that couldn't be kept at all: {notes}"
+    );
+    assert!(
+        notes.contains(
+            "silent.json couldn't be kept as the round ended, so no node's silence is taken \
+             as a start after all"
+        ),
+        "and the round says why: {notes}"
     );
 }
 
@@ -265,16 +372,17 @@ fn a_silence_that_cant_be_read_is_given_no_time_and_is_counted_from_then() {
     let (short, notes) = round_at(&machine, 1060);
     assert_eq!(
         (short, notes),
-        (
-            None,
-            starting(
-                "work",
-                "say what its cells sense",
-                "it ended 1: no node answers"
-            )
-        ),
-        "the round kept the count anew, so the next reads it and counts from that round"
+        (None, starting()),
+        "the round kept the count anew, so the next reads it"
     );
+    for (now, ends) in [(1240, None), (1241, SHORT)] {
+        let (short, notes) = round_at(&machine, now);
+        assert_eq!(
+            short.as_deref(),
+            ends,
+            "at {now}: and counts from the round that couldn't read it, at 1000: {notes}"
+        );
+    }
 }
 
 #[test]

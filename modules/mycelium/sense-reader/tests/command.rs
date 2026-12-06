@@ -22,7 +22,10 @@ const MYCELIUM: &str = r#"#!/bin/sh
 echo "${CREDENTIAL_FILE-none} ${CREDENTIALS_DIRECTORY-none}" > "$0.given"
 case "$4" in
 wants)
-    [ -f "$(dirname "$0")/answers" ] || { echo "no node answers" >&2; exit 1; }
+    [ -f "$(dirname "$0")/answers" ] || {
+        echo "mycelium: no node answers at /run/$2.sock: refused" >&2
+        exit 1
+    }
     echo changes/keyed.example/jsama/tern
     echo changes/open.example/jsama/tern
     ;;
@@ -156,18 +159,19 @@ fn no_node_answering_ends_it_well_while_each_may_be_starting_and_as_unavailable_
         said.contains("the home realm's node didn't say what its cells sense, as one starting"),
         "the round still says what it met: {said}"
     );
-    // First silent a quarter of an hour ago, and still so half a
-    // minute ago.
+    // First silent over an hour ago, and still so half a minute ago:
+    // far enough back that no builder's stall between here and the
+    // reader's own reading of the clock changes what is said of it.
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("a clock past the epoch")
         .as_secs();
-    let long = json!({"home": [now - 900, now - 30]}).to_string();
+    let long = json!({"home": [now - 5000, now - 30]}).to_string();
     fs::write(machine.at("state/silent.json"), &long).expect("an older silence is kept");
     let (code, said) = ends(machine.command().args(["--every", "60"]));
     assert_eq!(code, Some(69), "{said}");
     assert!(
-        said.contains(", and first gave no answer 9"),
+        said.contains(", and first gave no answer "),
         "the silence was read and found long, which is why nobody is there to ask: {said}"
     );
     // One long silent beside one newly so: still nobody to ask.
