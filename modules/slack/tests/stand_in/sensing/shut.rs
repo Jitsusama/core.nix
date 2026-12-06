@@ -106,20 +106,31 @@ fn a_conversation_slack_answers_of_another_for_is_shut_and_said_by_its_id() {
     until("the daemon never said its round's counts", || {
         sensing.journalled("1 Slack wouldn't read or kept failing on") == 1
     });
+    // Some rounds more, so one read in a later round would show.
+    let rounds = times(&stand_in.heard(), "client.counts");
+    until("the daemon made no more rounds", || {
+        times(&stand_in.heard(), "client.counts") >= rounds + 3
+    });
     let heard = stand_in.heard();
     assert!(
         !read_for_a_cell(&heard, "C3"),
         "an answer naming another conversation than was asked of is Slack's word for \
-         neither, so nothing of the one asked is read for a cell: {heard:?}"
+         neither, so nothing of the one asked is read for a cell in any round: {heard:?}"
+    );
+    let journal = sensing.kept("journal");
+    let astray = "<4>Slack, asked what the conversation C3 is, answered of another or named none";
+    let said = journal.find(astray);
+    let counted = journal.find("1 Slack wouldn't read or kept failing on");
+    assert!(
+        said.zip(counted)
+            .is_some_and(|(said, counted)| said < counted),
+        "it is said by the id asked, before the count that holds it with every other \
+         reason, so a Slack whose answers changed shape shows as that: {journal}"
     );
     assert_eq!(
-        sensing.journalled(
-            "<4>Slack, asked what the conversation C3 is, answered of another or named none"
-        ),
+        sensing.journalled(astray),
         1,
-        "and it is said by the id asked, before the count that holds it with every \
-         other reason, so a Slack whose answers changed shape shows as that: {}",
-        sensing.kept("journal")
+        "and said once, however many rounds ask nothing of it after: {journal}"
     );
 }
 

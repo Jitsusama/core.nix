@@ -36,11 +36,22 @@
 //! asked for. A conversation whose sort Slack wouldn't say, or twice
 //! stopped at, rests again at the first stop asking it, for as long
 //! as anything names it and until Slack answers of it; a rest running
-//! is neither cut short nor made longer by a stop. Slack's answer is
+//! is neither cut short nor made longer by a stop. A conversation a
+//! stop rests whole is said in the journal by its id, since the count
+//! of units at rest then rises by units Slack never failed on: a line
+//! for each such stop, and a stop rests the asking. Slack's answer is
 //! its word for a conversation only where it names the one asked of;
 //! the first that names another, or none, is said in the journal by
 //! the id asked, since were Slack's answer to change its shape every
-//! conversation would go so, and a count wouldn't show why.
+//! conversation would go so, and a count wouldn't show why. No other
+//! is said until [`RESTS_UNSAID`] asking rounds have gone by and
+//! Slack has answered of one asked, so one odd answer doesn't spend
+//! the line for good and a changed shape says it once.
+//!
+//! Every rest and held stop is kept only while the daemon runs. One
+//! started again asks of each conversation anew, so a conversation
+//! Slack faults on stops two rounds again after each start, and what
+//! is said here of how little one costs holds between two starts.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -117,8 +128,16 @@ pub struct Sorts {
     /// The first conversation Slack, asked of it, answered of another
     /// or named none, until it is said ([`Sorts::tells`]).
     astray: Option<String>,
-    /// Whether one has been said since the daemon started.
-    told_astray: bool,
+    /// The conversation a stop of the asking just rested whole, until
+    /// it is said ([`Sorts::tells`]): one a round at most, a stop
+    /// ending its round.
+    rested: Option<String>,
+    /// Once one was said, the asking rounds yet in which no other is,
+    /// and whether Slack has answered of a conversation asked since:
+    /// another is said only with those rounds gone by and such an
+    /// answer heard, so a Slack whose every answer changed shape says
+    /// one line, and one that answers some so, one in that many rounds.
+    told_astray: Option<(u32, bool)>,
 }
 
 impl Sorts {
@@ -139,10 +158,12 @@ impl Sorts {
         self.unsaid.get(id).is_some_and(|rests| *rests > 0)
     }
 
-    /// Whether `id` rests, or rested and Slack has answered nothing of
-    /// it since: what is counted as at rest, so one whose rest ends
-    /// with a round isn't counted as read in it.
-    pub fn rested(&self, id: &str) -> bool {
+    /// Whether `id` is counted as at rest: it rests, or its rest is
+    /// over and Slack has answered nothing of it since, so one whose
+    /// rest ends with a round isn't counted as read in it. Only the
+    /// count reads this: what is asked goes by [`Sorts::rests`], or
+    /// one whose rest is over would never be asked again.
+    pub fn counted_at_rest(&self, id: &str) -> bool {
         self.unsaid.contains_key(id)
     }
 
@@ -174,8 +195,12 @@ impl Sorts {
             Some(Some(_)) => None,
             Some(None) => {
                 let of = said.filter(|said| is_of(said, id));
-                if of.is_none() && !self.told_astray {
-                    self.astray.get_or_insert_with(|| id.to_owned());
+                match (&of, &mut self.told_astray) {
+                    (Some(_), Some((_, answered))) => *answered = true,
+                    (None, None | Some((0, true))) => {
+                        self.astray.get_or_insert_with(|| id.to_owned());
+                    }
+                    _ => {}
                 }
                 of.and_then(sort_of)
             }
@@ -202,8 +227,9 @@ impl Sorts {
     /// that `rested` before rests it again and is held against
     /// nothing. The second at the sort, the first at the sort of one
     /// that rested before, and one at any other ask of `id` than a
-    /// stop held each rest the conversation. One at an `id` whose
-    /// rest runs yet changes nothing.
+    /// stop held each rest the conversation, which is then said by
+    /// its id ([`Sorts::tells`]). One at an `id` whose rest runs yet
+    /// changes nothing.
     pub fn stopped(&mut self, id: &str, unit: Option<&Unit>, rested: bool) -> Stop {
         // Nothing asks of one at rest; were it asked, its rest stands
         // as it is.
@@ -223,6 +249,7 @@ impl Sorts {
         if stop == Stop::RestsAll {
             self.stopped.remove(id);
             self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
+            self.rested = Some(id.to_owned());
         } else {
             self.stopped.insert(id.to_owned(), Hold::at(at));
         }
@@ -257,30 +284,47 @@ impl Sorts {
         }
     }
 
-    /// Says in `notes` the first conversation Slack answered of another
-    /// than asked, by the id asked, once while the daemon runs: it
-    /// rests as any with no sort said, which the round's count holds
-    /// with every other reason.
+    /// Says in `notes` the conversation a stop just rested whole, by
+    /// its id, and the first conversation Slack answered of another
+    /// than asked, by the id asked, and no other until [`RESTS_UNSAID`]
+    /// asking rounds have gone by and Slack has answered of one asked:
+    /// it rests as any with no sort said, which the round's count
+    /// holds with every other reason.
     pub fn tells(&mut self, notes: &mut dyn Write) {
+        if let Some(id) = self.rested.take() {
+            say(
+                notes,
+                &format!(
+                    "<4>Slack stopped the asking again at the conversation {id}, so every \
+                     unit of it rests {RESTS_UNREAD} asking rounds, those Slack wasn't asked \
+                     of too"
+                ),
+            );
+        }
         if let Some(id) = self.astray.take() {
-            self.told_astray = true;
+            self.told_astray = Some((RESTS_UNSAID, false));
             say(
                 notes,
                 &format!(
                     "<4>Slack, asked what the conversation {id} is, answered of another or \
                      named none, so it is read for no cell and asked again {RESTS_UNSAID} \
                      asking rounds on. Where every conversation goes so, Slack's answer has \
-                     changed and this reader no longer follows it. Only the first is said"
+                     changed and this reader no longer follows it. No other is said until \
+                     those rounds have gone by and Slack has answered of one asked"
                 ),
             );
         }
     }
 
     /// Takes that a round asking Slack went by: each rest is one round
-    /// shorter and each stop one round older, forgotten at its last.
+    /// shorter, as is the quiet after an answer gone astray was said,
+    /// and each stop one round older, forgotten at its last.
     pub fn turned(&mut self) {
         for rests in self.unsaid.values_mut() {
             *rests = rests.saturating_sub(1);
+        }
+        if let Some((quiet, _)) = &mut self.told_astray {
+            *quiet = quiet.saturating_sub(1);
         }
         self.stopped.retain(|_, held| {
             held.rounds = held.rounds.saturating_sub(1);

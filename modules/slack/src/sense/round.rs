@@ -32,9 +32,11 @@ pub struct Round {
 
 impl Round {
     /// The rounds in a line for the journal: counts alone. `opened` is
-    /// whether a cell has wanted a unit of Slack since the daemon
-    /// started, which a node that opens none could not have said, so
-    /// the idle line then says nothing of the node.
+    /// whether a cell has wanted a unit of Slack read here since the
+    /// daemon started, which a node that opens none of the machine's
+    /// could not have said, so the idle line then says nothing of the
+    /// node. A unit of another word for the workspace shows no such
+    /// thing: a node started under an earlier word opens that one's.
     pub fn line(&self, opened: bool) -> String {
         if self.wanted == 0 {
             let idle = "<5>cells sense no unit of Slack, so it is asked nothing for them";

@@ -137,20 +137,28 @@ in
       the machine is warned while no unit of the workspace is, or while
       the word is said with no realm.
 
+      A unit Slack keeps failing on, or won't read, is left some rounds
+      before it is asked of again, and a conversation Slack won't say
+      the sort of is left longer. Each such rest, and each stop held
+      against a conversation, lasts only while the daemon runs: one
+      started again, as at each change of the machine, asks of every
+      unit anew, so a unit Slack fails on stops two rounds of reading
+      again after each start.
+
       A node reads its table as it starts, and no change of the machine
       starts one again, while the Slack daemon starts again at each. So
       the word holds from the node's next start: until then the node
       refuses a cell's sense of Slack and tells the daemon no cell
       wants any, so nothing is read, and the daemon's journal says so
       with the reminder that a node opens these units only as it
-      starts, until a cell has wanted one since the daemon started,
-      which shows the node opens them. Where a later change alters what
-      the table takes of the source, a node still running refuses what
-      the daemon hands it: the receptor then says failing, and the
-      daemon's journal says once that the node must start again. The
-      machine's mycelium must be of a build
-      that reads a table's `sources`: an earlier one takes no table
-      saying one and shuts every unit, those of changes too.
+      starts, until a cell has wanted one of this word since the
+      daemon started, which shows the node opens them. Where a later
+      change alters what the table takes of the source, a node still
+      running refuses what the daemon hands it: the receptor then says
+      failing, and the daemon's journal says once that the node must
+      start again. The machine's mycelium must be of a build that reads
+      a table's `sources`: an earlier one takes no table saying one and
+      shuts every unit, those of changes too.
     '';
   };
 
