@@ -277,7 +277,9 @@ fn unread(why: &str) -> String {
 /// tells that its train is gone, as whoever is held acts on these
 /// words, a session among them, and against a running train's ref
 /// that push opens main beside its run. Every ref that holds was
-/// put there by a train, so who put it there tells nothing.
+/// put there by a train, so who put it there tells nothing. A
+/// `ready` takes back only the names its state folder keeps, so a
+/// train that lost that folder is sent to the push, checkout or no.
 fn lets_go((began, other): (u64, &str), now: u64) -> String {
     let until = began.saturating_add(LONGEST_RUN);
     let left = until.saturating_sub(now).div_ceil(60);
@@ -285,8 +287,9 @@ fn lets_go((began, other): (u64, &str), now: u64) -> String {
         "that name says so for at most {left} more minutes, and a train still running puts \
          up a younger one in its place. Only whoever knows that train was killed, or lost \
          its state folder, removes the ref sooner: a merge-net ready asked in that train's \
-         checkout takes it back where its unit no longer goes, and where its unit reads \
-         stopped and no such checkout is left, `git push origin :{other}` takes it away"
+         checkout, its state folder still there, takes it back where its unit no longer \
+         goes, and where its unit reads stopped and that checkout or its state folder is \
+         gone, `git push origin :{other}` takes it away"
     )
 }
 
