@@ -475,7 +475,8 @@ fn machines_declaring_no_call_probe_are_each_named_in_one_line() {
     let world = World::new();
     world.account("1000", "[]");
     let skiff = peer(10, false, "{}");
-    let fleet: Vec<String> = ["dinghy", "skiff", "yawl"]
+    // Four, one more than a cut at three would name.
+    let fleet: Vec<String> = ["dinghy", "skiff", "sloop", "yawl"]
         .iter()
         .map(|name| skiff.replace("\"skiff\"", &format!("\"{name}\"")))
         .chain([peer(10, true, "{}").replace("\"skiff\"", "\"ketch\"")])
@@ -490,8 +491,8 @@ fn machines_declaring_no_call_probe_are_each_named_in_one_line() {
         .collect();
     assert!(
         matches!(unseen.as_slice(), [line] if line.ends_with(
-            "3 machines declare no call probe, so a call on any of them goes unseen: dinghy, \
-             skiff, yawl"
+            "4 machines declare no call probe, so a call on any of them goes unseen: dinghy, \
+             skiff, sloop, yawl"
         )),
         "the machines declaring no call probe weren't each named in one line: {told:?}"
     );
