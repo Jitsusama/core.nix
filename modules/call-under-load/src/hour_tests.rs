@@ -357,11 +357,13 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
             "3 openings in the last hour, chord or ask to its list drawn and its keys taken",
             "2 of them were shut or given up on before the launcher told them usable, each \
              counted as the least its line allows: where its own longest stall ended, or \
-             its wait less that stall and the calm the launcher waits for",
+             its wait less that stall and the calm the launcher waits for; a pick on a \
+             row that acts at once can leave his own work in that least",
             "3 more are untimed, their lines not saying they were late: a quick pick's \
-             closing or a second ask ends one so",
-            "1 said a time past 60 s: a wait is read as that, and a usable time, which only \
-             a stepped clock writes, is left untimed",
+             closing, a close pressed while its thread still hung, or a second ask ends \
+             one so",
+            "1 said a time past 60 s: a wait, a hang's or a stepped clock's, is read as \
+             that, and a usable time, which the launcher doesn't write, is left untimed",
         ],
         "the note doesn't say which openings the figure counts as waits, or leaves out"
     );
@@ -397,6 +399,61 @@ fn an_opening_never_told_usable_and_past_the_bar_counts_and_is_said() {
     assert_eq!(
         untold.now, None,
         "openings whose lines can't say they were late were read as a time"
+    );
+}
+
+#[test]
+fn lines_the_reader_couldn_t_take_are_said_beside_the_figure_they_left() {
+    // Three on screen: one usable in 20 ms, one shut whose line past
+    // its wait isn't the launcher's words, and one yet to say. Beside
+    // them: a time on screen past a minute, and a folder's name another
+    // part of the shell logged. None is an opening timed, none passes
+    // unsaid, and the line not read still counts as one that said.
+    let line = |said: &str| format!("1000.0 main quickshell[1]: {said}\n");
+    let journal = [
+        line("launcher: opening presented 20 ms from the chord"),
+        line("launcher: opening presented 21 ms from the chord"),
+        line("launcher: opening presented 22 ms from the chord"),
+        line("launcher: opening usable 20 ms from the chord, its longest stall 12 ms"),
+        line("launcher: opening presented 61000 ms from the chord"),
+        line("launcher: opening not usable 900 ms after the chord, closed first"),
+        line("sessions: x, its folder, /a/launcher: opening usable 900 ms /b, is gone"),
+    ]
+    .concat();
+    let all = measures(
+        &call(),
+        "a fake camera",
+        &Waits::default(),
+        &Waits::default(),
+        &crate::launcher::from(Some(0), &journal, ""),
+    );
+    let named = |name: &str| all.iter().find(|m| m.measure == name).unwrap();
+    let usable = named("launcher usable ms p99");
+    assert_eq!(
+        usable.behind,
+        [
+            "1 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "1 more are untimed, their lines not reading past the wait as the launcher \
+             writes one: its words there may have changed",
+            "1 of the lines journalctl gave didn't read as the launcher's own",
+        ],
+        "a line of the launcher's that didn't read past its wait was said as a quick \
+         pick or as an opening that said nothing, or it or another's line went unsaid"
+    );
+    let shown = named("launcher open ms p99");
+    assert_eq!(
+        shown.behind,
+        [
+            "3 openings in the last hour, chord or ask to on screen",
+            "1 more said a time on screen past 60 s and are left out",
+            "1 of the lines journalctl gave didn't read as the launcher's own",
+        ],
+        "a time on screen past a minute was left out unsaid, or another's line was"
+    );
+    assert_eq!(
+        (usable.now, shown.now),
+        (Some(20.0), Some(22.0)),
+        "a line the reader couldn't take moved a figure"
     );
 }
 
