@@ -497,3 +497,99 @@ fn a_program_kept_from_running_by_a_want_that_passes_is_silent_and_not_a_refusal
          {asked:?}, {started:?}"
     );
 }
+
+// The silence of a program kept from running is shown of `unrun`
+// above, and of neither path `ready` takes: an ask or a start that
+// went back to telling it as a refusal failed no case. A bound named
+// through a file can't be run, for a reason that is neither that it
+// isn't there nor that its asker may not run it, on any machine. An
+// ask so kept is silent at the first door and goes on to no other,
+// and a start so kept is silent too. That reason stands, and is held
+// all the same: only what is known to stand is told as a refusal.
+#[test]
+fn an_ask_and_a_start_whose_program_couldnt_be_run_are_silent_as_they_are_told() {
+    let through_a_file = Manager {
+        within: &["/dev/null/timeout"],
+        stops_within: &[],
+        systemctl: &["systemctl"],
+        systemd_run: &["systemd-run"],
+        user: Some("1001".to_owned()),
+        named: nothing,
+    };
+    let (asked, started) = (
+        through_a_file.reached(&SHOW),
+        through_a_file.started(&Door::Plain, Path::new("/fenced/net"), &unit()),
+    );
+    assert!(
+        matches!(&asked, Err(Failed::Silent(said)) if said.contains("/dev/null/timeout"))
+            && matches!(&started, Err(Failed::Silent(said))
+                if said.contains("/dev/null/timeout")),
+        "a bound that couldn't be run wasn't a silence of the ask and of the start: \
+         {asked:?}, {started:?}"
+    );
+}
+
+// Each ask and each start is two forks: merge-net's of `timeout`, and
+// `timeout`'s of the program. On a machine out of processes the
+// second fails as often as the first, and `timeout` then ends by a
+// code of its own, the program never run. Read as every door's
+// refusal, a start so ended took a rider off its train and let a
+// change merge alone beside the right of way, and an ask so ended
+// sent a head behind main to rebase. Each is a silence. What GNU
+// timeout 9.12 said and how it ended, on 6 December, is what the
+// stand-in bound says and ends by: 125 under a limit of one process,
+// 126 given a program it found and couldn't run, 127 for one not
+// there. A program that isn't there stands, and stays a refusal. One
+// found and not run may stand too, as one its asker may not run
+// does, and is held all the same: `timeout` ends 126 for a want that
+// passes as well, only its words tell the two apart, and they are
+// another program's, in whatever language its shell speaks. They are
+// said on, so an asker held by what stands reads why.
+#[test]
+fn a_bound_that_couldnt_run_its_program_for_a_want_that_passes_is_silent() {
+    let stand_ins = StandIns::new("unforked", "plain");
+    let ended = |code: i32, said: &str| {
+        let script = format!("echo \"timeout: {said}\" >&2; exit {code}");
+        let bound = ["/bin/sh", "-c", &script, "timeout"];
+        stand_ins.within(&bound, nothing, |manager| {
+            (
+                manager.reached(&SHOW),
+                manager.started(&Door::Plain, Path::new("/fenced/net"), &unit()),
+            )
+        })
+    };
+    let passes = [
+        (
+            125,
+            "fork system call failed: Resource temporarily unavailable",
+        ),
+        (
+            126,
+            "failed to run command 'systemctl': Cannot allocate memory",
+        ),
+        (126, "failed to run command 'systemctl': Permission denied"),
+    ];
+    for (code, said) in passes {
+        let (asked, started) = ended(code, said);
+        let never_run = format!("ended {code}, its program never run");
+        assert!(
+            matches!(&asked, Err(Failed::Silent(told)) if *told == format!("timeout: {said}"))
+                && matches!(&started, Err(Failed::Silent(told)) if told.ends_with(&never_run)),
+            "a bound that ended {code}, its program never run, wasn't a silence of the ask, \
+             in its own words, and of the start: {asked:?}, {started:?}"
+        );
+    }
+    let absent = "failed to run command 'systemctl': No such file or directory";
+    let (asked, started) = ended(127, absent);
+    assert!(
+        matches!(&asked, Err(Failed::Refused(told)) if *told == format!("timeout: {absent}"))
+            && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
+        "a program that isn't there wasn't a refusal of the ask and of the start: \
+         {asked:?}, {started:?}"
+    );
+    assert_eq!(
+        stand_ins.order(),
+        Vec::<String>::new(),
+        "the stand-in bound ran what it was given"
+    );
+}
