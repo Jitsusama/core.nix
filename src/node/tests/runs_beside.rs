@@ -3,6 +3,10 @@
 //! no person works too, as a strictly fenced agent's begun in the
 //! scratch of the quest it names, counted apart from what is asked
 //! here, and held to how much it says and how long it runs.
+//!
+//! Long because its cases share the room, the run handed on and what
+//! is heard of it that its helpers make, and each bar on such a run is
+//! a case of its own.
 
 use super::makers::{BESIDE, Keeps, a_room};
 use super::*;
@@ -479,6 +483,39 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     assert_eq!(
         strayed, None,
         "one taken begins in the scratch of its quest"
+    );
+}
+
+// KP0L6A, 6 December 2026 (f551b967), on the same bar: the scratch of
+// its quest is a room beside's to begin in only as a plain folder.
+// Where a session here holds that folder as a work tree of a quest
+// shared with the room that asks, a far agent's run is let into the
+// tree and spared there by its fence; a room beside's begins nowhere.
+#[tokio::test]
+async fn a_room_besides_run_begins_in_no_work_tree() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let places = link.shares.clone().expect("it shares");
+    shares_quest(&places, QUEST, &["tern", BESIDE]);
+    let tree = dir.path().join("scratch").join(QUEST);
+    let trees = &link.runs.trees;
+    for made in [&tree, &trees.records, &trees.sessions] {
+        fs::create_dir_all(made).expect("made");
+    }
+    fs::write(
+        trees.records.join("scratch.json"),
+        json!({"path": tree, "sessions": ["s-near"]}).to_string(),
+    )
+    .expect("the tree's record");
+    fs::write(
+        trees.sessions.join("s-near.json"),
+        json!({"quest": QUEST}).to_string(),
+    )
+    .expect("its holder's quest");
+    let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
+    assert!(
+        why.contains("begins nowhere") && why.contains("isn't the scratch of its quest itself"),
+        "in a work tree, though shared with the room that asks, it runs nothing: {why}"
     );
 }
 
