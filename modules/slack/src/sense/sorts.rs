@@ -36,7 +36,10 @@
 //! asked for. A conversation whose sort Slack wouldn't say, or twice
 //! stopped at, rests again at the first stop asking it, for as long
 //! as anything names it and until Slack answers of it; a rest running
-//! is neither cut short nor made longer by a stop. Slack's answer is
+//! is neither cut short nor made longer by a stop. A conversation a
+//! stop rests whole is said in the journal by its id, since the count
+//! of units at rest then rises by units Slack never failed on: a line
+//! for each such stop, and a stop rests the asking. Slack's answer is
 //! its word for a conversation only where it names the one asked of;
 //! the first that names another, or none, is said in the journal by
 //! the id asked, since were Slack's answer to change its shape every
@@ -125,6 +128,10 @@ pub struct Sorts {
     /// The first conversation Slack, asked of it, answered of another
     /// or named none, until it is said ([`Sorts::tells`]).
     astray: Option<String>,
+    /// The conversation a stop of the asking just rested whole, until
+    /// it is said ([`Sorts::tells`]): one a round at most, a stop
+    /// ending its round.
+    rested: Option<String>,
     /// Once one was said, the asking rounds yet in which no other is,
     /// and whether Slack has answered of a conversation asked since:
     /// another is said only with those rounds gone by and such an
@@ -220,8 +227,9 @@ impl Sorts {
     /// that `rested` before rests it again and is held against
     /// nothing. The second at the sort, the first at the sort of one
     /// that rested before, and one at any other ask of `id` than a
-    /// stop held each rest the conversation. One at an `id` whose
-    /// rest runs yet changes nothing.
+    /// stop held each rest the conversation, which is then said by
+    /// its id ([`Sorts::tells`]). One at an `id` whose rest runs yet
+    /// changes nothing.
     pub fn stopped(&mut self, id: &str, unit: Option<&Unit>, rested: bool) -> Stop {
         // Nothing asks of one at rest; were it asked, its rest stands
         // as it is.
@@ -241,6 +249,7 @@ impl Sorts {
         if stop == Stop::RestsAll {
             self.stopped.remove(id);
             self.unsaid.insert(id.to_owned(), RESTS_UNREAD);
+            self.rested = Some(id.to_owned());
         } else {
             self.stopped.insert(id.to_owned(), Hold::at(at));
         }
@@ -275,12 +284,23 @@ impl Sorts {
         }
     }
 
-    /// Says in `notes` the first conversation Slack answered of another
+    /// Says in `notes` the conversation a stop just rested whole, by
+    /// its id, and the first conversation Slack answered of another
     /// than asked, by the id asked, and no other until [`RESTS_UNSAID`]
     /// asking rounds have gone by and Slack has answered of one asked:
     /// it rests as any with no sort said, which the round's count
     /// holds with every other reason.
     pub fn tells(&mut self, notes: &mut dyn Write) {
+        if let Some(id) = self.rested.take() {
+            say(
+                notes,
+                &format!(
+                    "<4>Slack stopped the asking again at the conversation {id}, so every \
+                     unit of it rests {RESTS_UNREAD} asking rounds, those Slack wasn't asked \
+                     of too"
+                ),
+            );
+        }
         if let Some(id) = self.astray.take() {
             self.told_astray = Some((RESTS_UNSAID, false));
             say(
