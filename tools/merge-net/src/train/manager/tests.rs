@@ -4,6 +4,8 @@ use std::process::ExitStatus;
 use super::stand_ins::{REFUSED, STOPPED, StandIns, fenced, nothing};
 use super::*;
 
+mod tried;
+
 /// An ask such as `ready` makes of the train's unit.
 const SHOW: [&str; 3] = ["show", "merge-net-train.service", "--property=ActiveState"];
 
@@ -297,13 +299,45 @@ fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
     assert_eq!(
         (
             refusal("systemctl", &ended(125, "")),
-            refusal("systemctl", &ended(126, "\u{1b}[31mred\n")),
+            refusal("systemctl", &ended(126, "timeout: \u{1b}[31mred\n")),
         ),
         (
             Failed::Silent("systemctl ended 125, its program never run".to_owned()),
-            Failed::Silent("systemctl ended 126, its program never run: [31mred".to_owned()),
+            Failed::Silent(
+                "systemctl ended 126, its program never run: timeout: [31mred".to_owned()
+            ),
         ),
         "a bound that ran nothing wasn't said so, before its own last line, cleaned"
+    );
+    // The last line alone tells whose ending it was: another's line
+    // before the bound's own, as a loader's warning is, leaves it the
+    // bound's, and held.
+    let no_memory = "timeout: failed to run command 'systemctl': Cannot allocate memory";
+    for code in [125, 126] {
+        assert_eq!(
+            refusal(
+                "systemctl",
+                &ended(code, &format!("ld.so: warning\n{no_memory}\n"))
+            ),
+            Failed::Silent(format!(
+                "systemctl ended {code}, its program never run: {no_memory}"
+            )),
+            "a line before the bound's own last line made its ending the program's"
+        );
+    }
+    assert_eq!(
+        (
+            refusal("systemctl", &ended(125, "shim: no such target\n")),
+            refusal(
+                "systemctl",
+                &ended(126, "timeout: x\nshim: timeout: none\n")
+            ),
+        ),
+        (
+            Failed::Refused("shim: no such target".to_owned()),
+            Failed::Refused("shim: timeout: none".to_owned()),
+        ),
+        "an ask whose program said the last word itself was read as one never run"
     );
 }
 
@@ -609,10 +643,15 @@ fn a_bound_that_ended_125_or_126_over_a_program_that_runs_is_silent_and_127_a_re
 // such a shell was told to ask again at every ask, with nothing to
 // end it, and to start no run of its own meanwhile, where it has
 // always run its own. It is the refusal the same want is one fork
-// up, at the ask through both doors and at the start. Over a program
-// that isn't there `timeout` ends 127, the refusal it was. A bound
-// whose own fork failed found no program, so none is tried: it says
-// nothing of the file, and stays a silence over it.
+// up, at the ask through both doors and at the start, word for word
+// what it is under no bound. Over a program that isn't there
+// `timeout` ends 127, the refusal it was. Over one named through a
+// file it ends 126 and merge-net's own try fails too, for a want
+// that is neither of the two that stand: any failed try read as a
+// refusal passed every case, and is the first cause again, one fork
+// later, on a machine out of memory. It is held. A bound whose own
+// fork failed found no program, so none is tried: it says nothing of
+// the file, and stays a silence over it.
 #[test]
 fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_one() {
     let folder = std::env::temp_dir().join(format!(
@@ -646,12 +685,33 @@ fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_
         "a program its shell may not run wasn't a refusal of the ask and of the start, in \
          merge-net's own words: {asked:?}, {started:?}"
     );
+    assert_eq!(
+        (asked, started),
+        over(&[], &found),
+        "a program its shell may not run was told otherwise under the bound than under none"
+    );
+    let its_own = Failed::Refused("its program's own words".to_owned());
+    assert_eq!(
+        super::found(&[&found], ExitStatus::from_raw(126 << 8), its_own.clone()),
+        its_own,
+        "an ask refused in its program's own words was tried, and told as the try's"
+    );
+    // Held to GNU's words on purpose, where another `timeout` may
+    // word it otherwise: its last line is what the asker is told at
+    // 127, and how its lines open decides 125 and 126.
     let (asked, started) = over(&real, "/nonexistent/systemctl");
     assert!(
         matches!(&asked, Err(Failed::Refused(told)) if told.contains("/nonexistent/systemctl"))
             && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
         "a program that isn't there wasn't a refusal under the real bound: \
          {asked:?}, {started:?}"
+    );
+    let (asked, started) = over(&real, "/dev/null/systemctl");
+    assert!(
+        matches!(&asked, Err(Failed::Silent(told)) if told.contains("ended 126"))
+            && matches!(&started, Err(Failed::Silent(told)) if told.contains("ended 126")),
+        "a program the bound found and merge-net's own try couldn't run, for a want that \
+         may pass, wasn't held: {asked:?}, {started:?}"
     );
     let (asked, started) = over(&["/bin/sh", "-c", "exit 125", "timeout"], &found);
     assert!(
