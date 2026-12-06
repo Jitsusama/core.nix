@@ -147,8 +147,9 @@ pub enum Request {
         /// other end the machine that made this one, and that
         /// machine's node said it checked the person asked. A link's
         /// end alone says it, and it is to be believed of no other
-        /// asker.
-        #[serde(skip)]
+        /// asker. Left out when not, so a node built before it reads
+        /// the steer as before.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         proven: bool,
     },
     /// End the session held as `held` for good, on the machine holding
@@ -599,8 +600,8 @@ pub struct Taking {
     pub ordered: bool,
     /// Whether the end of a link asks it for the person, of a carry
     /// that end runs, as [`Request::Steer`]'s `proven` says of its
-    /// tell.
-    #[serde(skip)]
+    /// tell. Left out when not, as there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
 }
 
