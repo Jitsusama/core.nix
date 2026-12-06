@@ -923,7 +923,8 @@ impl Places {
     /// record, which names none ([`Self::maker`]), is written over
     /// by the first end that says it after; two that say it in the
     /// same moment over one may each be kept for that link's life,
-    /// and the record keeps the later.
+    /// and the record keeps the later. The log says which end is
+    /// kept as its name is written, since any end can say the word.
     ///
     /// # Errors
     ///
@@ -957,11 +958,22 @@ impl Places {
                     // this name takes its place, whole.
                     None => {
                         fs::rename(&new, &kept)?;
+                        said!(
+                            "{other} is kept as the machine that made this one, the first \
+                             end to say its way in releases it since the record of that was \
+                             found empty, as a power loss could leave it"
+                        );
                         Ok(None)
                     }
                 }
             }
-            Ok(()) => Ok(None),
+            Ok(()) => {
+                said!(
+                    "{other} is kept as the machine that made this one, the first end to \
+                     say its way in releases it"
+                );
+                Ok(None)
+            }
             Err(error) => Err(error),
         });
         let _ = fs::remove_file(&new);
