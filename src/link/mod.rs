@@ -30704,6 +30704,79 @@ mod tests {
         );
     }
 
+    // KP0L6A 1052da13: the most judged a look bounded the walks and
+    // nothing of what a link held, which was every machine with a
+    // mark times every quest said, made anew each look and kept
+    // judged. An end holds no more than four looks' worth for a
+    // link, the other end's own first and then each machine's by
+    // name; the rest are never judged, which the log says.
+    #[test]
+    fn an_end_holds_no_more_to_judge_than_the_most_a_link_and_says_how_many_it_never_judges() {
+        const MOST_WANTED: usize = 16_384;
+        const UNKIN: &str = "QEST-20261115-0THER1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(&dir.path().join("skiff"), None);
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        // Osprey is served sixty-five quests under the top, and 253
+        // rooms hold a mark each: with the two quests osprey isn't
+        // served that is 16,447 judgements, sixty-three past the
+        // most. The last room by name holds the top's mark, so it
+        // reaches every one, and is judged for the first two by id.
+        let mut served = vec![CHILD.to_owned()];
+        served.extend((0..64).map(|n| under_top(&home, n)));
+        served.sort();
+        for quest in &served {
+            home.give("osprey", quest).expect("given to osprey");
+        }
+        for room in 0..253 {
+            let quest = if room < 252 { UNKIN } else { TOP };
+            (home.give(&format!("room-{room:03}"), quest)).expect("given to a room");
+        }
+        let wanted = 2 + 253 * served.len();
+        let before = crate::lines::said().len();
+        let (skiff, osprey) = (hello_of("skiff", true), hello_of("osprey", false));
+        let mut to_osprey = exchange_with(home, &skiff, &osprey, true);
+        // Four looks that judge go round all that is held, and the
+        // last room's two come last of it.
+        let (_, first) = beside_said(&mut to_osprey).expect("said");
+        assert_eq!(first, Value::Null, "none reaches a quest of osprey's yet");
+        for look in 2..4 {
+            assert_eq!(beside_said(&mut to_osprey), None, "nor by look {look}");
+        }
+        let (_, round) = beside_said(&mut to_osprey).expect("said once all held was judged");
+        let two = served[..2].iter();
+        let two: serde_json::Map<String, Value> =
+            two.map(|id| (id.clone(), json!(["room-252"]))).collect();
+        assert_eq!(
+            round,
+            Value::Object(two),
+            "the last room by name is judged for two quests, which fill what is held"
+        );
+        assert_eq!(
+            beside_said(&mut to_osprey),
+            None,
+            "and for none of the sixty-three past it, a round on"
+        );
+        let said = crate::lines::said();
+        let logged = |words: &str| -> Vec<&String> {
+            let said = said[before..].iter();
+            said.filter(|line| line.contains(words)).collect()
+        };
+        let never = logged("are never judged");
+        assert!(
+            never.len() == 1
+                && never[0].contains(&format!("{MOST_WANTED} times for osprey"))
+                && never[0].contains(&format!("and {} more", wanted - MOST_WANTED)),
+            "the log says once how many are never judged: {never:?}"
+        );
+        let waits = logged("wait for the next");
+        assert!(
+            waits.len() == 1
+                && waits[0].contains(&format!("is to judge {MOST_WANTED} times for osprey")),
+            "and counts as waiting only what is held: {waits:?}"
+        );
+    }
+
     /// What an end says it shares, the child alone, naming `given`
     /// as the machines given each quest and `reaches` as those that
     /// reach each, as it crosses.
