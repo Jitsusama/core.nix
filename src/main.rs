@@ -7355,7 +7355,7 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// Joins what `asked` names from this terminal: the session held in
 /// `held` by that id, as ever, one that ended there saying how; or,
 /// where no hold there has or had that id, the one session `asked`
-/// names as `cells` finds a cell ([`cell_joined_by`]), on whichever
+/// names as `cells` finds a cell ([`cell_found`]), on whichever
 /// machine holds it, once it has said which session that is and what
 /// of it is joined: a title is a peer's text, and what a name picked
 /// is seen before the terminal is its. One on the node's own machine
@@ -7393,7 +7393,12 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
                 ))
             });
     }
-    join(realm, held, cell_joined_by(socket, realm, asked)?)
+    let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
+    join(
+        realm,
+        held,
+        cell_found(socket, realm, (asked, &unheld), joined)?,
+    )
 }
 
 /// Joins the cell that has needed its person longest, from this
@@ -7578,16 +7583,22 @@ fn session_of(cell: &mycelium::networks::Cell) -> io::Result<&str> {
 }
 
 /// The one session `asked` names among the cells of the node at
-/// `socket`, and what joins it ([`joined`]); or why nothing joins it:
-/// no cell or several go by it, it is no session, it isn't held, no
-/// link reaches the machine that holds it, or its node didn't say its
-/// sessions or its machine whole in time. An address that is another
-/// cell's but for its case names both, whichever was typed: a session
-/// says its own address, and one saying another's in lower case would
-/// else take the join from it.
-fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined> {
+/// `socket`, and what `found` makes of it and of what its node stands
+/// as, as [`joined`] makes what joins it; or why nothing does, after
+/// `unfound`, what its caller found of that name before it asked: no
+/// cell or several go by it, it is no session, `found` says why, as
+/// that it isn't held or no link reaches the machine that holds it,
+/// or its node didn't say its sessions or its machine whole in time.
+/// An address that is another cell's but for its case names both,
+/// whichever was typed: a session says its own address, and one saying
+/// another's in lower case would else take the join from it.
+fn cell_found<T>(
+    socket: &Path,
+    realm: &str,
+    (asked, unheld): (&str, &str),
+    found: impl FnOnce(&mycelium::networks::Cell, &str, &Stands) -> io::Result<T>,
+) -> io::Result<T> {
     use mycelium::networks;
-    let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
     let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(|error| {
         not_found(format!(
             "{unheld}, and no cell is read by that name: {error}"
@@ -7622,7 +7633,7 @@ fn cell_joined_by(socket: &Path, realm: &str, asked: &str) -> io::Result<Joined>
             "{name} is a session, but its node didn't say {what} to join it by: {why}"
         ))
     })?;
-    joined(cell, id, &stands)
+    found(cell, id, &stands)
 }
 
 /// A session opened through a room beside the machine that holds it.
