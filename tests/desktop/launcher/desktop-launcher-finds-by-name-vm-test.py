@@ -410,21 +410,6 @@ def test_a_collection_or_half_a_word_is_asked_and_the_fields_keys_edit_it(deskto
     desktop.as_account("niri msg action close-window")
 
 
-def emoji_typed(desktop: Desktop, text: str, selecting: str) -> None:
-    """Type into Emoji and wait for the row meant, saying how its search stands if none comes.
-
-    Emoji's rows for what's typed come from the clipboard history after the letters are held,
-    and till then it shows names alone, so a wait that runs out says what the history was
-    asked and what it answered (Launcher.qml's searching call), not only the rows.
-    """
-    try:
-        desktop.type_in(text, selecting=selecting)
-    except Exception:
-        searching = desktop.as_account("qs ipc call launcher searching emoji")
-        print(f"Emoji's search, {text!r} waiting for {selecting!r}: {searching}")
-        raise
-
-
 def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Desktop) -> None:
     """The launcher finds emoji in their own place, and only there."""
     machine = desktop.machine
@@ -438,7 +423,7 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     machine.send_key("ret")
     desktop.launcher_until(lambda shown: shown["held"] == ["emoji"])
     # Its name capitalised, as every row's is.
-    emoji_typed(desktop, "tada", "Party popper")
+    desktop.type_in("tada", selecting="Party popper")
     machine.send_key("ret")
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
     assert desktop.as_account("wl-paste --no-newline") == "🎉"
@@ -449,7 +434,7 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     # Emoji are found by the history, which answers after the letters are
     # held: until it has, no row is selected and Return does nothing, so
     # each Return waits for the row it's meant to take.
-    emoji_typed(desktop, " cat", "cat")
+    desktop.type_in(" cat", selecting="cat")
     desktop.shoot("launcher-emoji-all")
     machine.send_key("ret")
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
@@ -459,7 +444,7 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     # where the main search would open the terminal.
     machine.send_key("meta_l-e")
     desktop.launcher_ready()
-    emoji_typed(desktop, "kitty", "cat")
+    desktop.type_in("kitty", selecting="cat")
     machine.send_key("ret")
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
     assert desktop.as_account("wl-paste --no-newline") == "🐱"
@@ -477,7 +462,7 @@ def test_the_launcher_finds_emoji_in_their_own_place_and_only_there(desktop: Des
     )
     machine.send_key("meta_l-e")
     desktop.launcher_ready()
-    emoji_typed(desktop, "tada", "Party popper")
+    desktop.type_in("tada", selecting="Party popper")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "paste")
     held = desktop.showing()["held"]
     desktop.normal()
