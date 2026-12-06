@@ -16508,9 +16508,10 @@ mod tests {
         // Proves a message held back from a link that drops stays within
         // the next link's reach, though older than the last word heard,
         // and goes there once its peer's first presence arrives, not with
-        // the catch-up its Have asks.
+        // the catch-up its Have asks. Half an hour old, it is from before
+        // the next link's reach, so only what the last link kept brings it.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(180_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -16561,8 +16562,9 @@ mod tests {
         drop((far_writing, lines));
         let _ = skiff_end.await;
 
-        // Kept once that link ended, as one that came by another
-        // machine minutes after it was said.
+        // Kept once that link ended and stamped three minutes back, as
+        // one that came late by another machine is. The reach reads a
+        // line's stamp alone, so skiff's own word stands for one.
         let late = recent(180_000, "16V6F4", 2);
         said(&skiff, &late, "@CIJMZQ");
         let (_again, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
@@ -16580,6 +16582,12 @@ mod tests {
         assert!(
             heard.iter().any(listed),
             "and this end's Have names it, so a far end that held it is sent it no more: {heard:?}"
+        );
+        until(&skiff, |store| sent_on(store, &late) == ["kestrel"]).await;
+        assert_eq!(
+            sent_on(&skiff, &late),
+            ["kestrel"],
+            "and it is noted as sent there, which is what the node reads before it tells a sender"
         );
     }
 
@@ -16690,8 +16698,9 @@ mod tests {
         // only as the Have is answered or a presence there moves: once
         // its peer's machine has been out of reach ten minutes it goes
         // where it may be carried on, though nothing of kestrel's moved.
+        // Half an hour old, it is from before the reach.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(180_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -21874,7 +21883,8 @@ mod tests {
 
     // The owner's ruling on the change that kept what waited past its
     // link: a worker says again, over its next link, one it sent in
-    // the minute before it was last heard, and where that one had
+    // the minute before it was last heard, as far as a link then
+    // reached back, and where that one had
     // waited here and was taken meanwhile, the log said "a worker can't
     // write over" of a message nothing tried to change. Its own words
     // again are let go unsaid, and other words under an id held are
