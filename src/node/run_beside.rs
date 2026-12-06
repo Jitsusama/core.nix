@@ -1,0 +1,181 @@
+//! A run a room beside this machine asked. Its link's end let it and
+//! marked it `proven` ([`Run::proven`]); a node that keeps which
+//! machine made it believes that mark only of a link's end, and holds
+//! the run to what is here. It names nothing of where it runs,
+//! so this machine alone chooses, from its quest's id. It is counted
+//! apart from what is asked on this machine, so no room beside fills a
+//! room its own seats work on. And it is stopped once it says too much
+//! or goes too long, so a room is owed no more of a sibling's run than
+//! these bounds. The count and the bounds are of the run whole: what
+//! it started and left going in its process group as it ended goes
+//! with it ([`crate::run::here_without`]), and only what left that
+//! group is its fence's to end.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+
+use super::spares::Ground;
+use crate::placement::Need;
+use crate::wire::{Ran, Run};
+
+/// How many runs one room beside is run at once.
+const AT_ONCE: usize = 4;
+
+/// How many runs all the rooms beside are run at once.
+const AT_ONCE_FOR_ALL: usize = 8;
+
+/// The most bytes such a run says, on its two outputs together.
+const SAYS_AT_MOST: usize = 16 * 1024 * 1024;
+
+/// How long such a run goes at most.
+const GOES_AT_MOST: Duration = Duration::from_secs(2 * 60 * 60);
+
+/// How many runs go here for each room beside.
+#[derive(Debug, Default)]
+pub(super) struct Going(BTreeMap<String, usize>);
+
+impl Going {
+    /// Counts one more run going for `room`, until it is said
+    /// [`Self::ended`].
+    ///
+    /// # Errors
+    ///
+    /// When [`AT_ONCE`] go for it already, or [`AT_ONCE_FOR_ALL`] for
+    /// all the rooms beside, saying which.
+    pub(super) fn takes(&mut self, room: &str) -> Result<(), String> {
+        let going = &mut self.0;
+        let its = going.get(room).copied().unwrap_or(0);
+        if its >= AT_ONCE {
+            return Err(format!(
+                "{its} runs for it go here already, the most one room beside is run at once"
+            ));
+        }
+        let all: usize = going.values().sum();
+        if all >= AT_ONCE_FOR_ALL {
+            return Err(format!(
+                "{all} runs for rooms beside go here already, the most they are run at once"
+            ));
+        }
+        *going.entry(room.to_owned()).or_default() += 1;
+        Ok(())
+    }
+
+    /// Counts one run fewer going for `room`.
+    pub(super) fn ended(&mut self, room: &str) {
+        if let Some(count) = self.0.get_mut(room) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                self.0.remove(room);
+            }
+        }
+    }
+}
+
+/// What `run`, marked as one a room beside asked of the machine `here`,
+/// says that a link's end hands on of none ([`crate::link`] lets a run
+/// that names no folder and a quest, that the person didn't ask, that
+/// needs nothing of a machine but that it is this one, which its end
+/// pins it to, and declares no fence): the first of them, or nothing
+/// where it says none. The mark is all that lets such a run go, so
+/// one that says more than the mark covers runs nothing, and none is
+/// mended to fit. Who it says asks isn't among them: a node that
+/// keeps its maker takes any other machine's run as a strictly fenced
+/// agent's whatever it says.
+pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
+    let here_alone = |need: &Need| matches!(need, Need::Machine(name) if name == here);
+    let needs = &run.work.needs;
+    let missed = if run.folder.is_some() {
+        "names a folder to run in, which this machine alone chooses"
+    } else if run.quest.is_none() {
+        "names no quest"
+    } else if run.asked_by.is_some() {
+        "is said asked by the person"
+    } else if needs.is_empty() || !needs.iter().all(here_alone) {
+        return Some(format!("needs other of a machine than that it is {here}"));
+    } else if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
+        "prefers or tolerates something of a machine"
+    } else if run.work.fence.is_some() {
+        "declares a fence"
+    } else {
+        return None;
+    };
+    Some(missed.to_owned())
+}
+
+/// Hands on what a room beside's run says, from `said`, until it
+/// says how it ended, its reader lets go, it has said more than
+/// [`SAYS_AT_MOST`] bytes or [`GOES_AT_MOST`] has passed. Either
+/// bound stops it, as its reader letting go does, by letting `said`
+/// go, and its reader is told which as its end; no piece past the
+/// bound is handed on.
+pub(super) fn bounded(mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
+    let (ran, heard) = mpsc::channel(crate::run::BACKLOG);
+    tokio::spawn(async move {
+        let handing = async {
+            let mut left = SAYS_AT_MOST;
+            while let Some(next) = said.recv().await {
+                let Some(less) = left.checked_sub(size(&next)) else {
+                    return Some(
+                        "it said more than 16 MiB, the most a room beside's run says, so it \
+                         was stopped",
+                    );
+                };
+                left = less;
+                let ends = next.ends();
+                if ran.send(next).await.is_err() || ends {
+                    break;
+                }
+            }
+            None
+        };
+        let stopped = tokio::select! {
+            stopped = handing => stopped,
+            () = ran.closed() => None,
+            () = tokio::time::sleep(GOES_AT_MOST) => Some(
+                "it ran longer than two hours, the most a room beside's run goes, so it was \
+                 stopped",
+            ),
+        };
+        // Stopped before its reader is told, which may be slow to
+        // take it.
+        drop(said);
+        if let Some(why) = stopped {
+            let _ = ran.send(Ran::Failed(why.to_owned())).await;
+        }
+    });
+    heard
+}
+
+/// Whether `ground`, where the folder a room beside's run enters was
+/// judged to stand, is `temporary`, the scratch of its quest, itself:
+/// in no work tree, and the folder of that very name by the kernel's
+/// own path for what was opened, below no link. The scratch is told
+/// as a path, which a session of that quest may change before the run
+/// enters it, so what was entered is read again.
+pub(super) fn stands_in(ground: Option<&Ground>, temporary: Option<&Path>) -> bool {
+    let (Some(Ground::Plain(entered)), Some(temporary)) = (ground, temporary) else {
+        return false;
+    };
+    // The quests' scratch, two above: `<scratch>/<quest>/tmp`.
+    let Some(scratch) = temporary.ancestors().nth(2) else {
+        return false;
+    };
+    let Ok(below) = temporary.strip_prefix(scratch) else {
+        return false;
+    };
+    fs::canonicalize(scratch).is_ok_and(|real| real.join(below) == *entered)
+}
+
+/// How many bytes of a run's output `ran` carries, read of its base64:
+/// three for each four letters, less its padding.
+fn size(ran: &Ran) -> usize {
+    let (Ran::Out(piece) | Ran::Err(piece)) = ran else {
+        return 0;
+    };
+    let padding = piece.bytes().rev().take_while(|byte| *byte == b'=').count();
+    (piece.len() / 4 * 3).saturating_sub(padding)
+}

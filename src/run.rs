@@ -328,25 +328,30 @@ pub async fn here(
     by: By,
     ran: mpsc::Sender<Ran>,
 ) {
-    here_without(words, folder, session, by, &[], None, ran).await;
+    here_without(words, folder, (session, None), by, &[], false, ran).await;
 }
 
 /// Runs `words` as [`here`] does, but with none of the node's variables
 /// `unset` names, as [`Shell::unsets`] says for the shell it goes through,
-/// and with `temporary`, where there is one, as its `TMPDIR`.
+/// and `told` its session and, where there is one, the temporary folder
+/// that is its `TMPDIR`. Where `whole`, what it started and left going
+/// in its process group as it ended goes with it, and it has ended
+/// only once nothing of that group is left, however it ended: so its
+/// end is the end of all it began here, as a count of runs going or a
+/// bound on one needs. What left that group is its fence's to end.
 pub async fn here_without(
     words: Vec<String>,
     folder: impl Into<Folder>,
-    session: Option<String>,
+    told: (Option<String>, Option<PathBuf>),
     by: By,
     unset: &[&str],
-    temporary: Option<PathBuf>,
+    whole: bool,
     ran: mpsc::Sender<Ran>,
 ) {
-    let told = (session.as_deref(), temporary.as_deref());
+    let told = (told.0.as_deref(), told.1.as_deref());
     let ended =
         match command(&words, folder.into(), told, by, unset).and_then(|mut run| run.spawn()) {
-            Ok(child) => follow(child, &ran).await,
+            Ok(child) => follow(child, &ran, whole).await,
             Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
         };
     if let Some(ended) = ended {
@@ -428,8 +433,14 @@ fn command(
 }
 
 /// Hands on what `child` says until it ends, and answers how it did, or
-/// nothing once `ran`'s reader has let go and it is stopped.
-async fn follow(mut child: tokio::process::Child, ran: &mpsc::Sender<Ran>) -> Option<Ran> {
+/// nothing once `ran`'s reader has let go and it is stopped. Where
+/// `whole`, it answers only once nothing of the group `child` leads
+/// is left ([`here_without`]).
+async fn follow(
+    mut child: tokio::process::Child,
+    ran: &mpsc::Sender<Ran>,
+    whole: bool,
+) -> Option<Ran> {
     let group = Group(
         child
             .id()
@@ -448,21 +459,25 @@ async fn follow(mut child: tokio::process::Child, ran: &mpsc::Sender<Ran>) -> Op
                 let Some(read) = read else { err = None; continue };
                 Ran::Err(STANDARD.encode(read))
             },
-            () = ran.closed() => return stop(group, child).await,
+            () = ran.closed() => return stop(group, child, whole).await,
         };
         if ran.send(said).await.is_err() {
-            return stop(group, child).await;
+            return stop(group, child, whole).await;
         }
     }
     tokio::select! {
         status = child.wait() => {
-            group.ended();
+            if whole {
+                group.emptied().await;
+            } else {
+                group.ended();
+            }
             Some(match status {
                 Ok(status) => Ran::Exited(code(status)),
                 Err(error) => Ran::Failed(format!("its end couldn't be told: {error}")),
             })
         }
-        () = ran.closed() => stop(group, child).await,
+        () = ran.closed() => stop(group, child, whole).await,
     }
 }
 
@@ -475,6 +490,26 @@ impl Group {
     /// The run ended on its own, so what it left behind is left be.
     fn ended(mut self) {
         self.0 = None;
+    }
+
+    /// The run ended on its own and is to leave nothing going: what
+    /// it started and left behind in its group is killed, and this
+    /// waits until none of it is there.
+    async fn emptied(mut self) {
+        let led = self.0.take();
+        if let Some(group) = led {
+            let _ = rustix::process::kill_process_group(group, Signal::KILL);
+        }
+        gone(led).await;
+    }
+}
+
+/// Waits until nothing of the process group `led` is left that this
+/// process may signal.
+async fn gone(led: Option<Pid>) {
+    let Some(group) = led else { return };
+    while rustix::process::test_kill_process_group(group).is_ok() {
+        tokio::time::sleep(LOOKS_EVERY).await;
     }
 }
 
@@ -516,10 +551,14 @@ async fn read_some<'a>(
 }
 
 /// Stops `group`, which `child` leads, and waits for `child` to end so it
-/// leaves no zombie.
-async fn stop(group: Group, mut child: tokio::process::Child) -> Option<Ran> {
+/// leaves no zombie, and where `whole` for all the group to.
+async fn stop(group: Group, mut child: tokio::process::Child, whole: bool) -> Option<Ran> {
+    let led = group.0;
     drop(group);
     let _ = child.wait().await;
+    if whole {
+        gone(led).await;
+    }
     None
 }
 

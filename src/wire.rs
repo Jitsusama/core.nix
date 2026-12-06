@@ -837,8 +837,9 @@ pub struct Run {
     /// was given the run's quest. Left out where false, so a node
     /// from before it reads a run as it did. Only a link's end says
     /// it: what a far end says of it is dropped as the run is heard.
-    /// No node believes it of any asker yet; one that does must take
-    /// it only of an asker that speaks for a link.
+    /// A node that keeps which machine made it believes it only of
+    /// a link's end, and runs what is so marked strictly fenced in
+    /// the scratch of its quest, counted apart and bounded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
     /// Whether a link's end, handing this run to its own node, says
@@ -851,7 +852,8 @@ pub struct Run {
     /// believes it, of the askers it believes a relayed start's word of, and
     /// runs it as that machine's node judged it; a run any other
     /// machine asks it runs strictly fenced where a person works,
-    /// and not at all where none does.
+    /// and where none does only one its end marked a room beside's
+    /// ([`Self::proven`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
 }
