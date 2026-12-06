@@ -8,6 +8,7 @@ import {
   gathered,
   gatherKey,
   groundFor,
+  isRing,
   leaves,
   type Placing,
   STRAND_GROWS,
@@ -15,6 +16,7 @@ import {
   STRAND_MOST,
   STRAND_REACH,
   strandWidth,
+  talkKey,
 } from "../strands.ts";
 
 /** The ground each cell stands in: two families and a cell in none. */
@@ -35,7 +37,7 @@ const plain: Placing = {
 };
 
 /** As `plain` places each end, with no pair the tie a head stands by. */
-const opening: Gathering = { ...plain, stem: () => false };
+const opening: Gathering = { ...plain, stem: () => false, drawn: () => true };
 
 /** The order two keys are told in, as their letters stand. */
 const collate = new Intl.Collator("en-CA").compare;
@@ -95,9 +97,25 @@ it("opens a pair within one ground by itself, and a pair between two with the re
 });
 
 it("opens the tie a head stands by without the strand beside it, and the strand without the tie", () => {
-  const stood = { ...plain, stem: (pair: string) => pair === "c:GULL01|c:KITE01" };
+  const stood = { ...opening, stem: (pair: string) => pair === "c:GULL01|c:KITE01" };
   assert.equal(gatherKey("c:GULL01|c:KITE01", stood), "c:GULL01|c:KITE01");
   assert.equal(gatherKey("c:GULL02|c:KITE03", stood), "g:gulls|g:kites");
+});
+
+// Our council's third round: a talk stays open after its tie is no
+// longer drawn, and then lifted every pair of the strand between its two
+// rings, with nothing lit.
+it("opens nothing with a pair that is no longer drawn", () => {
+  const faded = { ...opening, drawn: (pair: string) => pair !== "c:GULL01|c:KITE01" };
+  assert.equal(gatherKey("c:GULL01|c:KITE01", faded), null);
+  assert.equal(gatherKey("c:GULL02|c:KITE03", faded), "g:gulls|g:kites");
+});
+
+// A link written by hand may name a talk's two ends either way round.
+it("tells a talk by its two ends whichever way round a link names them", () => {
+  assert.equal(talkKey("c:KITE01|c:GULL01"), "c:GULL01|c:KITE01");
+  assert.equal(talkKey("c:GULL01|c:KITE01"), "c:GULL01|c:KITE01");
+  assert.equal(talkKey("c:GULL01"), "c:GULL01", "what names no two ends is left as written");
 });
 
 it("draws the only pair between two grounds from cell to cell", () => {
@@ -174,8 +192,8 @@ it("ends a line between two grounds on each one's edge, toward the other", () =>
   assert.deepEqual(leaves([100, 0], 20, [0, 0], 30), [80, 0]);
   // A ring far larger than its neighbour keeps its edge while the two
   // stand clear of each other, however near the neighbour is.
-  assert.deepEqual(leaves([0, 0], 100, [130, 0], 20), [100, 0]);
-  assert.deepEqual(leaves([130, 0], 20, [0, 0], 100), [110, 0]);
+  assert.deepEqual(leaves([0, 0], 100, [150, 0], 20), [100, 0]);
+  assert.deepEqual(leaves([150, 0], 20, [0, 0], 100), [130, 0]);
   assert.deepEqual(leaves([0, 0], 30, [100, 0]), [30, 0], "toward a cell, which has no edge");
   // Two grounds that overlap share the way between their middles as
   // their sizes share it: the line still leaves each toward the other,
@@ -187,6 +205,50 @@ it("ends a line between two grounds on each one's edge, toward the other", () =>
   assert.ok(wide[0] < small[0], `the ends crossed: ${wide} and ${small}`);
   assert.ok(wide[0] > 100 - small[0], "the wider ground takes more of the way");
   assert.deepEqual(leaves([5, 5], 30, [5, 5]), [5, 5], "two marks at one spot have no way between");
+});
+
+// Our council's third round: which groups are grounds was decided in the
+// view, where no case held it.
+it("takes a ring for a ground, and no group the map gathers itself nor a cell with no ring", () => {
+  assert.equal(isRing({}), true);
+  assert.equal(isRing({ gathered: true }), false, "the cells standing alone are no ring");
+  assert.equal(isRing({ edge: true }), false, "the receptors' edge is no ring");
+  assert.equal(isRing({ lone: true }), false, "a cell with no ring is its own end");
+});
+
+// A fold draws every cell of a group at the group's one mark, so a group
+// that is no ring is then one end, as a cell in no ring is: several of
+// its pairs with one ring are a strand that ends at its mark.
+it("ends a strand at the one mark of a folded group that is no ring", () => {
+  const folded: Placing = {
+    ...plain,
+    placed: (end) => (end.startsWith("c:LONE") ? "h:alone" : end),
+  };
+  const lines = linesOf(
+    [
+      ["c:KITE01|c:LONE01", 2],
+      ["c:KITE02|c:LONE02", 3],
+    ],
+    folded,
+  );
+  const strand = lines.get("g:kites|h:alone");
+  assert.equal(strand?.strand, true, `drew ${[...lines.keys()]}`);
+  assert.equal(strand?.carried, 5);
+  const one = linesOf([["c:KITE01|c:LONE01", 2]], folded);
+  assert.deepEqual([...one.keys()], ["c:KITE01|h:alone"], "its only pair with a ring is an arc");
+});
+
+// Our council's third round: two rings that just touched drew a strand
+// of no length, and a longer one once they overlapped.
+it("keeps a tenth of the way for a strand between two marks that touch or nearly do", () => {
+  const between = (gap: number): number => {
+    const [from, to] = [leaves([0, 0], 60, [100 + gap, 0], 40), leaves([100 + gap, 0], 40, [0, 0], 60)];
+    return to[0] - from[0];
+  };
+  assert.ok(Math.abs(between(0) - 10) < 1e-9, `two marks that touch drew ${between(0)} of a strand`);
+  assert.ok(Math.abs(between(0.001) - between(-0.001)) < 0.01, "no jump where two marks come to touch");
+  assert.ok(Math.abs(between(5) - 10.5) < 1e-9, "marks nearly touching share the way too");
+  assert.ok(Math.abs(between(50) - 50) < 1e-9, "marks well apart each keep their edge");
 });
 
 it("ends a strand at a folded ring as at an open one, and a cell in no ring at itself", () => {
@@ -257,4 +319,8 @@ it("draws a strand wider each time its talk doubles, and none past the widest", 
   assert.equal(strandWidth(7) - strandWidth(3), STRAND_GROWS);
   assert.equal(strandWidth(1e9), STRAND_MOST);
   assert.equal(strandWidth(-1), STRAND_LEAST, "a strength under none is taken as none");
+  // Our council's third round: nothing held how wide a strand the
+  // choice doesn't touch is drawn, which no stylesheet rule thins.
+  assert.equal(strandWidth(7, true), strandWidth(7) / 2, "half as wide where stepped back");
+  assert.equal(strandWidth(1e9, true), STRAND_MOST / 2);
 });

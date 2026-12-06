@@ -5729,6 +5729,21 @@ def test_the_tie_a_ring_stands_by_keeps_its_own_arc_beside_the_strand(
         assert not lines["c:GULL01|c:TERN02"][0].endswith(" far"), (
             f"a pair the strand stood for was stepped back: {lines}"
         )
+        # A cell opened that the strand doesn't touch steps the strand back:
+        # the canvas draws it half as wide, which no stylesheet rule does
+        # for a line whose width the view works out.
+        page.evaluate("location.hash = '#cell=TERN01'")
+        page.wait_for_function(
+            f"{PAINTED}.strands.length === 1 && {PAINTED}.strands[0] < {STOOD_BY_STRAND_PX * 0.75}",
+            timeout=PACE_MS,
+        )
+        painted = page.evaluate(PAINTED)
+        assert painted["strands"] == [pytest.approx(STOOD_BY_STRAND_PX / 2, abs=0.05)], (
+            f"a strand the cell opened doesn't touch was drawn {painted['strands']} wide"
+        )
+        ink, _ = lines_by_pair(painted)["c:HERON2|c:TERN02"]
+        assert "m-strand" in ink, f"the strand beside the cell opened was drawn as {ink}"
+        assert ink.endswith(" faint"), f"a strand the cell opened doesn't touch was drawn as {ink}"
     finally:
         opened.close()
 
