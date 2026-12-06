@@ -1,7 +1,10 @@
 //! Stand-ins for `systemctl` and `systemd-run`, for the cases of what
 //! `ready` does with the user's manager: a manager that answers through
 //! the doors a case names, shows a unit as the case says, and keeps each
-//! ask and each start it was given.
+//! ask and each start it was given. Asked only its version, as a try
+//! of whether it can be started asks, each keeps nothing, so a try
+//! that outran its kill leaves no ask or start a case would count;
+//! one made slow still hangs, as a program that hangs when tried.
 
 use std::fs;
 use std::path::PathBuf;
@@ -39,7 +42,8 @@ impl StandIns {
         fs::create_dir_all(&folder).unwrap();
         let at = folder.display();
         let systemctl = format!(
-            "printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
+            "case \"$*\" in --version) [ ! -e '{at}/slow' ] || exec sleep 5; exit 0 ;; esac\n\
+             printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
              [ ! -e '{at}/slow' ] || exec sleep 5\n\
              [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
              [ ! -e '{at}/slow-plain' ] || case \"$*\" in *--machine=*) ;; \
@@ -62,7 +66,9 @@ impl StandIns {
              fi\n"
         );
         let systemd_run = format!(
-            "n=$(ls '{at}' | grep -c '^heard-')\n\
+            "case \"$*\" in --version) [ ! -e '{at}/starts-slowly' ] || exec sleep 5; \
+             exit 0 ;; esac\n\
+             n=$(ls '{at}' | grep -c '^heard-')\n\
              printf '%s\\n' \"$@\" > '{at}/heard-'\"$n\"\n\
              echo systemd-run >> '{at}/order'\n\
              : > '{at}/tried'\n\
