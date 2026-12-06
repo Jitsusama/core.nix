@@ -924,6 +924,33 @@ async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
             "{why}: {refused}"
         );
     }
+    // Words that aren't a list of words spoil the fence they stand
+    // in, as the others do misshapen, so such a run is refused too,
+    // as by a machine that declares no fence.
+    for misshapen in [json!("fence --"), json!(false), json!([ended, 1])] {
+        declares_beside(&link, &misshapen);
+        let refused = refused(&link, handed_on(BESIDE, says)).await;
+        assert!(
+            refused.contains("declares no way to run") && !refused.contains("`runs_beside`"),
+            "{misshapen}: {refused}"
+        );
+    }
+    // A machine is weighed for such a run by the words every other
+    // goes through: fit words for a room beside's don't stand in for
+    // unfit ones there, and the refusal names what is unfit.
+    let mut said = declared(&link);
+    said["fence"]["strict"]["runs"] = json!(unended);
+    said["fence"]["strict"]["runs_beside"] = json!(told);
+    let written = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&link.declared, written).expect("this machine's declaration is written");
+    let weighed = refused(&link, handed_on(BESIDE, says)).await;
+    assert!(
+        weighed.contains("doesn't end with --") && !weighed.contains("`runs_beside`"),
+        "unfit words every other run goes through: {weighed}"
+    );
+    said["fence"]["strict"]["runs"] = json!(runs);
+    let written = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&link.declared, written).expect("this machine's declaration is written");
     // One that declares none for it runs it as before.
     declares_beside(&link, &Value::Null);
     let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
