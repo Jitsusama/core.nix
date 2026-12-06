@@ -44,7 +44,14 @@ pub struct Unread {
     pub ledger: PathBuf,
     /// Why it can't be read, as said after its path.
     pub why: String,
+    /// The line and column the reader stopped at, where it read the
+    /// text: kept apart from `why`, since a ledger rewritten at a new
+    /// length moves it while what's wrong stays the same.
+    pub at: Option<Place>,
 }
+
+/// A line and a column in a ledger's text, each counted from 1.
+pub type Place = (usize, usize);
 
 /// The part of a ledger the guard reads. Every ledger mycelium writes has
 /// its `files`, each shared file's version, though they're skipped
@@ -107,20 +114,21 @@ impl Shared {
         let ledger = Shared::ledger(ledgers, quest);
         // A ledger not there is a quest the share never took up on this
         // machine, which shares nothing; any other failure keeps it all.
-        let why = match fs::read(&ledger) {
+        let (why, at) = match fs::read(&ledger) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Shared::Nothing,
-            Err(error) => error.to_string(),
+            Err(error) => (error.to_string(), None),
             Ok(text) => match parsed(&text) {
                 Ok(scratch) => match scratch.iter().find(|name| !bare(name.as_str())) {
                     None => return Shared::named(scratch),
-                    Some(name) => format!("it names {name:?}, not a folder's bare name"),
+                    Some(name) => (format!("it names {name:?}, not a folder's bare name"), None),
                 },
-                Err(why) => why,
+                Err(torn) => torn,
             },
         };
         Shared::Unknown(Unread {
             ledger,
             why: cut(why),
+            at,
         })
     }
 
@@ -187,25 +195,28 @@ impl Shared {
 /// (a map keeps the last, so a second, empty `scratch` would share
 /// nothing) and skips `files` unread, where a map would build every
 /// file's version.
-fn parsed(text: &[u8]) -> Result<BTreeSet<String>, String> {
+fn parsed(text: &[u8]) -> Result<BTreeSet<String>, (String, Option<Place>)> {
     let first = text.iter().find(|byte| !byte.is_ascii_whitespace());
     if first != Some(&b'{') {
-        return Err("it isn't a JSON object".to_owned());
+        return Err(("it isn't a JSON object".to_owned(), None));
     }
     serde_json::from_slice::<Ledger>(text)
         .map(|ledger| ledger.scratch)
         .map_err(|error| unplaced(&error))
 }
 
-/// What `error` says is wrong, without where in the text: a ledger another
-/// machine rewrites at a new length would put a missing `files` at a new
-/// column each time, and each would read as a new reason to say again.
-fn unplaced(error: &serde_json::Error) -> String {
+/// What `error` says is wrong, and apart from it where in the text: a
+/// ledger another machine rewrites at a new length would put a missing
+/// `files` at a new column each time, and each would read as a new reason
+/// to say again, while in a ledger of megabytes on one line the place is
+/// what finds a syntax fault. Words that don't end in the place are kept
+/// whole, with no place apart.
+fn unplaced(error: &serde_json::Error) -> (String, Option<Place>) {
     let said = error.to_string();
-    let place = format!(" at line {} column {}", error.line(), error.column());
-    match said.strip_suffix(&place) {
-        Some(what) => what.to_owned(),
-        None => said,
+    let (line, column) = (error.line(), error.column());
+    match said.strip_suffix(&format!(" at line {line} column {column}")) {
+        Some(what) => (what.to_owned(), Some((line, column))),
+        None => (said, None),
     }
 }
 
@@ -215,17 +226,22 @@ fn unplaced(error: &serde_json::Error) -> String {
 /// Mac is a file on the disk it watches.
 const WHY_EACH_END: usize = 100;
 
-/// `why`, its middle cut where it's longer than both ends allow, and
+/// What stands in a reason for its middle cut out.
+const CUT: &str = "...";
+
+/// `why`, its middle cut where that shortens it past both ends, and
 /// marked as cut: a reason names the value from another machine first and
-/// what's wrong with it last, so both ends are kept.
+/// what's wrong with it last, so both ends are kept. One no longer than
+/// both ends and the mark is said whole, since cutting it would hide
+/// what's between them for no line any shorter.
 fn cut(why: String) -> String {
     let length = why.chars().count();
-    if length <= 2 * WHY_EACH_END {
+    if length <= 2 * WHY_EACH_END + CUT.len() {
         return why;
     }
     let at = |nth: usize| why.char_indices().nth(nth).map_or(why.len(), |(at, _)| at);
     let (head, tail) = (at(WHY_EACH_END), at(length - WHY_EACH_END));
-    format!("{}...{}", &why[..head], &why[tail..])
+    format!("{}{CUT}{}", &why[..head], &why[tail..])
 }
 
 /// Whether `name` is a folder's bare name, as mycelium names what it

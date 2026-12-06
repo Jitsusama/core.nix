@@ -264,6 +264,7 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let kept = |why: &str| LedgerNote {
         keeps: true,
         tail: format!("can't be read ({why}), so all its quest left is kept until it can"),
+        place: String::new(),
     };
     let list = kept("it isn't a JSON object");
     let said =
@@ -288,6 +289,7 @@ fn a_ledger_that_cant_be_read_and_a_folder_of_them_not_there_are_noted() {
     let missing = LedgerNote {
         keeps: false,
         tail: "isn't there, so no quest is read as shared through it".to_owned(),
+        place: String::new(),
     };
     assert_eq!(notes.noted.get(&gone), Some(&missing), "{notes:?}");
     let why = format!("a ledger read whole was noted: {notes:?}");
@@ -359,6 +361,55 @@ fn a_ledger_torn_at_another_length_is_noted_in_the_same_words() {
     assert!(!place, "it says where: {short_tail}");
     let long_tail = tail(long).unwrap_or_default();
     assert_eq!(short_tail, long_tail, "the place was said: {notes:?}");
+    let where_in = |quest: &str| {
+        let ledger = home.ledgers.join(format!("{quest}.json"));
+        notes.noted.get(&ledger).map(|note| note.place.clone())
+    };
+    let (short_place, long_place) = (where_in(short), where_in(long));
+    let at = short_place.as_deref().unwrap_or_default();
+    let says = at.starts_with("; it went wrong at line 1 column ");
+    assert!(says, "where it went wrong wasn't said apart: {notes:?}");
+    assert_ne!(short_place, long_place, "both said one place: {notes:?}");
+}
+
+// A reason is cut only where that shortens it, so one no longer than both
+// ends and the mark is said whole, and a long value of the wrong type is
+// cut as a long name is, keeping what serde says is wrong at its end.
+#[test]
+fn a_reason_is_cut_only_where_that_makes_it_shorter() {
+    let home = Home::new();
+    let name = |long: usize| format!("{}/y", "x".repeat(long));
+    let ledger = |scratch: String| format!(r#"{{"files":{{}},"scratch":{scratch}}}"#);
+    let named = |long: usize| ledger(format!("[\"{}\"]", name(long)));
+    let typed = ledger(format!("\"{}\"", "é".repeat(300)));
+    let quests = [
+        ("QEST-20200101-EDGE03", named(164)),
+        ("QEST-20200101-EDGE04", named(165)),
+        ("QEST-20200101-EDGETY", typed),
+    ];
+    for (quest, text) in &quests {
+        home.quest(quest, "active", &["lab"]);
+        home.ledger(quest, text);
+    }
+    let notes = home.noted(&[&home.ledgers]);
+    let why = |quest: &str| {
+        let ledger = home.ledgers.join(format!("{quest}.json"));
+        let tail = notes.noted.get(&ledger).map(|note| note.tail.clone());
+        let tail = tail.unwrap_or_default();
+        let why = tail.strip_prefix("can't be read (").unwrap_or_default();
+        let end = "), so all its quest left is kept until it can";
+        why.strip_suffix(end).unwrap_or_default().to_owned()
+    };
+    let whole = why(quests[0].0);
+    let said = format!("it names \"{}\", not a folder's bare name", name(164));
+    assert_eq!(whole, said, "one of 203 characters wasn't said whole");
+    let cut = why(quests[1].0);
+    let length = cut.chars().count();
+    assert_eq!(length, 203, "one of 204 wasn't cut to 203: {cut}");
+    let value = why(quests[2].0);
+    let ends = value.ends_with("é\", expected a sequence");
+    let marked = value.contains("...");
+    assert!(ends && marked, "the value wasn't cut: {value}");
 }
 
 // A note is said once, and said again only once its ledger is seen mended
@@ -370,6 +421,7 @@ fn a_ledger_note_is_said_once_until_it_is_mended() {
     let note = |tail: &str| LedgerNote {
         keeps: true,
         tail: tail.to_owned(),
+        place: String::new(),
     };
     let survey = |noted: &[(&Path, &str)], mended: &[&Path]| LedgerNotes {
         noted: noted
@@ -385,6 +437,12 @@ fn a_ledger_note_is_said_once_until_it_is_mended() {
     assert_eq!(first, torn_note, "a new note wasn't said");
     let twice = survey(&torn, &[]).anew(&mut said);
     assert!(twice.is_empty(), "a note was said twice");
+    let mut moved = survey(&torn, &[]);
+    for note in moved.noted.values_mut() {
+        note.place = "; it went wrong at line 9 column 9".to_owned();
+    }
+    let moved = moved.anew(&mut said);
+    assert!(moved.is_empty(), "a note at a new place was said again");
     let unread = survey(&[], &[]).anew(&mut said);
     assert!(unread.is_empty(), "a survey not reading it said it");
     let read_again = survey(&torn, &[]).anew(&mut said);
