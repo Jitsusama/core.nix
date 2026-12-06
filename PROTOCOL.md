@@ -4562,7 +4562,11 @@ here only for the quests under it, since a worker's link is served
 neither. Nor is one given while a file of the quest's handover on
 this machine names a secret, or while that can't be told: a machine
 seated on a quest may ask that handover by name, and a carry made
-from here gives no worker such a one. The quest's ledger is held
+from here gives no worker such a one. That look is made once, as
+the seat is given, and of the handover alone: a machine seated on a
+quest may ask by name any file of a scratch folder the quest's
+ledger shares, and nothing looks at what is written to the handover
+after, nor at the other folders. The quest's ledger is held
 from that judging until the seat is marked, so no end or stop of
 the quest comes between the two. Where the seat is withheld the
 carry is asked all the same, and the log says why and that

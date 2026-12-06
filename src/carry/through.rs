@@ -396,11 +396,15 @@ pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: 
 /// doesn't say a worker's link is served the quest: one a person
 /// stopped sharing here is served to none, whatever ledger of it is
 /// left, and one shared only for the quests under it is withheld
-/// from every worker. A machine seated on the quest may ask this
-/// one's handover of it by name, so none is seated while a file
-/// there names a secret ([`secrets::first_in`]), as a carry made
-/// from here gives no worker such a handover, nor while that can't
-/// be told. The ledger is held while all that is read, and handed
+/// from every worker. A machine seated on the quest may ask by name
+/// any file of a scratch folder the quest's ledger shares, this
+/// machine's handover of it among them. Only that handover is looked
+/// through for a file that names a secret ([`secrets::first_in`]),
+/// once, as the seat is given, as a carry made from here looks
+/// through it and gives no worker such a handover: none is seated
+/// while one is found, nor while that can't be told. Nothing looks
+/// at what is written there after, nor at the other folders it may
+/// ask. The ledger is held while all that is read, and handed
 /// back held, so it stands until the seat is marked; no lock is
 /// made for a quest that has no ledger.
 fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, String> {
