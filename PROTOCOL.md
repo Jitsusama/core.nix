@@ -2272,8 +2272,8 @@ The lines are:
     reaches as the ask comes, by the name that link took, whoever
     carries the node's asks of that machine meanwhile: `room` is
     the ask's own word, and a link another process carries to the
-    node is one any client of the socket may say, which makes no
-    machine a room and unmakes none. So an ask naming any other
+    node proves at most the end of a link, and never a room, which
+    makes no machine a room and unmakes none. So an ask naming any other
     machine is refused, with no name back, and nothing is kept for
     it. A link another process carries still takes the node's own
     asks of its machine while it stands, and as it hangs up leaves
@@ -6680,7 +6680,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -6724,7 +6724,41 @@ again, is let go of. A node that can't tell which process connected
 refuses.
 
 A `Carry` connection is how the end of a link another machine dialled
-carries what its node asks of that machine. The node writes each ask as
+carries what its node asks of that machine. Whoever carries them is
+handed every ask the node makes of that machine and answers each as
+that machine, so the node takes a `Carry` only from a process that
+the kernel's own word of it proves the end of its link with that
+machine, never a word it says: one that may speak as a link's end,
+which none below pi, in an agent's unit or in a fence is, and that
+holds this node's claim on that machine, as an end does while its
+link runs. No session's claim is counted against it, as one is for
+a relay's proof: a session writes its own and may name any process,
+so counted here it could cost a machine its links. What it then
+hands as `hands` is judged apart, as it was, a session's claim
+counted there still. One link holds a
+machine's claim at a time, so while a link the node keeps, or
+another end, holds it, no other process is taken to carry that
+machine's asks. It is judged once, when it asks to carry. The claim
+is read under the node's own state folder, so an end told a state
+folder of its own (`--state`) holds its claim elsewhere and carries
+nothing. Nor does an end barred from gaining privileges, even where
+its node is barred too, as one a fence's program starts is, nor one
+that sees other mounts than its node does, nor one the account's
+service manager started outside the node's own unit, nor one whose
+control group can't be read: the refusal names which. Where
+the kernel's own folder doesn't tell a machine's processes, as on a
+Mac, no claim can be read of one. There, where a person works, the
+node takes a `Carry` from its own process or one judged the
+person's, as an end an ssh login runs is: it isn't held to the
+machine it names, and a process that left the session that started
+it is judged the person's too, since the names of its forebears are
+all that tell a session's process from the person's there. Where no
+person works there it takes
+any, as before a `Carry` was judged. Any other process is answered
+an `Err` that says why, which the log says once an hour however
+many are refused, and is handed nothing: the link that reached the
+machine before is the one still asked. The node
+writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 {"quest", "document", "by"}}` for a quest asked of that machine,

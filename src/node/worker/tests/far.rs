@@ -76,8 +76,10 @@ pub(super) async fn dialled(
     room: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
+    let machine = carry["Carry"]["machine"].as_str().expect("its machine");
+    let end = crate::node::tests::carried::ends_link(room, machine);
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
-    tokio::spawn(serve(nodes, room.clone()));
+    tokio::spawn(serve(nodes, end));
     let (reading, mut writing) = ours.into_split();
     let mut lines = BufReader::new(reading).lines();
     said(&mut writing, carry).await;

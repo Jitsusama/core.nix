@@ -17704,6 +17704,12 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             runs,
         }) = request
         {
+            // Judged before it reaches anything, so one refused takes
+            // no link's place and is handed nothing.
+            if let Err(why) = shared.carries_for(&machine).await {
+                let _ = write(&mut writing, &Reply::Err(why)).await;
+                return;
+            }
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
             let said = link::carried::Carries::of([
@@ -19072,7 +19078,7 @@ mod tests {
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
-    mod carried;
+    pub(in crate::node) mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
     // And a start another machine's node answered as started.
@@ -20186,6 +20192,15 @@ mod tests {
             "0::/user.slice/user-1000.slice/user@1000.service/session.slice/kitty.scope\n",
         )
         .expect("its group is written");
+    }
+
+    /// Stands this process, in the stand-in for /proc beside `socket`,
+    /// as the end of the link `machine` dialled to the node there too,
+    /// holding that machine's claim under the node's state
+    /// ([`carried::stands_as_end`]): a process sshd started, judged
+    /// the person's still.
+    fn ends_link_beside(socket: &Path, machine: &str) {
+        carried::stands_as_end(&procs_of(socket), &socket.with_file_name("state"), machine);
     }
 
     /// Where the updater of a node on `socket` is asked, beside it.
@@ -34332,6 +34347,9 @@ exec sleep 30 >/dev/null 2>&1
         // The person asks it, since neither machine declares a fence, so an
         // agent's start would be refused skiff's looser ground.
         asks_as_person(&far_socket);
+        // This one process is the end of kestrel's link with skiff
+        // too, which alone carries what kestrel's node asks of skiff.
+        ends_link_beside(&far_socket, "skiff");
         // Nothing tells the test when kestrel's node has heard of
         // skiff, or when its link has taken up what the node asks of it,
         // so it asks again every few milliseconds until a start goes
@@ -35370,6 +35388,9 @@ exec sleep 30 >/dev/null 2>&1
         };
         let near = node(&Memory::default(), "skiff", vec![dial], None, &near_socket);
         asks_as_person(&far_socket);
+        // This one process is the end of kestrel's link with skiff
+        // too, which alone carries what kestrel's node asks of skiff.
+        ends_link_beside(&far_socket, "skiff");
         // Nothing tells the test when kestrel's link has taken up what its
         // node asks of skiff, so it asks again every few milliseconds
         // until the run is taken there rather than refused by the node.

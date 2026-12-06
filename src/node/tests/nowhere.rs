@@ -870,7 +870,9 @@ async fn a_line_a_link_apart_carried_is_never_told_though_that_link_has_dropped(
     let far_store = Memory::default();
     let _far = alone(&far_store, "kestrel", &far_socket);
     // Kestrel's end is the end of a link skiff dialled in every way:
-    // it asks back for its node, and holds a store opened apart.
+    // it asks back for its node, as the one holding skiff's claim
+    // there, and holds a store opened apart.
+    holds_claim(&far_socket, "skiff");
     let dial = Piped {
         machine: "kestrel",
         store: far_store.apart(),
