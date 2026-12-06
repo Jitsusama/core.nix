@@ -157,7 +157,8 @@ FREEZING = timedelta(minutes=3)
 # leaves keys queued under load shows in the run, and a step whose frame is shorter than its
 # heard part fails, since its frame wasn't timed from the press its lateness counts from (F43 on
 # #7087). Under load a place's middle step may take twice its middle with the load frozen and
-# STEPPED_MORE ms more, as a key may. Each place is moved in once after its step, and the drawer
+# STEPPED_MORE ms more, as a key may, and 110 ms where that comes to less (keeps_pace.py's
+# floored_bar). Each place is moved in once after its step, and the drawer
 # made for the row moved onto, off the key's path as the selection rests, is timed by the
 # launcher from the work begun for it to its frame (Launcher.qml's drawerMade), and the
 # launcher's own making of it is held to the same. Its wait for its frame and its drawing are
@@ -187,7 +188,7 @@ SOUNDINGS = "soundings"
 # opened each time as Joel opens it after one: People listing as many as Joel's lists, 486 on
 # 2026-11-10's first opening, and the shell's own start work (Launcher.qml's, 5 s after it
 # starts) done, as it is by the time he opens it. A first opening under load may take twice its
-# time with the load frozen and STEPPED_MORE ms more, as a step may.
+# time with the load frozen and STEPPED_MORE ms more, as a step may above its floor.
 STARTS = 4
 CROWD = "/run/user/1000/crowd"
 LISTED = 500

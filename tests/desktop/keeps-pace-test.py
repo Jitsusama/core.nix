@@ -69,15 +69,16 @@ SIX_TIMES = 6
 # A step's bar as the VM test sets it, SLOWER_MOST times its frozen middle and STEPPED_MORE ms,
 # never under SLOWER_MOST times STEPPED_LEAST, and Recent's runs on 5 December: the step that
 # took 105 ms under load against a frozen 26 and failed a bar of 102, the frozen 30 whose bar of
-# 110 a step of 103 passed, and a step a millisecond past that bar. Then a frozen middle past
-# the floor, and its bar.
+# 110 a step of 103 passed. Then a frozen middle between that 30 and the floor's 55, whose bar
+# still moves with it, and one past both, each with its bar.
 STEP_SLOWER = 2
 STEP_MORE = 50
 FAST_FROZEN = 26.0
 FAILED_STEP = 105.0
 PASSED_FROZEN = 30.0
 FLOOR_BAR = 110.0
-PAST_THE_FLOOR = 111.0
+BETWEEN_FROZEN = 40.0
+BETWEEN_BAR = 130.0
 SLOW_FROZEN = 60.0
 SLOW_BAR = 170.0
 
@@ -312,10 +313,10 @@ def test_a_fast_frozen_middle_lowers_a_steps_bar_no_further() -> None:
     )
 
 
-def test_a_step_slower_than_the_floor_still_fails() -> None:
-    """A step a millisecond past the floor fails, however fast its frozen middle came in."""
-    bar = floored_bar(FAST_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST)
-    assert bar < PAST_THE_FLOOR, f"a step of {PAST_THE_FLOOR} ms passed the bar {bar}"
+def test_a_frozen_middle_under_the_floors_half_still_moves_a_steps_bar() -> None:
+    """The floor is a least bar, not a least frozen middle: at 40 the bar is 130, not 160."""
+    bar = floored_bar(BETWEEN_FROZEN, STEP_SLOWER, STEP_MORE, STEPPED_LEAST)
+    assert bar == BETWEEN_BAR, f"a frozen middle of {BETWEEN_FROZEN} gave a step the bar {bar}"
 
 
 def test_a_slow_frozen_middle_still_widens_a_steps_bar() -> None:

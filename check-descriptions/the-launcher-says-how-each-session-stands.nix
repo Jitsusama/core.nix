@@ -2,8 +2,9 @@
   a pi session offers its acts in their order, as the agents daemon says how it stands, its
   place on the map opened only as the link served with that act and left off its drawer's
   line of acts, an act served that the shell has no making of passed over and told of once,
-  and left off that line where the words don't know it, each act the view's own source makes
-  having a word, its
+  and left off that line where the words don't know it, no other act taking Return's mark
+  from it, a served row made without it, each act the view's own source makes having a
+  word, its
   drawer's times are worded by the clock, the sessions beside the one drawn are found
   to watch their drawers ahead, what it landed is kept past its end, and what a Reopen Them
   All walk found gone is said as one folder gone or many, then how many reopened

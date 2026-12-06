@@ -160,19 +160,40 @@ QtObject {
             line(["switch", "soar", "talk", "map", "pause"]), line(["soar"]), line([])].join("; ");
         if (lined !== "Go To \u21b5Talk Pause; Go To \u21b5Talk Pause; ; ")
             failures.push(`a session's drawer names each act it can do, but Map: ${lined}`);
+        // Where Return's own act is the one left off, no other takes its
+        // mark: the line marks none, rather than one Return doesn't do.
+        const unmarked = ["soar", "map"].map(marked => SessionRow.named(
+            ["switch", "soar", "map", "pause"], marked, key => worded[key] ?? key)
+            .map(one => `${one.key}${one.name}`).join(" ")).join("; ");
+        if (unmarked !== "Go To Pause; Go To Pause")
+            failures.push(`a line whose marked act is left off marks none: ${unmarked}`);
         // So an act the view makes and the words don't know would leave
         // that line with no sign, a key Joel can press that he's never
         // shown: each act the view's own source makes, which the check
         // copies beside this file with the launcher's words, has a word
         // (Y2YBTS, 2026-12-06).
         const view = Beside.text(Qt.resolvedUrl("agents-view.txt"));
+        // A maker is read as any name the makers' record opens a line
+        // with, bare or quoted, given as a value or as a method, and the
+        // read is held to find every act the shell itself offers and Map,
+        // so a maker written as the read can't see fails here by name
+        // rather than passing unread.
         const makes = view.slice(view.indexOf("const made = {"),
             view.indexOf("SessionRow.madeBy(made, id)")).split("\n")
-            .map(row => /^ {12}([a-z]+): \(\) =>/u.exec(row)).filter(found => found !== null)
-            .map(found => found[1]);
+            .map(row => /^ {12}["']?([A-Za-z_][\w-]*)["']?\s*[:(]/u.exec(row))
+            .filter(found => found !== null).map(found => found[1]);
+        const shellOffers = ["map"];
+        for (const stands of ["working", "paused", "parked"])
+            for (const windowed of [true, false])
+                for (const id of SessionRow.acts(stands, windowed, true))
+                    if (!shellOffers.includes(id))
+                        shellOffers.push(id);
+        const unread = shellOffers.filter(id => !makes.includes(id)).join(" ");
+        if (unread !== "")
+            failures.push(`the view's source is read for each act it makes: ${unread} unread`);
         const known = Beside.json(Qt.resolvedUrl("words.json")).things.map(thing => thing.id);
         const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
-        if (!makes.includes("switch") || !makes.includes("close") || wordless !== "")
+        if (wordless !== "")
             failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);
         // An act a newer daemon serves that this shell makes nothing of
         // leaves the others whole and in their order, and is told of once
@@ -196,6 +217,29 @@ QtObject {
         }).join(" ");
         if (byName !== "talk nothing nothing nothing")
             failures.push(`an act is made only by a maker of its own name: ${byName}`);
+        // A served row is made of the session's acts the shell can say:
+        // one the words don't know and the daemon didn't name is left out,
+        // wherever it stood, the rest in their order; one the daemon named,
+        // or that's no session's act, stays; and a row with none left out
+        // is the row it was, not a copy.
+        const servedSoar = { key: "verb:agent:soar", ask: { ask: "soar" } };
+        const servedTalk = { key: "verb:agent:talk" };
+        const staying = [{ key: "verb:agent:dive", name: "Dive" }, { key: "verb:else:soar" },
+            { step: "rows" }];
+        const whole = { name: "Reef", acts: [servedTalk].concat(staying) };
+        const saying = key => worded[key] ?? key;
+        const rows = JSON.stringify([
+            SessionRow.worded({ name: "Reef", acts: [servedSoar, servedTalk].concat(staying) },
+                saying),
+            SessionRow.worded({ acts: [servedTalk, servedSoar] }, saying),
+            SessionRow.worded(whole, saying) === whole,
+            SessionRow.worded({ name: "Reef" }, saying),
+            SessionRow.worded(null, saying)
+        ]);
+        const rowsWanted = JSON.stringify([whole, { acts: [servedTalk] }, true,
+            { name: "Reef" }, null]);
+        if (rows !== rowsWanted)
+            failures.push(`a served row is made of the acts the shell can say: ${rows}`);
         // A drawer's line named from all a row's acts leaves Map off with
         // the mark it was named with, so Return's mark stays on what
         // Return does; one with no acts named is given back as it is.

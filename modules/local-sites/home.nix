@@ -57,8 +57,8 @@ let
   # home read from the one copy the sites share.
   webKit = config.xdg.dataFile."jitsusama/web".source;
   documents = "${config.xdg.dataHome}/jitsusama/sites";
-  # Where the sites are, said once: what the server listens on and names
-  # itself by, and what a program that opens a site is told (address).
+  # Where the sites are: what the server listens on and names itself by,
+  # and what a program that asks is told (address), so the two can't part.
   host = "sites.localhost";
   port = 8484;
   # Loopback, under the names a browser sends there by itself.

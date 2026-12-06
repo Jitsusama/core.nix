@@ -160,13 +160,33 @@ function linedOnly(drawer, keys) {
         : drawer;
 }
 
+// A served row with only the session's acts this shell can say: one of a
+// session's that the daemon didn't name and the words don't know, which
+// they say back as its key (Words.qml's of), is left out, as a tree's
+// step inside passes it over (`madeOf`). A served act is done as it was
+// served, whatever it is, so left in it was a row named by a raw key that
+// Return did, on the rows Joel looks at most, from a newer daemon's
+// restart until the shell's hand-over; left out here it's off the row's
+// Return, its step inside, its drawer's line and its foot alike, and the
+// next act is Return's (Y2YBTS, 2026-12-06: "Joel should never be offered
+// a raw key, or a row he can press without knowing what it does"). The
+// row itself is given back where none is left out, as nearly every one is.
+function worded(row, nameOf) {
+    const unsaid = one => typeof one?.key === "string" && one.key.startsWith(AGENT)
+        && !one.name && nameOf(one.key) === one.key;
+    return Array.isArray(row?.acts) && row.acts.some(unsaid)
+        ? Object.assign({}, row, { acts: row.acts.filter(one => !unsaid(one)) }) : row;
+}
+
 // The acts a session's drawer names on its line, of those offered, in
 // their order: each that stands there (`lined`) and that the launcher's
 // words know, by its name, Return's (`marked`) by ↵. Words that don't
 // know an act say its key back (Words.qml's of), as they do for one a
 // newer agents daemon serves before the shell is handed over, and the
 // step inside passes that act over (`madeOf`), so the line names none by
-// its raw key and none the row can't do (Y2YBTS, 2026-12-05).
+// its raw key. Where the act left off is Return's, no other takes its
+// mark: the line then marks none, rather than one Return doesn't do
+// (Y2YBTS, 2026-12-05).
 function named(ids, marked, nameOf) {
     return ids
         .map(id => ({ id, key: AGENT + id, name: nameOf(AGENT + id) }))

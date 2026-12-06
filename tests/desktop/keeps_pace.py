@@ -97,11 +97,12 @@ BUILDER_LOOP = 105
 # slower than that stretches it no further, so with b508ac2e's frozen key of 24 ms, keys six
 # times as slow under load still fail on any builder.
 SLOWEST_BUILDER = 1.5
-# The frozen middle, in ms, under which a step's bar falls no further (floored_bar): a place is
-# stepped into three times with the load frozen, and Recent's middle came in at 26 to 32 ms
-# across four runs of two commits on 5 December, moving its bar from 102 to 114 under steps
-# that took 95 to 105 ms each time. Twice 55 is 110, the bar a frozen 30 gave, which each of
-# those steps passed.
+# Half the least a step's bar under load may be, in ms (floored_bar): twice it is 110, the bar
+# a frozen middle of 30 ms gave, so a frozen middle under 30 lowers the bar no further, and one
+# from 30 up moves it as it did. A place is stepped into three times with the load frozen, and
+# Recent's middle came in at 26 to 32 ms across four runs of two commits on 5 December, moving
+# its bar from 102 to 114 under steps that took 95 to 105 ms each time, each of which passes
+# 110.
 STEPPED_LEAST = 55
 # The file a guest's memory lies in, as QEMU's memory backend names it and the builder's
 # numa_maps prints it; the names of its other files, its screen's among them, differ.
@@ -514,9 +515,9 @@ def floored_bar(frozen: float, slower: float, more: float, least: float) -> floa
     under a step no slower. On 5 December four runs, each alone on a quiet builder, read
     Recent's middle under load at 95, 103, 105 and 97 ms against 32, 30, 26 and 26 with the load
     frozen: bars of 114, 110, 102 and 102, so the 105 failed where the 103 had passed, and the
-    same commit passed on its next run. Under `least` the frozen middle lowers the bar no
-    further, which then stands at `slower` times `least`; one that rises still widens it
-    (Y2YBTS, 2026-12-05).
+    same commit passed on its next run. So the bar is never under `slower` times `least`: a
+    frozen middle whose own bar would be lower than that lowers it no further, and any other
+    moves the bar as it did (Y2YBTS, 2026-12-05).
     """
     return max(slower * frozen + more, slower * least)
 

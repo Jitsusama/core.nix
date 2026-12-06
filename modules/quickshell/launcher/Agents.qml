@@ -118,9 +118,8 @@ Provider {
         // Unpaced as the launcher opens, it's watched again once the
         // opening's frame is drawn, as the tree's rows are.
         paced: provider.launcher
-        make: (row, key) => provider.topStood(top.thing(row, key,
-            Object.assign(provider.topReopens(row), provider.topDrawer(row),
-                provider.topNetwork(row), provider.topStepOnly(row))), row)
+        // Made of the acts this shell can say (SessionRow.worded).
+        make: (row, key) => provider.topMade(SessionRow.worded(row, provider.topSaid), key)
         actMade: (key, one, row) => provider.topTalk(key, one, row)
             ?? provider.topGoTo(one)
             ?? provider.topCarryBack(key, one, row)
@@ -129,6 +128,16 @@ Provider {
         drawn: provider.launcher?.open ?? false
     }
     readonly property bool topServed: top.keys.length > 0
+    // An act's name by its key, as the words say it: the key back where
+    // they don't know it. A function of the provider's, so making a row
+    // makes no closure to ask it by.
+    function topSaid(key) {
+        return Words.name(key);
+    }
+    function topMade(row, key) {
+        return topStood(top.thing(row, key, Object.assign(topReopens(row), topDrawer(row),
+            topNetwork(row), topStepOnly(row))), row);
+    }
 
     // The realm's node, asked only Carry Back (CarryBack.js), on a
     // connection of the shell's own, since the node carries a quest only
