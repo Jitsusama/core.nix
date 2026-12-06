@@ -89,19 +89,23 @@
 //! passed over at either bound is counted, and the node's log says
 //! how many at its next look.
 
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+mod judged;
+mod line;
+
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::time::Instant;
 
+use self::judged::{maybe_read, past_its_worker, standing_here, why};
+use self::line::{Line, addressed};
 use super::Shared;
 use crate::group::Group;
 use crate::link;
-use crate::link::usable::UNREACHED_STILL_COUNTS;
 use crate::mesh;
 use crate::record::Intent;
-use crate::store::{self, FarEnds, Presence, Store};
+use crate::store::{self, Presence, Store};
 use crate::wire::Draft;
 
 /// How long after the node kept a line its sender is told it reached
@@ -154,55 +158,6 @@ const TOLD_MOST: usize = 8;
 const ENDED_SINCE: &str =
     "the session known by that address here has ended since, and may have read it";
 
-/// A line the node kept, to be looked at once it is due.
-#[derive(Debug)]
-pub(super) struct Line {
-    due: Instant,
-    /// When it was sent, in milliseconds since the epoch, as its id
-    /// says, and no later than the node kept it.
-    sent: i64,
-    id: String,
-    /// Its sender, as the line says it.
-    from: String,
-    /// Each address it is sent to, upper case.
-    to: Vec<String>,
-    /// Whether a session standing here answered to each of them at
-    /// any look since the node kept the line.
-    stood: Vec<bool>,
-    /// Whether the first look at the line read the presences whole,
-    /// and began within two looks' time of the node keeping it, so
-    /// that whoever stood for it then was seen; nothing until a look
-    /// has seen it.
-    seen: Option<bool>,
-}
-
-impl Line {
-    /// Notes what a look that began at `began` saw of the line: the
-    /// names of `standing`, or nothing where the presences read
-    /// short. A line kept no earlier than the look began is left
-    /// for the next, since the reading may be older than it is.
-    fn note(&mut self, began: Instant, standing: Option<&HashSet<String>>) {
-        if self.due >= began + TOLD_AFTER {
-            return;
-        }
-        let timely = self.due + LOOKS_EVERY * 2 > began + TOLD_AFTER;
-        self.seen.get_or_insert(timely && standing.is_some());
-        for (stood, address) in self.stood.iter_mut().zip(&self.to) {
-            *stood |= standing.is_some_and(|names| names.contains(address));
-        }
-    }
-
-    /// Whether a session here stood for the address at `at` since
-    /// the node kept the line: nothing where none was seen to and
-    /// the first look can't say none did.
-    fn stood_for(&self, at: usize) -> Option<bool> {
-        match self.stood.get(at) {
-            Some(true) => Some(true),
-            _ => self.seen.filter(|whole| *whole).map(|_| false),
-        }
-    }
-}
-
 /// A line that reached nobody, and why it reached none at each
 /// address it names.
 #[derive(Debug)]
@@ -254,194 +209,6 @@ pub(super) struct Watched {
     /// Lines passed over as gone past the worker they were said on
     /// ([`past_its_worker`]).
     past: usize,
-}
-
-/// Whether `name` is one a session sends as or is reached by: letters,
-/// digits, `-` and `_`, and no longer than a telling quotes.
-fn named(name: &str) -> bool {
-    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-    !name.is_empty() && name.len() <= NAME_MOST && name.bytes().all(plain)
-}
-
-/// The sender and the addresses of the message `id`, saying `body`,
-/// where it is one whose sender is told if it reaches nobody: sent
-/// within [`STAMPED_WITHIN`] of `now`, either side, by a session's
-/// name, to addresses alone.
-fn addressed(id: &str, body: &Value, now: i64) -> Option<(String, Vec<String>)> {
-    // An id carries its sender's name, so it holds what a name may.
-    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-    if id.len() > ID_MOST || !id.bytes().all(plain) {
-        return None;
-    }
-    let sent = store::folders::sent_at(id)?;
-    if sent.abs_diff(now) > STAMPED_WITHIN.unsigned_abs() {
-        return None;
-    }
-    let from = body.get("from")?.as_str().filter(|from| named(from))?;
-    let to = body.get("to")?.as_array()?;
-    if to.is_empty() || to.len() > NAMED_MOST {
-        return None;
-    }
-    let address = |to: &Value| {
-        let to = to.as_str()?;
-        let address = to.strip_prefix('@').or_else(|| peers_own(to))?;
-        named(address).then(|| address.to_ascii_uppercase())
-    };
-    let to = to.iter().map(address).collect::<Option<Vec<_>>>()?;
-    Some((from.to_owned(), to))
-}
-
-/// The address `to` names where it is a peer's own group, which is
-/// that peer's address spelled as a group: `#peer`, in either case,
-/// then a `/` or a `.`, then the address.
-fn peers_own(to: &str) -> Option<&str> {
-    let (group, address) = to.split_at_checked(6)?;
-    let lead = group.strip_suffix(['/', '.'])?;
-    lead.eq_ignore_ascii_case("#peer").then_some(address)
-}
-
-/// The machines in reach that the sessions of `presences` are on.
-fn in_reach<'a>(presences: impl IntoIterator<Item = &'a Presence>) -> BTreeSet<&'a str> {
-    (presences.into_iter())
-        .filter(|one| one.unreachable_since.is_none())
-        .filter_map(|one| one.elsewhere.as_deref())
-        .collect()
-}
-
-/// Whether `presence` answers to `address`, as a link reads it: one
-/// of the addresses it lists, or its session's own id.
-fn answers(presence: &Presence, address: &str) -> bool {
-    let listed = presence.body.get("addresses").and_then(Value::as_array);
-    (listed.into_iter().flatten())
-        .filter_map(Value::as_str)
-        .chain([presence.session.as_str()])
-        .any(|one| one.eq_ignore_ascii_case(address))
-}
-
-/// How a telling names `machine`, the one a session is on: by its
-/// name where that is a plain one, a `.` allowed, and no longer than
-/// a telling quotes, and otherwise as its session's machine alone,
-/// since the name is as a presence file wrote it.
-fn on_machine(machine: &str) -> String {
-    let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.');
-    if !machine.is_empty() && machine.len() <= NAME_MOST && machine.bytes().all(plain) {
-        format!("its session's machine, {machine},")
-    } else {
-        "its session's machine".to_owned()
-    }
-}
-
-/// Each name, upper case, that a session standing here answers to,
-/// as a link reads one ([`link::stands`]): the addresses its
-/// presence lists, and its own id.
-fn standing_here(presences: &[Presence]) -> HashSet<String> {
-    let here = (presences.iter()).filter(|one| one.elsewhere.is_none() && link::stands(one));
-    here.flat_map(|one| {
-        let listed = one.body.get("addresses").and_then(Value::as_array);
-        (listed.into_iter().flatten())
-            .filter_map(Value::as_str)
-            .chain([one.session.as_str()])
-            .map(str::to_ascii_uppercase)
-    })
-    .collect()
-}
-
-/// Why a line for `address`, upper case, reached nobody, as
-/// `presences`, the names of those `standing` here among them and
-/// the `far` ends that have it say; none where it reached somebody,
-/// or where this node, which runs the links with the machines of
-/// `own` and no other, can't know. Where a session here `stood` for
-/// the address at a look since the line came, and none does now, it
-/// may have read the line ([`ENDED_SINCE`]); where no look can say
-/// whether one stood, a session known here may have.
-///
-/// It reached somebody where a session standing here answers to the
-/// address, as a link reads one ([`link::stands`]), so one parked for
-/// its holder to start again does, or where the far end of a link to
-/// a machine its session is on holds the line already, as one that
-/// came from there does, in reach or not.
-///
-/// Nor can the node say which it is where a session here stood for
-/// the address, or may have, and one known by it is on a machine in
-/// reach: the one here may have read the line, and a link may yet
-/// send it to the other.
-///
-/// The node can't know where the line is bound past its store over a
-/// link it doesn't run: to its session's machine, in reach by such a
-/// link; or, where no session here ever went by the address, to any
-/// machine such a link reaches, since a link not a worker's sends on
-/// a line for an address it finds named nowhere. Such a link reaches
-/// one where a machine is in reach that is none of `own`, or where
-/// one stood `apart` from the node since the line was sent.
-fn why(
-    address: &str,
-    presences: &[Presence],
-    standing: &HashSet<String>,
-    far: &FarEnds,
-    own: &BTreeSet<String>,
-    apart: bool,
-    stood: Option<bool>,
-) -> Option<String> {
-    if standing.contains(address) {
-        return None;
-    }
-    let known: Vec<&Presence> = (presences.iter())
-        .filter(|one| answers(one, address))
-        .collect();
-    let mut on = known.iter().filter_map(|one| one.elsewhere.as_deref());
-    if on.any(|one| far.iter().any(|(has, _)| has == one)) {
-        return None;
-    }
-    let ours = |machines: &BTreeSet<&str>| machines.iter().all(|one| own.contains(*one));
-    let there = in_reach(known.iter().copied());
-    let was_here = known.iter().any(|one| one.elsewhere.is_none());
-    if let Some(machine) = there.first() {
-        return (ours(&there) && !stood.unwrap_or(was_here)).then(|| {
-            let machine = on_machine(machine);
-            format!("{machine} is in reach and no link has sent it there")
-        });
-    }
-    if !was_here && (apart || !ours(&in_reach(presences))) {
-        return None;
-    }
-    match stood {
-        Some(true) => return Some(ENDED_SINCE.to_owned()),
-        None if was_here => return None,
-        _ => {}
-    }
-    let away = (known.iter())
-        .filter_map(|one| one.elsewhere.as_deref())
-        .min();
-    Some(match away {
-        Some(machine) => format!("{} is out of reach", on_machine(machine)),
-        None if known.is_empty() => "no session is known by that address".to_owned(),
-        None => "the session known by that address here has ended".to_owned(),
-    })
-}
-
-/// Whether a line for `address`, sent at `sent`, went past this
-/// store over a link its node doesn't run: it is kept as said on a
-/// worker machine ([`link::said_on`]) that last said it links
-/// `linked` itself, and a session known by the address is on one of
-/// them, in reach of this node or out of it for less than
-/// [`UNREACHED_STILL_COUNTS`] as the line was sent. That worker's
-/// link sends it what its sessions can use, and nothing here notes
-/// what it sent. A worker that says it links none, as one too old
-/// to say, is judged as any machine's line is; so is a line due
-/// after the worker said it links that machine no longer.
-fn past_its_worker(linked: &[String], address: &str, presences: &[Presence], sent: i64) -> bool {
-    (presences.iter()).any(|one| {
-        let since = one.unreachable_since.unwrap_or(sent);
-        (one.elsewhere.as_ref()).is_some_and(|on| linked.contains(on))
-            && sent.saturating_sub(since) < UNREACHED_STILL_COUNTS
-            && answers(one, address)
-    })
-}
-
-/// Whether a line told of for each reason of `whys` may have been
-/// read by a session that has ended since.
-fn maybe_read(whys: &[String]) -> bool {
-    whys.iter().any(|why| why == ENDED_SINCE)
 }
 
 /// Each address the line of `reached` names and why it reached none
