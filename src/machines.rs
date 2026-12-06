@@ -832,6 +832,209 @@ mod tests {
         );
     }
 
+    /// Osprey as a room `name`d, in reach, linking `links` itself.
+    fn room(name: &str, links: &[&str]) -> Machine {
+        let mut room = osprey();
+        room.name = name.to_owned();
+        room.worker = true;
+        room.updated = None;
+        room.links = links.iter().map(|name| (*name).to_owned()).collect();
+        room
+    }
+
+    /// Kestrel, then four rooms: tern linking two, wren one, gull none,
+    /// and heron out of reach since it said it links tern.
+    fn net_of_rooms() -> Vec<Machine> {
+        let mut heron = room("heron", &["tern"]);
+        heron.state = Readiness::Unreachable;
+        vec![
+            kestrel(),
+            room("tern", &["gull", "wren"]),
+            room("wren", &["tern"]),
+            room("gull", &[]),
+            heron,
+        ]
+    }
+
+    #[test]
+    fn a_room_s_row_says_how_many_it_links_and_a_line_under_them_says_the_net() {
+        let drawn = table(&net_of_rooms(), &[], &look(120));
+        let head: Vec<&str> = drawn.lines().take(9).collect();
+        assert_eq!(
+            head,
+            [
+                "machine         state        links  busy  memory free   disk free                \
+                 power         updated",
+                "kestrel         ready               42%   20 of 64 GiB  160 of 1000 GB, filling  \
+                 mains 76%     done 16:29",
+                "tern (worker)   ready        2            ? of 48 GiB   130 of 994 GB            \
+                 battery 100%",
+                "wren (worker)   ready        1            ? of 48 GiB   130 of 994 GB            \
+                 battery 100%",
+                "gull (worker)   ready                     ? of 48 GiB   130 of 994 GB            \
+                 battery 100%",
+                "heron (worker)  unreachable               ? of 48 GiB   130 of 994 GB            \
+                 battery 100%",
+                "",
+                "Rooms in reach that link another room themselves: 2 of 3.",
+                "",
+            ],
+            "{drawn}"
+        );
+    }
+
+    #[test]
+    fn a_narrow_terminal_keeps_the_links_beside_the_names_and_the_net_s_line_whole() {
+        // Named as long as a provider names a room, so little else fits.
+        let long = |name: &str| format!("{name}-provider-skiff-1796532548");
+        let (tern, wren) = (long("tern"), long("wren"));
+        let rooms = [
+            kestrel(),
+            room(&tern, &[wren.as_str()]),
+            room(&wren, &[tern.as_str()]),
+        ];
+        let drawn = table(&rooms, &[], &look(80));
+        let lines: Vec<&str> = drawn.lines().collect();
+        assert_eq!(
+            lines[..5],
+            [
+                "machine                                  state  links  busy  memory free",
+                "kestrel                                  ready         42%   20 of 64 GiB",
+                "tern-provider-skiff-1796532548 (worker)  ready  1            ? of 48 GiB",
+                "wren-provider-skiff-1796532548 (worker)  ready  1            ? of 48 GiB",
+                "",
+            ],
+            "{drawn}"
+        );
+        assert_eq!(
+            lines[5], "Rooms in reach that link another room themselves: 2 of 2.",
+            "{drawn}"
+        );
+        for width in [20, 40, 60] {
+            let drawn = table(&rooms, &[], &look(width));
+            let long: Vec<&str> = drawn
+                .lines()
+                .filter(|line| drawn_width(line) > width)
+                .collect();
+            assert!(long.is_empty(), "lines past {width} columns: {long:?}");
+            let said: String = drawn.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(
+                said.contains("Rooms in reach that link another room themselves: 2 of 2."),
+                "at {width} the net's line was cut:\n{drawn}"
+            );
+        }
+    }
+
+    #[test]
+    fn where_no_machine_links_another_no_column_says_so_and_the_net_s_line_counts_none() {
+        let drawn = table(
+            &[kestrel(), room("tern", &[]), room("wren", &[])],
+            &[],
+            &look(120),
+        );
+        let lines: Vec<&str> = drawn.lines().collect();
+        assert!(
+            lines[0].starts_with("machine        state  busy  memory free "),
+            "{drawn}"
+        );
+        assert_eq!(
+            lines[4..6],
+            [
+                "",
+                "Rooms in reach that link another room themselves: 0 of 2."
+            ],
+            "{drawn}"
+        );
+        // With no room in reach there is no net to say.
+        let mut gone = room("tern", &["wren"]);
+        gone.state = Readiness::Stopped;
+        let drawn = table(&[kestrel(), osprey(), gone], &[], &look(120));
+        assert!(
+            !drawn.contains("Rooms in reach") && !drawn.contains("links"),
+            "{drawn}"
+        );
+    }
+
+    #[test]
+    fn a_room_links_another_only_where_what_it_names_is_a_room_in_reach_beside_it() {
+        let counted = |rooms: &[Machine]| {
+            let drawn = table(rooms, &[], &look(120));
+            drawn
+                .lines()
+                .find_map(|line| line.strip_prefix("Rooms in reach that link another room "))
+                .map(str::to_owned)
+        };
+        let mut heron = room("heron", &[]);
+        heron.state = Readiness::Unreachable;
+        // Tern names itself, a machine that is no room, one out of
+        // reach and one this node holds nothing of.
+        let alone = [
+            kestrel(),
+            room("tern", &["tern", "kestrel", "heron", "gull"]),
+            room("wren", &[]),
+            heron,
+        ];
+        assert_eq!(counted(&alone).as_deref(), Some("themselves: 0 of 2."));
+        let row = table(&alone, &[], &look(120));
+        assert!(
+            row.contains("\ntern (worker)   ready        4 "),
+            "its row says how many it named all the same:\n{row}"
+        );
+        // A room is one by what it declares too, as where this node is
+        // a room itself and reached it as no worker.
+        let mut declared = room("wren", &["tern"]);
+        declared.worker = false;
+        declared.declared = Some(
+            serde_json::from_value(json!({
+                "reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
+            }))
+            .expect("what a machine declares"),
+        );
+        let beside = [kestrel(), room("tern", &["wren"]), declared];
+        assert_eq!(counted(&beside).as_deref(), Some("themselves: 2 of 2."));
+    }
+
+    #[test]
+    fn one_room_names_the_machines_it_links_and_the_build_it_took() {
+        let mut tern = room("tern", &["gull", "wren"]);
+        tern.taken = Some(json!({
+            "kind": "mycelium", "ended": "took", "at": "2026-11-12T16:40:07Z",
+            "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0",
+        }));
+        assert_eq!(
+            one(&tern, &look(100)),
+            "tern (worker)  ready\n\
+             \x20 what      MacBook Pro, macOS 26.6, aarch64\n\
+             \x20 cpu       Apple M4 Pro, 12 cores\n\
+             \x20 memory    ? of 48 GiB\n\
+             \x20 disk      130 of 994 GB\n\
+             \x20 power     battery 100%\n\
+             \x20 links     gull, wren\n\
+             \x20 taken     0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, took 16:40\n\
+             \x20 measured  16:59\n\
+             \x20 tern is a worker machine: all it says of itself, its costs included, is its own \
+             word\n"
+        );
+        tern.taken = Some(json!({
+            "kind": "mycelium", "ended": "pointed back", "at": "2026-11-12T16:40:07Z",
+            "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0",
+            "why": "its health never came",
+        }));
+        tern.state = Readiness::Unreachable;
+        let drawn = one(&tern, &look(120));
+        assert!(
+            drawn.contains(
+                "  taken     0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, pointed back 16:40: \
+                 its health never came\n"
+            ),
+            "{drawn}"
+        );
+        assert!(
+            !drawn.contains("  links "),
+            "out of reach, it links none now:\n{drawn}"
+        );
+    }
+
     #[test]
     fn no_machine_is_said_in_words() {
         assert_eq!(
