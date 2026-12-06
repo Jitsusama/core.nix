@@ -18,6 +18,8 @@ use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
+mod once_more;
+
 /// The seconds a check built here may print nothing before Nix fails it,
 /// as nix-offload's `there` gives every build it sends. A build here goes
 /// to the standing builders too, which a hung one would otherwise hold,
@@ -87,13 +89,15 @@ pub struct Built {
 const ALONE_AT_ONCE: usize = 6;
 
 /// Build `targets`, each that main quarantines alone after the rest, from
-/// the derivations `after` evaluated for them. They're built beside each
+/// the derivations `after` evaluated for them in a tree that was `commit`,
+/// if it was a commit. They're built beside each
 /// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
 /// built once by then. A quarantined check's failure blocks nothing unless
 /// its entry names subtests and its log names a failure outside them, or
 /// none at all.
 pub fn built(
     flake: &str,
+    commit: Option<&str>,
     system: &str,
     held: &[Held],
     targets: &[String],
@@ -113,6 +117,7 @@ pub fn built(
     let kept = Kept {
         targets: targets.iter().map(String::as_str).collect(),
         after,
+        commit,
         asked: OnceLock::new(),
     };
     if !blocking.is_empty() {
@@ -192,6 +197,8 @@ fn each_alone<'a>(
 struct Kept<'a> {
     targets: Vec<&'a str>,
     after: &'a Derivations,
+    /// The commit the tree was when the run compared it, if it was one.
+    commit: Option<&'a str>,
     asked: OnceLock<Asked<'a>>,
 }
 
@@ -210,62 +217,6 @@ struct Asked<'a> {
     gone: BTreeSet<&'a str>,
 }
 
-/// What Nix said it couldn't obtain of the derivations a build handed
-/// it by their files (`lost`).
-#[derive(Debug, Default, PartialEq)]
-struct Lost<'a> {
-    /// The checks whose derivations those are.
-    checks: Vec<&'a str>,
-    /// Whether nothing else failed in that build, by what Nix said.
-    alone: bool,
-}
-
-/// What `errors`, the lines of a failed build that begin `error:`, say
-/// Nix couldn't obtain of `handed`, the derivations that build was
-/// handed by their files, each with its checks. nix 2.35.6 says a line
-/// of each, `error: failed to obtain derivation of '<file>'`, and,
-/// where more than one build failed, one line more naming them all.
-///
-/// Those checks are built once more, from the flake. The run can pass
-/// by it only where every error is such a line of a file handed over,
-/// or the line of all, naming none but those: any other error is a
-/// build that failed, or a line this doesn't know, and the failure
-/// stands. Only a file this build handed over is taken, and what a
-/// build prints comes after its name; but a flake evaluated beside
-/// them can fail in these very words, so they are trusted for no
-/// check's passing: `build` hands Nix every word again.
-fn lost<'a>(errors: &[String], handed: &BTreeMap<&str, Vec<&'a str>>) -> Lost<'a> {
-    fn file(error: &str) -> Option<&str> {
-        let file = error.strip_prefix("error: failed to obtain derivation of '")?;
-        file.strip_suffix('\'')
-    }
-    let unobtained: BTreeSet<&str> = errors
-        .iter()
-        .filter_map(|error| file(error))
-        .filter(|file| handed.contains_key(file))
-        .collect();
-    let of_those = |error: &String| {
-        file(error).is_some_and(|file| unobtained.contains(file))
-            || error
-                .strip_prefix("error: build of ")
-                .and_then(|all| all.strip_suffix(" failed"))
-                .is_some_and(|all| {
-                    all.split(", ").all(|one| {
-                        one.strip_prefix('\'')
-                            .and_then(|one| one.strip_suffix("^*'"))
-                            .is_some_and(|file| unobtained.contains(file))
-                    })
-                })
-    };
-    Lost {
-        alone: !unobtained.is_empty() && errors.iter().all(of_those),
-        checks: unobtained
-            .iter()
-            .flat_map(|file| handed[file].iter().copied())
-            .collect(),
-    }
-}
-
 impl Kept<'_> {
     /// The word Nix is given to build each of `targets` from: its
     /// derivation where the store was found to hold it, and otherwise
@@ -278,7 +229,7 @@ impl Kept<'_> {
     /// beside a build removes it, file and all: the file is looked for
     /// again here, which waits on no daemon. The look is a moment
     /// before Nix reads the file, and tells nothing of what the store
-    /// holds by then: what gets by it is `lost`'s to read.
+    /// holds by then: what gets by it is `once_more`'s to read.
     fn words(&self, flake: &str, system: &str, targets: &[&str]) -> Vec<String> {
         let asked = self
             .asked
@@ -330,10 +281,6 @@ const ELSEWHERE: &str =
 /// What is said of checks built from the flake for their derivations
 /// being no files, whether when the store was asked or since.
 const NO_FILE: &str = "built from the flake, as no file is where their derivations are written";
-
-/// What is said of checks built a second time, for what `lost` read.
-const ONCE_MORE: &str = "built once more from the flake, as Nix couldn't obtain their derivations \
-                         from the files it was handed";
 
 /// Whether `path` is a file of its own: a link is none, since the
 /// store follows one and answers of what it points at, under a name
@@ -402,37 +349,18 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     let words = kept.words(flake, system, targets);
     let (mut passed, mut failed, errors) = nix(&words)?;
     if !passed {
-        // A file can go, or the store stop holding it, between the
-        // look for it and Nix's read: Nix then fails with no build
-        // failed. Those checks are built once more, from the flake,
-        // and no more than once, since a flake's word can't be lost so.
-        // Where nothing else failed the rest are handed over again
-        // beside them, built already and so no work: the run passes by
-        // a build of every check and not by what the first one said.
-        // Where something did, the run has failed, and only those are
-        // built, to say how they end.
-        let mut handed: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for (name, word) in targets.iter().zip(&words) {
-            if let Some(file) = word.strip_suffix("^*") {
-                handed.entry(file).or_default().push(name);
-            }
-        }
-        let lost = lost(&errors, &handed);
-        if !lost.checks.is_empty() {
-            eprintln!("changed-checks: {}", named(ONCE_MORE, &lost.checks));
-            let again: Vec<String> = targets
-                .iter()
-                .zip(&words)
-                .filter_map(|(name, word)| {
-                    if lost.checks.contains(name) {
-                        Some(format!("{flake}#checks.{system}.{name}"))
-                    } else {
-                        lost.alone.then(|| word.clone())
-                    }
-                })
-                .collect();
-            let (rebuilt, more, _) = nix(&again)?;
-            passed = lost.alone && rebuilt;
+        // What Nix couldn't obtain from a file handed it is built once
+        // more, and no more than once (`once_more`).
+        let first = once_more::Failed {
+            flake,
+            system,
+            commit: kept.commit,
+            targets,
+            words: &words,
+        };
+        if let Some(again) = first.again(&errors) {
+            let (rebuilt, more, errors) = nix(&again.words)?;
+            passed = again.passed(rebuilt, &errors);
             failed.extend(more);
         }
     }

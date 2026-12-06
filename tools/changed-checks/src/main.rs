@@ -460,7 +460,9 @@ fn compare(
     // same commit, or one whose commit is a base kept already, evaluates
     // nothing.
     let commit = clean_commit()?;
-    let passed = passed_at(commit.as_deref());
+    // The tree as the run compares it, for what is built once more.
+    let at = commit.as_deref();
+    let passed = passed_at(at);
     let unbuilt = |comparison: &checks::Comparison| {
         unpassed(
             &comparison.to_build(options.vm),
@@ -496,7 +498,7 @@ fn compare(
                 };
                 building = Some((!targets.is_empty()).then(|| {
                     let derivations = after.clone();
-                    scope.spawn(move || built(flake, system, held, &targets, &derivations))
+                    scope.spawn(move || built(flake, at, system, held, &targets, &derivations))
                 }));
             }
             let (judged, at) = ((&before, recorded.as_ref()), (base, system));
@@ -533,7 +535,7 @@ fn compare(
                 None
             } else {
                 say_vm_tests(&targets);
-                Some(built(flake, system, held, &targets, &after)?)
+                Some(built(flake, at, system, held, &targets, &after)?)
             }
         }
         None => None,

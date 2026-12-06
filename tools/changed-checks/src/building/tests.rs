@@ -1,6 +1,7 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
+use super::once_more::lost;
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
