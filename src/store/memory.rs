@@ -55,6 +55,11 @@ struct Held {
     /// too, and shared with a store opened apart, where the folders'
     /// is each opening's own.
     own: BTreeSet<String>,
+    /// The presences whose writer, living no more, hasn't ended
+    /// either ([`Memory::leave_writer_ending`]): each by its session
+    /// and the body that writer wrote, so one kept of the session
+    /// since is another writer's.
+    ending: BTreeMap<String, Arc<Value>>,
     /// The presences of sessions elsewhere let go, the latest for each
     /// session and machine kept for good, since memory holds no times to
     /// let them go by.
@@ -251,6 +256,50 @@ impl Memory {
     /// says nothing of whose the session is.
     pub fn refuse_own_presence(&self, kind: io::ErrorKind) {
         self.held().own_refused = Some(kind);
+    }
+
+    /// Says the process that wrote the presence kept of `session`,
+    /// which doesn't live, hasn't ended either: one that exited and
+    /// isn't reaped yet, or one this account may not signal, either
+    /// of which the folders hold a park for. It is said of that
+    /// writer alone, by what it wrote: until it ends
+    /// ([`Memory::let_writer_end`]), and of no presence kept of the
+    /// session after.
+    pub fn leave_writer_ending(&self, session: &str) {
+        let mut held = self.held();
+        let wrote = held.presences.get(session).map(|one| Arc::clone(&one.body));
+        if let Some(wrote) = wrote {
+            held.ending.insert(session.to_owned(), wrote);
+        }
+    }
+
+    /// Says the process [`Memory::leave_writer_ending`] left ending has
+    /// ended, as one reaped.
+    pub fn let_writer_end(&self, session: &str) {
+        self.held().ending.remove(session);
+    }
+
+    /// Leaves the store as a node started again finds it: it holds no
+    /// presence of its own, and each it wrote stands as the word of a
+    /// process that ended, as its file does in the folders. What
+    /// another wrote over one it held stands as its writer left it.
+    pub fn start_node_again(&self) {
+        let mut held = self.held();
+        let was = std::mem::take(&mut held.own);
+        let mine = i64::from(std::process::id());
+        for session in was {
+            let wrote = |one: &&mut Presence| {
+                let writer = one.body.pointer("/owner/pid").and_then(Value::as_i64);
+                one.elsewhere.is_none() && writer == Some(mine)
+            };
+            if let Some(presence) = held.presences.get_mut(&session).filter(wrote) {
+                let mut body = (*presence.body).clone();
+                body["owner"] = json!({"pid": 1});
+                presence.body = Arc::new(body);
+                presence.lives = false;
+            }
+        }
+        held.tell(&Change::Presence);
     }
 
     /// Starts or ends a session of this machine's as `start_here` does,
@@ -608,21 +657,27 @@ impl Held {
     /// the wake `said` names, where the node holds no presence of its
     /// own of the session. Nothing kept here is another machine's and
     /// not living, or stands by a verdict kept, so those two clauses
-    /// are held by the folders' tests alone; nor is any writer here
-    /// one that can't be asked or is still ending.
+    /// are held by the folders' tests alone. A writer that doesn't
+    /// live has ended, unless a test says it is still ending
+    /// ([`Memory::leave_writer_ending`]), and one that names no
+    /// process has none to ask of.
     fn gives_way_to_wake(&self, session: &str, said: &Value) -> bool {
         let wake = |body: &Value| {
             let wake = body.get("wake").and_then(Value::as_str);
             wake.filter(|wake| !wake.is_empty()).map(str::to_owned)
         };
         let fresh = !self.own.contains(session);
+        let ending = self.ending.get(session);
         self.presences.get(session).is_some_and(|presence| {
+            let writer = presence.body.pointer("/owner/pid");
             fresh
                 && presence.body.get("state").and_then(Value::as_str) == Some("parked")
-                && presence.body.pointer("/owner/pid").is_some()
+                && writer.and_then(Value::as_i64).is_none_or(|pid| pid > 0)
+                && writer.is_some()
                 && wake(&presence.body).is_some_and(|its| Some(its) == wake(said))
                 && presence.elsewhere.is_none()
                 && !presence.lives
+                && !ending.is_some_and(|wrote| Arc::ptr_eq(wrote, &presence.body))
         })
     }
 
