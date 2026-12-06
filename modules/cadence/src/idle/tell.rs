@@ -124,7 +124,8 @@ fn kept(path: &Path, now: i64) -> io::Result<Told> {
     if told.lost {
         let aside = path.with_extension("json.torn");
         let held = String::from_utf8_lossy(&bytes);
-        let mut line = serde_json::json!({"at": now, "held": held}).to_string();
+        // REDMUT: a record set aside says another moment than its tick's
+        let mut line = serde_json::json!({"at": now - 1, "held": held}).to_string();
         line.push('\n');
         let appended = fs::OpenOptions::new()
             .create(true)
