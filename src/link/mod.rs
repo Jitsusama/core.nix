@@ -13828,6 +13828,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_home_end_keeps_only_so_many_of_the_machines_a_room_says_it_links() {
+        // Proves the end hearing which machines a room links bounds
+        // what it keeps of them, 256 names, each as a machine is
+        // named: a room's word otherwise grew its record here without
+        // end, or put a name there that is none.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        let mut links = vec!["no/name".to_owned()];
+        links.extend((0..300).map(|nth| format!("m{nth:03}")));
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+        machine["links"] = json!(links);
+        let machine = serde_json::from_value::<Frame>(json!({"Machine": machine}));
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                machine.expect("a frame"),
+            ],
+        )
+        .await;
+
+        until(&skiff, |store| !store.machines().is_empty()).await;
+        let kept = serde_json::to_value(&skiff.machines()[0]).expect("a machine says itself");
+        let kept = kept["links"].as_array().cloned().unwrap_or_default();
+        assert_eq!(
+            (kept.len(), kept.first(), kept.last()),
+            (stubs::MOST, Some(&json!("m000")), Some(&json!("m255"))),
+            "the first 256 that are names are kept, and no other"
+        );
+    }
+
+    #[tokio::test]
     async fn a_home_end_tells_a_peer_of_a_workers_session_until_it_ends() {
         // Proves a home node's link to a peer carries a stub of a session
         // living on a worker, cut to who it is and holding no lease, and
