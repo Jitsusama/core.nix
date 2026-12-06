@@ -911,7 +911,10 @@ The lines are:
    session standing as a cell nobody knows. The end passes a start's
    `"carries"` mark only once its link is proven, and clears it
    otherwise, so a carry arrives as its cell only where the leaving
-   machine dialled the arriving one, whose end its key proves. The
+   machine dialled the arriving one, whose end its key proves. A
+   sibling room's arrival of a carry its maker told of keeps the
+   mark over a line the arriving room dialled too (see what a
+   worker is asked, below). The
    node places a relay from its own process or the person's pinned to
    its own machine, so its facts as they are then still refuse it and
    count it as load, and starts it there or nowhere, never elsewhere
@@ -1800,8 +1803,11 @@ Three seams shape a link:
   under its id are let go and named in the log, and the words it
   holds under that id as the worker's, said again, are let go unsaid,
   as when its next link says again one that waited here and was taken
-  meanwhile. One still waiting here whose words this node came to
-  hold is let go too once its sender's presence stands, and the log
+  meanwhile, or when another machine passed the worker's word on
+  before the worker said it here itself: where this node heard what
+  it holds is no part of its words. One still waiting here whose
+  words this node came to hold is let go too once its sender's
+  presence stands, and the log
   says it waits no more; before that it ends as any that waits does.
   Its sessions' presence crosses as any machine's does. Since each
   link carries only its own machine's sessions, a node that is
@@ -1933,17 +1939,18 @@ Three seams shape a link:
   build, so two rooms whose builds word it otherwise start none,
   its quest and its session each an id's letters, 64 at most. It
   names the room that asks as the
-  machine left, and the link's key proved that room. A key proves
-  only the machine that dialled, to the end that answers it, so
-  of two rooms the one that dialled can ask the other an arrival
-  and the other can ask it none yet: half of each pair, until a
-  later change takes a room's own dial of the line its maker told
-  it for proof too. It needs this
+  machine left, and a pinned key proved that room: the key its
+  link came in by or, where this room dialled it, the host key SSH
+  held the far end to over a line of this room's SSH file, the
+  two proofs any other start of a sibling's goes by (below), so
+  either room of a pair can ask the other an arrival; an end that
+  answers gates lets one all the same. It needs this
   machine by name and nothing else, and says no more of its start
   than a carry does but the fence it declares, whether it starts
   strict and its mark as the person's carry, which go on as they
-  were said for this machine's node to judge as it does any start
-  relayed to it. Whether it may cost isn't held either: the
+  were said, whichever key proved the room, for this machine's
+  node to judge as it does any start relayed to it: the word that
+  lets it is its maker's. Whether it may cost isn't held either: the
   person's carry says so as it names a machine, and this end takes
   that back from each start it hands on. It is asked under a name,
   so one asked again under it joins its start. And the end that
@@ -1999,7 +2006,8 @@ Three seams shape a link:
   from the ways its node holds, the dialled half holds only by the
   way kept for that name (Discovery). An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
-  by them alone, so a link that came in to a room takes a sibling's
+  by them alone but for the arrival of a carry its maker told of
+  (above), so a link that came in to a room takes a sibling's
   start whole whatever gates that room answers. A sibling no
   pinned key proved is refused its start, told that, and a start
   that opens as an arrival is weighed as an arrival alone. Each
