@@ -952,20 +952,18 @@ impl Places {
         // name there is the one kept.
         let put = written.and_then(|()| match fs::hard_link(&new, &kept) {
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                match self.maker()? {
-                    Some(maker) => Ok(another(maker)),
-                    // An empty record stands there and names none:
-                    // this name takes its place, whole.
-                    None => {
-                        fs::rename(&new, &kept)?;
-                        said!(
-                            "{other} is kept as the machine that made this one, the first \
-                             end to say its way in releases it since the record of that was \
-                             found empty, as a power loss could leave it"
-                        );
-                        Ok(None)
-                    }
+                if let Some(maker) = self.maker()? {
+                    return Ok(another(maker));
                 }
+                // An empty record stands there and names none: this
+                // name takes its place, whole.
+                fs::rename(&new, &kept)?;
+                said!(
+                    "{other} is kept as the machine that made this one, the first end to \
+                     say its way in releases it since the record of that was found empty, \
+                     as a power loss could leave it"
+                );
+                Ok(None)
             }
             Ok(()) => {
                 said!(
