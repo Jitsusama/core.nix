@@ -424,6 +424,24 @@ fn a_quest_wake_of_another_stretch_leaves_none_to_its_orchestrators_line() {
 }
 
 #[test]
+fn a_quest_wake_long_before_its_spell_isn_t_one_it_answered() {
+    // Woken to its quest, it took the quest up inside the hour, so its
+    // orchestrator heard nothing, and worked through the night's pause.
+    // First seen three hours idle, it is asked, not told of as one
+    // whose turns since that wake moved nothing.
+    let mut told = Told::default();
+    let woken = due(&[stepless(NOW - WAKE_AFTER)], &mut told, NOW, clock);
+    let done = NOW + 8 * 3600;
+    let seen = done + 3 * 3600;
+    let tells = ticks(&mut told, &[stepless(done)], &[seen, seen + 300]);
+    assert!(
+        woken.len() == 1 && tells.len() == 1 && tells[0].wakes,
+        "a quest wake of hours before its spell counted as one it answered: {woken:?} \
+         {tells:?}"
+    );
+}
+
+#[test]
 fn what_was_kept_reads_whole_whatever_shape_its_hearings_have() {
     // A record kept before anything was heard, one whose hearings hold
     // an entry of another shape, and one whose hearings are no list.
