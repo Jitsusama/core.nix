@@ -748,6 +748,7 @@ mod tests {
                 "--collect",
                 "--quiet",
                 "--expand-environment=no",
+                "--property=OOMPolicy=continue",
                 slice,
             ]
             .into_iter()
@@ -770,6 +771,37 @@ mod tests {
             scoped("--slice=agents.slice"),
             "a terminal's goes among the agents too, never the person's programs' slice"
         );
+    }
+
+    // 6 December 2026, 13:37Z, on a room: the kernel killed one
+    // evaluator of 11.8 GB inside a session's scope and the whole
+    // session ended with it, as three had on that room before. A scope
+    // laid with no policy takes the service manager's, which stops the
+    // unit, its holder and program with it, when the kernel kills any
+    // process in it for memory. Said to continue, the scope outlives
+    // the kill: the tool that ran out ends by its signal, and the
+    // session goes on. This reads the words alone, since the gate's
+    // sandbox has no service manager to hand them to: what one does
+    // with them was checked by hand on a room, as the pull that
+    // brought this says.
+    #[test]
+    fn a_scoped_holders_scope_is_told_to_go_on_past_a_memory_kill() {
+        for scope in [Scope::Apart, Scope::Beside] {
+            let command = scope.command(Path::new("/bin/mycelium"), "f00d");
+            let words: Vec<_> = command
+                .get_args()
+                .map(|word| word.to_string_lossy())
+                .collect();
+            let program = words.iter().position(|word| word == "--");
+            let policy = words
+                .iter()
+                .position(|word| word == "--property=OOMPolicy=continue");
+            assert!(
+                policy.is_some() && policy < program,
+                "{scope:?}: its scope is stopped whole when one process in it is killed \
+                 for memory unless it says to continue: {words:?}"
+            );
+        }
     }
 
     #[test]
