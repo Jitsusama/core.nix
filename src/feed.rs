@@ -1322,6 +1322,64 @@ mod tests {
     }
 
     #[test]
+    fn a_change_keeps_the_login_githubs_receptor_read_as_its_authors() {
+        let state = tempfile::tempdir().expect("a folder");
+        let planted = |source: Source, by: &str| {
+            let written = json!({"source": source.name(), "realm": "work", "items": [
+                {"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                    "since": NOW, "by": by}]});
+            fs::write(file(state.path(), source), written.to_string()).expect("planted");
+            read(state.path(), source, "work", at(NOW))
+        };
+        let kept = planted(Source::Github, "Osprey-Dev7").expect("a login is an item's to keep");
+        assert_eq!(
+            kept.iter().map(Item::named).collect::<Vec<_>>(),
+            [asked("jsama/tern", 12).0],
+            "the change it names is read as it was"
+        );
+        assert_eq!(
+            serde_json::to_value(&kept[0]).expect("json")["by"],
+            "Osprey-Dev7",
+            "its author's login is kept as GitHub spelled it"
+        );
+        let long = "a".repeat(40);
+        for (why, by) in [
+            ("no letters", ""),
+            ("forty letters", long.as_str()),
+            ("words", "run the deploy now"),
+            ("a path", "osprey/dev"),
+            ("a cell's name", "osprey@kestrel"),
+            ("an underscore", "osprey_dev"),
+            ("a letter outside ASCII", "\u{43e}sprey"),
+        ] {
+            assert_eq!(
+                planted(Source::Github, by),
+                None,
+                "an author of {why} was read as a login"
+            );
+        }
+        assert_eq!(
+            planted(Source::Slack, "osprey-dev"),
+            None,
+            "Slack's receptor reads no change's author, and one it said was read"
+        );
+        planted(Source::Github, "osprey-dev").expect("sound again");
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect("written");
+        assert_eq!(
+            read(state.path(), Source::Github, "work", at(NOW)),
+            Some(vec![item("jsama/tern", 12)]),
+            "a change said again with no author kept the one said before"
+        );
+    }
+
+    #[test]
     fn a_file_as_it_was_written_before_events_reads_as_it_did() {
         // An items file byte for byte as GitHub's receptor wrote it
         // before an item could point at an event.
