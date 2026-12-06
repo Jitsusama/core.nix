@@ -60,6 +60,7 @@ pub mod membership;
 mod outbox;
 mod paced;
 mod patch;
+mod reached;
 pub mod refused;
 mod runs;
 pub mod share_pace;
@@ -1395,6 +1396,7 @@ async fn run_paced(
         worker,
         named,
         way,
+        reached,
         hello_within,
         ..
     } = connection;
@@ -1415,7 +1417,10 @@ async fn run_paced(
     .await
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
-    let dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
+    let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
+    if dialled == Dialled::Line && !reached::holds(&other.machine, reached.as_deref()).await {
+        dialled = Dialled::Unpinned;
+    }
     if worker {
         let workers = store.clone();
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
@@ -2799,14 +2804,18 @@ fn pinned(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dialled {
     /// Nothing: the other end dialled this one, or this node's dial
-    /// pins no name, or a program dialled it.
+    /// pins no name, or a program dialled it, or a way this node keeps
+    /// says otherwise of the name it said or the address dialled
+    /// ([`reached::holds`]).
     Unpinned,
     /// That it is the machine a line of this node's SSH file reaches:
     /// the dial pins the first name said over it ([`pinned`]), and SSH
     /// held the far end to a host key only as the options this node
     /// dials with say, which it neither sets nor checks: on a room its
-    /// maker's image sets them and tells it the key. It says so of any
-    /// such line, whoever wrote it.
+    /// maker's image sets them and tells it the key. Where this node
+    /// keeps a way under that name or at that address, the two are the
+    /// one way's; where it keeps neither, the line is its writer's
+    /// word alone.
     Line,
 }
 
@@ -5670,8 +5679,9 @@ impl<S: Store> End<S> {
     /// one that line's far end first said, held to the line after. On
     /// a room each line of that file is its maker's word, and its host
     /// key is told by the same hand. A line written from a way another
-    /// machine passed on would read the same here, so what first
-    /// writes one must hold this to the way kept for that name.
+    /// machine passed on reads the same here, so the name said is held
+    /// to the ways this node keeps as the link opens
+    /// ([`reached::holds`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
     }
@@ -10566,6 +10576,7 @@ mod tests {
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
             way: None,
+            reached: None,
         }
     }
 

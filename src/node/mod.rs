@@ -18607,6 +18607,7 @@ mod tests {
             worker: false,
             named: None,
             way: None,
+            reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
         }
     }

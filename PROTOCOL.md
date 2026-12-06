@@ -1992,12 +1992,19 @@ Three seams shape a link:
   not a name: the name is the one that line's far end first said,
   held to its line after, and SSH holds a far end to a told host key
   only as the options the node dials with say, which it neither sets
-  nor checks. It rests on that line being the word
-  of whoever made the room, as every line is today, its host key
-  told by the same hand: a line written from a way another machine
-  passed on would read the same, so once a room's lines are written
-  from the ways its node holds, the dialled half holds only by the
-  way kept for that name (Discovery). An end that answers gates for
+  nor checks. A line may be the word of whoever made the room, its
+  host key told by the same hand, or be written from a way another
+  machine passed on, with the address and host key of the one machine
+  that way names. So the name a line's far end says is held, as its
+  link opens, to the ways the node keeps (Discovery): the dialled
+  half holds where the way kept under that name is at the address
+  dialled, and where no way is kept under that name or at that
+  address, the line being then its writer's word alone. Where a way
+  kept says otherwise, the name's at another address or another
+  name's at that one, or the name's way can't be taken, the far end
+  is a sibling nothing proved, and the node's log says which. An
+  address is held by its numbers, so a line that names a host by
+  name is at no way's address. An end that answers gates for
   its workers, as only one its node dialled does, answers a sibling
   by them alone, so a link that came in to a room takes a sibling's
   start whole whatever gates that room answers. A sibling no

@@ -85,7 +85,7 @@ const OWN_AGAIN: SignedDuration = SignedDuration::from_mins(10);
 const MOST_REFUSED: usize = 64;
 
 /// The folder this process's links keep ways in, where it was told one.
-static KEPT_IN: OnceLock<PathBuf> = OnceLock::new();
+pub(super) static KEPT_IN: OnceLock<PathBuf> = OnceLock::new();
 
 /// Tells this process's links that `folder` is where its machine's node
 /// keeps the ways it holds, so each says and keeps ways there. Told
@@ -729,7 +729,7 @@ fn held_in(
 }
 
 /// Why a file keeps no way that can be read.
-enum Unkept {
+pub(super) enum Unkept {
     /// There is no such file.
     None,
     /// It is there and isn't taken, for this reason.
@@ -738,7 +738,7 @@ enum Unkept {
 
 /// The way the file at `file` keeps for the machine `name` as of `now`,
 /// or none where a day has passed since its machine said it.
-fn kept(file: &Path, name: &str, now: Timestamp) -> Result<Option<Heard>, Unkept> {
+pub(super) fn kept(file: &Path, name: &str, now: Timestamp) -> Result<Option<Heard>, Unkept> {
     let text = read_within(file, MOST_SAID).map_err(|why| match why {
         Untaken::Unread(error) if error.kind() == io::ErrorKind::NotFound => Unkept::None,
         why => Unkept::Refused(why.to_string()),
