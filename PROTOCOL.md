@@ -13535,6 +13535,37 @@ source a table of senses says among them, leaves every source
 silent. The node reads it once, as it starts, so a changed table takes
 its restart.
 
+The table may also name the person's desks, `"desks": [{"quest": ID,
+"reason": "review-asked", "by": [LOGIN, ...], "in": ["OWNER/NAME",
+...]}]`: a desk is a quest to be fed what is asked of the person and no
+cell claims, so which strangers' asks reach a cell that would act on
+them is the person's word and no agent's. A desk is for `review-asked`
+alone, the one reason a desk is fed for. It names at least one author
+in `by`, each a login of the shape an item may keep, letters and
+digits with single dashes between, which a bot's or a managed
+account's isn't, so none takes every author's changes by leaving them
+out; and it may keep to the repositories in `in`, each `owner/name`,
+which it names at least one of where it says `in` at all, a null
+included. Logins and repositories are held blind to ASCII case, as
+GitHub holds them, and one quest may have several desks. A desk
+that is no set of fields, or one naming its quest by what is no
+quest's id, a reason said any way but as the word `review-asked`, no
+author, what is no login or no repository, a `by` or an `in` that is
+no list of names, a field no desk has, or any field twice, leaves
+every source silent as any table refused does, and so does a `desks`
+that is no list. The node's line is in its own words: it says which
+desk by its place in the list, counted from one, and nothing else the
+desk wrote but its quest, which it says of a desk refused for anything
+but these three: being no set of fields, saying a field twice, or
+naming its quest by what has no quest id's shape. So it never says a
+login written as an author; one written where the quest goes is said,
+since a login has a quest id's shape. A
+node from before desks takes no table that names them, so it leaves
+every source silent and says at its start that the table holds a
+field it doesn't know: a machine's node takes this before its table
+names a desk.
+Nothing is fed to a desk yet.
+
 Only the node speaks as a receptor, and a name reads as a receptor's
 when the part before its `@` is a name a receptor may be of once case,
 digits, punctuation and spaces are set aside: one of the seven
