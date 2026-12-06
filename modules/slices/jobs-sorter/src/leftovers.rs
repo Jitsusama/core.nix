@@ -61,9 +61,10 @@
 //! read after its ask alone, or, when that couldn't be read either, what
 //! it held before, each figure of that no more than its memory before
 //! less the ask when the kernel said that was met, since memory.reclaim
-//! counts only pages it took from the cgroup: all it can have kept. After an ask met
-//! in part its parent is then cut by what it gave back as well, a cost
-//! taken for a cgroup gone with its ask, as rare as that is. A removed
+//! counts only pages it took from the cgroup: all it can have kept.
+//! After an ask met in part its parent is then cut by what it gave back
+//! as well, a cost taken for a cgroup gone with its ask, as rare as that
+//! is. A removed
 //! cgroup's pages stay counted in its parent until reclaim, which scrapes
 //! a removed cgroup first, takes them, so the parent may then be asked for
 //! less than it could give until the child's entry lapses; its line, when
@@ -610,19 +611,22 @@ impl Giver {
         let most = asked
             .as_ref()
             .map_or(u64::MAX, |()| before.saturating_sub(inactive));
-        let kept = cold(cgroup).ok().flatten();
+        let kept = cold(cgroup)
+            .ok()
+            .flatten()
+            .unwrap_or(unasked.held.at_most(most));
         self.asked.insert(
             cgroup.to_path_buf(),
             Asked {
                 at: now,
                 given: !matches!(&asked, Err(error) if error.kind() != io::ErrorKind::WouldBlock),
                 inode,
-                kept: kept.unwrap_or(unasked.held.at_most(most)),
+                kept,
             },
         );
         let (name, of_ask) = cut(name, inactive, unasked.fewer);
         let Ok(after) = figure(&cgroup.join("memory.current")) else {
-            said.push(went(&name, before, inactive, &asked));
+            said.push(went(&name, before, inactive, &asked, kept));
             return true;
         };
         let given = before.saturating_sub(after) / MIB;
@@ -654,19 +658,25 @@ impl Giver {
 }
 
 /// What's said of `name`, holding `before` and gone as it was asked for
-/// `ask` and answered `asked`: what the kernel answered decides how much
-/// of what it held comes off its parent, so a parent's cut can be read
-/// against it.
-fn went(name: &str, before: u64, ask: u64, asked: &io::Result<()>) -> String {
+/// `ask` and answered `asked`, and, given, the most it can have `kept`,
+/// which is what comes off its parent's ask, so a parent's cut can be read
+/// against it however that figure was got; a refused one takes nothing
+/// off.
+fn went(name: &str, before: u64, ask: u64, asked: &io::Result<()>, kept: Cold) -> String {
     let went = format!(
         "{name}, holding {} MiB, went as it was asked for its {} MiB of inactive cache",
         before / MIB,
         ask / MIB
     );
+    let kept = format!(
+        "keeping no more than {} MiB inactive and {} MiB unmapped",
+        kept.inactive / MIB,
+        kept.unmapped / MIB
+    );
     match asked {
-        Ok(()) => format!("{went}, which the kernel said it gave."),
+        Ok(()) => format!("{went}, which the kernel said it gave, {kept}."),
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-            format!("{went}, which the kernel said it gave only in part.")
+            format!("{went}, which the kernel said it gave only in part, {kept}.")
         }
         Err(error) => format!("{went}, which the kernel refused: {error}"),
     }
@@ -1427,7 +1437,7 @@ mod tests {
                 vec![
                     "\"jobs-work-tier.slice/jobs-work-tier-ended.slice\", holding 5120 MiB, went \
                      as it was asked for its 4096 MiB of inactive cache, which the kernel said \
-                     it gave."
+                     it gave, keeping no more than 1024 MiB inactive and 1024 MiB unmapped."
                         .to_owned()
                 ],
                 "the quest gone with a met ask didn't say the kernel gave it"
@@ -1450,8 +1460,46 @@ mod tests {
             "the tier's line doesn't say the cut for the quest gone"
         );
     }
+
     #[test]
-    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_than_its_memory_less_the_ask() {
+    fn a_cgroup_gone_with_an_ask_met_in_part_or_refused_takes_off_all_it_held_or_nothing() {
+        for (case, answer, tier_asked) in [
+            ("gone-part-under", io::ErrorKind::WouldBlock, 2 * GIB),
+            (
+                "gone-refused-under",
+                io::ErrorKind::PermissionDenied,
+                6 * GIB,
+            ),
+        ] {
+            let (_own, jobs) = jobs(case);
+            let [tier, ended, _] = tier(&jobs);
+            // The quest goes as its ask ends, leaving the tier 6 GiB
+            // inactive and 8 unmapped: met in part, all it held, 4 GiB
+            // inactive and 5 unmapped, comes off; refused, nothing.
+            let (t, e) = (tier.clone(), ended.clone());
+            let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
+                if asked_of == e.as_path() {
+                    fs::remove_dir_all(&e).expect("the quest can be removed");
+                    cgroup(&t, 8 * GIB, 6 * GIB, 100, false);
+                    return Err(answer.into());
+                }
+                Ok(())
+            });
+            tier_comes_due(&mut giver, &tier, |_| {});
+            assert_eq!(
+                asks(&asked),
+                vec![
+                    ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                    ("jobs-work-tier.slice".to_owned(), tier_asked)
+                ],
+                "a quest gone with its ask answered {answer:?} took the wrong figure off its \
+                 tier"
+            );
+        }
+    }
+
+    #[test]
+    fn a_cgroup_gone_with_a_met_ask_takes_off_no_more_unmapped_than_its_memory_less_the_ask() {
         let (_own, jobs) = jobs("gone-under");
         let [tier, ended, _] = tier(&jobs);
         // The quest's memory, 6 GiB, is more than its file pages, 5.5, half
@@ -2057,11 +2105,14 @@ mod tests {
 
     #[test]
     fn an_ask_met_in_part_says_what_was_given() {
+        // Linux's EAGAIN, what memory.reclaim answers an ask it met in part,
+        // so the errno the kernel sends is seen to be read as met in part.
+        const EAGAIN: i32 = 11;
         let (_own, jobs) = jobs("in-part");
         quest(&jobs);
         let (mut giver, _) = giver(&jobs, |cgroup, _| {
             fs::write(cgroup.join("memory.current"), format!("{}\n", 2 * GIB))?;
-            Err(io::Error::from(io::ErrorKind::WouldBlock))
+            Err(io::Error::from_raw_os_error(EAGAIN))
         });
         let began = Instant::now();
         giver.step(began);
@@ -2117,27 +2168,49 @@ mod tests {
     #[test]
     fn a_cgroup_gone_as_it_was_asked_says_what_the_kernel_answered() {
         let refused = io::Error::from(io::ErrorKind::NotFound);
-        for (case, answer, ending) in [
+        // Met, all it can have kept is its 5 GiB less the 4 asked; met in
+        // part, all it held; and gone between its stat's read and its
+        // memory's, what its stat said after.
+        for (case, whole, answer, ending) in [
             (
                 "gone-met",
+                true,
                 None,
-                "which the kernel said it gave.".to_owned(),
+                "which the kernel said it gave, keeping no more than 1024 MiB inactive and \
+                 1024 MiB unmapped."
+                    .to_owned(),
             ),
             (
                 "gone-part",
+                true,
                 Some(io::ErrorKind::WouldBlock),
-                "which the kernel said it gave only in part.".to_owned(),
+                "which the kernel said it gave only in part, keeping no more than 4096 MiB \
+                 inactive and 5120 MiB unmapped."
+                    .to_owned(),
             ),
             (
                 "gone-refused",
+                true,
                 Some(io::ErrorKind::NotFound),
                 format!("which the kernel refused: {refused}"),
+            ),
+            (
+                "gone-after-its-stat",
+                false,
+                None,
+                "which the kernel said it gave, keeping no more than 4096 MiB inactive and \
+                 5120 MiB unmapped."
+                    .to_owned(),
             ),
         ] {
             let (_own, jobs) = jobs(case);
             quest(&jobs);
             let (mut giver, _) = giver(&jobs, move |cgroup, _| {
-                fs::remove_file(cgroup.join("memory.current"))?;
+                if whole {
+                    fs::remove_dir_all(cgroup)?;
+                } else {
+                    fs::remove_file(cgroup.join("memory.current"))?;
+                }
                 answer.map_or(Ok(()), |kind| Err(kind.into()))
             });
             let began = Instant::now();
