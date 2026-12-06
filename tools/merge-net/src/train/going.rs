@@ -41,7 +41,11 @@
 //! `ready` in that window took a rider off its train and let a change
 //! merge alone beside the right of way. It passes by itself, so it is
 //! kept with the unheard: nothing is started, the rider stays, the
-//! change is held, and each is told to ask again.
+//! change beside the right of way is held, and each is told to ask
+//! again. A change beside a run's mark alone, no right of way held,
+//! isn't: the ride heeds no signal, so a unit that stops has no ride
+//! left to land anything, and its mark is a killed train's, void as
+//! it is a moment on when the unit has gone (`going_with`).
 
 use std::fs;
 use std::io::{self, Write};
@@ -206,11 +210,14 @@ fn told(root: &Path, rode: Rides) -> Option<String> {
 }
 
 /// What a rider that stays on the train under `root` is told, where
-/// `unheard` kept whether its train goes unknown.
+/// `unheard` kept whether its train goes unknown: with its own
+/// words, as a head that boards is told them, since a rider that
+/// reads only its step can't tell a slow manager from a program
+/// that never ran.
 fn stays_said(root: &Path, unheard: &Failed) -> String {
     format!(
-        "it stays on the train, {} riders in all, but {}, so whether the train goes isn't \
-         known: {}, and push nothing to this branch meanwhile",
+        "it stays on the train, {} riders in all, but {} ({unheard}), so whether the train \
+         goes isn't known: {}, and push nothing to this branch meanwhile",
         riders(root).len(),
         unheard.of_the_manager(),
         unheard.step()
@@ -267,13 +274,15 @@ fn goes_or_starts_with(root: &Path, manager: &Manager) -> Result<(), Kept> {
                 // A start the manager refused is final: the door that
                 // answered the ask is the manager's own, and what it
                 // won't start through that door it starts through none.
-                (Some(Goes::Stopped), Failed::Refused(_) | Failed::Stopping(_)) => {
+                (Some(Goes::Stopped), Failed::Refused(_)) => {
                     format!("the train's unit, {UNIT}, couldn't be started, so no train is boarded")
                 }
                 // A start stopped at its bound was refused nothing,
                 // and the manager may take it yet: the train may come
-                // up a moment on, and must find its riders aboard.
-                (Some(Goes::Stopped), Failed::Silent(said)) => {
+                // up a moment on, and must find its riders aboard. A
+                // start says of no unit that it is stopping, and one
+                // that came to would be no refusal either.
+                (Some(Goes::Stopped), Failed::Silent(said) | Failed::Stopping(said)) => {
                     return Err(Kept::Unheard(Failed::Silent(format!(
                         "the start of {UNIT} may yet be taken, as {said}"
                     ))));
@@ -320,7 +329,8 @@ fn anothers(started_in: &str, train: &Path) -> String {
 ///
 /// Where no door answers, with how the last one asked failed: the
 /// manager has then said nothing of the train, least of all that it
-/// was killed.
+/// was killed. A unit it shows still stopping is one it did say was
+/// killed, or that ended: no ride is left in it, so it doesn't go.
 pub(super) fn going_with(root: &Path, manager: &Manager) -> Result<bool, Failed> {
     let (_, shown) = manager.reached(&SHOWN)?;
     Ok(goes(&shown, &whole(&folder(root))) == Goes::Ours)
