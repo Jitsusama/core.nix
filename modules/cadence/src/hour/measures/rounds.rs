@@ -85,7 +85,8 @@ pub fn read_whole(median: &Measure) -> bool {
 /// since nothing it holds was counted, and holds its ask.
 #[must_use]
 pub fn too_few(median: &Measure) -> bool {
-    read_whole(median) && median.target.is_none() && median.says.ends_with(TOO_FEW)
+    // REDMUT: records unread read as too few
+    median.key == KEY && median.target.is_none() && median.says.ends_with(TOO_FEW)
 }
 
 /// What the median says it read: how many merges had a review record,
