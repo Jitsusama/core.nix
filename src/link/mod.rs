@@ -32232,6 +32232,29 @@ mod tests {
         }
     }
 
+    /// The one session wren has, as skiff keeps it.
+    fn wrens_seat() -> Value {
+        json!({"session": "wren01", "addresses": [], "groups": []})
+    }
+
+    /// skiff's end of a link with tern, on a room whose own link with
+    /// wren stands and whose store holds wren's one session: heard up
+    /// to its saying that it links wren.
+    async fn skiff_linking_wren(store: &Memory, dir: &std::path::Path) -> SkiffEnding {
+        store.mark_worker("wren", true);
+        store
+            .mark_admitted("wren", now() - 1_000)
+            .expect("wren's link let in");
+        store
+            .put_presence("wren01", "wren", &wrens_seat())
+            .expect("wren's session kept");
+        let (mut lines, mut far, ended) = skiff_kept_by(store, dir, &declares(true), (None, false));
+        says(&mut far, &opening("tern")).await;
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+        (lines, far, ended)
+    }
+
     /// Starts `session` on skiff, and gives what its end says up to
     /// its presence: all it said of what came before.
     async fn said_before(store: &Memory, lines: &mut FarLines, session: &str) -> Vec<Frame> {
@@ -32255,26 +32278,14 @@ mod tests {
     async fn a_room_says_it_links_a_sibling_still_whose_session_ends_and_comes_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        store.mark_worker("wren", true);
-        store
-            .mark_admitted("wren", now() - 1_000)
-            .expect("wren's link let in");
-        let seat = json!({"session": "wren01", "addresses": [], "groups": []});
-        store
-            .put_presence("wren01", "wren", &seat)
-            .expect("wren's session kept");
-        let (mut lines, mut far, _ended) =
-            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        says(&mut far, &opening("tern")).await;
-        let wren = Some(vec!["wren".to_owned()]);
-        heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
 
         store
             .remove_presence("wren01", "wren")
             .expect("wren's session ended");
         let mut heard = said_before(&store, &mut lines, "tide01").await;
         store
-            .put_presence("wren01", "wren", &seat)
+            .put_presence("wren01", "wren", &wrens_seat())
             .expect("wren's session kept again");
         heard.extend(said_before(&store, &mut lines, "tide02").await);
 
@@ -32283,6 +32294,107 @@ mod tests {
             moved.is_empty(),
             "wren's link stands and its session came back within the time an end is \
              held, so skiff says to tern no machine it links moved: {moved:?}"
+        );
+    }
+
+    // The wait is as long as an end is held and no longer: a sibling
+    // whose last session truly ended is said gone at the first look
+    // after, so its home tells the room of it as any other again.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_once_it_stayed_out_as_long_as_an_end_is_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let began = tokio::time::Instant::now();
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took >= ENDS_AFTER && took < ENDS_AFTER + 2 * LOOK_EVERY,
+            "wren stayed out, so skiff says it links it no longer once the time an end \
+             is held is up, at the first look after: {took:?}"
+        );
+    }
+
+    // While a room says it links a sibling, its home tells it no stub
+    // of the sibling's sessions. So the wait stands only while the
+    // room's own link with the sibling does: one that drops leaves the
+    // room no word of those sessions but its home's, at once.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_at_once_whose_link_dropped_holding_its_session() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        let (began, left) = (tokio::time::Instant::now(), now());
+        store.mark_ended("wren", left).expect("the drop marked");
+        store::out_of_reach(&store, "wren", left, Some(left));
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's link dropped with its session held out of reach, so skiff says at \
+             once that it links it no longer: {took:?}"
+        );
+    }
+
+    // A sibling's node that takes a build says each session ended and
+    // then drops its link: nothing is held through it by then, and the
+    // room is still not left the time an end is held with no word of
+    // its sessions from anywhere.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_says_a_sibling_gone_at_once_whose_link_dropped_after_its_session_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
+
+        store
+            .remove_presence("wren01", "wren")
+            .expect("wren's session ended");
+        let heard = said_before(&store, &mut lines, "tide01").await;
+        let moved: Vec<_> = heard.iter().filter_map(links_said).collect();
+        assert!(
+            moved.is_empty(),
+            "wren's link stands, so its leaving waits: {moved:?}"
+        );
+        let began = tokio::time::Instant::now();
+        store.mark_ended("wren", now()).expect("the drop marked");
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took < 2 * LOOK_EVERY,
+            "wren's link dropped with none of its sessions held, so skiff says within \
+             a look that it links it no longer: {took:?}"
+        );
+    }
+
+    // A room's link with a sibling drops and is dialled again many
+    // times a day, and each drop is marked: only one since the last
+    // link was let in says no link stands, or the wait would stand for
+    // no machine whose link ever dropped.
+    #[test]
+    fn a_link_let_in_since_the_last_dropped_stands() {
+        let store = Memory::default();
+        assert!(
+            !link_stands(&store, "wren"),
+            "no link with wren was ever let in"
+        );
+        store.mark_ended("wren", 1_000).expect("a drop marked");
+        store.mark_admitted("wren", 2_000).expect("a link let in");
+        assert!(
+            link_stands(&store, "wren"),
+            "the link let in after the last drop stands"
+        );
+        store.mark_ended("wren", 3_000).expect("a drop marked");
+        assert!(
+            !link_stands(&store, "wren"),
+            "it dropped since, so none stands"
         );
     }
 
