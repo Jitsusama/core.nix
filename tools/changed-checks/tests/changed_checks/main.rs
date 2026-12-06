@@ -124,7 +124,17 @@ esac
 /// build and by none after it, and one `collected-later` lists is
 /// removed once a build has read its words, as a store that goes on
 /// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
-/// `throws.said`, as a flake that fails as it is evaluated. Asked how many
+/// `throws.said`, as a flake that fails as it is evaluated. A build
+/// asked for `--json` that ends well says on its standard output what
+/// nix 2.35.6 said on 6 December, a list with an entry a word and each
+/// entry's `drvPath`, and one that fails says nothing there. A word's
+/// derivation is its file, or what the tree's checks have for the check
+/// it names, written from the root as a store writes one; once a test
+/// writes `moved`, each check that lists comes to another, as a tree
+/// that changed since it was evaluated gives. It says `json-said`
+/// in the list's place once a test writes that, and the list six
+/// hundred times over, more than a pipe holds, once one writes
+/// `says-much`. Asked how many
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
@@ -166,10 +176,21 @@ case "$1" in
       rmdir "$STAND_IN/building.$$"
     fi
     lost=
+    json=
+    entry() { json="$json${json:+,}{\"drvPath\":\"$1\",\"outputs\":{\"out\":\"${1%.drv}\"}}"; }
     for word in "$@"; do
       case "$word" in
+        *'#checks.'*)
+          name=${word##*.}
+          if grep -qxF "$name" "$STAND_IN/moved" 2>/dev/null; then
+            entry "$STAND_IN/moved-$name.drv"
+          else
+            drv=$(sed -n "s/.*\"$name\": \"\([^\"]*\)\".*/\1/p" "$STAND_IN/working.json")
+            case "$drv" in /*) entry "$drv" ;; *) entry "$STAND_IN/$drv" ;; esac
+          fi ;;
         *'^*')
           file=${word%??}
+          entry "$file"
           if [ ! -f "$file" ] || grep -qxF "$file" "$STAND_IN/unobtained" 2>/dev/null; then
             lost="$lost $file"
           elif [ "$(wc -l < "$STAND_IN/built")" -ge 2 ] &&
@@ -198,15 +219,25 @@ case "$1" in
         case "$word" in
           *".$check")
             cat "$STAND_IN/failing.said" >&3 2>/dev/null
-            echo "error: builder for '/nix/store/$check.drv' failed with exit code 1" >&3
+            echo "error: Cannot build '/nix/store/$check.drv'." >&3
+            echo "       Reason: builder failed with exit code 1." >&3
             [ -n "$lost" ] && summed $lost "/nix/store/$check.drv" >&3
             exit 1 ;;
         esac
       done < "$STAND_IN/failing"
     done 2>/dev/null
+    case " $* " in *" --json "*) ;; *) json= ;; esac
     set -- $lost
     [ $# -ge 2 ] && summed "$@" >&2
-    [ $# -eq 0 ]; exit ;;
+    [ $# -eq 0 ] || exit 1
+    [ -n "$json" ] || exit 0
+    if [ -e "$STAND_IN/json-said" ]; then cat "$STAND_IN/json-said"; exit 0; fi
+    times=1
+    [ -e "$STAND_IN/says-much" ] && times=600
+    printf '['
+    while [ "$times" -gt 1 ]; do printf '%s,' "$json"; times=$((times - 1)); done
+    printf '%s]\n' "$json"
+    exit 0 ;;
 esac
 if [ "$2" = --raw ]; then echo "$STAND_IN/source"; exit 0; fi
 case "$3" in

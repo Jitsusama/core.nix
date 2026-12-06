@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, BufReader, Write};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 
 use serde_json::Value;
 
@@ -146,9 +146,19 @@ pub fn heard(command: &mut Command) -> io::Result<(ExitStatus, BTreeSet<String>)
 /// letter.
 pub fn heard_each(
     command: &mut Command,
-    mut read: impl FnMut(&str),
+    read: impl FnMut(&str),
 ) -> io::Result<(ExitStatus, BTreeSet<String>)> {
     let mut child = command.stderr(Stdio::piped()).spawn()?;
+    let failed = passed_on(&mut child, read);
+    Ok((child.wait()?, failed))
+}
+
+/// Pass on every line `child`, started with its stderr piped, says
+/// there, until it says no more, giving each to `read` as `heard_each`
+/// does, and gather the subtests those lines say failed. Apart from
+/// its start and its end, for a caller that reads what the child says
+/// elsewhere beside this.
+pub fn passed_on(child: &mut Child, mut read: impl FnMut(&str)) -> BTreeSet<String> {
     let mut failed = BTreeSet::new();
     if let Some(said) = child.stderr.take() {
         let mut here = io::stderr();
@@ -159,7 +169,7 @@ pub fn heard_each(
             read(&line);
         }
     }
-    Ok((child.wait()?, failed))
+    failed
 }
 
 /// The list as origin's main holds it in the repository at `root`. A
