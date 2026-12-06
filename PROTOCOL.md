@@ -1396,7 +1396,9 @@ The lines are:
     takes it only if its membership proved which machine asked, as for
     an update, and `by` is the person or the starter, since a session's
     orchestration is proved only where both run; otherwise it refuses,
-    saying why. A starter's end is sent only where both hellos say
+    saying why. A room takes of a sibling room a starter's end alone,
+    by the proofs its whole start goes by (see what a worker is
+    asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
     own book took that start as relayed from this end's machine, an
     agent's or, over a link its key proved, the person's, refusing one
@@ -2314,11 +2316,12 @@ Three seams shape a link:
   itself a worker. An end that takes facts says its machine as the
   link opens, ahead of anything it asks, so the machine a worker
   works for is refused nothing by this, and a lasting machine weighs
-  a worker by its way in alone. So no room steers, updates or
-  ends anything on another room, follows its talks, holds its
+  a worker by its way in alone. So no room steers or updates
+  anything on another room, follows its talks, holds its
   sessions, or speaks as a session it holds no presence for there.
-  A start, a run and a quest it was given (frame 22) are all a
-  room is asked by a sibling. Two
+  A start, the end of one for the cell that asked it, a run and a
+  quest it was given (frame 22) are all a room is asked by a
+  sibling. Two
   starts are taken. One, once each machine has said it declares itself a
   worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
@@ -2468,7 +2471,18 @@ Three seams shape a link:
   person works runs it as any run a proven machine asks,
   strictly fenced. A run is asked only by the end that dialled
   (frame 15), so of two rooms only the one that dialled asks the
-  other a run. Each steer, update and end is refused as before.
+  other a run. One end is taken of a sibling: of a start, for the
+  cell the asking node's book names its starter (frame 18,
+  `{"Starter": address}`), where a pinned key proved the sibling by
+  either proof its whole start goes by and this end answers no
+  gates. It is handed to this machine's node as a starter's end
+  from that room, and that node ends the hold only where its own
+  book let the start go ahead as relayed from that room, so a room
+  ends on its sibling only what it began there. Each steer and
+  update is refused as before, and so is an end for the person, or
+  for an ended starter's orchestrator, and any end of a sibling
+  nothing proved, of a worker by its way in, or of one an end
+  answering gates hears.
   What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it
@@ -10809,11 +10823,51 @@ where it declares none after all, the lane
 would begin in its sessions' home, and its guard ends it there
 before `pi` starts, where that home is the `$HOME` its launcher
 gives the session, its window saying why. The asker is answered
-`Sprouted` either way: that is open. Nothing of it is
+`Sprouted` once a session of the lane is present on that room, as
+the presences its link tells say, busy or idle and in the hold the
+room began: within two minutes of the room's answer and three more
+for its cut, so in seconds where that room's tree is warm and in
+minutes where it is cold. A lane no session of which is present by
+then is ended by nothing: this node sees that room's sessions only
+as its link tells them, so one it can't see may live. The asker is
+refused in one line saying where it started and as which hold,
+that no session of it was present within 300 seconds, that it may
+yet be, that asking again under its name waits again, and that
+`mycelium holds <id> end` ends it, as `EndStarted` below does.
+Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
-of this one's holds, so it ends by itself or by the person, never
-because the hold it was asked from is gone.
+of this one's holds, so it ends by itself, by the person or by the
+cell that sprouted it, never because the hold it was asked from is
+gone.
+
+A connection may open with `{"EndStarted": {"held"}}`, the end of
+a lane the asker's cell sprouted on a room beside this one, as
+`mycelium holds <id> end` asks where no node's own socket is there
+and `MYCELIUM_WORKER_SOCKET` is told; any other field refuses it,
+and `--tree` is refused by the command, which then asks nothing.
+The asker is the session the node lists in the hold the kernel
+shows the connection's process below, judged as a sprout's is. The
+node ends it only where its own book of starts says the newest
+start held as `held` landed on another machine, names that
+session's address its starter and names that hold the one it was
+sprouted from, as it books a sprout beside: no hold on this
+machine, none the person started, none another cell did and none
+sprouted from another hold, since an address is what a session
+says of itself and the hold is the kernel's word. A cell reopened
+in a new hold ends its earlier lanes by its orchestrator's route
+or the person. It asks that machine, through the link reaching it, to
+end the hold for that cell as the start's starter (`End`, frame
+18), and that machine's node ends it only where its own book let
+the start go ahead as relayed from this one. It answers
+`{"Ok": {"Ended": {"machine", "held", "ending"}}}` as that machine
+answered, `ending` being `gently` or `killed`, or `{"Err": "why"}`,
+one line. Every hold that is no such start is refused in the same
+words, naming the hold as asked, the asker's address and its hold,
+so an asker learns nothing of another cell's starts. Of an asker
+whose hold and session it could tell, the node's log says who
+asked, in which hold, and what came of it. An `EndStarted`
+on a connection holding a presence is refused.
 
 Once a hold a sprout came from is gone here, the node ends the hold
 sprouted from it, and each sprouted from that in turn, as what is
@@ -12920,7 +12974,22 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. A count
+receptor's lines, so nothing else is taken from that file. Each unit
+held takes the count as it moves: the count its last record moved at,
+or the next where no record took the move, so no two units moved at
+one count and which of the units still held moved after a count is
+known whether or not a cell was told; a unit let go takes its count
+with it. A count lasts only as the rest that wrote it does: a node
+stopped before it rests counts on from the count that last rested, so
+it may count other moves by counts it gave before, and one that reads
+by count past a node's own run reads from nought once that node began
+again. A wait is woken only by a record that moved. Those
+counts rest in the same file under `moved`, by unit and apart from the
+units' lines, which a node built before them reads as a receptor's
+and would refuse with another word in them. A unit that rests with no
+count of its own, none said, none the node has reached or one a unit
+before it took, takes the node's next as the file is read, as every
+unit of a file from before them does. A count
 past 2^52 is no node's, so nothing of a file holding one is taken, the
 node says so and counts from none, as with a file that is no tray's;
 one counted on from 2^52 is still a count a number holds whole. A
@@ -13484,7 +13553,13 @@ person works takes such an end only from its node's own process or an
 asker it judges the person's, so it refuses those an agent asks there.
 The end goes only over a link whose far key proved it, as one this
 machine dials to that machine by ssh is, never over one that machine
-dialled.
+dialled; but between two rooms it goes over the link either dialled,
+where something proved the sibling (see what a worker is asked,
+above). A room's session reaches no node's own socket, so there
+`mycelium holds <id> end` asks the worker socket
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
+lane that session's cell sprouted on a room beside its own, from
+the hold it sprouted it from.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a

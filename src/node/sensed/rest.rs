@@ -8,6 +8,7 @@
 //! own read, without waiting on a writer. A link or a pipe planted at
 //! either name is never written through, followed or waited on.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::OwnedFd;
@@ -15,7 +16,7 @@ use std::path::Path;
 
 use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use rustix::io::Errno;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::source::{MOST_SAID, shown};
 use super::{FILE, Held, Kept, LARGEST, MOST_UNITS};
@@ -32,15 +33,19 @@ const STAGED: &str = "sensed.json.new";
 const MOST_COUNT: u64 = 1 << 52;
 
 /// What `held` rests as: the count, each unit with what it holds,
-/// whether it ended and when it was last said, and whether lanes say
-/// into the tray. What rested of a source the table has yet to judge
-/// rests on beside the rest, so a node put to rest before it read its
-/// table loses none of it.
+/// whether it ended and when it was last said, the count each last
+/// moved at, and whether lanes say into the tray. What rested of a
+/// source the table has yet to judge rests on beside the rest, so a
+/// node put to rest before it read its table loses none of it. The
+/// counts units moved at rest by unit apart from what the units
+/// hold, since a node built before them reads each unit's line as a
+/// receptor's and would take none that held another word.
 pub(super) fn resting(held: &Held) -> String {
-    let units: Vec<Value> = held
-        .units
-        .iter()
-        .chain(&held.unjudged)
+    let all = || held.units.iter().chain(&held.unjudged);
+    let moved: Map<String, Value> = all()
+        .map(|(unit, kept)| (unit.to_string(), json!(kept.moved)))
+        .collect();
+    let units: Vec<Value> = all()
         .map(|(unit, kept)| {
             json!({
                 "unit": unit.to_string(),
@@ -50,7 +55,36 @@ pub(super) fn resting(held: &Held) -> String {
             })
         })
         .collect();
-    json!({"seq": held.seq, "units": units, "lanes": held.lanes}).to_string()
+    json!({"seq": held.seq, "units": units, "moved": moved, "lanes": held.lanes}).to_string()
+}
+
+/// Holds each unit of `held` as having moved at the count `counts`
+/// says of it, where that is a count of its own: one the node has
+/// reached, and that no unit before it took. Each other, as every
+/// unit of a file a node built before these counts rested, takes the
+/// node's next, so no two units moved at one count and none at a
+/// count past the node's; what is held is then yet to rest.
+fn counted(held: &mut Held, counts: Option<&Map<String, Value>>) {
+    let Held {
+        seq,
+        units,
+        unjudged,
+        unrested,
+        ..
+    } = held;
+    let (mut taken, mut uncounted) = (BTreeSet::new(), Vec::new());
+    for (unit, kept) in units.iter_mut().chain(unjudged) {
+        let rested = counts.and_then(|counts| counts.get(&unit.to_string())?.as_u64());
+        match rested.filter(|count| (1..=*seq).contains(count) && taken.insert(*count)) {
+            Some(count) => kept.moved = count,
+            None => uncounted.push(kept),
+        }
+    }
+    *unrested |= !uncounted.is_empty();
+    for kept in uncounted {
+        *seq += 1;
+        kept.moved = *seq;
+    }
 }
 
 /// Writes `resting` whole to `file`, for this account alone: beside it
@@ -127,8 +161,9 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
 /// What rested in `file`: the count, each change read as a
 /// receptor's line is, so one that is none of its source's is left
 /// out, and each unit of another source by its shape
-/// ([`sources::rested`]), held apart for the table to judge; none
-/// where no file is there.
+/// ([`sources::rested`]), held apart for the table to judge, each as
+/// having moved at the count the file says of it or the next
+/// ([`counted`]); none where no file is there.
 ///
 /// # Errors
 ///
@@ -184,6 +219,7 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             fields: said.fields,
             ended,
             said: at,
+            moved: 0,
         };
         Some((said.unit, kept))
     };
@@ -208,5 +244,9 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             into.insert(unit, kept);
         }
     }
+    let counts = rested
+        .as_ref()
+        .and_then(|rested| rested.get("moved")?.as_object());
+    counted(&mut held, counts);
     Ok(Some(held))
 }
