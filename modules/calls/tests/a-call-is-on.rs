@@ -5,7 +5,10 @@
 //! which tells one other machine's record. A Mac reads no PipeWire, so
 //! these are Linux's; src/lib.rs's tests say what counts as a call on a
 //! Mac. What this machine's PipeWire alone says is in pipewire.rs; what
-//! the nodes here say of other machines is here.
+//! the nodes here say of other machines is here. Long because the nodes'
+//! cases all ask the one binary through the stand-in world, nodes and
+//! records set up here, which they change for one reason, what the nodes
+//! tell; taking them out would take that set-up with them.
 #![cfg(target_os = "linux")]
 
 use std::fs;
