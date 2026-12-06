@@ -49,6 +49,15 @@ pub(super) const UNNAMED: &str = "the machines past the most named";
 pub(super) const MACHINES_UNNAMED: &str =
     "the nodes here list more machines than a person's realms hold, so the rest go unnamed";
 
+/// The thing the records under no host name are counted under, as one,
+/// since nothing tells their machines apart; like [`UNNAMED`], no
+/// machine's name can mend it.
+pub(super) const NAMELESS: &str = "the records under no name";
+
+/// What the day calls those records.
+pub(super) const RECORDS_NAMELESS: &str =
+    "records under no host name say nothing of a call, so a call on their machines goes unseen";
+
 impl Follower {
     /// Ask the mycelium nodes under `runtimes` whose calls go unheard.
     #[must_use]
@@ -137,12 +146,14 @@ pub(super) struct Stretch {
 /// machine a fresh record says is on a call or on none, whatever another
 /// realm's record says, since the strongest wins; and the nodes, once
 /// every node here answered. The machines past the most named never mend
-/// by going unsaid, since a node restarting lists few or none.
+/// by going unsaid, since a node restarting lists few or none, and a call
+/// under no name is no machine, so it mends nothing.
 pub(super) fn mended(heard: &Heard) -> Vec<String> {
     let mut mended: Vec<String> = heard
         .calls
         .iter()
         .chain(&heard.no_call)
+        .filter(|machine| *machine != calls::elsewhere::NAMELESS)
         .map(|machine| calls_on(machine))
         .collect();
     if heard.answered > 0 && heard.unanswered.is_empty() {
@@ -153,8 +164,8 @@ pub(super) fn mended(heard: &Heard) -> Vec<String> {
 
 /// Whose calls `heard` says go unheard, each a thing and what's said of
 /// it: each machine under `calls on` and its name, apart from any service
-/// of the same name, the nodes here as one, and the machines past the
-/// most named as one.
+/// of the same name, the nodes here as one, the machines past the most
+/// named as one, and the records under no name as one.
 pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     let mut unheard: Vec<(String, &str)> = heard
         .unseen
@@ -178,6 +189,9 @@ pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     }
     if heard.unnamed > 0 {
         unheard.push((UNNAMED.to_owned(), MACHINES_UNNAMED));
+    }
+    if heard.nameless > 0 {
+        unheard.push((NAMELESS.to_owned(), RECORDS_NAMELESS));
     }
     unheard
 }

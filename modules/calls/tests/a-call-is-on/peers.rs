@@ -213,6 +213,39 @@ fn machines_alike_are_named_together_in_a_line_a_kind() {
 }
 
 #[test]
+fn a_call_and_records_under_no_name_are_said() {
+    let world = World::new();
+    world.account("1000", "[]");
+    let records: Vec<String> = [
+        ("-skiff", peer(10, true, r#"{"call":true}"#)),
+        ("_ketch", peer(10, false, "{}")),
+        ("...", peer(-600, true, "{}")),
+    ]
+    .iter()
+    .map(|(name, record)| record.replace("\"skiff\"", &format!("\"{name}\"")))
+    .collect();
+    node(&world, "1000", "work", &records.join(","));
+    let told = world.told(&[world.runtimes()]);
+    assert_eq!(
+        told.status.code(),
+        Some(0),
+        "a call under no name wasn't one: {told:?}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&told.stderr)
+            .lines()
+            .collect::<Vec<_>>(),
+        [
+            "a record under no host name says a call is on, so it counts as one; mycelium \
+             machines lists it",
+            "2 records under no host name say nothing of a call, so a call on their machines \
+             goes unseen",
+        ],
+        "what holds the switch, or what goes unseen, under no name went unsaid"
+    );
+}
+
+#[test]
 fn under_json_stderr_holds_no_caution_in_words() {
     let world = World::new();
     world.account("1000", "[]");

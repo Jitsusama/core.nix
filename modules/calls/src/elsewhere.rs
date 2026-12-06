@@ -27,15 +27,18 @@
 //! is no name, so no record steers or hides itself in the terminal or the
 //! day it's named in, sets the priority of a journal line it opens, reads
 //! as two machines, or none, in a list of them, or takes another's name by
-//! a dash, dot or underscore opening it. A record under no name still
-//! counts when it says a call is on, heard as [`NAMELESS`], since no switch
-//! may cut a call for want of a name to say it under; it says nothing
-//! else, there being no name to say it under. This machine's own record is
-//! known by its name as written alone, so no peer whose name merely holds
-//! to the same is passed over for it. At most [`MACHINES_AT_MOST`] machines
-//! are kept, so no answer names as many as it likes; a call past them
-//! still counts, and a machine past them on no call is passed over
-//! unremarked.
+//! a dash, dot or underscore opening it. This machine's own record is
+//! known by its name as written alone, as the node writes it, so no peer
+//! whose name merely holds to the same is passed over for it; such a peer
+//! is under no name, since it can't be named apart from this machine.
+//!
+//! A record under no name still counts when it says a call is on, heard
+//! as [`NAMELESS`], since no switch may cut a call for want of a name to
+//! say it under. One that is untold, unseen or undated is counted, by
+//! record, there being no name to count machines by. Neither takes a
+//! named machine's place. At most [`MACHINES_AT_MOST`] machines are kept,
+//! so no answer names as many as it likes; a call past them still counts,
+//! and a machine past them on no call is passed over unremarked.
 //!
 //! Untold, unseen and undated machines, and a node here that won't answer, are
 //! named rather than waited on: whatever asks counts can't tell as busy
@@ -60,7 +63,9 @@ pub const FRESH: i64 = 180;
 /// under the strongest thing any of its records says.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Heard {
-    /// Machines whose fresh record says a call is on.
+    /// Machines whose fresh record says a call is on, opening with
+    /// [`NAMELESS`] when a record under no name says so, which is no
+    /// machine.
     pub calls: Vec<String>,
     /// Machines whose fresh record says no call is on: heard well, so
     /// whatever went unheard of them has mended.
@@ -81,6 +86,9 @@ pub struct Heard {
     /// over unnamed, each by its strongest record: none of them a call or
     /// on none.
     pub unnamed: usize,
+    /// How many records under no name are untold, unseen or undated, each
+    /// counted, since a machine can't be told from another without one.
+    pub nameless: usize,
 }
 
 /// What this machine's nodes under `runtimes` hear of its peers now, on
@@ -89,7 +97,8 @@ pub struct Heard {
 #[must_use]
 pub fn hear(runtimes: &std::path::Path) -> Heard {
     let asked = crate::nodes::answers(runtimes);
-    // mycelium names a machine by its hostname.
+    // mycelium writes a machine's name as its kernel hostname, which is
+    // what judge knows this machine's own record by.
     let here = std::fs::read_to_string("/proc/sys/kernel/hostname")
         .map(|name| name.trim().to_owned())
         .unwrap_or_default();
@@ -125,25 +134,27 @@ pub const MACHINES_AT_MOST: usize = 64;
 
 /// What a call under a name holding to none is heard as: parentheses are
 /// no host name's letters, so no machine's name is it.
-const NAMELESS: &str = "(nameless)";
+pub const NAMELESS: &str = "(nameless)";
 
 /// What the nodes' answers to a `Machines` request say of every machine
 /// but `here`, `now` in seconds since the epoch. An answer that isn't a
 /// node's list of machines says nothing; the caller counts a node that
 /// couldn't answer.
 pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
+    let held_here = host_name(here);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
     // on no call.
     let mut past: BTreeMap<String, Said> = BTreeMap::new();
+    let mut a_nameless_call = false;
+    let mut nameless = 0;
     let records = answers
         .iter()
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
         .flatten();
     for record in records {
         let written = record["name"].as_str().unwrap_or_default();
-        let name = host_name(written);
         // Its own record, by its name as written: an empty one is no
         // match, as when this machine's own name can't be read.
         if !written.is_empty() && written == here {
@@ -153,15 +164,17 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
             continue;
         };
         // Read before its name is refused, so a call under none still
-        // holds a switch back.
-        let name = if name.is_empty() {
-            if said != Said::Call {
-                continue;
+        // holds a switch back. One holding to this machine's name, written
+        // otherwise, is a peer that can't be named apart from it.
+        let name = host_name(written);
+        if name.is_empty() || name == held_here {
+            match said {
+                Said::Call => a_nameless_call = true,
+                Said::NoCall => {}
+                Said::Untold | Said::Unseen | Said::Undated => nameless += 1,
             }
-            NAMELESS.to_owned()
-        } else {
-            name
-        };
+            continue;
+        }
         if said != Said::Call && machines.len() >= MACHINES_AT_MOST && !machines.contains_key(&name)
         {
             let strongest = past.entry(name).or_insert(said);
@@ -178,7 +191,12 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         .filter(|(name, said)| **said != Said::NoCall && !machines.contains_key(*name))
         .count();
     let mut heard = Heard {
+        calls: a_nameless_call
+            .then(|| NAMELESS.to_owned())
+            .into_iter()
+            .collect(),
         unnamed,
+        nameless,
         ..Heard::default()
     };
     for (name, said) in machines {
@@ -276,501 +294,4 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// This machine's name, as the tests give it.
-    const HERE: &str = "cistern";
-
-    /// 2026-11-17T14:16:00Z, in seconds since the epoch.
-    const AT: i64 = 1_794_924_960;
-
-    /// A record measured at `measured_at`, declaring the call probe when
-    /// `declares_call`, its probes saying `reached`.
-    fn record(name: &str, measured_at: &str, declares_call: bool, reached: &Value) -> Value {
-        let probes = if declares_call {
-            json!({"call": {"run": ["a-call-is-on", "--here"]}})
-        } else {
-            json!({"home": {"run": ["probe"]}})
-        };
-        json!({"name": name, "measured_at": measured_at,
-               "declared": {"probes": probes}, "reached": reached})
-    }
-
-    /// A fresh record of `name` declaring the call probe, saying a call is
-    /// on.
-    fn yes(name: &str) -> Value {
-        record(name, NOW, true, &json!({"call": true}))
-    }
-
-    /// A node's answer holding `records`.
-    fn answer(records: &[Value]) -> Value {
-        json!({"Ok": {"Machines": records}})
-    }
-
-    const NOW: &str = "2026-11-17T14:16:00.365918927Z";
-
-    #[test]
-    fn mycelium_times_are_read_as_seconds_since_the_epoch() {
-        assert_eq!(seconds_of("1970-01-01T00:00:00Z"), Some(0), "the epoch");
-        assert_eq!(
-            seconds_of(NOW),
-            Some(AT),
-            "a node's measure, with its fraction"
-        );
-        assert_eq!(
-            seconds_of("2024-02-29T23:59:59Z"),
-            Some(1_709_251_199),
-            "a leap day"
-        );
-        for unread in [
-            "2026-11-17T14:16:00",
-            "2026-11-17T14:16:00+01:00",
-            "2026-13-17T14:16:00Z",
-            "2026-11-17T24:16:00Z",
-            "",
-        ] {
-            assert_eq!(seconds_of(unread), None, "{unread:?} was read as a time");
-        }
-    }
-
-    #[test]
-    fn only_a_literal_yes_in_a_fresh_record_is_a_call() {
-        let heard = judge(&[answer(&[yes("skiff")])], HERE, AT + 30);
-        assert_eq!(
-            heard.calls,
-            ["skiff"],
-            "a fresh yes wasn't a call: {heard:?}"
-        );
-        for (reached, why) in [
-            (json!({"call": false}), "a no"),
-            (json!({"call": "true"}), "a string"),
-            (json!({"call": 1}), "a number"),
-        ] {
-            let heard = judge(&[answer(&[record("skiff", NOW, true, &reached)])], HERE, AT);
-            assert!(heard.calls.is_empty(), "{why} was a call: {heard:?}");
-        }
-        // A no is heard well, and only a no: health mends what it hears so.
-        let no = judge(
-            &[answer(&[record(
-                "skiff",
-                NOW,
-                true,
-                &json!({"call": false}),
-            )])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            no.no_call,
-            ["skiff"],
-            "a fresh no wasn't heard well: {no:?}"
-        );
-        let untold = judge(
-            &[answer(&[record("skiff", NOW, true, &json!({"call": 1}))])],
-            HERE,
-            AT,
-        );
-        assert!(
-            untold.no_call.is_empty(),
-            "a number was heard well: {untold:?}"
-        );
-    }
-
-    #[test]
-    fn this_machines_own_record_is_passed_over() {
-        let heard = judge(&[answer(&[yes(HERE)])], HERE, AT);
-        assert_eq!(
-            heard,
-            Heard::default(),
-            "its own call was heard as one elsewhere"
-        );
-    }
-
-    #[test]
-    fn this_machines_own_record_is_known_by_its_name_as_written() {
-        let heard = judge(&[answer(&[yes("joel's-box")])], "joel's-box", AT);
-        assert_eq!(
-            heard,
-            Heard::default(),
-            "its own record, under a name a host name can't hold, was heard as a peer's"
-        );
-        let heard = judge(&[answer(&[yes("-box")])], "-box", AT);
-        assert_eq!(
-            heard,
-            Heard::default(),
-            "its own record, under a name that holds to none, was heard as a peer's"
-        );
-        let heard = judge(&[answer(&[yes("joels-box")])], "joel's-box", AT);
-        assert_eq!(
-            heard.calls,
-            ["joels-box"],
-            "a peer whose name only holds to this machine's was taken for it"
-        );
-    }
-
-    #[test]
-    fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_a_peer() {
-        for (written, heard_as) in [
-            ("-cistern", NAMELESS),
-            ("_cistern", NAMELESS),
-            (".cistern", NAMELESS),
-            ("'cistern", HERE),
-            ("cis tern!", HERE),
-        ] {
-            let heard = judge(&[answer(&[yes(written)])], HERE, AT);
-            assert_eq!(
-                heard.calls,
-                [heard_as],
-                "a peer written {written:?} on a call was taken for this machine: {heard:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_call_under_a_name_that_holds_to_none_still_counts() {
-        let nameless = json!({"measured_at": NOW, "declared": {"probes": {"call": {}}},
-                              "reached": {"call": true}});
-        let calls = [
-            (yes("...--"), "dots and dashes"),
-            (yes("_"), "an underscore"),
-            (yes("\u{1b}\u{7}"), "no host name's letter"),
-            (yes(""), "an empty name"),
-            (nameless, "no name at all"),
-        ];
-        // Here too under a name that holds to none, or none read at all.
-        for here in [HERE, "-box", ""] {
-            for (said, under) in &calls {
-                let heard = judge(&[answer(std::slice::from_ref(said))], here, AT);
-                assert_eq!(
-                    heard.calls,
-                    [NAMELESS],
-                    "a call under {under}, heard on {here:?}, went unheard, so a switch \
-                     would cut it: {heard:?}"
-                );
-            }
-        }
-        assert_ne!(
-            host_name(NAMELESS),
-            NAMELESS,
-            "a machine could be named what a nameless call is heard as"
-        );
-        // Nothing else is said under no name, there being none to say it
-        // under.
-        let heard = judge(
-            &[answer(&[
-                record("_", NOW, false, &json!({})),
-                record("-.", NOW, true, &json!({"call": false})),
-                record("--", NOW, true, &json!({})),
-                record("..", "2099-01-01T00:00:00Z", true, &json!({})),
-            ])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard,
-            Heard::default(),
-            "a record under no name said something other than a call"
-        );
-    }
-
-    #[test]
-    fn a_probe_declared_with_no_yes_or_no_is_untold() {
-        for (reached, why) in [
-            (json!({}), "no reading"),
-            (json!(null), "no probes reached"),
-            (json!({"call": "true"}), "a string"),
-        ] {
-            let heard = judge(&[answer(&[record("skiff", NOW, true, &reached)])], HERE, AT);
-            assert_eq!(heard.untold, ["skiff"], "{why} wasn't untold: {heard:?}");
-        }
-    }
-
-    #[test]
-    fn a_machine_declaring_no_call_probe_is_unseen_rather_than_a_wait() {
-        let heard = judge(
-            &[answer(&[record(
-                "skiff",
-                NOW,
-                false,
-                &json!({"home": true}),
-            )])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard,
-            Heard {
-                unseen: vec!["skiff".to_owned()],
-                ..Heard::default()
-            },
-            "a machine with no call probe wasn't named unseen alone"
-        );
-    }
-
-    #[test]
-    fn a_record_gone_stale_is_no_call() {
-        for (measured_at, why) in [
-            ("2026-11-17T14:12:59Z", "a record past three minutes old"),
-            ("2026-11-17T14:00:00Z", "a record a quarter hour old"),
-        ] {
-            for declares_call in [true, false] {
-                let heard = judge(
-                    &[answer(&[record(
-                        "skiff",
-                        measured_at,
-                        declares_call,
-                        &json!({"call": false}),
-                    )])],
-                    HERE,
-                    AT,
-                );
-                assert_eq!(heard, Heard::default(), "{why} counted: {heard:?}");
-            }
-        }
-        let heard = judge(
-            &[answer(&[record(
-                "skiff",
-                "2026-11-17T14:12:59Z",
-                true,
-                &json!({"call": true}),
-            )])],
-            HERE,
-            AT,
-        );
-        assert_eq!(heard, Heard::default(), "a stale yes counted: {heard:?}");
-        let heard = judge(
-            &[answer(&[record(
-                "skiff",
-                "2026-11-17T14:13:00Z",
-                true,
-                &json!({"call": true}),
-            )])],
-            HERE,
-            AT,
-        );
-        assert_eq!(heard.calls, ["skiff"], "a yes just fresh wasn't a call");
-    }
-
-    #[test]
-    fn a_record_dated_ahead_or_with_no_time_is_undated() {
-        for (measured_at, why) in [
-            ("2026-11-17T14:17:01Z", "a record from the future"),
-            ("not a time", "a record with no time"),
-            (
-                "999999999999999999-11-17T14:16:00Z",
-                "a record from a year past any calendar",
-            ),
-        ] {
-            for declares_call in [true, false] {
-                let heard = judge(
-                    &[answer(&[record(
-                        "skiff",
-                        measured_at,
-                        declares_call,
-                        &json!({"call": true}),
-                    )])],
-                    HERE,
-                    AT,
-                );
-                assert_eq!(
-                    heard,
-                    Heard {
-                        undated: vec!["skiff".to_owned()],
-                        ..Heard::default()
-                    },
-                    "{why} wasn't undated alone"
-                );
-            }
-        }
-        let heard = judge(
-            &[answer(&[record(
-                "skiff",
-                "2026-11-17T14:17:00Z",
-                true,
-                &json!({"call": true}),
-            )])],
-            HERE,
-            AT,
-        );
-        assert_eq!(heard.calls, ["skiff"], "a yes a minute ahead wasn't a call");
-    }
-
-    #[test]
-    fn a_name_keeps_only_a_host_names_letters() {
-        let heard = judge(
-            &[answer(&[
-                record("sk\u{1b}]52;c;aGk=\u{7}iff", NOW, false, &json!({})),
-                record("\u{1b}\u{7}", NOW, false, &json!({})),
-                record("pu\u{202e}n\u{200b}t", NOW, false, &json!({})),
-                record("<0>dinghy, skiff", NOW, false, &json!({})),
-                record("v2s-gcp.node_1", NOW, false, &json!({})),
-                record("sk\u{456}ff\u{5d0}\u{ff11}", NOW, false, &json!({})),
-                record("...--", NOW, false, &json!({})),
-                record("-.yawl", NOW, false, &json!({})),
-                record("_ketch", NOW, false, &json!({})),
-            ])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard.unseen,
-            [
-                "0dinghyskiff",
-                "punt",
-                "sk52caGkiff",
-                "skff",
-                "v2s-gcp.node_1"
-            ],
-            "a name kept what a host name holds none of, lost what it holds, \
-             or one not opening with a letter or digit was named"
-        );
-    }
-
-    #[test]
-    fn a_long_name_is_cut_at_a_host_names_most() {
-        let long = "s".repeat(10_000);
-        let heard = judge(
-            &[answer(&[record(&long, NOW, false, &json!({}))])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard.unseen,
-            ["s".repeat(64)],
-            "a name wasn't cut at 64 characters"
-        );
-    }
-
-    #[test]
-    fn records_past_the_most_machines_go_unnamed_but_a_call_among_them_counts() {
-        let mut records: Vec<Value> = (0..100)
-            .map(|n| record(&format!("m{n:03}"), NOW, false, &json!({})))
-            .collect();
-        records.push(record("skiff", NOW, true, &json!({"call": true})));
-        let heard = judge(&[answer(&records)], HERE, AT);
-        assert_eq!(heard.calls, ["skiff"], "a call past the most went unheard");
-        assert_eq!(
-            heard.unseen.len(),
-            MACHINES_AT_MOST,
-            "more machines were named than the most"
-        );
-        assert_eq!(
-            heard.unnamed,
-            100 - MACHINES_AT_MOST,
-            "the records passed over weren't counted"
-        );
-    }
-
-    #[test]
-    fn a_machine_named_before_the_most_keeps_its_strongest_record_after() {
-        let first: Vec<Value> = (0..MACHINES_AT_MOST)
-            .map(|n| record(&format!("m{n:03}"), NOW, false, &json!({})))
-            .collect();
-        let later = answer(&[
-            record("m000", NOW, true, &json!({})),
-            record("quiet", NOW, true, &json!({"call": false})),
-        ]);
-        let heard = judge(&[answer(&first), later], HERE, AT);
-        assert_eq!(
-            heard.untold,
-            ["m000"],
-            "a machine already named lost its later realm's stronger record"
-        );
-        assert_eq!(
-            heard.unnamed, 0,
-            "a machine past the most on no call was counted as unnamed"
-        );
-    }
-
-    #[test]
-    fn a_machine_past_the_most_counts_once_by_its_strongest_record() {
-        let first: Vec<Value> = (0..MACHINES_AT_MOST)
-            .map(|n| record(&format!("m{n:03}"), NOW, false, &json!({})))
-            .collect();
-        let work = answer(&[
-            record("over", NOW, false, &json!({})),
-            record("both", NOW, false, &json!({})),
-            record("late", NOW, true, &json!({})),
-        ]);
-        let home = answer(&[
-            record("over", NOW, false, &json!({})),
-            record("both", NOW, true, &json!({"call": false})),
-            record("late", NOW, true, &json!({"call": true})),
-        ]);
-        let heard = judge(&[answer(&first), work, home], HERE, AT);
-        assert_eq!(heard.calls, ["late"], "a call past the most went unheard");
-        assert_eq!(
-            heard.unnamed, 1,
-            "a machine past the most was counted by each record, not once by its strongest"
-        );
-    }
-
-    #[test]
-    fn a_machine_in_two_realms_is_named_once_by_its_strongest_record() {
-        let personal = answer(&[record("skiff", NOW, false, &json!({}))]);
-        let work = answer(&[record("skiff", NOW, true, &json!({"call": true}))]);
-        let heard = judge(&[personal, work], HERE, AT);
-        assert_eq!(
-            heard,
-            Heard {
-                calls: vec!["skiff".to_owned()],
-                ..Heard::default()
-            },
-            "a call in one realm didn't win over unseen in the other"
-        );
-        let heard = judge(
-            &[
-                answer(&[record("skiff", NOW, true, &json!({}))]),
-                answer(&[record("skiff", NOW, true, &json!({"call": false}))]),
-            ],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard,
-            Heard {
-                no_call: vec!["skiff".to_owned()],
-                ..Heard::default()
-            },
-            "a fresh no didn't win over untold"
-        );
-        // The stronger first, so the last record can't be what wins.
-        let heard = judge(
-            &[
-                answer(&[record("skiff", NOW, true, &json!({"call": true}))]),
-                answer(&[record("skiff", NOW, false, &json!({}))]),
-            ],
-            HERE,
-            AT,
-        );
-        assert_eq!(heard.calls, ["skiff"], "a later realm's weaker record won");
-        let first: Vec<Value> = (0..MACHINES_AT_MOST)
-            .map(|n| record(&format!("m{n:03}"), NOW, false, &json!({})))
-            .collect();
-        let heard = judge(
-            &[
-                answer(&first),
-                answer(&[record("over", NOW, true, &json!({"call": false}))]),
-                answer(&[record("over", NOW, false, &json!({}))]),
-            ],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard.unnamed, 0,
-            "past the most, a later realm's weaker record won"
-        );
-    }
-
-    #[test]
-    fn an_answer_that_isnt_a_list_of_machines_says_nothing() {
-        let heard = judge(
-            &[json!({"Err": "no such realm"}), json!("Machines")],
-            HERE,
-            AT,
-        );
-        assert_eq!(heard, Heard::default());
-    }
-}
+mod tests;
