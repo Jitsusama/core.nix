@@ -56,7 +56,7 @@ use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_w
 // Asked For reads the open misses the hour last kept (axes/asked.rs).
 pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
-use measures::{Class, Measure};
+use measures::{Class, Measure, nones_reader};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
 pub use owing::{
@@ -100,7 +100,8 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// sessions run; each owner line whose prefix opens `hour:` names who a
 /// measure asked of one owner goes to (see `measures::laid`), split at
 /// its first `=` as the tick splits it, and a run given none lays by the
-/// lines the machine's settings keep.
+/// lines the machine's settings keep. The line `nones=ADDRESS` names
+/// who reads a `None` here, which a finding's ask then says.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
@@ -168,12 +169,15 @@ fn is_stream(stream: &str, dev: u64, ino: u64) -> bool {
         .is_some_and(|(d, i)| d.parse() == Ok(dev) && i.parse() == Ok(ino))
 }
 
-/// The owner lines the hour lays by: those it was `given`, or, given
-/// none, those the machine's settings keep in the config folder of
-/// `home`, so a look by hand names whom the timer's hour asks. Kept
-/// lines that can't be read are said, and the look lays by none.
-fn owning_here(given: &[(String, String)], home: &Path) -> Vec<(String, String)> {
-    if !given.is_empty() {
+/// The owner lines the hour lays by: those it was `given`, or, for a
+/// `look` by hand given none, those the machine's settings keep in the
+/// config folder of `home`, so the look names whom the timer's hour
+/// asks. Kept lines that can't be read are said, and the look lays by
+/// none. A run that sends is the timer's, which is handed every line
+/// its settings hold: given none, its machine names no owner, and a
+/// file left by settings since changed mustn't name one for it.
+fn owning_here(given: &[(String, String)], home: &Path, look: bool) -> Vec<(String, String)> {
+    if !given.is_empty() || !look {
         return given.to_vec();
     }
     let config = config_home(home, std::env::var_os("XDG_CONFIG_HOME"));
@@ -208,7 +212,7 @@ fn hour(
     owning: &[(String, String)],
 ) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
-    let owning = &owning_here(owning, &home);
+    let owning = &owning_here(owning, &home, to.is_none());
     let now = now_ms() / 1000;
     // Only the timer's hour, which sends, is paused: a look by hand still
     // shows the card.
@@ -334,7 +338,14 @@ fn hour(
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
-    let told = file_asking(&mut ledger, &measures, &date, now, owners);
+    let told = file_asking(
+        &mut ledger,
+        &measures,
+        &date,
+        now,
+        owners,
+        nones_reader(owning),
+    );
     tell_shown(&ledger, now, &mut card);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are

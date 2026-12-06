@@ -17,6 +17,11 @@ use crate::hour::owing::asked_whole;
 /// measure, as the ledger files that measure's key.
 const HOUR: &str = "hour:";
 
+/// The prefix of the owner line that names who reads a `None` on this
+/// machine: no finding's key opens with it, so the tick and the day take
+/// it as any owner's, and the day says when that session is gone.
+const NONES: &str = "nones";
+
 /// The machine's owner lines as its settings write them for whoever
 /// routes by them, one `prefix=ADDRESS` a line, under the config folder.
 pub const KEPT: &str = "cadence/owners.txt";
@@ -39,6 +44,26 @@ pub fn line(said: &str) -> Option<(String, String)> {
 #[must_use]
 pub fn naming(said: &str) -> Option<(String, String)> {
     line(said).filter(|(_, address)| !address.trim().is_empty())
+}
+
+/// The address the owner `lines` name as the reader of a `None` on this
+/// machine, where one line's prefix is [`NONES`] and its address is one
+/// the mesh could send to: letters, digits and dashes. A finding needing
+/// no change closes by a `None` the hour counts from this machine's own
+/// messages, and a note to one address comes here only where its
+/// recipient lives here, so the hour's ask names this address.
+#[must_use]
+pub fn nones(lines: &[(String, String)]) -> Option<&str> {
+    lines
+        .iter()
+        .find(|(prefix, _)| prefix == NONES)
+        .map(|(_, address)| address.trim())
+        .filter(|address| {
+            !address.is_empty()
+                && address
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
 }
 
 /// The owner lines `file`, the machine's [`KEPT`], holds: what a run
@@ -151,7 +176,7 @@ pub fn first_owner(owner: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::{Class, HELD_BY_A_HOLD, heavy};
-    use super::{Measure, first_owner, kept, laid, laying_none, line};
+    use super::{Measure, first_owner, kept, laid, laying_none, line, nones};
 
     /// A measure kept as `key`, its own owner `owner`, one line behind it
     /// naming an owner of its own.
@@ -345,6 +370,32 @@ mod tests {
             Some(lines(&["hour:apps:launcher=SPEED", "crashes=KEEPER"])),
             "the kept lines weren't read as the flags are"
         );
+    }
+
+    #[test]
+    fn the_reader_of_a_none_is_the_address_its_own_line_names() {
+        assert_eq!(
+            nones(&lines(&[
+                "hour:nones=HOURS",
+                "nones=READER",
+                "crashes=KEEPER"
+            ])),
+            Some("READER"),
+            "the line naming who reads a None wasn't taken, or another's was"
+        );
+        for none in [
+            "crashes=KEEPER",
+            "nones=",
+            "nones= ",
+            "nones=A B",
+            "nones=#group",
+        ] {
+            assert_eq!(
+                nones(&lines(&[none])),
+                None,
+                "`{none}` named an address the ask would send a None to"
+            );
+        }
     }
 
     #[test]

@@ -1050,16 +1050,11 @@ fn the_run_sending_the_card_keeps_the_hour_and_owes_its_drag() {
     );
 }
 
-/// A measure is owed to whom the machine's owner lines name for it, not
-/// to the owner the program that wrote its figure names: the launcher's
-/// opening time went on asking the address its seat had left. The journal
-/// is told what each line moved and which moved nothing, and a look by
-/// hand lays by the lines the machine's settings keep, as the timer's
-/// hour is handed them.
-#[test]
-fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
-    let account = account();
-    let apps = account.path().join("state/apps-under-load");
+/// His apps' hour as apps-under-load keeps it in `account`, written now:
+/// the launcher's opening time past its target and owed to the address
+/// its seat had left, and a call's figure past its own.
+fn apps_hour(account: &Path) {
+    let apps = account.join("state/apps-under-load");
     fs::create_dir_all(&apps).expect("apps-under-load's folder");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1075,6 +1070,52 @@ fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
         .to_string(),
     )
     .expect("his apps' hour");
+}
+
+/// Only a look by hand reads the owner lines the machine's settings
+/// keep. The timer's hour is handed every line its settings hold, so one
+/// handed none lays by none, whatever a file left by earlier settings
+/// says; and a look whose kept lines can't be read says so and lays by
+/// none, rather than failing or passing for a machine naming no owner.
+#[test]
+fn only_a_look_by_hand_reads_the_owner_lines_the_settings_keep() {
+    let account = account();
+    apps_hour(account.path());
+    let config = account.path().join("config/cadence");
+    fs::create_dir_all(&config).expect("cadence's config folder");
+    fs::write(config.join("owners.txt"), "hour:apps:launcher=KEPT\n").expect("the kept lines");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let ledger = fs::read_to_string(account.path().join("state/cadence/findings.jsonl"))
+        .expect("the ledger");
+    assert!(
+        ran.status.success() && !said.contains("KEPT") && !ledger.contains("KEPT"),
+        "a run that sends, handed no owner line, laid by the file its settings keep: \
+         {said}\n{ledger}"
+    );
+    fs::remove_file(config.join("owners.txt")).expect("the kept lines gone");
+    fs::create_dir(config.join("owners.txt")).expect("a folder where the lines were");
+    let looked = hour(account.path(), &[]);
+    let said = String::from_utf8_lossy(&looked.stderr);
+    assert!(
+        looked.status.success()
+            && said.contains("couldn't be read, so this look lays by none")
+            && !said.contains("the owner line"),
+        "a look whose kept owner lines can't be read failed, didn't say so, or laid by \
+         some: {said}"
+    );
+}
+
+/// A measure is owed to whom the machine's owner lines name for it, not
+/// to the owner the program that wrote its figure names: the launcher's
+/// opening time went on asking the address its seat had left. The journal
+/// is told what each line moved and which moved nothing, and a look by
+/// hand lays by the lines the machine's settings keep, as the timer's
+/// hour is handed them.
+#[test]
+fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
+    let account = account();
+    apps_hour(account.path());
 
     // The second is a line for the day's findings, which lays no measure
     // and isn't the hour's to speak of; the third is typed wrong.
