@@ -1150,7 +1150,8 @@ impl<'a> Unsaid<'a> {
 /// run is said, its riders aboard. A yield says nothing of whether
 /// the remote takes this train's ref, so it doesn't end the wait
 /// either: the count stops for the time yielded and goes on after,
-/// and only a cut starts it afresh. That cut asks of each rider
+/// and only a cut starts it afresh. The wait for a builder stops
+/// with it (`Splitting::yields`), as a yield tries none. That cut asks of each rider
 /// again first (`asked_again`), told of the yield by this train or
 /// by what an earlier one kept of it.
 fn cut_for_a_run(
@@ -1178,6 +1179,7 @@ fn cut_for_a_run(
         OnMain::Yields(why) => {
             unsaid.yielded.get_or_insert(now);
             unsaid.waited = true;
+            splitting.yields(now);
             say!("merge-net: the train cuts nothing, as {why}; it reads again after a pause");
             (unsaid.pause)(UNTAKEN_PAUSE);
             return Ok(None);

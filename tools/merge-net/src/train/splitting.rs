@@ -52,6 +52,9 @@ pub(super) struct Splitting {
     /// When the first of the candidates in a row no builder took ended;
     /// none since one was taken.
     untaken_since: Option<u64>,
+    /// When the train first yielded to a run another checkout says
+    /// since a candidate last went untaken; none where it hasn't.
+    yielded_since: Option<u64>,
     /// Whether the candidate riding now is an urgent rider's, ahead of the
     /// search ([`Splitting::ahead`]).
     riding_ahead: bool,
@@ -126,6 +129,7 @@ impl Splitting {
             fell_alone: !twice,
             turned: false,
             untaken_since: None,
+            yielded_since: None,
             riding_ahead: false,
         };
         if twice { After::AllFall } else { After::Falls }
@@ -135,8 +139,14 @@ impl Splitting {
     /// again with its riders aboard and its search as it was, rather than
     /// that candidate's riders falling. Once candidates have gone untaken
     /// for `UNTAKEN_FOR` the search starts afresh, as those riders fall.
+    /// A train that yields tries no builder, so the time since it first
+    /// yielded isn't counted (`yields`): a run elsewhere that outlasts
+    /// the wait would else fall them after two tries a yield apart.
     pub(super) fn untaken(&mut self, now: u64) -> bool {
-        let since = *self.untaken_since.get_or_insert(now);
+        let yielded = self.yielded_since.take();
+        let yielded = yielded.map_or(0, |at| now.saturating_sub(at));
+        let since = self.untaken_since.map_or(now, |since| since + yielded);
+        self.untaken_since = Some(since);
         if now.saturating_sub(since) < UNTAKEN_FOR {
             return true;
         }
@@ -152,6 +162,13 @@ impl Splitting {
     /// refusal drops every rider, a boarder whose red it isn't among them.
     pub(super) fn clear(&self) -> bool {
         self.suspects.is_empty() && !self.fell_alone && !self.turned && self.untaken_since.is_none()
+    }
+
+    /// The train yielded at `now` to the run another checkout says,
+    /// so the wait for a builder stands still from the first such
+    /// yield to the next candidate none takes (`untaken`).
+    pub(super) fn yields(&mut self, now: u64) {
+        self.yielded_since.get_or_insert(now);
     }
 
     /// A builder took a candidate, whatever it found.
