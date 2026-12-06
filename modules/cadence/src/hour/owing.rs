@@ -16,6 +16,7 @@ use crate::findings::Entry;
 use crate::owe::{self, Owed};
 
 pub mod shown;
+mod worse;
 
 pub use shown::{held_to_a_fix, hold_forgotten_by, hold_holder};
 
@@ -1504,6 +1505,9 @@ pub fn file_asking(
     let mut told = Vec::new();
     for (m, one) in filings {
         let Some((heard, owner_moved)) = heard_or_moved(ledger, &one, &mut moves, now) else {
+            // An ask still open is asked nothing more, but for one told
+            // again once an hour reads worse than any its owner heard of.
+            told.extend(worse::told(ledger, m, &one, date, now));
             continue;
         };
         if waits.contains(&one.key) {
@@ -1536,6 +1540,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
+            e.most_told = worse::kept(m);
             e.names = heard;
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
