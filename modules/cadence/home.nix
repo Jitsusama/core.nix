@@ -480,9 +480,10 @@ in
     };
 
     # A newline would split one owner into lines the flags never had, and an
-    # `=` in a prefix would move where the tick and a reader split it. A `%`
-    # or `$` systemd would expand in each unit's ExecStart, which no shell
-    # reads, and a bare `hour:` would name every measure of the hour's.
+    # `=` in a prefix would move where the tick and a reader split it. In
+    # each unit's ExecStart, which no shell reads, systemd reads a `%` as a
+    # specifier and may take a `$` for a variable, and a bare `hour:` would
+    # name every measure of the hour's.
     assertions = lib.mapAttrsToList (prefix: address: {
       assertion =
         prefix != "hour:"
