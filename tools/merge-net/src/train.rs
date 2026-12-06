@@ -182,7 +182,11 @@ fn fell_folder(root: &Path) -> PathBuf {
 ///
 /// # Errors
 ///
-/// When its file can't be written.
+/// When its file can't be written. It is written in place, so a
+/// write that failed, as on a full disk, may leave it empty: what
+/// is left is taken away, which needs no room, since a file that
+/// reads as no rider closes every run to a change beside it
+/// (`beside`) until somebody takes it away.
 pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
     let riders = riders_folder(root);
     fs::create_dir_all(&riders)?;
@@ -193,10 +197,10 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "shares": rider.shares,
         "tell": rider.tell,
     });
-    fs::write(
-        riders.join(format!("{}.json", rider.head)),
-        format!("{said}\n"),
-    )
+    let file = riders.join(format!("{}.json", rider.head));
+    fs::write(&file, format!("{said}\n")).inspect_err(|_| {
+        let _ = fs::remove_file(&file);
+    })
 }
 
 /// Every rider, in the order they ride: urgent ones first, then those
@@ -233,7 +237,7 @@ fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
 /// The rider `file` holds, where it reads as one.
 fn rider_in(file: &Path) -> Option<Rider> {
     // A file that can't be read is no rider the train can ride with,
-    // as one a full disk left empty: `riders_read` names it.
+    // as one written by half: `riders_read` names it.
     let said: Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
     Some(Rider {
         head: said["head"].as_str()?.to_owned(),
