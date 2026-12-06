@@ -26,10 +26,12 @@
 //! candidate, is taken back unless the train holds the right of way.
 //! A way out asks one push. Where git itself failed that, the
 //! remote has answered, so what is up is read and the names still
-//! there are taken away with one more. Where it was stopped at its
-//! bound the way out asks no more, as the next run waits on it: the
-//! names stay kept, and the next run's push, or the next ride's
-//! beginning, reads what is up and takes them away.
+//! there are taken away with one more: a link that stalls just
+//! after that answer still costs the way out each ask's bound, the
+//! price of reading where the remote answers. Where it was stopped
+//! at its bound the way out asks no more, as the next run waits on
+//! it: the names stay kept, and the next run's push, or the next
+//! ride's beginning, reads what is up and takes them away.
 //! A ref left up for the next run stays up while the train waits
 //! with no run, as where its net is held, though the right of way
 //! lapses meanwhile: the age its name gives is all that bounds it.
@@ -256,7 +258,7 @@ pub(super) enum Said {
 pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
     let read = || {
         up(git).map_err(|why| {
-            let why = one_line(&why);
+            let why = heard(&why);
             format!("whether another checkout's train runs couldn't be read from the remote: {why}")
         })
     };
