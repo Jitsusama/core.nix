@@ -1,21 +1,28 @@
-//! Since when each realm's node has given no answer of what its cells
-//! sense, kept between rounds so a node that is only starting ends no
-//! round short.
+//! Since when each realm's node has given no answer, kept between
+//! rounds so a node that is only starting ends no round short.
 //!
 //! A machine takes a new node now and then, and the node answers
 //! nothing while it starts: fourteen seconds after one began it still
 //! hadn't, as seen. A round made meanwhile reads nothing for that
 //! realm, which is no failure of the reader's, and a unit that failed
 //! at each such start would be read as one that needs looking at. So a
-//! silence counts against a round only once it has lasted
-//! [`STARTS_WITHIN`], counted from the round that first met it and kept
-//! in the reader's state folder (`silent.json`). A node that answers
-//! is forgotten, so its next silence starts over.
+//! silence ends no round short while the round after it still comes
+//! within [`STARTS_WITHIN`] of the round that first met it
+//! ([`starts`]): a node down for good is said within that time, and
+//! where rounds come further apart than it, at the first, since no
+//! round would come to say it sooner.
 //!
-//! When a silence began is known only from that file. Where it can't
-//! be read or kept, no silence is given any time: a reader that could
-//! never write the file would otherwise take a node down for good as
-//! one forever starting.
+//! A start is one silence, not a run of them, so an answer forgets
+//! nothing: a node that dies and comes back is counted from its first
+//! silence until it has gone unmet silent for a round's wait and
+//! [`STARTS_WITHIN`] more ([`Silent::turn`]). That lets go as well of
+//! a silence met before the reader itself was away, as over a
+//! shutdown, which says nothing of how long the node gave no answer.
+//!
+//! When a silence began is known only from the reader's state folder
+//! (`silent.json`). Where that can't be read or kept, no silence is
+//! given any time: a reader that could never write the file would
+//! otherwise take a node down for good as one forever starting.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,16 +31,25 @@ use std::path::{Path, PathBuf};
 
 use crate::kept;
 
-/// How long a node may give no answer before its silence ends a round
-/// short, in seconds: several times what a node takes to start, and a
-/// few of the reader's rounds, which come a minute apart at the least.
+/// How long after a node's first silent round a later one may still
+/// end no round short, in seconds: several times what a node takes to
+/// start.
 pub const STARTS_WITHIN: u64 = 300;
 
-/// When each realm's node was first met giving no answer, in seconds
-/// since the epoch, by the realm.
+/// Whether a silence that has `lasted` so many seconds is one a node
+/// that is starting may give, the reader's rounds coming `every`
+/// seconds apart: whether the next round still comes within
+/// [`STARTS_WITHIN`] of the first that met it.
+#[must_use]
+pub fn starts(lasted: u64, every: u64) -> bool {
+    lasted.saturating_add(every) <= STARTS_WITHIN
+}
+
+/// When each realm's node was first and last met giving no answer, in
+/// seconds since the epoch, by the realm.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Silent {
-    since: BTreeMap<String, u64>,
+    met: BTreeMap<String, (u64, u64)>,
 }
 
 /// The silences' file in the reader's state `folder`.
@@ -50,38 +66,45 @@ impl Silent {
             Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(why) => return Err(why.to_string()),
         };
-        let since = serde_json::from_str(&text).map_err(|why| why.to_string())?;
-        Ok(Self { since })
+        let met = serde_json::from_str(&text).map_err(|why| why.to_string())?;
+        Ok(Self { met })
+    }
+
+    /// Lets go, at `now`, of each silence last met longer ago than a
+    /// round's wait of `every` seconds and [`STARTS_WITHIN`] more: its
+    /// node has answered since for as long as one is given to start,
+    /// or no round was made to ask it. One stamped ahead of the clock
+    /// is held as met now, so a clock set back gives it
+    /// [`STARTS_WITHIN`] more and never holds it short of that for
+    /// good.
+    pub fn turn(&mut self, now: u64, every: u64) {
+        let kept = every.saturating_add(STARTS_WITHIN);
+        for (since, last) in self.met.values_mut() {
+            (*since, *last) = ((*since).min(now), (*last).min(now));
+        }
+        self.met.retain(|_, (_, last)| now - *last <= kept);
     }
 
     /// Takes that `realm`'s node gave no answer at `now`, and says how
-    /// many seconds it has given none: nought at the first. A silence
-    /// stamped ahead of the clock is counted from `now`, so a clock set
-    /// back gives it [`STARTS_WITHIN`] more and never holds it short of
-    /// that for good.
-    pub fn lasted(&mut self, realm: &str, now: u64) -> u64 {
-        let since = self.since.entry(realm.to_owned()).or_insert(now);
-        if *since > now {
-            *since = now;
-        }
+    /// many seconds since it was first met giving none: nought at the
+    /// first.
+    pub fn met(&mut self, realm: &str, now: u64) -> u64 {
+        let (since, last) = self.met.entry(realm.to_owned()).or_insert((now, now));
+        *since = (*since).min(now);
+        *last = now;
         now - *since
-    }
-
-    /// Takes that `realm`'s node answered, so its next silence is new.
-    pub fn answered(&mut self, realm: &str) {
-        self.since.remove(realm);
     }
 
     /// Forgets every realm `named` doesn't hold, so a realm the machine
     /// left leaves no silence behind.
     pub fn keep_only(&mut self, named: impl Fn(&str) -> bool) {
-        self.since.retain(|realm, _| named(realm));
+        self.met.retain(|realm, _| named(realm));
     }
 
     /// Keeps the silences at `file`, its owner's alone, or leaves no
     /// file where there are none.
     pub fn keep(&self, file: &Path) -> io::Result<()> {
-        if self.since.is_empty() {
+        if self.met.is_empty() {
             return match fs::remove_file(file) {
                 Err(why) if why.kind() != io::ErrorKind::NotFound => Err(why),
                 _ => Ok(()),
@@ -89,7 +112,7 @@ impl Silent {
         }
         kept::write(
             file,
-            &serde_json::to_vec(&self.since).map_err(io::Error::other)?,
+            &serde_json::to_vec(&self.met).map_err(io::Error::other)?,
         )
     }
 }
@@ -101,27 +124,67 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_silence_is_counted_from_the_round_that_first_met_it_and_anew_once_answered() {
+    fn a_silence_is_counted_from_its_first_round_whatever_answered_between() {
         let mut silent = Silent::default();
         for (now, lasted) in [(1000, 0), (1060, 60), (1300, 300)] {
-            assert_eq!(silent.lasted("work", now), lasted, "at {now}");
+            assert_eq!(silent.met("work", now), lasted, "at {now}");
         }
         assert_eq!(
-            silent.lasted("home", 1300),
+            silent.met("home", 1300),
             0,
             "another realm's silence is its own"
         );
-        silent.answered("work");
+        // Rounds its node answered say nothing of it until it has gone
+        // unmet a round's wait and five minutes more.
+        silent.turn(1660, 60);
         assert_eq!(
-            silent.lasted("work", 1360),
-            0,
-            "one that answered between is silent anew"
+            silent.met("work", 1660),
+            660,
+            "one last met six minutes ago is the same silence still"
         );
+        silent.turn(2021, 60);
         assert_eq!(
-            (silent.lasted("work", 900), silent.lasted("work", 960)),
+            (silent.met("work", 2021), silent.met("home", 2021)),
+            (0, 0),
+            "and one second past that it is let go, so the next is new"
+        );
+    }
+
+    #[test]
+    fn a_silence_stamped_ahead_of_the_clock_is_held_as_met_now() {
+        let mut silent = Silent::default();
+        silent.met("work", 5000);
+        silent.turn(900, 60);
+        assert_eq!(
+            (silent.met("work", 900), silent.met("work", 960)),
             (0, 60),
-            "a silence stamped ahead of the clock is counted from now, and on from there"
+            "it is counted from now, and on from there"
         );
+        silent.met("home", 5000);
+        assert_eq!(
+            silent.met("home", 4000),
+            0,
+            "as is one met before the clock was turned"
+        );
+    }
+
+    #[test]
+    fn a_silence_may_be_a_start_only_while_the_next_round_comes_within_five_minutes() {
+        for (lasted, every, may) in [
+            (0, 60, true),
+            (240, 60, true),
+            (241, 60, false),
+            (0, 300, true),
+            (1, 300, false),
+            (0, 301, false),
+            (0, u64::MAX, false),
+        ] {
+            assert_eq!(
+                starts(lasted, every),
+                may,
+                "{lasted} s silent, rounds {every} s apart"
+            );
+        }
     }
 
     #[test]
@@ -134,8 +197,9 @@ mod tests {
             "none kept is none"
         );
         let mut silent = Silent::default();
-        silent.lasted("work", 1000);
-        silent.lasted("gone", 1000);
+        silent.met("work", 1000);
+        silent.met("work", 1060);
+        silent.met("gone", 1000);
         silent.keep_only(|realm| realm == "work");
         silent.keep(&file).expect("they are kept");
         assert_eq!(
@@ -148,7 +212,7 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o600, "the silences are their owner's alone");
-        silent.answered("work");
+        silent.keep_only(|_| false);
         silent.keep(&file).expect("none are kept");
         assert_eq!(
             fs::read_dir(folder.path())

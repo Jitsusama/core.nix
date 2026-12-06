@@ -8,7 +8,8 @@ use std::path::Path;
 
 /// Writes `kept` at `file`, its owner's alone, through a file beside it
 /// that is renamed over it, so a round that ends midway leaves the file
-/// as the last round kept it.
+/// as the last round kept it. The file beside it is named for one
+/// whose name ends `.json`, as each the reader keeps does.
 pub fn write(file: &Path, kept: &[u8]) -> io::Result<()> {
     let beside = file.with_extension("json.new");
     let mut draft = fs::OpenOptions::new()

@@ -50,7 +50,8 @@ fn help() -> Help {
     )
     .option(
         "--every SECONDS",
-        "how often its rounds are made, which it then says itself the source's receptor by",
+        "how often its rounds are made, which it then says itself the source's receptor by \
+         and judges by whether a node that gave no answer may be starting",
     )
     .option(
         "--off",
@@ -62,12 +63,12 @@ fn help() -> Help {
     )
     .exit(
         Exit::Failed,
-        "a host was read nothing of, or a node gave no answer for five minutes or didn't \
-         take what was found",
+        "a host was read nothing of, or a node didn't answer or take what was found and \
+         isn't one that may be starting",
     )
     .exit(
         Exit::Unavailable,
-        "no realm's node said what its cells sense, and none of them is newly silent",
+        "no realm's node said what its cells sense, and not every one may be starting",
     )
     .exit(
         Exit::Config,
@@ -223,8 +224,10 @@ fn round(asked: &Asked) -> Result<(), Failure> {
     }
     .make(&mut io::stderr().lock());
     // A node newly silent may be one starting, which is no failure of
-    // the reader's: the round ends well, having said what it met.
-    if outcome.answered.is_empty() && outcome.starting.is_empty() {
+    // the reader's: where that is all the round met, it ends well,
+    // having said so. One node past a start's time among them is
+    // nobody to ask, as before.
+    if outcome.answered.is_empty() && outcome.short().is_some() {
         return Err(
             Failure::new(Exit::Unavailable, "no node said what its cells sense")
                 .because(format!("asked of {}", asked.realms.join(", ")))

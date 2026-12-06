@@ -14,10 +14,12 @@
 //! cell on mycelium's networks whose record says how many units are
 //! wanted of it.
 //!
-//! A node that gives no answer is left out of the round, and ends it
-//! short only once it has given none for five minutes: a node that is
-//! starting, as one is each time its machine takes a new one, is no
-//! failure of the reader's (silent.rs).
+//! A node that gives no answer is left out of the round. It ends the
+//! round no shorter while the round after still comes within five
+//! minutes of its first silence: a node that is starting, as one is
+//! each time its machine takes a new one, is no failure of the
+//! reader's (silent.rs). A reader not told how often its rounds are
+//! made gives no silence that time.
 //!
 //! A host's program is run as `PROGRAM read`, the wanted units a JSON
 //! line each on its input, and says what each holds now a JSON line each
