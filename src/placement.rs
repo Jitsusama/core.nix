@@ -3406,14 +3406,72 @@ pub(crate) mod tests {
                 "and before one {how}, whatever room that one has"
             );
         }
+        let (_, loaded) = idle_and_loaded();
         let both_over = [
             over(osprey, &[Limit::Memory]),
-            over(machine("tern", "linux", 4, &[]), &[Limit::Memory]),
+            over(loaded, &[Limit::Memory]),
         ];
         assert_eq!(
             placed(&place(&needing(Vec::new()), &both_over)),
             Some("tern"),
-            "ranked with others for what else is so of it, it goes after those of them not cordoned"
+            "ranked with others for what else is so of it, it goes after those of them not \
+             cordoned, though it has a taint's weight more headroom than they"
+        );
+    }
+
+    // Our council 000076 (2026-12-06): a cordon ordered ahead of all else
+    // sent a run to cores just claimed while the cordoned machine's stood
+    // free, work past what it prefers and cloud work to an older kit.
+    // Each leaves the work worse placed, so a cordon orders only machines
+    // alike in all placement orders ahead of headroom.
+    #[test]
+    fn a_cordon_yields_to_cores_free_to_what_work_prefers_and_to_a_newer_kit() {
+        let (_, loaded) = idle_and_loaded();
+        let osprey = machine("osprey", "linux", 60, &["work"]);
+        let realm = [
+            cordoned(with_runs(osprey, 2, None, None)),
+            with_runs(loaded, 2, None, None),
+        ];
+        let mut starts = Starts::default();
+        starts.ran("tern", 4, now());
+        let claimed = starts.loads(&realm, std::iter::empty(), now());
+        let went = |work: &Work, loads: &Loads| {
+            let kits = (&[][..], &Kits::default());
+            let run = Weights::for_a_run();
+            let decision = decide_at(work, &realm, loads, kits, now(), &mut first, &run);
+            placed(&decision.placement).map(str::to_owned)
+        };
+        let run = needing(vec![cores(3)]);
+        assert_eq!(
+            (went(&run, &Loads::new()), went(&run, &claimed)),
+            (Some("tern".to_owned()), Some("osprey".to_owned())),
+            "a run both have the cores for leaves the cordoned one alone, and one whose cores \
+             a run just placed on the other takes goes where they are free"
+        );
+        let preferring = Work {
+            prefers: vec![Need::Reach("work".to_owned())],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            went(&preferring, &Loads::new()).as_deref(),
+            Some("osprey"),
+            "work preferring what only the cordoned machine has still goes to it"
+        );
+
+        let realm = [
+            cordoned(carrying("osprey", 30, "/nix/store/bbbb-kit-2")),
+            carrying("tern", 4, "/nix/store/aaaa-kit-1"),
+        ];
+        let mut kits = Kits::default();
+        let kept = (
+            kits.hear(&realm[1..], "2026-12-01T00:00:00Z".parse().expect("a time")),
+            kits.hear(&realm, "2026-12-03T00:00:00Z".parse().expect("a time")),
+        );
+        assert!(kept.0.is_none() && kept.1.is_none(), "no file keeps them");
+        assert_eq!(
+            among_kits(&needing(vec![Need::Cloud]), &realm, &kits),
+            ["osprey"],
+            "cloud work goes to the newest kit's machine alone, cordoned or not"
         );
     }
 
@@ -3463,6 +3521,17 @@ pub(crate) mod tests {
                 "work {how} isn't placed past its room, so no start goes to the cloud instead"
             );
         }
+        let mut refusing = machine("osprey", "linux", 60, &[]);
+        refusing.declared.as_mut().expect("declared").taints = vec![Taint {
+            key: "cordoned".to_owned(),
+            effect: Effect::Never,
+            why: "it is to be emptied".to_owned(),
+        }];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &[refusing])),
+            None,
+            "said as `never` the key refuses as any taint does: only `prefer_not` ranks"
+        );
     }
 
     // Only the key `cordoned` ranks. The mutant `every-prefer-not-ranks`,

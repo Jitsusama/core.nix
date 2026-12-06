@@ -609,17 +609,26 @@ mod tests {
     }
 
     // Placement passes a machine kept lively or cordoned on purpose: read
-    // as herds and regrets, those would tune the weights to undo it.
+    // as herds and regrets, those would tune the weights to undo it. One
+    // cordoned is passed so only for a machine that isn't.
     #[test]
     fn placements_kept_off_a_machine_kept_lively_or_cordoned_are_no_herd_nor_regret() {
-        let marks: [fn(&mut Judgement); 2] =
-            [|one| one.kept_lively = true, |one| one.cordoned = true];
-        for (mark, how) in marks.into_iter().zip(["kept lively", "cordoned"]) {
+        let marks: [fn(&mut [Judgement]); 3] = [
+            |all| all[1].kept_lively = true,
+            |all| all[1].cordoned = true,
+            |all| all.iter_mut().for_each(|one| one.cordoned = true),
+        ];
+        let told = [
+            (0, "kept lively"),
+            (0, "cordoned"),
+            (1, "cordoned as the chosen is"),
+        ];
+        for (mark, (counted, how)) in marks.into_iter().zip(told) {
             let mut records = Vec::new();
             for at in ["03:00:00", "03:00:20", "03:00:50"] {
                 let at = format!("2026-11-16T{at}Z");
                 let mut record = placed(&at, "kestrel", &[("kestrel", 1.0), ("skiff", 2.0)]);
-                mark(&mut record.decision.judged[1]);
+                mark(&mut record.decision.judged);
                 records.push(record);
             }
             let readings = [reading(
@@ -629,9 +638,9 @@ mod tests {
             let hindsight = judge(&records, &readings);
             assert_eq!(hindsight.judged, 1, "the first is judged");
             assert_eq!(
-                (hindsight.herds, hindsight.regrets),
-                (Vec::new(), Vec::new()),
-                "the room of a machine {how} is room placement passes on purpose"
+                (hindsight.herds.len(), hindsight.regrets.len()),
+                (counted, counted),
+                "work kept from a roomier machine {how} counts as that many herds and regrets"
             );
         }
     }
