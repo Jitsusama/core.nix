@@ -7517,10 +7517,16 @@ seconds, the time an end is held, and said gone at the first look
 after, looks being a second apart: a session that ends and is said
 again within that, as an older end's is, moved them twice, and the
 node that tells stubs sent a stub of it and ended the stub for each
-return. A link stands where one was let in and none has dropped since.
-One whose link drops is said gone within a look, whether or not a
-presence is still held through it, since for as long as it is named
-the node that tells stubs tells this machine none of its sessions.
+return. A link stands where one was let in and none has dropped
+since, and no session of its machine is held out of reach. One whose
+link drops is said gone within a look, whether or not a presence is
+still held through it, since for as long as it is named the node that
+tells stubs tells this machine none of its sessions. A link that ends
+marking no drop, as one killed outright or stopped with its node
+does, is known gone by a session held through it, marked out of
+reach; where none was left, its machine is named until the 20
+seconds are up. At the 256, a machine found comes before one named
+still.
 Nothing is held in the store for this: the session's end is carried
 out as it comes. The end hearing it bounds them: it keeps the first
 256 that are a machine's name as a way's is, of letters, digits, `-`,

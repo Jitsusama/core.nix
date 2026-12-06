@@ -3354,10 +3354,18 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
 
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
-/// dropped since ([`End::leave`]). A link handed over is no drop, and
-/// the one that took its place was let in after. One killed outright
-/// marks nothing, so it reads as standing until the next is let in:
-/// what waits on this waits no longer than its own time.
+/// dropped since ([`End::leave`]). One that a newer link took over
+/// marks its drop before the newer is let in, so the newer stands. A
+/// drop stamped at the millisecond the next link was let in reads as
+/// one since, as does any where the clock was set back between the
+/// two: nothing waits for that link then, as nothing did before
+/// there was a wait. Some ends mark no drop: a link killed outright,
+/// one stopped with its node, one whose machine handed over, and one
+/// whose mark couldn't be written. Such a link reads as standing
+/// until the next is let in, so what waits on this asks too whether
+/// a session of the machine is held out of reach
+/// ([`stubs::out_of_reach`]), which each of those but the first
+/// marks, and waits no longer than its own time either way.
 fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
 }
@@ -9087,8 +9095,11 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         let found = stubs::linked(&reading.presences, &self.other);
+        // A node that stops ends its links with no drop marked, and
+        // marks each session held through them out of reach.
+        let lost = stubs::out_of_reach(&reading.presences);
         let store = &self.store;
-        let stands = |machine: &str| link_stands(store, machine);
+        let stands = |machine: &str| !lost.contains(machine) && link_stands(store, machine);
         let links = self.linked.saying(found, stands, ENDS_AFTER);
         if links == self.linked.here {
             return Ok(());

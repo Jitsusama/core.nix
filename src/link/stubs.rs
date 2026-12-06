@@ -239,7 +239,7 @@ impl Linked {
     /// now ([`linked`]): each of them, and each it said last that is
     /// found no longer, while this machine's own link with it `stands`
     /// and it has stayed out for less than `held`; [`MOST`] at most,
-    /// in the order of their names.
+    /// those found first, in the order of their names.
     ///
     /// A sibling's end may say its one session ended and say it again
     /// a moment on, and its machine said gone and back had the node
@@ -269,10 +269,13 @@ impl Linked {
             }
         }
         self.leaving = leaving;
+        // Those found come first at the bound: one with no session
+        // left takes no place from one that has.
+        let room = MOST.saturating_sub(found.len());
         let said: BTreeSet<String> = (found.into_iter())
-            .chain(self.leaving.keys().cloned())
+            .chain(self.leaving.keys().take(room).cloned())
             .collect();
-        said.into_iter().take(MOST).collect()
+        said.into_iter().collect()
     }
 
     /// Whether a machine said still is due to be said gone: it stayed
@@ -325,6 +328,18 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
         .filter(|machine| *machine != there)
         .collect();
     names.into_iter().take(MOST).map(str::to_owned).collect()
+}
+
+/// The machines a session of which is among `presences` marked out of
+/// reach: no link of this machine's own with one of them stands,
+/// whatever else says so, since a link that ends, or a node that stops
+/// with its links, marks each session held through it.
+pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
+    presences
+        .iter()
+        .filter(|presence| presence.unreachable_since.is_some())
+        .filter_map(|presence| presence.elsewhere.as_deref())
+        .collect()
 }
 
 /// What `there` is told of `reading`'s sessions at `now`, in
