@@ -276,9 +276,18 @@ function unseenCharacter(character) {
     return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
 }
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
-// The last unit a plain letter, digit or mark of ASCII may be, none of
-// which takes a form but a keycap's digit, said as its digit here.
-const ASCII_LAST = 0x7f;
+// The units a form is kept behind: the symbols and pictographs from the
+// general punctuation on, emoji's halves among them, and the copyright
+// and registered signs. A letter of any script takes none of these forms
+// but a few Myanmar and Phags-pa bases, which lose only the form, so one
+// behind a letter, a digit or a lookalike is escaped and no run of them
+// carries bytes unseen behind each letter; a keycap's digit is said as
+// its digit.
+const FORMS_FROM = "\u2000";
+const FORMS_ALSO = ["\u00a9", "\u00ae"];
+function takesForm(unit) {
+    return unit >= FORMS_FROM || FORMS_ALSO.includes(unit);
+}
 function quoted(words) {
     const json = JSON.stringify(words)
         .replace(UNSEEN, unitsEscaped)
@@ -290,9 +299,9 @@ function quoted(words) {
         .map(character => (unseenCharacter(character) ? unitsEscaped(character) : character))
         .join("")
         .replace(SELECTORS, (run, at, all) =>
-            all.charCodeAt(at - 1) <= ASCII_LAST
-                ? unitsEscaped(run)
-                : run[0] + unitsEscaped(run.slice(1)),
+            takesForm(all.charAt(at - 1))
+                ? run[0] + unitsEscaped(run.slice(1))
+                : unitsEscaped(run),
         );
 }
 // A unit as JSON escapes it: four hexadecimal digits.
@@ -430,49 +439,6 @@ function windowStartSaid(quest, words, shown) {
         `sessions: ${idSaid(quest, shown)} starts in a window, ` +
         `since ${wordsSaid(words, shown)}`
     );
-}
-
-// What of a session's record's `env` it's started with again (Sessions's
-// startedWith): each name in `passed` whose value is a plain word, as
-// NAME=value, and the journal line saying what was left out, or "" when
-// nothing was. The names left out come from the record as the harness
-// wrote it, so the line says them quoted (wordsSaid), cut at `shown`.
-// Those `passed` names, a fence among them, are always said, first, so
-// one that didn't survive is never hidden; of the rest, the first
-// NAMES_SAID and how many more, so a record of many can't make one line
-// past what the journal takes whole. A fence left out starts it under the
-// strict fence, never none, so a fenced session never comes back unfenced.
-// An env that's no object names only itself, said as its JSON.
-const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
-const NAMES_SAID = 5;
-const FENCE = "PI_SANDBOX";
-function startedAgain(id, given, passed, shown) {
-    if (given === undefined || given === null) {
-        return { kept: [], said: "" };
-    }
-    const names =
-        typeof given === "object" && !Array.isArray(given) ? Object.keys(given) : [given];
-    const kept = passed.filter(
-        name =>
-            names.includes(name) &&
-            typeof given[name] === "string" &&
-            PLAIN_VALUE.test(given[name]),
-    );
-    const left = names.filter(name => !kept.includes(name));
-    const others = left.filter(name => !passed.includes(name));
-    const named = left
-        .filter(name => passed.includes(name))
-        .concat(others.slice(0, NAMES_SAID))
-        .map(name => wordsSaid(name, shown));
-    const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
-    const strict = passed.includes(FENCE) && left.includes(FENCE) ? [`${FENCE}=strict`] : [];
-    const said =
-        left.length === 0
-            ? ""
-            : `sessions: ${idSaid(id, shown)} started without ${named.join(", ")}${more} ` +
-              `from its record, since only ${passed.join(" and ")}, each a plain word, ` +
-              `are passed on${strict.length > 0 ? ", so it starts under the strict fence" : ""}`;
-    return { kept: kept.map(name => `${name}=${given[name]}`).concat(strict), said };
 }
 
 // The words a hosted session's viewer runs while its host isn't serving
