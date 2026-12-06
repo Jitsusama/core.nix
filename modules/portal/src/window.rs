@@ -802,7 +802,11 @@ mod tests {
         }
 
         fn pressed_at(&mut self, code: KeyCode, at: Instant) {
-            let key = Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+            self.struck_at(code, KeyModifiers::NONE, at);
+        }
+
+        fn struck_at(&mut self, code: KeyCode, modifiers: KeyModifiers, at: Instant) {
+            let key = Event::Key(KeyEvent::new(code, modifiers));
             let ended = self.window.hear(Told::Terminal(key, at)).expect("it hears");
             assert_eq!(ended, None, "{code:?} ended the window");
         }
@@ -1150,6 +1154,10 @@ mod tests {
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join MIRROR"]);
         said_in_normal(&opened, "opening The Mirror Builds");
+        // The one key heard while it opens is said beside it, where
+        // the line has the room.
+        let note = ["opening The Mirror Builds", "Esc leaves it"].map(str::to_owned);
+        assert_eq!(opened.window.modes.note.as_deref(), Some(&note[..]));
         opened.hears_refused("MIRROR");
         said_in_normal(&opened, "MIRROR has nothing to join");
         opened.type_in(" b");
@@ -1184,8 +1192,10 @@ mod tests {
             opened.pressed_at(KeyCode::Char('n'), again + Duration::from_millis(wait));
         }
         said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
-        // So nothing reached the cell until i gave it the keys.
-        opened.type_in("ix");
+        // So nothing reached the cell until i gave it the keys, once
+        // what was typed ahead had paused.
+        opened.pressed_at(KeyCode::Char('i'), again + Duration::from_secs(2));
+        opened.type_in("x");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         opened.type_in("y");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1283,7 +1293,9 @@ mod tests {
         opened.hears_refused("NEARBY");
         // Once he does anything else, a scroll here, next is counted
         // from the cell shown again, and asks for the lanes once more.
-        opened.press(KeyCode::Char('e'), KeyModifiers::CONTROL);
+        // The scroll comes two seconds on, what was typed ahead done.
+        let later = Instant::now() + Duration::from_secs(2);
+        opened.struck_at(KeyCode::Char('e'), KeyModifiers::CONTROL, later);
         opened.type_in(" n");
         assert_eq!(opened.asked(), ["join NEARBY"]);
         // This time its join can't start, which is gone on from too.

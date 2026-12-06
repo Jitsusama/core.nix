@@ -133,6 +133,7 @@ impl<Out: Write> Window<Out> {
             return false;
         };
         if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release {
+            self.modes.called_off();
             return false;
         }
         self.modes.waited(event, at);
@@ -252,8 +253,9 @@ impl<Out: Write> Window<Out> {
     /// `by` is what asked, which says whose the keys are once it's
     /// shown.
     fn ask_to_open(&mut self, cell: Cell, by: By) {
+        // The one key that's heard while it opens is said beside it.
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        self.modes.stand(&[&opening]);
+        self.modes.stand(&[&opening, "Esc leaves it"]);
         self.by = by;
         self.opening = Some(cell.address.clone());
         if self.asks.send(Asked::Join(cell)).is_err() {

@@ -139,6 +139,12 @@ pub struct Modes {
     /// it can't be, until another key is pressed: Joel can't have seen
     /// either in the half second after, whatever he pressed in it.
     unseen: Option<Instant>,
+    /// When a key was last taken for nothing as typed ahead of the
+    /// node's answer. What he was typing as the cell appeared is
+    /// nobody's to its end, a pause of half a second: its tail, a
+    /// Return among it, was meant no more for a cell unread than its
+    /// head was.
+    ahead: Option<Instant>,
 }
 
 impl Default for Modes {
@@ -152,6 +158,7 @@ impl Default for Modes {
             pair: None,
             asked: None,
             unseen: None,
+            ahead: None,
         }
     }
 }
@@ -208,12 +215,24 @@ impl Modes {
     /// release, after which it's held no more but is still the key
     /// that asked. The other is that key, or any Return, read in the
     /// half second after the node's answer, which Joel can't have
-    /// seen. Return counts under any modifier, as it chooses a cell
-    /// under each; any other key pressed ends both.
+    /// seen, and Escape with them, pressed to call off an opening that
+    /// had just ended. Return counts under any modifier, as it chooses
+    /// a cell under each; any other key pressed ends both. And every
+    /// key is nobody's that goes on what was typed ahead of the node's
+    /// answer, until half a second passes with none.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
         let Event::Key(key) = event else {
             return false;
         };
+        if let Some(last) = self.ahead {
+            if now.saturating_duration_since(last) <= HELD {
+                if key.kind != KeyEventKind::Release {
+                    self.ahead = Some(now);
+                }
+                return true;
+            }
+            self.ahead = None;
+        }
         let again = self.asker(key);
         if key.kind == KeyEventKind::Release {
             if let Some((_, _, pressed)) = self.asked.as_mut().filter(|_| again) {
@@ -221,7 +240,7 @@ impl Modes {
             }
             return again;
         }
-        if !again && key.code != KeyCode::Enter {
+        if !again && !matches!(key.code, KeyCode::Enter | KeyCode::Esc) {
             self.asked = None;
             self.unseen = None;
             return false;
@@ -241,19 +260,29 @@ impl Modes {
 
     /// Notes a key heard while a cell is being opened, which the
     /// window takes for nothing: it asks nothing new and reaches
-    /// neither cell. Pressed, it's the key that may still be held as
-    /// the cell appears, as the one that asked may be; let go, it's
-    /// held no more.
+    /// neither cell. Pressed, under whatever modifiers, it's typed
+    /// ahead, and so is what's typed on from it and each repeat of it
+    /// held; the key that asked, let go, is held no more.
     pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
             return;
         };
-        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         if key.kind == KeyEventKind::Release {
-            self.still_held(event, now);
-        } else if plain || key.code == KeyCode::Enter {
-            self.asked = Some((key.code, now, Pressed::Once));
+            let asker = self.asker(key);
+            if let Some((_, _, pressed)) = self.asked.as_mut().filter(|_| asker) {
+                *pressed = Pressed::LetGo;
+            }
+            return;
         }
+        self.ahead = Some(now);
+    }
+
+    /// Calls off what was held of an opening as Escape leaves it
+    /// unopened: the keys after it are his, for the cell still shown.
+    pub fn called_off(&mut self) {
+        self.asked = None;
+        self.unseen = None;
+        self.ahead = None;
     }
 
     /// Whether a key is the one that asked: Return under any modifier,
@@ -369,8 +398,7 @@ impl Modes {
             }
             (Some(' '), KeyCode::Char(verb @ ('b' | 'n'))) if plain => {
                 // Held, the letter would say it isn't here over the
-                // cell opened; pressed again as the cell opens, it
-                // would leave it unopened.
+                // cell opened.
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![if verb == 'b' { Does::Back } else { Does::Next }]
             }
@@ -803,6 +831,59 @@ mod tests {
     }
 
     #[test]
+    fn what_is_typed_on_from_ahead_of_the_answer_is_nobody_s_until_it_pauses() {
+        // A line begun while a slow node was waited on, its Return
+        // among it, goes on past the answer: none of it is a key.
+        let now = Instant::now();
+        let mut modes = chose(now);
+        let mut at = now + Duration::from_secs(1);
+        modes.waited(&letter('h'), at);
+        modes.answered(at + Duration::from_millis(50));
+        for typed in [letter('e'), letter('y'), key(KeyCode::Enter, NONE)] {
+            at += Duration::from_millis(300);
+            assert!(modes.still_held(&typed, at), "{typed:?} reached the cell");
+        }
+        // Half a second with no key ends it: the next is the cell's.
+        at += HELD + Duration::from_millis(1);
+        assert!(
+            !modes.still_held(&letter('o'), at),
+            "o after a pause was held"
+        );
+        // A chord pressed as it opened and held past the answer is
+        // nobody's too, Ctrl+C pressed to call it off among them.
+        let mut modes = chose(now);
+        let stop = key(KeyCode::Char('c'), CONTROL);
+        let mut at = now + Duration::from_secs(1);
+        modes.waited(&stop, at);
+        modes.answered(at + Duration::from_millis(50));
+        for _ in 0..3 {
+            at += Duration::from_millis(300);
+            assert!(modes.still_held(&stop, at), "Ctrl+C held was typed");
+        }
+        // Escape, the key that calls an opening off, read just after
+        // the answer was pressed to call it off, and is nobody's.
+        let mut modes = chose(now);
+        let answered = now + Duration::from_secs(1);
+        modes.answered(answered);
+        let escape = key(KeyCode::Esc, NONE);
+        let soon = answered + Duration::from_millis(200);
+        assert!(modes.still_held(&escape, soon), "Escape reached the cell");
+        let after = answered + Duration::from_secs(2);
+        assert!(
+            !modes.still_held(&escape, after),
+            "Escape long after was held"
+        );
+        // Called off, an opening holds nothing back.
+        let mut modes = chose(now);
+        modes.waited(&letter('h'), at);
+        modes.called_off();
+        assert!(
+            !modes.still_held(&letter('i'), at),
+            "i after Escape was held"
+        );
+    }
+
+    #[test]
     fn the_letter_that_asked_is_another_key_under_ctrl_and_does_its_own_work() {
         // Space b, then Ctrl+B at once and held: Normal's screen back.
         let now = Instant::now();
@@ -841,13 +922,11 @@ mod tests {
         let let_go = released(KeyCode::Char('n'), NONE);
         let soon = now + Duration::from_millis(80);
         assert!(modes.still_held(&let_go, soon), "the release was heard");
-        // Pressed again while its cell opens and let go once more,
-        // both are heard as nothing; pressed anew once the cell is
-        // open, it's a new press, however soon after.
-        let again = now + Duration::from_millis(160);
-        modes.waited(&letter('n'), again);
-        modes.waited(&let_go, again);
-        let anew = again + Duration::from_millis(100);
+        // Let go while its cell opens, as the window hears it then,
+        // it's let go as well; pressed anew once the cell is open,
+        // it's a new press, however soon after.
+        modes.waited(&let_go, soon);
+        let anew = soon + Duration::from_millis(100);
         assert!(
             !modes.still_held(&letter('n'), anew),
             "a key let go was taken for one still held"
