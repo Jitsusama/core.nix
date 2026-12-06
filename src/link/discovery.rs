@@ -1047,6 +1047,17 @@ mod tests {
         assert!(found.recv().await.is_none(), "and nothing after");
     }
 
+    /// Writes the links file `file` as `said`: aside and moved in
+    /// whole, so no read finds half, and for its owner alone to write
+    /// whatever the mask of whoever runs this, since none else is read.
+    fn put(file: &Path, said: &str) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let aside = file.with_extension("new");
+        std::fs::write(&aside, said).expect("written");
+        std::fs::set_permissions(&aside, std::fs::Permissions::from_mode(0o644)).expect("set");
+        std::fs::rename(&aside, file).expect("moved in");
+    }
+
     // What reads a room's ways leaves out of its file each machine
     // home's list comes to name. A machine dialled for the ways' file
     // while home slept was unnamed as that file let it go: its link
@@ -1057,12 +1068,6 @@ mod tests {
     async fn a_machine_another_file_names_stays_named_as_the_file_it_was_dialled_for_lets_it_go() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (homes, ways) = (dir.path().join("homes"), dir.path().join("ways"));
-        // Written aside and moved in whole, so no read finds half.
-        let put = |file: &Path, said: &str| {
-            let aside = file.with_extension("new");
-            std::fs::write(&aside, said).expect("written");
-            std::fs::rename(&aside, file).expect("moved in");
-        };
         put(&ways, "mycelium@192.0.2.7\n");
         let mut found = Filed {
             listed: Vec::new(),
@@ -1104,6 +1109,55 @@ mod tests {
         tokio::time::timeout(PATIENCE, held.unnamed())
             .await
             .expect("named no longer once no file names it");
+    }
+
+    // A file that could be read no longer took a line on the word of
+    // its last read, and nothing took it out after: a machine taken out
+    // of the one file that could be read stayed linked until the node
+    // started again (our round on the pull that passed lines on: F1,
+    // F9, F17, F20).
+    #[tokio::test]
+    async fn a_line_passes_to_no_file_that_can_be_read_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = |name: &str| dir.path().join(name);
+        let (homes, lost, ways) = (file("homes"), file("lost"), file("ways"));
+        put(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![homes.clone(), lost.clone(), ways.clone()],
+                options: Vec::new(),
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found();
+        let mut dialled = named(&mut found, 2).await;
+        let (_, kept) = dialled.remove(1);
+        let (_, let_go) = dialled.remove(0);
+
+        // Two more files come to name one each, with one more apiece
+        // whose dial says the file was read. Then one of them is gone.
+        put(&homes, "mycelium@192.0.2.8\nmycelium@192.0.2.20\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.20"]);
+        put(&lost, "mycelium@192.0.2.7\nmycelium@192.0.2.21\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.21"]);
+        std::fs::remove_file(&lost).expect("taken away");
+
+        // The ways' file lets both go, each of two reads of that shown
+        // by the dial of a line new to it.
+        put(&ways, "mycelium@192.0.2.9\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.9"]);
+        put(&ways, "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.10"]);
+        assert!(
+            kept.write() > 0,
+            "the one a file that can be read names is named still"
+        );
+        tokio::time::timeout(PATIENCE, let_go.unnamed())
+            .await
+            .expect("the one only a file gone names is named no longer");
     }
 
     // Rooms made by one machine each linked only to it, so a session on
