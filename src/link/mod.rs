@@ -4324,8 +4324,8 @@ impl Handover {
 /// could leave: a node ends a link itself so, as when its machine's
 /// line leaves the links file, and the link, dropped where it stood,
 /// came to none of its leaving. A line put back links the worker
-/// again, which says again only what is within its reach, so what
-/// waited longer would be lost with time still to wait. What waits is
+/// again, which says again what is within its reach, and one said
+/// again that waits no more would wait afresh. What waits is
 /// kept and handed to the machine's watch here as a link that
 /// leaves does it ([`End::leave_waiting`]), which took all there
 /// was where the link did leave, so this keeps nothing twice. The
@@ -5356,9 +5356,10 @@ impl<S: Store> End<S> {
     /// tells one that waited and was taken from one that wasn't. What
     /// is kept is in the node's memory, and the line says so, since a
     /// link ends this way as its node stops too ([`Drop`] above). The
-    /// worker's next link says again only what is within its reach, ten
-    /// minutes before this one was last heard ([`reach_start`]), so one
-    /// that waited longer would be lost with time still to wait. Each
+    /// worker's next link says again what is within its reach, ten
+    /// minutes before this one was last heard ([`reach_start`]), and one
+    /// said again that waits no more waits afresh, its time begun
+    /// again, as one let go in those minutes does. Each kept
     /// keeps the time it came, and one no link comes for within its
     /// own time is let go and said by the machine's watch
     /// ([`settle_left`]), which is handed when each came, as given
@@ -10566,9 +10567,11 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
 /// end kept late, by another machine, while no link stood: a line young
 /// enough for its sender to be told of is then one this link sends or one
 /// the other end's `Have` names, never one neither end spoke of.
-/// Messages from before two machines were ever linked never cross, since
-/// every session hearing them on the other machine would take a week of
-/// talk it was never part of as new.
+/// A machine never linked has no mark yet as this is read, so its first
+/// link reaches back to nothing: every session hearing a week of talk it
+/// was never part of would take it as new. The link after it reaches from
+/// the first one's mark, so up to ten minutes of what was said before the
+/// machines were first linked crosses then.
 fn reach_start(store: &impl Store, machine: &str) -> i64 {
     let now = now();
     let week = now.saturating_sub(millis(REACH));

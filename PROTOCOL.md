@@ -917,8 +917,9 @@ The lines are:
    past the mesh's week, so a link never hands back what the other
    end has let go. So a line an end kept minutes late, by another
    machine, while no link stood is sent over the next link or named
-   in the other end's `Have`; one kept over ten minutes after it was
-   sent, with no link standing, crosses no link. A link whose other
+   in the other end's `Have`; one stamped more than ten minutes
+   before the other end was last heard crosses no link, unless the
+   last link held it back. A link whose other
    end fell silent
    stands for minutes before it ends, so what was sent into it is
    offered again. A link that drops again before the other end is heard
@@ -926,10 +927,12 @@ The lines are:
    that link began, as does one that fails as it opens, or a node
    stopped or killed in that minute, so a quick second drop loses
    nothing either. A
-   first link reaches back those ten minutes from when it was let
-   in and no further, since a
+   first link reaches back to nothing, since a
    session takes every message that arrives as new, and a week of talk
-   from before the machines were linked was never its to hear.
+   from before the machines were linked was never its to hear. The
+   link after it reaches from where the first was last heard, so up
+   to ten minutes of what was said before the machines were first
+   linked crosses then.
    A `Have` names at most 48 MiB of message ids, over a million as
    the mesh writes them: the newest that fit, by the time each id
    says it was sent, an id counted at the most it could take written
@@ -2681,9 +2684,13 @@ Three seams shape a link:
   node's
   memory, as the line
   that names it says: a home node that stops keeps none of it, so
-  the worker says again over the next link only what it sent in the
-  ten minutes before it was last heard, and one that had waited longer
-  is lost. One whose name a session elsewhere has taken since it
+  the worker says again over the next link what it sent in the
+  ten minutes before it was last heard, and each waits afresh, its
+  time begun again. So does one let go in those minutes for want of
+  a presence, which may be taken then; one refused in them is
+  refused and logged again, and its sender is told again where the
+  new link has written no telling for that name yet. One whose name
+  a session elsewhere has taken since it
   came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that

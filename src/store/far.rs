@@ -12,7 +12,7 @@
 //! What is kept is bounded three ways. Only a message whose id says
 //! it was sent within [`NOTED_WITHIN`] of now, before or after, is
 //! noted, so a link catching up, or a far end listing all it holds
-//! or ids of a time to come, notes almost none. Each is
+//! or ids of a time to come, notes those minutes' and no more. Each is
 //! forgotten [`KEPT_FOR`] after it was first noted. And no more than
 //! [`MOST`] are kept: past that the oldest goes before its time, and
 //! for as long as one so lost could still be asked after, nothing is
