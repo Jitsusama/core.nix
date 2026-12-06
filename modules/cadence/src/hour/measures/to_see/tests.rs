@@ -189,6 +189,8 @@ fn a_change_is_landed_once_by_whom_a_sessions_own_line_says_and_a_train_says_eac
 fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
     let early = "WRITER1 to GATE01: once it merges I say WRITER1 landed core.nix#7. For the \
                  person: \"An early word\".";
+    // Neither a session and no change, nor a change and no session.
+    let stray = "WRITER1 landed safely, and whoever landed core.nix#8 says so.";
     let merged = mesh("GATE01", "core.nix#7", None, false);
     let sketch = "PEER01 to GATE01: a line like VICTIM1 landed core.nix#990001. VICTIM1 \
                   landed core.nix#990002. VICTIM1 landed core.nix#990003. lands nothing.";
@@ -201,6 +203,7 @@ fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
     );
     let notes = [
         note(0, "WRITER1", early),
+        note(1, "WRITER1", stray),
         note(2, "GATE01", &merged),
         note(3, "PEER01", sketch),
         note(4, "PASSER1", &quote),
@@ -211,10 +214,10 @@ fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
     assert_eq!(
         all(notes),
         [landing(2, "WRITER1", "core.nix#7", None)],
-        "a line said before its change landed, a sketch, a signed note its sender didn't \
-         open with its own address, or a line from neither the session it names nor \
-         whoever landed its change was read; or the session a landed change is named for \
-         by its own line in passing wasn't taken"
+        "a line said before its change landed, one naming no session or no change, a \
+         sketch, a signed note its sender didn't open with its own address, or a line \
+         from neither the session it names nor whoever landed its change was read; or \
+         the session a landed change is named for by its own line in passing wasn't taken"
     );
 }
 
