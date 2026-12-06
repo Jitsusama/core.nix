@@ -5796,13 +5796,19 @@ impl<S: Store> End<S> {
             return self.say(Frame::Run { ask: id, run }, writing).await;
         }
         if let Asked::Lend(lend, asker) = ask.asked {
-            self.runs
-                .borrowed
-                .insert(id, self.follow(id, asker, RunSaid::Unlend(id)));
             // A lend is under way as a run is; the asker may have given up.
             let _ = ask.answer.send(Ok(Response::Running {
                 machine: self.other.clone(),
             }));
+            if let Some(why) = self.asked_no_lend_because() {
+                // Refused as a lender refuses, not as a link that
+                // failed, so its asker goes on to the next machine.
+                let _ = asker.try_send(Lent::Refused { status: 403, why });
+                return Ok(());
+            }
+            self.runs
+                .borrowed
+                .insert(id, self.follow(id, asker, RunSaid::Unlend(id)));
             return self.say(Frame::Lend { ask: id, lend }, writing).await;
         }
         self.asks.insert(id, ask.answer);
@@ -6496,6 +6502,26 @@ impl<S: Store> End<S> {
     /// they change where they spoke against it ([`reached::Unheld`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
+    }
+
+    /// Why the other end is asked no lend, where it isn't: a lend
+    /// carries a session's own words, so it leaves for no room beside
+    /// this one whose name is only its hello's word, and a worker of
+    /// this machine borrows of it and lends it nothing. Any other end
+    /// is asked, and judges for itself what it lends.
+    fn asked_no_lend_because(&self) -> Option<String> {
+        let other = &self.other;
+        if self.worker {
+            return Some(format!(
+                "{other} is a worker of this machine, which borrows of it and lends it nothing"
+            ));
+        }
+        (self.homed.keeps_few() && !self.proved()).then(|| {
+            format!(
+                "{other} is a room beside this one whose name no key or line proved, so no \
+                 lend is asked of it"
+            )
+        })
     }
 
     /// Whether a start the other end asks goes whole to this machine's

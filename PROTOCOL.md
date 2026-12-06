@@ -9896,10 +9896,29 @@ link alone, and the node writes each `Lent` it answers as a line:
 then `"Done"`; or `{"Refused": {"status", "why"}}`, before the head or
 after it, which ends it. A node named no lender refuses every lend 403,
 so a lender's own node hands none on. One whose lender no link reaches
-now, or whose link ends before the lender said anything of it, asks it
-again every quarter second for up to two minutes, since a lender's
-node restarting ends every link to it for a few seconds; it then
-refuses it 503. One whose link ends partway through its answer is
+now asks each other machine a link here reaches for the lend at once,
+in the order of their names and once a lend, and never while a link to
+its lender stands, whatever that lender answers. Each machine asked
+judges for itself: a room lends a room beside it of what it was handed,
+as below, and any other refuses. One that refuses, or says nothing
+before its link ends, is passed over for the next; one a link took
+that never answered ends the lend 503, since asking another might lend
+it twice. An end asks no lend of a room beside it whose name no key or
+line proved, nor of a worker of its own machine, and refuses each 403
+itself. So a lender's node restarting, which ends every link to it for
+a few seconds, borrows beside it for that gap, bounded by the part of
+its day a room lends the rooms beside it. Where none lends, or its
+lender's link ends before the lender said anything of it, the node
+asks its lender again every quarter second for up to two minutes; it
+then refuses it 503, saying too what each machine asked beside it
+said, or that no link reaches one. Its journal says once that lends go
+to the rooms beside it, and once that they go to its lender again,
+each time that changes. A node its lender last refused 403 as cut off
+asks no machine beside it while no link reaches that lender: it
+refuses the lend 403 at once in the lender's words, until the lender
+itself answers a lend otherwise, so no hand beside it lends past a
+cut; it keeps this in memory alone, so not through its own start.
+One whose link ends partway through its answer is
 refused 503 at once, since pi's answer has begun, as is one the link
 took but the lender never answered, which asking again might lend
 twice. A client that hangs up lets the lend go, waiting or not.

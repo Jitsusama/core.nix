@@ -1480,6 +1480,21 @@ pub fn folder() -> PathBuf {
     crate::place::state().join("lend")
 }
 
+/// How the words a machine cut off is refused with end, after its name.
+const CUT_OFF: &str = "is cut off from this machine's lend";
+
+/// What every machine is refused with where the cuts can't be read.
+const CUTS_UNREAD: &str = "this machine's lend cuts can't be read, so it lends nothing";
+
+/// Whether `why`, the words of a lender's refusal, are those it refuses
+/// a machine it cut off with ([`Lender::cut_off_why`]), so a machine
+/// refused so tells that refusal from any other its lender makes, and
+/// asks no other machine to lend past it.
+#[must_use]
+pub fn says_cut_off(why: &str) -> bool {
+    why.ends_with(CUT_OFF) || why == CUTS_UNREAD
+}
+
 /// Why `machine` is cut off by the cuts `folder` keeps, where it is, as
 /// [`Lender::cut_off_why`] says it.
 fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
@@ -1487,14 +1502,14 @@ fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
         Ok(cuts) => cuts
             .iter()
             .any(|cut| cut == machine || cut == EVERY)
-            .then(|| format!("{machine} is cut off from this machine's lend")),
+            .then(|| format!("{machine} {CUT_OFF}")),
         Err(error) => {
             said!(
                 "mycelium: this machine's lend cuts, in {}, can't be read, so it lends \
                  nothing: {error}",
                 folder.display()
             );
-            Some("this machine's lend cuts can't be read, so it lends nothing".to_owned())
+            Some(CUTS_UNREAD.to_owned())
         }
     }
 }
