@@ -141,7 +141,12 @@ that session is then written here, as before this rule, and the copy
 of its last one is read until one is. An end from before
 this rule also reads and writes `presence/` alone. A presence it puts
 over a session this account keeps a copy of isn't read here, and is
-written over at this account's next word of the session; a session it
+written over at this account's next word of the session, or goes with
+the copy as this account lets the session go, being a file of the
+account's own. On a worker machine taken while its image runs an older
+build, the end of each link that came in is such an end, run as the
+node's account, and the stub it writes for a session that lived here
+and was carried away is such a presence. A session an older end
 lets go keeps its copy, which is read here until this account lets the
 session go too, as a link does at its next start for what its far end
 no longer says. So a machine that runs an older build again empties
