@@ -47,6 +47,8 @@
 //! beside a node's link as its proof ends, the build is passed to no
 //! room whatever its take asked, which is the reason its log gives
 //! ([`alone`]), and a mark that can't be read for what it is holds too.
+//! It holds a build from going out of its room and nothing from coming
+//! in: a marked room still takes what a room beside it passes it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -76,7 +78,8 @@ pub const ALONE: &str = "mycelium.alone";
 /// minutes on where a room restarts, these reach one to three rooms
 /// and no more: no ask is made once they are over, and a room whose
 /// turn hadn't come is said as the passing ends. That is as it should
-/// be, since each room that took the build passes it on by itself.
+/// be where each room that took the build is told of its own proof,
+/// and passes it on by itself.
 pub const WITHIN: Duration = Duration::from_secs(5 * 60);
 
 // A room that hasn't answered holds the turn until the five minutes
@@ -96,8 +99,9 @@ pub const ASKS_MOST: usize = 3;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unasked(pub String);
 
-/// What a node hears of the build its own health proved: told once, by
-/// the proof as it ends, and heard by whoever asks after, however late.
+/// What a node hears of the build its own health proved: told once,
+/// and heard by whoever asks after, however late. A proof's end
+/// tells none ([`proved`]), so a node hears of no build.
 #[derive(Clone)]
 pub struct Proved(Arc<watch::Sender<Option<Take>>>);
 
@@ -113,8 +117,8 @@ impl Proved {
         self.0.send_replace(Some(take));
     }
 
-    /// The take this node's own health proved, once it has proved one:
-    /// a node that started on no build on trial never has.
+    /// The take this node's own health proved, once it is told one:
+    /// a node that is told none, as each is now, waits here for good.
     pub async fn told(&self) -> Take {
         let mut told = self.0.subscribe();
         loop {
@@ -144,6 +148,9 @@ const UNASKED: &str =
 /// it and whatever they meant by it. A take that says nothing of a
 /// passing is a take of the one machine, so a proof tells its node
 /// nothing ([`Proved::tell`]), and a take has no word that asks more.
+/// Whatever comes to tell a node of a proof tells it here, and only
+/// where no mark stands: the mark holds a build whatever its take
+/// asked.
 pub fn proved(given: &Given, take: &Take) {
     let why = alone(&given.links).unwrap_or_else(|| UNASKED.to_owned());
     said!("{}", no_further(take, &why));

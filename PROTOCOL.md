@@ -9819,11 +9819,21 @@ a node that proves a build is told nothing of the proof, asks no room,
 and says once in its log `take passed on no further: mycelium at PATH,
 which this node proved: its take asked for no passing, and a build goes
 onward only where its take asks`. A take that says nothing of a passing
-is a take of the one machine, whoever asked it and whichever build the
-asker runs. Before this a proof told its node of itself, so one room's
-take went on to every room in its reach, about a room a minute, whatever
-was meant by it. What follows says what a node told of a proof does, and
-none is told one.
+is so a take of the one machine, whoever asked it. Each room gets its
+builds from the machine that made it, which asks each, or by following
+its records (`mycelium follow`).
+
+That hold is the taken build's own. A node that restarts on a build from
+before it still passes that build on, and a room still takes what such a
+room passes it, held to its own key and floor as before. So a build from
+before it, asked of one room, still reaches each room that hears a room
+beside it, until each runs a build that holds it. A room that runs one
+refuses an older build by its floor, and passes to no room what it takes
+from a room that runs none.
+
+The rest of this section, down to the mark, says what a node told of a
+proof does. No node is told one, so on a build that holds this none of
+it happens: it is kept as it was, for a take's word to turn on.
 
 A node told of a proof passes the build on. **It passes only from
 the room that dialled to the room it dialled**: a take crosses a link
@@ -10007,14 +10017,19 @@ and a machine that links to a room can end a build's passing there by
 saying so, where it can have nothing taken; the machine that made the
 rooms still asks each to take it.
 
-A room says its own no by a mark: while `links/mycelium.alone` stands
-beside the node's link as its proof ends, the build is passed to no
-room whatever its take asked, and the log gives the mark as the reason,
-once and by which file, in place of the take's. The mark is read then
-and only then: one laid while the build is on trial holds, and one
-taken away later changes nothing, since a build goes on only as its
-proof ends. A mark that is no file, or that can't be looked at, holds
-too. The mark stands in the node's own
+A room says its own no to passing by a mark: while
+`links/mycelium.alone` stands beside the node's link as its proof ends,
+the build is passed to no room whatever its take asked, and the log
+gives the mark as the reason, once and by which file, in place of the
+take's. The mark is read then and only then: one laid while the build is
+on trial holds, and one taken away later changes nothing, since a build
+could go on only as its proof ends. A mark that is no file, or that
+can't be looked at, holds too. The mark holds a build from going out of
+the room it stands on and nothing from coming in: a marked room is still
+asked by a room beside it that passes a build on, and takes it and
+restarts on it. So whoever holds a build back from rooms that pass one
+on marks each room that takes it first, before its take. The mark stands
+in the node's own
 state: on a room, where the node runs as an account of its own whose
 state no session's account may write, only that account or root lays it
 or lifts it, so a session on a room can neither lay the mark nor lift
