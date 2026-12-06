@@ -1,6 +1,6 @@
 ''
   the to-do daemon runs in each account with its own git, journalctl and systemctl named, its
   checks on the user manager's environment as it is when each runs, its socket systemd's and
-  the harness's looks and Joel's word read beside it, its verdicts kept in a folder of its
-  own, and a switch restarts it
+  the harness's looks, Joel's word and what the receptors keep read beside it, its verdicts
+  kept in a folder of its own, and a switch restarts it
 ''

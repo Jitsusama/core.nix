@@ -933,9 +933,11 @@ fn run(
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
+    let heard = caught::Caught::default();
     if let Some(folder) = &paths.caught {
         let tell = tell.clone();
-        caught::follow(folder.clone(), move || tell.send(Woken::Caught).is_ok())?;
+        let deaf = heard.deafness();
+        caught::follow(folder.clone(), deaf, move || tell.send(Woken::Caught).is_ok())?;
     }
     // What was found done before a restart stays done, but for a done
     // from before its to-do was raised: that is of an earlier to-do of
@@ -978,7 +980,7 @@ fn run(
         todos: Vec::new(),
         beside: stream::Beside::default(),
         history: history::History::default(),
-        caught: caught::Caught::default(),
+        caught: heard,
         shared,
         words: vocabulary,
     };

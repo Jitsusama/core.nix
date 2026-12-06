@@ -18,7 +18,9 @@ use serde_json::Value;
 
 mod common;
 mod kept;
-use common::{Running, command, state, to_dos, until};
+mod started;
+use common::{Running, state, to_dos, until};
+use started::command;
 use kept::{heard, refusal, says_done, start_heard, start_keeping};
 
 /// How many lines the daemon says in the second from now, running on

@@ -12,13 +12,9 @@ use std::path::{Path, PathBuf};
 use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
 
-#[expect(
-    dead_code,
-    reason = "these read the daemon's socket alone, and never its verdicts"
-)]
-mod common;
+mod started;
 mod watching;
-use common::{command, written};
+use started::{command, written};
 use watching::{take, told};
 
 /// The daemon over `dir`, serving its socket, told the receptors keep
@@ -174,7 +170,9 @@ fn a_receptors_folder_made_later_or_made_again_is_heard() {
     let dir = tempfile::tempdir().unwrap().keep();
     let daemon = served(dir);
     let (mut client, mut held) = watching(&daemon);
-    assert_eq!(standing(&daemon).0, "absent", "no folder is there yet");
+    // Waited on, since the socket answers before the daemon's first
+    // telling has said any source.
+    stands(&daemon, "absent");
     let receptors = daemon.folder().join("receptors");
     // Made under a folder of its own made with it, as mycelium's state
     // is on a machine whose receptors start after the daemon.

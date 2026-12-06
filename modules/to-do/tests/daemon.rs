@@ -20,8 +20,10 @@ use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
 
 mod common;
+mod started;
 mod watching;
-use common::{Running, command, state, to_dos, until, written};
+use common::{Running, state, to_dos, until};
+use started::{command, written};
 use watching::{take, told};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,

@@ -33,12 +33,13 @@ ShellRoot {
         function afterFrame(then) { then(); }
     }
 
-    // A record as the to-do daemon serves one, by the change it names.
+    // A record as the to-do daemon serves one, by the change it names, keyed by its
+    // source as the daemon keys it (caught.rs), which says review-asked for both.
     function caught(repo, number, fields) {
-        return Object.assign({ key: `caught:github:${repo}#${number}`, kind: "caught",
-            source: "github", item: "review", repo: repo, number: number,
-            reason: "review-asked", since: "2026-12-06T20:00:00Z", order: 0, cell: null },
-            fields);
+        const record = Object.assign({ kind: "caught", source: "github", item: "review",
+            repo: repo, number: number, reason: "review-asked",
+            since: "2026-12-06T20:00:00Z", order: 0, cell: null }, fields);
+        return Object.assign({ key: `caught:${record.source}:${repo}#${number}` }, record);
     }
     readonly property var call: ({ key: "caught:calls:evt-7f3a", kind: "caught",
         source: "calls", item: "call", event: "evt-7f3a", reason: "summary-written",
@@ -179,7 +180,7 @@ ShellRoot {
         Expect.same("no row made for a line that changes nothing", made(), 0);
         Expect.expect("its row kept", rows()[0] === root.before[0], "made anew");
         root.tell({ changed: [root.caught("jsama/kiln", 3, { source: "slack",
-            item: "slack-link", reason: "waiting", since: "2026-12-06T19:00:00Z" })] });
+            item: "slack-link", since: "2026-12-06T19:00:00Z" })] });
     }
 
     // A change linked in Slack is its own row, named as linked, the

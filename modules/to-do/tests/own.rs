@@ -21,7 +21,9 @@ use serde_json::{Value, json};
 
 mod common;
 mod kept;
-use common::{Running, command, state, to_dos, until};
+mod started;
+use common::{Running, state, to_dos, until};
+use started::command;
 use kept::{refusal, says_done, start_heard, start_keeping};
 
 /// A second name, in `dir`, for the file at `path` as it is now. The

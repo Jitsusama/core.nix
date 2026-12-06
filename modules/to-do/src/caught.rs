@@ -39,7 +39,10 @@ use std::fs;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use inotify::{EventMask, Inotify, WatchMask};
 use jiff::Timestamp;
@@ -57,6 +60,14 @@ const KEPT_FOR_DAYS: i64 = 30;
 
 /// The longest an event's id may be, as the node holds it.
 const LONGEST_EVENT: usize = 1024;
+
+/// How long the folder is first waited on before it's watched again,
+/// once it couldn't be; each wait after is twice the last, up to
+/// [`LONGEST_RETRY`].
+const FIRST_RETRY: Duration = Duration::from_secs(1);
+
+/// The longest the folder is waited on before it's watched again.
+const LONGEST_RETRY: Duration = Duration::from_secs(60);
 
 /// A source whose receptor keeps items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -256,6 +267,9 @@ fn fresh(item: &Item, now: Timestamp) -> bool {
 pub struct Caught {
     kept: BTreeMap<Source, Vec<Item>>,
     standing: Value,
+    /// Whether the folder can't be watched now, as [`follow`] says, so
+    /// nothing landing in it is heard while it lasts.
+    deaf: Arc<AtomicBool>,
 }
 
 impl Default for Caught {
@@ -263,6 +277,7 @@ impl Default for Caught {
         Self {
             kept: BTreeMap::new(),
             standing: json!({"state": "absent"}),
+            deaf: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -294,6 +309,9 @@ impl Caught {
                 Err(why) => unsound.push(format!("{}'s items aren't read: {why}", source.name())),
             }
         }
+        if self.deaf.load(Ordering::Relaxed) {
+            unsound.push("the receptors' folder can't be watched".to_owned());
+        }
         if unsound.is_empty() {
             self.standing = json!({"state": "answering"});
         } else {
@@ -305,6 +323,12 @@ impl Caught {
     fn failing(&mut self, reason: &str) {
         eprintln!("<4>{reason}, so what was last read is kept");
         self.standing = json!({"state": "failing", "reason": reason});
+    }
+
+    /// What [`follow`] sets while the folder can't be watched, so each
+    /// reading says the source is failing rather than answering.
+    pub fn deafness(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.deaf)
     }
 
     /// How reading the receptors' folder stands, as a source of the
@@ -381,19 +405,46 @@ fn is_items(name: &OsStr) -> bool {
 /// the folder isn't there, the nearest above it that is, is watched for
 /// it, so receptors started later are heard.
 ///
+/// A folder that can't be watched, or whose watch can't be read, never
+/// ends the hearing: `deaf` says so and `wake` is called, so the source
+/// stands failing, and it's watched again after a wait, each twice the
+/// last.
+///
 /// # Errors
 ///
 /// When the kernel gives no inotify.
-pub fn follow(folder: PathBuf, wake: impl Fn() -> bool + Send + 'static) -> io::Result<()> {
+pub fn follow(
+    folder: PathBuf,
+    deaf: Arc<AtomicBool>,
+    wake: impl Fn() -> bool + Send + 'static,
+) -> io::Result<()> {
     let mut inotify = Inotify::init()?;
     thread::spawn(move || {
         let mut buffer = [0; 4096];
+        let mut waited = Duration::ZERO;
+        // Said once on the journal while it lasts, never at each try.
+        let unheard = |why: io::ErrorKind| {
+            if !deaf.swap(true, Ordering::Relaxed) {
+                eprintln!("<4>the receptors' folder isn't watched ({why}), so it's tried again");
+            }
+            wake()
+        };
         loop {
+            if !waited.is_zero() {
+                thread::sleep(waited);
+            }
             let aimed = nearest(&folder);
-            let Ok(watch) = inotify.watches().add(&aimed, mask()) else {
-                eprintln!("<4>the receptors' folder can't be watched, so what's caught isn't told");
-                return;
+            let watch = match inotify.watches().add(&aimed, mask()) {
+                Ok(watch) => watch,
+                Err(error) => {
+                    if !unheard(error.kind()) {
+                        return;
+                    }
+                    waited = (waited * 2).clamp(FIRST_RETRY, LONGEST_RETRY);
+                    continue;
+                }
             };
+            deaf.store(false, Ordering::Relaxed);
             // A folder made while the watch was laid said nothing to
             // it, so it is looked for again before anything is waited
             // on; and what landed before the watch is read now.
@@ -402,9 +453,20 @@ pub fn follow(folder: PathBuf, wake: impl Fn() -> bool + Send + 'static) -> io::
                 return;
             }
             while !moved {
-                let Ok(events) = inotify.read_events_blocking(&mut buffer) else {
-                    return;
+                let events = match inotify.read_events_blocking(&mut buffer) {
+                    Ok(events) => events,
+                    // A stop and a go of the daemon break a read off.
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(error) => {
+                        if !unheard(error.kind()) {
+                            return;
+                        }
+                        waited = (waited * 2).clamp(FIRST_RETRY, LONGEST_RETRY);
+                        break;
+                    }
                 };
+                // Heard again, so a later failing waits the least first.
+                waited = Duration::ZERO;
                 let mut landed = false;
                 // A watch let go before says so late, by another watch's
                 // word, which isn't this one's.
