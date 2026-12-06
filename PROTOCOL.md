@@ -1795,7 +1795,11 @@ Three seams shape a link:
   above), `groups` among them, and with no lease: a room's seats past
   its first 64 were otherwise told to no sibling, and the harness
   writes to no address its store holds no presence of, so with home
-  out of reach nothing on another room could write to one. Those told
+  out of reach nothing on another room could write to one. A room
+  tells a sibling its own machine's sessions and no other room's, so
+  a seat on a room this one holds no link with stands here only as
+  home's stub of it: with home out of reach, no room that doesn't
+  link its room writes to it. Those told
   whole keep their place, and the rest go by their ids, so one told
   as who it is goes whole only once one told whole ends, for as
   long as the link stands: a link made again tells by ids. One told
