@@ -633,8 +633,16 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
             .filter(|line| line["event"] == "pass")
             .count()
     };
+    // Walls move with the steps, so a rest of a few minutes in place of the
+    // hour would run the news below.
+    let start = wall().floor();
+    let at = |monotonic: f64| Tick {
+        wall: start + monotonic - 3600.0,
+        monotonic,
+        ..tick()
+    };
     let mut guard = home.guard(config.clone());
-    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    guard.step(&at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
     // News within the hour waits too, in its own pass or a pressed one: on
     // a workstation tec's cache gained a build every 12 minutes or so, and
@@ -645,11 +653,11 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     // and rest the disk, across the restart, until what it offered ripens.
     // Rests count from when a pass really ended, so each step after one
     // leaves ten seconds for it to take on a loaded builder.
-    guard.step(&tick_at(3975.0), &CALM).unwrap();
+    guard.step(&at(3975.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 2));
     drop(guard);
     let mut guard = home.guard(config);
-    guard.step(&tick_at(4010.0), &CALM).unwrap();
+    guard.step(&at(4010.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 3), "remembered across guards");
     let ran = home
         .journal()
@@ -726,23 +734,23 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(3700.0), &CALM).unwrap();
     let kept = (runs(), produced());
     assert_eq!(kept, (2, 1), "news kept until the hour is up");
-    // Past the hour, a change already run for is no news, nor is the same
-    // written again.
+    // Well past the hour, where the watch is read, a change already run for
+    // is no news, nor is the same written again.
     #[expect(clippy::cast_possible_truncation, reason = "a wall clock in seconds")]
     touch(&stamp, start as i64 + 3800);
     point("sha/2");
-    guard.step(&at(7300.0), &CALM).unwrap();
+    guard.step(&at(7400.0), &CALM).unwrap();
     let quiet = (runs(), produced());
     assert_eq!(quiet, (2, 1), "written again saying the same");
     fs::write(&stamp, "a version").unwrap();
-    guard.step(&at(7361.0), &CALM).unwrap();
+    guard.step(&at(7461.0), &CALM).unwrap();
     assert_eq!(runs(), 3, "a file saying something new");
     fs::write(&stamp, "another version").unwrap();
-    guard.step(&at(7422.0), &CALM).unwrap();
+    guard.step(&at(7522.0), &CALM).unwrap();
     assert_eq!(runs(), 3, "the hour counts from each run");
-    guard.step(&at(11000.0), &CALM).unwrap();
+    guard.step(&at(11100.0), &CALM).unwrap();
     assert_eq!(runs(), 4, "news kept past the next hour too");
-    guard.step(&at(14700.0), &CALM).unwrap();
+    guard.step(&at(14800.0), &CALM).unwrap();
     assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
     // Journaled as the producers' own pass, with its survey's seconds.
@@ -753,6 +761,17 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
         .unwrap();
     assert_eq!(pass["why"], "producers", "{journal:?}");
     assert!(pass["surveyed"].as_f64() > Some(0.0), "{journal:?}");
+    // Its start too, journalled as it began, so a pass at work for most of
+    // an hour shows in the journal while it works.
+    let last = |event: &str| journal.iter().rposition(|line| line["event"] == event);
+    let passed = last("pass").unwrap();
+    let start = last("start")
+        .filter(|&at| at < passed)
+        .map(|at| &journal[at]);
+    assert!(
+        start.is_some_and(|start| start["why"] == pass["why"] && start["path"].is_string()),
+        "no start was journalled before the last pass, saying why and on which disk: {journal:?}"
+    );
     if cfg!(target_os = "linux") {
         assert!(
             pass["read"].is_u64() && pass["survey_read"].is_u64(),

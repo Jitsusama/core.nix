@@ -479,6 +479,8 @@ const NEWS_REST: f64 = 3600.0;
 #[must_use]
 pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
     let rested = |ran: f64| !(0.0..NEWS_REST).contains(&(now - ran));
+    // The clock first is the saving: the other order answers the same and
+    // walks every watched folder at each minute's look.
     ran.is_none_or(rested) && changed(watch, ran, said_then)
 }
 
@@ -488,9 +490,10 @@ const WATCH_DEPTH: usize = 3;
 /// How much of a watched file is read.
 const WATCH_BYTES: u64 = 64 << 10;
 
-/// What `watch` says now, as one number: each link's target, the start
-/// of each file and its length, and each folder's names and links
-/// `WATCH_DEPTH` levels down, so the same written again says the same.
+/// What `watch` says now, as one number: each link's target, the length
+/// of anything else and the start of each regular file, and each folder's
+/// names and links `WATCH_DEPTH` levels down, so the same written again
+/// says the same.
 pub fn said(watch: &[PathBuf]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::hash::DefaultHasher::new();
@@ -503,7 +506,6 @@ pub fn said(watch: &[PathBuf]) -> u64 {
 
 fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
     use std::hash::Hash;
-    use std::io::Read;
     let Ok(meta) = fs::symlink_metadata(path) else {
         "gone".hash(hasher);
         return;
@@ -522,11 +524,32 @@ fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
         }
     } else {
         meta.len().hash(hasher);
-        let mut start = Vec::new();
-        let _ =
-            fs::File::open(path).and_then(|file| file.take(WATCH_BYTES).read_to_end(&mut start));
-        start.hash(hasher);
+        if meta.is_file() {
+            start_of(path).hash(hasher);
+        }
     }
+}
+
+/// The first `WATCH_BYTES` of the regular file at `path`, or nothing. A
+/// FIFO opened to read waits for a writer, and a device may never end, so
+/// either under a watched folder, which other programs write, would hold
+/// the guard's step for good. `say` reads only what its listing called a
+/// file, and this opens it without waiting or following a link and reads
+/// it only once it proves one, for an entry swapped in between.
+fn start_of(path: &Path) -> Vec<u8> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut start = Vec::new();
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path);
+    if let Ok(file) = file
+        && file.metadata().is_ok_and(|meta| meta.is_file())
+    {
+        let _ = file.take(WATCH_BYTES).read_to_end(&mut start);
+    }
+    start
 }
 
 /// Whether any of `watch` was written since `ran`.

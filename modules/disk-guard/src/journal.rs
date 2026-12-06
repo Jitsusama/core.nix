@@ -71,6 +71,18 @@ pub enum Line {
         read: Option<u64>,
         survey_read: Option<u64>,
     },
+    /// A pass at work, written as its first step begins, its survey or its
+    /// judging, on the disk mounted at `path`, in `band`, for `why`. Its
+    /// own line comes only as it ends, and one on 6 December surveyed and
+    /// judged for 18 minutes with nothing to say it was at work. One with
+    /// no pass line after it was cut short, or its disk needed no pass
+    /// once surveyed.
+    Start {
+        at: f64,
+        band: Band,
+        path: PathBuf,
+        why: &'static str,
+    },
     /// A walk no pass took, `step` naming it (what holds the disks, or the
     /// builds' marks), how long it took and what it read from disk.
     Walk {
@@ -162,6 +174,14 @@ impl Line {
                 }
                 line
             }
+            Line::Start {
+                at,
+                band,
+                path,
+                why,
+            } => json!({
+                "event": "start", "at": at, "band": band, "path": path, "why": why,
+            }),
             Line::Begin { at, path, root } => {
                 json!({ "event": "begin", "at": at, "path": path, "root": root })
             }

@@ -3,7 +3,7 @@
 
 use super::deletes::Spacing;
 use super::status::{LastPass, Passing, Status};
-use super::{Aim, Guard, Rest, Watched, Why, aim, ending, wall_now};
+use super::{Aim, Guard, Rest, Watched, aim, ending};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::Source;
@@ -577,29 +577,6 @@ impl Guard {
             }
         }
         Ok(())
-    }
-
-    /// Tells the status a pass is at work on `path` for `why` in `band`,
-    /// from when the first of its steps began, its survey or its judging,
-    /// and writes it, telling none if the write fails. The pass goes on
-    /// whatever the write did: a disk too full for the status file is the
-    /// one most in need of its pass, and saying so is only a courtesy.
-    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) {
-        let since = self
-            .passing
-            .as_ref()
-            .filter(|passing| passing.path == path)
-            .map_or_else(wall_now, |passing| passing.since);
-        self.passing = Some(Passing {
-            since,
-            path: path.to_owned(),
-            band,
-            why: why.word().to_owned(),
-        });
-        if let Err(error) = self.write_status(tick.wall) {
-            say!("disk-guard: telling the pass at work: {error}");
-            self.end_passing();
-        }
     }
 
     /// Says no pass is at work, in the status the beats write as well, so

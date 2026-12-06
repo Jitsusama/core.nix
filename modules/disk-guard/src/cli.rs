@@ -13,6 +13,7 @@ mod acts;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;
 mod daemons;
+mod entries;
 mod keeps;
 mod reads;
 
