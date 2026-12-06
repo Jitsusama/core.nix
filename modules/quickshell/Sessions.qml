@@ -466,15 +466,6 @@ Singleton {
     }
     // How much of a word from outside a journal line shows.
     readonly property int wordsShown: 80
-    // A folder a hand-over named, said quoted and cut as a caller's words
-    // are, so neither a line break nor its length can start a journal line
-    // of its own. JSON leaves the Unicode line ends whole, so they're
-    // escaped too.
-    function folderSaid(folder) {
-        return JSON.stringify(String(folder)).replace(/[\u2028\u2029\u0085]/g,
-            end => `\\u${end.charCodeAt(0).toString(16).padStart(4, "0")}`)
-            .slice(0, wordsShown);
-    }
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
@@ -1774,6 +1765,8 @@ Singleton {
         going.back = null;
         going.focused = false;
         going.focusedBy = [];
+        // Kept for a late window, it's done until sessions join it.
+        going.done = true;
         if (going.late.length === 0 && going.behind.length === 0)
             reopening = null;
     }
@@ -2042,8 +2035,11 @@ Singleton {
             reopening.queue = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
             // A walk done but kept for a late window begins again where
-            // Joel is, as a fresh one does, so a wait gives back to him.
-            if (reopening.back === null) {
+            // Joel is, as a fresh one does, so a wait gives back to him. One
+            // still running keeps where it began, even nowhere, since the
+            // focus now may be a session it opened.
+            if (reopening.done === true) {
+                reopening.done = false;
                 reopening.back = Niri.current;
                 reopening.began = Niri.current;
             }
@@ -2140,7 +2136,7 @@ Singleton {
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
         const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${root.folderSaid(cwd)}, is gone`);
+            + `since its folder, ${Viewers.wordsSaid(cwd, wordsShown)}, is gone`);
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2708,8 +2704,9 @@ Singleton {
             }
             const id = Places.freshId(Date.now(), Math.random);
             console.info(`sessions: ${next.one.id}'s folder, `
-                + `${root.folderSaid(next.one.cwd)}, is gone, so `
-                + `${quest} starts afresh in ${start}, as ${id}`);
+                + `${Viewers.wordsSaid(next.one.cwd, wordsShown)}, is gone, so `
+                + `${Viewers.wordsSaid(quest, wordsShown)} starts afresh in `
+                + `${Viewers.wordsSaid(start, wordsShown)}, as ${id}`);
             reopening.queue = [Object.assign({}, next, { one: Places.afresh(next.one, start, id) })]
                 .concat(reopening.queue);
             reopenNext();

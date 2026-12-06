@@ -505,10 +505,8 @@ in
     '';
 
   # A monitor plugged back in takes back the workspace niri kept on the laptop's
-  # screen, even when niri is late to say the monitor is there, and the sessions
-  # reopened while it was gone go back to it, each move waited for while niri
-  # hasn't carried it out (modules/quickshell/tests/sessions-screen-comes-home.qml),
-  # with niri stood in.
+  # screen, even when niri is late to say the monitor is there
+  # (modules/quickshell/tests/sessions-screen-comes-home.qml), with niri stood in.
   a-screen-niri-is-late-to-name-takes-its-workspaces-back =
     let
       inherit (reopenStandIns)
@@ -533,6 +531,49 @@ in
       cp ${waiting} WaitingOnYou.qml
       cp ${report} Report.qml
       cp ${../tests/sessions-screen-comes-home.qml} shell.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${niri} Niri.qml
+      cp ${options} Options.qml
+      cp ${quiet} Quiet.qml
+      cp ${away} Away.qml
+      cp ${notices} Notices.qml
+      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
+  # The sessions reopened while the monitor was gone go back to it, each move
+  # waited for while niri hasn't carried it out, and the focus a move took given
+  # back to the window Joel began in
+  # (modules/quickshell/tests/sessions-reopen-waits-for-niri.qml), with niri
+  # stood in.
+  a-reopened-session-waits-for-niri-and-gives-back-the-focus =
+    let
+      inherit (reopenStandIns)
+        niri
+        options
+        quiet
+        notices
+        waiting
+        report
+        ;
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "a-reopened-session-waits-for-niri-and-gives-back-the-focus" { } ''
+      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
+      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
+      ${copied [
+        "Daemon.qml"
+        "PiSource.qml"
+        "Sessions.qml"
+      ]}
+      cp ${waiting} WaitingOnYou.qml
+      cp ${report} Report.qml
+      cp ${../tests/sessions-reopen-waits-for-niri.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${niri} Niri.qml
       cp ${options} Options.qml

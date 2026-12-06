@@ -1215,6 +1215,22 @@ QtObject {
             true);
         expect("and one that is no text names none, the helper's own guard",
             Reopening.plainId(7), false);
+        // A hand-over's folder or quest is said quoted, with no line end
+        // left whole to start a journal line of its own, and a long one
+        // keeps its head and the tail that names it.
+        const forged = "/x\nsessions: A1 opened\r\u001b\u2028\u2029\u0085\"q";
+        expect("words from outside are said with no line end whole",
+            /[\n\r\u001b\u2028\u2029\u0085]/u.test(Viewers.wordsSaid(forged, 80)), false);
+        expect("and read back as they were",
+            JSON.parse(Viewers.wordsSaid(forged, 80)), forged);
+        expect("a plain folder is said quoted", Viewers.wordsSaid("/home/x", 80), "\"/home/x\"");
+        const deep = `/${"a".repeat(150)}/tail-names-it`;
+        const said = Viewers.wordsSaid(deep, 80);
+        expect("a long one keeps its head and tail, 80 long within its quotes",
+            [said.length, said.startsWith(`"/${"a".repeat(19)}...`),
+                said.endsWith("/tail-names-it\"")], [82, true, true]);
+        expect("and a cut never halves a character",
+            Array.from(JSON.parse(Viewers.wordsSaid("\u{1F600}".repeat(100), 80))).length, 80);
         // The marks themselves take an id of any name, whatever a way in
         // asks of one before it words it: marked again, handed back and
         // kept past another's going.

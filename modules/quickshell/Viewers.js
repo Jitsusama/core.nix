@@ -3,7 +3,9 @@
 // when such a session counts as back: tests/places.qml holds it to the
 // cases there. A hosted session's conversation outlives its window, as its
 // host keeps it, so only its viewer is ever opened for it: where its window
-// sat as it moved onto the host, or where the last boot kept it.
+// sat as it moved onto the host, or where the last boot kept it. Words
+// from outside a session's window or journal line says are made safe to
+// say here too (titled, wordsSaid).
 
 // Where a session's `window` sits, as the windows daemon's record of it
 // says, kept `at` a time in milliseconds, so its viewer opens there once
@@ -227,6 +229,25 @@ function titled(title, words) {
 function controlCharacter(c) {
     const code = c.charCodeAt(0);
     return code < 0x20 || (code >= 0x7f && code < 0xa0);
+}
+
+// Words from outside said in a journal line, a hand-over's folder or
+// quest among them, quoted so no line end in them starts a line of its
+// own: JSON escapes every control character under a space, and the
+// Unicode line ends it leaves whole are escaped here. Past `shown`
+// characters, the head and the tail are kept around "...", cut before
+// quoting so no escape is cut in two, and a folder keeps the end that
+// names it.
+function wordsSaid(words, shown) {
+    const chars = Array.from(String(words));
+    const head = Math.floor(shown / 4);
+    const tail = chars.slice(chars.length - (shown - head - 3)).join("");
+    const kept =
+        chars.length <= shown ? chars.join("") : `${chars.slice(0, head).join("")}...${tail}`;
+    return JSON.stringify(kept).replace(
+        /[\u2028\u2029\u0085]/gu,
+        end => `\\u${end.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
 }
 
 // The words a hosted session's viewer runs while its host isn't serving
