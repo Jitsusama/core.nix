@@ -42137,10 +42137,13 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     /// What a run needing `needs`, which none of `realm` takes, is told
-    /// first: [`CORES_TAKEN_NOW`] or nothing.
+    /// first: [`CORES_TAKEN_NOW`] or nothing. Judged as a run and read
+    /// by one clock, as its node does.
     fn told_first(realm: &[facts::Machine], needs: Vec<Need>) -> &'static str {
         let now = jiff::Timestamp::now();
-        match placement::place(&work(needs), realm, &placement::Loads::new()) {
+        let (loads, weights) = (placement::Loads::new(), placement::Weights::for_a_run());
+        let decided = placement::decide_as(&work(needs), realm, &loads, &[], now, &weights);
+        match decided.placement {
             Placement::Placed { machine, .. } => panic!("{machine} takes it"),
             Placement::Pending { misses } | Placement::Refused { misses } => {
                 taken_now(&misses, realm, now)
@@ -42227,11 +42230,12 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "one out of reach misses for that, whatever its room last said of its cores"
         );
-        let unsaid = placement::tests::machine("osprey", "linux", 32, &["basin"]);
+        let mut unsaid = two_taken_of("osprey", 8);
+        unsaid.room.as_mut().expect("a room").in_hand = None;
         assert_eq!(
             told_first(&[unsaid], vec![cores_free(7)]),
             "",
-            "nor is one that says no runs in hand known to have them later"
+            "nor is one heard that says no runs in hand known to have them later"
         );
     }
 
@@ -42317,9 +42321,10 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nor is a machine that wasn't judged known to have them in all"
         );
-        // Our council's second round: a miss for cores alone of a
-        // machine whose cores taken can't be read as of then is no
-        // word that they come free, whatever it has in all.
+        // Our council's rounds: a miss for cores alone of a machine
+        // whose room says no runs in hand, or was last heard too long
+        // before, is no word that they come free, whatever it has in
+        // all.
         let now = jiff::Timestamp::now();
         let lacking = |machine: facts::Machine, now: jiff::Timestamp| {
             let miss = Miss {
