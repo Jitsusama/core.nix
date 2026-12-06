@@ -53,14 +53,19 @@ const MYCELIUM_SAYS: &str = "mycelium: ";
 const NO_NODE: &str = "no node answers at ";
 
 /// How its why opens where a node was reached, before that node's
-/// socket and one of [`GAVE_NONE`], as `went` says them in mycelium's
-/// src/main.rs.
+/// socket and one of [`GAVE_NONE`], as `wanted` and `wanted_roomed`
+/// say them in mycelium's src/sense/wanted.rs.
 const THE_NODE: &str = "the node at ";
 
 /// What a node that was reached gave in place of an answer, straight
-/// after its socket and a space: none within mycelium's patience, or
-/// a hang-up, before it read the ask whole or unanswered.
+/// after its socket and a space: none within mycelium's patience,
+/// or, at a worker socket, a hang-up before its answer ended.
 const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
+
+/// How its why opens where a node reached at its own socket hung up
+/// before it answered, which names no socket, as `asked` says it in
+/// mycelium's src/swarm/asks.rs.
+const HUNG_UP: &str = "the node hung up ";
 
 /// The code mycelium ends with where it tried and failed, as it does
 /// where its node gave no answer: the shared table's `failed`.
@@ -72,11 +77,14 @@ const FAILED: i32 = 1;
 /// with those words: said further on, of something else or on a
 /// later line, they are somebody else's and say nothing of the node.
 /// A socket is read up to its first space, so one whose path holds a
-/// space gives a start no time. The check `mycelium-takes-the-changes-reader-s-words` holds the
-/// first of them to the mycelium core locks; the rest were read in
-/// its source at that revision, and a mycelium that words them
-/// otherwise gives a start no time, which ends a round short as
-/// before.
+/// space gives a start no time, where its why names the socket
+/// before what the node gave. The check
+/// `mycelium-takes-the-changes-reader-s-words` holds to the mycelium
+/// core locks what it says of a node at its own socket: that none
+/// answers there, that one didn't in time, and that one hung up. Of
+/// a worker socket its words were read in its source at that
+/// revision. A mycelium that words any otherwise gives a start no
+/// time, which ends a round short as before.
 fn gave_no_answer(erred: &[u8]) -> bool {
     let erred = String::from_utf8_lossy(erred);
     let first = erred.lines().map(str::trim).find(|line| !line.is_empty());
@@ -84,6 +92,7 @@ fn gave_no_answer(erred: &[u8]) -> bool {
         return false;
     };
     why.starts_with(NO_NODE)
+        || why.starts_with(HUNG_UP)
         || why
             .strip_prefix(THE_NODE)
             .and_then(|after| after.split_once(' '))
