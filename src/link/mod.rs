@@ -40808,4 +40808,133 @@ mod tests {
             "an end that leaves stands apart as it goes"
         );
     }
+
+    /// A node on `dir`'s `node.sock` that takes the asks an end apart
+    /// from it carries and each word of how lines fared, and tells
+    /// `heard` each such word with the mark `store` held, that a
+    /// link stands apart, as the word came.
+    fn marking_node(
+        dir: &std::path::Path,
+        store: &Memory,
+        heard: mpsc::UnboundedSender<(Value, Option<i64>)>,
+    ) {
+        let listener =
+            tokio::net::UnixListener::bind(dir.join("node.sock")).expect("the node listens");
+        let store = store.clone();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (store, heard) = (store.clone(), heard.clone());
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let mut lines = BufReader::new(reading).lines();
+                    let Ok(Some(line)) = lines.next_line().await else {
+                        return;
+                    };
+                    let asked: Value = serde_json::from_str(&line).unwrap_or_default();
+                    let answer = if asked.get("Fared").is_some() {
+                        let _ = heard.send((asked["Fared"].clone(), store.apart_until()));
+                        json!({"Ok": "Noted"})
+                    } else {
+                        json!({"Ok": "Carrying"})
+                    };
+                    let _ = writing.write_all(format!("{answer}\n").as_bytes()).await;
+                    while let Ok(Some(_)) = lines.next_line().await {}
+                });
+            }
+        });
+    }
+
+    // Council 20261206T131047327-000044 (F1, F18, F22): the word that
+    // a line this end said it held back was sent since may come late
+    // to its node, which meanwhile counts the earlier one and tells
+    // the sender that no link sent the line. So the end marks that it
+    // stands apart before that frame goes, and until its node takes
+    // the word that says so.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_stands_apart_as_it_sends_a_line_it_said_it_held_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kestrel = kestrel_knowing_wren();
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        marking_node(dir.path(), &kestrel, hearing);
+        let (_end, mut lines, mut writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        // Wren's session is known here and isn't skiff's: held back.
+        let held = line(&kestrel, "KES001", "WREN09", 1);
+        let mut said = async |fare: &str| {
+            loop {
+                let (word, mark) = tokio::time::timeout(PATIENCE, heard.recv())
+                    .await
+                    .expect("the end says to its node how its lines fared")
+                    .expect("the node hears on");
+                let lines = word["lines"].as_array().expect("its lines");
+                if lines.iter().any(|line| line[0] == held && line[1] == fare) {
+                    return mark;
+                }
+            }
+        };
+        said("held").await;
+        assert!(
+            stands_apart_comes_to(&kestrel, false).await,
+            "its node took that word, so no mark of its own stands"
+        );
+
+        // A session of skiff's comes to answer to it, so its line goes.
+        says(&mut writing, &[reached_by("s-new", &["WREN09"])]).await;
+        let went = keeps_until(&mut lines, |heard| times(heard, &held) > 0).await;
+        assert_eq!(times(&went, &held), 1, "the line goes once: {went:?}");
+        let mark = said("sent").await;
+        assert!(
+            mark.is_some_and(|at| now() - at < 3_600_000),
+            "it stood apart as its node heard the line was sent: {mark:?}"
+        );
+        assert!(
+            stands_apart_comes_to(&kestrel, false).await,
+            "and no longer once its node took that word"
+        );
+    }
+
+    // The same round: a word its node didn't take was lost whole, and
+    // with it that a line was sent, which nothing said again.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_says_again_what_it_sent_where_its_node_took_no_word_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (noting, noted) = watch::channel(Noting::Unread);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(dir.path(), noted, hearing);
+        let kestrel = kestrel_knowing_wren();
+        let (_end, mut lines, _writing) = kestrel_apart(&kestrel, dir.path(), &[]).await;
+        let sent = line(&kestrel, "KES001", "OWN001", 1);
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Message { id, .. } if *id == sent),
+        )
+        .await;
+        // A word after one not taken may wait for the link's next keep.
+        let mut next = async || {
+            let word = tokio::time::timeout(3 * KEEP_EVERY, heard.recv())
+                .await
+                .expect("the end says a word within its keeps")
+                .expect("the node hears on");
+            let said =
+                |line: &Value| Some((line[0].as_str()?.to_owned(), line[1].as_str()?.to_owned()));
+            let lines = word["lines"].as_array().expect("its lines");
+            lines
+                .iter()
+                .filter_map(said)
+                .collect::<BTreeMap<String, String>>()
+        };
+        while next().await.get(&sent).map(String::as_str) != Some("sent") {}
+
+        noting.send(Noting::Noted).expect("the node is told");
+        let again = next().await;
+        assert_eq!(
+            again.get(&sent).map(String::as_str),
+            Some("sent"),
+            "the next word says again what the one not taken said was sent: {again:?}"
+        );
+        let after = next().await;
+        assert!(
+            after.is_empty(),
+            "and once taken it is said no more: {after:?}"
+        );
+    }
 }
