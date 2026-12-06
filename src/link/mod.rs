@@ -30703,7 +30703,19 @@ mod tests {
                 .is_some_and(|why| why.contains("takes no steers from a worker")),
             "and what it asks is refused as a worker's: {refused:?}"
         );
+        let said = crate::lines::said();
+        let said: Vec<&String> = (said.iter())
+            .filter(|line| line.contains(AGAINST_ITS_RECORD))
+            .collect();
+        assert!(
+            said.len() == 1 && said[0].starts_with("tern says"),
+            "and the log says once that its word is taken as unsaid: {said:?}"
+        );
     }
+
+    /// What the log says of an end whose word that it made this
+    /// machine is taken as unsaid against the record.
+    const AGAINST_ITS_RECORD: &str = "whose record names another as the machine that made it";
 
     // The same end is told of skiff's sessions as a room beside it is:
     // no more whole than a worker tells another, the rest as who each
@@ -30736,7 +30748,8 @@ mod tests {
     /// machine that made it, says it has handed over to tern, which a
     /// pinned key let in, says in its hello that it made skiff and
     /// declares what `declared` says: through two keeps, each closed
-    /// by a steer answered while the link stands.
+    /// by a steer answered while the link stands, or by the link's
+    /// end once it said so.
     async fn hands_over_against_its_record(
         dir: &std::path::Path,
         declared: crate::declared::Declared,
@@ -30773,7 +30786,11 @@ mod tests {
                 matches!(waited, Some(Ok(()))),
                 "skiff neither answered nor ended"
             );
+            // Told it has handed over, tern's end lets skiff go and the
+            // link ends: so one that ends untold ended for another
+            // cause, and showed nothing of a handover kept back.
             if closed {
+                assert!(handed, "skiff's end left tern, told of no handover");
                 break;
             }
         }
@@ -30812,12 +30829,22 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asked = || vec![want_readme(CHILD)];
         let as_a_workers = |why: &str| why.contains("takes no steers from");
-        // Where the record names it, whatever let its link in; and
-        // where the record names none, its link let in by no key, the
-        // gap PROTOCOL.md says stays open until a machine's making
-        // writes the record.
-        for (leg, record) in [("named", (Some("tern"), false)), ("unnamed", (None, false))] {
+        // Where the record names it, whatever let its link in; where
+        // the record names none, its link let in by no key, the gap
+        // PROTOCOL.md says stays open until a machine's making writes
+        // the record, or by its own key, which writes it as the
+        // record; and where the record can't be read, a folder here.
+        let legs = [
+            ("named", (Some("tern"), false)),
+            ("unnamed", (None, false)),
+            ("first", (None, true)),
+            ("unread", (None, false)),
+        ];
+        for (leg, record) in legs {
             let kept = dir.path().join(leg);
+            if leg == "unread" {
+                std::fs::create_dir_all(kept.join("state").join("made-by")).expect("no record");
+            }
             let (mut lines, mut far, _ended) =
                 skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
             let opening = a_room_saying_it_made_skiff();
@@ -30851,6 +30878,11 @@ mod tests {
         assert!(
             !refused.as_deref().is_some_and(as_a_workers),
             "skiff keeps no record, so the end that says it made it is its home: {refused:?}"
+        );
+        let said = crate::lines::said();
+        assert!(
+            !said.iter().any(|line| line.contains(AGAINST_ITS_RECORD)),
+            "and the log says of none of them that its word is taken as unsaid: {said:?}"
         );
     }
 
@@ -35999,7 +36031,7 @@ mod tests {
         .await;
         assert_eq!(
             skiff.told_carries().get("kestrel"),
-            Some(&vec![makers]),
+            Some(&vec![makers.clone()]),
             "what kestrel told before stays, and the link carries on"
         );
         // An end that says after kestrel that it made skiff isn't the
@@ -36018,9 +36050,14 @@ mod tests {
         let told = skiff.told_carries();
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
         assert!(
-            !told["osprey"].iter().any(marked) && told["kestrel"].iter().all(marked),
+            !told["osprey"].iter().any(marked) && told.get("kestrel") == Some(&vec![makers]),
             "the first end that said it made skiff is the one whose word is kept as its \
              maker's: {told:?}"
+        );
+        assert_eq!(
+            crate::carry::told_by_its_maker(&told, &arrives, "skiff", now),
+            Ok("kestrel"),
+            "and tern's arrival is let start by kestrel's word still, never by osprey's"
         );
     }
 
