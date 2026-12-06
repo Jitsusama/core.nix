@@ -636,6 +636,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 mod lanes;
 mod record;
 mod rest;
+mod rooms;
 mod source;
 #[cfg(test)]
 mod tests;

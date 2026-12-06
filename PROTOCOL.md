@@ -1713,8 +1713,28 @@ The lines are:
     source: a later ask of that source
     takes its place, the one held answered that it was let go, and
     as an ask is let go or its link ends the end hangs up on its
-    node, which ends that wait. No node answers `RoomSenses` yet:
-    each refuses it, which is what the asking end is told. Nothing
+    node, which ends that wait. A node answers `RoomSenses` only to
+    its own process, where a link's end runs: the ask proves nothing
+    of who sends it, so any other client of the socket is refused,
+    which the log says once a run. It tells a room only of a unit
+    its table opens to every cell, however fenced, and names each
+    other unit asked in `shut`, each once. A line is `{"unit",
+    "fields", "ends"}`: a unit the node holds beneath one asked that
+    moved after `after`, as the file at rest says it, lowest count
+    first and each once. `count` is the last line's where the answer
+    was cut, to the lines or the bytes one holds, and the node's own
+    where it wasn't; the first line is told however long, the link
+    refusing one past its bound. A unit moves at a count no other
+    moved at, so asking on after `count` misses none and tells none
+    twice; an `after` past the node's own count reads as nought,
+    that count having begun again. The node refuses, saying why and
+    never a unit back, an ask that comes before it has read its
+    table, one of a source it keeps nothing of, one of more than
+    1,024 units, and one naming what is no unit of the source. It
+    holds only the units its own machine's cells sense, so as yet a
+    room is told of none besides; and as yet it answers at once,
+    holding no ask and keeping nothing of it or of the room, so an
+    asking end is to wait before it asks again. Nothing
     of a source is sent a room unasked, and nothing is kept for a
     machine out of reach: while the machine that reads a source
     sleeps, or its link is down, a room is told nothing of that
@@ -5747,7 +5767,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24); every node refuses it yet |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process, at once as yet |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
