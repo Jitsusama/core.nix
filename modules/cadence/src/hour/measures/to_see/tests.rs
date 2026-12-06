@@ -140,6 +140,8 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
             of("For the person: `no-reply` addresses are hidden now."),
             of("For the person: \"Go To\" opens on one key."),
             of("For the person: \"The machines table\". TRAIN1, trains: main moved."),
+            of("For the person: \"A key opens it\" https://e.test/2"),
+            of("For the person: “The page loads”. As main 1a2b at 05:16Z."),
         ],
         [
             "Space n opens the next cell",
@@ -153,6 +155,8 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
             "`no-reply` addresses are hidden now",
             "\"Go To\" opens on one key",
             "The machines table",
+            "A key opens it",
+            "The page loads",
         ]
         .map(|words| Gave::Words(words.to_owned())),
         "what a line gave him wasn't read to its quote's end, its link, its line's end or \
@@ -227,8 +231,9 @@ fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
         mesh("GATE01", "core.nix#12", Some("A key"), false)
     );
     // The mesh's note speaks of no change but the one it opens with.
-    let titled = "GATE01 landed core.nix#13, Undo What WRITER9 landed core.nix#7 For. For the \
-                  person: \"A key\". Said by the mesh; feedback to GATE01.";
+    let titled = "GATE01 landed core.nix#13, Undo What GATE01 landed core.nix#14 And WRITER9 \
+                  landed core.nix#7 For. For the person: \"A key\". Said by the mesh; feedback \
+                  to GATE01.";
     // Who landed it says whose it was, in its own words round a quote of
     // the mesh's note.
     let landers = format!(
