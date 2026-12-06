@@ -228,25 +228,28 @@ pub fn riders(root: &Path) -> Vec<Rider> {
 /// listing, so a reader that must know of every rider can't take a
 /// file written between two listings for one that read. Only a file
 /// named as a rider's is one, `<head>.json`. Where the listing
-/// itself fails, or fails at an entry, the folder stands for what
-/// wasn't read, as a rider may be among it; no folder is a train
-/// nothing ever boarded. What didn't read is in the order the
-/// folder listed it, which is any.
-fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
+/// itself fails, or fails at an entry, what it said is kept beside
+/// the folder, as a rider may be among what wasn't read; no folder
+/// is a train nothing ever boarded. The files that didn't read are
+/// in the order the folder listed them, which is any.
+fn riders_read(root: &Path) -> (Vec<Rider>, Unread) {
     let folder = riders_folder(root);
-    let (mut riders, mut unread) = (Vec::new(), Vec::new());
+    let (mut riders, mut unread) = (Vec::new(), Unread::default());
     let listed = match fs::read_dir(&folder) {
         Ok(listed) => Some(listed),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(_) => {
-            unread.push(folder.clone());
+        Err(error) => {
+            unread.unlisted = Some((folder.clone(), error.to_string()));
             None
         }
     };
     for entry in listed.into_iter().flatten() {
-        let Ok(entry) = entry else {
-            unread.push(folder.clone());
-            continue;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                unread.unlisted = Some((folder.clone(), error.to_string()));
+                continue;
+            }
         };
         let file = entry.path();
         if file.extension().is_none_or(|kind| kind != "json") {
@@ -254,12 +257,28 @@ fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
         }
         match rider_in(&file) {
             Some(rider) => riders.push(rider),
-            None => unread.push(file),
+            None => unread.files.push(file),
         }
     }
     riders.sort_by(|one, other| (one.at, &one.head).cmp(&(other.at, &other.head)));
     order::order(root, &mut riders);
     (riders, unread)
+}
+
+/// What among a train's riders didn't read: the files that don't
+/// read as a rider, and, where their folder couldn't be listed
+/// whole, that folder and what the listing said.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Unread {
+    files: Vec<PathBuf>,
+    unlisted: Option<(PathBuf, String)>,
+}
+
+impl Unread {
+    /// Whether anything didn't read, so a rider may be among it.
+    fn any(&self) -> bool {
+        !self.files.is_empty() || self.unlisted.is_some()
+    }
 }
 
 /// The rider `file` holds, where it reads as one.
@@ -1202,7 +1221,8 @@ impl<'a> Unsaid<'a> {
 /// the remote takes this train's ref, so it doesn't end the wait
 /// either: the count stops for the time yielded and goes on after,
 /// and only a cut starts it afresh. The wait for a builder stops
-/// with it (`Splitting::yields`), as a yield tries none. Each rider
+/// with it (`Splitting::yields`), as a yield tries none, and goes
+/// on from the next try that yields to none. Each rider
 /// aboard as the train yields is owed an ask before a cut takes it
 /// (`owed`), by this train or by one started again after it.
 fn cut_for_a_run(
@@ -1216,11 +1236,15 @@ fn cut_for_a_run(
     let (owed, again) = (&mut unsaid.owed, unsaid.again);
     let known = turn.known.as_slice();
     let mut asked = |takes: &[Merging]| owed::asked(root, (known, takes), owed, now, again);
-    let why = match cut_on_main(root, git, &turn.takes, now, &mut asked)? {
+    let cut = cut_on_main(root, git, &turn.takes, now, &mut asked)?;
+    if !matches!(cut, OnMain::Yields(_)) {
+        splitting.yield_ends(now);
+    }
+    let why = match cut {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
             if done.merged.is_empty() {
-                unsays(root, git);
+                unsays(root, git, now);
                 // A rider left out as its rounds can't be read is asked
                 // of again after a pause, rather than at once and over
                 // again while they don't read.
@@ -1263,8 +1287,7 @@ fn cut_for_a_run(
     }
     // The ref a miss left up is taken back through the same git: a
     // remote that still refuses keeps it, said with its command.
-    // A stand-in for the red: the fall asks no git to take the ref back.
-    way_by(root, &Ended::Otherwise, &|_| Ok(String::new()));
+    way_by(root, &Ended::Otherwise, git);
     elsewhere::yields_no_more(root);
     unsaid.since = None;
     *splitting = Splitting::default();
@@ -1277,8 +1300,9 @@ fn cut_for_a_run(
 /// this state folder knows nothing of. Not where the train holds
 /// the right of way, given after a miss to keep main still for its
 /// next run: the ref stays up with it, as it did after the miss.
-fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
-    if right_of_way::holds(root, crate::state::now()).is_none() {
+/// Whether it holds one is read at `now`, the clock its caller has.
+fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>, now: u64) {
+    if right_of_way::holds(root, now).is_none() {
         unsays_a_wait(root, git);
     }
 }
@@ -1346,8 +1370,8 @@ fn after_unsent(
     splitting: &mut Splitting,
 ) {
     right_of_way::run_ends(root);
-    unsays(root, git);
     let now = crate::state::now();
+    unsays(root, git, now);
     if unsent(root, candidate, log, run, splitting, now) {
         std::thread::sleep(UNTAKEN_PAUSE);
     }

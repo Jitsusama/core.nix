@@ -19,10 +19,10 @@
 //! that moves what every check evaluates (`EVALUATED_BY_ALL`) being
 //! apart from no run, as any head is from a run whose rider moves
 //! it; and against every rider aboard, those of the run and those
-//! that boarded since. That second rule is `ready`'s alone. The landing's recut lands its riders on a main such a
-//! head moved, with no run again, so reverting a run's merges for
-//! one merged between them would buy nothing: there it is judged by
-//! its files.
+//! that boarded since. That second rule is `ready`'s alone. The
+//! landing's recut lands its riders on a main such a head moved,
+//! with no run again, so reverting a run's merges for one merged
+//! between them would buy nothing: there it is judged by its files.
 //! A head judged apart here that the landing then judges otherwise
 //! costs the train a run again, as any merge beside it did before the
 //! right of way, and breaks nothing: the landing's judging stands.
@@ -220,13 +220,24 @@ fn begins(root: &Path, began: u64) -> Vec<String> {
     unwritten.into_iter().chain(unread).collect()
 }
 
-/// What is said of `unread`, the files among the train's riders that
-/// don't read as one: nothing where each reads. Of several the
-/// lesser name is said, as a folder lists them in any order and
-/// each ask is to name the same one.
-fn unread_said(unread: &[PathBuf]) -> Option<String> {
-    let first = unread.iter().min()?.display().to_string();
-    let more = match unread.len() - 1 {
+/// What is said of `unread`, what among the train's riders didn't
+/// read: nothing where each reads. Of several files the lesser name
+/// is said, as a folder lists them in any order and each ask is to
+/// name the same one. A folder that couldn't be listed is said in
+/// their place, with what the listing said and no word of taking
+/// it away, which would take every rider with it.
+fn unread_said(unread: &super::Unread) -> Option<String> {
+    if let Some((folder, why)) = &unread.unlisted {
+        return Some(format!(
+            "the merge train's riders at {} couldn't be listed ({}), and a rider may be \
+             among what wasn't read, so no change merges beside its run and every change \
+             boards it, until that folder lists whole",
+            folder.display(),
+            super::manager::said_on(why)
+        ));
+    }
+    let first = unread.files.iter().min()?.display().to_string();
+    let more = match unread.files.len() - 1 {
         0 => String::new(),
         more => format!(" and {more} more"),
     };

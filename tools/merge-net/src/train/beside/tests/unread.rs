@@ -3,7 +3,7 @@
 use std::os::unix::fs::PermissionsExt;
 
 use super::super::super::manager::stand_ins::{StandIns, nothing};
-use super::super::super::{Rider, board, rider_at, riders_read};
+use super::super::super::{Rider, Unread, board, rider_at, riders_read};
 use super::*;
 
 // A file among the train's riders that doesn't read as one closes
@@ -107,7 +107,7 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
     };
     assert_eq!(
         riders_read(&root),
-        (Vec::new(), Vec::new()),
+        (Vec::new(), Unread::default()),
         "a train nothing ever boarded was read as one whose riders can't be listed"
     );
     board(&root, &asked_by("first")).unwrap();
@@ -119,7 +119,7 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
     let (aboard, unread) = riders_read(&root);
     let tells: Vec<_> = aboard.iter().map(|rider| rider.tell.as_deref()).collect();
     assert!(
-        tells == [Some("second")] && unread.is_empty(),
+        tells == [Some("second")] && !unread.any(),
         "a boarding beside a rider's file it can't open didn't put its rider there whole \
          in its place, or left a file that closes every run: {boarded:?}, aboard \
          {aboard:?}, unread {unread:?}"
@@ -136,7 +136,7 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
     );
     let (aboard, unread) = riders_read(&root);
     assert!(
-        fs::read_to_string(&file).unwrap() == before && aboard.len() == 1 && unread.is_empty(),
+        fs::read_to_string(&file).unwrap() == before && aboard.len() == 1 && !unread.any(),
         "a boarding that failed changed the rider aboard, or left a file that closes \
          every run: aboard {aboard:?}, unread {unread:?}"
     );
@@ -147,7 +147,7 @@ fn a_boarding_writes_whole_so_one_that_fails_leaves_the_rider_aboard_and_no_run_
     .unwrap();
     let (aboard, unread) = riders_read(&root);
     assert!(
-        aboard.len() == 1 && unread.is_empty(),
+        aboard.len() == 1 && !unread.any(),
         "what a killed write left beside a rider's file was read as a rider's file: \
          aboard {aboard:?}, unread {unread:?}"
     );
@@ -177,7 +177,10 @@ fn a_run_none_of_whose_riders_can_be_read_or_listed_takes_no_change_beside_it() 
     let riders_in = folder(&root).join("riders");
     fs::create_dir_all(&riders_in).unwrap();
     // A folder lists its files in whatever order it keeps them.
-    let listed = ["ccc.json", "bbb.json"].map(PathBuf::from);
+    let listed = Unread {
+        files: ["ccc.json", "bbb.json"].map(PathBuf::from).to_vec(),
+        unlisted: None,
+    };
     let said = unread_said(&listed).unwrap_or_default();
     assert!(
         said.contains("bbb.json and 1 more") && !said.contains("ccc.json"),

@@ -128,6 +128,9 @@ pub enum Yields {
     Held(u64),
     /// The train runs a clear candidate with this many riders aboard.
     Runs(usize),
+    /// The train runs a clear candidate, and nothing among its riders
+    /// reads as one, so who rides it isn't known.
+    Unread,
 }
 
 /// Whether a change that would merge alone boards the train instead, by
@@ -165,7 +168,10 @@ fn why_heard(
     now: u64,
     going: impl FnOnce() -> Result<bool, Failed>,
 ) -> Option<(Yields, Option<Failed>)> {
-    let aboard = super::riders(root).len();
+    let (riders, unread) = super::riders_read(root);
+    // Riders none of whom reads may well ride the run: counted as
+    // none aboard, a change merged alone beside it, told nothing.
+    let aboard = riders.len().max(usize::from(unread.any()));
     let held = holds(root, now);
     let marked = runs(root, now).filter(|_| held.is_none() && aboard > 0);
     let (going, unheard) = match marked.map(|_| going()) {
@@ -173,7 +179,9 @@ fn why_heard(
         Some(Err(refused)) => (true, Some(refused)),
         None => (false, None),
     };
-    yields(held, marked.filter(|_| going), aboard).map(|why| (why, unheard))
+    let why = yields(held, marked.filter(|_| going), aboard)?;
+    let unread = riders.is_empty() && matches!(why, Yields::Runs(_));
+    Some((if unread { Yields::Unread } else { why }, unheard))
 }
 
 /// What the train under the asker's state folder does that a change
@@ -301,6 +309,7 @@ fn since(why: &Yields, now: u64) -> String {
         ),
         Yields::Runs(1) => "runs with 1 rider aboard".to_owned(),
         Yields::Runs(aboard) => format!("runs with {aboard} riders aboard"),
+        Yields::Unread => "runs with riders aboard that can't be read".to_owned(),
     }
 }
 

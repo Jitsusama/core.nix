@@ -139,14 +139,11 @@ impl Splitting {
     /// again with its riders aboard and its search as it was, rather than
     /// that candidate's riders falling. Once candidates have gone untaken
     /// for `UNTAKEN_FOR` the search starts afresh, as those riders fall.
-    /// A train that yields tries no builder, so the time since it first
-    /// yielded isn't counted (`yields`): a run elsewhere that outlasts
-    /// the wait would else fall them after two tries a yield apart.
+    /// A train that yields tries no builder, so the time it yielded
+    /// isn't counted (`yield_ends`): a run elsewhere that outlasts the
+    /// wait would else fall them after two tries a yield apart.
     pub(super) fn untaken(&mut self, now: u64) -> bool {
-        let yielded = self.yielded_since.take();
-        let yielded = yielded.map_or(0, |at| now.saturating_sub(at));
-        let since = self.untaken_since.map_or(now, |since| since + yielded);
-        self.untaken_since = Some(since);
+        let since = *self.untaken_since.get_or_insert(now);
         if now.saturating_sub(since) < UNTAKEN_FOR {
             return true;
         }
@@ -166,9 +163,21 @@ impl Splitting {
 
     /// The train yielded at `now` to the run another checkout says,
     /// so the wait for a builder stands still from the first such
-    /// yield to the next candidate none takes (`untaken`).
+    /// yield until the train yields no more (`yield_ends`).
     pub(super) fn yields(&mut self, now: u64) {
         self.yielded_since.get_or_insert(now);
+    }
+
+    /// The train yields to no run at `now`: the time since it first
+    /// yielded is taken off the wait for a builder, which goes on
+    /// from here. Taken off at the next candidate none took, what
+    /// the train's own candidate waited after the yield went with it.
+    pub(super) fn yield_ends(&mut self, now: u64) {
+        let Some(at) = self.yielded_since.take() else {
+            return;
+        };
+        let yielded = now.saturating_sub(at);
+        self.untaken_since = self.untaken_since.map(|since| since + yielded);
     }
 
     /// A builder took a candidate, whatever it found.
