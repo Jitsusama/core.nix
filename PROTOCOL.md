@@ -13853,15 +13853,18 @@ receptor's record does.
 A receptor may also keep the outside things that ask something of its
 person, so the node can feed each to the cell whose quest owns it.
 GitHub's keeps the changes whose review is asked of the person,
-Slack's the changes a message waiting on the person links to, and
-calls' the calls a summary is written of. Each keeps them in
+Slack's the changes a message waiting on the person links to, the
+reviews receptor the changes whose review is asked of the person on a
+host of changes GitHub's doesn't read, and calls' the calls a summary
+is written of. Each keeps them in
 `receptors/<source>.items.json`, beside its record and written the
 same way, `0600`, which the node never serves and no link carries.
 What a source may name is one rule, held as items are written and as
-they are read: GitHub's and Slack's a change, as `review-asked`, and
-calls' a calendar event, as `summary-written`, and no other source
-anything. A file holding an item of another source's kind is unsound.
-`mycelium receptors say github|slack ... --owner OWNER --item
+they are read: GitHub's, Slack's and reviews' a change, as
+`review-asked`, and calls' a calendar event, as `summary-written`, and
+no other source anything. A file holding an item of another source's
+kind is unsound.
+`mycelium receptors say github|slack|reviews ... --owner OWNER --item
 OWNER/NAME#N` writes it whole, `--owner` and `--item` each repeated,
 so naming the owners with no item clears it. An item whose owner isn't one named
 exactly, whose name isn't letters, digits, `-`, `_` and `.`, or whose
@@ -13889,11 +13892,12 @@ never saying it back, and so is the whole say, its record too: a receptor
 leaves a login of any other shape unsaid, as a bot's `name[bot]` or a
 managed account's `name_org`, and names the change alone. So refused
 is a login said by Slack's receptor, which reads no change's author,
-and one say naming a change twice and not by one author, with a login
-and with none counted, whose refusal names the change and no login. An
-item of Slack's file holding `by`, or any holding a `by` that is no
-login, `null` counted, is unsound. A change said in a later say with
-no login keeps none.
+or by the reviews receptor, whose hosts name an author in shapes of
+their own, and one say naming a change twice and not by one author,
+with a login and with none counted, whose refusal names the change and
+no login. An item of Slack's or reviews' file holding `by`, or any
+holding a `by` that is no login, `null` counted, is unsound. A change
+said in a later say with no login keeps none.
 
 A node from before `by` reads a file holding one as unsound, so its
 feeding of GitHub's changes stands as it was until it is restarted as
@@ -13907,6 +13911,18 @@ the other order, the receptor ceasing to say logins before the node
 goes back: a `mycelium` from before `by` refuses a say holding a login
 whole, its record too, and reads a file still holding one as unsound
 until a say with none writes it again, each change then kept as new.
+
+The reviews receptor names a change as GitHub's does and under the
+same rule: an owner it names with `--owner`, a name and a positive
+number, and nothing else. So an item of its holds no host and no
+address, and where such a change opens is never the item's to say: it
+is for whoever reads the file to know of its own machine's settings.
+The node feeds nothing from the reviews receptor's file yet, and reads
+none of it: the file is kept for a reader on its own machine, as the
+person's own list of what waits on them is. A `mycelium` from before
+this refuses a reviews say naming an owner, its record too, and ends
+as asked wrongly, so a reviews receptor names an owner only to a
+`mycelium` that takes one.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a

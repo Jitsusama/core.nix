@@ -7,9 +7,9 @@
 //! across a link: what reaches anyone of an item is the words this node
 //! makes of it, and only for the cell that claims it. An item points at
 //! one thing and says why it is there, a word from a short list:
-//! GitHub's and Slack's at a change, by its repository, as `owner/name`,
-//! and its number, and calls' at the calendar event a call was held for, by the
-//! event's id. Never a title, a body, a branch, a comment or a quote,
+//! GitHub's, Slack's and reviews' at a change, by its repository, as
+//! `owner/name`, and its number, and calls' at the calendar event a call
+//! was held for, by the event's id. Never a title, a body, a branch, a comment or a quote,
 //! and no person but the one a change of GitHub's may keep: the login
 //! GitHub gave as its author's, for the node alone, which no cell is
 //! told.
@@ -379,15 +379,20 @@ fn is_event(event: &str) -> bool {
 
 /// Whether `source`'s receptor may name `named` for `reason`, the one
 /// judgement of what an item may be, as it's written and as it's read:
-/// GitHub's or Slack's a change of a repository GitHub could name, by a
-/// positive number, as a review asked, since a review is asked in a
-/// Slack message as on GitHub; calls' a calendar event, by an id a
-/// calendar could give, as a summary written; any other, nothing.
+/// GitHub's, Slack's or reviews' a change of a repository GitHub could
+/// name, by a positive number, as a review asked, since a review is
+/// asked in a Slack message as on GitHub, and on the hosts of changes
+/// the reviews receptor reads as on GitHub, each naming a change by an
+/// owner, a name and a number and never by an address; calls' a
+/// calendar event, by an id a calendar could give, as a summary
+/// written; any other, nothing.
 fn may_name(source: Source, named: &Named, reason: Reason) -> bool {
     match (source, named, reason) {
-        (Source::Github | Source::Slack, Named::Change(repo, number), Reason::ReviewAsked) => {
-            *number > 0 && is_repo(repo)
-        }
+        (
+            Source::Github | Source::Slack | Source::Reviews,
+            Named::Change(repo, number),
+            Reason::ReviewAsked,
+        ) => *number > 0 && is_repo(repo),
         (Source::Calls, Named::Event(event), Reason::SummaryWritten) => is_event(event),
         _ => false,
     }

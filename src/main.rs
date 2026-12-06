@@ -2252,7 +2252,8 @@ enum ReceptorAct {
     /// Says how this receptor stands now.
     ///
     /// Written whole over what it said before, its counts and times
-    /// alone. GitHub's and Slack's changes, on a say given `--owner`, and calls'
+    /// alone. GitHub's, Slack's and reviews' changes, on a say given
+    /// `--owner`, and calls'
     /// events, on every reading or quiet say, are written whole to a
     /// second file beside it, so such a say naming none empties that
     /// list. Any other word is refused.
@@ -2899,8 +2900,8 @@ struct ReceptorSaid {
     state_folder: Option<PathBuf>,
     /// An owner whose changes it may name with `--item`, repeated for
     /// each. Named at all, its items are written whole, so none clears
-    /// them. Only GitHub's and Slack's receptors name changes; calls'
-    /// names events.
+    /// them. Only GitHub's, Slack's and the reviews receptor name
+    /// changes; calls' names events.
     #[arg(long = "owner", value_name = "OWNER")]
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
@@ -2958,7 +2959,8 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
             _ => format!("the {} receptor keeps no {what}", source.name()),
         })
     };
-    if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
+    let names_changes = matches!(source, Source::Github | Source::Slack | Source::Reviews);
+    if !names_changes && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
     if source != Source::Calls && !said.events.is_empty() {
@@ -2977,7 +2979,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         })
         .collect::<io::Result<Vec<_>>>()?;
     let items = match source {
-        Source::Github | Source::Slack if !said.owners.is_empty() => Some(
+        _ if names_changes && !said.owners.is_empty() => Some(
             said.items
                 .iter()
                 .map(|item| {
