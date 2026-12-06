@@ -23,32 +23,41 @@
 //! A resume or an end it couldn't take because the run never ran there
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
-//! hour for each, not a run a minute forever. Each stop's resume or end
-//! keeps a wait of its own, so one Joel says now is tried at the minute
-//! though an older one there waits out its hour: a laptop that wakes is
-//! given the resume he just said within a minute, not within the hour.
-//! A failure counts from when its run answered, not from when the look
-//! began, since a look runs its lots one after another, each up to its
-//! limit. On 5 Dec, the resumes of three stops
-//! owed to 38 cloud rooms gone for a week cost 38 runs a minute, each one
-//! a run mycelium's node had to answer. A standing stop never waits past
-//! the minute, however long a machine has failed, unless a standing stop
-//! given before it keeps failing there each minute: a machine back in reach
-//! that lacks one runs agents its guard doesn't stop, which is the harm
-//! pineapple is for, where one that lacks a resume only stays stopped. So
+//! hour, however many resumes and ends it is owed, not a run a minute
+//! forever. The resumes and ends it has failed share that one wait, and
+//! the first of them in name order is tried when it ends, the rest
+//! following at the next look once that one lands. One it has never
+//! failed waits only the minute, once, so a resume Joel says now reaches
+//! a laptop that wakes within a minute though an older one waits out its
+//! hour; failing, it joins the wait. A failure counts from when the give
+//! it was in answered, read once its last lot has answered or been
+//! killed, not from when the look began, since a look runs its lots one
+//! after another, each up to its limit. On 5 Dec, the resumes of three
+//! stops owed to 38 cloud rooms gone for a week cost 38 runs a minute,
+//! each one a run mycelium's node had to answer. A standing stop never
+//! waits past the minute, however long a machine has failed, unless a
+//! standing stop given before it keeps failing there each minute: a
+//! machine back in reach that lacks one runs agents its guard doesn't
+//! stop, which is the harm pineapple is for, where one that lacks a
+//! resume only stays stopped. So
 //! the stops that stand are given first in each look, since a machine is
 //! given nothing more in a look once it fails, and a stop's failures, a
 //! minute apart, don't grow the wait for a resume. Nothing is given within
 //! the minute after a failure of any kind, so a stop whose run was killed
 //! here but may still land there is never followed by its own resume or
-//! end sooner than it would have been before. A failure here, or of a run
-//! that began there, waits a minute too: mycelium's client ends 1, not the
+//! end sooner than it would have been before. A run that couldn't start
+//! here holds nothing back, since nothing was sent and nothing can land:
+//! a stop whose record is too long to pass to `sh -c` fails so for every
+//! machine, and holding them would keep every later stop from them too.
+//! A failure here, or of a run that began there, waits a minute and
+//! shortens the shared wait back to it: mycelium's client ends 1, not the
 //! 255 of a run that never ran, when it can't reach this machine's node (a
-//! connect error, its `run_once`, is returned as an error, not a code), so
-//! an outage of this machine's own mycelium doesn't hold every machine
-//! back for an hour once it ends. This machine cut off from the others
-//! while its node runs is another matter: its node says each is nowhere,
-//! as it says of a room gone, so their resumes back off as if each were.
+//! connect error, its `run_once`, is returned as an error, not a code, in
+//! mycelium's src/main.rs at 9401d6adc), so an outage of this machine's
+//! own mycelium doesn't hold every machine back for an hour once it ends.
+//! This machine cut off from the others while its node runs is another
+//! matter: its node says each is nowhere, as it says of a room gone, so
+//! their resumes back off as if each were.
 //! Still, a dead machine lacking a standing stop costs a run a minute for
 //! as long as the stop stands, the price of a stop landing in time. A
 //! machine is never given up on, since
@@ -67,7 +76,7 @@
 //! on everything reaches the other machines through its own steps, with
 //! its starts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -149,27 +158,26 @@ struct Waiting {
     /// When it last failed anything, in milliseconds: nothing is tried
     /// there within a minute of it, and a standing stop no later.
     failed_at: u64,
-    /// How long each resume or end it couldn't take waits, by its stop's
-    /// name. A stop's failures, a minute apart, leave each as it is.
-    backed: BTreeMap<String, Backoff>,
-}
-
-/// How long a resume or an end a machine couldn't take waits.
-#[derive(Clone, Copy, Debug)]
-struct Backoff {
-    /// When it last failed, in milliseconds.
-    from: u64,
-    /// How long it waits from then, in milliseconds, doubled each time it
-    /// never runs there again.
+    /// When it last failed a resume or an end, in milliseconds, which
+    /// the wait for those it has failed counts from.
+    backed_from: u64,
+    /// How long those wait from then, in milliseconds, doubled each time
+    /// one it failed before never runs there again. A stop's failures, a
+    /// minute apart, leave it as it is.
     wait: u64,
+    /// The stops whose resume or end it has failed, by name, which share
+    /// the wait; one not among them waits only the minute.
+    tried: BTreeSet<String>,
 }
 
-/// Why a machine couldn't take what it was given: said plainly, and
-/// whether mycelium never ran it there at all, as on a machine out of
-/// reach, rather than failing here or once it began.
+/// Why a machine couldn't take what it was given: said plainly, whether
+/// mycelium never ran it there at all, as on a machine out of reach,
+/// rather than failing here or once it began, and whether it couldn't
+/// even start here, so nothing was sent.
 struct Failed {
     why: String,
     never_ran: bool,
+    unsent: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -230,19 +238,18 @@ impl Carrier {
 
     /// When `machine`, which couldn't take what it was given, may be tried
     /// again with `gift` of the stop kept under `name`, in milliseconds: a
-    /// minute after it last failed anything for a standing stop, and for
-    /// a resume or an end that minute or the wait of its own, whichever
-    /// ends later; none once it has taken one, or before it ever failed.
+    /// minute after it last failed anything for a standing stop, or for a
+    /// resume or an end it has never failed there, and for one it has
+    /// failed that minute or the shared wait, whichever ends later; none
+    /// once it has taken one, or before it ever failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
         self.again.get(machine).map(|waiting| {
             let minute = waiting.failed_at.saturating_add(AGAIN_MS);
-            let own = waiting
-                .backed
-                .get(name)
-                .filter(|_| gift != Gift::Stop)
-                .map_or(0, |backoff| backoff.from.saturating_add(backoff.wait));
-            minute.max(own)
+            if gift == Gift::Stop || !waiting.tried.contains(name) {
+                return minute;
+            }
+            minute.max(waiting.backed_from.saturating_add(waiting.wait))
         })
     }
 
@@ -266,35 +273,63 @@ impl Carrier {
     }
 
     /// Notes whether `machine` took `gift` of the stop kept under `name`,
-    /// its run answering at `at`. One that didn't waits a minute for a
-    /// stop. For a resume or an end it waits a minute too, or, where the
-    /// run never ran there, twice as long as that one waited last, up to
-    /// an hour; a stop it couldn't take leaves each wait as it was, since
-    /// a stop is tried each minute and would double one sixty times an
-    /// hour. One that took anything is in reach, so it waits on nothing.
+    /// the give it was in answering at `at`. One that didn't waits a
+    /// minute for a stop. For a resume or an end the machine's resumes and
+    /// ends wait a minute too, from `at`, or, where the run never ran
+    /// there, twice as long as they waited last when this one had failed
+    /// before, and as long as they did when it hadn't, up to an hour; a
+    /// stop it couldn't take leaves the wait as it was, since a stop is
+    /// tried each minute and would double it sixty times an hour. One
+    /// that took anything is in reach, so it waits on nothing, and one
+    /// that couldn't start here waits on nothing new. A stamp never moves
+    /// back, so a clock read earlier than the last can't cut a wait short.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);
             return;
         };
+        if failed.unsent {
+            return;
+        }
+        let waiting = self.held(machine, at);
+        if gift == Gift::Stop {
+            return;
+        }
+        waiting.wait = if !failed.never_ran || waiting.tried.is_empty() {
+            AGAIN_MS
+        } else if waiting.tried.contains(name) {
+            waiting.wait.saturating_mul(2).min(AGAIN_MOST_MS)
+        } else {
+            waiting.wait
+        };
+        waiting.backed_from = waiting.backed_from.max(at);
+        waiting.tried.insert(name.to_owned());
+    }
+
+    /// Holds `machine` the minute after `at`, as after any failure there,
+    /// and answers how it waits.
+    fn held(&mut self, machine: &str, at: u64) -> &mut Waiting {
         let waiting = self
             .again
             .entry(machine.to_owned())
             .or_insert_with(|| Waiting {
                 failed_at: at,
-                backed: BTreeMap::new(),
+                backed_from: at,
+                wait: AGAIN_MS,
+                tried: BTreeSet::new(),
             });
         waiting.failed_at = waiting.failed_at.max(at);
-        if gift == Gift::Stop {
-            return;
-        }
-        let wait = match waiting.backed.get(name) {
-            Some(last) if failed.never_ran => last.wait.saturating_mul(2).min(AGAIN_MOST_MS),
-            _ => AGAIN_MS,
-        };
         waiting
-            .backed
-            .insert(name.to_owned(), Backoff { from: at, wait });
+    }
+
+    /// Holds each machine `carried` says took what it was given the
+    /// minute after `at`, when what each holds couldn't be noted: it is
+    /// given again once the minute is out, not at every look while the
+    /// state folder can't be written.
+    fn hold_unnoted(&mut self, carried: &[Carried], at: u64) {
+        for one in carried.iter().filter(|one| one.failed.is_none()) {
+            self.held(&one.machine, at);
+        }
     }
 
     /// Gives the stop `record`, kept here under `name`, to each machine
@@ -368,6 +403,7 @@ impl Carrier {
         if (waiting || !carried.is_empty())
             && let Err(error) = keep_given(here.state, name, &held)
         {
+            self.hold_unnoted(&carried, answered);
             carried.push(unnoted(name, gift, &error));
         }
         carried
@@ -413,6 +449,7 @@ impl Carrier {
             keep_given(here.state, name, &kept)
         };
         if let Err(error) = noted {
+            self.hold_unnoted(&carried, answered);
             carried.push(unnoted(name, Gift::Removal, &error));
         }
         carried
@@ -465,6 +502,7 @@ fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<R
         let failed = || Failed {
             why: unnamed.to_owned(),
             never_ran: false,
+            unsent: true,
         };
         return at.iter().map(|_| Err(failed())).collect();
     };
@@ -476,10 +514,12 @@ fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<R
         .iter()
         .map(|args| (mycelium.as_path(), args.as_slice()))
         .collect();
+    let unstarted = super::unstarted(mycelium);
     runs.run_all(&each)
         .into_iter()
         .map(|answer| {
             answer.map(|_| ()).map_err(|why| Failed {
+                unsent: why.starts_with(&unstarted),
                 why: reach::without_begun(&why),
                 never_ran: reach::didnt_run(&why),
             })
