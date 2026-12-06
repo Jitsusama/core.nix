@@ -355,8 +355,12 @@ fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
         let said = text(&ran.stderr);
         assert!(ran.status.success(), "{said}");
         assert!(
-            said.contains("evaluates the base beside the tree's other checks"),
-            "the two sides didn't go side by side: {said}"
+            said.contains(&format!(
+                "evaluates the base beside the tree's other checks, the two sharing the \
+                 {one_takes} chunks at once"
+            )),
+            "the two sides didn't go side by side, sharing what one evaluation takes on \
+             {cores} cores: {said}"
         );
         let under_way = fs::read_to_string(stand_in.path("under-way")).expect("counted");
         let counted: Vec<usize> = under_way
@@ -368,6 +372,15 @@ fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
             counted.iter().all(|at_once| *at_once <= one_takes),
             "on {cores} cores the two sides had more chunks under way than the \
              {one_takes} one evaluation takes there: {counted:?}"
+        );
+        // Twenty chunks that each take a third of a second meet in more
+        // than twos wherever there is room for more, on a host under any
+        // load: a second chunk that began a third of a second late had
+        // still met the third.
+        assert!(
+            one_takes == 2 || counted.iter().any(|at_once| *at_once > 2),
+            "on {cores} cores the two sides shared only the two chunks a person's machine \
+             takes: {counted:?}"
         );
     }
 }

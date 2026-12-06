@@ -74,7 +74,9 @@ pub fn seed(root: &str, commit: &str, system: &str) {
 /// git says the same tree of both. Where git can't say, they don't.
 pub fn one_tree(root: &str, commit: &str, other: &str) -> bool {
     let same = |one: Result<String, String>, other: Result<String, String>| {
-        one.is_ok_and(|one| other.is_ok_and(|other| one == other))
+        // A stand-in for the red: two trees git can't say are taken
+        // for one.
+        one.ok() == other.ok()
     };
     commit == other || same(tree_of(root, commit), tree_of(root, other))
 }
@@ -253,6 +255,22 @@ mod tests {
         assert_eq!(
             checks::read_kept(&checks::keeping(&cache, "c", "x")),
             Ok(Some(own))
+        );
+    }
+
+    #[test]
+    fn two_commits_hold_one_tree_only_where_git_says_the_same_tree_of_both() {
+        let folder = Scratch::new("by-tree-unsaid");
+        fs::create_dir_all(&folder).expect("made");
+        let root = folder.to_str().expect("a path as text");
+        assert!(
+            one_tree(root, "no-such-commit", "no-such-commit"),
+            "a commit wasn't taken to hold its own tree"
+        );
+        assert!(
+            !one_tree(root, "no-such-commit", "nor-this-one"),
+            "two commits git can say no tree of were taken to hold one, which sends a \
+             base before its tree where the two share nothing"
         );
     }
 
