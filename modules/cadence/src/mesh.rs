@@ -120,6 +120,9 @@ impl Rosters {
 /// its address.
 const ORCHESTRATION: &str = "#orchestration/";
 
+/// The most letters and digits an address has.
+const LONGEST_ADDRESS: usize = 8;
+
 /// The orchestration a session hears among `groups` that isn't its own,
 /// `own` being every name it goes by: the one name its orchestration
 /// groups give once its own are left out, in the letters the group has
@@ -127,14 +130,19 @@ const ORCHESTRATION: &str = "#orchestration/";
 /// is. A session joins its orchestrator's group though nothing wrote its
 /// `orchestratedBy`: on 5 December 1047D864 and 81FBF942, both hearing
 /// #orchestration/ikq63g and naming no orchestrator, had their idle lines
-/// laid to the hour's orchestrator, which holds neither.
+/// laid to the hour's orchestrator, which holds neither. A session writes
+/// its own groups, and the name goes onto the hour's lines, so only one
+/// of letters and digits alone, no longer than an address, is a name: one
+/// carrying words is no orchestration's, here for every reader.
 #[must_use]
 pub fn led_by<'a>(groups: impl IntoIterator<Item = &'a str>, own: &[&str]) -> Option<&'a str> {
     let mut heard = groups
         .into_iter()
         .filter_map(|group| {
             let (kind, name) = group.split_at_checked(ORCHESTRATION.len())?;
-            (kind.eq_ignore_ascii_case(ORCHESTRATION) && !name.is_empty()).then_some(name)
+            let plain = (1..=LONGEST_ADDRESS).contains(&name.len())
+                && name.bytes().all(|b| b.is_ascii_alphanumeric());
+            (kind.eq_ignore_ascii_case(ORCHESTRATION) && plain).then_some(name)
         })
         .filter(|name| !own.iter().any(|o| o.eq_ignore_ascii_case(name)));
     let first = heard.next()?;

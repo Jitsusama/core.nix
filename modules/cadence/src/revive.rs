@@ -171,9 +171,10 @@ pub fn ended_on_purpose(record: &str, zone: &TimeZone) -> Option<String> {
 pub struct Quest {
     pub status: String,
     pub sessions: Vec<QuestSession>,
-    /// Whether a file of its record was left out as it was read (see
-    /// `record::read`), so its sessions are short a machine's word.
-    pub partial: bool,
+    /// What was left out of its record as it was read, the first of it
+    /// with why (see `record::read`), so its sessions are short a
+    /// machine's word. None where it was read whole.
+    pub short: Option<String>,
 }
 
 /// One session entry of a quest: where it ran, whether it is still
@@ -189,11 +190,20 @@ pub struct QuestSession {
     pub host: Option<String>,
 }
 
-/// Why a session whose quest's record is short a file is left down, and
-/// what brings it back.
-const SHORT: &str = "a file of its quest's record couldn't be read, and it may run on the \
-                     machine that file is for: mend or remove the file in its quest's \
-                     attachments, and cadence judges it again";
+/// What a quest's record short of `left`, what was left out of it and
+/// why, says of a session of it that died: where it may still run.
+fn lack(left: &str) -> String {
+    format!(
+        "its quest's record is short, so it may run on a machine whose word is left out \
+         ({left})"
+    )
+}
+
+/// What brings back a session left down for its quest's short record. A
+/// file removed takes its machine's word with it, so that isn't said as
+/// the way while the machine may still run the session.
+const MEND: &str = "mend that, or remove a file only once the machine it is named for is \
+                    known not to run this session";
 
 /// How a watched session stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,8 +216,8 @@ pub enum Verdict {
         cwd: String,
     },
     /// Died in a host that won't bring it back, or with its quest's record
-    /// short a file, for the reason given, and left for its orchestrator
-    /// to bring back, never started here.
+    /// short of something, for the reason given, and left for its
+    /// orchestrator to bring back, never started here.
     Stranded(String),
 }
 
@@ -235,20 +245,35 @@ pub struct Memory {
     pub starts: BTreeMap<String, Vec<i64>>,
     #[serde(default)]
     pub defects: BTreeMap<String, i64>,
-    /// The hour each session left down in a host was last said in, and,
-    /// under `named` and its id, each said to run here against its
-    /// record (see `misnamed`).
+    /// The hour each session left down, in a host or for its quest's
+    /// short record, was last said in, and, under `named` and its id,
+    /// the hour each was said to run here against its record (see
+    /// `misnamed`), which `daily` keeps as first said.
     #[serde(default)]
     pub stranded: BTreeMap<String, i64>,
 }
 
-/// Whether `session`, left down in a host, is still to be said this hour,
-/// noting it said when it is.
+/// Whether `session`, left down for its orchestrator to bring back, is
+/// still to be said this hour, noting it said when it is.
 pub fn strand(memory: &mut Memory, session: &str, now: i64) -> bool {
     let hour = now / 3600;
     // An hour past a day is kept by nothing, so the memory stays small.
     memory.stranded.retain(|_, said| hour - *said < 24);
     memory.stranded.insert(session.to_owned(), hour) != Some(hour)
+}
+
+/// Whether `what` is still to be said today, noting it said when it is:
+/// once in a day, where `strand` says a session each hour. It is kept
+/// beside what `strand` keeps, under words no session's id can be, and
+/// forgotten a day on as those are.
+pub fn daily(memory: &mut Memory, what: &str, now: i64) -> bool {
+    let hour = now / 3600;
+    memory.stranded.retain(|_, said| hour - *said < 24);
+    if memory.stranded.contains_key(what) {
+        return false;
+    }
+    memory.stranded.insert(what.to_owned(), hour);
+    true
 }
 
 /// The sessions to watch: every orchestrator, and every session of one.
@@ -332,7 +357,20 @@ pub fn judge(
         return Verdict::Left(format!("its quest is {}", quest.status));
     }
     let Some(entry) = quest.sessions.iter().find(|e| e.id == seen.session) else {
-        return Verdict::Left("its quest doesn't list it".into());
+        // A session the README never held is listed by a machine's own
+        // file alone, so a record short a file may be short the one
+        // that lists this session: a room reading its own store whose
+        // file tore would keep each of its quest's sessions down with
+        // nobody told. It is told as any other left down for a short
+        // record is, where nothing else says why it is down.
+        let unsaid = !named && seen.ended.is_none() && seen.this_boot;
+        return match quest.short.as_deref().filter(|_| unsaid) {
+            Some(left) => Verdict::Stranded(format!(
+                "its quest doesn't list it, and {}: {MEND}, and cadence judges it again",
+                lack(left)
+            )),
+            None => Verdict::Left("its quest doesn't list it".into()),
+        };
     };
     if entry.status != "active" {
         return Verdict::Left(format!("it was ended ({})", entry.status));
@@ -369,32 +407,43 @@ pub fn judge(
     }
     // Joel ruled that a hosted conversation comes back in a host with no
     // window, so one its host won't resume is its orchestrator's to place.
+    // A record short of something may be short a room's word of this
+    // very session, carried there under its id: started on the README's
+    // word alone, here or in a host, it would run twice on one log.
+    let short = quest.short.as_deref().map(lack);
     if let Some(h) = &seen.hosted {
-        // Started in a host while its own still holds it, it would run
-        // twice once that host is back, so the host is what is asked for.
         if h.host == ODD_HOST {
-            return Verdict::Stranded(
-                "its host's name isn't one pi gives, so cadence can't ask after it: \
-                 see whether a host still holds it"
-                    .into(),
-            );
+            let odd = "its host's name isn't one pi gives, so cadence can't ask after it";
+            return Verdict::Stranded(short.map_or_else(
+                || format!("{odd}: see whether a host still holds it"),
+                |short| format!("{odd}, and {short}: {MEND}, and see whether a host holds it"),
+            ));
         }
-        let why = if h.holds {
-            "is down or gone: bring the host back, which resumes it"
-        } else {
-            "no longer holds it: start it in a host again"
-        };
-        return Verdict::Stranded(format!("its host, {}, {why}", h.host));
+        // Started in a host while its own still holds it, it would run
+        // twice once that host is back, so the host is what is asked
+        // for, whatever its record lacks: a roster that holds it says it
+        // wasn't carried away.
+        if h.holds {
+            return Verdict::Stranded(format!(
+                "its host, {}, is down or gone: bring the host back, which resumes it",
+                h.host
+            ));
+        }
+        // One no host holds is started in a host again, which a short
+        // record's lack comes before.
+        let gone = format!("its host, {}, no longer holds it", h.host);
+        return Verdict::Stranded(short.map_or_else(
+            || format!("{gone}: start it in a host again"),
+            |short| format!("{gone}, and {short}: {MEND}, before it is started in a host again"),
+        ));
     }
-    // A record short a file may be short a room's word of this very
-    // session, carried there under its id: started here on the README's
-    // word alone, it would run twice on one log. So it is left down, and
-    // told as one its host won't bring back is: a file a room since
-    // removed left torn doesn't heal, and left unsaid it would keep every
-    // session of its quest down with nobody to mend it. Judged last, so
-    // what a host is asked for a hosted one is still what is said.
-    if quest.partial {
-        return Verdict::Stranded(SHORT.into());
+    // So it is left down, and told as one its host won't bring back is:
+    // a file a room since removed left torn doesn't heal, and left unsaid
+    // it would keep every session of its quest down with nobody to mend
+    // it. Judged last, below a process that runs as it, an end on
+    // purpose and an earlier boot's, which need no record to say.
+    if let Some(short) = short {
+        return Verdict::Stranded(format!("{short}: {MEND}, and cadence judges it again"));
     }
     Verdict::Died {
         cwd: entry.cwd.clone(),
@@ -429,6 +478,12 @@ pub fn gate(memory: &Memory, session: &str, now: i64) -> Gate {
 /// whole, which may carry `.local` or a domain, and the kit's name for
 /// this machine is cut there; compared whole, the two would differ on
 /// such a machine and `judge` would leave every session of it down.
+/// A record's name is cut as well, whether the README or a machine's
+/// own file gave it: the kit gives this machine no name past the dot
+/// to hold one against, and mycelium knows a machine by the same bare
+/// name. So two machines whose names differ only past the dot are one
+/// here, as they are to every record the kit's name goes into, and a
+/// session of one that died would be started on the other.
 fn bare(machine: &str) -> &str {
     machine.split('.').next().unwrap_or(machine)
 }
@@ -746,7 +801,7 @@ pub fn say(
     for line in said.defects {
         failed = failed.and(send(orchestrator, "finding", line.clone()));
     }
-    for (to, text) in gathered(said.stranded, "are left down in a host") {
+    for (to, text) in gathered(said.stranded, "are left down") {
         failed = failed.and(send(&to, "finding", text));
     }
     for (to, text) in gathered(said.told, "were started again") {
@@ -941,7 +996,7 @@ mod tests {
                 pid,
                 host: None,
             }],
-            partial: false,
+            short: None,
         }
     }
 
@@ -976,7 +1031,7 @@ mod tests {
                 pid: None,
                 host: None,
             }],
-            partial: false,
+            short: None,
         };
         assert_eq!(
             judge(&forged, Some(&forged_quest), |_| false, false),
@@ -1463,43 +1518,61 @@ mod tests {
             Verdict::Left("its quest's record has it on desktop".into()),
             "a machine whose name only opens as this one's was taken for it"
         );
+        // A name that differs from this machine's only past the dot
+        // is this machine's: the kit cuts this machine's own name
+        // there, so nothing here could tell `desk.office` from a
+        // `desk` dressed with its domain, and no machine of his is
+        // named with one. Held so the cut isn't mended on one side
+        // alone, which would leave every session of a dressed machine
+        // down.
+        for dressed in ["desk.office", "desk.x"] {
+            assert_eq!(
+                judge(&gone, Some(&on(dressed)), |_| false, false),
+                Verdict::Died {
+                    cwd: "/work".into()
+                },
+                "a name differing only past its dot was read as another machine: {dressed}"
+            );
+        }
     }
+
+    /// What a record short a room's torn file says was left out of it.
+    const TORN: &str = "/q/attachments/sessions-from-torn.json couldn't be read";
 
     /// A record short a room's file may be short the room's word that it
     /// holds this session, carried there under its id.
     #[test]
-    fn a_session_whose_record_is_short_a_file_is_left_unless_named_here() {
+    fn a_session_whose_record_is_short_a_file_is_left_down_and_told_unless_named_here() {
         let gone = seen("A", None, false, "1");
         let mut short = quest_with("active", "active", Some(9));
-        short.partial = true;
+        short.short = Some(TORN.into());
         assert_eq!(
             judge(&gone, Some(&short), |_| false, false),
-            Verdict::Stranded(SHORT.into()),
-            "a session was started on a record short a file, or left down with nobody \
-             told"
+            Verdict::Stranded(
+                "its quest's record is short, so it may run on a machine whose word is left \
+                 out (/q/attachments/sessions-from-torn.json couldn't be read): mend that, or \
+                 remove a file only once the machine it is named for is known not to run this \
+                 session, and cadence judges it again"
+                    .into()
+            ),
+            "a session was started on a record short a file, left down with nobody told, \
+             or told without what was left out"
         );
-        // One a host held is still told by what its host is asked for,
-        // and one its host resumes is the host's still.
-        let hosted = |holds, back| Seen {
-            hosted: Some(Hosting {
-                host: "work-background".into(),
-                holds,
-                back,
-            }),
+        // What needs no record to say comes first: a process that runs
+        // as it, an end on purpose and an earlier boot's.
+        assert_eq!(
+            judge(&gone, Some(&short), |pid| pid == 9, false),
+            Verdict::Alive,
+            "a session whose process runs here was left down for its record"
+        );
+        let ended = Seen {
+            ended: Some("quit".into()),
             ..gone.clone()
         };
         assert_eq!(
-            judge(&hosted(true, false), Some(&short), |_| false, false),
-            Verdict::Stranded(
-                "its host, work-background, is down or gone: bring the host back, which resumes it"
-                    .into()
-            ),
-            "a record short a file kept a host left down from being asked for"
-        );
-        assert_eq!(
-            judge(&hosted(true, true), Some(&short), |_| false, false),
-            Verdict::Left("its host, work-background, resumes it".into()),
-            "a record short a file took a session from the host that resumes it"
+            judge(&ended, Some(&short), |_| false, false),
+            Verdict::Left("it was ended on purpose (quit)".into()),
+            "one ended on purpose was told as left down for its record"
         );
         let earlier = Seen {
             this_boot: false,
@@ -1520,6 +1593,139 @@ mod tests {
             judge(&gone, Some(&short), |_| false, false),
             Verdict::Left("it was ended (detached)".into()),
             "a session its README ended was said short a file instead"
+        );
+    }
+
+    /// One the record doesn't list may be listed by the file left out,
+    /// so it is told too, unless something else says why it is down or
+    /// a process named for it runs.
+    #[test]
+    fn a_session_a_short_record_doesn_t_list_is_told_unless_said_down_otherwise() {
+        let unlisted = seen("B", None, false, "1");
+        let mut short = quest_with("active", "active", Some(9));
+        short.short = Some(TORN.into());
+        assert_eq!(
+            judge(&unlisted, Some(&short), |_| false, false),
+            Verdict::Stranded(format!(
+                "its quest doesn't list it, and its quest's record is short, so it may run \
+                 on a machine whose word is left out ({TORN}): mend that, or remove a file \
+                 only once the machine it is named for is known not to run this session, \
+                 and cadence judges it again"
+            )),
+            "a session only the file left out may list was left down with nobody told"
+        );
+        let whole = quest_with("active", "active", Some(9));
+        let said_elsewhere = [
+            (unlisted.clone(), Some(&whole), false),
+            (unlisted.clone(), Some(&short), true),
+            (
+                Seen {
+                    ended: Some("quit".into()),
+                    ..unlisted.clone()
+                },
+                Some(&short),
+                false,
+            ),
+            (
+                Seen {
+                    this_boot: false,
+                    ..unlisted
+                },
+                Some(&short),
+                false,
+            ),
+        ];
+        for (one, quest, named) in said_elsewhere {
+            assert_eq!(
+                judge(&one, quest, |_| false, named),
+                Verdict::Left("its quest doesn't list it".into()),
+                "one unlisted on a whole record, named here, ended on purpose or by an \
+                 earlier boot was told as left down for a short record: {one:?}"
+            );
+        }
+    }
+
+    /// One a host held is told by what its host is asked for, and where
+    /// that is a start in a host, its record's lack is said first: the
+    /// start is the very one a short record is there to stop.
+    #[test]
+    fn a_hosted_session_on_a_short_record_is_told_its_records_lack_before_a_start() {
+        let gone = seen("A", None, false, "1");
+        let mut short = quest_with("active", "active", None);
+        short.short = Some(TORN.into());
+        let hosted = |host: &str, holds, back| Seen {
+            hosted: Some(Hosting {
+                host: host.into(),
+                holds,
+                back,
+            }),
+            ..gone.clone()
+        };
+        let told = |seen: &Seen| judge(seen, Some(&short), |_| false, false);
+        // A roster that still holds it says it wasn't carried away.
+        assert_eq!(
+            told(&hosted("work-background", true, false)),
+            Verdict::Stranded(
+                "its host, work-background, is down or gone: bring the host back, which resumes it"
+                    .into()
+            ),
+            "a record short a file kept a host left down from being asked for"
+        );
+        assert_eq!(
+            told(&hosted("work-background", true, true)),
+            Verdict::Left("its host, work-background, resumes it".into()),
+            "a record short a file took a session from the host that resumes it"
+        );
+        let lack = format!(
+            "its quest's record is short, so it may run on a machine whose word is left out \
+             ({TORN}): mend that, or remove a file only once the machine it is named for is \
+             known not to run this session"
+        );
+        for back in [false, true] {
+            assert_eq!(
+                told(&hosted("work-background", false, back)),
+                Verdict::Stranded(format!(
+                    "its host, work-background, no longer holds it, and {lack}, before it is \
+                     started in a host again"
+                )),
+                "one no host holds was told to be started in a host on a short record"
+            );
+        }
+        assert_eq!(
+            told(&hosted(ODD_HOST, false, false)),
+            Verdict::Stranded(format!(
+                "its host's name isn't one pi gives, so cadence can't ask after it, and \
+                 {lack}, and see whether a host holds it"
+            )),
+            "one whose host is named oddly wasn't told its record is short"
+        );
+    }
+
+    /// Sessions left down in a host and for a record are gathered under
+    /// words true of both.
+    #[test]
+    fn sessions_left_down_for_a_host_and_for_a_record_are_gathered_as_left_down() {
+        let heard = std::cell::RefCell::new(Vec::new());
+        let send = |to: &str, intent: &str, text: String| {
+            heard.borrow_mut().push(format!("{to} {intent} {text}"));
+            Ok::<(), io::Error>(())
+        };
+        let said = Said {
+            defects: &[],
+            stranded: &[
+                ("Q".into(), "A is left down, its host gone.".into()),
+                ("Q".into(), "B is left down, its record short.".into()),
+            ],
+            told: &[],
+        };
+        say("O", None, &said, &send).expect("each line sent");
+        assert_eq!(
+            heard.into_inner(),
+            [
+                "Q finding 2 sessions are left down: A is left down, its host gone. B is left \
+              down, its record short."
+            ],
+            "two left down for different reasons were gathered as left down in a host"
         );
     }
 

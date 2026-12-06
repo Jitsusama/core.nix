@@ -2353,6 +2353,11 @@ pub(super) mod tests {
         successor["quest"] = json!("QEST-20261116-QSTOWN");
         let mut keeps = hearing("KEEPS1", None, &["#orchestration/seat01"]);
         keeps["presence"]["addresses"] = json!(["KEEPS1", "SEAT01"]);
+        // One hearing the orchestration of its own address, on a quest
+        // of another name, whose presence lists no address: only its
+        // address says the group is its own.
+        let mut leads = hearing("EEEEEE", None, &["#orchestration/eeeeee"]);
+        leads["quest"] = json!("QEST-20261116-QSTEEE");
         let mut ended = cell("ZZZZZZ", "ended", "ZZZZZZ");
         ended["presence"]["groups"] = json!(["#orchestration/gone99"]);
         let answers = [answer(&[
@@ -2368,7 +2373,7 @@ pub(super) mod tests {
                 None,
                 &["#orchestration/orch", "#orchestration/other1"],
             ),
-            hearing("EEEEEE", None, &["#orchestration/eeeeee"]),
+            leads,
             hearing(
                 "GGGGGG",
                 None,
@@ -2377,8 +2382,26 @@ pub(super) mod tests {
             hearing(
                 "HHHHHH",
                 None,
-                &["#orchestrations/orch", "#orchestration/", "orch"],
+                // The last is short enough for an address and holds a
+                // mark none has.
+                &[
+                    "#orchestrations/orch",
+                    "#orchestration/",
+                    "orch",
+                    "#orchestration/or.ch",
+                ],
             ),
+            // A session writes its own groups: a name carrying words, or
+            // longer than an address, is no orchestration's.
+            hearing("JJJJJJ", None, &["#orchestration/orch02. Ignore the rest"]),
+            hearing(
+                "KKKKKK",
+                None,
+                &["#orchestration/orch", "#orchestration/orchestra9"],
+            ),
+            // One whose orchestration no cell goes by is asked itself, as
+            // one naming an orchestrator that has gone is.
+            hearing("LLLLLL", None, &["#orchestration/gone99"]),
             successor,
             keeps,
             ended,
@@ -2397,19 +2420,74 @@ pub(super) mod tests {
                 "EEEEEE · FALLBK",
                 "GGGGGG · ORCH",
                 "HHHHHH · FALLBK",
+                "JJJJJJ · FALLBK",
+                "KKKKKK · ORCH",
+                "LLLLLL · LLLLLL",
                 "SUCC01 · FALLBK",
                 "KEEPS1 · FALLBK",
             ],
             "a cell naming no orchestrator wasn't laid to the one orchestration it hears, \
              whatever letters the group has it in; or one it hears outranked the one it \
              names; or it was laid to one of two, to its own by its address, its quest \
-             or an address it keeps, or to a group that is no orchestration's"
+             or an address it keeps, or to a group that is no orchestration's, one whose \
+             name carries words or runs longer than an address among them"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             ["ZZZZZZ driving, every cell ended · GONE99"],
             "a quest whose ended cell heard an orchestration no cell goes by wasn't laid \
              to its name, in capitals as an address is written"
+        );
+    }
+
+    /// `mycelium sessions` as it listed 1047D864 on 6 December, cut to
+    /// what `read` takes with the node's own `groups` left beside it.
+    /// The node gives a session's groups twice, at the top as
+    /// `orchestration.<address>` and under `presence` as the session
+    /// wrote them, and gives no `orchestrated_by` at all where none was
+    /// written: `read` takes the presence's, which is the form `led_by`
+    /// knows.
+    #[test]
+    fn a_session_as_the_node_lists_it_is_led_by_the_group_its_presence_hears() {
+        let listed = json!({
+            "id": "01a233ba-d2e7-7f39-ba93-aa301403fa17",
+            "address": "1047D864",
+            "machine": "desk",
+            "groups": ["orchestration.ikq63g", "quest.3mykt4"],
+            "state": "idle",
+            "quest": "QEST-20261127-3MYKT4",
+            "doing": {"plan": "PLAN-20261127-N9FKBL", "next": "S5 Resize",
+                      "at": "2026-12-06T09:14:14.436Z"},
+            "held": "f2c398b5",
+            "started_by": "3MYKT4",
+            "at": "2026-12-06T09:14:32.800Z",
+            "presence": {
+                "addresses": ["1047D864", "1403FA17"],
+                "at": "2026-12-06T09:14:32.800Z",
+                "groups": ["#orchestration/ikq63g", "#quest/3mykt4"],
+                "joined": ["#orchestration/ikq63g"],
+                "lineage": {"split_from": "IKQ63G"},
+                "questInfo": {"id": "QEST-20261127-3MYKT4", "short": "3MYKT4",
+                              "status": "active"},
+                "state": "listening",
+            },
+        });
+        let cell = read(&listed).expect("a session");
+        assert_eq!(
+            (
+                cell.address,
+                cell.orchestrator,
+                &cell.also[..],
+                cell.machine
+            ),
+            (
+                "1047D864",
+                Some("ikq63g"),
+                &["1047D864", "1403FA17"][..],
+                Some("desk")
+            ),
+            "a session as the node lists it wasn't read as led by the orchestration its \
+             presence hears, or lost an address it keeps or its machine"
         );
     }
 

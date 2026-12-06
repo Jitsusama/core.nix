@@ -410,22 +410,20 @@ impl Guard {
         Ok((scan, offers))
     }
 
-    /// Says each of what the last whole survey noted of mycelium's ledgers
-    /// that the survey said before it didn't note the same way: a quest
-    /// kept whole for a ledger that can't be read stays until someone sees
-    /// why, and nothing but the journal would show it. Only the daemon's
-    /// own surveys say them; a plan or an explain surveys with a guard of
-    /// its own, which would say every note each run, a level mark and all,
-    /// to a terminal.
+    /// Says what the last whole survey noted of mycelium's ledgers that is
+    /// new, as `LedgerNotes::anew` judges it: a quest kept whole for a
+    /// ledger that can't be read stays until someone sees why, and nothing
+    /// but the guard's log would show it. Only the daemon's own surveys say
+    /// them; a plan or an explain surveys with a guard of its own, which
+    /// would say every note each run, a level mark and all, to a terminal.
+    /// What's said is kept only in memory, so a daemon's start says each
+    /// again.
     pub(super) fn say_ledgers(&mut self) {
         let notes = std::mem::take(&mut self.ledgers_noted);
-        for (path, note) in &notes {
-            if self.ledgers_said.get(path) != Some(note) {
-                let level = if note.keeps { WARNING_LEVEL } else { "" };
-                say!("{level}disk-guard: {} {}", path.display(), note.tail);
-            }
+        for (path, note) in notes.anew(&mut self.ledgers_said) {
+            let level = if note.keeps { WARNING_LEVEL } else { "" };
+            say!("{level}disk-guard: {} {}", path.display(), note.tail);
         }
-        self.ledgers_said = notes;
     }
 
     /// The watched filesystems but `device`'s, as their last measure left

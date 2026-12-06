@@ -88,7 +88,7 @@ impl Shared {
     /// costs every machine's copy.
     #[must_use]
     pub fn read(ledgers: &Path, quest: &str) -> Self {
-        let ledger = ledgers.join(format!("{quest}.json"));
+        let ledger = Shared::ledger(ledgers, quest);
         // A ledger not there is a quest the share never took up on this
         // machine, which shares nothing; any other failure keeps it all.
         let why = match fs::read(&ledger) {
@@ -102,7 +102,16 @@ impl Shared {
                 Err(why) => why,
             },
         };
-        Shared::Unknown(Unread { ledger, why })
+        Shared::Unknown(Unread {
+            ledger,
+            why: cut(why),
+        })
+    }
+
+    /// The ledger for `quest` in the folder `ledgers`.
+    #[must_use]
+    pub fn ledger(ledgers: &Path, quest: &str) -> PathBuf {
+        ledgers.join(format!("{quest}.json"))
     }
 
     /// What a ledger naming the folders `scratch`, each by its bare name,
@@ -126,7 +135,8 @@ impl Shared {
     }
 
     /// What this and `other` share between them.
-    fn and(self, other: Shared) -> Shared {
+    #[must_use]
+    pub fn and(self, other: Shared) -> Shared {
         match (self, other) {
             (Shared::Unknown(unread), _) | (_, Shared::Unknown(unread)) => Shared::Unknown(unread),
             (Shared::Nothing, shared) | (shared, Shared::Nothing) => shared,
@@ -179,6 +189,20 @@ fn parsed(text: &[u8]) -> Result<BTreeSet<String>, String> {
     serde_json::from_slice::<Ledger>(text)
         .map(|ledger| ledger.scratch)
         .map_err(|error| error.to_string())
+}
+
+/// The most of a reason said, in characters. A ledger comes from another
+/// machine, and one name or wrongly typed value in it could otherwise put
+/// megabytes into one line of the guard's log, which on a Mac is a file on
+/// the disk it watches.
+const WHY_MOST: usize = 200;
+
+/// `why`, cut to `WHY_MOST` characters and marked as cut where it was.
+fn cut(why: String) -> String {
+    match why.char_indices().nth(WHY_MOST) {
+        Some((at, _)) => format!("{}...", &why[..at]),
+        None => why,
+    }
 }
 
 /// Whether `name` is a folder's bare name, as mycelium names what it

@@ -401,3 +401,88 @@ fn a_change_beside_a_train_whose_unit_is_still_stopping_is_held_and_told_to_ask_
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// What a boarder every door refused is told of the train comes from
+// the train's own files, with no manager to ask: a run its files mark
+// is taken to go. Taken not to, such a boarder behind main was sent
+// to rebase and push beside a train that ran, and its run ended held.
+// A mark with no rider aboard, or past its time, yields nothing, and
+// neither does a right of way whose time is up.
+#[test]
+fn what_a_train_yields_by_its_files_alone_takes_a_marked_run_to_go() {
+    let root = root("by-its-files");
+    assert_eq!(
+        yields_at(&root, 1000),
+        None,
+        "a train with no run marked and no right of way held yielded"
+    );
+    run_begins(&root, 700, &root.join("gone.log"));
+    assert_eq!(
+        yields_at(&root, 1000),
+        None,
+        "a run marked with no rider aboard yielded"
+    );
+    aboard(&root, 2);
+    assert_eq!(
+        yields_at(&root, 1000).as_deref(),
+        Some("runs with 2 riders aboard"),
+        "a run marked with riders aboard wasn't taken to go"
+    );
+    assert_eq!(
+        yields_at(&root, 700 + RIGHT_OF_WAY),
+        None,
+        "a mark past its time, its log unwritten, still yielded"
+    );
+    give(&root, 900);
+    assert_eq!(
+        yields_at(&root, 1000).as_deref(),
+        Some(
+            "has held the right of way for 1 minutes, since main moved beside a run of it \
+             that passed"
+        ),
+        "a right of way held wasn't what the train yields by"
+    );
+    assert_eq!(
+        yields_at(&root, 900 + RIGHT_OF_WAY),
+        None,
+        "a right of way whose time is up, beside a mark past its own, still yielded"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+// Beside a run's mark with no right of way held, a unit still
+// stopping is a train that was killed. The ride heeds no signal, so
+// a unit that stops has no ride left to land anything, and the mark
+// it left is as void as it is a moment on, once the unit has gone:
+// the change merges alone. Held, it would only be told to ask again
+// and merge alone at that ask. Nothing is started for it, and the
+// riders stay for their next ask to start a train afresh.
+#[test]
+fn a_runs_mark_left_by_a_train_whose_unit_is_stopping_is_void_as_a_killed_trains_is() {
+    let root = root("stopping-marked");
+    run_begins(&root, 700, &root.join("gone.log"));
+    aboard(&root, 2);
+    let stand_ins = StandIns::new("way-stopping-marked", "plain");
+    stand_ins.shows(&format!(
+        "ActiveState=deactivating\nWorkingDirectory={}\n",
+        folder(&root).display()
+    ));
+    let said = stand_ins.with(nothing, |manager| {
+        gives_way_as(&root, manager, HEAD, asked())
+    });
+    assert_eq!(
+        said, None,
+        "a change beside a mark whose train's unit is stopping didn't merge alone"
+    );
+    assert_eq!(
+        (
+            riders(&root).len(),
+            stand_ins.asked().len(),
+            stand_ins.heard().len()
+        ),
+        (2, 1, 0),
+        "a rider left, the manager was asked more than whether the run goes, or a start \
+         was tried"
+    );
+    let _ = fs::remove_dir_all(&root);
+}

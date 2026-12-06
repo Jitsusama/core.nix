@@ -284,17 +284,25 @@ fn ledgers_of(folders: &[PathBuf], workspace: &Path) -> Ledgers {
     }
 }
 
-/// What the quest's `ledgers` say it shares now, noting in `world` a
-/// ledger that couldn't be read, and why, for the daemon to say.
+/// What the quest's `ledgers` say it shares now, as `Ledgers::read` does,
+/// noting in `world` each ledger that couldn't be read, and why, and each
+/// read whole or not there, for the daemon to say what's new of them.
 fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
-    let shared = ledgers.read();
-    if let Some(unread) = shared.unread() {
-        let tail = format!(
-            "can't be read ({}), so all its quest left is kept until it can",
-            unread.why
-        );
-        let (ledger, note) = (unread.ledger.clone(), LedgerNote { keeps: true, tail });
-        world.ledger_notes.borrow_mut().insert(ledger, note);
+    let mut shared = Shared::Nothing;
+    for folder in &ledgers.folders {
+        let one = Shared::read(folder, &ledgers.quest);
+        let mut notes = world.ledger_notes.borrow_mut();
+        if let Some(unread) = one.unread() {
+            let tail = format!(
+                "can't be read ({}), so all its quest left is kept until it can",
+                unread.why
+            );
+            let note = LedgerNote { keeps: true, tail };
+            notes.noted.insert(unread.ledger.clone(), note);
+        } else {
+            notes.mended.insert(Shared::ledger(folder, &ledgers.quest));
+        }
+        shared = shared.and(one);
     }
     shared
 }
@@ -304,12 +312,15 @@ fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
 /// as one sharing nothing, so what it shares would go by age unsaid.
 fn note_missing(ledgers: &[PathBuf], world: &World) {
     for folder in ledgers {
+        let mut notes = world.ledger_notes.borrow_mut();
         // Only a folder plainly not there is said: one that can't be
         // read has each of its ledgers fail too, which keeps their quests.
         if fs::metadata(folder).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
             let tail = "isn't there, so no quest is read as shared through it".to_owned();
             let note = LedgerNote { keeps: false, tail };
-            world.ledger_notes.borrow_mut().insert(folder.clone(), note);
+            notes.noted.insert(folder.clone(), note);
+        } else {
+            notes.mended.insert(folder.clone());
         }
     }
 }
