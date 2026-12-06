@@ -259,7 +259,7 @@ async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as(
     let unkept = |cause: &str, started_as: &str| {
         let wanted = format!(
             "a start relayed from \"wren\" declares a looser fence than strict, which isn't \
-             kept, as its asker isn't a link's end, since {cause}, so it starts as \
+             kept, as its asker isn't a link's end, since {cause}, so it is taken as \
              {started_as}'s: "
         );
         crate::lines::said()
@@ -275,7 +275,8 @@ async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as(
     );
     assert!(
         unkept(
-            "its process id was taken again since it connected",
+            "its process id was taken again since it connected, or when it started can't be \
+             read now",
             "a strictly fenced agent"
         ),
         "the log names the bar and what it starts as: {:?}",
