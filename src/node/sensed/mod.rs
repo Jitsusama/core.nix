@@ -33,9 +33,10 @@
 //! one. The records themselves are made again from the presences, each
 //! told afresh how things stand. Each unit held takes the count too
 //! as it moves, the one its record moved at or the next where no
-//! record took the move, and rests with it, so which units moved
-//! after a count is known whether or not a cell was told. No unit's part names a file, and
-//! nothing here is served by the daemon interface or crosses a link.
+//! record took the move, and rests with it, so which of the units
+//! held moved after a count is known whether or not a cell was told.
+//! No unit's part names a file, and nothing here is served by the
+//! daemon interface or crosses a link.
 //!
 //! What a change holds is let go once no receptor has said it for a
 //! [`SAID_WITHIN`], as where its receptor stopped reading it without
@@ -154,7 +155,8 @@ impl Found {
 
 #[derive(Default)]
 struct Held {
-    /// The count records are numbered by.
+    /// The count records are numbered by, and each unit held as it
+    /// moves.
     seq: u64,
     units: BTreeMap<Unit, Kept>,
     /// What rested of a source a table says, told to no cell until
