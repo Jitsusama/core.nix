@@ -158,12 +158,12 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     let mut carrier = Carrier::default();
     carry(&mut carrier, &state, 0, &mut here);
     fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("forgotten here");
-    let carried = state.join("carried");
-    let shut = |mode| fs::set_permissions(&carried, fs::Permissions::from_mode(mode));
+    let notes = state.join("carried");
+    let shut = |mode| fs::set_permissions(&notes, fs::Permissions::from_mode(mode));
     shut(0o555).expect("the folder shut");
     // Root writes through a shut folder, so there the case has nothing to
     // show.
-    if fs::write(carried.join("probe"), "").is_ok() {
+    if fs::write(notes.join("probe"), "").is_ok() {
         shut(0o755).expect("the folder opened");
         return;
     }
@@ -193,7 +193,7 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
     assert!(
         cleared.is_empty()
             && runs_on_mac(&here) == asked
-            && !carried.join(format!("{C1}.json")).exists(),
+            && !notes.join(format!("{C1}.json")).exists(),
         "once the folder takes a write the note is forgotten, and nothing more asked: \
          {cleared:?}"
     );
