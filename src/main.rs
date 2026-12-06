@@ -2931,8 +2931,9 @@ fn receptor_source(said: &str) -> Result<String, String> {
 }
 
 /// Writes how the receptor `said` stands for `realm`, saying where, and
-/// what it feeds to cells: GitHub's changes when it names its owners,
-/// and calls' events whenever it says it reads or is quiet. A calls
+/// what it keeps: the changes of a receptor that names them, GitHub's,
+/// Slack's or the reviews one, when it names its owners, and calls'
+/// events whenever it says it reads or is quiet. A calls
 /// receptor failing or off leaves its events as they stood, since what
 /// it couldn't read says nothing of which calls stand, and wiping them
 /// would feed each claiming cell again once it reads.

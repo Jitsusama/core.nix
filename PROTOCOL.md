@@ -13914,15 +13914,41 @@ until a say with none writes it again, each change then kept as new.
 
 The reviews receptor names a change as GitHub's does and under the
 same rule: an owner it names with `--owner`, a name and a positive
-number, and nothing else. So an item of its holds no host and no
-address, and where such a change opens is never the item's to say: it
-is for whoever reads the file to know of its own machine's settings.
-The node feeds nothing from the reviews receptor's file yet, and reads
-none of it: the file is kept for a reader on its own machine, as the
-person's own list of what waits on them is. A `mycelium` from before
-this refuses a reviews say naming an owner, its record too, and ends
-as asked wrongly, so a reviews receptor names an owner only to a
-`mycelium` that takes one.
+number, and nothing else. An item of its has no field for a host or
+an address, and its owner and its name are letters, digits, `-`, `_`
+and `.` alone, so neither holds a scheme, a `/`, a `:` or an `@`. An
+owner may still be spelt as a host's name is, and it is an owner all
+the same. Where such a change opens is never the item's to say: it is
+for whoever reads the file to know of its own machine's settings,
+which put the owner and the name after a place of their own. Since an
+item says no host, the same owner, name and number in GitHub's file
+and in this one are two changes, told apart by their source alone. A
+host that names a change otherwise, as by a path of several parts, has
+that change left unsaid by its receptor, as GitHub's leaves a login of
+another shape, since one item out of shape refuses the whole say.
+
+The node feeds nothing from the reviews receptor's file yet and keeps
+nothing of it: judging the folder it opens the file as it opens every
+`.json` file there, and lets it go as no receptor's record. The file
+is kept for a reader on its own machine, as the person's own list of
+what waits on them is, and that reader owes it what the node holds
+GitHub's to: never read through a link, a plain file of at most 64 KiB
+and 200 items, its source the one asked for, each item of the shape
+above, and none first said thirty days ago or more. A receptor that
+stopped leaves its file as last written, so a reader that mustn't
+show what a stopped receptor last named reads the record beside the
+file too, as the node does, and takes nothing once it reads `off`. A
+review still asked thirty days on leaves the file for one say and is
+kept as new by the next.
+
+A `mycelium` from before this refuses a reviews say naming an owner,
+its record too, and ends as asked wrongly, so a reviews receptor names
+an owner only to a `mycelium` that takes one. Told to one that
+doesn't, its record is never written again and it reads `failing`
+once three rounds old, though it reads well. Before `mycelium` goes
+back, the receptor says once more with its owner and no item, which
+empties the file; where it didn't, the file stands as last written,
+since nothing older writes it, and is removed by hand.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a

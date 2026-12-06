@@ -117,7 +117,7 @@ impl Named {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Item {
-    /// A change of GitHub's.
+    /// A change, named as GitHub names one.
     Change(Change),
     /// A calendar event a call was held for.
     Event(Event),
