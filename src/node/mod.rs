@@ -44330,6 +44330,53 @@ exec sleep 30 >/dev/null 2>&1
         a_cut_tree_leaves_what_the_strict_fence_needs_of_a_folder().await;
     }
 
+    // A strict start whose folder isn't there begins at home, as one
+    // naming none does, so where no tree is cut for it it has nowhere
+    // else to begin and its command isn't run there (KP0L6A 855a6a07).
+    // One whose folder is there begins in it whatever the cut does.
+    #[tokio::test]
+    async fn a_strict_start_begun_at_home_runs_no_command_where_no_tree_is_cut() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, theirs) = skiff_apart(dir.path(), false);
+        declares_agent_fence(&link.declared, |_| {});
+        let mut said = crate::declared::read(&link.declared).expect("it declares");
+        said.trees = Some(crate::declared::Trees {
+            cut: dir.path().join("cut"),
+        });
+        fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+        let zoned = |folder: Option<&str>| Start {
+            zone: Some(PathBuf::from("areas/rows")),
+            strict: true,
+            ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], folder)
+        };
+        let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
+        match link
+            .relayed("tern", zoned(Some("world/trees/w-main/src")))
+            .await
+        {
+            Ok(Response::Started(started)) => assert_eq!(
+                started.folder, theirs,
+                "one whose folder isn't there begins at home"
+            ),
+            other => panic!("a zoned start on a room cutting its tree starts: {other:?}"),
+        }
+        assert!(
+            given().contains("so it begins nowhere"),
+            "so where no tree is cut its command isn't run: {}",
+            given()
+        );
+        let there = Start {
+            folder: Some(dir.path().to_owned()),
+            ..zoned(None)
+        };
+        link.relayed("tern", there).await.expect("it starts");
+        assert!(
+            given().contains("so it begins in") && !given().contains("so it begins nowhere"),
+            "one whose folder is there still begins in it: {}",
+            given()
+        );
+    }
+
     // Where pi fences itself no launcher runs a start, so it runs as the
     // node's own account, which holds the link key: a zoned one there
     // cuts no tree, since the cut would run outside any fence, though the
