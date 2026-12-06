@@ -75,9 +75,21 @@ Provider {
     }
 
     // What For You is given (ForYou.js's given): each change a thing to do
-    // now, weighed by how long it has waited.
-    readonly property var forYou: changes.map(change => ({
-        row: provider.rowOf(change),
-        thing: { kind: "todo", ready: true, takes: 15, since: change.since, blocks: 0 }
-    }))
+    // now, weighed by how long it has waited. Made as the records change,
+    // shut too, since the bar's For You count reads it there (Now.qml's
+    // given), but a row is kept while its change says the same, so a line
+    // that changes nothing makes no row and one that changes a change makes
+    // that row alone, and the launcher lays out nothing it had.
+    readonly property var rowsKept: keeper()
+    readonly property var forYou: {
+        provider.keepingBegun(provider.rowsKept);
+        const given = changes.map(change => ({
+            row: provider.keptAlike(provider.rowsKept, Caught.named(change),
+                [change.reasons.join(" "), change.since, change.cell],
+                () => provider.rowOf(change)),
+            thing: { kind: "todo", ready: true, takes: 15, since: change.since, blocks: 0 }
+        }));
+        provider.keptOnly(provider.rowsKept);
+        return given;
+    }
 }
