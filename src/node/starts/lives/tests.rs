@@ -683,6 +683,29 @@ fn a_start_past_the_bound_is_its_holds_newest_whatever_its_date() {
     assert_eq!(landed.as_deref(), Some("kestrel"));
 }
 
+// Our council 000125 (F10): which machine relayed a hold's start was
+// read of the newest start under its id on any machine, so another
+// machine's later start under that id, which a far end may choose,
+// left this machine's hold relayed from nowhere and gated every end
+// of it from afar. It is read of this machine's hold alone.
+#[test]
+fn where_a_hold_was_relayed_from_is_read_of_its_own_machine_alone() {
+    let (_dir, starts) = book();
+    let relayed = Kept {
+        relayed_from: Some("tern".to_owned()),
+        ..ospreys(NOW)
+    };
+    started(&starts, relayed, "kestrel", "h-twin");
+    started(&starts, ospreys(LATER), "osprey", "h-twin");
+    let from = starts.relayed_from("h-twin", "kestrel");
+    assert_eq!(from.as_deref(), Some("tern"), "whatever osprey holds");
+    crowded(&starts);
+    let from = starts.relayed_from("h-twin", "kestrel");
+    assert_eq!(from.as_deref(), Some("tern"), "past the bound too");
+    let landed = starts.landed_on("h-twin");
+    assert_eq!(landed.as_deref(), Some("osprey"), "an end goes as it did");
+}
+
 // A naming dated over an hour ahead, as one made before the clock was
 // set back, is dropped, as a start dated so is taken as long ago: it
 // would else keep its hold's line until the clock caught up.

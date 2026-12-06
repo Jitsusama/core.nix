@@ -106,3 +106,21 @@ fn a_file_written_while_a_node_that_slept_settles_is_written_again_after() {
     assert!(written.contains(LIVE.1), "the living hold's is written");
     assert!(!written.contains(GONE.1), "and the dead hold's no more");
 }
+
+// Our council 000125 (F3, F7) and a mutant of ours: since a clock
+// set back over an hour settles the node again, the test of a clock
+// set back reached the earliest judgement's hour no more, and that
+// rule taken out passed every test. A clock set back by less runs
+// the hour from the earliest judgement there was, so the hour is no
+// longer for it.
+#[test]
+fn a_clock_set_back_under_an_hour_makes_the_settling_hour_no_longer() {
+    let (_dir, starts) = book();
+    started(&starts, ospreys(NOW - 2 * DAY), GONE.0, GONE.1);
+    crowded(&starts);
+    lives(&starts, &[], LATER + HOUR / 2);
+    lives(&starts, &[], LATER);
+    assert_eq!(said_of(&starts, GONE.0, GONE.1), ospreys_words());
+    lives(&starts, &[], LATER + HOUR);
+    assert_eq!(said_of(&starts, GONE.0, GONE.1), NOTHING, "an hour on");
+}

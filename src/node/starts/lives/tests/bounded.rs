@@ -134,6 +134,11 @@ fn what_the_most_held_past_the_bound_lets_go_leaves_the_file_too() {
     lives(&starts, &[], LATER);
     let gone = lives(&starts, &[], LATER + HOUR);
     assert_eq!(gone, MOST / 8 + 1, "to an eighth under the most");
+    // Our council 000125 (F5): a node judges at every change of
+    // presence, so judgements that let nothing go fall between the
+    // one that did and the next start kept.
+    let between = lives(&starts, &[], LATER + HOUR + 1);
+    assert_eq!(between, 0, "nothing more goes");
     let more = asked(By::Person, LATER + HOUR);
     started(&starts, more, "kestrel", "h-more");
     let again = Starts::at(dir.path().join("starts.jsonl"));
@@ -153,4 +158,20 @@ fn what_the_most_held_past_the_bound_lets_go_leaves_the_file_too() {
     let written = std::fs::read_to_string(&file).expect("the book");
     assert!(written.contains("left as it stands"), "written whole once");
     assert!(written.contains("h-after"), "and the start is added");
+}
+
+// Our council 000125 (F6): every book the most was tested on held
+// starts dated within the day, so a most that counted before the
+// day's dead had gone passed every test, and would let living
+// holds' lines go in their place and say more went than did. The
+// day's dead go first, unsaid, and the most counts what they leave.
+#[test]
+fn the_days_dead_go_before_the_most_counts_what_is_held() {
+    let dead = landed(ospreys(NOW - 2 * DAY), "tern", "h-dead");
+    let (_dir, starts) = read_back_long_after(&[dead]);
+    assert_eq!(past(&starts).len(), MOST + 2, "read back whole");
+    lives(&starts, &[], LATER);
+    let gone = lives(&starts, &[], LATER + HOUR);
+    assert_eq!(gone, MOST / 8 + 1, "the dead one isn't counted among them");
+    assert_eq!(said_of(&starts, "tern", "h-dead"), NOTHING, "and is gone");
 }
