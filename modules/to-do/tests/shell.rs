@@ -150,23 +150,129 @@ fn a_to_do_waiting_on_joels_word_itself_is_done_as_it_is_written() {
     until(&running, |v| state(v, "QEST-1:f") == Some("done"));
 }
 
+/// The daemon beside Joel's word once `own`, a folder it reads, was
+/// removed and made again, and it fell quiet.
+fn made_again(dir: &Path, own: &str) -> (Running, mpsc::Receiver<String>) {
+    let (mut running, told) = beside_his_word(dir);
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    fs::remove_dir(dir.join(own)).unwrap();
+    refusal(&told).unwrap_or_else(|| panic!("{own} going woke no tick"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // A name beside his word that is the daemon's own to read: the
+    // tick it wakes watches the folder afresh.
+    fs::create_dir(dir.join(own)).unwrap();
+    refusal(&told).unwrap_or_else(|| panic!("{own} made again woke no tick"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    (running, told)
+}
+
 #[test]
-fn a_folder_it_reads_made_again_beside_joels_word_is_heard_afresh() {
-    for own in ["waiting", "signins"] {
-        let dir = tempfile::tempdir().unwrap();
-        let (mut running, told) = beside_his_word(dir.path());
-        refusal(&told).expect("the daemon said nothing of the file beside");
-        fs::remove_dir(dir.path().join(own)).unwrap();
-        refusal(&told).unwrap_or_else(|| panic!("{own} going woke no tick"));
-        assert!(falls_quiet(&mut running, &told), "it never fell quiet");
-        // A name beside his word that is the daemon's own to read: the
-        // tick it wakes watches the folder afresh, so a file in it is heard.
-        fs::create_dir(dir.path().join(own)).unwrap();
-        refusal(&told).unwrap_or_else(|| panic!("{own} made again woke no tick"));
-        assert!(falls_quiet(&mut running, &told), "it never fell quiet");
-        fs::write(dir.path().join(own).join("github"), "").unwrap();
-        refusal(&told).unwrap_or_else(|| panic!("a file in {own} made again woke no tick"));
+fn its_folder_of_to_dos_made_again_beside_joels_word_is_heard_afresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_running, told) = made_again(dir.path(), "waiting");
+    fs::write(dir.path().join("waiting/github"), "").unwrap();
+    refusal(&told).expect("a file in the folder made again woke no tick");
+}
+
+#[test]
+fn its_folder_of_sign_ins_made_again_beside_joels_word_is_heard_afresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_running, told) = made_again(dir.path(), "signins");
+    fs::write(dir.path().join("signins/github"), "").unwrap();
+    refusal(&told).expect("a file in the folder made again woke no tick");
+}
+
+#[test]
+fn a_sign_in_in_its_folder_made_again_hurries_a_check_backing_off() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    // A check that fails for want of a sign-in, so it backs off.
+    let signed_in = dir.path().join("signins/github");
+    let to_do = format!(
+        r#"{{"id":"f","title":"F","doneWhen":{{"check":"test -e {}"}}}}"#,
+        signed_in.display()
+    );
+    to_dos(dir.path(), "QEST-1", &to_do);
+    // The folder's going hurries it once more, which fails as the first.
+    let (running, _told) = made_again(dir.path(), "signins");
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    fs::write(&signed_in, "signed in").unwrap();
+    // Within five seconds, where its next run by itself is half a
+    // minute off at the least.
+    until(&running, |v| state(v, "QEST-1:f") == Some("done"));
+}
+
+/// Whether `own`, a folder the daemon reads beside Joel's word, still
+/// wakes it once it was moved aside and another made under its name.
+fn moved_aside_still_wakes_it(own: &str) -> usize {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut running, told) = beside_his_word(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    let aside = dir.path().join("aside");
+    fs::rename(dir.path().join(own), &aside).unwrap();
+    fs::create_dir(dir.path().join(own)).unwrap();
+    refusal(&told).unwrap_or_else(|| panic!("{own} made again woke no tick"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    fs::write(aside.join("github"), "").unwrap();
+    lines_in_a_second(&mut running, &told)
+}
+
+#[test]
+fn its_folder_of_to_dos_moved_aside_and_made_again_is_heard_no_more() {
+    let said = moved_aside_still_wakes_it("waiting");
+    assert_eq!(said, 0, "the folder moved aside woke it: {said} lines");
+}
+
+#[test]
+fn its_folder_of_sign_ins_moved_aside_and_made_again_is_heard_no_more() {
+    let said = moved_aside_still_wakes_it("signins");
+    assert_eq!(said, 0, "the folder moved aside woke it: {said} lines");
+}
+
+/// What the daemon says up to the next line of verdicts it couldn't
+/// write, which each of its ticks ends with here, within five seconds.
+fn says_in_a_tick(told: &mpsc::Receiver<String>) -> Vec<String> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut said = Vec::new();
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        let Ok(line) = told.recv_timeout(left) else {
+            break;
+        };
+        let last = line.contains("couldn't be written");
+        said.push(line);
+        if last {
+            break;
+        }
     }
+    said
+}
+
+#[test]
+fn a_folder_it_reads_made_again_that_it_cant_watch_is_said_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut running, told) = beside_his_word(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    let signins = dir.path().join("signins");
+    fs::remove_dir(&signins).unwrap();
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // Made closed to reading, which a watch needs, under a name that
+    // wakes nothing, then given the name the daemon reads it by.
+    let closed = dir.path().join("closed");
+    let _read_again = ReadAgain(&signins);
+    fs::create_dir(&closed).unwrap();
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o300)).unwrap();
+    fs::rename(&closed, &signins).unwrap();
+    let unwatched = |line: &String| line.contains("can't be watched");
+    let said = says_in_a_tick(&told).into_iter().find(unwatched);
+    let said = said.expect("the folder it can't watch was never said");
+    assert!(said.starts_with("<4>"), "not said as a warning: {said}");
+    assert!(said.contains("signins"), "the folder isn't named: {said}");
+    // Another tick asks again, is refused again, and says nothing more.
+    fs::write(dir.path().join("waiting/stir"), "").unwrap();
+    let again = says_in_a_tick(&told);
+    assert!(!again.is_empty(), "a file among its to-dos woke no tick");
+    assert!(!again.iter().any(unwatched), "said again: {again:?}");
 }
 
 #[test]
