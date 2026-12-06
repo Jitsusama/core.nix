@@ -36,7 +36,9 @@
 //! record took the move, and rests with it, so which of the units
 //! held moved after a count is known whether or not a cell was told.
 //! No unit's part names a file, and nothing here is served by the
-//! daemon interface or crosses a link.
+//! daemon interface. Only what a room is told crosses a link
+//! ([`rooms`]): the units the table opens to every cell, asked for
+//! by the end of a link the node keeps to that room.
 //!
 //! What a change holds is let go once no receptor has said it for a
 //! [`SAID_WITHIN`], as where its receptor stopped reading it without
