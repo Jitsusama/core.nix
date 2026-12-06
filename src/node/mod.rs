@@ -427,9 +427,12 @@ async fn take_clients<S: Store>(
     // A build on trial is timed from here, as the read before may take
     // minutes on a busy node ([`crate::take::started::prove`]).
     shared.builds.taking.notify_one();
-    // A build this node is told it proved is passed on from here;
-    // no proof tells it of one ([`crate::take::passed::proved`]).
-    tokio::spawn(pass_on(shared.clone()));
+    // A build this node is told it proved is passed on from here,
+    // for no longer than clients are taken: a node asked to stop
+    // lets go of both, so it asks no room after. No proof tells it
+    // of one ([`crate::take::passed::proved`]).
+    let mut passing = JoinSet::new();
+    passing.spawn(pass_on(shared.clone()));
     loop {
         let failed = tokio::select! {
             accepted = socket.accept() => match accepted {
@@ -460,13 +463,13 @@ async fn take_clients<S: Store>(
 
 /// Passes the build this node is told its own health proved on to
 /// the rooms beside this machine: each is asked to take it as a
-/// person's take asks it ([`Shared::asks_take`]), and which rooms, in
-/// what turn, how often each and for how long is
-/// [`crate::take::passed`]'s to say. A node told of none waits here
-/// for as long as it runs, as each does now: a trial's end tells a
-/// node nothing ([`crate::take::passed::proved`]).
-/// Nothing ends it as the node is asked to stop: it passes on until
-/// the node is down.
+/// person's take asks it, saying that this node proved it
+/// ([`Shared::passes_take`]), and which rooms, in what turn, how often
+/// each and for how long is [`crate::take::passed`]'s to say. A node
+/// told of none waits here for as long as it takes clients
+/// ([`take_clients`]), which holds this and lets it go as the node
+/// stops, as each does now: a trial's end tells a node nothing
+/// ([`crate::take::passed::proved`]).
 async fn pass_on<S: Store>(shared: Shared<S>) {
     let take = shared.builds.proved.told().await;
     let moved = shared.said.machines.subscribe();
@@ -475,7 +478,7 @@ async fn pass_on<S: Store>(shared: Shared<S>) {
         let (node, take) = (shared.clone(), take.clone());
         async move {
             let unasked = |why| crate::take::passed::Unasked(why);
-            node.asks_take(&room, take).await.map_err(unasked)
+            node.passes_take(&room, take).await.map_err(unasked)
         }
     };
     crate::take::passed::on(&take, moved, whom, ask).await;
@@ -9632,12 +9635,14 @@ impl<S: Store> Shared<S> {
     /// Has `machine` take the signed build `take` names, and logs who
     /// asked, as the kernel says, and how it ended
     /// ([`crate::take::told`]), since a take has a new build run on a
-    /// machine; `from` is the machine a link's end says it asks for.
+    /// machine; `from` is the machine a link's end says it asks for,
+    /// and `passed` whether that end heard a room beside this machine
+    /// say its node proved the build and passes it on.
     async fn take_build(
         &self,
         machine: &str,
         take: crate::take::Take,
-        from: Option<String>,
+        (from, passed): (Option<String>, bool),
     ) -> Reply {
         use crate::take::told;
         let procs = match self.processes.kernel() {
@@ -9648,14 +9653,43 @@ impl<S: Store> Shared<S> {
         // end judged who asked it. Whatever names another is a
         // process's word at this socket, `from` among it.
         let refused = self.refuses_a_take_of(machine);
+        // A room beside this one passed it on, as the end of its
+        // link heard it say: a word a process here may write too,
+        // which only has less taken.
+        let passed = passed && machine == self.machine;
+        let by = from.as_deref().filter(|_| passed);
+        let refused = refused.or_else(|| self.refuses_a_build_passed_by(by?));
         let asker = told::Asker::of((self.client, self.client_user), procs, from);
         said!("{}", told::asked(&asker, machine, &take));
         let reply = match refused {
             Some(why) => Err(why),
+            None if passed => {
+                let taken = crate::take::here_as_passed(&self.builds, &take).await;
+                taken.map(Response::Taken)
+            }
             None => self.has_take(machine, take.clone()).await,
         };
         said!("{}", told::ended(&asker, machine, &take, &reply));
         reply
+    }
+
+    /// Why a build `from` passed on is refused, where it is: this
+    /// node's own dial of `from` marked it a worker this machine made
+    /// ([`Store::is_worker`]). A build is passed on between rooms
+    /// that stand beside each other, and the end of a link tells a
+    /// room beside this one by the key its link came in by, which a
+    /// worker this machine made may hold too (our council 000127,
+    /// F15). What such a worker proved is its maker's to ask of it,
+    /// never the worker's to have its maker run.
+    fn refuses_a_build_passed_by(&self, from: &str) -> Option<String> {
+        let here = &self.machine;
+        self.store.is_worker(from).then(|| {
+            format!(
+                "{} is a worker of {here}'s own, and {here} takes a build passed on only \
+                 from a room beside it",
+                crate::take::told::plain(from)
+            )
+        })
     }
 
     /// The rooms beside this machine that `take`, which this node
@@ -9715,8 +9749,11 @@ impl<S: Store> Shared<S> {
     /// only a declaration that isn't there holds nothing. Any other
     /// machine such a node reaches may be a room beside it, which
     /// takes a build of mycelium this one's node asks it
-    /// ([`crate::take::passed`]) and can't tell the node's own
-    /// passing from a take a process asked at its socket. It goes by
+    /// ([`crate::take::passed`]). A room that hears a take's word
+    /// `passed` tells the node's own passing from a take a process
+    /// asked at its socket, and refuses the second; one on a build
+    /// older than the word can't, so this holds beside the word. It
+    /// goes by
     /// no record of that machine, which a session may write or take
     /// away, so a machine the store holds no word of is asked nothing
     /// either. A take of this machine itself is its own to answer.
@@ -9724,8 +9761,10 @@ impl<S: Store> Shared<S> {
     /// Only this node's own dial of a worker it made lays that mark.
     /// A machine that dialled this one, and one this node dialled by
     /// a line of its SSH file, never has it, however long its link
-    /// stands: the refusal tells such an asker of no wait that would
-    /// never end, and names the two ways on that hold in each case.
+    /// stands. A worker this node made has it only as its link comes
+    /// back after the node started, so the refusal says to ask again
+    /// of a machine that is one (our council 000127, F20), and names
+    /// for any other the two ways on that hold in each case.
     fn refuses_a_take_of(&self, machine: &str) -> Option<String> {
         if machine == self.machine || self.store.is_worker(machine) {
             return None;
@@ -9747,8 +9786,9 @@ impl<S: Store> Shared<S> {
         Some(format!(
             "{held}, and a worker asks another machine to take a build only where a link this \
              node dialled says that machine is a worker of this one's, which none says of \
-             {machine} now: ask at {machine} itself, or at a machine that declares itself no \
-             worker, which this holds to nothing"
+             {machine} now: if {machine} is one, its link says so as it comes back after this \
+             node starts, so ask again then; if not, ask at {machine} itself, or at a machine \
+             that declares itself no worker, which this holds to nothing"
         ))
     }
 
@@ -9767,6 +9807,24 @@ impl<S: Store> Shared<S> {
     /// node where no link reaching `machine` took it, so that machine
     /// heard nothing of it.
     async fn asks_take(&self, machine: &str, take: crate::take::Take) -> Result<Reply, String> {
+        self.asks_take_as(machine, take, false).await
+    }
+
+    /// As [`Self::asks_take`] answers of a build this node's own
+    /// health proved, which it says as it asks: a room beside this
+    /// one takes a build from this one only by that word.
+    async fn passes_take(&self, machine: &str, take: crate::take::Take) -> Result<Reply, String> {
+        self.asks_take_as(machine, take, true).await
+    }
+
+    /// As [`Self::asks_take`] answers, the build asked as one this
+    /// node `passed` on or as one a client of its own asked.
+    async fn asks_take_as(
+        &self,
+        machine: &str,
+        take: crate::take::Take,
+        passed: bool,
+    ) -> Result<Reply, String> {
         if let Err(why) = crate::take::spelled(&take.path) {
             return Ok(Err(why));
         }
@@ -9782,7 +9840,11 @@ impl<S: Store> Shared<S> {
                 .and_then(|one| one.taken)
         };
         let (before, moved) = (taken(), self.said.machines.subscribe());
-        let said = self.asks.take(machine, take.clone()).await;
+        let said = if passed {
+            self.asks.pass(machine, take.clone()).await
+        } else {
+            self.asks.take(machine, take.clone()).await
+        };
         if let Err(Unsent { why, sent: false }) = said {
             return Err(why);
         }
@@ -18084,6 +18146,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             hyphae,
             senses,
             runs,
+            takes,
         }) = request
         {
             // Judged before it reaches anything, so one refused takes
@@ -18099,6 +18162,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Hypha, hyphae),
                 (link::carried::Newer::Senses, senses),
                 (link::carried::Newer::Run, runs),
+                (link::carried::Newer::Take, takes),
             ]);
             link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
             return;
@@ -18190,9 +18254,13 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             kind,
             path,
             from,
+            passed,
         }) => {
             let take = crate::take::Take { kind, path };
-            shared.take_build(&machine, take, from).await.into()
+            shared
+                .take_build(&machine, take, (from, passed))
+                .await
+                .into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
@@ -35209,6 +35277,7 @@ exec sleep 30 >/dev/null 2>&1
             kind,
             path: path.to_owned(),
             from: None,
+            passed: false,
         }
     }
 
@@ -35351,6 +35420,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             from: None,
+            passed: false,
         };
         assert_eq!(
             ask(socket.clone(), asked).await,
@@ -35848,6 +35918,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: build.clone(),
             from: None,
+            passed: false,
         };
         assert_eq!(
             ask(near_socket.clone(), take_of("wren")).await,
@@ -35930,6 +36001,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: path.clone(),
             from: from.map(str::to_owned),
+            passed: false,
         };
         assert_eq!(
             ask(socket.clone(), take_of("tern", Some("kestrel"))).await,
@@ -35948,6 +36020,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: PathBuf::from("/tmp/no-store-path"),
             from: None,
+            passed: false,
         };
         let refused = ask(socket.clone(), itself)
             .await
@@ -36197,6 +36270,7 @@ exec sleep 30 >/dev/null 2>&1
                 kind: crate::take::Kind::Harness,
                 path: path.into(),
                 from: None,
+                passed: false,
             };
             assert_eq!(
                 ask(near_socket.clone(), asked).await,

@@ -191,7 +191,8 @@ pub struct Taken {
     /// Its store path.
     pub path: PathBuf,
     /// How it ended: [`TOOK`], [`POINTED_BACK`], [`UNPROVED`] or
-    /// [`LET_GO`], or [`RESTARTING`] in an answer, which is never kept.
+    /// [`LET_GO`]; or, in an answer, which is never kept,
+    /// [`RESTARTING`], [`passed::KEPT_ITS_OWN`] or [`passed::ON_TRIAL`].
     pub ended: String,
     /// Why, where it didn't take.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -440,15 +441,43 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
 /// When the path is no store path, nix can't fetch it or doesn't find it
 /// signed, in nix's words, or its kind's own step refuses it.
 pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
+    taking(given, take, false).await
+}
+
+/// Takes `take` as [`here`] does, it being one a room beside this
+/// machine passed on, as the end of its link heard it say, but for
+/// two builds of mycelium. One that is another of the revision this
+/// node runs is fetched, checked and left, answered as
+/// [`passed::KEPT_ITS_OWN`], no fact kept: of two rooms that each run
+/// a build of one revision, each would else take the other's, prove it
+/// and pass it back, without end. And the very build on trial here is
+/// answered as [`passed::ON_TRIAL`], so the room that passed it on
+/// waits for how the trial ends before it asks another. What the
+/// machine that made this one asks stays a take of that build,
+/// whatever its revision, and is refused while any is on trial.
+///
+/// # Errors
+///
+/// As [`here`] refuses.
+pub async fn here_as_passed(given: &Given, take: &Take) -> Result<Value, String> {
+    taking(given, take, true).await
+}
+
+/// Takes `take` as [`here`] says, or as [`here_as_passed`] does where a
+/// room beside this machine `passed` it on.
+async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, String> {
     checked(&given.store, &take.path)?;
     let _turn = given.busy.lock().await;
     // Of either kind: both end in the one `taken` fact, which a
     // harness taken meanwhile would write over the trial's.
     if let Some(proving) = pointed::read(&given.links) {
+        if passed && take.kind == Kind::Mycelium && proving.path == take.path {
+            return Ok(passed::on_trial(take));
+        }
         return Err(proving.holds_off(&take.path));
     }
     match take.kind {
-        Kind::Mycelium => mycelium(given, take).await,
+        Kind::Mycelium => mycelium(given, take, passed).await,
         Kind::Harness => {
             let profile = given.harness.profiles.join(harness::NAME);
             let linked = floored::named_by(&profile, &take.path)?;
@@ -470,8 +499,9 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// the link names now against its collection ([`rooted`]), points the
 /// node's link at it and asks the node to restart on it, answering
 /// that it does; or that it took, where the node runs it by its link
-/// already ([`pointed::stands`]).
-async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
+/// already ([`pointed::stands`]), or kept its own, where a room beside
+/// it `passed` on another build of the revision it runs.
+async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, String> {
     let path = take.path.display();
     let Some(key) = given.key.as_deref() else {
         return Err(format!(
@@ -490,12 +520,21 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     // Held apart while it is checked, so a build refused moves no root
     // of the node's, and is held by nothing once it is.
     let apart = given.links.join(pointed::FETCHED);
-    let passed = match passes(given, &take.path, (&apart, key), ran.as_deref()).await {
-        Ok(()) => rooted::held(given, &take.path).await,
-        Err(refused) => Err(refused),
+    let checked = passes(given, &take.path, (&apart, key), ran.as_deref()).await;
+    // Read only now, as the floor is: nix found the build signed.
+    let same = (passed && checked.is_ok())
+        .then(|| floored::MYCELIUM.same(&take.path, ran.as_deref()))
+        .flatten();
+    let held = match (checked, same) {
+        (Ok(()), None) => rooted::held(given, &take.path).await,
+        (Ok(()), Some(same)) => {
+            let _ = std::fs::remove_file(&apart);
+            return Ok(passed::kept_its_own(take, &same));
+        }
+        (Err(refused), _) => Err(refused),
     };
     let _ = std::fs::remove_file(&apart);
-    let were = passed?;
+    let were = held?;
     // A link that said nothing for as long as one may is taken as gone.
     let silent = i64::try_from(crate::link::SILENT_AFTER.as_millis()).unwrap_or(i64::MAX);
     let since = jiff::Timestamp::now()

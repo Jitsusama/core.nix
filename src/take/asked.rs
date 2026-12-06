@@ -5,8 +5,10 @@
 //! build of mycelium it runs by its link already. A machine that takes
 //! any other build of mycelium answers only that it restarts, and may
 //! end its link before even that crosses, so how its take ended is read
-//! from its
-//! `taken` fact, as its link says it again: the asking node waits for
+//! from its `taken` fact, as its link says it again; and a room that
+//! has the very build on trial, asked it by another room first,
+//! answers that ([`super::passed::ON_TRIAL`]), so that its trial's
+//! ending is read from that fact too. The asking node waits for
 //! that fact to move and to name the build, on the watch its machines'
 //! facts move, for at most [`BACK_WITHIN`]. That is the sum of the
 //! longest each part of a take may be from its answer to its fact, so a
@@ -34,6 +36,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::sync::watch;
 
+use super::passed::ON_TRIAL;
 use super::started::{LINKED_WITHIN, STOPS_WITHIN};
 use super::{Kind, RESTARTING, Take};
 use crate::link::KEEP_EVERY;
@@ -63,10 +66,10 @@ const SLACK: Duration = Duration::from_secs(30);
 /// machines' facts did.
 ///
 /// A refusal is answered as said, and a harness's ending as said. A
-/// machine that said it restarts, or one asked to take mycelium whose
-/// link dropped before it answered, is answered by its `taken` fact once
-/// that names the build, differs from the one before and ended no
-/// earlier than the machine said it restarts.
+/// machine that said it restarts or has the build on trial, or one
+/// asked to take mycelium whose link dropped before it answered, is
+/// answered by its `taken` fact once that names the build, differs
+/// from the one before and ended no earlier than the machine said so.
 ///
 /// # Errors
 ///
@@ -79,18 +82,26 @@ pub async fn outcome(
     mut moved: watch::Receiver<u64>,
     taken: impl Fn() -> Option<Value>,
 ) -> Reply {
-    let (unheard, since) = match said {
-        Ok(Ok(Response::Taken(said))) if said["ended"] != RESTARTING => {
-            return Ok(Response::Taken(said));
+    let path = take.path.display();
+    let (after, since) = match said {
+        Ok(Ok(Response::Taken(said))) if said["ended"] == RESTARTING => {
+            let saying = format!("{machine} said it restarts on {path}");
+            (After::Said(saying), when(&said))
         }
-        Ok(Ok(Response::Taken(said))) => (None, when(&said)),
+        Ok(Ok(Response::Taken(said))) if said["ended"] == ON_TRIAL => {
+            let saying = format!("{machine} said it has {path} on trial");
+            (After::Said(saying), when(&said))
+        }
+        Ok(Ok(Response::Taken(said))) => return Ok(Response::Taken(said)),
         Ok(Ok(other)) => {
             return Err(format!(
                 "{machine} answered {other:?}, not how its take ended"
             ));
         }
         Ok(Err(why)) => return Err(why),
-        Err(Unsent { why, sent: true }) if take.kind == Kind::Mycelium => (Some(why), None),
+        Err(Unsent { why, sent: true }) if take.kind == Kind::Mycelium => {
+            (After::Unheard(why), None)
+        }
         Err(unsent) => return Err(unsent.into()),
     };
     let settled = async {
@@ -107,19 +118,27 @@ pub async fn outcome(
             }
         }
     };
-    let path = take.path.display();
-    match (tokio::time::timeout(BACK_WITHIN, settled).await, unheard) {
+    match (tokio::time::timeout(BACK_WITHIN, settled).await, after) {
         (Ok(taken), _) => Ok(Response::Taken(taken)),
-        (Err(_), None) => Err(format!(
-            "{machine} said it restarts on {path}, and its `taken` fact hasn't said how that \
-             ended after {BACK_WITHIN:?}; it says once its link is back"
+        (Err(_), After::Said(saying)) => Err(format!(
+            "{saying}, and its `taken` fact hasn't said how that ended after {BACK_WITHIN:?}; \
+             it says once its link is back"
         )),
-        (Err(_), Some(why)) => Err(format!(
+        (Err(_), After::Unheard(why)) => Err(format!(
             "{machine} answered nothing ({why}), and its `taken` fact hasn't said whether it \
              took {path} after {BACK_WITHIN:?}; it may still be fetching it, and says once \
              its take has ended and its link is back"
         )),
     }
+}
+
+/// What a machine's `taken` fact is waited on after.
+enum After {
+    /// What the machine said of the take, in this node's words: that
+    /// it restarts on the build, or has it on trial.
+    Said(String),
+    /// Why no answer came from a machine that was asked.
+    Unheard(String),
 }
 
 /// Whether the `taken` fact names the build at `path`.

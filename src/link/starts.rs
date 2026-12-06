@@ -170,6 +170,9 @@ pub(super) enum Asked {
     Update,
     /// Have that machine take a signed build.
     Take(Take),
+    /// Have that machine take a signed build this machine's node
+    /// proved by its own health and passes on.
+    Passed(Take),
     /// Run a command there, handing what it says to the sender as it
     /// comes; answered once the run is asked of the other end.
     Run(Run, mpsc::Sender<Ran>),
@@ -454,6 +457,18 @@ impl Asks {
     /// When `machine` answered nothing, and whether it was asked first.
     pub async fn take(&self, machine: &str, take: Take) -> Result<Reply, Unsent> {
         self.send(machine, Asked::Take(take), None).await
+    }
+
+    /// Asks `machine` to take the build `take` names as [`Self::take`]
+    /// does, saying that this machine's node proved it by its own
+    /// health and passes it on ([`crate::take::passed`]), which a room
+    /// beside this one takes a build from this one by.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::take`] says.
+    pub async fn pass(&self, machine: &str, take: Take) -> Result<Reply, Unsent> {
+        self.send(machine, Asked::Passed(take), None).await
     }
 
     /// Asks `machine` to carry `quest`'s sessions to the machine `to`, as
@@ -1042,8 +1057,14 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
 /// node that takes mycelium restarts on it, and may stop before it has
 /// answered; a node that was asked and then went is answered as
 /// restarting, since the machine's `taken` fact says how it ended either
-/// way.
-pub(super) async fn take(node: PathBuf, (here, from): (String, String), take: Take) -> Reply {
+/// way. The node is told too whether `from`'s node `passed` the build
+/// on, as the end handing it heard that of a room beside this one.
+pub(super) async fn take(
+    node: PathBuf,
+    (here, from): (String, String),
+    take: Take,
+    passed: bool,
+) -> Reply {
     let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
@@ -1052,6 +1073,7 @@ pub(super) async fn take(node: PathBuf, (here, from): (String, String), take: Ta
             kind: take.kind,
             path: take.path,
             from: Some(from),
+            passed,
         };
         client.ask(&take).map_err(|error| (true, error))
     })

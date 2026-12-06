@@ -282,9 +282,9 @@ pub enum Request {
     /// `path`, and say how that ended ([`crate::take`]). Nothing in it
     /// names a key or a cache: the machine's own nix fetches the path and
     /// says whether a key it trusts signed it. Another machine is asked
-    /// only through a link this node dialled that reaches it directly,
-    /// and takes it only over a link whose key proved which machine
-    /// asked.
+    /// only through a link that reaches it directly, whichever end
+    /// dialled it, and takes it only over a link whose key proved
+    /// which machine asked.
     Take {
         /// The machine to take it.
         machine: String,
@@ -297,6 +297,12 @@ pub enum Request {
         /// itself. It is logged with the take, and decides nothing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
+        /// Whether the node of `from` proved the build by its own
+        /// health and passes it on, as the link's end handing it heard
+        /// of a room beside this machine. A build of the revision this
+        /// node runs is then left, so it only ever has less taken.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        passed: bool,
     },
     /// Records that the session asking, as the kernel and pi's records
     /// prove it, heads the orchestrating quest `heads` and orchestrates
@@ -384,6 +390,11 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         runs: bool,
+        /// Whether the link carries a take of a build, which one older
+        /// than that can't read; a link that doesn't say is handed
+        /// none.
+        #[serde(default)]
+        takes: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1748,6 +1759,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
             from: None,
+            passed: false,
         };
         assert_eq!(
             serde_json::from_str::<Request>(said).expect("a take reads"),

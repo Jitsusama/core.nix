@@ -26,8 +26,7 @@ mod unproved;
 /// Takes `take` on `given`'s machine as one a room beside it passed
 /// on.
 async fn passed_here(given: &Given, take: &Take) -> Result<Value, String> {
-    // Nothing tells a passed take from an asked one yet.
-    here(given, take).await
+    here_as_passed(given, take).await
 }
 
 /// A store path's hash, as nix spells one: each letter it is written

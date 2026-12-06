@@ -450,6 +450,13 @@ pub enum Frame {
         kind: crate::take::Kind,
         /// Its store path.
         path: PathBuf,
+        /// Whether this end's node proved the build by its own health
+        /// and passes it on ([`crate::take::passed`]). A room takes a
+        /// build from a room beside it only where this is said, and
+        /// only on top of what proved that room; an end older than
+        /// this never says so.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        passed: bool,
     },
     /// Carry a quest's sessions off the other end's machine, as the
     /// person asked on this one.
@@ -3433,7 +3440,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Reopen(_) => (said.starts && said.reopens, "judge a reopening"),
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
-        Asked::Take(_) => (said.takes, "be asked to take a build"),
+        Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
             "run the person's command without its home's profile and tools",
@@ -5043,34 +5050,51 @@ impl<S: Store> End<S> {
 
     /// How a take of a build of `kind`, numbered `ask`, is refused an
     /// end weighed as a worker is, or nothing where it isn't refused
-    /// here: a build of mycelium from a sibling room the key its link
-    /// came in by proved ([`Self::hears_a_keyed_sibling`]), which is
-    /// judged as it's handed to this machine's node
-    /// ([`Self::take_build`]), which takes it by its own key and
-    /// floor. A sibling room no key proved is told so, since its link
-    /// may be let in by a key another time; one a key proved asked a
-    /// harness, which no room passes on ([`crate::take::passed`]); and
-    /// any other is refused as all else it asks is
-    /// ([`Self::refused`]).
-    fn build_refused(&self, ask: u64, kind: crate::take::Kind) -> Option<Refused> {
-        if kind == crate::take::Kind::Mycelium && self.hears_a_keyed_sibling() {
+    /// here: a proven sibling room's build of mycelium, which is judged
+    /// as it's handed to this machine's node ([`Self::take_build`]),
+    /// which takes it by its own key and floor. A sibling room nothing
+    /// proved is told which proof it lacked, since its link may be let
+    /// in by a key, or dialled from here, another time; one something
+    /// proved asked a harness, which no room passes on
+    /// ([`crate::take::passed`]); and any other is refused as all else
+    /// it asks is ([`Self::refused`]). What a sibling room is refused
+    /// is said in this end's log too, with the path that `take`, the
+    /// frame that asked it, names.
+    fn build_refused(&self, ask: u64, kind: crate::take::Kind, take: &Frame) -> Option<Refused> {
+        use crate::take::told::handed;
+        if kind == crate::take::Kind::Mycelium && self.hears_a_proven_sibling() {
             return None;
         }
         if self.worker || !self.homed.keeps_few() {
             return Some(self.refused(ask, "takes no build for"));
         }
         let (here, room) = (&self.here, &self.other);
-        let why = if self.proven {
-            format!(
-                "{here} takes no harness for {room}, a room beside it: a room passes on only \
-                 a build of mycelium it proved"
+        let (said, why) = if self.proved() {
+            (
+                "a room passes on no harness",
+                format!(
+                    "{here} takes no harness for {room}, a room beside it: a room passes on \
+                     only a build of mycelium it proved"
+                ),
             )
         } else {
-            format!(
-                "{here} takes no build for {room}: no key this link came in by proved it is \
-                 {room}"
+            (
+                "nothing proved which machine asked",
+                format!(
+                    "{here} takes no build for {room}: nothing proved it is {room}, neither \
+                     the key this link came in by nor this node's dial of a line of its SSH \
+                     file"
+                ),
             )
         };
+        // Said here as a take handed on is, in words of this build's
+        // own, so a room's log holds each build a room beside it
+        // asked it to take and was refused.
+        if let Frame::Take { path, .. } = take {
+            let path = path.clone();
+            let take = crate::take::Take { kind, path };
+            said!("{}", handed((room, here), &take, Some(said)));
+        }
         Some(Refused::Answered(Box::new(Frame::Started {
             ask,
             reply: Err(why),
@@ -5118,7 +5142,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
-            Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind),
+            Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
@@ -5985,12 +6009,8 @@ impl<S: Store> End<S> {
                 checked: steer.checked,
             },
             Asked::Update => Frame::Update { ask: id },
-            Asked::Take(take) => Frame::Take {
-                ask: id,
-                from: self.here.clone(),
-                kind: take.kind,
-                path: take.path,
-            },
+            Asked::Take(take) => self.take_of(id, take, false),
+            Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry { quest, to, checked } => Frame::Carry {
                 ask: id,
                 quest,
@@ -6663,17 +6683,6 @@ impl<S: Store> End<S> {
     /// they change where they spoke against it ([`reached::Unheld`]).
     const fn hears_a_proven_sibling(&self) -> bool {
         !self.worker && self.homed.keeps_few() && self.proved()
-    }
-
-    /// Whether the other end is a sibling room the key its link came
-    /// in by proved ([`Self::proven`]): what a build of mycelium is
-    /// taken from ([`Self::build_refused`]). A take has a new build
-    /// run here, so it goes by the key alone and not by this node's
-    /// dial of a line of its SSH file, which proves a place and no
-    /// name ([`Self::hears_a_proven_sibling`]); a take crosses only
-    /// from the end that dialled, so no end sends one that way.
-    const fn hears_a_keyed_sibling(&self) -> bool {
-        self.proven && self.hears_a_proven_sibling()
     }
 
     /// Why the other end is asked no lend, where it isn't: a lend
@@ -8576,6 +8585,19 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// The take of `take` this end asks the other as `ask`, its node
+    /// having been asked it by a client of its own, or having `passed`
+    /// on a build its own health proved.
+    fn take_of(&self, ask: u64, take: crate::take::Take, passed: bool) -> Frame {
+        Frame::Take {
+            ask,
+            from: self.here.clone(),
+            kind: take.kind,
+            path: take.path,
+            passed,
+        }
+    }
+
     /// Has this machine renew what it runs as the other end asks in
     /// `frame`: rebuild itself ([`Self::update`]) or take a build
     /// ([`Self::take_build`]). Any other frame asks neither.
@@ -8587,7 +8609,8 @@ impl<S: Store> End<S> {
                 from,
                 kind,
                 path,
-            } => self.take_build(ask, &from, crate::take::Take { kind, path }),
+                passed,
+            } => self.take_build(ask, &from, crate::take::Take { kind, path }, passed),
             _ => {}
         }
     }
@@ -8638,19 +8661,42 @@ impl<S: Store> End<S> {
     /// end says anything of it: the machine that dialled this end reads
     /// its log for words that say it was turned away, so the log says
     /// why a take was refused in words of its own, never the asker's.
-    fn take_build(&self, ask: u64, from: &str, take: crate::take::Take) {
+    ///
+    /// A room beside this one is handed on for only where it says its
+    /// node `passed` the build on, having proved it: what its node
+    /// was asked at its socket is refused, as an older build of it
+    /// wouldn't. That word adds to what proved the room and stands in
+    /// for none of it, and of any other end it is heard as unsaid, so
+    /// the machine that made this one moves it as it always did.
+    fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
         let answering = self.answering.clone();
         let between = (self.other.as_str(), self.here.as_str());
+        // A sibling passes on a build of mycelium alone, which this
+        // says for itself, whatever weighed the end before it.
+        let sibling = self.hears_a_proven_sibling();
+        let sibling_passes = sibling && take.kind == crate::take::Kind::Mycelium;
         let refused = if let Err(why) = crate::take::spelled(&take.path) {
             Err(("its path is spelled as no store path is", why))
-        } else if !self.proven {
+        } else if !(self.proven || sibling_passes) {
             Err((
                 "no key proved this link",
                 format!(
                     "{} takes a build only when asked over a link its key proved, which \
                      this one isn't",
                     self.here
+                ),
+            ))
+        } else if sibling && !passed {
+            Err((
+                "it wasn't said to be one its node proved and passes on",
+                format!(
+                    "{here} takes a build of mycelium from {other}, a room beside it, only \
+                     where {other}'s node says it proved the build and passes it on, which \
+                     this take doesn't say: one asked at {other}'s socket is none, and a \
+                     node older than that word says it of none",
+                    here = self.here,
+                    other = self.other
                 ),
             ))
         } else if from != self.other {
@@ -8681,8 +8727,11 @@ impl<S: Store> End<S> {
         };
         said!("{}", handed(between, &take, None));
         let between = (self.here.clone(), self.other.clone());
+        // Heard only of a room beside this one: the word of any other
+        // end has nothing kept that would else be taken.
+        let passed = passed && sibling;
         tokio::spawn(async move {
-            let reply = starts::take(node, between, take).await;
+            let reply = starts::take(node, between, take, passed).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -12419,6 +12468,7 @@ mod tests {
                 from: "dory".to_owned(),
                 kind: crate::take::Kind::Harness,
                 path: PathBuf::from("/nix/store/harness"),
+                passed: false,
             },
             Frame::End {
                 ask: 4,
@@ -20427,7 +20477,7 @@ mod tests {
                 path: "/nix/store/abc-build".into(),
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
-            starts::take(node.to_owned(), between, take)
+            starts::take(node.to_owned(), between, take, false)
         };
         let said = asked(&socket, crate::take::Kind::Mycelium).await;
         assert!(
@@ -20736,6 +20786,7 @@ mod tests {
             from: from.to_owned(),
             kind: crate::take::Kind::Mycelium,
             path: path.into(),
+            passed: false,
         }
     }
 
@@ -20827,6 +20878,7 @@ mod tests {
                 kind: crate::take::Kind::Mycelium,
                 path: a_build().into(),
                 from: Some("tern".to_owned()),
+                passed: false,
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
@@ -35671,6 +35723,7 @@ mod tests {
             from: "tern".to_owned(),
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
+            passed: false,
         });
         asks
     }
@@ -35926,6 +35979,7 @@ mod tests {
             from: from.to_owned(),
             kind,
             path: a_build().into(),
+            passed: true,
         };
         a_room_asked_to_take(membership, shaped, declaring, take).await
     }
@@ -35967,6 +36021,7 @@ mod tests {
             kind: Mycelium,
             path: a_build().into(),
             from: Some("tern".to_owned()),
+            passed: true,
         });
         let tern = ("tern", Mycelium);
 
@@ -39031,7 +39086,7 @@ mod tests {
                 "a take its node was asked says nothing of a proof: {heard:?}"
             );
         }
-        let mut asking = std::pin::pin!(asks.take("tern", take()));
+        let mut asking = std::pin::pin!(asks.pass("tern", take()));
         let heard = tokio::select! {
             biased;
             heard = heard_until(&mut lines, takes) => heard,
@@ -39688,6 +39743,7 @@ mod tests {
             from: "tern".to_owned(),
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
+            passed: false,
         });
         says(&mut far_writing, &frames).await;
         let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 7, .. });

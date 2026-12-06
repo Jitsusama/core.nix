@@ -2340,6 +2340,7 @@ impl mycelium::follow::Node for OwnNode<'_> {
             kind: take.kind,
             path: take.path.clone(),
             from: None,
+            passed: false,
         };
         let within = mycelium::follow::TAKES_WITHIN;
         match Client::connect_within(self.0, within)?.ask(&request)? {
@@ -3740,6 +3741,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 kind,
                 path,
                 from: None,
+                passed: false,
             };
             print_reply(&socket, &take)
         }

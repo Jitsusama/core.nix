@@ -56,6 +56,7 @@ impl Asks {
         tokio::spawn(async move {
             while let Some(Ask { asked, answer }) = asked.recv().await {
                 let (passed, take) = match asked {
+                    Asked::Passed(take) => (true, take),
                     Asked::Take(take) => (false, take),
                     _ => {
                         let _ = answer.send(Err("only a take is asked here".to_owned()));
