@@ -792,6 +792,16 @@ impl Asks {
         self.lock().kept.contains_key(machine)
     }
 
+    /// The machines a link the node keeps in its own process reaches
+    /// now, by name, whoever carries the node's asks of each: none
+    /// that only a link another process carries reaches.
+    #[must_use]
+    pub fn kept(&self) -> Vec<String> {
+        let mut kept: Vec<String> = self.lock().kept.keys().cloned().collect();
+        kept.sort_unstable();
+        kept
+    }
+
     /// Stands in, for a test, for a link the node keeps reaching
     /// `machine`: what this answers is the first run asked of it,
     /// answered as begun and ended at once, as what the room's end

@@ -4242,12 +4242,40 @@ it serves those; a room's links go only to rooms today.
 The end that made a worker, the one whose hello says its way in
 `releases` it while the other's says no such thing, names with each
 `Shares` the other machines it gave each of those quests, in `given`,
-by the quest's id: at most 32 a quest, the first by name, since a
-quest's lanes sit on a few rooms and each name is a folder the hearer
-keeps. A machine it made for the person is served every quest and is
-named none. It looks at who was given what as the link opens, when it
-first says a quest, and every tenth look after, so a set that changed
-is said again, whole, within ten looks. The machine made keeps them
+by the quest's id: at most 32 a quest, since a quest's lanes sit on a
+few rooms and each name is a folder the hearer keeps. Where more were
+given it, the machines a link of its node reaches now are named
+first, and then the first by name. A mark stands for every machine
+ever given a quest and a room made later is named later, so the first
+by name alone were the oldest, stopped or gone as they may be, and
+the rooms that answer today went unnamed. Only an end its node keeps
+in its own process knows which machines are linked, and counts those
+its node keeps a link to in that process, none whose link another
+process carries to it; any other end names the first by name. A
+machine it made for the person is served every quest and is named
+none. It looks at who was given what as the link opens, when it first
+says a quest, and every tenth look after, so a set that changed is
+said again, whole, within ten looks. Which machines are linked it
+reads on every look, and a set cut by others than are linked now it
+cuts anew at once, as it last found it and with no mark read: a room
+that links later is named on the next look to the rooms that had
+their names, not ten on, since a node that starts again dials its
+rooms one after another and may go before the first of them is told
+the rest. A machine whose link went counts as linked for 150 looks
+more, two minutes and a half where each look takes its second: past
+two of the waits a node leaves between its dials of a machine, with
+28 seconds over for the dials between them. A room's node that
+starts again, or a link dialled anew within them, so moves nothing
+on the links that stood meanwhile, and a node that stops tells no
+room the fewer links it had left; after them the machine gives its
+place back. The looks are each link's own count and start with the
+link, so a link made or dialled anew while another machine's link
+is gone names that machine by name alone until it links again, as
+a node that starts again does. A set that names the same
+machines is not said again, so where 32 or fewer were given a quest
+a link that comes or goes says nothing. What a room is told so says
+which of the machines beside it its maker's node keeps a link to,
+and by when it is said, when one linked. The machine made keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
@@ -4264,14 +4292,20 @@ of it ([A Link](#a-link), `Hypha`): a quest given, or one under such
 a quest that no worker began, none kept home on the way. With each
 `Shares` it names, in `reaches`, by the id of each quest it shares to
 the worker, the other machines it made that reach that quest without
-being given it, at most 32 a quest, the first by name. And `given`
-names, beside the quests it shares to the worker, each quest the
-worker reaches and isn't served, with the machines given it: at most
-256 such quests, the first by id, and one past them is asked of the
-maker alone, as all were before. Both are looked at on the looks
-`given` is and said again, whole, as either changes; each cut is
-logged once a link: of the machines that reach a quest, of the quests
-reached, and of the machines given one of those.
+being given it, at most 32 a quest, cut as those given it are. And
+`given` names, beside the quests it shares to the worker, each quest
+the worker reaches and isn't served, with the machines given it, at
+most 32 and cut the same way: at most 256 such quests, the first by
+id, and one past them is asked of the maker alone, as all were
+before. Both are looked at on the looks `given` is and said again,
+whole, as either changes, though a look that only a link's coming or
+going brought reads no mark and judges nothing, and cuts anew the
+sets the last look at the marks found. Each cut is logged once a
+link, for the first quest by id it is made of: of the machines given
+a quest, of those that reach one, of the quests reached, and of the
+machines given one of those. A cut of machines is logged again each
+time the counts it says move: how many of those named a link
+reaches and, where more are linked than named, how many are.
 
 Every machine with a quest given, whether or not this end made it or
 it stands still, since a mark goes only as a quest is taken back, is
@@ -4809,7 +4843,17 @@ A change found while hearing the other end is said at the next look:
   sessions are told, once a link until one is taken; of a worker's copy
   they are never told, since the worker picks its name, and it is only
   logged. It is still waited on, so a machine handing over isn't let
-  go without it. A file said, or a copy or piece sent, under what
+  go without it. One asked for and sent with no body under a hash, as
+  an end sends of a file its ledger holds and its disk doesn't, which
+  a file of a scratch folder taken away whole stays, isn't taken, nor
+  asked again under that hash on this link for an hour, even from a
+  `Holds` naming it: then it is asked once more, since that end says
+  nothing anew of one it holds again under the same hash. Said under
+  another hash, or deleted, it is held so no more; another link asks
+  it once more; and it is no doubt of that end's hash. It is still
+  waited on, and the log says those of a quest together, with how many
+  came so and the first: at the first look since which none came, or
+  as the talk ends. A file said, or a copy or piece sent, under what
   isn't a hash (64 lowercase hex digits) is passed over: asked no more
   under it, not waited on, and only logged, since no node writes one.
   A sender hashes a whole file again as it
@@ -13806,6 +13850,37 @@ refused or naming anything but those seven sources, `changes` and a
 source a table of senses says among them, leaves every source
 silent. The node reads it once, as it starts, so a changed table takes
 its restart.
+
+The table may also name the person's desks, `"desks": [{"quest": ID,
+"reason": "review-asked", "by": [LOGIN, ...], "in": ["OWNER/NAME",
+...]}]`: a desk is a quest to be fed what is asked of the person and no
+cell claims, so which strangers' asks reach a cell that would act on
+them is the person's word and no agent's. A desk is for `review-asked`
+alone, the one reason a desk is fed for. It names at least one author
+in `by`, each a login of the shape an item may keep, letters and
+digits with single dashes between, which a bot's or a managed
+account's isn't, so none takes every author's changes by leaving them
+out; and it may keep to the repositories in `in`, each `owner/name`,
+which it names at least one of where it says `in` at all, a null
+included. Logins and repositories are held blind to ASCII case, as
+GitHub holds them, and one quest may have several desks. A desk
+that is no set of fields, or one naming its quest by what is no
+quest's id, a reason said any way but as the word `review-asked`, no
+author, what is no login or no repository, a `by` or an `in` that is
+no list of names, a field no desk has, or any field twice, leaves
+every source silent as any table refused does, and so does a `desks`
+that is no list. The node's line is in its own words: it says which
+desk by its place in the list, counted from one, and nothing else the
+desk wrote but its quest, which it says of a desk refused for anything
+but these three: being no set of fields, saying a field twice, or
+naming its quest by what has no quest id's shape. So it never says a
+login written as an author; one written where the quest goes is said,
+since a login has a quest id's shape. A
+node from before desks takes no table that names them, so it leaves
+every source silent and says at its start that the table holds a
+field it doesn't know: a machine's node takes this before its table
+names a desk.
+Nothing is fed to a desk yet.
 
 Only the node speaks as a receptor, and a name reads as a receptor's
 when the part before its `@` is a name a receptor may be of once case,
