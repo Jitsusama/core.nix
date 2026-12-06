@@ -518,8 +518,9 @@ fn a_node_that_doesnt_answer_is_left_out_and_never_read_as_wanting_nothing() {
     assert_eq!(outcome.answered, names(&["home"]));
     assert_eq!(outcome.unanswered, names(&["work"]));
     assert_eq!(
-        outcome.short().as_deref(),
-        Some("no answer from the realm work")
+        outcome.short(),
+        None,
+        "a node newly silent may be one starting, which ends no round short"
     );
     assert_eq!(
         machine.lines("found-home").len(),
@@ -532,20 +533,104 @@ fn a_node_that_doesnt_answer_is_left_out_and_never_read_as_wanting_nothing() {
     );
     assert_eq!(
         notes,
-        "sense-reader: the work realm's node didn't say what its cells sense: \
-         it ended 1: no node answers\n"
+        "sense-reader: the work realm's node didn't say what its cells sense, as one \
+         starting doesn't, so the round is no shorter for it until it has said nothing \
+         for 300 s: it ended 1: no node answers\n"
     );
 }
 
 #[test]
-fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer() {
+fn a_node_silent_five_minutes_ends_the_round_short_and_one_that_answered_starts_over() {
+    let machine = Machine::new();
+    machine.wants("home", &[]);
+    let short = Some("no answer from the realm work");
+    let mut last = String::new();
+    for (now, ends) in [
+        (1000, None),
+        (1120, None),
+        (1299, None),
+        (1300, short),
+        (1420, short),
+    ] {
+        let (outcome, notes) = machine.round(&["home", "work"], now);
+        assert_eq!(
+            outcome.short().as_deref(),
+            ends,
+            "at {now}, silent since 1000: {notes}"
+        );
+        last = notes;
+    }
+    assert_eq!(
+        last,
+        "sense-reader: the work realm's node didn't say what its cells sense, and hasn't \
+         for 420 s: it ended 1: no node answers\n",
+        "past its time the silence is said with how long it has lasted"
+    );
+    machine.wants("work", &[]);
+    let (outcome, notes) = machine.round(&["home", "work"], 1480);
+    assert_eq!(
+        (outcome.short(), notes.as_str()),
+        (None, ""),
+        "it answers again"
+    );
+    fs::remove_file(machine.at("wants-work")).expect("the node stops answering again");
+    for (now, ends) in [(1540, None), (1839, None), (1840, short)] {
+        let (outcome, notes) = machine.round(&["home", "work"], now);
+        assert_eq!(
+            outcome.short().as_deref(),
+            ends,
+            "at {now}, silent anew since 1540: {notes}"
+        );
+    }
+    let (outcome, notes) = machine.round(&["home", "work"], 900);
+    assert_eq!(
+        outcome.short(),
+        None,
+        "a silence stamped ahead of the clock is counted from now, so a clock set back \
+         gives it five minutes more and never holds it unsaid for good: {notes}"
+    );
+    let (outcome, notes) = machine.round(&["home", "work"], 1200);
+    assert_eq!(outcome.short().as_deref(), short, "{notes}");
+}
+
+#[test]
+fn a_silence_that_cant_be_kept_or_read_is_given_no_time() {
+    let machine = Machine::new();
+    machine.wants("home", &[]);
+    fs::create_dir(machine.at("state/silent.json")).expect("a folder where the file goes");
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(
+        outcome.short().as_deref(),
+        Some("no answer from the realm work"),
+        "when its silence began can't be told, so it is taken as a node that is down: \
+         {notes}"
+    );
+    assert!(
+        notes.contains("silent.json couldn't be read, so no node's silence is taken as a start")
+            && notes.ends_with(
+                "sense-reader: the work realm's node didn't say what its cells sense: \
+                 it ended 1: no node answers\n"
+            ),
+        "why is said, and the silence as it was before any was given time: {notes}"
+    );
+}
+
+#[test]
+fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer_and_is_given_no_time() {
     let machine = Machine::new();
     machine.wants("home", &[TERN, "mail/inbox"]);
     machine.wants("work", &["changes/-tern"]);
 
-    let (outcome, _) = machine.round(&["home", "work"], 1000);
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
 
     assert_eq!(outcome.unanswered, names(&["home", "work"]));
+    assert_eq!(
+        outcome.short().as_deref(),
+        Some("no answer from the realm home, work"),
+        "a node that answered what can't be read isn't one starting: {notes}"
+    );
 }
 
 #[test]

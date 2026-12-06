@@ -136,9 +136,25 @@ fn a_host_read_nothing_of_ends_the_round_short() {
 }
 
 #[test]
-fn no_node_answering_ends_it_as_unavailable() {
+fn no_node_answering_ends_it_well_while_one_may_be_starting_and_as_unavailable_after() {
     let machine = Machine::new(0, 0);
     fs::remove_file(machine.at("answers")).expect("the node stops answering");
+    let (code, said) = ends(&mut machine.command());
+    assert_eq!(
+        code,
+        Some(0),
+        "a node newly silent may be one starting, which is no failure of the reader's: {said}"
+    );
+    assert!(
+        said.contains("the home realm's node didn't say what its cells sense, as one starting"),
+        "the round still says what it met: {said}"
+    );
+    // Silent since long before any clock a builder keeps.
+    fs::write(
+        machine.at("state/silent.json"),
+        json!({"home": 1000}).to_string(),
+    )
+    .expect("an older silence is kept");
     let (code, said) = ends(&mut machine.command());
     assert_eq!(code, Some(69), "{said}");
 }
