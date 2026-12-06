@@ -71,7 +71,10 @@ fn a_yield_between_two_candidates_no_builder_took_isnt_a_wait_for_a_builder() {
     let git = asking(&state, &asked, |_| false);
     let (turn, merged) = (turn_of(&[&head]), [head.clone()]);
     let run = turn.run(&merged, NOW);
-    let (mut splitting, mut unsaid) = (Splitting::default(), Unsaid::by(&now, &pause));
+    let (mut splitting, mut unsaid) = (
+        Splitting::default(),
+        Unsaid::by(&now, &pause, &yielded::CLEAR),
+    );
     let (log, candidate) = (state.join("the-candidates-words"), "c".repeat(40));
     let first = unsent(&state, &candidate, &log, &run, &mut splitting, NOW);
     let other = format!("{RUNS}{}-0000beef", NOW + 60);

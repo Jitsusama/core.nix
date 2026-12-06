@@ -84,13 +84,14 @@
 //! hours of the other train's run aboard. So a train that yields
 //! keeps which ref it yields to, in `yields-to` beside `runs-up`,
 //! and a rider asked of again is told that ref, its age and how it
-//! lets go while its name still says a run. The file goes as the
-//! train cuts or its riders fall. Before the first cut after a
-//! yield the train also asks of each rider again what `ready`
-//! asked before it boarded, a critical finding nobody decided, and
-//! one held falls, told why: asked again once the ref was gone, as
-//! before a held change boarded, it had gone through all of
-//! `ready`, and off the train it does. A ref up
+//! lets go while its name still says a run. The file goes once a
+//! listing answers with no run of another's, as the riders fall,
+//! and as a ride ends with nobody aboard. Each rider aboard as its
+//! train yields is also owed an ask before a cut takes it (`owed`):
+//! what `ready` asked before it boarded, a critical finding nobody
+//! decided, and one held falls, told why: asked again once the ref
+//! was gone, as before a held change boarded, it had gone through
+//! all of `ready`, and off the train it does. A ref up
 //! proves nothing of who put it there, nor that a train goes: a
 //! train that was killed, or whose state folder was lost, leaves
 //! one nothing takes back. So a reader holds a ref only to the age
@@ -326,14 +327,9 @@ fn keeps_yield(root: &Path, other: &str, said: String) -> String {
     }
 }
 
-/// Whether the train under `root` keeps that it yielded to another's
-/// run, as it does until its next cut.
-pub(super) fn yielded(root: &Path) -> bool {
-    fs::metadata(yields_file(root)).is_ok_and(|kept| kept.is_file())
-}
-
-/// Forget which run the train under `root` yielded to, as it cuts
-/// or its riders fall: it waits on that run no more.
+/// Forget which run the train under `root` yielded to, as a listing
+/// answers with no run of another's, as its riders fall, or as its
+/// ride ends with nobody aboard: it waits on that run no more.
 pub(super) fn yields_no_more(root: &Path) {
     let _ = fs::remove_file(yields_file(root));
 }
@@ -563,6 +559,10 @@ pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, S
     if let Some(other) = others(&said, &kept(root)?, now).into_iter().max() {
         return Ok(Said::Yields(yields(root, git, other, now)));
     }
+    // No other train says a run, so the riders are told of none,
+    // whatever becomes of this train's own ref: one the remote then
+    // refuses left them told of a run whose ref was gone.
+    yields_no_more(root);
     let name = put_up(root, git, base, now)?;
     // A listing that fails after the push leaves a ref that says a
     // run nothing cuts, so it comes back down: over a link that just

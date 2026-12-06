@@ -28,7 +28,8 @@
 //! finding filed after a head boarded the train doesn't take it off.
 //! But for a train that yielded to a run said in another checkout,
 //! whose riders may have waited hours aboard: it asks of each again
-//! before its next cut (`held_on`), and one held falls.
+//! before its next cut (`held_as`), by the pull request its turn
+//! holds, and one held falls.
 //!
 //! What can't be read is said, and holds where reading it could have
 //! held. A rounds file that can't be read, or names no change, tells
@@ -89,19 +90,58 @@ pub type Pull<'a> = (&'a str, u64);
 pub fn held(commit: &str) -> Option<String> {
     // A tree on no branch, as a gate's often is, answers nothing here.
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-    held_on(commit, &branch)
-}
-
-/// As `held`, of `commit` as the head of `branch`: what the train
-/// asks of a rider, which rides from the branch its boarding kept
-/// and in no tree of its own.
-pub fn held_on(commit: &str, branch: &str) -> Option<String> {
-    let pull = crate::train::numbered(branch, commit);
+    let pull = crate::train::numbered(&branch, commit);
     let (held, told) = judged(commit, pull, &super::seen::rounds_folder());
     for line in told {
         eprintln!("merge-net: {line}");
     }
     held
+}
+
+/// Where this machine keeps its review rounds, for the train, which
+/// reads them as it asks of a rider again.
+pub fn rounds() -> PathBuf {
+    super::seen::rounds_folder()
+}
+
+/// What the rounds say of a rider its train asks of again: nothing
+/// holds it, or why a critical finding nobody decided does, or, as
+/// the error, why what a round kept for it can't be read, so nothing
+/// can say which.
+pub type Aboard = Result<Option<String>, String>;
+
+/// As `held`, of `commit` as the head of `pull`, by the rounds kept
+/// under `rounds`, with each line to tell: what the train asks of a
+/// rider, whose pull request its turn already holds. Neither git nor
+/// GitHub is asked, as the train's unit runs in no checkout.
+///
+/// A finding that stands holds the rider, and a record of its change
+/// that can't be read is the error: at `ready` that costs asking once
+/// more, and a rider that fell for it had been barred at its head
+/// for a file a round was still writing. A folder that isn't there
+/// holds nothing, as on a machine that never asked a round, and is
+/// told: the unit reads the folder its own environment names, which
+/// a `ready` asked from another shell may not share.
+pub fn held_as(commit: &str, pull: Pull, rounds: &Path) -> (Aboard, Vec<String>) {
+    let short = crate::short(commit);
+    let found = undecided(rounds, commit, Some(pull));
+    let aboard = if !found.standing.is_empty() {
+        Ok(Some(refusal(short, &found)))
+    } else if found.blind.is_empty() {
+        Ok(None)
+    } else {
+        Err(found.blind.join("; "))
+    };
+    let mut told = found.unread;
+    if !rounds.exists() {
+        told.push(format!(
+            "the review rounds at {} aren't there, so no round holds {short}: the train \
+             asks by the folder its unit's environment names, which a ready asked from \
+             another shell may not share",
+            rounds.display()
+        ));
+    }
+    (aboard, told)
 }
 
 /// What `ready` says of `commit`, which GitHub answered is `pull`, by
@@ -412,4 +452,4 @@ pub fn refusal(short: &str, found: &Found) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

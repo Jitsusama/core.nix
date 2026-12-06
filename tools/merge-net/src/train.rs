@@ -116,6 +116,7 @@ mod landed;
 mod landing;
 pub mod manager;
 mod order;
+mod owed;
 mod pulls;
 mod splitting;
 mod told;
@@ -127,6 +128,7 @@ pub use installed::install;
 use installed::{build, hand_over, handed, newer};
 use landed::{Fell, Left, Merged, boarded_at, keep_landed, keep_left, rode};
 use landing::{Landing, land};
+use owed::{Again, Owed};
 use pulls::aboard;
 pub use pulls::{drafted, numbered};
 use splitting::{After, Splitting, UNTAKEN_FOR};
@@ -741,6 +743,11 @@ fn ride_out(
         right_of_way::run_ends(root);
         way_by(root, &Ended::Otherwise, git);
         let left = riders(root).len();
+        if left == 0 {
+            // Nobody is left to tell of a yield, or to ask before a cut.
+            elsewhere::yields_no_more(root);
+            owed::forgotten(root);
+        }
         if ridden.is_ok() && left > 0 {
             say!("merge-net: a change boarded as the ride ended, so the train rides on");
             continue;
@@ -996,7 +1003,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
-    let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep);
+    let rounds = crate::earlier::critical::rounds();
+    say!("merge-net: {}", owed::asks_by(&rounds));
+    let again = |rider: &Merging| owed::held_aboard(&slug, &rounds, rider);
+    let mut unsaid = Unsaid::by(&crate::state::now, &std::thread::sleep, &again);
     let ride = Ride {
         git: &git,
         pause: &std::thread::sleep,
@@ -1134,42 +1144,31 @@ fn this_run(
 /// given, so a case steps the one and counts the other. And since
 /// when it has `yielded` to the run another train says, time that
 /// isn't counted as failing to say: read only where a failure is
-/// counted, so one left from before a cut means nothing. And
-/// whether it `waited` on such a run since its last cut, with what
-/// it then asks `again` of each rider before the next.
+/// counted, so one left from before a cut means nothing. And the
+/// riders it `owed` an ask as it yielded to such a run, with what
+/// asks `again` of each before a cut takes it (`owed::asked`).
 struct Unsaid<'a> {
     since: Option<u64>,
     yielded: Option<u64>,
-    waited: bool,
+    owed: Owed,
     now: &'a dyn Fn() -> u64,
     pause: &'a dyn Fn(Duration),
     again: &'a Again<'a>,
 }
 
-/// Why a rider no longer merges, asked again before a cut that
-/// follows a yield.
-type Again<'a> = dyn Fn(&Rider) -> Option<String> + 'a;
-
 impl<'a> Unsaid<'a> {
-    /// A train that has said each run so far.
-    fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
+    /// A train that has said each run so far, which asks `again` of
+    /// each rider it comes to owe an ask.
+    fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration), again: &'a Again<'a>) -> Self {
         let (since, yielded) = (None, None);
         Self {
             since,
             yielded,
-            waited: false,
+            owed: Owed::default(),
             now,
             pause,
-            again: &held_aboard,
+            again,
         }
-    }
-
-    /// The same train, asking `again` of its riders in place of the
-    /// rounds this machine keeps and GitHub.
-    #[cfg(test)]
-    fn asking(mut self, again: &'a Again<'a>) -> Self {
-        self.again = again;
-        self
     }
 
     /// For how long the train has failed to say that it runs, as it
@@ -1203,9 +1202,9 @@ impl<'a> Unsaid<'a> {
 /// the remote takes this train's ref, so it doesn't end the wait
 /// either: the count stops for the time yielded and goes on after,
 /// and only a cut starts it afresh. The wait for a builder stops
-/// with it (`Splitting::yields`), as a yield tries none. That cut asks of each rider
-/// again first (`asked_again`), told of the yield by this train or
-/// by what an earlier one kept of it.
+/// with it (`Splitting::yields`), as a yield tries none. Each rider
+/// aboard as the train yields is owed an ask before a cut takes it
+/// (`owed`), by this train or by one started again after it.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1214,13 +1213,20 @@ fn cut_for_a_run(
     splitting: &mut Splitting,
 ) -> Result<Option<(String, Cut)>, String> {
     let now = (unsaid.now)();
-    let again = (unsaid.waited || elsewhere::yielded(root)).then_some(unsaid.again);
-    let why = match cut_on_main(root, git, &turn.takes, now, again)? {
+    let (owed, again) = (&mut unsaid.owed, unsaid.again);
+    let known = turn.known.as_slice();
+    let mut asked = |takes: &[Merging]| owed::asked(root, (known, takes), owed, now, again);
+    let why = match cut_on_main(root, git, &turn.takes, now, &mut asked)? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
-            unsaid.waited = false;
             if done.merged.is_empty() {
                 unsays(root, git);
+                // A rider left out as its rounds can't be read is asked
+                // of again after a pause, rather than at once and over
+                // again while they don't read.
+                if unsaid.owed.waits_unread() {
+                    (unsaid.pause)(UNTAKEN_PAUSE);
+                }
                 return Ok(None);
             }
             return Ok(Some((base, done)));
@@ -1230,7 +1236,7 @@ fn cut_for_a_run(
         // forgotten.
         OnMain::Yields(why) => {
             unsaid.yielded.get_or_insert(now);
-            unsaid.waited = true;
+            owed::owes(root, &mut unsaid.owed);
             splitting.yields(now);
             say!("merge-net: the train cuts nothing, as {why}; it reads again after a pause");
             (unsaid.pause)(UNTAKEN_PAUSE);
@@ -1262,49 +1268,6 @@ fn cut_for_a_run(
     unsaid.since = None;
     *splitting = Splitting::default();
     Ok(None)
-}
-
-/// Why `rider` no longer merges, as `ready` asked before it
-/// boarded: a critical finding nobody decided stands for it among
-/// this machine's rounds, filed since, or which pull request it is
-/// can't be learnt.
-fn held_aboard(rider: &Rider) -> Option<String> {
-    crate::earlier::critical::held_on(&rider.head, &rider.branch)
-}
-
-/// Those of `mergings` the train under `root` still cuts, once each
-/// rider aboard is asked `again` what `ready` asked before it
-/// boarded, where the train yielded to another's run since its last
-/// cut: none where it didn't, and then every one is cut unasked. A
-/// change held by a run said elsewhere boards at its first ask and
-/// may wait hours of that run aboard. Told to ask again once the
-/// ref was gone, it had gone through all of `ready` then, and a
-/// critical finding filed meanwhile had held it. So one held falls,
-/// told why: off the train it asks `ready` again, which judges it
-/// whole. Every rider aboard is asked, those this cut leaves out
-/// too, as each waited and no later cut asks. What the train kept
-/// of the yield is forgotten here, as it cuts.
-fn asked_again(root: &Path, mergings: &[Merging], again: Option<&Again>) -> Vec<Merging> {
-    elsewhere::yields_no_more(root);
-    let Some(again) = again else {
-        return mergings.to_vec();
-    };
-    let mut held = Vec::new();
-    for rider in riders(root) {
-        let Some(why) = again(&rider) else {
-            continue;
-        };
-        let why = format!(
-            "its train waited on a run said in another checkout, and asked of again before \
-             the cut it no longer merges: {why}"
-        );
-        let _ = fall(root, &rider.head, &why, Fell::of(mergings));
-        held.push(rider.head);
-    }
-    let cut = mergings
-        .iter()
-        .filter(|merging| !held.contains(&merging.head));
-    cut.cloned().collect()
 }
 
 /// Take back through `git` the ref the train under `root` put up
@@ -1344,13 +1307,15 @@ enum OnMain {
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
 /// those that conflict falling. The run is said on the remote first,
 /// as one begun `now`, for every other checkout (`elsewhere`), and a
-/// train that can't say so cuts nothing.
+/// train that can't say so cuts nothing. One that can cuts those of
+/// them `asked` leaves, which asks of each rider owed an ask and
+/// lets one held fall (`owed::asked`).
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
     now: u64,
-    again: Option<&Again>,
+    asked: &mut dyn FnMut(&[Merging]) -> Vec<Merging>,
 ) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
@@ -1359,7 +1324,7 @@ fn cut_on_main(
         Ok(elsewhere::Said::Yields(why)) => return Ok(OnMain::Yields(why)),
         Err(why) => return Ok(OnMain::Unsaid(why)),
     }
-    let mergings = &asked_again(root, mergings, again);
+    let mergings = &asked(mergings);
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
     Ok(OnMain::Cut(base, done))

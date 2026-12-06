@@ -9,19 +9,21 @@ use std::time::Duration;
 
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
-    FETCH_WITHIN, Fell, Next, OnMain, Ride, Rider, STOPPED, Splitting, Turn, UNTAKEN_FOR,
-    UNTAKEN_PAUSE, Unsaid, after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main,
-    fall, fell, fell_folder, folder, next_turn, pulls, ride_out, rider_at, run_git_within, unsent,
+    FETCH_WITHIN, Fell, Next, OnMain, Ride, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE,
+    Unsaid, after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fall, fell,
+    fell_folder, folder, next_turn, pulls, ride_out, rider_at, run_git_within, unsent,
     waits_unsaid, waits_while_held, way, way_by, within,
 };
 use super::*;
 
 mod alone;
+mod asks;
 mod boards;
 mod fall;
 mod kept;
 mod others;
 mod out;
+mod owing;
 mod untaken;
 mod waits;
 mod yielded;
@@ -153,7 +155,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     let (remote, state, main) = cloned("elsewhere-before-the-cut");
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
-    let cut = cut_on_main(&state, &git, &[], NOW, None);
+    let cut = cut_on_main(&state, &git, &[], NOW, &mut yielded::unasked);
     let up = refs_up(&remote);
     assert!(
         matches!(&cut, Ok(OnMain::Cut(base, _)) if base == &main)
@@ -181,7 +183,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     // A remote that takes no push and lists nothing: nothing is cut.
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, reaches);
-    let cut = cut_on_main(&state, &git, &[], NOW, None);
+    let cut = cut_on_main(&state, &git, &[], NOW, &mut yielded::unasked);
     let said = asked.borrow().clone();
     assert!(
         matches!(cut, Ok(OnMain::Unsaid(_))) && !said.iter().any(|ask| ask.starts_with("checkout")),
@@ -480,7 +482,7 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
     let (clock, asked) = (Cell::new(NOW), RefCell::default());
     let pauses = RefCell::new(Vec::<Duration>::new());
     let (now, pause) = (|| clock.get(), |long| pauses.borrow_mut().push(long));
-    let mut unsaid = Unsaid::by(&now, &pause);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
     let aboard_now = || [&head, &unknown].map(|rider| rider_at(&state, rider).is_some());
     for (after, paused) in [(0, 1), (UNTAKEN_FOR - 1, 2)] {
@@ -566,7 +568,7 @@ fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
         || clock.get(),
         |long: Duration| pauses.borrow_mut().push(long),
     );
-    let mut unsaid = Unsaid::by(&now, &pause);
+    let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
     let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
     let takes = asking(&state, &asked, |_| false);
     let first = cut_for_a_run(
@@ -646,7 +648,7 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
     let before = put_up(&state, &takes, &main, 100).unwrap();
     asked.borrow_mut().clear();
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
-    let cut = cut_on_main(&state, &refuses, &[], NOW, None);
+    let cut = cut_on_main(&state, &refuses, &[], NOW, &mut yielded::unasked);
     let asks = asked.borrow();
     let verbs: Vec<&str> = asks
         .iter()
@@ -761,7 +763,7 @@ fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() 
         }
         let (clock, asked) = (Cell::new(NOW), RefCell::default());
         let (now, pause) = (|| clock.get(), |_: Duration| ());
-        let mut unsaid = Unsaid::by(&now, &pause);
+        let mut unsaid = Unsaid::by(&now, &pause, &yielded::CLEAR);
         let takes = asking(&state, &asked, |_| false);
         let searching = || {
             let mut splitting = Splitting::default();
