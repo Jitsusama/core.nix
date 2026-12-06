@@ -344,6 +344,13 @@ pub enum Frame {
         id: String,
         /// The message.
         body: Value,
+        /// The machines this end links itself that a session
+        /// answering the message lives on, as a worker's end says of
+        /// its own session's word to an end that is no worker to it
+        /// ([`End::path_of`]). An end older than this names none
+        /// and passes one over.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<String>,
     },
     /// A living session of this end's machine, as its presence says.
     Presence {
@@ -1573,6 +1580,7 @@ async fn run_paced(
             Reached::by(worker),
         ),
         whole: Whole::default(),
+        paths: Paths::default(),
         lender: lends_to(starting.as_ref(), worker || releases),
         hyphae: hyphae::Answering::new(),
         sensing: Sensing::new(
@@ -3803,7 +3811,22 @@ struct End<S: Store> {
     /// What this end goes by in telling its own sessions' words whole
     /// ([`Self::tells_its_own_whole`]).
     whole: Whole,
+    /// The paths the other end named for its lines since the log
+    /// last said so ([`Self::note_path`]).
+    paths: Paths,
     _claim: Claim,
+}
+
+/// The paths a worker named for its lines since the log last said
+/// so ([`End::say_paths`]).
+#[derive(Debug, Default)]
+struct Paths {
+    /// The lines it named a machine for.
+    lines: usize,
+    /// The machines it named, [`PATH_MOST`] of them at most.
+    machines: BTreeSet<String>,
+    /// The lines whose path was passed over as past its bounds.
+    unfit: usize,
 }
 
 /// What an end goes by in telling the other every word its own
@@ -4696,7 +4719,7 @@ impl<S: Store> End<S> {
         match frame {
             Frame::Hello(_) => return Err(refusal("the other end said hello twice".to_owned())),
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
-            Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
+            Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
@@ -4968,7 +4991,7 @@ impl<S: Store> End<S> {
                     ))
                 })
             }
-            Frame::Message { id, body } => match self.reading().await {
+            Frame::Message { id, body, .. } => match self.reading().await {
                 Ok(reading) => self
                     .message_refused(id, body, &reading.presences)
                     .map(Refused::from),
@@ -5379,7 +5402,9 @@ impl<S: Store> End<S> {
                         self.other,
                         now.saturating_duration_since(came).as_millis()
                     );
-                    self.take_message(&id, body, writing).await?;
+                    // What waited is kept without the path it was
+                    // said with, and judged as a line that named none.
+                    self.take_message(id, body, Vec::new(), writing).await?;
                 }
                 Some(Untaken::Waits) => self.wait_on(came, id, body),
                 // This machine came to hold its words as it waited, as
@@ -6744,7 +6769,7 @@ impl<S: Store> End<S> {
             }
             Refused::Waits => {
                 // One said again as it waits is the one that waits.
-                let Frame::Message { id, body } = frame else {
+                let Frame::Message { id, body, .. } = frame else {
                     return Ok(());
                 };
                 if self.waiting.waits(&id) {
@@ -8848,6 +8873,7 @@ impl<S: Store> End<S> {
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back();
+        self.say_paths();
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -9148,6 +9174,7 @@ impl<S: Store> End<S> {
         judged: bool,
     ) -> io::Result<()> {
         let mut lives = None;
+        let mut linked = None;
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in ids {
@@ -9217,7 +9244,8 @@ impl<S: Store> End<S> {
             }
             // A worker's own sessions' words go whole to a machine
             // a person works at, whoever they are aimed at.
-            let whole = self.tells_its_own_whole() && !heard_over_a_link(&body);
+            let own = !heard_over_a_link(&body);
+            let whole = own && self.tells_its_own_whole();
             if judged && !whole {
                 let lives = lives.get_or_insert_with(|| self.lives());
                 let (usable, aim) = lives.judged(&body, |earlier| self.store.message(earlier));
@@ -9235,9 +9263,43 @@ impl<S: Store> End<S> {
             // nowhere; a write that fails ends the link, and the next
             // sends it again.
             self.store.note_far_has(&self.other, &id, true);
-            send(writing, &Frame::Message { id, body }).await?;
+            let path = self.path_of(own, &body, &mut linked);
+            send(writing, &Frame::Message { id, body, path }).await?;
         }
         Ok(())
+    }
+
+    /// The machines this end names as the path of `body`, a word
+    /// its `own` machine's session said, as this machine, declaring
+    /// itself a worker, sends it to an end that is none to it
+    /// ([`Self::sends_to_a_worker`]), whole or judged: those this
+    /// machine links itself, read once into `linked`
+    /// ([`linked_sessions`]), that a session answering an address
+    /// the word is sent to lives on, as the store knows now. That
+    /// end's node keeps the word and can't see those links: of a
+    /// session it never saw it told the sender the line reached
+    /// nobody, though the rooms' own link had carried it. The word
+    /// is of where the line is sent, never that it was read there.
+    /// What this machine heard over a link is its sender's to name a
+    /// path for, and a worker reads no path.
+    fn path_of(
+        &self,
+        own: bool,
+        body: &Value,
+        linked: &mut Option<Vec<store::Presence>>,
+    ) -> Vec<String> {
+        let names = own && matches!(self.homed.here, Here::Worker) && !self.sends_to_a_worker();
+        let aims = if names { aimed_at(body) } else { Vec::new() };
+        if aims.is_empty() {
+            return Vec::new();
+        }
+        let linked =
+            linked.get_or_insert_with(|| linked_sessions(self.store.presences(), &self.other));
+        let on: BTreeSet<&str> = (linked.iter())
+            .filter(|one| aims.iter().any(|aim| answers_to(one, aim)))
+            .filter_map(|one| one.elsewhere.as_deref())
+            .collect();
+        on.into_iter().take(PATH_MOST).map(str::to_owned).collect()
     }
 
     /// Where the sessions the other end sent and every machine known
@@ -9444,10 +9506,14 @@ impl<S: Store> End<S> {
     /// answers if that was held back, sending it once a peer there can use
     /// it: an answer proves the far end saw the message, not that the
     /// peer it names is there.
+    ///
+    /// Where a worker named the line's `path`, it is noted once the
+    /// line is kept ([`Self::note_path`]).
     async fn take_message(
         &mut self,
-        id: &str,
+        id: String,
         body: Value,
+        path: Vec<String>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
@@ -9460,12 +9526,90 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(id, &body).await;
+        self.hear_message(&id, &body).await;
+        self.note_path(&id, path);
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await
             }
             _ => Ok(()),
+        }
+    }
+
+    /// Notes each machine of `path`, which a worker named as those
+    /// its line `id` goes on to by links it runs itself, as a far
+    /// end the line was sent to: this machine's node can't see those
+    /// links, reads what is noted and tells the sender nothing
+    /// ([`crate::node`]'s `tell_of`). Only a worker's word is taken,
+    /// since a machine heard as none passes on lines still marked
+    /// as said on a worker, and only of a line kept here as said on
+    /// that worker: one this machine holds as another's is no line
+    /// of its to name a path for. A worker says what it likes, so
+    /// the word is
+    /// bounded: one of more than [`PATH_MOST`] names, or holding one
+    /// that is no machine's name or longer than [`PATH_NAME_MOST`]
+    /// bytes, is passed over whole, and its line is judged as one
+    /// that named none; the worker's own name and this machine's
+    /// count for nothing. The word is of where the worker sends the
+    /// line, never that it was read there: a worker that names a
+    /// path falsely costs its own sender the telling, and nobody
+    /// else. Each minute's keep says in the log what was taken
+    /// ([`Self::say_paths`]).
+    fn note_path(&mut self, id: &str, path: Vec<String>) {
+        if path.is_empty() || !self.hears_a_worker() {
+            return;
+        }
+        let kept = self.store.message(id);
+        if kept.as_ref().and_then(said_on) != Some(self.other.as_str()) {
+            return;
+        }
+        let plain =
+            |name: &String| name.len() <= PATH_NAME_MOST && store::folders::safe(name).is_ok();
+        if path.len() > PATH_MOST || !path.iter().all(plain) {
+            self.paths.unfit += 1;
+            return;
+        }
+        let mut named = false;
+        for machine in path {
+            if machine == self.other || machine == self.here {
+                continue;
+            }
+            self.store.note_far_has(&machine, id, true);
+            named = true;
+            if self.paths.machines.len() < PATH_MOST {
+                self.paths.machines.insert(machine);
+            }
+        }
+        self.paths.lines += usize::from(named);
+    }
+
+    /// Says in the log whose word of its lines' paths this end took
+    /// since it last said so, and of how many it passed one over
+    /// ([`Self::note_path`]): once a minute, at the keep.
+    fn say_paths(&mut self) {
+        let Paths {
+            lines,
+            machines,
+            unfit,
+        } = std::mem::take(&mut self.paths);
+        if lines > 0 {
+            let machines: Vec<String> = machines.into_iter().collect();
+            said!(
+                "{} takes {}'s word that {lines} of its lines went on to {} by links it runs \
+                 itself, so none of them is told of as reaching nobody",
+                self.here,
+                self.other,
+                machines.join(", ")
+            );
+        }
+        if unfit > 0 {
+            said!(
+                "{} passes over the path {} named for {unfit} of its lines, each of more than \
+                 {PATH_MOST} machines or holding what is no machine's name, so they are \
+                 judged as lines that named none",
+                self.here,
+                self.other
+            );
         }
     }
 
@@ -10571,6 +10715,57 @@ fn lists(presence: &store::Presence, name: &str) -> bool {
     forage::addresses(presence.body.get("addresses").unwrap_or(&Value::Null))
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
+}
+
+/// The most machines an end names as a line's path
+/// ([`End::path_of`]), and the most one may name for it to be taken
+/// ([`End::note_path`]).
+const PATH_MOST: usize = 16;
+
+/// The longest name of a machine taken in a line's path, in bytes.
+const PATH_NAME_MOST: usize = 64;
+
+/// The most a line may be sent to for its path to be named: the
+/// most a node reads of one whose sender it tells where it reaches
+/// nobody.
+const PATH_AIMS_MOST: usize = 16;
+
+/// The addresses the message `body` is sent to, each a peer's by
+/// its `@` or by its own group (`#peer`, in either case, then a `/`
+/// or a `.`, then the address), as a node reads a line whose sender
+/// it tells where it reaches nobody; none where it is sent to more
+/// than [`PATH_AIMS_MOST`].
+fn aimed_at(body: &Value) -> Vec<&str> {
+    let to = body.get("to").and_then(Value::as_array);
+    let to = to.map_or(&[][..], Vec::as_slice);
+    if to.len() > PATH_AIMS_MOST {
+        return Vec::new();
+    }
+    (to.iter().filter_map(Value::as_str))
+        .filter_map(peer_aimed_at)
+        .collect()
+}
+
+/// The address `to` names: a peer's by its `@`, or by its own group.
+fn peer_aimed_at(to: &str) -> Option<&str> {
+    to.strip_prefix('@').or_else(|| {
+        let (group, address) = to.split_at_checked(6)?;
+        let lead = group.strip_suffix(['/', '.'])?;
+        lead.eq_ignore_ascii_case("#peer").then_some(address)
+    })
+}
+
+/// Those of `presences` on a machine this one links itself, as
+/// [`stubs::linked`] reckons one: living, in reach, its own
+/// machine's word and not `there`'s.
+fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<store::Presence> {
+    presences.retain(|one| {
+        one.lives
+            && one.unreachable_since.is_none()
+            && one.body.get(stubs::RELAYED_FROM).is_none()
+            && one.elsewhere.as_deref().is_some_and(|on| on != there)
+    });
+    presences
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
@@ -11777,6 +11972,7 @@ mod tests {
             Frame::Message {
                 id: "m".to_owned(),
                 body: json!({}),
+                path: Vec::new(),
             },
             Frame::Presence {
                 session: "a".to_owned(),
@@ -15988,6 +16184,7 @@ mod tests {
             &[Frame::Message {
                 id: reply.clone(),
                 body: json!({"id": reply, "to": ["@16V6F4"], "re": held, "text": "seen"}),
+                path: Vec::new(),
             }],
         )
         .await;
@@ -20296,10 +20493,12 @@ mod tests {
             Frame::Message {
                 id: "../escape".to_owned(),
                 body: json!({"id": "../escape"}),
+                path: Vec::new(),
             },
             Frame::Message {
                 id: recent(0, "20KSI7", 1),
                 body: json!({"id": "another"}),
+                path: Vec::new(),
             },
             Frame::Presence {
                 session: "launcher".to_owned(),
@@ -20311,6 +20510,7 @@ mod tests {
             Frame::Message {
                 id: good.clone(),
                 body: json!({"id": good, "to": ["@WCJQSG"]}),
+                path: Vec::new(),
             },
         ];
         says(&mut far_writing, &frames).await;
@@ -21062,6 +21262,7 @@ mod tests {
                 id: message.to_owned(),
                 body: json!({"id": message, "from": "SAK9FZ", "to": ["@WCJQSG"],
                              "text": "done"}),
+                path: Vec::new(),
             },
             Frame::Start { ask: 1, start },
             Frame::Steer {
@@ -21206,6 +21407,7 @@ mod tests {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["#outside/github"],
                          "intent": "fyi", "text": "github: 9 asked of you, up from 1; 9 today"}),
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -21259,6 +21461,7 @@ mod tests {
         let message = |id: &str, from: &str, text: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": text}),
+            path: Vec::new(),
         };
         // What its own session says to steer skiff's sessions, each with
         // the fields of `said`.
@@ -21275,6 +21478,7 @@ mod tests {
             Frame::Message {
                 id: id.to_owned(),
                 body,
+                path: Vec::new(),
             }
         };
         let (holding, pivoting) = (recent(0, "SAK9FZ", 6), recent(0, "SAK9FZ", 7));
@@ -21294,6 +21498,7 @@ mod tests {
                 Frame::Message {
                     id: nobodys.clone(),
                     body: json!({"id": nobodys, "to": ["@WCJQSG"], "text": "nobody"}),
+                    path: Vec::new(),
                 },
                 message(&held, "SAK9FZ", "theirs"),
                 steering(&holding, json!({"intent": "hold"})),
@@ -21373,6 +21578,7 @@ mod tests {
         let message = |id: &str, body: &Value| Frame::Message {
             id: id.to_owned(),
             body: body.clone(),
+            path: Vec::new(),
         };
         // What a session of skiff's own said, which no worker's label is on.
         let own = json!({"id": ours, "from": "WCJQSG", "to": ["@SAK9FZ"], "text": "ours"});
@@ -21458,6 +21664,7 @@ mod tests {
         let message = |id: &str, text: &str| Frame::Message {
             id: id.to_owned(),
             body: body(id, text),
+            path: Vec::new(),
         };
         // What kestrel passed on of tern's, as skiff keeps it.
         let heard =
@@ -21510,6 +21717,7 @@ mod tests {
         let message = |id: &str| Frame::Message {
             id: id.to_owned(),
             body: body(id),
+            path: Vec::new(),
         };
         says(&mut far_writing, &opening("tern")).await;
         says(&mut far_writing, &[message(&waits)]).await;
@@ -21568,6 +21776,7 @@ mod tests {
                 "detail": {"share": 0.1, "parts": [1, 2.5, -3, null, "l\u{e0}"], "most": u64::MAX},
                 "hard": [0.1 + 0.2, f64::MAX, 5e-324, 31.245_270_191_439_438, 1.0e23],
             }),
+            path: Vec::new(),
         };
         let held = |id: String| {
             let skiff = skiff.clone();
@@ -21626,6 +21835,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -21958,6 +22168,7 @@ mod tests {
             Frame::Message {
                 id: id.to_owned(),
                 body,
+                path: Vec::new(),
             }
         };
         says(
@@ -21996,6 +22207,16 @@ mod tests {
         );
     }
 
+    /// The message `id` saying `body`, as an end that names no path
+    /// for it says it.
+    fn pathless(id: &str, body: Value) -> Frame {
+        Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        }
+    }
+
     // Our round on #1027 (council 000017): a worker's own node holds
     // what a message carries for its harness, `omni`, to an object of
     // 8 KiB and eight deep, and the home end of its link kept any it
@@ -22020,10 +22241,7 @@ mod tests {
             if let Some(omni) = omni {
                 body["omni"] = omni;
             }
-            Frame::Message {
-                id: id.to_owned(),
-                body,
-            }
+            pathless(id, body)
         };
         let message = |id: &str, omni: Option<Value>| from("SAK9FZ", id, omni);
         // Nine deep, itself counted, beside a word at each level; and
@@ -22136,6 +22354,7 @@ mod tests {
             Frame::Message {
                 id: id.to_owned(),
                 body,
+                path: Vec::new(),
             }
         };
         says(
@@ -22207,6 +22426,7 @@ mod tests {
             Frame::Message {
                 id: id.to_owned(),
                 body,
+                path: Vec::new(),
             }
         };
         says(
@@ -22274,6 +22494,7 @@ mod tests {
         let message = |id: &str, body: Value| Frame::Message {
             id: id.to_owned(),
             body,
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -22324,6 +22545,7 @@ mod tests {
         let message = Frame::Message {
             id: waits.clone(),
             body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let opening = [
             Frame::Hello(realm("tern").hello()),
@@ -22380,6 +22602,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let opening = [
             Frame::Hello(realm("tern").hello()),
@@ -22502,6 +22725,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening("tern")).await;
@@ -22567,6 +22791,7 @@ mod tests {
         let message = |id: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (with, without) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
 
@@ -22645,6 +22870,7 @@ mod tests {
         let message = Frame::Message {
             id: waits.clone(),
             body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening("tern")).await;
@@ -22693,6 +22919,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening).await;
@@ -22759,6 +22986,7 @@ mod tests {
         let message = Frame::Message {
             id: waits.clone(),
             body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (skiff_end, far_reading, mut far_writing) = over(skiff.clone());
         says(&mut far_writing, &opening).await;
@@ -22959,6 +23187,7 @@ mod tests {
         let message = |id: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (first, second) = (recent(0, "NOBODY", 1), recent(0, "NOBODY", 2));
         let began = tokio::time::Instant::now();
@@ -23037,6 +23266,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (waits, lost) = (recent(0, "SAK9FZ", 1), recent(0, "NOBODY", 2));
         let settled = recent(0, "another", 3);
@@ -23110,6 +23340,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let began = tokio::time::Instant::now();
         says(
@@ -23185,6 +23416,7 @@ mod tests {
             Frame::Message {
                 id: id.to_owned(),
                 body,
+                path: Vec::new(),
             }
         };
         says(
@@ -23280,6 +23512,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -23356,6 +23589,7 @@ mod tests {
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -23575,6 +23809,7 @@ mod tests {
         Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         }
     }
 
@@ -24868,6 +25103,7 @@ mod tests {
         let message = Frame::Message {
             id: waits.clone(),
             body: json!({"id": waits, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
         says(&mut writing, &[hello.clone(), have.clone(), message]).await;
@@ -26131,6 +26367,7 @@ mod tests {
         Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@SAK9FZ"], "text": "go"}),
+            path: Vec::new(),
         }
     }
 
@@ -27173,6 +27410,7 @@ mod tests {
             id: id.to_owned(),
             body: json!({"id": id, "from": "WCJQSG", "to": ["@SAK9FZ", "@OSPREY"],
                          "intent": intent, "text": "go"}),
+            path: Vec::new(),
         };
         says(
             &mut far_writing,
@@ -27756,6 +27994,7 @@ mod tests {
         let said = Frame::Message {
             id: message.to_owned(),
             body: json!({"id": message, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+            path: Vec::new(),
         };
         let have = Frame::Have {
             messages: Vec::new(),
@@ -29924,6 +30163,7 @@ mod tests {
         frames.push(Frame::Message {
             id: said.clone(),
             body: json!({"id": said, "to": ["@WCJQSG"]}),
+            path: Vec::new(),
         });
         says(&mut far_writing, &frames).await;
         until(&skiff, |store| store.message(&said).is_some()).await;
@@ -33797,6 +34037,7 @@ mod tests {
             id: steers.clone(),
             body: json!({"id": steers, "from": "SAK9FZ", "to": ["@WCJQSG"], "intent": "hold",
                          "text": "wait"}),
+            path: Vec::new(),
         };
         frames.insert(frames.len() - 7, hold);
         says(&mut far_writing, &frames).await;
@@ -38261,6 +38502,24 @@ mod tests {
         heard
     }
 
+    /// What skiff says over `lines` through its keeps, an hour of
+    /// them at most, until `done` holds of it: a machine is said apart
+    /// from a keep too ([`until_kept_as_held`]), so no count of them
+    /// says a keep has run.
+    async fn keeps_until(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        done: impl Fn(&[Frame]) -> bool,
+    ) -> Vec<Frame> {
+        let mut heard = Vec::new();
+        for _ in 0..60 {
+            heard.extend(through_keeps(lines, 1).await);
+            if done(&heard) {
+                break;
+            }
+        }
+        heard
+    }
+
     /// A skiff among rooms, linked a minute ago with each machine it
     /// comes to link: its own session answers to TIDE01, and it holds
     /// a session of wren's, which answers to WREN09.
@@ -38321,7 +38580,15 @@ mod tests {
             homes.1["heardFrom"] = json!("osprey");
             for (id, body) in [&homes, &shared] {
                 let (id, body) = (id.clone(), body.clone());
-                says(&mut writing, &[Frame::Message { id, body }]).await;
+                says(
+                    &mut writing,
+                    &[Frame::Message {
+                        id,
+                        body,
+                        path: Vec::new(),
+                    }],
+                )
+                .await;
             }
             let both = [homes.0.clone(), shared.0.clone()];
             until(skiff, |store| {
@@ -38637,7 +38904,14 @@ mod tests {
         for (far, id, body, after) in again {
             let kept_in = room.join(far.machine);
             let (end, lines, mut writing) = skiff_linking(&skiff, (&kept_in, true), far).await;
-            let frames = [Frame::Message { id, body }, reached_by(after, &[])];
+            let frames = [
+                Frame::Message {
+                    id,
+                    body,
+                    path: Vec::new(),
+                },
+                reached_by(after, &[]),
+            ];
             says(&mut writing, &frames).await;
             until(&skiff, |store| {
                 store.presences().iter().any(|one| one.session == after)
@@ -39146,7 +39420,8 @@ mod tests {
     // answering the line lives on, as its store knows then. A session
     // it holds by its home's word alone, one out of reach, and one of
     // the far end's own name no machine, and a line that names none
-    // is written as it ever was.
+    // is written as it ever was, as is one sent to more than sixteen,
+    // one sent to a room beside it and one it heard over a link.
     #[tokio::test(start_paused = true)]
     async fn a_rooms_own_word_names_the_machines_it_goes_on_to() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -39185,17 +39460,44 @@ mod tests {
             (own_to(&skiff, 4, &["@GULL07"]), Value::Null),
             (own_to(&skiff, 5, &["@HERN05"]), Value::Null),
             (own_to(&skiff, 6, &["@N0B0DY", "#wren09"]), Value::Null),
+            (
+                own_to(&skiff, 7, &[&["@N0B0DY"; 16][..], &["@WREN09"]].concat()),
+                Value::Null,
+            ),
         ];
         let (_end, mut lines, _writing) =
             skiff_linking(&skiff, (&dir.path().join("room"), true), HOME).await;
         let heard = through_keeps(&mut lines, 2).await;
-        for (id, path) in said {
+        for (id, path) in &said {
             assert_eq!(
-                path_said(&heard, &id),
+                &path_said(&heard, id),
                 path,
                 "the path a room's own word is said with: {id}"
             );
         }
+        // A room beside it is sent to as a worker is, and reads no
+        // path: the word names none.
+        let (_end, mut lines, _writing) =
+            skiff_linking(&skiff, (&dir.path().join("beside"), true), SIBLING).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            path_said(&heard, &said[1].0),
+            Value::Null,
+            "a word sent as to a worker, as to a room beside it, names no path"
+        );
+        // What it heard over a link is its sender's to name a path for.
+        let passed = recent(1_000, "WREN09", 8);
+        let to = ["@OSPR03", "@WREN09"];
+        let body = json!({"id": passed, "from": "WREN09", "to": to, "text": "a line"});
+        skiff.send_here(&passed, heard_from(body, "wren"));
+        let (_end, mut lines, _writing) =
+            skiff_linking(&skiff, (&dir.path().join("desk"), true), DESK).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            path_said(&heard, &passed),
+            Value::Null,
+            "a word heard over a link names no path"
+        );
     }
 
     /// Gull, a room skiff's node dialled, so reached as a worker.
@@ -39291,7 +39593,8 @@ mod tests {
                 "the far ends noted of a line whose path names {case}"
             );
         }
-        through_keeps(&mut lines, 1).await;
+        let taken = |said: &String| said.contains("takes gull's word");
+        keeps_until(&mut lines, |_| crate::lines::said().iter().any(taken)).await;
         let log = crate::lines::said().join("\n");
         assert!(
             log.contains(
@@ -39306,7 +39609,8 @@ mod tests {
     // said on that worker. A line this machine holds as another
     // room's is no line of gull's to say again, with a path or
     // without, and a machine not heard as a worker sends what it
-    // heard as well as what it said, so its path is passed over.
+    // heard as well as what it said, marked as a worker's word or
+    // not, so its path is passed over.
     #[tokio::test(start_paused = true)]
     async fn a_path_is_taken_of_a_worker_for_its_own_line_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -39321,9 +39625,22 @@ mod tests {
             json!({"body": body, "path": ["heron"]}),
         )
         .await;
+        // One said under an id its words don't carry is never kept.
         let (own, body) = line_to(1, "GULL02", "@HERN01");
+        let (stray, _) = line_to(3, "GULL02", "@HERN01");
+        says_pathed(
+            &mut writing,
+            &stray,
+            json!({"body": body, "path": ["heron"]}),
+        )
+        .await;
         says_pathed(&mut writing, &own, json!({"body": body, "path": ["heron"]})).await;
         until(&skiff, |store| store.message(&own).is_some()).await;
+        assert!(
+            sent_on(&skiff, &stray).is_empty(),
+            "a worker's word of the path of a line never kept is noted: {:?}",
+            skiff.far_has(&stray)
+        );
         assert_eq!(
             sent_on(&skiff, &own),
             ["heron"],
@@ -39338,10 +39655,11 @@ mod tests {
         let (_end, _lines, mut writing) =
             skiff_linking(&skiff, (&dir.path().join("osprey"), false), DESK).await;
         let (desks, body) = line_to(2, "0SPREY", "@HERN01");
+        let marked = said_on_worker(body, "osprey");
         says_pathed(
             &mut writing,
             &desks,
-            json!({"body": body, "path": ["heron"]}),
+            json!({"body": marked, "path": ["heron"]}),
         )
         .await;
         until(&skiff, |store| store.message(&desks).is_some()).await;
@@ -39371,7 +39689,7 @@ mod tests {
         let (id, body) = line_to(0, "GULL02", "@WREN05");
         says_pathed(&mut gull, &id, json!({"body": body, "path": ["wren"]})).await;
         until(&skiff, |store| store.message(&id).is_some()).await;
-        let before = through_keeps(&mut lines, 1).await;
+        let before = until_kept_as_held(&skiff, &mut lines, ("wren", &id)).await;
         assert_eq!(
             sent_on(&skiff, &id),
             ["wren"],
@@ -39383,7 +39701,7 @@ mod tests {
             "this machine's own link holds it back while no session of wren's answers it"
         );
         says(&mut writing, &[reached_by("lane-5", &["WREN05"])]).await;
-        let after = through_keeps(&mut lines, 1).await;
+        let after = keeps_until(&mut lines, |heard| times(heard, &id) > 0).await;
         assert_eq!(
             times(&after, &id),
             1,

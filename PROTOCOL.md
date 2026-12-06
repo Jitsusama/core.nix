@@ -606,11 +606,31 @@ The lines are:
    sessions sends a presence only of those, and says the rest ended;
    one yet to hear what the other end is tells it few too, and those
    left unnamed keep their place until it tells of them.
-3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
-   for each the Have didn't list, then each new one as it lands, and
-   each minute any since the link began that it hasn't yet sent or
-   heard, which a watch that missed a write would otherwise leave
-   behind for good. A machine that declares itself a worker, or
+3. `{"Message": {"id", "body", "path"}}`: a message the other end
+   lacks, first for each the Have didn't list, then each new one as
+   it lands, and each minute any since the link began that it hasn't
+   yet sent or heard, which a watch that missed a write would
+   otherwise leave behind for good. Only a worker's end says `path`,
+   and only of a word of its own machine's session that it sends an
+   end that is no worker to it, whole or judged: the machines it
+   links itself, sixteen at most, that a session answering an
+   address the word is sent to lives on, as its store knows then, the
+   far end's own aside. It names none
+   for a word sent to more than sixteen, and writes no `path` where
+   it names none. An end that hears a worker notes each machine
+   named as a far end the line was sent to, which its node reads
+   (below), and only for a line it keeps as said on that worker. A
+   `path` of more than sixteen names, or holding one that is no
+   machine's name or longer than 64 bytes, is passed over whole and
+   the line kept all the same; the worker's own name and the
+   hearing machine's count for nothing. Its log says each minute
+   whose word it took, of how many lines and for which machines,
+   and of how many it passed a `path` over. The word is of where the
+   worker sends the line, never that it was read there, and a worker
+   that names a path falsely costs its own sender the telling and
+   nobody else. A line that waited for its sender's presence is kept
+   without its `path`. An older end writes none and passes one
+   over. A machine that declares itself a worker, or
    whose node has yet to say what it declares, marks each message
    it hears over a link as it keeps it, with the machine it heard
    it from (`heardFrom`), as a machine that hears a worker keeps
@@ -832,7 +852,10 @@ The lines are:
    line for a session on a machine in reach by a link it doesn't run,
    nor, where such a machine is in reach, of a line for an address no
    session here ever went by, which a link sends on. Nor does it
-   tell of a line it keeps as said on a worker machine for a session
+   tell of a line whose worker named a machine as its path (`path`
+   in its `Message`): the link notes each as a far end the line was
+   sent to, whether this node ever saw the session there or not. Nor
+   of a line it keeps as said on a worker machine for a session
    on a machine that worker last said it links itself (`links` in
    its `Machine`), in reach of this node or out of it for less than
    ten minutes as the line was sent: the worker's own link with that
@@ -840,7 +863,9 @@ The lines are:
    session still is. The log counts those passed over so at each
    look. The worker's word is of the machine, so a session this node
    last saw longer ago is told of as out of reach, carried or not,
-   and one that began there since is told of as known nowhere. A
+   and one that began there since is told of as known nowhere,
+   where the worker named no path for the line, as one too old to
+   name one. A
    worker that says it links none, as one too old to say, is judged
    as any machine's line is, and so is a line due after the worker
    said it links that machine no longer. Every dialled
