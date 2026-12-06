@@ -3,8 +3,9 @@
 //! the doors a case names, shows a unit as the case says, and keeps each
 //! ask and each start it was given. Asked only its version, as a try
 //! of whether it can be started asks, each keeps nothing, so a try
-//! that outran its kill leaves no ask or start a case would count;
-//! one made slow still hangs, as a program that hangs when tried.
+//! that outran its kill leaves no ask or start a case would count.
+//! One made slow hangs when asked so, as a program that hangs when
+//! tried, and keeps that it was waited out if it ever is.
 
 use std::fs;
 use std::path::PathBuf;
@@ -42,7 +43,8 @@ impl StandIns {
         fs::create_dir_all(&folder).unwrap();
         let at = folder.display();
         let systemctl = format!(
-            "case \"$*\" in --version) [ ! -e '{at}/slow' ] || exec sleep 5; exit 0 ;; esac\n\
+            "case \"$*\" in --version) [ ! -e '{at}/slow' ] || \
+             {{ sleep 5; : > '{at}/waited-out'; }}; exit 0 ;; esac\n\
              printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
              [ ! -e '{at}/slow' ] || exec sleep 5\n\
              [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
@@ -66,8 +68,8 @@ impl StandIns {
              fi\n"
         );
         let systemd_run = format!(
-            "case \"$*\" in --version) [ ! -e '{at}/starts-slowly' ] || exec sleep 5; \
-             exit 0 ;; esac\n\
+            "case \"$*\" in --version) [ ! -e '{at}/starts-slowly' ] || \
+             {{ sleep 5; : > '{at}/waited-out'; }}; exit 0 ;; esac\n\
              n=$(ls '{at}' | grep -c '^heard-')\n\
              printf '%s\\n' \"$@\" > '{at}/heard-'\"$n\"\n\
              echo systemd-run >> '{at}/order'\n\
@@ -199,6 +201,12 @@ impl StandIns {
             .lines()
             .map(str::to_owned)
             .collect()
+    }
+
+    /// Whether a stand-in made slow, asked its version, was waited on
+    /// until it had hung its five seconds out.
+    pub fn waited_out(&self) -> bool {
+        self.folder.join("waited-out").exists()
     }
 
     /// The starts tried, each as the words it was given.

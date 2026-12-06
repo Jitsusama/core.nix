@@ -116,8 +116,14 @@ const FOUND_UNRUN: i32 = 126;
 /// another does where it can't invoke what it wraps, and the ending
 /// doesn't tell whose it was. An ask's last line does: one that
 /// doesn't open so is its program's, which ran, and is that
-/// program's refusal as any other ending of it is. An ask that said
-/// nothing is held, as nothing shows whose ending it was. A start's
+/// program's refusal as any other ending of it is. That is taken
+/// knowingly for a wrapper too, which ends 126 in its own words
+/// where its own start of what it wraps failed for no memory, a want
+/// that passes: a wrapper's other endings for that want were always
+/// its refusal, and a hold nothing ends is the worse of the two. An
+/// ask that said nothing is held, as nothing shows whose ending it
+/// was, and so is one whose program's last line opens as the
+/// bound's does. A start's
 /// words go to its asker's own standard error, unread here, so a
 /// start is read by its ending alone: systemd 262's manual gives a
 /// `systemd-run` that waits on no unit, as none here does, its own

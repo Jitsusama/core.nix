@@ -309,6 +309,22 @@ fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
         ),
         "a bound that ran nothing wasn't said so, before its own last line, cleaned"
     );
+    // The last line alone tells whose ending it was: another's line
+    // before the bound's own, as a loader's warning is, leaves it the
+    // bound's, and held.
+    let no_memory = "timeout: failed to run command 'systemctl': Cannot allocate memory";
+    for code in [125, 126] {
+        assert_eq!(
+            refusal(
+                "systemctl",
+                &ended(code, &format!("ld.so: warning\n{no_memory}\n"))
+            ),
+            Failed::Silent(format!(
+                "systemctl ended {code}, its program never run: {no_memory}"
+            )),
+            "a line before the bound's own last line made its ending the program's"
+        );
+    }
     assert_eq!(
         (
             refusal("systemctl", &ended(125, "shim: no such target\n")),
@@ -680,9 +696,12 @@ fn a_program_its_shell_may_not_run_is_a_refusal_under_the_real_bound_as_without_
         its_own,
         "an ask refused in its program's own words was tried, and told as the try's"
     );
+    // Held to GNU's words on purpose, where another `timeout` may
+    // word it otherwise: its last line is what the asker is told at
+    // 127, and how its lines open decides 125 and 126.
     let (asked, started) = over(&real, "/nonexistent/systemctl");
     assert!(
-        matches!(&asked, Err(Failed::Refused(_)))
+        matches!(&asked, Err(Failed::Refused(told)) if told.contains("/nonexistent/systemctl"))
             && matches!(&started, Err(Failed::Refused(told)) if told.ends_with("was refused")),
         "a program that isn't there wasn't a refusal under the real bound: \
          {asked:?}, {started:?}"
