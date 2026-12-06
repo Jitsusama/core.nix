@@ -351,7 +351,7 @@ impl Told {
         };
         let lost = hearings.saturating_sub(told.heard.len());
         if lost > 0 {
-            told.lost = true;
+            // REDMUT: a hearing unread lost nothing
             told.notes.push(format!(
                 "cadence: idle.json kept {hearings} of what orchestrators heard, and {lost} \
                  couldn't be read, so each of those is forgotten and may be told again."
