@@ -55,7 +55,10 @@ or launchd, and [`home.nix`][2] the account's.
   hours. What a path says is a link's target, a file's length and
   start, and a folder's names three levels down, not when it was
   written, since a tool that rewrites its links unchanged each round
-  would otherwise set off a walk of every source each time. A producer
+  would otherwise set off a walk of every source each time. Of anything
+  else, a FIFO or a device, it says only the length and never opens
+  it: a FIFO opened to read waits for a writer, and would hold the
+  guard's step, with every pass after it, for good. A producer
   whose watched path said something new runs in that upkeep whatever its
   schedule, as a cache gaining a version ends an older one's use, but no
   sooner than an hour after it last ran: tec's cache gained a build
