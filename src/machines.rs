@@ -1026,7 +1026,7 @@ mod tests {
     }
 
     #[test]
-    fn a_narrow_terminal_keeps_the_links_beside_the_names_and_the_net_s_line_whole() {
+    fn long_names_leave_the_links_shown_down_to_sixty_columns_and_the_net_s_line_whole() {
         // Named as long as a provider names a room, so little else fits.
         let long = |name: &str| format!("{name}-provider-skiff-1796532548");
         let (tern, wren) = (long("tern"), long("wren"));
@@ -1050,6 +1050,15 @@ mod tests {
         );
         assert_eq!(
             lines[5], "Rooms in reach that link another room themselves: 2 of 2.",
+            "{drawn}"
+        );
+        // At sixty the names, their state and what they link still fit.
+        let drawn = table(&rooms, &[], &look(60));
+        let lines: Vec<&str> = drawn.lines().collect();
+        assert!(
+            lines[0].starts_with("machine                                  state  links")
+                && lines[2].starts_with("tern-provider-skiff-1796532548 (worker)  ready  1")
+                && lines[3].starts_with("wren-provider-skiff-1796532548 (worker)  ready  1"),
             "{drawn}"
         );
         for width in [20, 40, 60] {
@@ -1210,6 +1219,38 @@ mod tests {
             !drawn.contains("  links "),
             "out of reach, it links none now:\n{drawn}"
         );
+    }
+
+    #[test]
+    fn what_a_room_says_it_links_and_took_acts_on_no_terminal_and_passes_no_edge() {
+        // A room says the names it links and its take's words itself.
+        let wide = "港湾のノード".repeat(10);
+        let mut tern = room("tern", &["wren\u{1b}]0;x\u{7}", wide.as_str(), "gu\r\nll"]);
+        tern.taken = Some(json!({
+            "kind": "myc\u{7}elium", "ended": "took\r\n\u{1b}[2J", "at": "2026-11-12T16:40:07Z",
+            "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-my\u{1b}[2Jcelium-0.1.0",
+            "why": format!("{} 失敗した", "構築".repeat(30)),
+        }));
+        for width in [20, 40] {
+            let drawn = one(&tern, &look(width));
+            assert!(
+                !drawn.contains(['\u{1b}', '\u{7}', '\r']),
+                "a room's escape reached the terminal at {width}: {drawn:?}"
+            );
+            let long: Vec<&str> = drawn
+                .lines()
+                .filter(|line| drawn_width(line) > width)
+                .collect();
+            assert!(
+                long.is_empty(),
+                "lines past {width} columns: {long:?}\n{drawn}"
+            );
+            let said: String = drawn.split_whitespace().collect();
+            assert!(
+                said.contains("links") && said.contains("taken") && said.contains("失敗した"),
+                "at {width} a line was left out:\n{drawn}"
+            );
+        }
     }
 
     #[test]
