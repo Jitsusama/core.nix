@@ -67,10 +67,17 @@ const STRAND_GROWS = 1.5;
  * The width a strand carrying `carried` is drawn at, in CSS px: wider by
  * [`STRAND_GROWS`] each time its talk doubles, so a strand ten times as
  * busy as another reads so without covering the map, and none past
- * [`STRAND_MOST`].
+ * [`STRAND_MOST`]. One the choice steps back, `faint`, is half as wide:
+ * the canvas draws a strand at the width given here, so no stylesheet
+ * rule thins it as one thins a faint arc.
  */
-const strandWidth = (carried: number): number =>
-  Math.min(STRAND_MOST, STRAND_LEAST + STRAND_GROWS * Math.log2(1 + Math.max(0, carried)));
+const strandWidth = (carried: number, faint = false): number => {
+  const whole = Math.min(
+    STRAND_MOST,
+    STRAND_LEAST + STRAND_GROWS * Math.log2(1 + Math.max(0, carried)),
+  );
+  return faint ? whole / 2 : whole;
+};
 
 /** One line for the lines of `bound`, which run between the same `ends`. */
 const bundle = (
@@ -94,11 +101,25 @@ const bundle = (
 interface Gathering extends Pick<Placing, "placed" | "groundOf"> {
   /** Whether a pair is the tie a head stands by, a line of its own. */
   readonly stem: (pair: string) => boolean;
+  /** Whether a pair is among the talk the map draws now. */
+  readonly drawn: (pair: string) => boolean;
 }
 
 /**
- * The key `pair` gathers under, or none where an end of it is on no map:
- * the two grounds its ends stand in where they differ, and its own
+ * The key a talk is told by, whichever way round `id` names its two
+ * ends, as a link written by hand may name them either way. What names
+ * no two ends is left as written, and opens nothing.
+ */
+const talkKey = (id: string): string => {
+  const [one, other, ...more] = id.split("|");
+  return one !== undefined && other !== undefined && more.length === 0 ? pairKey(one, other) : id;
+};
+
+/**
+ * The key `pair` gathers under, or none where an end of it is on no map
+ * or it is no longer drawn, since a talk stays open after its tie fades
+ * and would otherwise lift every pair between its two grounds with
+ * nothing lit: the two grounds its ends stand in where they differ, and its own
  * otherwise, since talk within one ground is never gathered, nor is the
  * tie a head stands by. A talk line opened steps back every line but
  * those of its own key, so two arcs inside one ring are never opened as
@@ -107,7 +128,7 @@ interface Gathering extends Pick<Placing, "placed" | "groundOf"> {
  */
 const gatherKey = (pair: string, how: Gathering): string | null => {
   const [from, to] = pair.split("|").map(how.placed);
-  if (!(from && to)) {
+  if (!(from && to && how.drawn(pair))) {
     return null;
   }
   const [one, other] = [how.groundOf(from), how.groundOf(to)];
@@ -132,20 +153,40 @@ const groundFor = (
   return home !== undefined && isGround(home) ? `g:${home}` : end;
 };
 
+/** What the map says of a group of cells that bears on whether talk gathers to it. */
+interface Group {
+  /** Whether the map gathered its cells: those standing alone. */
+  readonly gathered?: boolean | undefined;
+  /** Whether it is the receptors' edge. */
+  readonly edge?: boolean | undefined;
+  /** Whether it is one cell with no ring. */
+  readonly lone?: boolean | undefined;
+}
+
+/**
+ * Whether `group` is a ring, a ground talk gathers to, folded or not.
+ * The cells standing alone and the receptors' edge are gathered by the
+ * map and not by any cell, and a cell with no ring has no ground but
+ * itself, so the talk of each of those stays its own cell's.
+ */
+const isRing = (group: Group): boolean => !(group.gathered || group.edge || group.lone);
+
 /** A point on the map. */
 type Spot = readonly [number, number];
 
-/** How much of the way between two marks that overlap their two ends take up together. */
+/** The most of the way between two marks their two ends take up together. */
 const STRAND_REACH = 0.9;
 
 /**
  * Where a line between two round marks leaves the first, `from`, a mark
  * of radius `radius` whose middle it names, toward `to`, a mark of
  * radius `other`: on its edge, on the straight way to `to`, wherever
- * the two marks stand clear of each other, however much they differ in
- * size. Where they touch or overlap, the two ends share
- * [`STRAND_REACH`] of the way as their radii share it, so the line
- * still runs the right way round and its ends never cross.
+ * the two edges leave the rest of the way between them, however much
+ * the marks differ in size. Where the marks overlap, touch or nearly
+ * do, the two ends share [`STRAND_REACH`] of the way as their radii
+ * share it, so the line still runs the right way round, its ends never
+ * cross, and it is never shorter between marks that just touch than
+ * between marks that overlap.
  */
 const leaves = (from: Spot, radius: number, to: Spot, other = 0): Spot => {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
@@ -154,7 +195,7 @@ const leaves = (from: Spot, radius: number, to: Spot, other = 0): Spot => {
     return from;
   }
   const [own, far] = [Math.max(0, radius), Math.max(0, other)];
-  const step = own + far <= length ? own : (length * STRAND_REACH * own) / (own + far);
+  const step = own > 0 ? Math.min(own, (length * STRAND_REACH * own) / (own + far)) : 0;
   return [from[0] + (dx / length) * step, from[1] + (dy / length) * step];
 };
 
@@ -228,15 +269,17 @@ const gathered = (talk: ReadonlyMap<string, number>, how: Placing): Drawn[] => {
   return lines;
 };
 
-export type { Drawn, Gathering, Placing, Spot };
+export type { Drawn, Gathering, Group, Placing, Spot };
 export {
   gathered,
   gatherKey,
   groundFor,
+  isRing,
   leaves,
   STRAND_GROWS,
   STRAND_LEAST,
   STRAND_MOST,
   STRAND_REACH,
   strandWidth,
+  talkKey,
 };

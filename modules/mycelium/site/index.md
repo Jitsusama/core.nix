@@ -68,14 +68,20 @@ Nothing on it acts on the network.
   from the edge of one ring's ground to the edge of the other's, wider
   each time what it carries doubles, so the busiest way between two
   families reads from the whole map and a hundred arcs cover no cell.
+  Two rings that overlap, touch or nearly do still leave a strand a
+  tenth of the way between their middles, so it never shrinks to
+  nothing as they close.
   A pair that is the only talk between its rings keeps its own arc, and
   so does the tie a ring's head stands by, beside the strand. A cell
   with no ring, each cell gathered as standing alone and each receptor at
   the edge is no ring but its own end: a ring's talk with one gathers
   into a strand that ends at that cell, and talk between two of them
-  stays the arc it was. A strand is as wide as the talk the map draws
+  stays the arc it was. Folded, a group that is no ring is one mark and
+  so one end: several of its pairs with one ring are a strand to that
+  mark. A strand is as wide as the talk the map draws
   between its two ends, so on a day with more warm talk than the 400
-  arcs drawn it is as wide as the strongest of it. A message's
+  arcs drawn it is as wide as the strongest of it, and half as wide
+  while a choice that doesn't touch it steps it back. A message's
   dot still flies from its cell straight to the cell it went to, beside
   a strand and not along it, since a message is one cell's to another.
   The one other line is a receptor's feeding, drawn only while it
@@ -87,7 +93,11 @@ Nothing on it acts on the network.
   cell opens by its own mark. A talk arc opens what passed between the two: who sent what kind
   of message to whom and when, never the words. A strand opens its
   strongest pair, with every pair it gathers drawn beside it from
-  cell to cell, and opening a cell draws that cell's own talk so.
+  cell to cell, and opening a cell draws that cell's own talk so. A
+  talk left open after its tie is no longer drawn opens no strand: the
+  drawer says nothing passed and the map steps every line back. A link
+  that names a talk's two ends the other way round opens the same
+  talk.
 - **Lines thin as the map steps out past its own size.** What each line
   carries past a hairline thins with the zoom, as the cells shrink with
   it, so the cells read first: a heavier line still reads heavier than a

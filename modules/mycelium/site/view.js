@@ -81,7 +81,7 @@ import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, sharedWordOf, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
-import { gathered, gatherKey, groundFor, leaves, strandWidth } from "./strands.js";
+import { gathered, gatherKey, groundFor, isRing, leaves, strandWidth, talkKey } from "./strands.js";
 import { drawnOf, familiesOf, saidOf, weaveAfter } from "./weave.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
 import {
@@ -1500,11 +1500,8 @@ import {
       const at = L.at.get(h.key);
       const r = colonyRadius(h) + COLONY_PAD;
       groundsAt.push([h.key, at[0], at[1], r]);
-      // A ring is a ground talk gathers to, folded or not. The cells
-      // standing alone and the receptors' edge are gathered by the map
-      // and not by any cell, and a cell with no ring has no ground but
-      // itself, so the talk of each of those stays its own cell's.
-      if (!(h.gathered || h.edge || h.lone)) groundSpots.set(h.key, { at, r });
+      // Only a ring is a ground talk gathers to (strands.ts).
+      if (isRing(h)) groundSpots.set(h.key, { at, r });
       colonies.push({ tag: "circle", ...inked("m-colony", () => near.hubs.has(h.key), `${quiet(h)}${folded.has(h.key) ? " folded" : ""}`), at, r });
       // A network holding others up is ringed round its whole ground, so it
       // reads from the whole map, where a cell's own ring is too small.
@@ -3146,7 +3143,10 @@ import {
     const m = location.hash.match(/^#(cell|net|machine|builder|talk)=(.+)$/);
     if (!m) return null;
     try {
-      return { kind: m[1], id: decodeURIComponent(m[2]) };
+      // A talk is told by its two ends whichever way round a link
+      // written by hand names them.
+      const id = decodeURIComponent(m[2]);
+      return { kind: m[1], id: m[1] === "talk" ? talkKey(id) : id };
     } catch {
       return null;
     }
@@ -4989,7 +4989,7 @@ import {
     // (strands.ts), so an arc opened inside a ring steps the ring's other
     // arcs back with the map.
     const gatherOf = (e) => {
-      if (!BY_QUESTS) return gatherKey(e, { placed: endOf, groundOf: hubOf, stem });
+      if (!BY_QUESTS) return gatherKey(e, { placed: endOf, groundOf: hubOf, stem, drawn: (pair) => talk.has(pair) });
       const [a, b] = e.split("|").map(endOf);
       return a && b ? pairKey(hubOf(a), hubOf(b)) : null;
     };
@@ -5010,7 +5010,7 @@ import {
       // Whatever stands for several pairs is told by its two ends, so a
       // strand and a fold's line beside it over the same pairs stay two.
       const key = t.strand ? `s:${pairKey(a, b)}` : t.pairs > 1 ? pairKey(a, b) : t.pair;
-      drawn.set(key, { e: t.pair, n: t.strand ? t.carried : t.strongest, a, b, hot: t.hot, w: t.strand ? strandWidth(t.carried) : 0 });
+      drawn.set(key, { e: t.pair, n: t.strand ? t.carried : t.strongest, a, b, hot: t.hot, carried: t.strand ? t.carried : null });
     }
     for (const [e, n] of BY_QUESTS ? talk : []) {
       let [a, b] = e.split("|").map(endOf);
@@ -5023,7 +5023,7 @@ import {
       else was.hot = hot;
     }
     talkBetween = drawn.size;
-    for (const { e, n, a, b, hot, w } of drawn.values()) {
+    for (const { e, n, a, b, hot, carried = null } of drawn.values()) {
       // Laid out by who talks with whom, talk is what the map is made of,
       // so it is drawn in full until a choice that doesn't touch it.
       const faint = chosen?.kind === "talk" || hot || (!BY_QUESTS && !near) ? "" : " faint";
@@ -5035,8 +5035,10 @@ import {
       // the rest step back with the map.
       const beside = opened && gatherOf(e) === opened ? "" : " far";
       const open = chosen?.kind === "talk" ? (chosen.id === e ? " lit" : beside) : "";
-      const cls = `m-talk${w ? " m-strand" : ""} warm${warmLevel(n)}${open}${faint}`;
-      talkLayer.push({ tag: "path", cls, line, e, ends: [a, b], run: [arc.p, arc.q], ...(w ? { w: faint ? w / 2 : w } : {}) });
+      // How wide a strand is drawn, stepped back or not, is strands.ts's.
+      const strand = carried !== null;
+      const cls = `m-talk${strand ? " m-strand" : ""} warm${warmLevel(n)}${open}${faint}`;
+      talkLayer.push({ tag: "path", cls, line, e, ends: [a, b], run: [arc.p, arc.q], ...(strand ? { w: strandWidth(carried, faint !== "") } : {}) });
     }
     // A receptor's feeding bows off the hyphae as talk does, so it never
     // lies over the marks between, but dot-and-dash and to the other side, so
