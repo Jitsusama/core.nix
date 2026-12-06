@@ -585,5 +585,8 @@ fn a_build_is_met_by_the_derivations_compared_for_its_checks_and_no_other() {
         )),
         "a build Nix named no derivation of wasn't said of every check"
     );
-    assert!(two.met(TWO_BUILT.as_bytes()) && !two.met(b"[]"));
+    assert!(
+        two.met(TWO_BUILT.as_bytes()) && !two.met(b"[]"),
+        "a build of what was compared wasn't met, or one of nothing was"
+    );
 }
