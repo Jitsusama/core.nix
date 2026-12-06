@@ -41138,4 +41138,66 @@ mod tests {
             );
         }
     }
+
+    // Council 20261206T131047327-000044 (F11): a room's end passes
+    // on to a sibling none of what it heard over a link, and says to
+    // its node which way each such line went: one kept as the word
+    // of a machine this one reached as a worker stops here, so it is
+    // held back and its sender is told; any other is the sibling's by
+    // another way, so it is there. Said the other way round, a sender
+    // is told of a line that went, and never of one that didn't.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_apart_says_which_word_it_passes_on_stops_here_and_which_is_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        std::fs::create_dir_all(&room).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(room.join("declared.json"), declared).expect("what it declares");
+        let (_noting, noted) = watch::channel(Noting::Noted);
+        let (hearing, mut heard) = mpsc::unbounded_channel();
+        noting_node(&room, noted, hearing);
+        let skiff = skiff_among_rooms();
+        skiff.mark_worker("osprey", true);
+        let (stops, said) = SkiffsLines::line(5, "0SPREY");
+        skiff.send_here(&stops, said_on_worker(said, "osprey"));
+        let (passes, said) = SkiffsLines::line(6, "GU11ED");
+        skiff.send_here(&passes, said_on_worker(said, "gull"));
+
+        let (near, pipe) = tokio::io::duplex(1 << 16);
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&room)
+        };
+        let (store, shares) = (skiff.clone(), places_in(&room));
+        let (reading, writing) = tokio::io::split(near);
+        let _end = tokio::spawn(async move {
+            let wren = connection(reading, writing);
+            run(store, &member("skiff"), wren, Some(shares), Some(starting)).await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(pipe);
+        says(
+            &mut far_writing,
+            &SIBLING.opening(&["lane-9"], "link-apart"),
+        )
+        .await;
+
+        let mut fared = BTreeMap::new();
+        let both = tokio::time::timeout(5 * KEEP_EVERY, async {
+            while !(fared.contains_key(&stops) && fared.contains_key(&passes)) {
+                let word = heard.recv().await.expect("the node hears on");
+                let lines = word["lines"].as_array().expect("its lines");
+                let said = |line: &Value| {
+                    Some((line[0].as_str()?.to_owned(), line[1].as_str()?.to_owned()))
+                };
+                fared.extend(lines.iter().filter_map(said));
+            }
+        })
+        .await;
+        assert!(both.is_ok(), "the end says of neither line: {fared:?}");
+        assert_eq!(
+            (fared[&stops].as_str(), fared[&passes].as_str()),
+            ("held", "there"),
+            "the word of a worker reached stops here, and a sibling's is its own: {fared:?}"
+        );
+    }
 }
