@@ -83,7 +83,7 @@ fn jobs(root: &Path, p: &Presence) -> (BTreeSet<String>, usize) {
         .jobs
         .iter()
         .filter_map(|job| job.get("id").and_then(serde_json::Value::as_str))
-        .filter(|id| sayable(id))
+        // REDMUT: any id is kept
         .map(|id| format!("{started}:{id}"))
         .collect();
     let left = running.jobs.len().saturating_sub(kept.len());
