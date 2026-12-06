@@ -81,6 +81,12 @@ const ASKED_WITHIN: Duration = Duration::from_mins(5);
 /// The longest any one ask is given.
 const LIMIT: Duration = Duration::from_mins(2);
 
+/// The most letters of a failed program's own words a refusal says.
+const SAID_AT_MOST: usize = 300;
+
+/// The fields of a prefetch's `locked` that name the source it fetched.
+const SOURCE: [&str; 4] = ["type", "owner", "repo", "rev"];
+
 /// A node of ours whose lock moved from one commit to another.
 #[derive(Debug, PartialEq, Eq)]
 struct Moved {
@@ -169,7 +175,7 @@ fn json(said: &str) -> Result<Value, String> {
 }
 
 /// What `command`, a program run under `timeout`, says, or what went
-/// wrong, its own last words included.
+/// wrong, its own words for it included (`its_own_words`).
 fn answer(mut command: Command) -> Result<String, String> {
     let mut args = command
         .get_args()
@@ -185,12 +191,33 @@ fn answer(mut command: Command) -> Result<String, String> {
     if ran.status.success() {
         return Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned());
     }
-    let said = String::from_utf8_lossy(&ran.stderr);
-    let said = said.lines().last().unwrap_or("nothing").trim();
+    let said = its_own_words(&String::from_utf8_lossy(&ran.stderr));
     Err(match ran.status.code() {
         Some(124) => format!("{program} didn't answer within {limit} s"),
         _ => format!("{program} failed, saying {said}"),
     })
+}
+
+/// What a failed program is said to have said, of all it wrote to
+/// `stderr`: the first line that is an error of its own, "error:" and
+/// then words, and else its last line, without control bytes and no
+/// longer than `SAID_AT_MOST`. A refusal is read by the session told to
+/// act on it, and what follows Nix's error isn't always Nix's: sent to
+/// another host by a registry entry on 6 December, nix 2.35.6 ended its
+/// error with the page that host answered with.
+fn its_own_words(stderr: &str) -> String {
+    let lines = || stderr.lines().map(str::trim);
+    let error = lines().find(|line| {
+        line.strip_prefix("error:")
+            .is_some_and(|words| !words.trim().is_empty())
+    });
+    error
+        .or_else(|| lines().rfind(|line| !line.is_empty()))
+        .unwrap_or("nothing")
+        .chars()
+        .filter(|letter| !letter.is_control())
+        .take(SAID_AT_MOST)
+        .collect()
 }
 
 /// Whether GitHub's `compared` says its head descends from its base and
@@ -398,6 +425,12 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
         .prefetched(repo, &pin.new, left()?)
         .map_err(|why| format!("asking Nix for {repo} at {new}: {why}"))?;
     let fetched = &prefetched["locked"];
+    if SOURCE.iter().all(|field| fetched.get(field).is_none()) {
+        return Err(format!(
+            "Nix's prefetch of {repo} at {new} gave no `locked` naming what it fetched, so \
+             nothing holds it to the source asked for"
+        ));
+    }
     let elsewhere = elsewhere(fetched, repo, &pin.new);
     if !elsewhere.is_empty() {
         return Err(format!(
@@ -431,26 +464,49 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
     Ok(hashed_at)
 }
 
-/// The fields of `locked`, what Nix's prefetch says it fetched, that
-/// aren't those of `repo` on GitHub at `rev`, each as it is written
-/// there. With a registry entry from one GitHub repo to another, nix
+/// The fields of `locked`, what Nix's prefetch says it fetched, by
+/// which it isn't `repo` on GitHub at `rev` and nothing else: those of
+/// the four that differ, then any it names beside them and its hash and
+/// time. With a registry entry from one GitHub repo to another, nix
 /// 2.35.6 asked to prefetch the first at a commit answered for the
 /// second, and for a path where the entry led to one; neither
 /// `--option use-registries false` nor `--no-use-registries` stopped
-/// it. What it named instead isn't said back: it is the registry's to
-/// choose the words of.
-fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<&'static str> {
+/// it. An entry naming a `host` kept all four and added that, and the
+/// tarball was asked of that host; a lock may name no host, folder or
+/// ref either (`moved_ours`), so no field beside is let by.
+///
+/// What an answer named instead isn't said back: it is the registry's
+/// to choose the words of. A field's name is said where it has a name's
+/// letters. Where the registry sends Nix somewhere it can't fetch, Nix's
+/// own error is said, which names where (`its_own_words`).
+fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<String> {
     let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
-    [
-        ("`type`", "type", "github"),
-        ("`owner`", "owner", owner),
-        ("`repo`", "repo", name),
-        ("`rev`", "rev", rev),
-    ]
-    .into_iter()
-    .filter(|(_, field, asked)| locked.get(field).and_then(Value::as_str) != Some(asked))
-    .map(|(said, ..)| said)
-    .collect()
+    let asked = ["github", owner, name, rev];
+    let differing = SOURCE
+        .iter()
+        .zip(asked)
+        .filter(|(field, asked)| locked.get(field).and_then(Value::as_str) != Some(asked))
+        .map(|(field, _)| format!("`{field}`"));
+    let named = |field: &str| {
+        let letters = field
+            .bytes()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == b'_');
+        (1..=32).contains(&field.len()) && letters
+    };
+    let beside = locked
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(field, _)| field.as_str())
+        .filter(|field| !SOURCE.contains(field) && !["narHash", "lastModified"].contains(field))
+        .map(|field| {
+            if named(field) {
+                format!("`{field}`")
+            } else {
+                "a field of another name".to_owned()
+            }
+        });
+    differing.chain(beside).collect()
 }
 
 /// `value` as a hash, if it has the shape Nix writes one in: `sha256-`
@@ -474,11 +530,20 @@ fn hash(value: Option<&Value>) -> Option<&str> {
 /// none. On 5 December a lock pinned rightly was turned down twice for
 /// the hash being looked for only in the first. Given in both, the two
 /// must be one; what it gave instead is said where they differ or
-/// neither is a hash.
+/// neither is a hash. A place left out or null gives none; one that
+/// holds what is no hash, beside a hash in the other, is Nix saying two
+/// things of one fetch, and what it holds isn't said.
 fn hash_of(prefetched: &Value) -> Result<(&str, &'static str), String> {
-    let locked = hash(prefetched["locked"].get("narHash"));
-    let beside = hash(prefetched.get("hash"));
+    let (in_locked, at_top) = (prefetched["locked"].get("narHash"), prefetched.get("hash"));
+    let (locked, beside) = (hash(in_locked), hash(at_top));
+    let unreadable = |place: Option<&Value>| place.is_some_and(|held| !held.is_null());
     match (locked, beside) {
+        (Some(_), None) if unreadable(at_top) => {
+            Err("a `hash` that is no hash, beside its `locked.narHash`".to_owned())
+        }
+        (None, Some(_)) if unreadable(in_locked) => {
+            Err("a `locked.narHash` that is no hash, beside its `hash`".to_owned())
+        }
         (Some(locked), Some(beside)) if locked != beside => Err(format!(
             "two hashes that differ, {locked} as its `locked.narHash` and {beside} as its `hash`"
         )),
