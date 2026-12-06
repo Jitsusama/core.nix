@@ -5635,12 +5635,18 @@ out (Carrying a Quest).
 Where true, `kept` says a machine is never software's to drain or
 stop, as the machine a realm's builds are signed on, or one holding
 work no other machine can take: what weighs whether the machines that
-cost money pack (`mycelium balance`) weighs it as any other and never
-names it the one to go. A machine that says nothing of it isn't kept,
-and one that says it in any shape but `false` or `null` is, so a word
-a later build wrote keeps it no less. That weighing is its one reader:
-a node still lets a machine it made go at its `until`, or a room once
-it has stood empty, kept or not.
+cost money pack (`mycelium balance`) weighs it as any other, never
+names it the one to go, and names it in its `kept`. A machine that
+runs within another keeps its host so. A machine that says nothing of
+it isn't kept, and one that says it in any shape but `false` or `null`
+is, so a word a later build wrote keeps it no less; a shape that is
+neither `true` nor those is said on its node's log each time it is
+read. It is the machine's own word, said by its own node, and a node
+built before the word says nothing of it: a machine is kept only once
+its own node and the one weighing both run a build that reads it,
+which the weighing's `kept` shows. That weighing is its one reader: a
+node still lets a machine it made go at its `until`, or a room once it
+has stood empty, kept or not.
 Where given, `fence` says the fences an agent session runs in there, by
 kind (`none`, `fence` or `strict`), each with the doors it opens:
 `{"strict": {"builders": [...], "forges": [...], "secrets": [...]}}`,

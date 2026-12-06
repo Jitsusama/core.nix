@@ -142,8 +142,12 @@ The harness mesh's messages and presence, carried between machines:
   `largest`) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
-  over each that declares itself `kept`, which is never the one to
-  go. Its
+  over each that is kept, which is never the one to go: one that
+  declares itself `kept`, or that a machine declaring so runs
+  within. Those are named in `kept`, in order, and where every one
+  is kept the `emptiest` is null and the verdict `as_is`, unless
+  they want one more. A machine is kept only once its own node runs
+  a build that says the word, so `kept` is where to check. Its
   `verdict` is `one_more` where fewer cores than the overhead are free
   between them or none of them has room, so one machine alone wants
   another as soon as a core of it is taken; `one_fewer` where there

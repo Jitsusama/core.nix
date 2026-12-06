@@ -31,7 +31,7 @@
 //! [`ROOM_MEMORY`] of theirs. The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
 //! name, among those that may be drained ([`kept`]), and only it is
-//! tried. Otherwise they stay as they are.
+//! tried. Otherwise, or with every one kept, they stay as they are.
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
 //! now, it is named with what it lacks ([`Lacks`]), and the reading
@@ -79,6 +79,10 @@ pub struct Pack {
     pub memory: Option<u64>,
     /// How much of it is in use, in bytes.
     pub memory_used: Option<u64>,
+    /// Those of them kept, in order, by their own word or that of a
+    /// machine that runs within them: never the one to go.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
     /// The one that would go first, where there are two or more and
     /// any may be drained.
     pub emptiest: Option<Emptiest>,
@@ -310,9 +314,13 @@ pub(super) fn read(
     let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
     names.sort();
+    let stays = counted.iter().filter(|one| kept(one, machines));
+    let mut staying: Vec<String> = stays.map(|one| one.name.clone()).collect();
+    staying.sort();
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names,
+        kept: staying,
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: largest,
         ..Pack::default()
@@ -338,7 +346,7 @@ pub(super) fn read(
     let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
-    let emptiest = emptiest(&weighed);
+    let emptiest = emptiest(&weighed, &pack.kept);
     let fits = |gone: &Weighed| {
         let rest = || weighed.iter().filter(|one| !std::ptr::eq(*one, gone));
         let kept_free = rest().map(|one| one.cores).max().unwrap_or(0);
@@ -368,12 +376,20 @@ pub(super) fn read(
 }
 
 /// Whether `machine` is kept: never software's to drain or stop, by
-/// what it declares ([`crate::declared::Declared::kept`]). This is the
-/// one place that reads it: a kept machine is weighed as any other and
-/// never the one to go.
-fn kept(machine: &Machine) -> bool {
-    let declared = machine.declared.as_ref();
-    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
+/// what it declares ([`crate::declared::Declared::kept`]) or what one
+/// of `machines` that runs within it does, since a host that goes
+/// takes with it what runs within. This is the one place that reads
+/// it: a kept machine is weighed as any other and never the one to go.
+fn kept(machine: &Machine, machines: &[Machine]) -> bool {
+    let says = |one: &Machine| {
+        let declared = one.declared.as_ref();
+        declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
+    };
+    let within = |one: &&Machine| {
+        let host = one.declared.as_ref().and_then(|said| said.within.as_ref());
+        host.is_some_and(|host| host.machine == machine.name)
+    };
+    says(machine) || machines.iter().filter(within).any(says)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those
@@ -442,14 +458,14 @@ fn weigh<'a>(
 }
 
 /// The one of `weighed` that would go first, where there are two or
-/// more and any may be drained.
-fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>]) -> Option<&'b Weighed<'a>> {
+/// more and any may be drained, as none named in `kept` may.
+fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>], kept: &[String]) -> Option<&'b Weighed<'a>> {
     if weighed.len() < 2 {
         return None;
     }
     weighed
         .iter()
-        .filter(|one| !kept(one.machine))
+        .filter(|one| !kept.contains(&one.machine.name))
         .min_by(|one, other| {
             one.sessions
                 .cmp(&other.sessions)

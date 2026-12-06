@@ -873,6 +873,16 @@ pub fn read(file: &Path) -> Option<Declared> {
     {
         said!("{}: {line}", file.display());
     }
+    let unread = |said: serde_json::Value| {
+        let kept = said.get("kept");
+        kept.is_some_and(|kept| !kept.is_boolean() && !kept.is_null())
+    };
+    if serde_json::from_slice(&text).is_ok_and(unread) {
+        said!(
+            "{}: `kept` isn't said as true or false, so the machine is kept",
+            file.display()
+        );
+    }
     Some(declared)
 }
 
