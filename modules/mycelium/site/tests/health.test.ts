@@ -105,6 +105,11 @@ it("says why a set of cells stands as it does, worst first, with what it spent",
     ],
     "one cell needing the person should take needs, and none should say so",
   );
+  assert.equal(
+    groupHealth([cell("A", { usage: { cost_today: 0 } })]).words,
+    "1 quiet",
+    "cells that spent nothing say no sum, as a cell's own line says none",
+  );
 });
 
 it("says a ready machine with nothing to tell is well", () => {
