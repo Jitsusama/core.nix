@@ -4755,7 +4755,10 @@ impl<S: Store> End<S> {
     /// where what the store reads back equals the whole message as this
     /// machine would keep it, labelled the worker's, so no words another
     /// said go unsaid; were the store to read a number back changed, the
-    /// two would differ and the older line be said. Nothing that steers this
+    /// two would differ and the older line be said. Where this machine
+    /// heard what it holds is no part of the words ([`HEARD_FROM`]):
+    /// another machine may have passed the worker's word on before the
+    /// worker said it here itself. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -4774,7 +4777,7 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
-            if held == said_on_worker(body.clone(), other) {
+            if unmarked(held) == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
             return Some(Untaken::Dropped(format!(
@@ -19795,6 +19798,60 @@ mod tests {
             (held, skiff.message(&ours)),
             (labelled, Some(own)),
             "and each stands whole as it was first kept"
+        );
+    }
+
+    // Two rooms linked to each other and to home: a room's word comes
+    // to its sibling twice, passed on by home, which the sibling keeps
+    // marked as heard from home, and said by the room itself over the
+    // two rooms' own link. Whichever comes second is the same words,
+    // and home's first had the room's own said as written over.
+    #[tokio::test]
+    async fn a_workers_words_another_machine_passed_on_first_are_let_go_unsaid() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (passed, reworded) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let last = recent(0, "SAK9FZ", 3);
+        let body = |id: &str, text: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text});
+        let message = |id: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, text),
+        };
+        // What kestrel passed on of tern's, as skiff keeps it.
+        let heard =
+            |id: &str, text: &str| heard_from(said_on_worker(body(id, text), "tern"), "kestrel");
+        skiff.send_here(&passed, heard(&passed, "done"));
+        skiff.send_here(&reworded, heard(&reworded, "go"));
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern's own: one in the words kestrel passed on, one in other
+        // words, and a new one, so both before it are judged once it is
+        // held.
+        let own = [
+            present("sak9fz"),
+            message(&passed, "done"),
+            message(&reworded, "or other words"),
+            message(&last, "last"),
+        ];
+        says(&mut far_writing, &own).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        assert!(
+            said.len() == 1 && said[0].contains(&reworded),
+            "only other words under an id another machine passed on are said: {said:?}"
+        );
+        assert_eq!(
+            (skiff.message(&passed), skiff.message(&reworded)),
+            (Some(heard(&passed, "done")), Some(heard(&reworded, "go"))),
+            "and each stands as it was first kept, heard from kestrel"
         );
     }
 

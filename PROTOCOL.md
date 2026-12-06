@@ -1803,8 +1803,11 @@ Three seams shape a link:
   under its id are let go and named in the log, and the words it
   holds under that id as the worker's, said again, are let go unsaid,
   as when its next link says again one that waited here and was taken
-  meanwhile. One still waiting here whose words this node came to
-  hold is let go too once its sender's presence stands, and the log
+  meanwhile, or when another machine passed the worker's word on
+  before the worker said it here itself: where this node heard what
+  it holds is no part of its words. One still waiting here whose
+  words this node came to hold is let go too once its sender's
+  presence stands, and the log
   says it waits no more; before that it ends as any that waits does.
   Its sessions' presence crosses as any machine's does. Since each
   link carries only its own machine's sessions, a node that is
