@@ -2382,7 +2382,14 @@ pub(super) mod tests {
             hearing(
                 "HHHHHH",
                 None,
-                &["#orchestrations/orch", "#orchestration/", "orch"],
+                // The last is short enough for an address and holds a
+                // mark none has.
+                &[
+                    "#orchestrations/orch",
+                    "#orchestration/",
+                    "orch",
+                    "#orchestration/or.ch",
+                ],
             ),
             // A session writes its own groups: a name carrying words, or
             // longer than an address, is no orchestration's.
