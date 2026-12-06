@@ -37,6 +37,7 @@ import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
+import "SessionLines.js" as SessionLines
 import "SessionWindows.js" as SessionWindows
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
@@ -291,8 +292,7 @@ Singleton {
     // every session unheld, which is said as it's read rather than silently.
     onRealmChanged: {
         if (realm !== "" && !holds)
-            console.log(`sessions: the realm file says ${Viewers.wordsSaid(realm, wordsShown)}, `
-                + "which names no realm, so sessions start unheld");
+            console.log(SessionLines.realmUnnamed(realm, wordsShown));
     }
     // One run unheld isn't told its window's app id, which every program
     // it starts would inherit, as a session it spawns would, and say as
@@ -1635,6 +1635,10 @@ Singleton {
             return;
         const now = id => String(id) === String(Niri.current);
         const before = (on.before ?? []).findIndex(now);
+        // Told already, an ask after its own ends it as it was told: this
+        // one took the keys away from where it landed, not there.
+        const how = before < 0 && on.told === true && on.how !== undefined ? on.how
+            : "a focus the shell asked put the keys there";
         if (before >= 0) {
             on.before = root.pastRepeats(on.before.slice(before + 1));
             on.told = root.landingAt(on) === "last";
@@ -1642,7 +1646,7 @@ Singleton {
             on.told = true;
         }
         if (on.told === true)
-            root.landingTold(going, "a focus the shell asked put the keys there", before < 0);
+            root.landingTold(going, how, before < 0);
     }
     // Says once per wait how its landing ended, so the journal tells a
     // landing that took his move from one spent before the walk's own.
@@ -1666,13 +1670,27 @@ Singleton {
     }
     // A landing told but not yet said as its wait ends, said now, as an
     // ask before it niri never told (its window closed on the way) would
-    // otherwise leave it unsaid; the line says it was said late.
+    // otherwise leave it unsaid; the line says it was said late, and the
+    // asks it was still behind. One never told as its wait ends is said
+    // too, since niri telling it later is taken for Joel's move, and the
+    // journal should say why.
+    signal placeLeftUntold(string id)
     function landingLeft(going) {
         const on = going?.waiting?.landsOn ?? null;
-        if (on === null || on.told !== true || on.said === true)
+        if (on === null || on.said === true)
             return;
         on.said = true;
-        root.landingSaid(going.waiting.id, `${on.how}, said as its wait ended`);
+        const id = going.waiting.id;
+        if (on.told !== true) {
+            console.info(`sessions: ${Viewers.idSaid(id, root.wordsShown)}'s place not told `
+                + "focused as its wait ended");
+            root.placeLeftUntold(String(id));
+            return;
+        }
+        const behind = (on.before ?? [])
+            .map(ask => ask === null ? "an empty workspace" : `window ${Number(ask)}`);
+        root.landingSaid(id, `${on.how}, said as its wait ended`
+            + (behind.length > 0 ? `, behind ${behind.join(" and ")}` : ""));
     }
     // The one saying of how session `id`'s landing ended, from here or as
     // reopenNext asks it, so the cases hear the line the journal gets.
@@ -2581,8 +2599,8 @@ Singleton {
             return "refused: no session with an id and a folder";
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
-        const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${Viewers.wordsSaid(cwd, folderShown)}, is gone`);
+        const gone = (one, cwd) =>
+            console.info(SessionLines.folderGone(one.id, cwd, wordsShown, folderShown));
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2870,10 +2888,8 @@ Singleton {
             return;
         }
         if (found.as === "stale")
-            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)}'s hosted `
-                + "presence is stale, since "
-                + `${Viewers.idSaid(found.session.presence.owner.host, wordsShown)} doesn't `
-                + "list it, so it's reopened");
+            console.info(SessionLines.presenceStale(next.one.id,
+                found.session.presence.owner.host, wordsShown));
         reopening.begun.push(next.one.id);
         reopening.looking = next;
         lookFor([next.one.cwd], there => {
@@ -4056,11 +4072,9 @@ Singleton {
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
-            console.info(`sessions: ${named}'s give-up gave a cause it doesn't know, `
-                + `${Viewers.wordsSaid(given, wordsShown)}, so it's taken as untaken`);
+            console.info(SessionLines.causeUnknown(named, given, wordsShown));
         if (given === "" && causedAsks[named]?.asked === String(asked)) {
-            console.info(`sessions: ${named}'s give-up heard again without its cause, `
-                + "taken once");
+            console.info(SessionLines.causeHeardAgain(named, wordsShown));
             return;
         }
         if (given !== "")
@@ -4137,9 +4151,10 @@ Singleton {
         const waiting = reopening?.waiting;
         if (!waiting || waiting.opened !== null || waiting.classed !== named)
             return;
-        console.info(`sessions: ${waiting.id}'s viewer waited on no more, as ${why}`);
+        console.info(SessionLines.viewerGivenUp(waiting.id, why, wordsShown));
         reopening.begun = reopening.begun.filter(id => id !== waiting.id);
-        root.landingLeft(reopening);
+        // A viewer's wait has no landing (reopenViewer), so nothing is said
+        // of one here.
         reopening.waiting = null;
         reopenPatience.stop();
         reopenSoon();
@@ -4799,11 +4814,9 @@ Singleton {
         const { left, back } = Waiting.moved(unreachedSaid, unreached);
         unreachedSaid = unreached;
         if (left.length > 0)
-            console.info("sessions: left off what waits on Joel, out of his reach: "
-                + left.map(address => Viewers.idSaid(address, wordsShown)).join(" "));
+            console.info(SessionLines.leftOff(left, wordsShown));
         if (back.length > 0)
-            console.info("sessions: no longer left off what waits on Joel: "
-                + back.map(address => Viewers.idSaid(address, wordsShown)).join(" "));
+            console.info(SessionLines.noLongerLeftOff(back, wordsShown));
     }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
@@ -4827,10 +4840,8 @@ Singleton {
             // Never while notices are held, and Arrivals holds its card.
             if (Options.sounds.wants !== "" && !Quiet.on) {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                const kind = session.presence?.wants?.kind;
-                console.info("sessions: rang the want bell for "
-                    + `${Viewers.idSaid(session.address, wordsShown)} `
-                    + `(${(kind ?? null) === null ? "a want" : Viewers.idSaid(kind, wordsShown)})`);
+                console.info(SessionLines.wantBellRung(session.address,
+                    session.presence?.wants?.kind, wordsShown));
             }
         }
     }

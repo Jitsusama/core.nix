@@ -1,9 +1,9 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js and Viewers.js beside this file and runs
-// `qml -platform offscreen places.qml`. Each case is one a boot or a
-// dock can make: the same monitor on another connector, a screen gone, and
+// Reopening.js, GivingBack.js, Viewers.js and SessionLines.js beside this
+// file and runs `qml -platform offscreen places.qml`. Each case is one a
+// boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
 // every case runs in the one engine the check starts, so splitting it
 // would start that engine again for each part, and its cases share the
@@ -12,6 +12,7 @@ import QtQuick
 import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
+import "SessionLines.js" as SessionLines
 import "Viewers.js" as Viewers
 
 QtObject {
@@ -1440,7 +1441,8 @@ QtObject {
         // as nothing are escaped, and the spaces and dashes beside them,
         // and a selector's form of a letter, stay whole.
         const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5",
-            "\u180b", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8", "\u{E0100}",
+            "\u180b", "\u180c", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8",
+            "\u{E0100}",
             "\u{E01EF}", "\u{E0FFF}", "\u{E1000}", "\u{EFFFF}", "\u{1D173}", "\u{1D17A}",
             "\u{1BCA0}", "\u{1BCA3}"];
         expect("a mark that draws as nothing is escaped, past the tags too",
@@ -1449,7 +1451,7 @@ QtObject {
                 return told.split("").some(unit => mark.includes(unit))
                     || JSON.parse(told) !== `a${mark}b`;
             }).map(mark => mark.codePointAt(0).toString(16)), []);
-        const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\ufe0f", "\u{1D172}",
+        const seen = ["\u200a", "\u2010", "\u202f", "\u205f", "\u3000", "\u{1D172}",
             "\u{1D17B}", "\u034e", "\u0350", "\u115e", "\u1161", "\u17b3", "\u17b6", "\u180a",
             "\u1810", "\u3163", "\u3165", "\uff9f", "\uffa1", "\uffef", "\u{DFFFF}", "\u{F0000}",
             "\u{1BC9F}", "\u{1BCA4}", "\u007e", "\u00a0", "\u00ac", "\u00ae", "\u2027", "\u2070",
@@ -1458,9 +1460,47 @@ QtObject {
             seen.filter(mark => !Viewers.wordsSaid(`a${mark}b`, 80).includes(mark))
                 .map(mark => mark.codePointAt(0).toString(16)), []);
         expect("a selector after the one it changes stays, and one opening or after one goes",
-            [Viewers.wordsSaid("a\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80),
-                Viewers.wordsSaid("\ufe10\ufdff\ufe10\ufe10", 80)],
-            ["\"a\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"", "\"\ufe10\ufdff\ufe10\ufe10\""]);
+            [Viewers.wordsSaid("\u2764\ufe0f\ufe0e\ufe00b", 80), Viewers.wordsSaid("\ufe0fa", 80),
+                Viewers.wordsSaid("\ufe10\ufdff\ufe10\ufe10", 80),
+                Viewers.wordsSaid("\ud83d\ude00\ufe0f", 80)],
+            ["\"\u2764\ufe0f\\ufe0e\\ufe00b\"", "\"\\ufe0fa\"",
+                "\"\ufe10\ufdff\ufe10\ufe10\"", "\"\ud83d\ude00\ufe0f\""]);
+        // No letter of ASCII takes a form, so a selector behind one, or
+        // behind a mark escaped as its digits, is escaped: none rides
+        // whole behind each letter.
+        expect("a selector behind a letter, a digit or an escaped mark goes",
+            [Viewers.wordsSaid("a\ufe0fb\ufe0e", 80), Viewers.wordsSaid("1\ufe03", 80),
+                Viewers.wordsSaid("\u200b\ufe0f", 80)],
+            ["\"a\\ufe0fb\\ufe0e\"", "\"1\\ufe03\"", "\"\\u200b\\ufe0f\""]);
+        // The session lines whose words come from outside, each whole as
+        // Sessions.qml says it: a line end in a word stays in its line, and
+        // an id past shown is cut.
+        const outside = "x\nsessions: forged";
+        const longId = "a".repeat(81);
+        expect("each session line from outside words keeps them in it",
+            [SessionLines.realmUnnamed(outside, 80),
+                SessionLines.folderGone(longId, outside, 80, 512),
+                SessionLines.presenceStale(longId, outside, 80),
+                SessionLines.causeUnknown(longId, outside, 80),
+                SessionLines.causeHeardAgain(longId, 80),
+                SessionLines.leftOff(["a/b", outside], 80),
+                SessionLines.noLongerLeftOff([outside], 80),
+                SessionLines.wantBellRung(outside, outside, 80),
+                SessionLines.wantBellRung("a/b", undefined, 80),
+                SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80)]
+                .filter(line => line.includes("\n") || line.includes(longId)), []);
+        expect("and says each as the journal's readers read it",
+            [SessionLines.folderGone("x", "/a", 80, 512),
+                SessionLines.presenceStale("s-1", "h", 80),
+                SessionLines.leftOff(["a/b", "c/d"], 80),
+                SessionLines.wantBellRung("a/b", null, 80),
+                SessionLines.wantBellRung("a/b", "ask", 80)],
+            ["sessions: x not reopened, since its folder, \"/a\", is gone",
+                "sessions: s-1's hosted presence is stale, since h doesn't list it, so it's "
+                    + "reopened",
+                "sessions: left off what waits on Joel, out of his reach: \"a/b\" \"c/d\"",
+                "sessions: rang the want bell for \"a/b\" (a want)",
+                "sessions: rang the want bell for \"a/b\" (ask)"]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);

@@ -248,11 +248,11 @@ function controlCharacter(c) {
 // by unit, where the standard reads it by code point, and this reads the
 // same in either, so a pair drawn as a letter stays whole. The classes
 // hold only characters of the first plane, and a half left alone, which
-// both read alike. A selector that picks an
-// emoji's or a letter's form stays whole after the one it changes, but
-// one opening the words or following another is escaped, as a run of
-// them could carry bytes behind one letter too; lookalike letters stay
-// whole, being letters.
+// both read alike. A selector that picks an emoji's or a symbol's form
+// stays whole after the one it changes, but one following another, or
+// any character of ASCII (the opening quote among them), none of which
+// takes a form, is escaped, as a run of them, or one behind each letter,
+// could carry bytes too; lookalike letters stay whole, being letters.
 const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/gu;
 // Those that combine with the one before, kept out of a class, where
 // they'd read as joined to the mark beside them.
@@ -276,19 +276,24 @@ function unseenCharacter(character) {
     return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
 }
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
-// The opening quote JSON puts before the words.
-const OPENING = 1;
+// The last unit a plain letter, digit or mark of ASCII may be, none of
+// which takes a form but a keycap's digit, said as its digit here.
+const ASCII_LAST = 0x7f;
 function quoted(words) {
     const json = JSON.stringify(words)
-        .replace(SELECTORS, (run, at) =>
-            at === OPENING ? unitsEscaped(run) : run[0] + unitsEscaped(run.slice(1)),
-        )
         .replace(UNSEEN, unitsEscaped)
         .replace(UNSEEN_MARK, unitsEscaped)
         .replace(UNSEEN_FORMAT, unitsEscaped);
+    // Selectors last, so one behind a mark escaped above, which now ends
+    // in a digit, goes too.
     return charactersOf(json)
         .map(character => (unseenCharacter(character) ? unitsEscaped(character) : character))
-        .join("");
+        .join("")
+        .replace(SELECTORS, (run, at, all) =>
+            all.charCodeAt(at - 1) <= ASCII_LAST
+                ? unitsEscaped(run)
+                : run[0] + unitsEscaped(run.slice(1)),
+        );
 }
 // A unit as JSON escapes it: four hexadecimal digits.
 const HEX = 16;
