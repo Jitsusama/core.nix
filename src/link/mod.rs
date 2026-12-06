@@ -3352,6 +3352,16 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     Ok(before)
 }
 
+/// Whether a link of this machine's own with `machine` stands, as the
+/// store's marks say: one was let in ([`admitted`]) and none has
+/// dropped since ([`End::leave`]). A link handed over is no drop, and
+/// the one that took its place was let in after. One killed outright
+/// marks nothing, so it reads as standing until the next is let in:
+/// what waits on this waits no longer than its own time.
+fn link_stands(store: &impl Store, machine: &str) -> bool {
+    (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
+}
+
 /// Says this end's hello, saying whether its way in `releases` the other
 /// end's machine, and hears and admits the other end's, waiting on it no
 /// longer than `within`, if that says how long. Why one is refused is kept
@@ -8036,8 +8046,13 @@ impl<S: Store> End<S> {
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         // A stub that stood through its session's link being down ends
-        // once its time is spent, which no change in presence says.
-        if self.stubs_lapse.is_some_and(|lapses| now() >= lapses) {
+        // once its time is spent, which no change in presence says. Nor
+        // does any say that a machine said linked still has stayed out
+        // its time, or that its link dropped with no session left.
+        let stands = |machine: &str| link_stands(&self.store, machine);
+        if self.linked.leaves_due(stands, ENDS_AFTER)
+            || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
+        {
             self.send_presence(writing).await?;
         }
         // Nor does any say that a name came free, its holder's
@@ -9056,9 +9071,13 @@ impl<S: Store> End<S> {
     /// that tell it their sessions themselves moved in `reading`
     /// ([`stubs::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
-    /// it links, or none of one it links no longer. An end whose node
-    /// tells stubs itself says none, and one that has yet to say its
-    /// machine says them with it.
+    /// it links, or none of one it links no longer. One that left
+    /// them while this machine's own link with it stands is said
+    /// still for as long as an end is held ([`ENDS_AFTER`]), since a
+    /// session that ends and returns within it moved them twice
+    /// ([`stubs::Linked::saying`]). An end whose node tells stubs
+    /// itself says none, and one that has yet to say its machine says
+    /// them with it.
     async fn relink(
         &mut self,
         reading: &Reading,
@@ -9067,7 +9086,10 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_some() {
             return Ok(());
         }
-        let links = stubs::linked(&reading.presences, &self.other);
+        let found = stubs::linked(&reading.presences, &self.other);
+        let store = &self.store;
+        let stands = |machine: &str| link_stands(store, machine);
+        let links = self.linked.saying(found, stands, ENDS_AFTER);
         if links == self.linked.here {
             return Ok(());
         }

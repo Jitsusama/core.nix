@@ -43,8 +43,10 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
+use tokio::time::Instant;
 
 use crate::facts::Machine;
 use crate::store::folders::safe;
@@ -216,8 +218,12 @@ fn make(
 /// with its machine.
 #[derive(Debug, Default)]
 pub struct Linked {
-    /// Those this end found last ([`linked`]), which it says.
+    /// Those this end says: each it found last ([`linked`]), and each
+    /// it said before whose leaving waits ([`Self::saying`]).
     pub here: Vec<String>,
+    /// Each machine said still though found no longer, with when it
+    /// was first missed.
+    pub leaving: BTreeMap<String, Instant>,
     /// This end's machine as it last said it, kept only by an end that
     /// says which machines it links, to say again as they move.
     pub said: Option<Box<Machine>>,
@@ -226,6 +232,57 @@ pub struct Linked {
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
+}
+
+impl Linked {
+    /// The machines to say this end links, `found` among its presences
+    /// now ([`linked`]): each of them, and each it said last that is
+    /// found no longer, while this machine's own link with it `stands`
+    /// and it has stayed out for less than `held`; [`MOST`] at most,
+    /// in the order of their names.
+    ///
+    /// A sibling's end may say its one session ended and say it again
+    /// a moment on, and its machine said gone and back had the node
+    /// that tells stubs send a stub of the session and end it again,
+    /// for every such return. So one that leaves is said gone only
+    /// once it stayed out, and a session of it that truly ended is
+    /// said so that much later, which costs nothing: it has none left
+    /// to be told a stub of. One whose link stands no more is said
+    /// gone at once, whether or not a presence is held through it,
+    /// since for as long as it is said the node that tells stubs tells
+    /// this machine none of its sessions.
+    pub fn saying(
+        &mut self,
+        found: Vec<String>,
+        stands: impl Fn(&str) -> bool,
+        held: Duration,
+    ) -> Vec<String> {
+        let now = Instant::now();
+        let mut leaving = BTreeMap::new();
+        for machine in &self.here {
+            if found.contains(machine) || !stands(machine) {
+                continue;
+            }
+            let since = self.leaving.get(machine).copied().unwrap_or(now);
+            if now.duration_since(since) < held {
+                leaving.insert(machine.clone(), since);
+            }
+        }
+        self.leaving = leaving;
+        let said: BTreeSet<String> = (found.into_iter())
+            .chain(self.leaving.keys().cloned())
+            .collect();
+        said.into_iter().take(MOST).collect()
+    }
+
+    /// Whether a machine said still is due to be said gone: it stayed
+    /// out `held`, or this machine's own link with it `stands` no
+    /// more. No change in presence says either, so a look asks.
+    pub fn leaves_due(&self, stands: impl Fn(&str) -> bool, held: Duration) -> bool {
+        let now = Instant::now();
+        (self.leaving.iter())
+            .any(|(machine, since)| now.duration_since(*since) >= held || !stands(machine))
+    }
 }
 
 /// Keeps of `said`, the machines an end says it links itself, each
