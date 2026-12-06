@@ -87,7 +87,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 
 use super::sensed::{Tied, Tray};
 use super::{Shared, asker};
@@ -476,6 +476,9 @@ pub(super) struct Sensing {
     /// The receptors said left out, of sources this node keeps none
     /// of, so each is said once for as long as it stays.
     left_out: Mutex<BTreeSet<receptor::Source>>,
+    /// Told as the node comes to serve more receptors than it did, its
+    /// table read, so those it holds are judged again at once.
+    serves_more: Arc<Notify>,
 }
 
 #[derive(Default)]
@@ -571,7 +574,23 @@ impl Sensing {
             unrested: None,
             counted: watch::Sender::new(0),
             left_out: Mutex::default(),
+            serves_more: Arc::default(),
         }
+    }
+
+    /// Takes the table read as the node started, `open`: the tray is
+    /// opened to it, and whoever judges the node's receptors is told,
+    /// since from here on it serves those of the sources the table
+    /// says ([`Self::keeps`]).
+    pub(super) fn opened(&self, open: &Open) {
+        self.tray.opened(open);
+        self.serves_more.notify_one();
+    }
+
+    /// What is told as the node comes to serve more receptors, its
+    /// table read ([`Self::opened`]).
+    pub(super) fn serves_more(&self) -> Arc<Notify> {
+        Arc::clone(&self.serves_more)
     }
 
     /// As it is, its tray taken up as it rested in `folder`, the
@@ -1025,8 +1044,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if let Some(why) = why {
             said!("mycelium: {why}");
         }
-        self.sensing.tray.opened(&open);
-        // A receptor of a source the table says is served from here on.
+        self.sensing.opened(&open);
+        // A receptor held of a source the table says is served from
+        // here on, and one that isn't held yet as they are judged
+        // again, which the opening has done at once.
         self.said.receptors_moved();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");

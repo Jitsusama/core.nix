@@ -11029,8 +11029,11 @@ make its rounds unseen. Of these receptors the node holds at most 17,
 the 16 sources a table may say and `changes`: those it serves first,
 then the first of the rest by name. So files put in the folder under
 other names hold it to no more, and never crowd out one it serves.
-One it comes to serve as it reads its table is so held from its next
-judging, within half a minute. Such a
+One it comes to serve as it reads its table is so held as it reads
+it: the reading has its receptors judged again at once. One it
+doesn't serve is held only in the room those it serves leave, and
+said left out only while it is held, so one past the 17 is in no
+record and no line of the log. Such a
 receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.

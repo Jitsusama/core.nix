@@ -6018,7 +6018,7 @@ fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
 
 /// The receptors the node judges in `folder`, if it has one, kept as each
 /// changes and telling `said` so, those `sensing` says the node serves
-/// held ahead of any other.
+/// held ahead of any other, and judged again as it comes to serve more.
 fn keep_receptors(
     folder: Option<PathBuf>,
     realm: &str,
@@ -6033,6 +6033,7 @@ fn keep_receptors(
             realm.to_owned(),
             Arc::clone(&held),
             move |source| serving.keeps(source),
+            sensing.serves_more(),
             move || telling.receptors_moved(),
         ))
     });
