@@ -2694,7 +2694,9 @@ async fn carrying_alone(
 /// dial; one the node was given is dialled again. A machine whose
 /// handover `kept` says keeps it, as a room made for agents while cells
 /// may still come, isn't released as it hands over but dialled again, so
-/// what keeps it lets it go once it has stood empty.
+/// what keeps it lets it go once it has stood empty. A way to a room
+/// beside this one whose name sorts first isn't dialled while a link
+/// here carries that room ([`resting_on_its_dial`]).
 async fn linking(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -2840,15 +2842,24 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// rule both hold, and the other rests on that link, looking each
 /// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
 ///
-/// This node's other ways to the machine gave way before
-/// ([`carrying_alone`]), and a link of this way's that ended let its
-/// claim go, so one held is the far machine's own dial, which an end
-/// in a process of its own serves here. It is looked at by taking it,
-/// and let go at once where it was free. A way that knows no machine
-/// yet rests on none, so its first dial may take the other's link over
-/// the once, as that room's does this one's when it comes again; a
-/// claim that can't be looked at rests nothing; and only a room beside
-/// is rested on ([`beside`]), never a maker or its room.
+/// This node's other ways that keep the machine's name gave way
+/// before ([`carrying_alone`]), and a link of this way's that ended
+/// let its claim go, so one held is the far machine's own dial, which
+/// an end in a process of its own serves here, or a way of this
+/// node's that never keeps its machine's name; whichever, a link here
+/// carries the room, and a dial would only take it over. The claim is
+/// looked at by taking it, and let go at once where it was free.
+///
+/// Whether the room is one beside ([`beside`]) is read the once,
+/// before the first look: it measures this machine and reads each
+/// machine's record, which a look each second for as long as a pair
+/// stands would do on the node's one thread, and one read that failed
+/// would end a rest over a link nothing was wrong with. A way that
+/// knows no machine yet rests on none, as each does when its node
+/// starts, so its first dial may take the other's link over the once,
+/// as that room's does this one's when it comes again; a claim that
+/// can't be looked at rests nothing, said where it ends a rest; and
+/// only a room beside is rested on, never a maker or its room.
 async fn resting_on_its_dial(
     dial: &impl Dial,
     store: &impl Store,
@@ -2858,22 +2869,36 @@ async fn resting_on_its_dial(
     let Some(room) = dial.machine().filter(|room| here > room.as_str()) else {
         return;
     };
+    if !beside(&room) {
+        return;
+    }
     let mut resting = false;
-    while beside(&room) && matches!(store.claim(&room), Ok(None)) {
+    let unread = loop {
+        match store.claim(&room) {
+            Ok(None) => {}
+            Ok(Some(_)) => break None,
+            Err(error) => break Some(error),
+        }
         if !std::mem::replace(&mut resting, true) {
             said!(
-                "{} reaches {room}, a room beside this one whose own dial carries it here, \
-                 so it isn't dialled until that link drops",
+                "{} reaches {room}, a room beside this one that a link here carries \
+                 already, so it isn't dialled until that link ends",
                 dial.describe()
             );
         }
         tokio::time::sleep(REDIAL_LOOKED_EVERY).await;
-    }
-    if resting {
-        said!(
-            "{} is dialled again, as {room}'s own link here dropped",
+    };
+    match unread {
+        _ if !resting => {}
+        None => said!(
+            "{} is dialled again, as no link here carries {room} now",
             dial.describe()
-        );
+        ),
+        Some(error) => said!(
+            "{} is dialled again, as whether a link here carries {room} can't be looked at: \
+             {error}",
+            dial.describe()
+        ),
     }
 }
 
@@ -2883,7 +2908,11 @@ async fn resting_on_its_dial(
 /// does, where the record of which machine made this one names
 /// another than it. So a maker's dial of its room and a room's of its
 /// maker are never this, nor is a machine yet to say what it declares,
-/// or any where that record is missing or can't be read.
+/// or any where that record is missing or can't be read. A record
+/// kept on the first word of an end that said it made this machine
+/// ([`Places::maker_said_first`]) is as good as none here: a room
+/// beside may say that word before the maker does, and the record
+/// would then call the maker another than itself.
 fn beside(
     room: &str,
     store: &impl Store,
@@ -2896,8 +2925,12 @@ fn beside(
         declared.is_some_and(crate::declared::Declared::is_worker)
     };
     let made_by_another = || {
-        let maker = shares.and_then(|places| places.maker().ok().flatten());
-        maker.is_some_and(|maker| maker != room)
+        let Some(places) = shares else {
+            return false;
+        };
+        let maker = places.maker().ok().flatten();
+        // Read after the record, which is put in place after its mark.
+        maker.is_some_and(|maker| maker != room) && matches!(places.maker_said_first(), Ok(false))
     };
     let (measure, machines) = (starting.measure.as_ref(), store.machines());
     matches!(whose, Whose::Given(_))

@@ -745,21 +745,30 @@ of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
 both stood. So of two such rooms the one whose name sorts first
 dials, and the other, before each dial, looks whether that room's
-claim here is held, which once its own ways gave way is that room's
-own dial, served here. While it is held it doesn't dial; it looks
-again each second and dials once the claim is free, said in its log
-as it starts to rest and as it dials again. Such a pair holds one
-link, dialled by its lesser name, and what crosses a link crosses it
-from either end, but for a take, which goes only where a machine
-dialled. A room beside is a machine this node was given and didn't
-make, no worker of it by its way in, that said it declares itself a
-worker as this machine does, where the record of which machine made
-this one names another than it: a maker always dials its room, and
-nothing rests a room's dial of its maker. A way whose machine no link
-has yet said rests on nothing, so its first dial may take the other
-room's link over once, as that room's takes this one's when it comes
-again after a drop; and a claim that can't be looked at rests
-nothing. The
+claim here is held: by that room's own dial, served here, or by a way
+of this node's that never keeps its machine's name. While it is held
+it doesn't dial; it looks again each second and dials once the claim
+is free, said in its log as it starts to rest and as it dials again.
+Such a pair holds one link, dialled by its lesser name. What a room
+asks of the other is let by what proves the other's name at the end
+that hears it: the key the link came in by, at the end serving it,
+and the dial of a line of its SSH file, at the end that dialled. A
+take alone goes by which end dialled: only where a machine dialled,
+so between such a pair from the lesser name to the greater and never
+back. A room beside is a machine this node was given and didn't make,
+no worker of it by its way in, that said it declares itself a worker
+as this machine does, where the record of which machine made this
+one names another than it and wasn't kept on the first word of an end
+that said it made this machine: a maker always dials its room, and
+nothing rests a room's dial of its maker. That is read once before
+each dial, not at each look. A way whose machine no link has yet said
+rests on nothing, as none has when its node starts, so its first
+dial after each start may take the other room's link over once, as
+that room's takes this one's when it comes again after a drop: the
+room that rested dials within a second of the claim going free, and
+the other dials again two seconds after its drop or later, so a drop
+of a pair's link may cost one more link made and taken over. A claim
+that can't be looked at rests nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,
 it keeps what it carried but marks each `unreachableSince` the drop, in
@@ -9849,7 +9858,9 @@ half of each pair itself, saying that the room dialled this machine and
 a take goes only where this machine dialled, and logs that once for the
 room and the build. A build first proved on a room that every other room
 dialled reaches no room by the rooms, and one first proved on the room
-that dialled them all reaches each.
+that dialled them all reaches each. Of two rooms each told of the other
+only the name that sorts first dials, so there a room passes a build to
+the rooms whose names sort after its own alone.
 
 A node that starts on a build it took and proves it by its own health,
 so that its take ends `took`, asks the rooms beside it to take the same
@@ -9893,8 +9904,9 @@ the five minutes are over, whatever came back as they ended; asked one
 at a time, with each answer minutes on, they reach one to three rooms,
 which is the reach meant: each room that took the build passes it on by
 itself. While a take crosses only from the end that dialled, though, a
-room that took it can ask only rooms older than itself, which where
-names sort as ages do have it already; a room whose turn never came then
+room that took it can ask only the rooms it dialled, which between rooms
+each told of the other are those whose names sort after its own and
+none before it; a room whose turn never came then
 waits for the machine that made it, or for the next build a room proves.
 A room whose ask never left this node, as where its link
 dropped again between the look that found it and the ask, heard nothing,
