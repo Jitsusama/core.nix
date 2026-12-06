@@ -22,6 +22,7 @@ import "EmojiSearch.js" as Search
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     what: "emoji"
 
@@ -144,10 +145,6 @@ Provider {
         if (letters.trim() === "" || ready.searchless || !ready.link)
             return false;
         return ready.search(letters) === null && ready.asking === letters;
-    }
-
-    function searchState() {
-        return ready.searchState();
     }
 
     // Its groups, as the history serves them.

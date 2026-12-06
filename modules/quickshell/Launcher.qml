@@ -9545,8 +9545,14 @@ Scope {
 
         // What the launcher shows, or, where reading it threw, what threw,
         // its kind and where but never its message (Held.js's answered).
+        // With it, how the held place's own search stands with its daemon,
+        // or null at home, so a check whose rows never came inside a place
+        // says why. It's added to this answer alone, never read by the
+        // report itself (Showing.withPlaceSearch). It can hold words typed
+        // earlier in the same opening, asked again or lost with the daemon,
+        // which the searching call already gives of any source by its name.
         function showing(): string {
-            return Held.answered(() => root.showing(),
+            return Held.answered(() => Showing.withPlaceSearch(root.showing(), root.held),
                 threw => console.warn(`launcher: showing threw: ${threw}`));
         }
 
@@ -11140,12 +11146,6 @@ Scope {
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
-            // How the held place's own search stands with its daemon, or
-            // null at home (Showing.placeSearch), so a check whose rows
-            // never came inside a place says why. It says no more of what
-            // he typed than typed does, and the searching call already
-            // gives the same of any source by its name.
-            placeSearch: Showing.placeSearch(root.held),
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

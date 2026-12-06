@@ -18,10 +18,19 @@
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-launcher-shows-a-terminal-what-it-holds" { } ''
       cp ${../tests/showing.qml} showing.qml
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../Launcher.qml} launcher-view.txt
+      cp ${../launcher/Applications.qml} source-Applications.txt
+      cp ${../launcher/Capture.qml} source-Capture.txt
+      cp ${../launcher/Code.qml} source-Code.txt
+      cp ${../launcher/Emoji.qml} source-Emoji.txt
+      cp ${../launcher/Provider.qml} source-Provider.txt
+      cp ${../launcher/Quests.qml} source-Quests.txt
+      cp ${../../chrome/Tabs.qml} source-Tabs.txt
       cp ${../launcher/Showing.js} Showing.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

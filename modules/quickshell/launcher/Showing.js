@@ -382,17 +382,29 @@ function sessionShown(rows, held) {
 }
 
 // How the search of the place held stands with its daemon, as its source
-// says it (ReadyRows.qml's searchState), for the launcher's showing report:
+// says it (ReadyRows.qml's searchState), for the launcher's showing call:
 // the report says the launcher's own search, and a check whose rows never
 // came inside a place could say nothing of the place's (a red of Emoji's
 // history, stepped into from the main search, 2026-12-06). The place is
-// the deepest step held that a source searches, since what's typed inside
-// one of its rows is still its search. Null at home, where no step is
-// searched by a source, and where the source asks no daemon.
+// the deepest step held whose source says one, since what's typed inside
+// one of its rows, or in a step beneath it that searches no daemon, is
+// still its search. Null at home and where no step held says one: every
+// source that searches a daemon through ReadyRows says its own.
 function placeSearch(held) {
-    const places = held.map(holding => holding?.row?.from)
-        .filter(from => typeof from?.searchState === "function");
-    return places.length === 0 ? null : places[places.length - 1].searchState() ?? null;
+    const stands = held.map(holding => holding?.row?.from?.searchState?.() ?? null)
+        .filter(state => state !== null);
+    return stands.length === 0 ? null : stands[stands.length - 1];
+}
+
+// What a call for the showing report answers: the report the launcher
+// made, one object as JSON, with placeSearch added at its end. Added to
+// the call's answer and never to the report, since with reports on the
+// report is a binding made again when anything it read moves, and a
+// search's state reads its link's count of lines heard, which moves with
+// every line: inside a place each line would make the whole report again
+// and say it again, with nothing shown changed.
+function withPlaceSearch(report, held) {
+    return `${report.slice(0, -1)},"placeSearch":${JSON.stringify(placeSearch(held))}}`;
 }
 
 // Styled text's words, its tags taken away and its entities read.

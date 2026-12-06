@@ -19,6 +19,7 @@ import "CodeLinks.js" as Links
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     what: Words.of("code:repository").said?.kind ?? ""
     collection: Words.collection("code")
