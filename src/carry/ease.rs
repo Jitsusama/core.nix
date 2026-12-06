@@ -2925,16 +2925,63 @@ pub(super) mod tests {
                 "a cordoned room heard with room goes before one that {said}"
             );
         }
+    }
+
+    // A cordon stands over the order of easing's steps too: a room
+    // being emptied is passed over for one of the person's own machines
+    // that stands clear, since a session carried onto it is one more to
+    // move before it goes, and the reason says it was passed over as
+    // being emptied. It still refuses nothing: where none of theirs
+    // stands clear, the cordoned room takes the session, said as it was.
+    #[test]
+    fn a_cordoned_room_is_passed_over_for_one_of_the_persons_own_standing_clear() {
         let realm = vec![
             machine("skiff", 86.0),
             machine("osprey", 4.6),
             cordoned(a_room("tern", 20.0)),
         ];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(
+            to, "osprey",
+            "the person's own machine, clear, goes before the one room, cordoned"
+        );
+        assert!(
+            why.ends_with(
+                " while osprey has room; \"tern passed over, as it is cordoned, so being emptied\""
+            ),
+            "and the reason says the room was passed over as being emptied: {why}"
+        );
+        let mut realm = realm;
+        realm.push(with_free(a_room("wren", 20.0), 16, 10));
         assert_eq!(
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
-            Some(("s1", "tern")),
-            "the one room, cordoned, still takes a session before the person's own machine"
+            Some(("s1", "wren")),
+            "a room that isn't cordoned still goes before the person's own machine"
         );
+        let theirs = [
+            (unheard(machine("osprey", 4.6)), "unheard"),
+            (saturated(machine("osprey", 4.6)), "saturated"),
+            (over(machine("osprey", 4.6)), "over a limit"),
+            (cordoned(machine("osprey", 4.6)), "cordoned too"),
+        ];
+        for (own, stands) in theirs {
+            let realm = vec![machine("skiff", 86.0), own, cordoned(a_room("tern", 20.0))];
+            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            else {
+                panic!("expected a carry");
+            };
+            assert_eq!(
+                to, "tern",
+                "with the person's own machine {stands}, the cordoned room still takes it"
+            );
+            assert!(
+                why.contains(" while tern takes it though it is cordoned, so being emptied"),
+                "said as it was, with their own machine {stands}: {why}"
+            );
+        }
     }
 
     // Round 000083, F2: workers are ranked by the same order as rooms,
