@@ -19,6 +19,9 @@ reader.
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, and a run's own failure still 1 with its line, marked
   where stderr is the journal's
+- `cordoned.rs`: a node given `--cordon` reading the file it names as
+  it weighs its machines, its journal saying why one naming two
+  machines cordons none
 - `counted.rs`: the node the command starts counting how busy its
   machine's processors are, as a test's node built in the crate is told
   not to

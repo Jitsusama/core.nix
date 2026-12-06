@@ -1138,6 +1138,18 @@ struct Node {
     /// nothing of itself takes no work.
     #[arg(long)]
     vias_taints: Option<PathBuf>,
+    /// A file naming the one machine a packer would empty, as
+    /// `{"v":1,"at":"<when written, RFC 3339>","cordoned":["MACHINE"]}`,
+    /// read each time this node weighs the other machines, so new work
+    /// goes to MACHINE only where no other machine takes it, unless the
+    /// work `--tolerate`s `cordoned`. It never refuses work, never has
+    /// a machine made and never cordons this node's own machine. An
+    /// empty list lifts it. The journal says once why a file cordons
+    /// none, and where the machine it names isn't cordoned; PROTOCOL.md
+    /// lists each bound. It is no `--vias-taints` file, which it never
+    /// changes.
+    #[arg(long)]
+    cordon: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its
     /// path or as found on `PATH`; given again for each. PROTOCOL.md says
     /// what it is asked.
@@ -1467,18 +1479,22 @@ impl Node {
     }
 
     /// What it is given to make machines and keep work from them
-    /// ([`demand_given`]).
+    /// ([`demand_given`]), and the cordon file `--cordon` names.
     ///
     /// # Errors
     ///
     /// When a `--via-marks` names a place no `--via` dials.
     fn demand(&self) -> io::Result<node::demand::Given> {
-        demand_given(
+        let given = demand_given(
             &self.programs,
             self.via_marks.clone(),
             self.makes_within.clone(),
             self.vias_taints.clone(),
-        )
+        )?;
+        Ok(node::demand::Given {
+            cordon: self.cordon.clone(),
+            ..given
+        })
     }
 
     /// The ways its links are dialled: over SSH, then through programs.
@@ -4091,6 +4107,7 @@ fn demand_given(
         via_marks: node::demand::via_marks(programs, via_marks).map_err(asked_wrongly_by)?,
         makes_within,
         taints,
+        cordon: None,
     })
 }
 
