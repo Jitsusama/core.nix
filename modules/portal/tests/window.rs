@@ -4,10 +4,10 @@
 
 mod support;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use alacritty_terminal::event::Event as Said;
 use alacritty_terminal::term::TermMode;
@@ -40,6 +40,12 @@ struct Running {
     said: Receiver<Said>,
     /// The title the terminal has now, as it last said.
     title: RefCell<Option<String>>,
+    /// The code the portal's shell ended with, once it has.
+    code: Cell<Option<i32>>,
+    /// Whether that shell has ended, and whether the terminal has
+    /// since said all it had to say.
+    went: Cell<bool>,
+    closed: Cell<bool>,
     node: StandIn,
     /// Its home, which holds no theme unless the test gave it one, so
     /// it draws by what terminals agree on.
@@ -147,6 +153,9 @@ fn asked(
         terminal,
         said,
         title: RefCell::new(None),
+        code: Cell::new(None),
+        went: Cell::new(false),
+        closed: Cell::new(false),
         node,
         _home: home,
     }
@@ -154,12 +163,18 @@ fn asked(
 
 impl Running {
     /// What the terminal says next, where it says anything within a
-    /// moment, with the title it's left with kept.
+    /// moment, with the title it's left with kept, and how the portal
+    /// ended, whichever wait hears of it.
     fn hears(&self, within: Duration) -> Option<Said> {
         let said = self.said.recv_timeout(within).ok()?;
         match &said {
             Said::Title(title) => *self.title.borrow_mut() = Some(title.clone()),
             Said::ResetTitle => *self.title.borrow_mut() = None,
+            Said::ChildExit(status) => {
+                self.code.set(status.code());
+                self.went.set(true);
+            }
+            Said::Exit => self.closed.set(true),
             _ => {}
         }
         Some(said)
@@ -215,16 +230,13 @@ impl Running {
     /// answering the terminal meanwhile, and says whether the portal
     /// ended in it.
     fn read(&self) -> bool {
-        let started = Instant::now();
-        let mut ended = false;
-        while started.elapsed() < READ {
-            match self.hears(Duration::from_millis(50)) {
-                Some(Said::PtyWrite(answer)) => self.terminal.write(answer.into_bytes()),
-                Some(Said::ChildExit(_) | Said::Exit) => ended = true,
-                _ => {}
+        let started = Timed::start();
+        while started.within(READ) && !self.went.get() {
+            if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
+                self.terminal.write(answer.into_bytes());
             }
         }
-        ended
+        self.went.get()
     }
 
     /// Whether the terminal reads a line at a time and echoes again,
@@ -249,13 +261,11 @@ impl Running {
     /// on the screen, and gives the code it ended with.
     fn ended(&self) -> Option<i32> {
         let started = Timed::start();
-        let mut code = None;
         loop {
-            match self.hears(Duration::from_millis(50)) {
-                Some(Said::ChildExit(status)) => code = status.code(),
-                Some(Said::Exit) => return code,
-                _ => {}
+            if self.closed.get() {
+                return self.code.get();
             }
+            self.hears(Duration::from_millis(50));
             assert!(
                 started.within(PATIENCE),
                 "the portal never ended: {:#?}: it {}",
@@ -411,6 +421,14 @@ fn a_join_s_own_ends_are_each_the_command_s_as_the_help_says() {
     assert!(
         said.contains("GATE01's join ended with 3"),
         "a window that went by itself went without a word: {said}"
+    );
+    // A session that ends ends its join with 0, and is said too.
+    let over = running("exit 0");
+    assert_eq!(over.ended(), Some(0), "a session's end ended it badly");
+    let said = over.rows().join("\n");
+    assert!(
+        said.contains("GATE01's join ended, as a session that ended ends one"),
+        "a window whose session ended went without a word: {said}"
     );
     let gone = running("exit 69");
     assert_eq!(gone.ended(), Some(69));
@@ -596,16 +614,36 @@ fn held(script: &str) -> Running {
     asked(&["--hold", "gate", "room"], cells, session, None)
 }
 
-/// Waits for an end said with how to close the window, sees that the
-/// window stays, and closes it with Return.
-fn held_until_return(running: &Running, said: &str) -> Option<i32> {
+/// Waits for an end said with how to close the window.
+fn held_on(running: &Running, said: &str) {
     running.until("its end, and how to close the window", |rows| {
         let all = rows.join("\n");
         all.contains(said) && all.contains("Return closes this window.")
     });
+}
+
+/// Waits for an end said with how to close the window, sees that the
+/// window stays, and closes it with Return.
+fn held_until_return(running: &Running, said: &str) -> Option<i32> {
+    held_on(running, said);
     assert!(!running.read(), "a window asked to hold its end went");
     assert!(!running.given_back(), "the portal went, its window held");
-    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    // Return closes it once it is read half a second after anything
+    // else typed, which a busy host can keep the first from being, so
+    // it is pressed, with as long between, until one is heard.
+    let mut pressed = 0;
+    loop {
+        running.press(KeyCode::Enter, KeyModifiers::NONE);
+        if running.read() {
+            break;
+        }
+        pressed += 1;
+        assert!(
+            pressed < 20,
+            "a held end wasn't closed by Return: {:#?}",
+            running.rows()
+        );
+    }
     let code = running.ended();
     assert!(
         running.given_back(),
@@ -637,6 +675,85 @@ fn asked_to_hold_a_join_s_own_end_stays_on_the_screen_until_return() {
     let released = held("exit 3");
     let code = held_until_return(&released, "GATE01's join ended with 3");
     assert_eq!(code, Some(0), "a release held ended as a failure");
+    // A session that ended is the end the row meets most, and without
+    // a word held its window would only vanish.
+    let over = held("exit 0");
+    let code = held_until_return(&over, "GATE01's join ended, as a session");
+    assert_eq!(code, Some(0), "a session's end held ended as a failure");
+}
+
+#[test]
+fn asked_to_hold_a_signal_s_end_goes_at_once() {
+    // Whoever sent the signal asked the portal to go, and isn't there
+    // to press Return. The join's parent is the portal, so the cell
+    // here is what sends it.
+    let running = held("echo ready; read -r go; kill -TERM $PPID; sleep 300");
+    running.until("the window open on the cell", |rows| {
+        rows[0] == "ready" && rows[23].contains("Gate on a Room")
+    });
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(130));
+    let said = running.rows().join("\n");
+    assert!(
+        !said.contains("Return closes"),
+        "a window a signal stopped asked for Return: {said}"
+    );
+    assert!(
+        running.given_back(),
+        "a signal's end left the terminal raw: {said}"
+    );
+}
+
+/// The portal run against a node's socket, found by the words it was
+/// run with, since its terminal's own child is the shell it runs under.
+#[cfg(target_os = "linux")]
+fn portal_of(running: &Running) -> String {
+    let socket = running.node.socket.display().to_string();
+    let started = Timed::start();
+    loop {
+        let found = std::fs::read_dir("/proc")
+            .expect("the processes listed")
+            .filter_map(Result::ok)
+            .find_map(|process| {
+                let pid = process.file_name().into_string().ok()?;
+                let line = std::fs::read(process.path().join("cmdline")).ok()?;
+                let mut words = line.split(|byte| *byte == 0);
+                let runs = words.next() == Some(PORTAL.as_bytes());
+                (runs && words.any(|word| word == socket.as_bytes())).then_some(pid)
+            });
+        if let Some(pid) = found {
+            return pid;
+        }
+        assert!(
+            started.within(PATIENCE),
+            "no portal runs against {socket}: it {}",
+            started.said(PATIENCE)
+        );
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_signal_sent_while_an_end_is_held_lets_go_with_the_terminal_given_back() {
+    // No window ever ran, so nothing but the hold itself is there to
+    // hear the signal, and the terminal is raw while it waits.
+    let running = asked(&["--hold"], json!([]), json!([]), None);
+    held_on(&running, "the node holds no cell to open");
+    let signalled = Command::new("kill")
+        .args(["-TERM", &portal_of(&running)])
+        .status()
+        .expect("a signal sent");
+    assert!(signalled.success(), "the portal couldn't be signalled");
+    assert_eq!(
+        running.ended(),
+        Some(66),
+        "a signal sent to a held end ended it otherwise than as it had"
+    );
+    assert!(
+        running.given_back(),
+        "a signal sent to a held end left the terminal raw: {:#?}",
+        running.rows()
+    );
 }
 
 #[test]
@@ -736,7 +853,8 @@ fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
 fn it_refuses_a_line_it_can_t_open_a_window_for() {
     for (words, why) in [
         (&[][..], "draws on a terminal"),
-        // With no terminal to read Return from, nothing is held.
+        // Asked to hold with no terminal, it's refused as the bare
+        // line is, and ends, where a wait for Return would never end.
         (&["--hold"][..], "draws on a terminal"),
         (&["--sideways", "gate"][..], "--sideways"),
         (&["gate", "--realm"][..], "--realm takes a value"),

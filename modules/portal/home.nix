@@ -18,7 +18,8 @@
 # `portal` with no cell named: the first cell that needs Joel, or the
 # finder where none does (src/main.rs). The portal is all that runs in
 # that terminal's window, which goes when it does, so the row asks it to
-# hold an end Joel didn't ask for on the screen until Return.
+# hold an end Joel didn't ask for on the screen until Return: a failure,
+# or a join that ended by itself, and not a window he closed.
 { lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
