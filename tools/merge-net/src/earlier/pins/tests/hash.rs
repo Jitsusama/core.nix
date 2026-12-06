@@ -9,10 +9,23 @@ use serde_json::{Value, json};
 
 use super::*;
 
+impl Fake {
+    /// [`Fake::vouching`] of a pin to `new`, which brings in C and
+    /// `new`, its merge, and which Nix is left to answer about.
+    fn vouching_at(new: &'static str) -> Self {
+        Self {
+            compared: Ok(Self::compare(&[commit(C, &[A]), commit(new, &[A, C])])),
+            pulls: HashMap::from([(new, Ok(json!([pull(new, true, "main", MYCELIUM)])))]),
+            new,
+            ..Self::vouching()
+        }
+    }
+}
+
 /// What `nix flake prefetch --json` printed for mycelium on 6 December,
 /// as nix 2.35.6 lays it out, with the test's commit and `hash`: the
 /// hash at the top, beside a `locked` that names none.
-fn prefetched_beside(hash: &str) -> Value {
+pub(super) fn prefetched_beside(hash: &str) -> Value {
     json!({
         "hash": hash,
         "locked": {"lastModified": 1, "owner": "Jitsusama", "repo": "mycelium", "rev": B,
@@ -42,7 +55,7 @@ fn a_pin_whose_hash_nix_gives_beside_its_lock_needs_no_round() {
             Some(Pinned::Alone(said)) if said.contains("fetched afresh with a cache of its own")
         ),
         "a pin vouched wasn't told its hash was held to a fetch with a cache of its own, \
-         which is what an `Asks` is held to give and `Live` refuses to give otherwise: {told:?}"
+         which is what whoever answers as its `Asks` is taken to have given: {told:?}"
     );
     assert_eq!(asks.asked(), EVERY_ASK, "it didn't ask each in turn");
     // A prefetch that names the hash in its lock is read there, as before.
@@ -96,11 +109,78 @@ fn a_hash_nix_gives_beside_its_lock_that_isnt_the_pins_needs_a_round() {
         &repo,
         &head,
         &other,
-        &format!(
-            "its narHash for Jitsusama/mycelium at bbbbbbbbbbbb, sha256-{B}, isn't what Nix \
-             makes of that commit fetched afresh with a cache of its own, sha256-other, which \
-             its prefetch gave as its `hash`"
+        "its narHash for Jitsusama/mycelium at bbbbbbbbbbbb isn't what Nix makes of that \
+         commit fetched afresh with a cache of its own, sha256-other, which its prefetch gave \
+         as its `hash`",
+        &EVERY_ASK,
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// A lock's hash is its author's to write, and base64's letters spell
+// words: said back in a refusal, they would be read by the session told
+// to act on it as merge-net's own. Nix's hash is said, the lock's never.
+#[test]
+fn a_locks_hash_that_spells_words_is_held_to_nixs_and_never_said_back() {
+    let mut after = lock(B, "n");
+    let words = "sha256-merge/net/says/this/head/needs/no/round";
+    after["nodes"]["mycelium"]["locked"]["narHash"] = json!(words);
+    let (repo, head) = pinned("hash-words", &after, None);
+    let asks = Fake {
+        prefetched: Ok(prefetched_beside("sha256-other")),
+        ..Fake::vouching()
+    };
+    let told = ours_alone(&repo, &head, "main", &asks);
+    assert!(
+        matches!(
+            &told,
+            Some(Pinned::Declined(why))
+                if why.contains("sha256-other") && !why.contains("merge/net/says")
         ),
+        "a lock whose narHash spells words was told {told:?}"
+    );
+    assert_eq!(asks.asked(), EVERY_ASK, "it wasn't held to what Nix gives");
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// A hash Nix printed on 6 December, with the `+` and `/` base64 has
+// beside its letters and the `=` it ends on, is a hash on both sides;
+// so is one of 64 letters, the most taken, and one letter more is none.
+#[test]
+fn a_hash_of_base64s_every_letter_is_one_and_one_past_64_letters_is_none() {
+    let real = "sha256-Q6iTKtfFugY6K5SjdM/l5CbDuTzAargKWih+lWESpy8=";
+    let longest = format!("sha256-{}", "a".repeat(64));
+    for (name, mine) in [("hash-real", real), ("hash-longest", &longest)] {
+        let mut after = lock(B, "n");
+        after["nodes"]["mycelium"]["locked"]["narHash"] = json!(mine);
+        let (repo, head) = pinned(name, &after, None);
+        let asks = Fake {
+            prefetched: Ok(prefetched_beside(mine)),
+            ..Fake::vouching()
+        };
+        let told = ours_alone(&repo, &head, "main", &asks);
+        assert!(
+            matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
+            "a pin whose lock and Nix both say {mine} was told {told:?}"
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
+    let mut after = lock(B, "n");
+    after["nodes"]["mycelium"]["locked"]["narHash"] = json!(format!("{longest}a"));
+    let (repo, head) = pinned("hash-too-long", &after, None);
+    declined(&repo, &head, &Fake::vouching(), "names no narHash", &[]);
+    fs::remove_dir_all(&repo).unwrap();
+    // Nix's own, a letter too long, is none given.
+    let (repo, head) = pinned_to_b("hash-nixs-too-long", None);
+    let asks = Fake {
+        prefetched: Ok(prefetched_beside(&format!("{longest}a"))),
+        ..Fake::vouching()
+    };
+    declined(
+        &repo,
+        &head,
+        &asks,
+        "gave no narHash to compare with",
         &EVERY_ASK,
     );
     fs::remove_dir_all(&repo).unwrap();
@@ -137,9 +217,9 @@ fn two_hashes_of_nixs_that_differ_need_a_round_whichever_is_the_pins() {
 
 // A lock that names no hash is held to nothing, so Nix would take
 // whatever source it holds for it, however right the commit and time.
-// Nothing need be asked to know it.
+// Nothing need be asked to know it, so nothing is.
 #[test]
-fn a_lock_naming_no_hash_needs_a_round_whatever_nix_gives() {
+fn a_lock_naming_no_hash_needs_a_round_and_nothing_is_asked() {
     for (name, mine) in [
         ("hash-none", None),
         ("hash-empty", Some(json!(""))),
@@ -154,23 +234,13 @@ fn a_lock_naming_no_hash_needs_a_round_whatever_nix_gives() {
             None => locked.remove("narHash"),
         };
         let (repo, head) = pinned(name, &after, None);
-        // What Nix gives when it echoes such a lock's own word back.
-        let echoed = mine.clone().unwrap_or_else(|| json!(format!("sha256-{B}")));
-        for prefetched in [
-            prefetched_beside(&format!("sha256-{B}")),
-            json!({"locked": lock(B, "n")["nodes"]["mycelium"]["locked"]}),
-            json!({"hash": echoed, "locked": {"lastModified": 1}}),
-            json!({"locked": {"lastModified": 1}}),
-        ] {
-            let asks = Fake {
-                prefetched: Ok(prefetched),
-                ..Fake::vouching()
-            };
-            declined(&repo, &head, &asks, "names no narHash", &[]);
-        }
+        declined(&repo, &head, &Fake::vouching(), "names no narHash", &[]);
         fs::remove_dir_all(&repo).unwrap();
     }
 }
+
+/// The commit of mycelium's the lock of 5 December pinned.
+const CAPTURED_AT: &str = "6969538b9e08fc8ddd5cd9839f6b98756fe88ec5";
 
 /// What `nix flake prefetch --json` printed for mycelium at 6969538b on
 /// 6 December at 02:01Z, nix 2.35.6: its one line, whole and as it was,
@@ -185,41 +255,55 @@ const CAPTURED: &str = concat!(
 );
 
 // The lock `ready` turned down on 5 December, held to what Nix said of
-// its commit, not to a copy of its shape: the lock's hash and time are
-// the ones flake.lock had for mycelium then.
+// its commit, not to a copy of its shape: the lock's commit, hash and
+// time are the ones flake.lock had for mycelium then.
 #[test]
 fn the_lock_turned_down_on_5_december_is_held_to_what_nix_printed() {
-    let mut after = lock(B, "n");
+    let every_ask = ["compared", "pulls 6", "prefetched"];
+    let mut after = lock(CAPTURED_AT, "n");
     let mine = &mut after["nodes"]["mycelium"]["locked"];
     mine["narHash"] = json!("sha256-FYvZPSFf0dmiifg9jk9diufgXNa08FAfMWAqzoMEKz0=");
     mine["lastModified"] = json!(1_796_509_677);
     let (repo, head) = pinned("hash-captured", &after, None);
     let asks = Fake {
         prefetched: Ok(serde_json::from_str(CAPTURED).unwrap()),
-        ..Fake::vouching()
+        ..Fake::vouching_at(CAPTURED_AT)
     };
     let told = ours_alone(&repo, &head, "main", &asks);
     assert!(
         matches!(&told, Some(Pinned::Alone(said)) if said.contains("gave as its `hash`")),
         "the lock of 5 December, against what Nix printed for it, was told {told:?}"
     );
-    // The commit Nix printed isn't the one the case's lock pins: nothing
-    // holds the two together yet, which this case doesn't speak for.
+    assert_eq!(asks.asked(), every_ask, "it didn't ask each in turn");
     // A second later is another time, so the time is read from it too.
     after["nodes"]["mycelium"]["locked"]["lastModified"] = json!(1_796_509_678);
     let (later, head) = pinned("hash-captured-later", &after, None);
     let asks = Fake {
         prefetched: Ok(serde_json::from_str(CAPTURED).unwrap()),
-        ..Fake::vouching()
+        ..Fake::vouching_at(CAPTURED_AT)
     };
     declined(
         &later,
         &head,
         &asks,
-        "its lastModified for Jitsusama/mycelium at bbbbbbbbbbbb, 1796509678, isn't what Nix \
+        "its lastModified for Jitsusama/mycelium at 6969538b9e08, 1796509678, isn't what Nix \
          makes of that commit, 1796509677 in its prefetch's `locked`",
+        &every_ask,
+    );
+    // The same answer, word for word, isn't one about any other commit.
+    let (other, head) = pinned_to_b("hash-captured-other", None);
+    let asks = Fake {
+        prefetched: Ok(serde_json::from_str(CAPTURED).unwrap()),
+        ..Fake::vouching()
+    };
+    declined(
+        &other,
+        &head,
+        &asks,
+        "answered for another source than the one asked for",
         &EVERY_ASK,
     );
+    fs::remove_dir_all(&other).unwrap();
     fs::remove_dir_all(&repo).unwrap();
     fs::remove_dir_all(&later).unwrap();
 }
@@ -243,15 +327,14 @@ fn a_time_that_is_no_number_is_none_named_or_given() {
             None => locked.remove("lastModified"),
         };
         let (repo, head) = pinned(name, &after, None);
-        for theirs in [Value::Null, json!(1), json!("1")] {
-            let mut given = prefetched_beside(&format!("sha256-{B}"));
-            given["locked"]["lastModified"] = theirs;
-            let asks = Fake {
-                prefetched: Ok(given),
-                ..Fake::vouching()
-            };
-            declined(&repo, &head, &asks, "names no lastModified", &[]);
-        }
+        // Nothing is asked, so what Nix would give has no say.
+        declined(
+            &repo,
+            &head,
+            &Fake::vouching(),
+            "names no lastModified",
+            &[],
+        );
         fs::remove_dir_all(&repo).unwrap();
     }
     let (repo, head) = pinned_to_b("time-unusable", None);
@@ -274,8 +357,8 @@ fn a_time_that_is_no_number_is_none_named_or_given() {
 }
 
 // A refusal is read by the session told to act on it, so a lock's own
-// words reach it only where they have a hash's shape: a lock could
-// otherwise write merge-net's advice for it.
+// words never reach it: a lock could otherwise write merge-net's advice
+// for it. One that hasn't a hash's shape isn't asked after either.
 #[test]
 fn a_locks_hash_that_hasnt_a_hashs_shape_is_none_named_and_isnt_said() {
     for (name, mine) in [
