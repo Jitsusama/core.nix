@@ -833,8 +833,11 @@ const CHANGES_HELD: i64 = 7 * DAY;
 /// sits and never by what the key holds: a miss's key is its owner's own
 /// words, and one worded as a median's name and what went wrong read as
 /// an ask of changes, so it would close a day on with no check merged.
+/// An entry with no owner asks nobody of their changes, whatever its
+/// key ends with.
 fn asks_of_changes(key: &str, owner: &str) -> bool {
     key.strip_suffix(owner)
+        .filter(|_| !owner.is_empty())
         .and_then(|key| key.strip_suffix(':'))
         .and_then(|measure| measure.strip_prefix("clean:"))
         .and_then(|named| named.rsplit_once(':'))
