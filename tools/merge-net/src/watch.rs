@@ -7300,6 +7300,50 @@ mod tests {
         );
     }
 
+    // A pin ask ended early leaves its fetcher cache, a copy of the
+    // pinned repo, and the next pin ask may be days off: the round
+    // removes one left over an hour ago and says how many went, held
+    // or not, as a held net is when one would sit longest, and says
+    // nothing in a round that found none.
+    #[test]
+    fn a_round_removes_the_fetcher_caches_pin_asks_left_and_says_how_many() {
+        let state = state("sweeps-pin-caches");
+        let world = Stand {
+            held: Some("a reboot".into()),
+            ..Stand::default()
+        };
+        let caches = state.root.join("pin-caches");
+        let (old, young) = (
+            caches.join("merge-net-prefetch-1-0-1"),
+            caches.join("merge-net-prefetch-2-0-1"),
+        );
+        for left in [&old, &young] {
+            fs::create_dir_all(left.join("nix")).unwrap();
+        }
+        fs::File::open(&old)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - Duration::from_hours(3))
+            .unwrap();
+        let said = || {
+            fs::read_to_string(state.root.join("logs/net.log"))
+                .unwrap_or_default()
+                .matches("fetcher caches that pin asks ended early left")
+                .count()
+        };
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert!(
+            !old.exists() && young.exists(),
+            "a round didn't remove the cache left hours ago, or removed one left just now"
+        );
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains("removed 1 fetcher caches that pin asks ended early left"),
+            "the round didn't say how many caches it removed: {log}"
+        );
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(said(), 1, "a round that removed no cache said it had");
+    }
+
     #[test]
     fn a_net_another_build_replaced_finishes_its_round_and_hands_over_after_it() {
         // On 15 November switch968 installed #4740's build at about 08:25
