@@ -213,7 +213,8 @@ pub fn placed(
         for one in named {
             let behind = one
                 .own
-                .is_none_or(|own| target.is_some_and(|target| own > target));
+                // REDMUT: a change at the target is said
+                .is_none_or(|own| target.is_some_and(|target| own >= target));
             let Some(holder) = holder(&one.files, &judged.folders, owner).filter(|_| behind) else {
                 continue;
             };
