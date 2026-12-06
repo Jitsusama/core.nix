@@ -948,6 +948,20 @@ mod tests {
         room
     }
 
+    /// `room` as one this node reached as no worker, a room by what it
+    /// declares of itself alone, as a room's own node holds the rooms
+    /// beside it and itself.
+    fn declared(mut room: Machine) -> Machine {
+        room.worker = false;
+        room.declared = Some(
+            serde_json::from_value(json!({
+                "reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
+            }))
+            .expect("what a machine declares"),
+        );
+        room
+    }
+
     /// Kestrel, then four rooms: tern linking two, wren one, gull none,
     /// and heron out of reach since it said it links tern.
     fn net_of_rooms() -> Vec<Machine> {
@@ -1051,12 +1065,44 @@ mod tests {
             ],
             "{drawn}"
         );
-        // With no room in reach there is no net to say.
+        // Fewer than two rooms in reach make no net to say.
         let mut gone = room("tern", &["wren"]);
         gone.state = Readiness::Stopped;
-        let drawn = table(&[kestrel(), osprey(), gone], &[], &look(120));
+        for rooms in [
+            vec![kestrel(), osprey(), gone.clone()],
+            vec![kestrel(), room("wren", &[]), gone],
+        ] {
+            let drawn = table(&rooms, &[], &look(120));
+            assert!(
+                !drawn.contains("Rooms in reach") && !drawn.contains("links"),
+                "{drawn}"
+            );
+        }
+    }
+
+    #[test]
+    fn drawn_by_a_room_s_own_node_the_rows_count_and_no_line_says_the_net() {
+        // A room's node holds neither its own links nor a room's link
+        // with it: wren and gull link tern here, and say only each
+        // other.
+        let beside = [
+            declared(room("wren", &["gull"])),
+            declared(room("gull", &["wren"])),
+        ];
+        let from_tern: Vec<Machine> = std::iter::once(declared(room("tern", &[])))
+            .chain(beside.clone())
+            .collect();
+        let drawn = table(&from_tern, &[], &look(120));
         assert!(
-            !drawn.contains("Rooms in reach") && !drawn.contains("links"),
+            drawn.contains("\nwren     ready  1 ") && drawn.contains("\ngull     ready  1 "),
+            "each room's row says what it said:\n{drawn}"
+        );
+        assert!(!drawn.contains("Rooms in reach"), "{drawn}");
+        // The same two from a machine that is no room are a net.
+        let from_kestrel: Vec<Machine> = std::iter::once(kestrel()).chain(beside).collect();
+        let drawn = table(&from_kestrel, &[], &look(120));
+        assert!(
+            drawn.contains("\nRooms in reach that link another room themselves: 2 of 2.\n"),
             "{drawn}"
         );
     }
@@ -1088,25 +1134,29 @@ mod tests {
         );
         // A room is one by what it declares too, as where this node is
         // a room itself and reached it as no worker.
-        let mut declared = room("wren", &["tern"]);
-        declared.worker = false;
-        declared.declared = Some(
-            serde_json::from_value(json!({
-                "reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
-            }))
-            .expect("what a machine declares"),
-        );
-        let beside = [kestrel(), room("tern", &["wren"]), declared];
+        let beside = [
+            kestrel(),
+            room("tern", &["wren"]),
+            declared(room("wren", &["tern"])),
+        ];
         assert_eq!(counted(&beside).as_deref(), Some("themselves: 2 of 2."));
     }
 
     #[test]
     fn one_room_names_the_machines_it_links_and_the_build_it_took() {
+        // As a node keeps it, so the words drawn are the fact's own.
+        let took = |ended: &str, why: Option<&str>| {
+            crate::take::Taken {
+                kind: crate::take::Kind::Mycelium,
+                path: "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0".into(),
+                ended: ended.to_owned(),
+                why: why.map(str::to_owned),
+                at: "2026-11-12T16:40:07Z".to_owned(),
+            }
+            .value()
+        };
         let mut tern = room("tern", &["gull", "wren"]);
-        tern.taken = Some(json!({
-            "kind": "mycelium", "ended": "took", "at": "2026-11-12T16:40:07Z",
-            "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0",
-        }));
+        tern.taken = Some(took(crate::take::TOOK, None));
         assert_eq!(
             one(&tern, &look(100)),
             "tern (worker)  ready\n\
@@ -1116,22 +1166,21 @@ mod tests {
              \x20 disk      130 of 994 GB\n\
              \x20 power     battery 100%\n\
              \x20 links     gull, wren\n\
-             \x20 taken     0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, took 16:40\n\
+             \x20 taken     mycelium 0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, took 16:40\n\
              \x20 measured  16:59\n\
              \x20 tern is a worker machine: all it says of itself, its costs included, is its own \
              word\n"
         );
-        tern.taken = Some(json!({
-            "kind": "mycelium", "ended": "pointed back", "at": "2026-11-12T16:40:07Z",
-            "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0",
-            "why": "its health never came",
-        }));
+        tern.taken = Some(took(
+            crate::take::POINTED_BACK,
+            Some("its health never came"),
+        ));
         tern.state = Readiness::Unreachable;
         let drawn = one(&tern, &look(120));
         assert!(
             drawn.contains(
-                "  taken     0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, pointed back 16:40: \
-                 its health never came\n"
+                "  taken     mycelium 0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, pointed back \
+                 16:40: its health never came\n"
             ),
             "{drawn}"
         );
@@ -1139,6 +1188,48 @@ mod tests {
             !drawn.contains("  links "),
             "out of reach, it links none now:\n{drawn}"
         );
+    }
+
+    #[test]
+    fn a_take_says_each_part_its_fact_holds_and_nothing_where_it_holds_none() {
+        let said = |taken: serde_json::Value| {
+            let mut tern = room("tern", &[]);
+            tern.taken = Some(taken);
+            one(&tern, &look(100))
+                .lines()
+                .find_map(|line| line.strip_prefix("  taken     "))
+                .map(str::to_owned)
+        };
+        // A harness's take names no build its node runs; its kind says so.
+        assert_eq!(
+            said(
+                json!({"kind": "harness", "ended": "took", "at": "2026-11-12T16:40:07Z",
+                "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-harness"})
+            )
+            .as_deref(),
+            Some("harness 0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-harness, took 16:40")
+        );
+        assert_eq!(
+            said(json!({"kind": "mycelium", "path": "", "ended": "unproved",
+                "why": "its link couldn't be pointed back"}))
+            .as_deref(),
+            Some("mycelium, unproved: its link couldn't be pointed back"),
+            "no path and no time"
+        );
+        assert_eq!(
+            said(json!({"ended": "let go", "at": "no time"})).as_deref(),
+            Some("let go"),
+            "neither what it took nor a time that reads"
+        );
+        assert_eq!(
+            said(json!({"path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0"}))
+                .as_deref(),
+            Some("0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-mycelium-0.1.0, ended"),
+            "a build and no word of how its take ended"
+        );
+        for nothing in [json!({}), json!("took"), json!({"why": "no more", "at": 7})] {
+            assert_eq!(said(nothing.clone()), None, "{nothing} drew a line");
+        }
     }
 
     #[test]
