@@ -46,9 +46,12 @@
 //! more for cache nobody has read in ten minutes, unless jobs fills that
 //! step inside one look. The slice and each cgroup are read again before
 //! each ask, since an ask can take a second. A cgroup asked isn't asked
-//! again for [`AGAIN`], whatever it kept, nor is anything under it or
-//! above it, so cache still being written back at an ask is taken at a
-//! later one, and memory reclaim can't take isn't asked for every look.
+//! again for [`AGAIN`], whatever it kept, nor is anything under it, so
+//! cache still being written back at an ask is taken at a later one, and
+//! memory reclaim can't take isn't asked for every look. One above it
+//! that comes due is asked at once, for what it holds then: held back,
+//! it would shadow siblings never asked, and siblings asked in turn
+//! could hold it back for good, with the cache charged to it alone.
 //!
 //! What's mapped is left out because nothing runs in an ended cgroup, so
 //! its mapped pages are mapped by work elsewhere, and a reclaim aimed at
@@ -329,8 +332,7 @@ impl Giver {
 
     /// The highest cgroup of each branch idle [`IDLE_FOR`] at `now`, since
     /// one asked gives back what those under it hold, by path. One asked
-    /// lately isn't due, nor is one under it or above it, so a branch is
-    /// asked once in [`AGAIN`].
+    /// lately isn't due, nor is one under it.
     fn due(&self, now: Instant) -> Vec<PathBuf> {
         let idle: HashSet<&Path> = self
             .idle
@@ -338,28 +340,16 @@ impl Giver {
             .filter(|(_, idle)| now.saturating_duration_since(idle.since) >= IDLE_FOR)
             .map(|(cgroup, _)| cgroup.as_path())
             .collect();
-        let slice = self.slice.as_path();
-        let asked: HashSet<&Path> = self.asked.keys().map(PathBuf::as_path).collect();
-        let above_asked: HashSet<&Path> = self
-            .asked
-            .keys()
-            .flat_map(move |cgroup| {
-                cgroup
-                    .ancestors()
-                    .skip(1)
-                    .take_while(move |above| *above != slice)
-            })
-            .collect();
         let mut due = Vec::new();
         for &cgroup in &idle {
-            if asked.contains(cgroup) || above_asked.contains(cgroup) {
+            if self.asked.contains_key(cgroup) {
                 continue;
             }
             let shadowed = cgroup
                 .ancestors()
                 .skip(1)
-                .take_while(|above| *above != slice)
-                .any(|above| idle.contains(above) || asked.contains(above));
+                .take_while(|above| *above != self.slice)
+                .any(|above| idle.contains(above) || self.asked.contains_key(above));
             if !shadowed {
                 due.push(cgroup.to_path_buf());
             }
@@ -745,15 +735,22 @@ mod tests {
     }
 
     #[test]
-    fn a_parent_waits_again_after_a_cgroup_under_it_is_asked() {
-        let (_own, jobs) = jobs("parent-waits");
+    fn a_parent_coming_due_after_a_cgroup_under_it_is_asked_is_asked_at_once() {
+        let (_own, jobs) = jobs("parent-due");
         let tier = jobs.join("jobs-work-tier.slice");
         let ended = tier.join("jobs-work-tier-ended.slice");
         let working = tier.join("jobs-work-tier-working.slice");
-        cgroup(&tier, 9 * GIB, 4 * GIB, 100, true);
+        cgroup(&tier, 9 * GIB, 7 * GIB, 100, true);
         cgroup(&ended, 5 * GIB, 4 * GIB, 30, false);
-        cgroup(&working, 4 * GIB, 1, 70, true);
-        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        cgroup(&working, 4 * GIB, 3 * GIB, 70, true);
+        // The ended quest gives back all it was asked, and the tier with it.
+        let tier_given = tier.clone();
+        let (mut giver, asked) = giver(&jobs, move |asked_of, bytes| {
+            if asked_of.ends_with("jobs-work-tier-ended.slice") {
+                cgroup(&tier_given, 5 * GIB, 7 * GIB - bytes, 100, false);
+            }
+            Ok(())
+        });
         let began = Instant::now();
         giver.step(began);
         // The sibling ends five minutes in, so the tier's clock starts then.
@@ -762,17 +759,50 @@ mod tests {
         let sibling_ended = began + Duration::from_mins(5);
         giver.step(sibling_ended);
         giver.step(began + IDLE_FOR);
-        giver.step(sibling_ended + IDLE_FOR);
         assert_eq!(
             asks(&asked),
             vec![("jobs-work-tier-ended.slice".to_owned(), 4 * GIB)],
-            "the tier was asked inside AGAIN of a cgroup under it"
+            "the quest idle IDLE_FOR wasn't asked alone while the tier was short of it"
+        );
+        giver.step(sibling_ended + IDLE_FOR);
+        assert_eq!(
+            asks(&asked),
+            vec![
+                ("jobs-work-tier-ended.slice".to_owned(), 4 * GIB),
+                ("jobs-work-tier.slice".to_owned(), 3 * GIB)
+            ],
+            "the tier wasn't asked as it came due, for what it held then"
+        );
+    }
+
+    #[test]
+    fn what_is_under_a_cgroup_asked_waits_again_after_it_runs_work() {
+        let (_own, jobs) = jobs("under-asked");
+        let quest = jobs.join("jobs-work-quest.slice");
+        let first = quest.join("run-1.scope");
+        let second = quest.join("run-2.scope");
+        cgroup(&quest, 6 * GIB, 5 * GIB, 30, false);
+        cgroup(&first, 3 * GIB, 2 * GIB, 10, false);
+        cgroup(&second, 3 * GIB, 3 * GIB, 20, false);
+        let (mut giver, asked) = giver(&jobs, |_, _| Ok(()));
+        let began = Instant::now();
+        giver.step(began);
+        giver.step(began + IDLE_FOR);
+        // A command runs and ends in the first, so the quest's clock starts
+        // again while the second's holds.
+        ran(&first, 11, false);
+        ran(&quest, 31, false);
+        giver.step(began + IDLE_FOR + EVERY);
+        assert_eq!(
+            asks(&asked),
+            vec![("jobs-work-quest.slice".to_owned(), 5 * GIB)],
+            "a cgroup under one asked was asked inside AGAIN"
         );
         giver.step(began + IDLE_FOR + AGAIN);
         assert_eq!(
             asks(&asked).last(),
-            Some(&("jobs-work-tier.slice".to_owned(), 4 * GIB)),
-            "the tier wasn't asked once AGAIN had passed"
+            Some(&("run-2.scope".to_owned(), 3 * GIB)),
+            "the cgroup under one asked wasn't asked once AGAIN had passed"
         );
     }
 
