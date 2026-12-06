@@ -185,9 +185,12 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
                 "{why} for an hour, so what was built waits in the store for the next ask"
             ));
         }
-        if said.as_ref().map(|(said, _)| said) != Some(&why) {
+        // Said again only when what holds it changes, not each time a
+        // check's own words beside it do, as a count or a time in them.
+        let holds = without_its_saying(&why).to_owned();
+        if said.as_ref().map(|(said, _)| said) != Some(&holds) {
             eprintln!("the switch waits while {why}");
-            said = Some((why, busy));
+            said = Some((holds, busy));
         }
         thread::sleep(WAITS_EVERY);
     }
@@ -196,7 +199,9 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
 
 /// Why a wait last held by `busy` ended after `waited`, `follower` saying
 /// whether only the follower has asked still: a person asked, its time ran
-/// out, or it no longer says so. K205V7 found on 5 December that the line
+/// out, or its check no longer holds it, which a check of someone at
+/// the machine does with the person still there when the switch would
+/// restart nothing they use. K205V7 found on 5 December that the line
 /// saying a switch goes named none of these, so a wait that ended for its
 /// limit read the same as one Joel ended by leaving.
 fn the_wait_ended(busy: &Busy, waited: Duration, follower: bool) -> String {
@@ -207,8 +212,13 @@ fn the_wait_ended(busy: &Busy, waited: Duration, follower: bool) -> String {
         Some(most) if waited >= Duration::from_secs(most) => {
             format!("it may wait {most} s at most while {}", busy.why)
         }
-        _ => format!("nothing says {} any more", busy.why),
+        _ => format!("the check that {} no longer holds it", busy.why),
     }
+}
+
+/// What holds a switch, without the words its check said beside it.
+fn without_its_saying(why: &str) -> &str {
+    why.split_once(", saying ").map_or(why, |(holds, _)| holds)
 }
 
 /// What `busy` says the machine is busy with, if anything, telling it the
@@ -333,13 +343,38 @@ mod tests {
     }
 
     #[test]
-    fn a_wait_its_command_let_go_of_says_nothing_holds_it() {
+    fn a_wait_past_its_limit_says_how_long_it_may_last() {
+        let ended = the_wait_ended(
+            &someone_here(Some(2700), true),
+            Duration::from_secs(2701),
+            false,
+        );
+        assert_eq!(
+            ended,
+            "it may wait 2700 s at most while someone is at the machine"
+        );
+    }
+
+    #[test]
+    fn a_wait_its_command_let_go_of_says_its_check_no_longer_holds_it() {
         let ended = the_wait_ended(
             &someone_here(Some(2700), false),
             Duration::from_secs(90),
             true,
         );
-        assert_eq!(ended, "nothing says someone is at the machine any more");
+        assert_eq!(
+            ended,
+            "the check that someone is at the machine no longer holds it"
+        );
+    }
+
+    #[test]
+    fn what_holds_a_switch_leaves_out_its_check_s_words() {
+        assert_eq!(
+            without_its_saying("a call is on, saying 3 people"),
+            "a call is on"
+        );
+        assert_eq!(without_its_saying("a call is on"), "a call is on");
     }
 
     #[test]
@@ -353,6 +388,9 @@ mod tests {
     fn a_wait_every_ask_keeps_isnt_ended_by_a_person_asking() {
         let busy = someone_here(None, true);
         let ended = the_wait_ended(&busy, Duration::from_secs(90), false);
-        assert_eq!(ended, "nothing says someone is at the machine any more");
+        assert_eq!(
+            ended,
+            "the check that someone is at the machine no longer holds it"
+        );
     }
 }

@@ -10,9 +10,11 @@
 # restarted the shell and dictation then, perhaps under Joel's eyes. A
 # screen something keeps awake never locks, and someone watching or
 # listening is there. A session signed out is gone from logind, so it
-# holds nothing, as does one logind says is closing, whose processes
-# outlived its sign-out; root reads no file an account wrote but the
-# mark's name. A machine with neither has nobody at it.
+# holds nothing, as does one logind says is closing and no longer the
+# active one on its seat, whose processes outlived its sign-out; one
+# closing but still active, as one whose sign-in died under a desktop
+# that runs outside it, counts as it is. Root reads no file an account
+# wrote but the mark's name. A machine with neither has nobody at it.
 #
 #   someone-is-here.sh
 #
@@ -45,12 +47,13 @@ sessions=$(loginctl list-sessions --no-legend)
 ids=$(awk '{ print $1 }' <<< "${sessions}")
 while IFS= read -r id; do
   [[ -n ${id} ]] || continue
-  said=$(loginctl show-session "${id}" -p Class -p Type -p Remote -p LockedHint -p State)
+  said=$(loginctl show-session "${id}" -p Class -p Type -p Remote -p LockedHint -p State -p Active)
   class=''
   type=''
   remote=''
   locked=''
   state=''
+  active=''
   while IFS='=' read -r key value; do
     case ${key} in
       Class) class=${value} ;;
@@ -58,17 +61,20 @@ while IFS= read -r id; do
       Remote) remote=${value} ;;
       LockedHint) locked=${value} ;;
       State) state=${value} ;;
+      Active) active=${value} ;;
       *) ;;
     esac
   done <<< "${said}"
+  # Said on one line, as its callers keep only the last.
   if [[ -z ${class} || -z ${type} || -z ${remote} || -z ${locked} ]]; then
-    echo "logind didn't say session ${id}'s class, type, remote and lock: ${said}" >&2
+    echo "logind didn't say session ${id}'s class, type, remote and lock: ${said//$'\n'/, }" >&2
     exit 2
   fi
   # Only a person's own session on this machine's screens counts: not an
   # account's manager, a login over the network, a text console or one
-  # signed out and closing.
-  if [[ ${class} != user || ${remote} != no || ${state} == closing ]]; then
+  # signed out, closing and no longer active.
+  if [[ ${class} != user || ${remote} != no ]] \
+    || [[ ${state} == closing && ${active} != yes ]]; then
     continue
   fi
   case ${type} in

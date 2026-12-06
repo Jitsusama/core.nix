@@ -69,17 +69,35 @@ waits() {
   exit 0
 }
 
+# Runs the command given, with no input and its output dropped, keeping
+# how it ended in `answer` and the last line of its error stream that
+# isn't blank in `last`, control bytes left out, so a wait it causes says
+# why. Nothing is written to a file, and no more than two lines are kept,
+# however much it says; update-to-main cuts the line the journal keeps.
+asking() {
+  local said
+  said=$({
+    local ended=0
+    "$@" 2>&1 > /dev/null < /dev/null || ended=$?
+    printf '\nended %s\n' "${ended}"
+  } | tr -d '\000-\010\013-\037\177' | grep -v '^[[:space:]]*$' | tail -n 2)
+  answer=${said##*ended }
+  last=
+  if [[ ${said} == *$'\n'* ]]; then
+    last=${said%%$'\n'*}
+  fi
+}
+
 # Whether someone is there is someone-is-here.sh's, as without
 # switchesWhileHere, so the two never differ on it. It asks logind twice
 # a session, a second at most on a loaded machine, so ten of the 25
 # seconds are ample, and one that hangs is ended rather than left behind
 # once update-to-main kills this.
-here=0
-UPDATE_TO_MAIN_RUNTIME=${runtime} timeout -k 2 10 @here@ || here=$?
-case ${here} in
+UPDATE_TO_MAIN_RUNTIME=${runtime} asking timeout -k 2 10 @here@
+case ${answer} in
   0) ;;
   1) goes ;;
-  *) waits "it couldn't tell whether someone is at the machine: it ended ${here}" ;;
+  *) waits "it couldn't tell whether someone is at the machine: it ended ${answer}${last:+, saying ${last}}" ;;
 esac
 
 system=${UPDATE_TO_MAIN_SYSTEM:-}
@@ -364,11 +382,7 @@ fi
 say list "update-to-main: the switch to ${system} would stop or restart only ${rest:-nothing}, none it spares, so it goes with someone at the machine once none of its checks waits"
 
 words=${list}.words
-# What a check last said on its error stream, which a wait it couldn't
-# tell for names, cut to 200 characters, so the journal says why it
-# ended as it did rather than only its number.
-checksaid=${list}.check-said
-temporaries+=("${words}" "${checksaid}")
+temporaries+=("${words}")
 count=$(jq '.waitsWhile | length' "${settings}")
 for ((check = 0; check < count; check++)); do
   # A word is ended by NUL, so one holding a newline stays one word.
@@ -376,15 +390,11 @@ for ((check = 0; check < count; check++)); do
   mapfile -d '' -t command < "${words}"
   why=$(jq -r --argjson at "${check}" '.waitsWhile[$at].why' "${settings}")
   budget
-  answer=0
-  timeout -k 2 "${left}" "${command[@]}" < /dev/null > /dev/null 2> "${checksaid}" || answer=$?
+  asking timeout -k 2 "${left}" "${command[@]}"
   case ${answer} in
     0) waits "${why}" ;;
     1) ;;
-    *)
-      last=$(tail -n 1 "${checksaid}" | cut -c 1-200)
-      waits "it can't tell whether ${why}: it ended ${answer}${last:+, saying ${last}}"
-      ;;
+    *) waits "it can't tell whether ${why}: it ended ${answer}${last:+, saying ${last}}" ;;
   esac
 done
 
