@@ -1152,6 +1152,99 @@ mod tests {
         );
     }
 
+    /// A start of nothing, under the asker's name `once` for it.
+    fn a_start(once: Option<&str>) -> Start {
+        Start {
+            title: None,
+            owner: None,
+            work: wanting_gcloud(),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: once.map(str::to_owned),
+            zone: None,
+            made_by: None,
+        }
+    }
+
+    // 6 December 2026, 16:55:50Z, on two proof rooms: the end of a hold
+    // failed in 17 ms, "the link to ... dropped before it answered", as
+    // a newer link with that room took over from the one the ask was
+    // written into, whose far end was going and never read it. The same
+    // ask 38 s later ended the hold. So an ask that is safe made twice
+    // is asked once more where another link reaches the machine by then.
+    #[tokio::test]
+    async fn an_ask_its_link_dropped_is_asked_once_more_of_a_link_that_took_over() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let unheld: Reply = Err("kestrel holds no h-1".to_owned());
+        let dropped = "the link to kestrel dropped before it answered";
+        let (mut older, _going) = asks.reach("kestrel", there.clone());
+
+        // An end its link drops, with no other reaching kestrel, is told
+        // so as it always was, and not asked of that link again.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        drop(asked_by(&mut older, &mut ending).await);
+        let why = ending.await.expect_err("no answer came");
+        assert!(why.starts_with(dropped), "its asker is told so: {why}");
+        assert!(older.try_recv().is_err(), "and that link isn't asked again");
+
+        // Another link takes kestrel's asks over as the first drops one:
+        // the end is asked once more, of that one, and answered by it.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        let first = asked_by(&mut older, &mut ending).await;
+        let (mut newer, _taking) = asks.reach("kestrel", there.clone());
+        drop(first);
+        let again = asked_by(&mut newer, &mut ending).await;
+        let same = matches!(&again.asked, Asked::End { held, .. } if held == "h-1");
+        assert!(same, "the same end is asked of the link that took over");
+        let _ = again.answer.send(unheld.clone());
+        assert_eq!(ending.await, unheld, "and what that link answers is told");
+
+        // Once more, and no more: dropped by that one too, with a third
+        // reaching kestrel by then, its asker is told.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        let first = asked_by(&mut newer, &mut ending).await;
+        let (mut third, _holds_third) = asks.reach("kestrel", there.clone());
+        drop(first);
+        let second = asked_by(&mut third, &mut ending).await;
+        let (mut fourth, _holds_fourth) = asks.reach("kestrel", there.clone());
+        drop(second);
+        let why = ending.await.expect_err("no answer came");
+        assert!(
+            why.starts_with(dropped),
+            "twice dropped, it is told so: {why}"
+        );
+        assert!(fourth.try_recv().is_err(), "and it is asked no third time");
+
+        // A start is asked again only under a name it is started once
+        // by: any other would start a second session.
+        for once in [Some("s-1"), None] {
+            let (mut before, _holds_before) = asks.reach("kestrel", there.clone());
+            let mut starting = std::pin::pin!(async {
+                let started = asks.ask("kestrel", a_start(once)).await;
+                started.unwrap_or_else(|unsent| Err(unsent.why))
+            });
+            let first = asked_by(&mut before, &mut starting).await;
+            let (mut after, _holds_after) = asks.reach("kestrel", there.clone());
+            drop(first);
+            if once.is_some() {
+                let again = asked_by(&mut after, &mut starting).await;
+                assert!(matches!(again.asked, Asked::Start(_)), "a start again");
+                let _ = again.answer.send(unheld.clone());
+            }
+            let came = starting.await;
+            assert_eq!(
+                came == unheld,
+                once.is_some(),
+                "a start is asked again only under a once name: {came:?}"
+            );
+            assert!(after.try_recv().is_err(), "and no more than once more");
+        }
+    }
+
     // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB
     // that takes up to 13 seconds to cross the slowest link, after the
     // 25 seconds the answering end gives its node, and it may follow
