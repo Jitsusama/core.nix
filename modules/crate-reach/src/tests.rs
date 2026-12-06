@@ -439,12 +439,14 @@ fn a_search_that_complained_or_ended_strangely_is_no_reading() {
     );
     // Git takes a word that starts with a dash for an option
     // wherever it stands, and this one has it search the files
-    // on disk: a reading, of no commit.
+    // on disk: a reading, of no commit. Such a word never reaches
+    // git: what it said then names no commit, and is refused for
+    // that, but another option's answer need not be.
     let read = Crates::read(&top.0, "--untracked").map(|crates| crates.reads);
     assert!(
-        matches!(&read, Err(why) if why.contains("--untracked"))
+        matches!(&read, Err(why) if why.contains("--untracked: a word that starts with a dash"))
             && Crates::at(&top.0, "--untracked").reads.is_empty(),
-        "a word git takes for an option was read as a commit: {read:?}"
+        "a word git takes for an option was read as a commit, or handed to git: {read:?}"
     );
 }
 
