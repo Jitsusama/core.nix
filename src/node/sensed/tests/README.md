@@ -31,7 +31,12 @@ a module of `tests.rs` that shares its helpers:
   a unit back; a node whose tray lanes say into tells no room; and
   an answer is cut to its most lines and its longest line, the
   units it says shut counted in, saying the count its last line
-  moved at.
+  moved at. What a room asks of is kept five minutes past its ask,
+  in place of what it asked of that source before and for 4,096
+  units over every room, each source apart: a line said of it is
+  held though no cell here senses it, a full tray lets it go no
+  sooner than what a cell senses, and says how much of it is held
+  for rooms alone.
 - `sources.rs`: a source the machine's table says. A line is held to
   the table's kinds, one outside them refused whole and said once with
   a count; what rested is taken up again only under a table that

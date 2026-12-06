@@ -1,7 +1,11 @@
 //! What a room is told of the units its own cells sense: asked only
 //! by the node's own process, of units this machine opens to every
 //! cell, each that moved after the room's count, cut to what one
-//! answer holds.
+//! answer holds. And what the node keeps of an ask: the units asked
+//! of, five minutes on, so what is said of them meanwhile is held
+//! for the room though no cell here senses them.
+
+use std::time::Duration;
 
 use super::*;
 use crate::wire::Request;
@@ -45,8 +49,14 @@ fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
 /// What `shared` answers the room wren, asking of `units` of
 /// `source` after the count `after`.
 fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], after: u64) -> Reply {
+    asks_as(shared, "wren", source, units, after)
+}
+
+/// What `shared` answers `room`, asking of `units` of `source` after
+/// the count `after`.
+fn asks_as(shared: &Shared<Memory>, room: &str, source: &str, units: &[&str], after: u64) -> Reply {
     shared.answer(Request::RoomSenses {
-        room: "wren".to_owned(),
+        room: room.to_owned(),
         source: source.to_owned(),
         units: units.iter().map(|unit| (*unit).to_owned()).collect(),
         after,
@@ -60,6 +70,15 @@ fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], after: u64) ->
 fn told(shared: &Shared<Memory>, units: &[&str], after: u64) -> (Vec<Value>, u64, Vec<String>) {
     match asks_of(shared, "changes", units, after) {
         Ok(Response::RoomSensed { lines, count, shut }) => (lines, count, shut),
+        other => panic!("a room's ask is answered what it senses: {other:?}"),
+    }
+}
+
+/// The lines of what `shared` answers `room` asking of `units` of
+/// changes after `after`.
+fn told_to(shared: &Shared<Memory>, room: &str, units: &[&str], after: u64) -> Vec<Value> {
+    match asks_as(shared, room, "changes", units, after) {
+        Ok(Response::RoomSensed { lines, .. }) => lines,
         other => panic!("a room's ask is answered what it senses: {other:?}"),
     }
 }
@@ -421,5 +440,260 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
     assert!(
         why.contains("is no unit of threads"),
         "and a unit of another source asked beside it refuses the ask: {why}"
+    );
+}
+
+#[tokio::test]
+async fn a_unit_only_a_room_asks_of_is_kept_as_it_is_said_and_told_to_the_room() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    assert_eq!(
+        told(&shared, &[TERN], 0),
+        (Vec::new(), 0, Vec::new()),
+        "no cell here senses tern, so nothing of it is held yet"
+    );
+    let shut = |unit: String| json!({"unit": unit, "fields": {"draft": "no"}});
+    let (skiffs, ospreys) = (shut(format!("{SKIFF}/3")), shut(format!("{OSPREY}/4")));
+    assert_eq!(
+        told_to(&shared, "heron", &[SKIFF, OSPREY], 0),
+        [json!(null); 0],
+        "and skiff and osprey are shut to a room"
+    );
+
+    let said = found(
+        tray,
+        &[line(12, json!({"draft": "no"})), skiffs, ospreys],
+        2,
+    );
+
+    assert_eq!(
+        (said.moved, said.unwanted, said.fed.len()),
+        (1, 2, 0),
+        "a line of what a room asked of is kept though no cell here senses it and none is \
+         fed, and one of a unit answered shut is kept for no room, whether the table \
+         opens it to unfenced cells or to fenced ones"
+    );
+    assert_eq!(
+        told(&shared, &[TERN], 0),
+        (
+            vec![tells(12, json!({"draft": "no"}), false)],
+            1,
+            Vec::new()
+        ),
+        "so the room is told it as it next asks"
+    );
+    assert_eq!(
+        told(&shared, &[TERN], 0).0.len(),
+        1,
+        "and again where it asks again after the same count, as it does when an answer \
+         never reached it: nothing told is marked as told"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_a_room_asks_of_is_kept_five_minutes_past_its_ask_and_no_longer() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    told(&shared, &[TERN], 0);
+    tokio::time::advance(Duration::from_secs(200)).await;
+    told(&shared, &[TERN], 0);
+    tokio::time::advance(Duration::from_secs(299)).await;
+    assert_eq!(
+        found(tray, &[line(12, json!({"draft": "no"}))], 2).moved,
+        1,
+        "a second short of five minutes after a room last asked, what it asked of is \
+         kept, though its ask before is long past its five"
+    );
+    tokio::time::advance(Duration::from_secs(1)).await;
+    let late = found(tray, &[line(12, json!({"draft": "yes"}))], 3);
+    assert_eq!(
+        (late.moved, late.unwanted),
+        (0, 1),
+        "at five minutes a room that asked nothing since senses nothing here"
+    );
+}
+
+#[tokio::test]
+async fn a_rooms_later_ask_of_a_source_takes_the_place_of_its_last() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    let change = |number: u32| format!("{TERN}/{number}");
+    told(&shared, &[&change(12)], 0);
+    told_to(&shared, "heron", &[&change(14)], 0);
+    told(&shared, &[&change(13)], 0);
+    let says = |draft: &str| {
+        let lines = [12, 13, 14].map(|number| line(number, json!({"draft": draft})));
+        let said = found(tray, &lines, 2);
+        (said.moved, said.unwanted)
+    };
+    assert_eq!(
+        says("no"),
+        (2, 1),
+        "a room senses what it last asked of and no longer what it asked of before, and \
+         another room's ask stands beside it"
+    );
+    assert_eq!(
+        told_to(&shared, "wren", &[], 0),
+        [json!(null); 0],
+        "a room asking of nothing is told nothing"
+    );
+    assert_eq!(
+        says("yes"),
+        (1, 2),
+        "and senses nothing after, where the other room's ask stands still"
+    );
+}
+
+#[tokio::test]
+async fn what_a_room_asks_of_one_source_stands_beside_what_it_asks_of_another() {
+    let (room, thread) = (
+        "threads/harbour/rooms/C0123ABCD",
+        "threads/harbour/rooms/C0123ABCD/1796497200.000200",
+    );
+    let dir = tempfile::tempdir().expect("a folder");
+    let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {
+        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "fields": {"latest": "stamp", "replies": "count"},
+    }}});
+    let shared = asked_under(dir.path(), &table);
+    let tray = &shared.sensing.tray;
+    let says = |replies: u32| {
+        let fields = json!({"latest": "1796497260.000300", "replies": replies});
+        let said = [json!({"unit": thread, "fields": fields})];
+        let taken = tray
+            .found("threads", &said, 2_000)
+            .expect("its lines are read");
+        (taken.moved, taken.unwanted)
+    };
+    told(&shared, &[TERN], 0);
+
+    asks_of(&shared, "threads", &[room], 0).expect("its ask of threads is answered");
+
+    assert_eq!(says(2), (1, 0), "what it asks of threads is kept");
+    assert_eq!(
+        found(tray, &[line(12, json!({"draft": "no"}))], 3).moved,
+        1,
+        "and its ask of threads took no place of its ask of changes"
+    );
+    asks_of(&shared, "threads", &[], 0).expect("its ask of nothing is answered");
+    assert_eq!(
+        says(3),
+        (0, 1),
+        "asking nothing of threads, it senses none of it"
+    );
+    assert_eq!(
+        found(tray, &[line(12, json!({"draft": "yes"}))], 4).moved,
+        1,
+        "where what it asks of changes stands still"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_rooms_of_a_node_ask_of_4096_units_between_them_at_most() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    for room in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, room, &many, 0);
+    }
+    let past = format!("{TERN}/5000");
+    let why = asks_as(&shared, "siskin", "changes", &[&past], 0).expect_err("one too many");
+    assert!(
+        why.contains("at most 4096 units between them") && !why.contains(TERN),
+        "a fifth room's one unit is past what a node keeps for its rooms, said with no \
+         unit back: {why}"
+    );
+    assert_eq!(
+        found(
+            &shared.sensing.tray,
+            &[line(5000, json!({"draft": "no"}))],
+            2
+        )
+        .unwanted,
+        1,
+        "and an ask refused keeps nothing of what it named"
+    );
+    assert_eq!(
+        told_to(&shared, "wren", &many, 0),
+        [json!(null); 0],
+        "a room asking again of what it asks of adds nothing"
+    );
+    told_to(&shared, "plover", &many[..1023], 0);
+    assert_eq!(
+        told_to(&shared, "siskin", &many[..1], 0),
+        [json!(null); 0],
+        "and where another asks of one fewer, there is room for the one"
+    );
+    tokio::time::advance(Duration::from_secs(300)).await;
+    assert_eq!(
+        told_to(&shared, "siskin", &many, 0),
+        [json!(null); 0],
+        "five minutes on, with no receptor having said a line since, an ask lets go of \
+         what no room asked of meanwhile, so there is room for all it names"
+    );
+}
+
+#[tokio::test]
+async fn a_full_tray_says_how_much_of_it_is_held_for_rooms_alone() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[TERN]), 1_000);
+    for part in (1..=4096).collect::<Vec<u32>>().chunks(1024) {
+        let lines: Vec<Value> = part
+            .iter()
+            .map(|number| line(*number, json!({"draft": "no"})))
+            .collect();
+        assert_eq!(found(tray, &lines, 2).moved, 1024, "the tray fills");
+    }
+    told(&shared, &[TERN], 0);
+    // The cell turns to skiff, so only a room senses any change of tern.
+    tray.stand(&one(&[SKIFF]), 3_000);
+    let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
+
+    let said = found(tray, &[skiffs], 4);
+
+    assert_eq!(
+        (said.moved, said.refused),
+        (0, 1),
+        "what a room asks of is let go for no cell's unit"
+    );
+    assert!(
+        said.why[0].contains("4096 of them for rooms alone"),
+        "so why the cell's unit isn't kept says how much is held for rooms and no cell \
+         of this machine: {:?}",
+        said.why
+    );
+}
+
+#[tokio::test]
+async fn a_unit_a_room_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_senses() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[TERN]), 1_000);
+    for part in (1..=4096).collect::<Vec<u32>>().chunks(1024) {
+        let lines: Vec<Value> = part
+            .iter()
+            .map(|number| line(*number, json!({"draft": "no"})))
+            .collect();
+        assert_eq!(found(tray, &lines, 2).moved, 1024, "the tray fills");
+    }
+    let kept = format!("{TERN}/7");
+    assert_eq!(told(&shared, &[&kept], 0).0.len(), 1, "a room asks of one");
+    // The cell turns to skiff, so no cell senses any change of tern.
+    tray.stand(&one(&[SKIFF]), 3_000);
+    let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
+
+    assert_eq!(found(tray, &[skiffs], 4).moved, 1, "room is made for it");
+
+    assert_eq!(
+        told(&shared, &[TERN], 0).0,
+        [tells(7, json!({"draft": "no"}), false)],
+        "what went to make it is what neither a cell nor a room senses"
     );
 }
