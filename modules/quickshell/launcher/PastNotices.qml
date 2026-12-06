@@ -48,7 +48,7 @@ Provider {
         paced: provider.launcher
         maker: provider
         make: (row, key) => provider.made(mixed, row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // Now's Desktop, the unread and those read while Joel looks, each
     // read one saying so. Watched only while the launcher is open, since
@@ -59,11 +59,11 @@ Provider {
 
         socket: provider.socket
         place: "notices-desktop"
-        live: provider.launcher?.open ?? false
+        live: provider.launcherOpen
         paced: provider.launcher
         maker: provider
         make: (row, key) => provider.made(desktop, row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // For You's History, the read, each saying how and when it was done
     // with, "read here 14:02", newest done first, a page at a time as the
@@ -79,7 +79,7 @@ Provider {
         paced: provider.launcher
         maker: provider
         make: (row, key) => provider.made(past, row, key)
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     Connections {
         target: past
@@ -638,7 +638,7 @@ Provider {
     Binding {
         target: Notices
         property: "gathered"
-        value: provider.launcher !== null && provider.launcher.open
+        value: provider.launcher !== null && provider.openHere()
             && provider.launcher.held.some(step => step.row.from === provider
                 || step.row.gathers === true)
     }

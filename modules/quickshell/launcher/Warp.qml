@@ -76,7 +76,7 @@ Provider {
     readonly property int keptOutside: 60000
 
     // Whether anyone can see what it says, so it's watched only then.
-    readonly property bool shown: launcher !== null && launcher.open
+    readonly property bool shown: launcher !== null && openHere()
         && (launcher.answer?.live === provider || launcher.placed.includes("warp")
             || launcher.held.some(step => step.row.asker === provider))
 

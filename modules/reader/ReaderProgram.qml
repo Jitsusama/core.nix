@@ -50,7 +50,7 @@ Provider {
 
     // Whether the reader's own step is held, from Programs or from the
     // top, and whether its places were read since the launcher opened.
-    readonly property bool steppedIn: (launcher?.open ?? false)
+    readonly property bool steppedIn: openHere()
         && (launcher?.held ?? []).some(step => step.row?.key === `program:${provider.program}`)
     property bool lookedSince: false
 

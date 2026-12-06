@@ -7958,14 +7958,50 @@ mod tests {
         })
     }
 
+    /// Lets `turn` go at once, by unlocking it. A run another test spawns
+    /// while a turn is held forks with the turn's file open, and a lock
+    /// let go only by closing its file stays held until that run execs,
+    /// so a turn a test closed may read as held for a moment on a busy
+    /// builder. One unlocked is free whatever still has its file open.
+    fn let_go(turn: &fs::File) {
+        turn.unlock().expect("the turn, let go");
+    }
+
+    /// Whether `turn` is held elsewhere now. One found free is taken to
+    /// find it so, and let go at once ([`let_go`]).
+    fn held_elsewhere(turn: &fs::File) -> bool {
+        match turn.try_lock() {
+            Ok(()) => {
+                let_go(turn);
+                false
+            }
+            Err(why) => matches!(why, fs::TryLockError::WouldBlock),
+        }
+    }
+
     /// How many of the given turns in `folder` are held elsewhere now.
     fn given_held(folder: &Path) -> usize {
         (1..=UPLOADS)
             .filter(|turn| {
                 fs::File::open(folder.join(format!("uplink-given-{turn}")))
-                    .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+                    .is_ok_and(|file| held_elsewhere(&file))
             })
             .count()
+    }
+
+    /// How many of the given turns in `folder` are still held once a
+    /// copy has ended, looked at every 50 ms until none is, for up to
+    /// 10 s. The copy's waiter lets its given turn go by closing its
+    /// file, which a run forked meanwhile holds until it execs
+    /// ([`let_go`]), and no test can unlock it in the waiter's place.
+    fn given_held_once_ended(folder: &Path) -> usize {
+        let began = std::time::Instant::now();
+        let mut held = given_held(folder);
+        while held != 0 && began.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(50));
+            held = given_held(folder);
+        }
+        held
     }
 
     #[test]
@@ -7998,9 +8034,9 @@ mod tests {
             "a copy that went on past its turn didn't end as it would have"
         );
         assert_eq!(
-            given_held(folder.path()),
+            given_held_once_ended(folder.path()),
             0,
-            "a copy that ended still holds its given turn"
+            "a copy that ended still holds its given turn 10 s on"
         );
         let holder = fs::read_to_string(folder.path().join("uplink-given-1")).unwrap_or_default();
         assert!(
@@ -8051,7 +8087,7 @@ mod tests {
         // Past its lease, kept, and then one of the given turns frees,
         // late enough that what it held reads apart from its lease.
         std::thread::sleep(Duration::from_millis(2500));
-        drop(given.remove(1));
+        let_go(&given.remove(1));
         let held = held_for(&other, began);
         assert!(
             held >= Duration::from_millis(2400) && held < Duration::from_millis(3900),
@@ -8100,7 +8136,7 @@ mod tests {
         for (turn, about) in held.iter().zip(["to b1", "to b2", "to b3"]) {
             holding(turn, about);
         }
-        drop(held.remove(1));
+        let_go(&held.remove(1));
         let named = holders(folder.path(), "uplink", &every_turn());
         let pid = std::process::id();
         assert_eq!(
@@ -8136,19 +8172,10 @@ mod tests {
         for turn in &held {
             holding(turn, "to b1");
         }
+        held.iter().for_each(let_go);
         drop(held);
         let looking = fs::File::open(folder.path().join("uplink-1")).expect("a turn");
-        // A run another test spawns as these turns are held forks with their
-        // files open, and holds their locks until it execs, so a turn this
-        // test let go may still be held for a moment on a busy builder.
-        let began = std::time::Instant::now();
-        while looking.try_lock_shared().is_err() {
-            assert!(
-                began.elapsed() < Duration::from_secs(5),
-                "a turn let go couldn't be looked at 5 s on"
-            );
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        looking.try_lock_shared().expect("the turn, looked at");
         let elsewhere = tempfile::tempdir().expect("a folder elsewhere");
         let other = fs::File::create(elsewhere.path().join("held")).expect("a file");
         other.try_lock().expect("the file, held");
@@ -8159,15 +8186,9 @@ mod tests {
             folder.path().join("uplink-2"),
         )
         .expect("a link");
-        // As above: a turn let go may still read as held for a moment.
-        let began = std::time::Instant::now();
-        let mut named = holders(folder.path(), "uplink", &every_turn());
-        while named != "none of them named" && began.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(50));
-            named = holders(folder.path(), "uplink", &every_turn());
-        }
         assert_eq!(
-            named, "none of them named",
+            holders(folder.path(), "uplink", &every_turn()),
+            "none of them named",
             "a turn only looked at, or a link to one held elsewhere, was named"
         );
         drop((looking, other));
@@ -8448,7 +8469,7 @@ mod tests {
             !waiting.is_finished(),
             "it didn't wait on the turns that open"
         );
-        drop(held.remove(1));
+        let_go(&held.remove(1));
         let (had, said) = waiting.join().expect("the waiter");
         assert!(
             had && said.len() == 2
@@ -8649,7 +8670,7 @@ mod tests {
         said_thrice
             .recv_timeout(Duration::from_secs(20))
             .expect("three lines said while it waited");
-        drop(held.remove(0));
+        let_go(&held.remove(0));
         let (had, said) = waiting.join().expect("the waiter");
         let pid = std::process::id();
         let named = format!("pid {pid}, copying up to b1");
@@ -8874,7 +8895,7 @@ mod tests {
         let taken = |turn: u32| {
             let file = fs::File::open(folder.path().join(format!("uplink-{turn}")))
                 .expect("a turn's file");
-            matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+            held_elsewhere(&file)
         };
         let small = turn_in(
             folder.path(),
@@ -8929,7 +8950,7 @@ mod tests {
             (had.is_some(), said)
         });
         std::thread::sleep(Duration::from_millis(300));
-        drop(held.remove(0));
+        let_go(&held.remove(0));
         let (had, said) = waiting.join().expect("the waiter");
         let pid = std::process::id();
         assert!(
@@ -9003,7 +9024,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         // Not the one the old code waited on, pid % UPLOADS + 1.
         let other = usize::try_from((std::process::id() + 1) % UPLOADS).expect("a turn");
-        drop(held.remove(other));
+        let_go(&held.remove(other));
         let began = std::time::Instant::now();
         while !waiting.is_finished() && began.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(50));

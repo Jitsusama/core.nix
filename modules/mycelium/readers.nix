@@ -135,7 +135,12 @@ in
       description = ''
         How many seconds pass between the reader's rounds, a minute at
         least: each round it asks the nodes what their cells sense of
-        `changes` and reads only the hosts that hold some of it.
+        `changes` and reads only the hosts that hold some of it. A node
+        that gives no answer to that, as one starting gives none, fails
+        no round while the next still comes within 300 s of its first
+        silence, so past 300 here a silent node fails its first. One
+        that doesn't take what was found for it fails its round at
+        once.
       '';
     };
     hosts = lib.mkOption {

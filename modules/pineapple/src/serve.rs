@@ -118,9 +118,11 @@ const STEP: Duration = Duration::from_secs(6);
 /// How often the other machines are given the stops they lack: a stop
 /// heard reaches them within this and a [`CARRY_STEP`] for each sixteen
 /// lacking it, since they're given it sixteen at a time, each lot waiting
-/// for the one before, and one that hangs then waits a minute; for a mesh
-/// of tens of machines, well inside the five minutes a stop has to land
-/// in.
+/// for the one before, and one that hangs then waits a minute before it's
+/// given a standing stop again, however long it has failed; for a mesh of
+/// tens of machines, well inside the five minutes a stop has to land in.
+/// Only a resume or an end waits longer, up to an hour, for a machine
+/// mycelium keeps saying it never ran on (src/pause/carry.rs).
 const CARRY_EVERY: Duration = Duration::from_secs(5);
 
 /// How long each machine is given to take a stop, longer than a pause's
@@ -254,7 +256,8 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let mut unlisted = Vec::new();
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
-        let (gives, listing) = carrier.carry(plan, state, host, now_ms(), &mut runs);
+        let at = now_ms();
+        let (gives, listing) = carrier.carry(plan, state, host, at, &mut runs);
         if listing != unlisted {
             for why in &listing {
                 eprintln!("<4>couldn't list every machine to give a stop: {why}");
@@ -262,19 +265,65 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
             unlisted = listing;
         }
         for one in gives {
-            let what = one.gift.said();
-            match one.failed {
-                None => eprintln!("gave {} {what} {}", one.machine, one.name),
-                Some(why) if one.machine.is_empty() => {
-                    eprintln!("<4>gave {what} {}, but {why}", one.name);
-                }
-                Some(why) => eprintln!(
-                    "<4>couldn't give {} {what} {}, tried again in a minute: {why}",
-                    one.machine, one.name
-                ),
-            }
+            let wait = carrier
+                .again_at(&one.machine, one.gift)
+                .map_or(0, |until| until.saturating_sub(at));
+            eprintln!("{}", carried_line(&one, wait));
         }
         std::thread::sleep(CARRY_EVERY);
+    }
+}
+
+/// The most characters of any one part a far machine may shape, its name
+/// or its words, that a journal line keeps: well under journald's 48K a
+/// line, past which it cuts a record of its own.
+const SAID_MOST: usize = 400;
+
+/// The journal line for `one`, given or not, where one that couldn't be
+/// given is tried again in `wait` milliseconds. It is one short line
+/// whatever the machine said there or calls itself: each run of control
+/// characters in its words or its name becomes a break or a space, and
+/// each is cut to [`SAID_MOST`] characters, so a far machine's output
+/// can't write journal lines, or priorities, of its own here.
+fn carried_line(one: &pause::carry::Carried, wait: u64) -> String {
+    let plain = |said: &str, gap: &str| {
+        let whole = said
+            .split(|each: char| each.is_control())
+            .filter(|piece| !piece.is_empty())
+            .collect::<Vec<_>>()
+            .join(gap);
+        match whole.char_indices().nth(SAID_MOST) {
+            Some((cut, _)) => format!("{}...", &whole[..cut]),
+            None => whole,
+        }
+    };
+    let what = one.gift.said();
+    let machine = plain(&one.machine, " ");
+    let name = plain(&one.name, " ");
+    match &one.failed {
+        None => format!("gave {machine} {what} {name}"),
+        Some(why) if one.machine.is_empty() => {
+            format!("<4>gave {what} {name}, but {}", plain(why, "; "))
+        }
+        Some(why) => format!(
+            "<4>couldn't give {machine} {what} {name}, tried again in {}: {}",
+            waited(wait),
+            plain(why, "; ")
+        ),
+    }
+}
+
+/// How long a machine waits to be tried again, said in whole minutes
+/// rounded up, as a journal line says it: "a minute", "8 minutes" or
+/// "an hour".
+fn waited(ms: u64) -> String {
+    const MINUTE_MS: u64 = 60_000;
+    if ms == pause::carry::AGAIN_MOST_MS {
+        return "an hour".to_owned();
+    }
+    match ms.div_ceil(MINUTE_MS).max(1) {
+        1 => "a minute".to_owned(),
+        minutes => format!("{minutes} minutes"),
     }
 }
 
@@ -701,6 +750,62 @@ fn dm(row: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wait_is_said_in_whole_minutes_rounded_up() {
+        let said: Vec<String> = [0, 60_000, 60_001, 480_000, 1_920_000, 3_600_000]
+            .into_iter()
+            .map(waited)
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "a minute",
+                "a minute",
+                "2 minutes",
+                "8 minutes",
+                "32 minutes",
+                "an hour"
+            ],
+            "as the journal says how long a machine waits to be tried again"
+        );
+    }
+
+    #[test]
+    fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
+        let failed = |machine: &str, why: &str| pause::carry::Carried {
+            name: "joel-1".to_owned(),
+            machine: machine.to_owned(),
+            gift: pause::carry::Gift::Stop,
+            failed: Some(why.to_owned()),
+        };
+        let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}(exit status: 255)";
+        assert_eq!(
+            carried_line(&failed("mac\nfake", why), pause::carry::AGAIN_MS),
+            "<4>couldn't give mac fake the stop joel-1, tried again in a minute: \
+             mycelium: nowhere; <3>forged; [2Kwiped; (exit status: 255)",
+            "every control character a far machine says is a break, never a line"
+        );
+
+        let flood = format!("{}<0>forged", "x".repeat(60_000));
+        let line = carried_line(&failed(&"m".repeat(60_000), &flood), 0);
+        assert!(
+            line.len() < 1_000 && !line.contains("<0>"),
+            "a part past the bound is cut, so journald never cuts a record of its own \
+             at a place the machine chose: {} characters",
+            line.len()
+        );
+
+        let given = pause::carry::Carried {
+            failed: None,
+            ..failed("x\n<3>forged", "")
+        };
+        assert_eq!(
+            carried_line(&given, 0),
+            "gave x <3>forged the stop joel-1",
+            "a machine's name is one line though it took what it was given"
+        );
+    }
 
     #[test]
     fn a_notice_that_cant_be_sent_is_tried_again_then_told_unknocked() {

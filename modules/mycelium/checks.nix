@@ -33,13 +33,15 @@ let
   };
   # Each word a unit can say of itself by which systemd has another
   # unit's stop or start stop it, or stops it once nothing wants it
-  # (systemd.unit(5)). What another unit says of this one, as its
+  # (systemd.unit(5)); `RequiresMountsFor` is among them, requiring
+  # a path's mounts. What another unit says of this one, as its
   # `Conflicts` or `PropagatesStopTo`, is in that unit's words and
   # read by nothing here.
   stoppedWithAnother = [
     "PartOf"
     "BindsTo"
     "Requires"
+    "RequiresMountsFor"
     "Requisite"
     "Conflicts"
     "StopPropagatedFrom"
@@ -4365,6 +4367,17 @@ onLinux {
           # The reader's main with a line OF its own in place of each
           # that gives the patience, which `patient` must refuse.
           impatient = of: !patient (lib.replaceStrings [ "patience: Patience::default()," ] [ of ] main);
+          # The same with OF in place of the first such line alone, a
+          # later round keeping its default: refused by the counts,
+          # some line still giving the default.
+          impatientAtOne =
+            of:
+            let
+              given = "patience: Patience::default(),";
+              parts = lib.splitString given main;
+            in
+            lib.length parts > 2
+            && !patient (lib.head parts + of + lib.concatStringsSep given (lib.tail parts));
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -4393,6 +4406,9 @@ onLinux {
         && impatient "patience: Patience { saying: LONG, ..Patience::default() },"
         && impatient "patience,"
         && impatient ""
+        && impatientAtOne "patience: Patience { saying: LONG, ..Patience::default() },"
+        && impatientAtOne "patience,"
+        && impatientAtOne ""
         && !patient ""
         && !patient (main + "    let other = Round {\n")
         && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
@@ -4419,6 +4435,7 @@ onLinux {
         && !stays (stands.Unit // { PartOf = [ "other.service" ]; })
         && !stays (stands.Unit // { BindsTo = [ "other.service" ]; })
         && !stays (stands.Unit // { Requires = [ "other.service" ]; })
+        && !stays (stands.Unit // { RequiresMountsFor = [ "/mnt" ]; })
         && !stays (stands.Unit // { Requisite = [ "other.service" ]; })
         && !stays (stands.Unit // { Conflicts = [ "other.service" ]; })
         && !stays (stands.Unit // { StopPropagatedFrom = [ "other.service" ]; })
@@ -5329,6 +5346,7 @@ onLinux {
         && unkept (unit: unit // { X-RestartIfChanged = true; })
         && unkept (unit: unit // { X-Restart-Triggers = [ "/nix/store/lend" ]; })
         && unkept (unit: unit // { Requires = [ "mover.service" ]; })
+        && unkept (unit: unit // { RequiresMountsFor = [ "/mnt" ]; })
         && unkept (unit: unit // { PartOf = [ "mover.service" ]; })
         && unkept (unit: unit // { BindsTo = [ "mover.service" ]; })
         && unkept (unit: unit // { Requisite = [ "mover.service" ]; })
@@ -5780,8 +5798,10 @@ onLinux {
   # hands it what was found, in mycelium's words and not its own: its unit
   # gives the source and the realms, and sense-reader's round.rs the words
   # between them. So the locked mycelium is run on both for every realm,
-  # with no node to answer: words it takes end 1 saying no node answers,
-  # and words it doesn't end as a usage error. Every error of mycelium's
+  # with no node to answer: words it takes end 1 on a first line that
+  # opens `mycelium: no node answers at `, which is how round.rs knows a
+  # node that gave no answer from any other failure of mycelium's, and
+  # words it doesn't end as a usage error. Every error of mycelium's
   # ends 1, so what it said is held too: a source or a realm it won't
   # take would end 1 as well. A reader ahead of the mycelium that hears
   # it fails here then, not as rounds that each say nothing was read. It
@@ -5944,7 +5964,7 @@ onLinux {
         run "$@"
         case $ended in
           1)
-            grep -q 'no node answers' told || {
+            head -n 1 told | grep -q '^mycelium: no node answers at ' || {
               echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
               cat told
               exit 1

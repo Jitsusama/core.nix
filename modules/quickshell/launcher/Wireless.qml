@@ -110,7 +110,7 @@ Provider {
             return false;
         if (terminalLooks)
             return true;
-        if (!launcher.open)
+        if (!provider.openHere())
             return false;
         const held = launcher.held ?? [];
         if (held.length > 0)
@@ -160,7 +160,7 @@ Provider {
         ahead: provider.ahead
         make: (row, key) => provider.madeFrom(row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
         insideAfterActs: true
         // Signing in opens wifid's page through niri (SignIn.qml), which
         // no act form says.
@@ -426,13 +426,14 @@ Provider {
         if (!launcher)
             return "";
         const network = row => row?.key === `wifi:${row?.network}`;
-        const step = launcher.open ? launcher.held.find(step => network(step.row)) : undefined;
+        const open = provider.openHere();
+        const step = open ? launcher.held.find(step => network(step.row)) : undefined;
         const walked = step?.row ?? (launcher.terminalSees?.walked ?? []).find(network);
         if (walked)
             return walked.network;
         // A row elsewhere drawing that row's drawer as its own, as Now's
         // Wi-Fi does (Now.qml's borrows), looks at it too.
-        const selected = launcher.open ? launcher.selected : null;
+        const selected = open ? launcher.selected : null;
         // Wi-Fi's own row reads the network joined, for placePlate.
         if (selected?.key === `collection:${settings.name}` && Wifi.joined)
             return Wifi.joined.network;
@@ -445,7 +446,7 @@ Provider {
     // The network whose row is selected, joined or not, so its parts are
     // ready by the time it's stepped into.
     readonly property string selected: {
-        const at = provider.launcher?.open ? provider.launcher.selected : null;
+        const at = provider.openHere() ? provider.launcher?.selected : null;
         return at?.key === `wifi:${at?.network}` ? at.network : "";
     }
 
@@ -454,7 +455,7 @@ Provider {
     // key draws them in its own frame rather than a round trip on ("→
     // Network" took 112 ms on 2026-11-13, wifid telling it 46 ms after the
     // key's work).
-    readonly property string joinedAhead: on && (provider.launcher?.open ?? false)
+    readonly property string joinedAhead: on && provider.openHere()
         ? Wifi.joined?.network ?? "" : ""
 
     // The networks wifid is told are ahead, so it reads their links and
@@ -474,7 +475,7 @@ Provider {
     // ask. With the launcher open, its own looks keep the list, and a
     // terminal asks for none.
     stillReading: looking !== "" && ready.inside(keyOf(looking)).length === 0
-        || terminalLooks && !(launcher?.open ?? false) && on && Wifi.described
+        || terminalLooks && !launcherOpen && on && Wifi.described
             && Wifi.nearby.length === 0 && (lookedFrom === -1 || lookedFrom === Wifi.looks)
 
     function search(typed) {

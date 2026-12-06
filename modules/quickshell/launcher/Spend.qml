@@ -78,7 +78,7 @@ Provider {
         beside: ["summary"]
         make: (row, key) => provider.made(ready, row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     ReadyRows {
         id: quiet
@@ -87,7 +87,7 @@ Provider {
         beside: ["summary"]
         make: (row, key) => provider.made(quiet, row, key)
         maker: provider
-        drawn: provider.launcher?.open ?? false
+        drawn: provider.launcherOpen
     }
     // What the daemon serves, for a reader told of each change it hears.
     readonly property alias served: ready

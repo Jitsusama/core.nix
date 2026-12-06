@@ -127,15 +127,18 @@ pub const MEASURES: &[Measure] = &[
         bar: None,
         floor: 1.0,
     },
-    // A design whose pieces stand alone lets a change touch few files.
+    // A design whose pieces stand alone lets a change touch few files;
+    // its tests, notes and locks aren't counted, nor a change of those
+    // alone (code-health's merges.rs). Counted so, a repository reads 2
+    // to 5 files, so one file more is a move.
     Measure {
         key: "code.*.files-per-change",
         axis: "organization",
         evidence: HEALTH,
-        says: "median count of files a merged change touched",
+        says: "median count of files of behaviour among merged changes that touched any",
         unit: " files",
         bar: None,
-        floor: 2.0,
+        floor: 1.0,
     },
 ];
 
