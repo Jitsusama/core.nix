@@ -1,0 +1,259 @@
+# Each call to mycelium in core's tree that no other check asks of the
+# locked program, for checks.nix's mycelium-takes-its-callers-words: the
+# file it's in, its marks (its text, each as that file writes it, so a call
+# that changes fails until its row does), the command it means, and its
+# words as it hands them over, a stand-in for each value. omni's routes,
+# the node's own flags, the link key's and the changes reader's are held
+# by their own checks, and quickshell's `cells` by omni's.
+{
+  realm,
+  says,
+  owned,
+  evented,
+}:
+let
+  # The portal's join by host, whose words its formatter parts by lines.
+  joinsByHost = "\"attach\",\n            \"--host\",";
+  holds = file: marks: command: words: {
+    inherit
+      file
+      marks
+      command
+      words
+      ;
+  };
+in
+[
+  # The hourly paid tell and the balance unit.
+  (holds ./tells-paid.sh [ "balance --hours 1)" ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--hours"
+      "1"
+    ]
+  ))
+  (holds ./tells-paid.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "fyi"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
+  (holds ./home.nix [ "\"balance\"\n    \"--follow\"" ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--follow"
+    ]
+  ))
+  # How each receptor stands, and the words slack, repos and
+  # call-transcripts add.
+  (holds ../receptor-say/src/lib.rs [
+    "\"receptors\".to_owned()"
+    "\"say\".to_owned()"
+    "\"--state\".to_owned()"
+    "\"--hour\".to_owned()"
+    "\"--today\".to_owned()"
+    "\"--addressed\".to_owned()"
+    "\"--every\".to_owned()"
+    "\"--pid\".to_owned()"
+    "[\"--owner\", owner]"
+    "[\"--item\", item.as_str()]"
+  ] "receptors say" (says "slack" "reading" ++ owned))
+  (holds ../dictation/src/bin/call-transcripts/receptor.rs [
+    "OsString::from(\"--event\")"
+  ] "receptors say" (says "calls" "quiet" ++ evented))
+  # The jobs sorter's reading of a call elsewhere.
+  (holds ../slices/jobs-sorter/src/elsewhere.rs [ ".arg(\"machines\")" ".arg(\"--socket\")" ]
+    "machines"
+    (
+      realm
+      ++ [
+        "machines"
+        "--socket"
+        "/run/mycelium.sock"
+      ]
+    )
+  )
+  # A Mac's sessions coming back after a reboot.
+  (holds ../sessions-come-back/src/main.rs [ "&[\"holds\".into()]" ] "holds" (realm ++ [ "holds" ]))
+  (holds ../sessions-come-back/src/main.rs [ "&[\"sessions\".into()]" ] "sessions" (
+    realm ++ [ "sessions" ]
+  ))
+  (holds ../sessions-come-back/src/main.rs [ "\"start\",\n        \"--need\"," "\"--folder\"," ]
+    "start"
+    (
+      realm
+      ++ [
+        "start"
+        "--need"
+        "machine=somewhere"
+        "--folder"
+        "/home/someone"
+      ]
+    )
+  )
+  # pineapple's pause, which names the realm after the command.
+  (holds ../pineapple/src/pause/reach.rs [ "&[\"starts\", \"list\"]" ] "starts" (
+    [
+      "starts"
+      "list"
+    ]
+    ++ realm
+  ))
+  (holds ../pineapple/src/pause/reach.rs [ "&[\"starts\", \"stop\"]" ] "starts" (
+    [
+      "starts"
+      "stop"
+    ]
+    ++ realm
+  ))
+  (holds ../pineapple/src/pause/reach.rs [ "&[\"starts\", \"resume\"]" ] "starts" (
+    [
+      "starts"
+      "resume"
+    ]
+    ++ realm
+  ))
+  (holds ../pineapple/src/pause/reach.rs [ "&[\"sessions\"]" ] "sessions" ([ "sessions" ] ++ realm))
+  (holds ../pineapple/src/pause/reach.rs [ "&[\"run\"]" "\"--need\".to_owned()" ] "run" (
+    [ "run" ]
+    ++ realm
+    ++ [
+      "--need"
+      "machine=somewhere"
+    ]
+  ))
+  # elsewhere's run of a job, and its placing of one.
+  (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
+    [
+      "run"
+      "--need"
+      "machine=somewhere"
+    ]
+    ++ realm
+    ++ [
+      "--folder"
+      "/home/someone/scratch"
+    ]
+  ))
+  (holds ../elsewhere/src/room.rs
+    [
+      "vec![\"place\".to_owned()]"
+      "\"--need\".to_owned()"
+      "\"--prefer\".to_owned()"
+      "\"--lasts\".to_owned()"
+    ]
+    "place"
+    (
+      [
+        "place"
+        "--need"
+        "machine=somewhere"
+        "--prefer"
+        "machine=elsewhere"
+        "--lasts"
+        "1h"
+      ]
+      ++ realm
+    )
+  )
+  # The portal's joining of a session.
+  (holds ../portal/src/cells.rs [ "&[\"attach\", held]" ] "attach" (
+    realm
+    ++ [
+      "attach"
+      "h1"
+    ]
+  ))
+  (holds ../portal/src/cells.rs [ joinsByHost "\"--session\"," ] "attach" (
+    realm
+    ++ [
+      "attach"
+      "--host"
+      "somewhere"
+      "--session"
+      "c1"
+    ]
+  ))
+  # The shell's sessions: a hold, a join, a placing and a start.
+  (holds ../quickshell/Sessions.qml [ "\"holds\", \"add\", \"--\"" ] "holds" (
+    realm
+    ++ [
+      "holds"
+      "add"
+    ]
+  ))
+  (holds ../quickshell/Sessions.qml [ "\"attach\", \"--host\"," "\"--session\", id]" ] "attach" (
+    realm
+    ++ [
+      "attach"
+      "--host"
+      "somewhere"
+      "--session"
+      "s1"
+    ]
+  ))
+  (holds ../quickshell/Sessions.qml [ "root.realm, \"place\"]" ] "place" (realm ++ [ "place" ]))
+  (holds ../quickshell/Sessions.qml
+    [
+      "realm, \"start\"]"
+      "[\"--need\", `machine="
+      "[\"--folder\", folder, \"--\"]"
+    ]
+    "start"
+    (
+      realm
+      ++ [
+        "start"
+        "--need"
+        "machine=somewhere"
+        "--folder"
+        "/home/someone"
+      ]
+    )
+  )
+  # cadence's reading of the machines, sessions and holds.
+  (holds ../cadence/src/hour.rs [ "&[\"--realm\", realm, \"machines\"]" ] "machines" (
+    realm ++ [ "machines" ]
+  ))
+  (holds ../cadence/src/hour.rs [ "&[\"--realm\", realm, \"sessions\"]" ] "sessions" (
+    realm ++ [ "sessions" ]
+  ))
+  (holds ../cadence/src/start.rs [ "vec![\"--realm\", realm, \"holds\"]" ] "holds" (
+    realm ++ [ "holds" ]
+  ))
+  (holds ../cadence/src/watch/down.rs [ "&[\"--realm\", realm, \"machines\"]" ] "machines" (
+    realm ++ [ "machines" ]
+  ))
+  # The Slack sense, asking what cells want and handing what it found.
+  (holds ../slack/src/sense.rs [ "self.mycelium(\"wants\"" "\"receptors\", act, SOURCE" ]
+    "receptors wants"
+    (
+      realm
+      ++ [
+        "receptors"
+        "wants"
+        "slack"
+      ]
+    )
+  )
+  (holds ../slack/src/sense.rs [ "self.mycelium(\"found\"" "\"receptors\", act, SOURCE" ]
+    "receptors found"
+    (
+      realm
+      ++ [
+        "receptors"
+        "found"
+        "slack"
+      ]
+    )
+  )
+]
