@@ -41,8 +41,8 @@ fn file(id: &str) -> String {
 /// mark, beside the store that asked to. Where the test needs to read
 /// through the end's own store, or to see what it says.
 fn end_serves(mesh: &Path, claims: &Path) -> (Folders, std::io::Result<()>) {
-    let laid = end_answers(mesh, claims);
     let store = Folders::open(mesh, claims).expect("the end's folders open");
+    let laid = store.keeps_copies();
     (store, laid)
 }
 

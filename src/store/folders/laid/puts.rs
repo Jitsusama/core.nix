@@ -56,21 +56,28 @@ impl Folders {
         // One that holds more than any laid file may says no words.
         // A `session` at its top is none of them: what is put never
         // says one, so an end from before that wrote one for a far
-        // end wrote these words but for it.
+        // end wrote these words but for it. Nor is where this machine
+        // heard it, which each link says by its own far end's name:
+        // the same line sent again by another machine is the same.
+        let words = |mut said: Value| {
+            if let Some(words) = said.as_object_mut() {
+                words.remove("session");
+                words.remove("heardFrom");
+            }
+            said
+        };
+        let put = words(body.clone());
         let same = |folder: &Folder| {
             let laid = folder.stands_within(file, LAID_MOST).ok().flatten();
             let laid = laid.and_then(|laid| serde_json::from_slice::<Value>(&laid).ok());
-            laid.is_some_and(|mut laid| {
-                if let Some(words) = laid.as_object_mut() {
-                    words.remove("session");
-                }
-                laid == *body
-            })
+            laid.is_some_and(|laid| words(laid) == put)
         };
         let new = !folders().any(same);
         // A file of this account's own that others may write in
         // place, where the close is at its strictest, is one this
-        // node left unread: written over, it is told of again.
+        // node left unread: written over, it is read. It is told of
+        // only where its words are new, since the end that wrote the
+        // file woke its sessions then.
         let unread = || self.strict() && folders().any(|folder| folder.loose(file));
         if new || unread() {
             write_in(messages, file, body)?;

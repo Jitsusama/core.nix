@@ -111,9 +111,12 @@ impl Folders {
     /// instead. What another account wrote into either before now is
     /// read as it was. It is
     /// marked among the claims before anything is taken and never done
-    /// again, however it went: a file found so later is one another
-    /// account may have written and named since, and is judged as any
-    /// laid is.
+    /// again once the mark stands, however it went: a file found so
+    /// later is one another account may have written and named since,
+    /// and is judged as any laid is. Only an answering end that finds
+    /// it marked and no mark laid does it again, since until the mark
+    /// such a file was read as the account's own all along
+    /// ([`Folders::keeps_copies`]).
     pub(in crate::store::folders) fn first_closed(&self, closed: &Folder, kind: &str, what: &str) {
         let mark = format!("{kind}.first-closed");
         let began = match self.begins(&mark, what) {
@@ -161,18 +164,27 @@ impl Folders {
     /// would be refused there for good. Marked as that opening is,
     /// under [`JUDGED`]: what another account laid after it was
     /// judged as it came, and the opening at the strictest takes
-    /// none of it after all. Nothing where it has begun.
-    pub(in crate::store::folders) fn others_first(&self, closed: &Folder) {
+    /// none of it after all. Nothing where it has begun, nor where
+    /// the opening at the strictest has: it comes after this one, so
+    /// its marker with none of this one's says other accounts' files
+    /// were judged since. It answers whether the opening at the
+    /// strictest may follow: not where this one couldn't be marked,
+    /// so the two wait together for an opening that can mark both.
+    pub(in crate::store::folders) fn others_first(&self, closed: &Folder) -> bool {
+        if std::fs::symlink_metadata(self.claims.join("messages.first-closed")).is_ok() {
+            return true;
+        }
         let began = match self.begins(JUDGED, "message") {
             Ok(Some(began)) => began,
-            Ok(None) => return,
+            Ok(None) => return true,
             Err(error) => {
                 said!(
                     "couldn't mark what other accounts laid in the message folder \
-                     as taken, so it is judged as any file laid is until an opening \
-                     that can, which takes it as it stands then: {error}"
+                     as taken, so it is judged as any file laid is, and nothing this \
+                     node's account wrote there is taken as it stood either, until \
+                     an opening that can mark it, which takes what stands then: {error}"
                 );
-                return;
+                return false;
             }
         };
         said!(
@@ -184,6 +196,7 @@ impl Folders {
         Self::takes_each(closed, false, &mut kept, &mut left, &mut unlisted);
         Self::says_taken("other accounts", (kept, left, unlisted));
         self.ends(JUDGED, "message", began);
+        true
     }
 
     /// Marks, under `mark` among the claims, that a first opening of
@@ -192,31 +205,46 @@ impl Folders {
     /// was ([`Self::cut_short`]); the fault where the marker can't
     /// be written, which says nothing of never. The marker is laid
     /// under its name only where none stands, so of two processes
-    /// that open at once one alone begins.
+    /// that open at once one alone begins. It looks before it
+    /// writes, so one marked already is found whether or not the
+    /// claims can be written; and it is staged in a file made new
+    /// under a name of its own, so nothing written since under that
+    /// name is the marker.
     fn begins(&self, mark: &str, what: &str) -> io::Result<Option<i64>> {
+        let marker = self.claims.join(mark);
+        let marked_already = |this: &Self| {
+            if let Ok(marked) = std::fs::read(&marker) {
+                this.cut_short(mark, what, &marked);
+            }
+            Ok(None)
+        };
+        if std::fs::symlink_metadata(&marker).is_ok() {
+            return marked_already(self);
+        }
         let began = now();
-        let staged = format!(".{mark}.{}.mycelium.tmp", std::process::id());
-        let (staged, marker) = (self.claims.join(staged), self.claims.join(mark));
-        let laid = serde_json::to_vec(&json!({ "began": began }))
-            .map_err(io::Error::other)
-            .and_then(|bytes| std::fs::write(&staged, bytes))
+        let bytes = serde_json::to_vec(&json!({ "began": began })).map_err(io::Error::other)?;
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
+        let staged = format!(".{mark}.{}.{nanos}{STAGED}", std::process::id());
+        let staged = self.claims.join(staged);
+        let mut made = std::fs::OpenOptions::new();
+        let mut file = made.write(true).create_new(true).open(&staged)?;
+        let laid = io::Write::write_all(&mut file, &bytes)
             .and_then(|()| std::fs::hard_link(&staged, &marker));
         let _ = std::fs::remove_file(&staged);
         match laid {
             Ok(()) => Ok(Some(began)),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                if let Ok(marked) = std::fs::read(&marker) {
-                    self.cut_short(mark, what, &marked);
-                }
-                Ok(None)
-            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => marked_already(self),
             Err(error) => Err(error),
         }
     }
 
     /// Whether the first opening marked under `<kind>.first-closed`
-    /// is under way still: begun, and neither done nor said cut
-    /// short. One that says nothing of when says nothing of this.
+    /// is under way still: begun within [`CUT_AFTER`], and neither
+    /// done nor said cut short. One begun longer ago was cut short,
+    /// whether or not any process has said so; one that says nothing
+    /// of when says nothing of this.
     pub(in crate::store::folders) fn under_way(&self, kind: &str) -> bool {
         let marked = std::fs::read(self.claims.join(format!("{kind}.first-closed")));
         let marked: Value = marked
@@ -224,7 +252,9 @@ impl Folders {
             .and_then(|marked| serde_json::from_slice(&marked).ok())
             .unwrap_or_default();
         let said = |word: &str| marked.get(word).is_some();
-        said("began") && !said("done") && !said("cut")
+        let began = marked.get("began").and_then(Value::as_i64);
+        let lately = began.is_some_and(|began| now().saturating_sub(began) < CUT_AFTER);
+        lately && !said("done") && !said("cut")
     }
 
     /// Marks the first opening that `began` under `mark` as done.

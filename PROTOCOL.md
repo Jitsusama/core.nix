@@ -271,7 +271,8 @@ as it does `presence-own/`: that build lets no copy go, and a later one
 would list each as a message held. It removes `presence.first-closed`,
 `leases.first-closed` and `messages.first-closed` beside the claims with
 them, which say the first opening below was done, with
-`messages.first-judged`, which says the one before it was, and
+`messages.first-judged`, which says what other accounts laid was taken
+as it stood, and
 `ends.keep-copies`, which says the stricter rule below stands: left,
 what the older build writes for its group to write reads as another
 account's once a later build runs. Nothing checks that these were done.
@@ -297,7 +298,14 @@ where the answering end of a link, of a build that keeps copies, has
 answered. Such an end writes `ends.keep-copies` beside the claims before
 it first serves, holding when it did, having first taken what stands in
 each closed folder as below; where another process is taking one still
-it lays none, and the next such end does. The mark is never taken away
+it lays none, says so in the log, opening `an answering end of a build
+that keeps copies answered here while another process was still taking`,
+and the next such end does. An end that finds a taking marked and no
+mark, as where the end that took couldn't lay it or stopped before it
+did, or one begun over ten minutes ago and never done, takes again what
+stands then: what the account wrote meanwhile was read as its own all
+along, so the mark is never laid over files such an end left untaken.
+The mark is never taken away
 but by a machine that runs an older build again. Each of the account's
 processes looks for the mark as it opens a closed folder, until it sees
 it, and holds the stricter rule from that opening on, with no start.
@@ -338,7 +346,9 @@ listed by the copy kept of it then, and one left unread is left out, so
 a far end that holds the message sends it again, through the next end
 that keeps copies. That put writes it over the file with a copy, so the
 node is told of a file it reads; it wakes no session, since the end from
-before woke the message's sessions as it wrote it. A presence such an
+before woke the message's sessions as it wrote it, and where this
+machine heard a message is no part of its words, so the line sent again
+by another far machine wakes none either. A presence such an
 end writes reads as none until an end that keeps copies writes that
 session's next.
 
@@ -395,7 +405,13 @@ comes, and without this a line a session let go since laid for itself
 would be left unread there for good. The opening at the strictest takes
 the account's own alone, whenever it comes: what another account laid
 since the first was judged as it came, and a file refused then is not
-taken after all.
+taken after all. Theirs goes first of the two, so where
+`messages.first-closed` stands and `messages.first-judged` doesn't,
+theirs were judged since and none of theirs is taken. Where
+`messages.first-judged` can't be laid, the log says so and neither is
+done by that process: both wait for an opening that can mark them,
+which takes what stands then, a file refused meanwhile among it. That
+is open while the claims can't be written.
 
 Past that opening these stay open:
 

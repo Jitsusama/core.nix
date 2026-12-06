@@ -49,7 +49,8 @@ pub(in crate::store::folders) struct Strict {
     /// looked for only until it is.
     seen: AtomicBool,
     /// The first openings this process has asked for: each kind's at
-    /// the strictest, and the messages' before it.
+    /// the strictest, and the one of what other accounts laid in the
+    /// messages, which comes before the messages' own.
     opened: Mutex<BTreeSet<String>>,
     /// When this process last said the stricter close is off: none
     /// where it never held it off.
@@ -62,12 +63,16 @@ impl Folders {
     /// stands in each closed folder is taken first, as it stood
     /// ([`Self::first_closed`]), so a store that sees the mark finds
     /// it taken: where another process is taking one still, the mark
-    /// is left for the next end to lay, and this one serves with the
-    /// stricter close off. Nothing where the mark stands.
+    /// is left for the next end to lay, and this one says so and
+    /// serves with the stricter close off. A taking an end before
+    /// this one did and never marked, or one cut short, is done
+    /// again here ([`Self::retakes`]), so the mark is never laid over
+    /// what such an end left untaken. Nothing where the mark stands.
     pub fn keeps_copies(&self) -> io::Result<()> {
         if self.strict() {
             return Ok(());
         }
+        self.retakes();
         self.strict.seen.store(true, Ordering::Relaxed);
         for kind in KINDS {
             // One that can't be opened takes nothing, and is judged
@@ -75,6 +80,12 @@ impl Folders {
             let _ = self.folder(kind);
         }
         let marked = if KINDS.iter().any(|kind| self.under_way(kind)) {
+            said!(
+                "an answering end of a build that keeps copies answered here while \
+                 another process was still taking what stood in the closed folders, \
+                 so it leaves the mark for the next end to lay: the stricter close \
+                 stays off here until then"
+            );
             Ok(false)
         } else {
             write_whole(&self.claims, KEEPS, &Value::from(now())).map(|()| true)
@@ -83,6 +94,22 @@ impl Folders {
             self.strict.seen.store(false, Ordering::Relaxed);
         }
         marked.map(drop)
+    }
+
+    /// Forgets each first opening at the strictest that is marked
+    /// and no longer under way, where no mark stands: an end before
+    /// this one took what stood then and laid no mark, or was cut
+    /// short, and what the account wrote since was read as its own
+    /// all along, so it is taken again as it stands now.
+    fn retakes(&self) {
+        let mut opened = (self.strict.opened.lock()).unwrap_or_else(PoisonError::into_inner);
+        for kind in KINDS {
+            let marker = self.claims.join(format!("{kind}.first-closed"));
+            let stands = std::fs::symlink_metadata(&marker).is_ok();
+            if stands && !self.under_way(kind) && std::fs::remove_file(&marker).is_ok() {
+                opened.remove(kind);
+            }
+        }
     }
 
     /// Whether the close is at its strictest here: the mark stands.
@@ -145,8 +172,8 @@ impl Folders {
     /// a node reads at its start only what is listed: taken, a copy
     /// is kept and it is listed; left unread, it is listed by none,
     /// and a far end that holds it sends it again. One look at each
-    /// file with no copy, and none where the copies can't be listed,
-    /// which says nothing of which are kept.
+    /// file with no copy listed; where the copies can't be listed
+    /// each loose file is judged, which asks for its own copy first.
     pub(in crate::store::folders) fn unloose(
         &self,
         messages: &Folder,
@@ -155,9 +182,7 @@ impl Folders {
         if !self.strict() || ids.is_empty() {
             return ids;
         }
-        let Ok(copies) = messages.copies() else {
-            return ids;
-        };
+        let copies = messages.copies().unwrap_or_default();
         let copies: BTreeSet<String> = copies.into_iter().collect();
         ids.retain(|id| {
             let file = format!("{id}.json");

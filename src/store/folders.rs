@@ -1485,16 +1485,19 @@ impl Folders {
         };
         let strict = self.strict();
         let closed = shared.closed_by(own, marked).strictest(strict);
-        // Each before any file there is judged by who may write it,
-        // this account's own first, so a crowd of other accounts'
-        // files holds up none of them.
+        // Each before any file there is judged by who may write it.
+        // What other accounts laid goes first, so the marker of the
+        // account's own with none of theirs says theirs were judged
+        // since; where theirs can't be marked the account's own waits
+        // with it, for an opening that can mark both.
+        let others = "messages, another account's";
+        if kind == "messages" && self.opens_first(others) && !self.others_first(&closed) {
+            self.opens_first(kind);
+        }
         if !strict {
             self.says_off();
         } else if self.opens_first(kind) {
             self.first_closed(&closed, kind, what);
-        }
-        if kind == "messages" && self.opens_first("messages, another account's") {
-            self.others_first(&closed);
         }
         drop(closing);
         Ok(closed)
