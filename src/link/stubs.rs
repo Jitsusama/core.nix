@@ -1243,4 +1243,43 @@ mod tests {
         assert_eq!(to_tern.stubs.len(), MOST_FROM, "every one told stays");
         assert!(to_tern.unsaid.contains_key("k000"));
     }
+
+    #[test]
+    fn a_machine_gone_keeps_the_stubs_its_many_sessions_were_told_by() {
+        // The round on the stubs a room links itself: of a machine out
+        // of reach only the stubs a link was told were counted, never
+        // more than a link is told, so a room that linked it was told
+        // every one had ended the moment this node's own link dropped.
+        let now = crate::link::now();
+        let presences: Vec<Presence> = (0..=MOST_FROM)
+            .map(|n| Presence {
+                unreachable_since: Some(now - 1_000),
+                ..lane(&format!("w{n:03}"), "wren", &[&format!("W{n:03}")])
+            })
+            .collect();
+        let made = KEPT.with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None));
+        let links = BTreeSet::from(["wren".to_owned()]);
+        let kestrel = There {
+            name: "kestrel",
+            worker: true,
+            links: &links,
+        };
+        let last = format!("w{MOST_FROM:03}");
+
+        let to_kestrel = chosen(
+            (&presences, &made),
+            kestrel,
+            workers,
+            |session| session != last,
+            |_| None,
+            now,
+        );
+
+        assert_eq!(
+            to_kestrel.stubs.len(),
+            MOST_FROM,
+            "wren has more sessions here than a link is told, in reach or not, so \
+             each stub told stands through the hold"
+        );
+    }
 }
