@@ -581,7 +581,11 @@ impl Sensing {
     /// Takes the table read as the node started, `open`: the tray is
     /// opened to it, and whoever judges the node's receptors is told,
     /// since from here on it serves those of the sources the table
-    /// says ([`Self::keeps`]).
+    /// says ([`Self::keeps`]). The tray is opened before the telling,
+    /// so a judging the telling starts reads the table; and the
+    /// telling is kept for one who isn't yet waiting, as the keeper
+    /// of a node that reads its table while its folder is first
+    /// judged isn't.
     pub(super) fn opened(&self, open: &Open) {
         self.tray.opened(open);
         self.serves_more.notify_one();
@@ -1046,8 +1050,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         self.sensing.opened(&open);
         // A receptor held of a source the table says is served from
-        // here on, and one that isn't held yet as they are judged
-        // again, which the opening has done at once.
+        // here on, and one that isn't held yet once they are judged
+        // again, which the opening has asked for.
         self.said.receptors_moved();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");
@@ -3538,7 +3542,9 @@ mod tests {
         // could say, each of a name ahead of the one this table says and
         // of a source it doesn't; the one it says is written last. They
         // are there before the node is, as those a changed table or
-        // stopped readers left behind, so nothing written wakes it.
+        // stopped readers left behind, so nothing written wakes it:
+        // true where a watch says nothing of what came before it, as
+        // Linux's doesn't.
         let most = sense::sources::MOST_SOURCES + 1;
         let ahead = ('a'..='z').map(|letter| format!("pigeon{letter}"));
         for name in ahead.take(most).chain(["threads".to_owned()]) {
@@ -3554,7 +3560,7 @@ mod tests {
             }},
         });
         fs::write(&file, text.to_string()).expect("written");
-        let (_, why) = Open::read(Some(&file), &shared.runs.declarers);
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
         assert_eq!(why, None, "a table saying the source is taken");
         let mut told = daemon::Holds::told(&shared, receptor::KIND).expect("its watchers");
         let threads = receptor::Source::of("threads").expect("a receptor's source");
@@ -3577,9 +3583,10 @@ mod tests {
             (most, false),
             "its table unread, the node holds the first by name, as many as it could serve"
         );
-        // Nothing is written from here on and no round of judging falls
-        // due within the wait, so only the table's reading can have the
-        // receptors judged again.
+        // Nothing is written from here on, the tray having nothing to
+        // rest, and no round of judging falls due within the wait, so
+        // only the table's reading can have the receptors judged again.
+        // The keeper waits by now, so this telling finds it waiting.
         let gathering = tokio::spawn(shared.clone().gather_senses());
         let served = || {
             wanted_of_each(&shared)
@@ -3601,6 +3608,45 @@ mod tests {
             "and no more are held for it than a node could ever serve"
         );
         gathering.abort();
+        // The order a node starts in: its table read before its keeper
+        // first waits. What a keeper tells with is run after a judging
+        // and before it waits again, so a table read there is a telling
+        // nothing waits for yet, which must be kept for it.
+        let sensing = Arc::new(Sensing::at(None));
+        let kept = receptor::Held::default();
+        let (tells, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let (serving, reading) = (Arc::clone(&sensing), Arc::clone(&sensing));
+        let keeping = tokio::spawn(receptor::keep(
+            folder,
+            "work".to_owned(),
+            Arc::clone(&kept),
+            move |source| serving.keeps(source),
+            sensing.serves_more(),
+            move || {
+                reading.opened(&open);
+                // Nothing hears this once the case is over.
+                let _ = tells.send(());
+            },
+        ));
+        for judging in [
+            "its first judging",
+            "the judging its table's reading asked for",
+        ] {
+            let heard = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
+            assert_eq!(
+                heard,
+                Ok(Some(())),
+                "a table read before the keeper waits still has the folder judged again: \
+                 {judging} is told"
+            );
+        }
+        let kept = kept.lock().expect("the receptors");
+        assert_eq!(
+            (kept.len(), kept.contains_key(&threads)),
+            (most, true),
+            "so one the node comes to serve before its keeper waits is held as any other"
+        );
+        keeping.abort();
     }
 
     #[tokio::test]

@@ -11033,7 +11033,8 @@ One it comes to serve as it reads its table is so held as it reads
 it: the reading has its receptors judged again at once. One it
 doesn't serve is held only in the room those it serves leave, and
 said left out only while it is held, so one past the 17 is in no
-record and no line of the log. Such a
+record and, once so judged, no line of the log: one the judging the
+table's reading asks for is about to drop may be said first. Such a
 receptor reads for what cells want and counts nothing for its person:
 the table of which sources speak may name none of them, so it never
 signals, and it feeds no cell an item.

@@ -778,8 +778,10 @@ pub async fn keep(
             .ok()?;
         Some(watcher)
     });
-    // The first judging is the loop's own, so the first round falls due
-    // a whole [`JUDGED_EVERY`] on and nothing is judged twice at once.
+    // The first judging is the loop's own and the table's reading asks
+    // the next, so the first round falls due a whole [`JUDGED_EVERY`]
+    // on: one due at once would be a third judging as a node starts,
+    // run beside the table's reading.
     let first = tokio::time::Instant::now() + JUDGED_EVERY;
     let mut rounds = tokio::time::interval_at(first, JUDGED_EVERY);
     loop {
@@ -1053,6 +1055,12 @@ mod tests {
                 .chain(after.map(str::to_owned))
                 .collect::<Vec<_>>(),
             "where it serves as many as it holds, none it doesn't serve is held at all"
+        );
+        assert_eq!(
+            held(&|_| true),
+            ahead,
+            "and were it to serve more than it could hold, the first of those by name are \
+             held and no more, so the bound stands whatever is served"
         );
     }
 
