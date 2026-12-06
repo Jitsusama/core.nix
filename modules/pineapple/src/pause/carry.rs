@@ -17,9 +17,15 @@
 //! The machines lacking a stop are given it sixteen at a time
 //! (src/pause/system.rs), so one that doesn't answer holds none of its
 //! lot up past their limit, and a later lot up by that limit at most. A
-//! machine that couldn't take what
-//! it was given is tried again after a minute, never sooner, for every
-//! stop at once, so one out of reach costs a run a minute.
+//! machine that couldn't take what it was given is tried again after a
+//! minute, never sooner, for every stop at once, and each time it fails
+//! again it waits twice as long, up to an hour, until it takes one. So a
+//! machine out of reach costs a run an hour, not a run a minute forever:
+//! on 5 Dec, 38 cloud rooms gone for a week cost 38 runs a minute, each
+//! one a run mycelium's node had to answer. A machine is never given up
+//! on, since mycelium says a laptop asleep is nowhere just as it says a
+//! room gone is, and a laptop that wakes still holds the stop until it's
+//! given the resume.
 //!
 //! A stop is kept there under the same file name as here, never its id:
 //! a stop read from an answer that couldn't be read is kept apart from
@@ -45,9 +51,14 @@ use super::{Plan, Runs, quoted};
 /// is kept.
 pub const CARRIED: &str = "carried";
 
-/// How long a machine that couldn't take a stop waits to be tried again,
-/// in milliseconds.
+/// How long a machine that couldn't take a stop waits to be tried again
+/// the first time, in milliseconds; each failure after doubles it.
 pub const AGAIN_MS: u64 = 60_000;
+
+/// The longest a machine that keeps failing waits to be tried again, an
+/// hour, in milliseconds: a laptop back from sleep is given its resume
+/// within the hour, and a machine gone costs a run an hour.
+pub const AGAIN_MOST_MS: u64 = 3_600_000;
 
 /// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
 /// reaches the other machines itself.
@@ -93,9 +104,19 @@ pub struct Carried {
 /// machine that couldn't take one.
 #[derive(Debug, Default)]
 pub struct Carrier {
-    /// When each machine that couldn't take a stop may be tried again, by
-    /// its name.
-    again: BTreeMap<String, u64>,
+    /// When each machine that couldn't take a stop may be tried again, and
+    /// how long it waited last, by its name.
+    again: BTreeMap<String, Waiting>,
+}
+
+/// A machine that couldn't take a stop, waiting to be tried again.
+#[derive(Clone, Copy, Debug)]
+struct Waiting {
+    /// When it may be tried again, in milliseconds.
+    until: u64,
+    /// How long it was told to wait, in milliseconds, doubled when it
+    /// fails again.
+    wait: u64,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -149,15 +170,32 @@ impl Carrier {
         (carried, listing)
     }
 
-    /// Whether `machine` couldn't take a stop within the last minute.
-    fn waits(&self, machine: &str, at: u64) -> bool {
-        self.again.get(machine).is_some_and(|again| at < *again)
+    /// When `machine`, which couldn't take a stop, may be tried again, in
+    /// milliseconds; none once it has taken one, or before it ever failed.
+    #[must_use]
+    pub fn again_at(&self, machine: &str) -> Option<u64> {
+        self.again.get(machine).map(|waiting| waiting.until)
     }
 
-    /// Notes whether `machine` took what it was given at `at`.
+    /// Whether `machine` couldn't take a stop and is still waiting out how
+    /// long it was told to wait.
+    fn waits(&self, machine: &str, at: u64) -> bool {
+        self.again_at(machine).is_some_and(|until| at < until)
+    }
+
+    /// Notes whether `machine` took what it was given at `at`: one that
+    /// didn't waits a minute, or twice as long as it waited last, up to
+    /// an hour.
     fn took(&mut self, machine: &str, at: u64, failed: bool) {
         if failed {
-            self.again.insert(machine.to_owned(), at + AGAIN_MS);
+            let wait = self
+                .again
+                .get(machine)
+                .map_or(AGAIN_MS, |last| last.wait.saturating_mul(2))
+                .min(AGAIN_MOST_MS);
+            let until = at.saturating_add(wait);
+            self.again
+                .insert(machine.to_owned(), Waiting { until, wait });
         } else {
             self.again.remove(machine);
         }

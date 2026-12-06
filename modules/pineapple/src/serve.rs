@@ -254,7 +254,8 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let mut unlisted = Vec::new();
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
-        let (gives, listing) = carrier.carry(plan, state, host, now_ms(), &mut runs);
+        let at = now_ms();
+        let (gives, listing) = carrier.carry(plan, state, host, at, &mut runs);
         if listing != unlisted {
             for why in &listing {
                 eprintln!("<4>couldn't list every machine to give a stop: {why}");
@@ -268,13 +269,31 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                 Some(why) if one.machine.is_empty() => {
                     eprintln!("<4>gave {what} {}, but {why}", one.name);
                 }
-                Some(why) => eprintln!(
-                    "<4>couldn't give {} {what} {}, tried again in a minute: {why}",
-                    one.machine, one.name
-                ),
+                Some(why) => {
+                    let wait = carrier
+                        .again_at(&one.machine)
+                        .map_or(0, |until| until.saturating_sub(at));
+                    eprintln!(
+                        "<4>couldn't give {} {what} {}, tried again in {}: {why}",
+                        one.machine,
+                        one.name,
+                        waited(wait)
+                    );
+                }
             }
         }
         std::thread::sleep(CARRY_EVERY);
+    }
+}
+
+/// How long a machine waits to be tried again, said in whole minutes
+/// rounded up, as a journal line says it: "a minute", "8 minutes" or
+/// "an hour".
+fn waited(ms: u64) -> String {
+    match ms.div_ceil(60_000).max(1) {
+        1 => "a minute".to_owned(),
+        60 => "an hour".to_owned(),
+        minutes => format!("{minutes} minutes"),
     }
 }
 

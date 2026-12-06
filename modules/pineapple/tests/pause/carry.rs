@@ -7,7 +7,9 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away, unreached};
+use pineapple::pause::carry::{
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, script, taken_away, unreached,
+};
 use serde_json::{Value, json};
 
 use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
@@ -227,6 +229,67 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
         unreached(&state, "slack-C1-1.000000").is_empty()
             && unreached(&state, "slack-C2-2.000000").is_empty(),
         "and neither names it once it has taken both"
+    );
+}
+
+#[test]
+fn a_machine_that_keeps_failing_waits_twice_as_long_each_time_up_to_an_hour() {
+    let state = scratch("carry-backoff");
+    keep(&state, "slack-C1-1.000000", &heard("slack:C1:1.000000"));
+    let mut here = Machine {
+        refusing: Some("machine=mac"),
+        ..machine()
+    };
+    let mut carrier = Carrier::default();
+    let mut at = 0;
+    let mut waits = Vec::new();
+
+    for _ in 0..8 {
+        let tried = carry(&mut carrier, &state, at, &mut here);
+        assert_eq!(tried.len(), 1, "it's tried once its wait is out: {tried:?}");
+        let until = carrier.again_at("mac").expect("it waits to be tried again");
+        waits.push(until - at);
+        let early = carry(&mut carrier, &state, until - 1, &mut here);
+        assert!(early.is_empty(), "it's never tried sooner: {early:?}");
+        at = until;
+    }
+
+    assert_eq!(
+        waits,
+        [1, 2, 4, 8, 16, 32]
+            .map(|times| times * AGAIN_MS)
+            .into_iter()
+            .chain([AGAIN_MOST_MS, AGAIN_MOST_MS])
+            .collect::<Vec<u64>>(),
+        "each failure doubles its wait, up to an hour, so a machine gone costs a run an hour"
+    );
+    assert_eq!(
+        runs_on_mac(&here),
+        8,
+        "it's asked once a wait: {:?}",
+        here.asked
+    );
+
+    here.refusing = None;
+    let taken = carry(&mut carrier, &state, at, &mut here);
+    assert_eq!(
+        taken,
+        vec![gave("slack-C1-1.000000", "mac", Gift::Stop)],
+        "back in reach, it's given the stop at its next try"
+    );
+    assert_eq!(
+        carrier.again_at("mac"),
+        None,
+        "and waits on nothing once it takes it"
+    );
+
+    keep(&state, "slack-C2-2.000000", &heard("slack:C2:2.000000"));
+    here.refusing = Some("machine=mac");
+    carry(&mut carrier, &state, at + 1, &mut here);
+    assert_eq!(
+        carrier.again_at("mac"),
+        Some(at + 1 + AGAIN_MS),
+        "failing after it took one, it waits a minute again, not an hour"
     );
 }
 
