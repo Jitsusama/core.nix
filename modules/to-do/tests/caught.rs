@@ -213,7 +213,7 @@ fn a_receptors_folder_made_later_or_made_again_is_heard() {
 }
 
 #[test]
-fn a_review_asked_elsewhere_is_told_apart_from_githubs_with_where_it_opens() {
+fn a_review_asked_elsewhere_is_told_apart_with_where_it_opens_and_never_an_author() {
     let dir = tempfile::tempdir().unwrap().keep();
     fs::create_dir_all(dir.join("receptors")).unwrap();
     let daemon = served_told(dir, &["--reviews-at", "https://changes.example"]);
@@ -244,6 +244,13 @@ fn a_review_asked_elsewhere_is_told_apart_from_githubs_with_where_it_opens() {
         held[TERN_12].get("at"),
         None,
         "GitHub's change of the same name is another, and says no place"
+    );
+    let mut orders = [TERN_12, ELSEWHERE_12].map(|key| held[key]["order"].as_u64());
+    orders.sort_unstable();
+    assert_eq!(
+        orders,
+        [Some(0), Some(1)],
+        "and each of the two has a place of its own in the order"
     );
     assert_eq!(standing(&daemon), ("answering".to_owned(), String::new()));
     // An author is never the reviews receptor's to say, so a file with
