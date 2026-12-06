@@ -6,7 +6,6 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause;
 use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, WAITS, unreached};
 
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
@@ -68,7 +67,12 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
 
 /// Gives the Mac each stop named at 0 and resumes them all at 5, so the
 /// Mac is owed their resumes.
-fn resumes_owed(state: &Path, names: &[&str], carrier: &mut Carrier, here: &mut Machine) {
+pub(super) fn resumes_owed(
+    state: &Path,
+    names: &[&str],
+    carrier: &mut Carrier,
+    here: &mut Machine,
+) {
     for name in names {
         let id = name.replacen("slack-", "slack:", 1).replacen('-', ":", 1);
         keep(state, name, &heard(&id));
@@ -85,7 +89,7 @@ fn resumes_owed(state: &Path, names: &[&str], carrier: &mut Carrier, here: &mut 
 /// Puts the Mac out of reach from 10 on, as a laptop asleep overnight,
 /// until its resume of `C1` has backed off to the hour, and answers when
 /// it last failed.
-fn asleep_an_hour(state: &Path, carrier: &mut Carrier, here: &mut Machine) -> u64 {
+pub(super) fn asleep_an_hour(state: &Path, carrier: &mut Carrier, here: &mut Machine) -> u64 {
     here.unreached = Some("machine=mac");
     let mut at = 10;
     for _ in 0..8 {
@@ -158,8 +162,8 @@ fn a_resume_a_machine_never_runs_waits_twice_as_long_each_time_up_to_an_hour() {
 }
 
 /// Three stops a reader keeps, by their file names.
-const C1: &str = "slack-C1-1.000000";
-const C2: &str = "slack-C2-2.000000";
+pub(super) const C1: &str = "slack-C1-1.000000";
+pub(super) const C2: &str = "slack-C2-2.000000";
 const C3: &str = "slack-C3-3.000000";
 
 #[test]
@@ -485,95 +489,6 @@ fn a_stop_said_again_under_a_name_whose_resume_waits_goes_at_the_minute() {
         given,
         vec![gave(C1, "mac", Gift::Stop)],
         "and is given then, never held by the wait its own resume built up"
-    );
-}
-
-#[test]
-fn a_give_that_cant_be_noted_holds_that_stop_a_minute_and_no_other() {
-    let state = scratch("carry-unnoted");
-    keep(&state, C1, &heard("slack:C1:1.000000"));
-    keep(&state, C2, &heard("slack:C2:2.000000"));
-    fs::create_dir_all(state.join(format!("carried/{C1}.new")))
-        .expect("a folder in the note's way");
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-
-    let first = carry(&mut carrier, &state, 0, &mut here);
-    assert!(
-        first.len() == 3
-            && first[0] == gave(C1, "mac", Gift::Stop)
-            && first[1].machine.is_empty()
-            && first[1].failed.is_some()
-            && first[2] == gave(C2, "mac", Gift::Stop),
-        "the Mac takes the first stop, what it holds can't be noted, and the next stop \
-         still reaches it in the same look: {first:?}"
-    );
-    let asked = runs_on_mac(&here);
-    let next = carry(&mut carrier, &state, 5_000, &mut here);
-    assert_eq!(
-        runs_on_mac(&here),
-        asked,
-        "neither is given again at the next look, five seconds on: {next:?}"
-    );
-    let again = carry(&mut carrier, &state, AGAIN_MS, &mut here);
-    assert_eq!(
-        (runs_on_mac(&here), again.first()),
-        (asked + 1, Some(&gave(C1, "mac", Gift::Stop))),
-        "but the first is, once the minute is out, while its note still can't be written"
-    );
-}
-
-/// What a run says when it can't start here, its record too long to pass.
-const TOO_LONG: &str = "mycelium can't run: Argument list too long (os error 7)";
-
-#[test]
-fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
-    assert!(
-        TOO_LONG.starts_with(&pause::unstarted(Path::new("mycelium"))),
-        "it reads as the system's own refusal does"
-    );
-    let state = scratch("carry-unsent");
-    keep(&state, C1, &heard("slack:C1:1.000000"));
-    keep(&state, C2, &heard("slack:C2:2.000000"));
-    let mut here = Machine {
-        refusing: Some(C1),
-        refusal: Some(TOO_LONG),
-        ..machine()
-    };
-    let mut carrier = Carrier::default();
-
-    let tried = carry(&mut carrier, &state, 0, &mut here);
-
-    assert_eq!(
-        tried,
-        vec![
-            Carried {
-                failed: Some(TOO_LONG.to_owned()),
-                ..gave(C1, "mac", Gift::Stop)
-            },
-            gave(C2, "mac", Gift::Stop),
-        ],
-        "nothing of the first was sent, so the machine isn't held, and the next stop \
-         reaches it in the same look"
-    );
-    let asked = runs_on_mac(&here);
-    let next = carry(&mut carrier, &state, 5_000, &mut here);
-    assert_eq!(
-        runs_on_mac(&here),
-        asked,
-        "the first isn't tried again at the next look, five seconds on: {next:?}"
-    );
-    let again = carry(&mut carrier, &state, AGAIN_MS, &mut here);
-    assert_eq!(
-        (runs_on_mac(&here), again),
-        (
-            asked + 1,
-            vec![Carried {
-                failed: Some(TOO_LONG.to_owned()),
-                ..gave(C1, "mac", Gift::Stop)
-            }]
-        ),
-        "but is once the minute is out, as any other failure is"
     );
 }
 

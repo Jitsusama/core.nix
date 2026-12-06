@@ -95,9 +95,18 @@ fn standing_ways(dir: &Path) -> Vec<(OsString, fs::File)> {
 /// it's opened, so what's opened is asked again.
 fn standing_in(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
     let file = opened_within(folder, name)?;
-    let stands = file.metadata().is_ok_and(|held| held.is_file())
-        && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock));
-    stands.then_some(file)
+    stands(&file).then_some(file)
+}
+
+/// Whether `file`, a way opened for this ask alone, stands: a plain file
+/// that something else holds locked as its own, as a relay does its way.
+/// The ask only looks ([`crate::there::taken_elsewhere`]), so two runs
+/// asking at once don't read each other as the relay, and one found
+/// unheld is unlocked rather than left to the close, so a run forked
+/// meanwhile, which holds a copy of the open file until it execs, doesn't
+/// leave a way its relay left standing to the next to ask.
+fn stands(file: &fs::File) -> bool {
+    file.metadata().is_ok_and(|held| held.is_file()) && crate::there::taken_elsewhere(file)
 }
 
 /// The file `name` in the open folder `folder`, opened to read, following
@@ -344,6 +353,47 @@ mod tests {
             "a pipe or a link was read as a way: {builders:?}, {read:?}"
         );
         drop(file);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    // Asking whether a way stands takes a lock on its file where nobody
+    // holds it. A lock is the open file's, so a run forked in that
+    // moment holds a copy of it until it execs: an ask that let go only
+    // by closing would leave the file held until then, whatever came to
+    // lock it. The copy here stands for that run.
+    #[test]
+    fn a_way_asked_while_unheld_is_left_so_though_a_copy_stays_open() {
+        let root = scratch("asked-unheld");
+        fs::write(root.join("left"), "127.0.0.1:1\n").expect("a way");
+        let asked = fs::File::open(root.join("left")).expect("the way, opened");
+        let copy = asked.try_clone().expect("a copy, as a forked run holds");
+        assert!(!stands(&asked), "a way nobody holds stood");
+        drop(asked);
+        let next = fs::File::open(root.join("left")).expect("the way, opened");
+        assert!(
+            next.try_lock().is_ok(),
+            "an ask of a way nobody holds left it held to the next to lock it"
+        );
+        drop((next, copy));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    // Round 000098: two runs reading their ways at once each ask of the
+    // same file, and an ask that took the lock as a relay does read as
+    // the relay to the other. An ask only looks, so one beside it reads
+    // the way as left.
+    #[test]
+    fn a_way_another_only_asks_of_does_not_stand() {
+        let root = scratch("asked-beside");
+        fs::write(root.join("left"), "127.0.0.1:1\n").expect("a way");
+        let beside = fs::File::open(root.join("left")).expect("the way, opened");
+        beside.try_lock_shared().expect("the way, asked of beside");
+        let asked = fs::File::open(root.join("left")).expect("the way, opened");
+        assert!(
+            !stands(&asked),
+            "a way another was only asking of stood, as though its relay ran"
+        );
+        drop((asked, beside));
         let _ = fs::remove_dir_all(root);
     }
 

@@ -237,7 +237,7 @@ fn holders(turns: &Path) -> String {
         .filter_map(|turn| {
             let at = turns.join(format!("{HERE}-{turn}"));
             let mut file = crate::there::open_turn(&at, false).ok()?;
-            if !matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
+            if !crate::there::taken_elsewhere(&file) {
                 return None;
             }
             let mut holder = String::new();
@@ -269,8 +269,7 @@ fn mark(turns: &Path) -> Option<fs::File> {
 fn someone_waits(turns: &Path) -> bool {
     (1..=EACH).any(|mark| {
         let at = turns.join(format!("{WAITING}-{mark}"));
-        crate::there::open_turn(&at, false)
-            .is_ok_and(|file| matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)))
+        crate::there::open_turn(&at, false).is_ok_and(|file| crate::there::taken_elsewhere(&file))
     })
 }
 
