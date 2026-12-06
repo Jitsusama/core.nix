@@ -69,8 +69,8 @@ fn a_node_given_a_cordon_file_reads_it_as_it_weighs_its_machines() {
     let journal = fs::read_to_string(&journal).expect("its journal is read");
     assert!(
         journal.contains(&format!(
-            "the cordon file {} names 2 machines, where a cordon holds one, so it \
-             cordons no machine",
+            "the cordon file {} names more than one machine, where a cordon holds \
+             one, so it cordons no machine",
             cordon.display()
         )),
         "the node read the file the flag names, and says why it cordons none: {journal}"

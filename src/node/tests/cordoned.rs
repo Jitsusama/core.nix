@@ -231,6 +231,15 @@ fn work_only_a_cordoned_machine_fits_is_placed_on_it_and_not_past_its_room() {
         "a node whose own machine the file names cordons none: its own is weighed \
          as it says itself"
     );
+    // By hand: with the cordon given again over the machines last
+    // known, this node's own among them, this leg fails.
+    let _ = shared.keep_measured(&known[0]);
+    let last = shared.known_machines();
+    assert!(
+        last.first().is_some_and(|here| here.name == "skiff")
+            && !last.iter().any(carries_the_cordon),
+        "nor is it cordoned as it was last measured"
+    );
     // By hand: with the node's own name kept from the cordon, the
     // journal says no machine heard goes by it, and this leg fails.
     let said = crate::lines::said();

@@ -590,8 +590,10 @@ mod tests {
         );
 
         // By hand: with its landing after all left unsaid, the journal's
-        // last word stays that it cordons none, and this leg fails.
-        let mut machines = [declaring("osprey")];
+        // last word stays that it cordons none, and this leg fails; as
+        // it does with only the first machine by its name looked at,
+        // where one word of it says nothing of itself and another does.
+        let mut machines = [heard("osprey"), declaring("osprey")];
         for _ in 0..2 {
             demand.cordon_over(now, "skiff", &mut machines);
         }
