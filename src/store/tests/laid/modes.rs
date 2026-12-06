@@ -201,9 +201,14 @@ fn what_stood_before_the_first_start_is_read_after_it() {
         );
     }
     assert_eq!(
-        lines_saying("kept a copy of 3 of the messages standing"),
+        lines_saying("kept a copy of 2 of the messages this node's account laid"),
         1,
-        "the messages are said once, with how many"
+        "the account's own are said once, with how many"
+    );
+    assert_eq!(
+        lines_saying("kept a copy of 1 of the messages other accounts laid"),
+        1,
+        "and other accounts' apart"
     );
     assert_eq!(
         lines_saying("leave to write from 1 of the files"),
@@ -304,6 +309,11 @@ fn a_first_start_that_cant_mark_itself_takes_nothing_until_one_can() {
             lines_saying("couldn't mark the message folder as first opened"),
             1,
             "and the log says why"
+        );
+        assert_eq!(
+            lines_saying("couldn't mark what other accounts laid in the message folder"),
+            1,
+            "of other accounts' files too"
         );
     }
     fs::set_permissions(&claims, fs::Permissions::from_mode(0o700)).expect("its own");

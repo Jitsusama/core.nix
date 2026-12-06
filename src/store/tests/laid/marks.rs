@@ -7,8 +7,9 @@
 //! account's own still, and only what other accounts laid before
 //! their files were judged is taken as it stood. A store turns the
 //! stricter rule on as the mark is laid, with no start; and what an
-//! end from before writes after it is left out of each listing and is
-//! new when it is sent again.
+//! end from before writes after it is judged as it is listed, left
+//! out where it is left unread, and written over with a copy when it
+//! is sent again, waking nobody a second time.
 
 use super::*;
 
@@ -21,6 +22,15 @@ fn unmarked() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let (dir, mesh, claims) = unopened();
     fs::remove_file(claims.join(MARK)).expect("no mark");
     (dir, mesh, claims)
+}
+
+/// An end of a build that keeps copies answers a link on the machine
+/// whose `mesh` and `claims` these are, in a process of its own: the
+/// one place these tests say it, so they stand on the code from
+/// before an end said so.
+fn end_answers(mesh: &Path, claims: &Path) -> std::io::Result<()> {
+    _ = mesh;
+    fs::write(claims.join(MARK), "0")
 }
 
 /// The name of the file of the message `id`.
@@ -59,6 +69,48 @@ fn with_no_mark_a_line_an_end_from_before_relays_is_read() {
         lines_saying("the stricter close is off here"),
         1,
         "the log says the stricter close is off, the once"
+    );
+    bounds::hour_passes(&store);
+    assert_eq!(store.message_ids(0).len(), 1, "an hour on it is listed");
+    assert_eq!(
+        lines_saying("is read as its own, said at most hourly"),
+        2,
+        "and the log says so again, and nothing of what stood"
+    );
+}
+
+/// A presence and a holding are held to the same: with no mark, one
+/// an end from before writes for its group to write is read as the
+/// account's own, and nothing that stands is made its alone to write.
+#[test]
+fn with_no_mark_a_presence_and_a_holding_an_end_from_before_writes_are_read() {
+    let (_dir, mesh, claims) = unmarked();
+    let leases = mesh.join("leases");
+    fs::create_dir_all(&leases).expect("the folder");
+    fs::set_permissions(&leases, fs::Permissions::from_mode(0o770)).expect("shared");
+    let store = Folders::open(&mesh, &claims).expect("the folders open");
+    assert!(store.presences().is_empty(), "the presences opened");
+    assert!(store.holdings().is_empty(), "and the holdings");
+    let present = json!({"session": "s-heron", "addresses": ["HERON001"],
+                         "groups": [], "state": "listening"});
+    lay_as(&mesh.join("presence"), "s-heron.json", &present, 0o660);
+    let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+    let holding = json!({"session": "s-heron", "leases": [change]});
+    lay_as(&leases, "s-heron.json", &holding, 0o660);
+    let sessions = store.presences().into_iter();
+    let sessions: Vec<String> = sessions.map(|presence| presence.session).collect();
+    assert_eq!(sessions, ["s-heron"], "the presence is read");
+    assert_eq!(store.holdings(), [holding], "and the holding");
+    let left = mode_of(&leases.join("s-heron.json"));
+    assert_eq!(left, 0o660, "its file left as it was written");
+    for kind in ["presence", "leases"] {
+        let marker = claims.join(format!("{kind}.first-closed"));
+        assert!(!marker.exists(), "{kind}: nothing is taken as it stood");
+    }
+    assert_eq!(
+        lines_saying("the stricter close is off here"),
+        1,
+        "and the log says the stricter close is off"
     );
 }
 
@@ -113,14 +165,15 @@ fn a_store_turns_the_stricter_close_on_as_the_mark_is_laid() {
     lay(&messages, forged, &said(forged), true);
     assert_eq!(store.message(forged), None, "another account's is refused");
 
-    fs::write(claims.join(MARK), "0").expect("an end of this build answers");
+    end_answers(&mesh, &claims).expect("an end of this build answers");
+    assert!(claims.join(MARK).is_file(), "and lays its mark");
     for id in [read, stood] {
         assert_eq!(store.message(id), Some(said(id)), "what stood is read");
         assert!(own.join(file(id)).is_file(), "from a copy kept of it");
     }
     assert!(
         claims.join("messages.first-closed").is_file(),
-        "taken as it stood as the mark was first seen"
+        "taken as it stood before the mark was laid"
     );
     assert_eq!(store.message(forged), None, "what was refused stays so");
     assert!(!own.join(file(forged)).exists(), "and is not taken");
@@ -136,11 +189,54 @@ fn a_store_turns_the_stricter_close_on_as_the_mark_is_laid() {
     );
 }
 
+/// The mark is laid only once what stood was taken. While another
+/// process is taking it still, an end that answers lays none, or a
+/// store that saw the mark would refuse and leave out each file that
+/// process hadn't reached yet; the next end lays it.
+#[test]
+fn an_end_lays_no_mark_while_what_stood_is_being_taken() {
+    let (_dir, mesh, claims) = unmarked();
+    let marker = claims.join("messages.first-closed");
+    let began = json!({ "began": now() });
+    fs::write(&marker, began.to_string()).expect("an opening under way");
+    end_answers(&mesh, &claims).expect("an end answers");
+    assert!(
+        !claims.join(MARK).exists(),
+        "no mark while one is under way"
+    );
+    let done = json!({"began": now(), "done": now()});
+    fs::write(&marker, done.to_string()).expect("the opening done");
+    end_answers(&mesh, &claims).expect("the next end answers");
+    assert!(claims.join(MARK).is_file(), "the next end lays it");
+}
+
+/// An end that can't lay its mark serves with the stricter close off,
+/// and so does every store on the machine: a line an end from before
+/// relays is read as the account's own still.
+#[test]
+fn an_end_that_cant_lay_its_mark_leaves_the_stricter_close_off() {
+    let (_dir, mesh, claims) = unmarked();
+    fs::create_dir(claims.join(MARK)).expect("a folder where the mark goes");
+    assert!(end_answers(&mesh, &claims).is_err(), "it says it couldn't");
+    let store = Folders::open(&mesh, &claims).expect("the folders open");
+    let id = sent_by("HERON001", 2_000, "c1");
+    let said = says(&id, "HERON001", "a line home relays");
+    lay_as(&mesh.join("messages"), &file(&id), &said, 0o660);
+    assert_eq!(store.message(&id), Some(said), "read as its own still");
+    assert_eq!(
+        lines_saying("the stricter close is off here"),
+        1,
+        "and the log says the stricter close is off"
+    );
+}
+
 /// Under the mark a listing leaves out a message whose file is the
-/// account's own that others may write in place, with no copy: none
-/// reads it, so a far end that holds it must not be told it is held,
-/// or it would never send it again. One the account alone may write
-/// is listed, at the top or in its day's folder.
+/// account's own that others may write in place, with no copy, where
+/// judging it takes none: nothing reads it, so a far end that holds
+/// it must not be told it is held, or it would never send it again.
+/// One the account alone may write is listed, at the top or in its
+/// day's folder. A store that never held the close off says nothing
+/// of its coming on.
 #[test]
 fn under_the_mark_a_listing_leaves_out_what_an_end_from_before_wrote() {
     let (_dir, store, messages, _own) = room();
@@ -163,32 +259,84 @@ fn under_the_mark_a_listing_leaves_out_what_an_end_from_before_wrote() {
     for id in [top, in_day] {
         assert_eq!(store.message(id), None, "what is left out is unread");
     }
+    assert_eq!(
+        lines_saying("so the stricter close is on here from now"),
+        0,
+        "nothing says the rule came on, where it was on all along"
+    );
+}
+
+/// Such a file that judging does take is listed, by a copy kept as it
+/// is: a line of a session held here, laid while nothing watched, is
+/// read at a node's start only if the listing names it.
+#[test]
+fn under_the_mark_a_loose_line_of_a_session_held_here_is_taken_as_it_is_listed() {
+    let (_dir, store, messages, own) = room();
+    hold_here(&store, "s-osprey", "OSPREY01");
+    let id = sent_by("OSPREY01", 2_000, "h1");
+    let said = says(&id, "OSPREY01", "a line of a seat here");
+    lay_as(&messages, &file(&id), &said, 0o660);
+    assert_eq!(store.message_ids(0).len(), 1, "listed, read by none");
+    assert!(
+        own.join(file(&id)).is_file(),
+        "taken as a seat's is, by a copy"
+    );
+    assert_eq!(store.message(&id), Some(said), "and read");
 }
 
 /// A line an end from before wrote under the mark is left unread, so
-/// when a far end sends it again it is new, whenever it was stamped:
-/// it is written over the file with a copy, and wakes its session.
-/// The words a file holds already are not new only where the file
-/// may have been read.
+/// a far end sends it again: it is written over the file with a copy,
+/// at the top or from its day's folder, and is read. It wakes nobody
+/// a second time, since the end that wrote it woke its sessions then.
+/// Other words under its name are new, as ever.
 #[test]
-fn a_line_left_unread_and_sent_again_is_new() {
+fn a_line_left_unread_and_sent_again_is_read_and_wakes_nobody_twice() {
     let (_dir, store, messages, own) = room();
-    let late = sent_by("HERON001", 60_000, "n1");
-    let fresh = sent_by("HERON001", 0, "n2");
+    let top = sent_by("HERON001", 60_000, "n1");
+    let in_day = sent_by("HERON001", 0, "n2");
     let said = |id: &str| says(id, "HERON001", "a line home relays");
-    for id in [&late, &fresh] {
-        lay_as(&messages, &file(id), &said(id), 0o660);
+    lay_as(&messages, &file(&top), &said(&top), 0o660);
+    let day = day_folder(&messages, &in_day);
+    lay_as(&day, &file(&in_day), &said(&in_day), 0o664);
+    for id in [&top, &in_day] {
         assert_eq!(store.message(id), None, "left unread as it was written");
         assert!(
-            store.put_message(id, &said(id)).expect("put"),
-            "sent again, it is new to the session it wakes"
+            !store.put_message(id, &said(id)).expect("put"),
+            "sent again, it wakes nobody a second time"
         );
         assert_eq!(store.message(id), Some(said(id)), "and is read");
         assert!(own.join(file(id)).is_file(), "from a copy");
         assert_eq!(mode_of(&messages.join(file(id))), 0o644, "its file closed");
-        assert!(
-            !store.put_message(id, &said(id)).expect("put"),
-            "and sent once more it is not new"
-        );
     }
+    let other = sent_by("HERON001", 1_000, "n3");
+    let rewritten = says(&other, "HERON001", "as a seat rewrote it");
+    lay_as(&messages, &file(&other), &rewritten, 0o660);
+    assert!(
+        store.put_message(&other, &said(&other)).expect("put"),
+        "other words under its name are new"
+    );
+    assert_eq!(store.message(&other), Some(said(&other)), "and read");
+}
+
+/// So is a line that stood before the stricter close and was passed
+/// over as it came on, as one that says a `session` at its top is: it
+/// is in no listing, a far end sends it again, and it wakes nobody.
+#[test]
+fn a_line_passed_over_as_the_close_came_on_wakes_nobody_when_sent_again() {
+    let (_dir, mesh, claims) = unopened();
+    let id = sent_by("GULL0001", 3_000, "p1");
+    let held = says(&id, "GULL0001", "held before the close");
+    let mut with_session = held.clone();
+    with_session["session"] = json!("s-gull");
+    lay_as(&mesh.join("messages"), &file(&id), &with_session, 0o660);
+    let store = Folders::open(&mesh, &claims).expect("the folders open");
+    assert_eq!(store.message(&id), None, "no message says a session");
+    assert!(store.message_ids(0).is_empty(), "so it is in no listing");
+    assert!(
+        !store.put_message(&id, &held).expect("put"),
+        "sent again, it wakes nobody a second time"
+    );
+    assert_eq!(store.message(&id), Some(held), "and is read");
+    let copy = claims.join("messages-own").join(file(&id));
+    assert!(copy.is_file(), "from a copy kept as it was put");
 }
