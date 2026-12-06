@@ -350,10 +350,12 @@ fn judged_by<'r>(
 /// band.
 fn regret(one: &Placed, reading: &Reading, load: f64) -> Option<Regret> {
     // A machine the work couldn't have gone to is no better choice, nor
-    // one kept lively, which placement passes on purpose.
+    // one placement passes on purpose: kept lively, or cordoned alone.
+    let cordoned = (one.judgement(one.machine)).is_some_and(|own| own.cordoned);
     let could = |machine: &str| {
-        one.judgement(machine)
-            .is_none_or(|judged| one.could_go_to(judged) && !judged.kept_lively)
+        one.judgement(machine).is_none_or(|other| {
+            one.could_go_to(other) && !other.kept_lively && (cordoned || !other.cordoned)
+        })
     };
     let better = reading
         .machines
@@ -416,10 +418,10 @@ fn herds(placed: &[Placed]) -> Vec<Herd> {
 }
 
 /// A machine the work `one` placed could have gone to with more headroom
-/// than the one it did, beyond the dead band, and wasn't kept lively,
-/// since placement passes one kept lively on purpose.
+/// than the one it did, beyond the dead band, but for one placement
+/// passes on purpose: kept lively, or cordoned where the chosen wasn't.
 fn roomier<'a>(one: &Placed<'a>) -> Option<&'a str> {
-    let chosen = one.judgement(one.machine)?.headroom;
+    let chosen = one.judgement(one.machine)?;
     one.record
         .decision
         .judged
@@ -431,8 +433,9 @@ fn roomier<'a>(one: &Placed<'a>) -> Option<&'a str> {
                 && !other.unheard
                 && !other.saturated
                 && !other.kept_lively
+                && (chosen.cordoned || !other.cordoned)
         })
-        .find(|other| other.headroom > chosen + NEAR_BEST)
+        .find(|other| other.headroom > chosen.headroom + NEAR_BEST)
         .map(|other| other.machine.as_str())
 }
 
@@ -472,6 +475,7 @@ mod tests {
                         unheard: false,
                         saturated: false,
                         kept_lively: false,
+                        cordoned: false,
                         preferred: 0,
                         headroom,
                         chance: 0.0,
@@ -606,36 +610,39 @@ mod tests {
         );
     }
 
+    // Placement passes a machine kept lively or cordoned on purpose: read
+    // as herds and regrets, those would tune the weights to undo it. One
+    // cordoned is passed so only for a machine that isn't.
     #[test]
-    fn placements_kept_off_a_machine_kept_lively_are_no_herd_nor_regret() {
-        let records: Vec<Record> = ["03:00:00", "03:00:20", "03:00:50"]
-            .iter()
-            .map(|at| {
-                let mut record = placed(
-                    &format!("2026-11-16T{at}Z"),
-                    "kestrel",
-                    &[("kestrel", 1.0), ("skiff", 2.0)],
-                );
-                record.decision.judged[1].kept_lively = true;
-                record
-            })
-            .collect();
-        let readings = [reading(
-            "2026-11-16T03:01:10Z",
-            &[("kestrel", 0.9), ("skiff", 0.1)],
-        )];
-        let hindsight = judge(&records, &readings);
-        assert_eq!(
-            hindsight.herds,
-            [],
-            "the room of a machine kept lively is room placement passes on purpose"
-        );
-        assert_eq!(hindsight.judged, 1, "the first is judged");
-        assert_eq!(
-            hindsight.regrets,
-            [],
-            "and its passing the lively one is no regret"
-        );
+    fn placements_kept_off_a_machine_kept_lively_or_cordoned_are_no_herd_nor_regret() {
+        // Skiff, the roomier one passed: kept lively; cordoned; cordoned as
+        // kestrel, the one chosen, is; and plain where kestrel is cordoned.
+        let marks: [fn(&mut [Judgement]); 4] = [
+            |all| all[1].kept_lively = true,
+            |all| all[1].cordoned = true,
+            |all| all.iter_mut().for_each(|one| one.cordoned = true),
+            |all| all[0].cordoned = true,
+        ];
+        for (case, (mark, counted)) in marks.into_iter().zip([0, 0, 1, 1]).enumerate() {
+            let mut records = Vec::new();
+            for at in ["03:00:00", "03:00:20", "03:00:50"] {
+                let at = format!("2026-11-16T{at}Z");
+                let mut record = placed(&at, "kestrel", &[("kestrel", 1.0), ("skiff", 2.0)]);
+                mark(&mut record.decision.judged);
+                records.push(record);
+            }
+            let readings = [reading(
+                "2026-11-16T03:01:10Z",
+                &[("kestrel", 0.9), ("skiff", 0.1)],
+            )];
+            let hindsight = judge(&records, &readings);
+            assert_eq!(hindsight.judged, 1, "the first is judged");
+            assert_eq!(
+                (hindsight.herds.len(), hindsight.regrets.len()),
+                (counted, counted),
+                "case {case}: the roomier machine passed counts as that many herds and regrets"
+            );
+        }
     }
 
     #[test]
