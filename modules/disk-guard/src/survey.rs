@@ -524,9 +524,7 @@ fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
         }
     } else {
         meta.len().hash(hasher);
-        if meta.is_file() {
-            start_of(path).hash(hasher);
-        }
+        start_of(path).hash(hasher);
     }
 }
 
@@ -538,15 +536,8 @@ fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
 /// it only once it proves one, for an entry swapped in between.
 fn start_of(path: &Path) -> Vec<u8> {
     use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
     let mut start = Vec::new();
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path);
-    if let Ok(file) = file
-        && file.metadata().is_ok_and(|meta| meta.is_file())
-    {
+    if let Ok(file) = fs::File::open(path) {
         let _ = file.take(WATCH_BYTES).read_to_end(&mut start);
     }
     start
