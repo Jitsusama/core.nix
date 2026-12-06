@@ -466,7 +466,7 @@ mod tests {
         let call = checking("exit 0", "a call is on", false);
         let nobody = checking("exit 1", "someone is at the machine", true);
         assert_eq!(
-            clear(&[nobody.clone()], system, held),
+            clear(std::slice::from_ref(&nobody), system, held),
             None,
             "a switch nothing holds wasn't clear"
         );
