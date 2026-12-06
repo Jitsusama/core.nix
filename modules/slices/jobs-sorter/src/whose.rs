@@ -108,7 +108,7 @@ pub fn said(scope: &Scope, parent: &Parent, environ: Option<&[u8]>) -> String {
 }
 
 /// `name` in quotes, with everything but printable ASCII escaped.
-fn quoted(name: &str) -> String {
+pub(crate) fn quoted(name: &str) -> String {
     format!("\"{}\"", name.escape_default())
 }
 
