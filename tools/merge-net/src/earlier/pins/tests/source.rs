@@ -18,27 +18,123 @@ use super::*;
 /// answer whose `locked` has each of `fields` set so, is turned down for
 /// `differing`, every ask made.
 fn another_source(name: &str, fields: &[(&str, Value)], differing: &str) {
-    let (repo, head) = pinned_to_b(name, None);
     let mut given = prefetched_beside(&format!("sha256-{B}"));
     for (field, value) in fields {
         given["locked"][field] = value.clone();
     }
-    let asks = Fake {
-        prefetched: Ok(given),
-        ..Fake::vouching()
-    };
-    declined(
-        &repo,
-        &head,
-        &asks,
+    turned_down(
+        name,
+        given,
         &format!(
             "Nix's prefetch of Jitsusama/mycelium at bbbbbbbbbbbb answered for another source \
              than the one asked for: its `locked` isn't the pin's in its {differing}, as a \
              flake registry entry on this machine can make it"
         ),
-        &EVERY_ASK,
     );
+}
+
+/// Asserts a pin to B that Nix answers of with `given` is turned down
+/// saying `says`, every ask made.
+fn turned_down(name: &str, given: Value, says: &str) {
+    let (repo, head) = pinned_to_b(name, None);
+    let asks = Fake {
+        prefetched: Ok(given),
+        ..Fake::vouching()
+    };
+    declined(&repo, &head, &asks, says, &EVERY_ASK);
     fs::remove_dir_all(&repo).unwrap();
+}
+
+// An answer that leaves one of the four out, the others standing, has
+// said nothing of it, which is no agreement with the pin: one naming
+// the repo and no commit never says which commit it fetched.
+#[test]
+fn an_answer_leaving_out_a_field_of_its_source_needs_a_round() {
+    for field in SOURCE {
+        let mut given = prefetched_beside(&format!("sha256-{B}"));
+        given["locked"].as_object_mut().unwrap().remove(field);
+        turned_down(
+            &format!("source-without-{field}"),
+            given,
+            &format!("its `locked` isn't the pin's in its `{field}`, as"),
+        );
+    }
+    another_source("source-number", &[("rev", json!(7))], "`rev`");
+}
+
+/// What nix 2.35.6 printed on 6 December at 05:06Z for
+/// `github:edolstra/flake-compat` at a commit, a user's registry entry
+/// sending that repo to itself with a `narHash`, a `lastModified` of 1
+/// and `__final` named, the hash being that of another source the
+/// store held: its one line, whole, cut here only to keep to the width.
+/// Nix fetched nothing. Its `storePath` is the other source's, and its
+/// `hash` and `locked.narHash` are the entry's.
+const FINAL: &str = concat!(
+    r#"{"hash":"sha256-fkjb01wnUy5kLi5Vm9CSn7AuGS1SEQ02AWfL+aewP28=","#,
+    r#""locked":{"lastModified":1,"#,
+    r#""narHash":"sha256-fkjb01wnUy5kLi5Vm9CSn7AuGS1SEQ02AWfL+aewP28=","#,
+    r#""owner":"edolstra","repo":"flake-compat","#,
+    r#""rev":"35bb57c0c8d8b62bbfd284272c928ceb64ddbde9","type":"github"},"#,
+    r#""original":{"__final":true,"lastModified":1,"#,
+    r#""narHash":"sha256-fkjb01wnUy5kLi5Vm9CSn7AuGS1SEQ02AWfL+aewP28=","#,
+    r#""owner":"edolstra","repo":"flake-compat","#,
+    r#""rev":"35bb57c0c8d8b62bbfd284272c928ceb64ddbde9","type":"github"},"#,
+    r#""storePath":"/nix/store/02x2rxqfifwbzl9rgap5zxfp43fm30gq-source"}"#,
+);
+
+// A registry entry can name a hash and a time as well, and `__final`:
+// where the store holds a path of that hash Nix fetches nothing, and
+// answers with the commit asked for beside the entry's hash and time,
+// in a `locked` no different from an honest one's. What it was asked
+// for, its `original`, is where the entry shows: asked for the source
+// alone, that holds the four fields and nothing else.
+#[test]
+fn an_answer_to_more_than_the_source_alone_needs_a_round_however_right_its_locked() {
+    let registrys: Value = serde_json::from_str(FINAL).unwrap();
+    let repo = "edolstra/flake-compat";
+    let rev = "35bb57c0c8d8b62bbfd284272c928ceb64ddbde9";
+    assert!(
+        elsewhere(&registrys["locked"], repo, rev, &FOUND).is_empty(),
+        "what Nix printed with a registry's hash and time isn't as an honest `locked` is"
+    );
+    assert_eq!(
+        elsewhere(&registrys["original"], repo, rev, &[]),
+        ["`__final`", "`lastModified`", "`narHash`"],
+        "what Nix printed it was asked for wasn't read as more than the source"
+    );
+    let finals = json!({"__final": true, "lastModified": 1, "narHash": format!("sha256-{B}")});
+    for (name, asked, differing) in [
+        (
+            "asked-final",
+            finals,
+            "`__final`, `lastModified`, `narHash`",
+        ),
+        ("asked-rev", json!({"rev": C}), "`rev`"),
+        ("asked-host", json!({"host": "github.com"}), "`host`"),
+    ] {
+        let mut given = prefetched_beside(&format!("sha256-{B}"));
+        for (field, value) in asked.as_object().unwrap() {
+            given["original"][field] = value.clone();
+        }
+        turned_down(
+            name,
+            given,
+            &format!(
+                "Nix's prefetch of Jitsusama/mycelium at bbbbbbbbbbbb was asked for more than \
+                 the source alone: its `original` isn't the pin's in its {differing}, as a \
+                 flake registry entry on this machine can make it"
+            ),
+        );
+    }
+    // An answer that doesn't say what it was asked for shows nothing.
+    let mut given = prefetched_beside(&format!("sha256-{B}"));
+    given.as_object_mut().unwrap().remove("original");
+    turned_down(
+        "asked-unsaid",
+        given,
+        "Nix's prefetch of Jitsusama/mycelium at bbbbbbbbbbbb gave no `original` naming what \
+         it was asked for, so nothing shows it was asked for the source alone",
+    );
 }
 
 #[test]
@@ -91,7 +187,8 @@ fn an_answer_naming_the_pins_repo_on_another_host_needs_a_round() {
         elsewhere(
             &hosted["locked"],
             "edolstra/flake-compat",
-            "35bb57c0c8d8b62bbfd284272c928ceb64ddbde9"
+            "35bb57c0c8d8b62bbfd284272c928ceb64ddbde9",
+            &FOUND
         ),
         ["`host`"],
         "what Nix printed for a repo sent to a host wasn't read as another source"

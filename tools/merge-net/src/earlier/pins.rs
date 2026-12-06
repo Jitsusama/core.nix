@@ -86,6 +86,10 @@ const SAID_AT_MOST: usize = 300;
 /// The fields of a prefetch's `locked` that name the source it fetched.
 const SOURCE: [&str; 4] = ["type", "owner", "repo", "rev"];
 
+/// The fields of a prefetch's `locked` that say what Nix found of the
+/// source: its hash and its time.
+const FOUND: [&str; 2] = ["narHash", "lastModified"];
+
 /// A node of ours whose lock moved from one commit to another.
 #[derive(Debug, PartialEq, Eq)]
 struct Moved {
@@ -431,7 +435,7 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
              nothing holds it to the source asked for"
         ));
     }
-    let elsewhere = elsewhere(fetched, repo, &pin.new);
+    let elsewhere = elsewhere(fetched, repo, &pin.new, &FOUND);
     if !elsewhere.is_empty() {
         return Err(format!(
             "Nix's prefetch of {repo} at {new} answered for another source than the one asked \
@@ -479,7 +483,7 @@ fn vouched(pin: &Moved, asks: &impl Asks, by: Instant) -> Result<&'static str, S
 /// to choose the words of. A field's name is said where it has a name's
 /// letters. Where the registry sends Nix somewhere it can't fetch, Nix's
 /// own error is said, which names where (`its_own_words`).
-fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<String> {
+fn elsewhere(locked: &Value, repo: &str, rev: &str, found: &[&str]) -> Vec<String> {
     let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
     let asked = ["github", owner, name, rev];
     let differing = SOURCE
@@ -498,7 +502,7 @@ fn elsewhere(locked: &Value, repo: &str, rev: &str) -> Vec<String> {
         .into_iter()
         .flatten()
         .map(|(field, _)| field.as_str())
-        .filter(|field| !SOURCE.contains(field) && !["narHash", "lastModified"].contains(field))
+        .filter(|field| !SOURCE.contains(field) && !found.contains(field))
         .map(|field| {
             if named(field) {
                 format!("`{field}`")
