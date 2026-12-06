@@ -7,6 +7,14 @@ a module of `tests.rs` that shares its helpers:
   reads the senses of the session it names that every cell may: none
   taken until the node has read its table, then those of a unit open
   to every cell, and each one refused.
+- `refusals.rs`: whom a node refuses what a room senses, and what
+  its log says of it, on the helpers of `rooms.rs`. A room no link
+  of the node's process reaches is told and kept nothing, with no
+  name back; an ask from another process is said once a process,
+  for sixteen at most; a tray lanes say into says so once a run,
+  naming the room and the file the mark rests in, and keeps nothing
+  of the ask; and an ask past what the rooms may ask of between
+  them is said once a run, naming the room and no unit.
 - `rest.rs`: what a node takes up again of a file that rested. A count
   past what a node reaches is said and never counted on from, and a
   change that rested as said after now is held as said now, at a
@@ -24,7 +32,8 @@ a module of `tests.rs` that shares its helpers:
   unit beneath those it asks that moved after its count, lowest
   first, with the count to ask after next, and all where its count
   is past the node's, of `changes` and of a source the table says
-  alike; a unit the table doesn't open to every cell, one open to
+  alike, a line of the second holding no `ends`, as its own reader's
+  holds none; a unit the table doesn't open to every cell, one open to
   fenced cells among them, is said shut and nothing of it told; an
   ask of what is no unit of its source, of more units than one names
   or before the table is read is refused, saying why and no part of

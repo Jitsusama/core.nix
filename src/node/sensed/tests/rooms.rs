@@ -32,17 +32,25 @@ fn opening(dir: &Path, said: &Value) -> Open {
 /// asks it, whose table opens tern to every cell, osprey to those
 /// in an agent's fence or none, and skiff to those with no fence.
 /// It keeps receptors, so it is made in a runtime.
-fn asked_by_its_link(dir: &Path) -> Shared<Memory> {
+pub(super) fn asked_by_its_link(dir: &Path) -> Shared<Memory> {
     let table = json!({"open": [TERN], "fenced": [OSPREY], "unfenced": [SKIFF]});
     asked_under(dir, &table)
 }
 
+/// The rooms a link in the node's process reaches, in these tests.
+const ROOMS: [&str; 5] = ["wren", "heron", "dipper", "plover", "siskin"];
+
 /// A node under `dir` asked by its own process, as a link it keeps
-/// asks it, whose table says `table`.
+/// asks it, whose table says `table` and whose links reach each of
+/// [`ROOMS`]. It stands in for those links, so it is made in a
+/// runtime.
 fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
     shared.sensing.tray.opened(&opening(dir, table));
+    for room in ROOMS {
+        drop(shared.asks.taking_a_run(room));
+    }
     shared
 }
 
@@ -54,7 +62,13 @@ fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], after: u64) ->
 
 /// What `shared` answers `room`, asking of `units` of `source` after
 /// the count `after`.
-fn asks_as(shared: &Shared<Memory>, room: &str, source: &str, units: &[&str], after: u64) -> Reply {
+pub(super) fn asks_as(
+    shared: &Shared<Memory>,
+    room: &str,
+    source: &str,
+    units: &[&str],
+    after: u64,
+) -> Reply {
     shared.answer(Request::RoomSenses {
         room: room.to_owned(),
         source: source.to_owned(),
@@ -76,7 +90,12 @@ fn told(shared: &Shared<Memory>, units: &[&str], after: u64) -> (Vec<Value>, u64
 
 /// The lines of what `shared` answers `room` asking of `units` of
 /// changes after `after`.
-fn told_to(shared: &Shared<Memory>, room: &str, units: &[&str], after: u64) -> Vec<Value> {
+pub(super) fn told_to(
+    shared: &Shared<Memory>,
+    room: &str,
+    units: &[&str],
+    after: u64,
+) -> Vec<Value> {
     match asks_as(shared, room, "changes", units, after) {
         Ok(Response::RoomSensed { lines, .. }) => lines,
         other => panic!("a room's ask is answered what it senses: {other:?}"),
@@ -84,7 +103,7 @@ fn told_to(shared: &Shared<Memory>, room: &str, units: &[&str], after: u64) -> V
 }
 
 /// Why `shared` refuses wren asking of `units` of `source`.
-fn refused(shared: &Shared<Memory>, source: &str, units: &[&str]) -> String {
+pub(super) fn refused(shared: &Shared<Memory>, source: &str, units: &[&str]) -> String {
     asks_of(shared, source, units, 0).expect_err("it is refused")
 }
 
@@ -190,7 +209,7 @@ async fn a_unit_this_machine_opens_to_no_room_is_said_shut_and_nothing_of_it_tol
     // holds what skiff's changes hold.
     tray.stand(&one(&[TERN, SKIFF]), 1_000);
     let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
-    found(tray, &[line(12, json!({"draft": "no"})), skiffs], 2);
+    let kept = found(tray, &[line(12, json!({"draft": "no"})), skiffs], 2).moved;
     let (above, unnamed) = (
         "changes/git.example/jsama",
         "changes/git.example/jsama/heron",
@@ -199,6 +218,11 @@ async fn a_unit_this_machine_opens_to_no_room_is_said_shut_and_nothing_of_it_tol
 
     let asked = [SKIFF, TERN, above, &one_of_skiffs, unnamed, SKIFF];
     let (lines, count, shut) = told(&shared, &asked, 0);
+
+    assert_eq!(
+        kept, 2,
+        "both lines were held, skiff's for the cell that senses it"
+    );
 
     assert_eq!(
         lines,
@@ -220,6 +244,7 @@ async fn an_ask_this_node_cant_answer_is_refused_saying_why_and_no_unit_back() {
     let dir = tempfile::tempdir().expect("a folder");
     let mut unread = node(dir.path());
     unread.client = i32::try_from(std::process::id()).ok();
+    drop(unread.asks.taking_a_run("wren"));
     let why = refused(&unread, "changes", &[TERN]);
     assert!(
         why.contains("has yet to read its table of senses"),
@@ -356,10 +381,14 @@ async fn a_unit_open_to_fenced_cells_alone_is_shut_to_a_room() {
     // A cell in an agent's fence on this machine senses osprey.
     tray.stand(&one(&[TERN, OSPREY]), 1_000);
     let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
-    found(tray, &[line(12, json!({"draft": "no"})), ospreys], 2);
+    let kept = found(tray, &[line(12, json!({"draft": "no"})), ospreys], 2).moved;
 
     let (lines, _, shut) = told(&shared, &[OSPREY, TERN], 0);
 
+    assert_eq!(
+        kept, 2,
+        "both lines were held, osprey's for the cell that senses it"
+    );
     assert_eq!(
         (lines, shut),
         (
@@ -431,10 +460,11 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
     let answer = asks_of(&shared, "threads", &[room], 0);
 
     let fields = json!({"latest": "1796497260.000300", "replies": "2"});
-    let line = [json!({"unit": thread, "fields": fields, "ends": false})];
+    let line = [json!({"unit": thread, "fields": fields})];
     assert!(
         matches!(&answer, Ok(Response::RoomSensed { lines, .. }) if lines[..] == line),
-        "a unit of a source the table says is told as the file at rest says it: {answer:?}"
+        "a unit of a source the table says is told as the file at rest says it, and as \
+         that source's own reader says a line, which holds no `ends`: {answer:?}"
     );
     let why = refused(&shared, "threads", &[room, TERN]);
     assert!(
