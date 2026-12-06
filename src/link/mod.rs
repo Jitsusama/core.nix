@@ -4881,7 +4881,7 @@ impl<S: Store> End<S> {
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
-            Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
+            Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it, or,
             // of a machine beside this one, by what its maker said both
@@ -5083,6 +5083,20 @@ impl<S: Store> End<S> {
             self.kept(&finding, put);
         }
         (told, for_name)
+    }
+
+    /// How an end numbered `ask`, asked for `by`, is refused an end
+    /// weighed as a worker is, if it is. The one end a sibling room
+    /// may ask isn't: of a start, for the cell that asked it, of an end
+    /// that takes its whole start ([`Self::starts_for_a_sibling`]).
+    /// This machine's node ends it only where its book let that start
+    /// go ahead as relayed from the sibling ([`Self::end_start`]).
+    fn end_refused(&self, ask: u64, by: &hold::end::Asker) -> Option<Refused> {
+        let a_starters = matches!(by, hold::end::Asker::Starter(_));
+        if a_starters && self.starts_for_a_sibling() {
+            return None;
+        }
+        Some(self.refused(ask, "ends nothing for"))
     }
 
     /// The answer refusing a worker's `ask`: this machine `does` nothing
@@ -8464,10 +8478,13 @@ impl<S: Store> End<S> {
     /// Hands the end the other end asks of the session held here as
     /// `held`, for `cell`, whose start it is by the other end's book, to
     /// this machine's node, away from the link's own work: only when the
-    /// other end is proven to be its machine, since the node ends it only
-    /// where it booked that start as relayed from there.
+    /// other end is proven to be its machine, by the key its link came
+    /// in by or as a sibling room is ([`Self::hears_a_proven_sibling`]),
+    /// since the node ends it only where it booked that start as relayed
+    /// from there.
     fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
-        let node = match (self.proven, self.node.clone()) {
+        let proven = self.proven || self.hears_a_proven_sibling();
+        let node = match (proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
             (true, None) => Err(format!(
                 "{} ends no held sessions over this link",

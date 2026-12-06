@@ -3568,6 +3568,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
+        // A session on a room has no node socket, so the end it asks
+        // of a hold goes to the worker socket its node named to it,
+        // which ends only a lane its cell sprouted beside.
+        if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
+            return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
+        }
         let through = match asked {
             Tree::Machines(_) | Tree::Machine(..) => reads,
             _ => &socket,
@@ -7653,6 +7659,23 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
 fn end_own() -> io::Result<()> {
     let ask = serde_json::json!({"EndOwn": {}});
     asked_of_own(&ask, "no hold ends itself; use holds ID end")
+}
+
+/// Ends the lane held as `id` that this session's cell sprouted on a
+/// room beside its own, by asking the worker socket its node named to
+/// it, which ends it only where its own book names that cell the
+/// start's starter. What `tree` says of the tree is for the hold an
+/// ended starter left, which only a node's own socket judges, so it is
+/// refused here and nothing is asked.
+fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
+    if tree.is_some() {
+        return Err(asked_wrongly_by(
+            "--tree is said of a hold its ended starter left, and a room's session ends \
+             only the lane its own cell sprouted beside: holds ID end, with no --tree",
+        ));
+    }
+    let ask = serde_json::json!({"EndStarted": {"held": id}});
+    asked_of_own(&ask, "no lane sprouted beside is ended")
 }
 
 /// Names `command` as what the hold this command runs in starts with
