@@ -117,7 +117,8 @@ pub struct Ledger {
     /// quest last said it held, by machine and key, kept when the worker
     /// says it holds another: what a worker's write was built on, judged
     /// by this machine's own record rather than the version the worker
-    /// sends ([`Self::built_on`]).
+    /// sends ([`Self::built_on`]). Dropped with the worker once it is let
+    /// go.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_by: BTreeMap<String, BTreeMap<String, String>>,
     /// The hashes of this machine's copies of each file it sent each
@@ -133,7 +134,8 @@ pub struct Ledger {
     /// its record, by machine and the path in the record written, a
     /// copy put beside under its own: what a worker's writing of a
     /// quest in all is counted from, since a version it sends counts
-    /// only what it cares to say.
+    /// only what it cares to say. Kept when the worker is let go, as
+    /// the files it wrote are ([`Self::let_go`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub written: BTreeMap<String, BTreeMap<String, u64>>,
     /// Whether the quest is shared only as one above another shared quest,
@@ -498,6 +500,32 @@ impl Ledger {
         true
     }
 
+    /// Whether entering what `worker` said it holds of `files` would
+    /// change what the ledger holds ([`Self::read_by`]), told without
+    /// changing it, so a ledger most of a worker's words leave as it is
+    /// need not be copied to hear them: a worker not named yet, a copy
+    /// it names behind the last sent it, or a file it holds otherwise
+    /// than the ledger last entered.
+    #[must_use]
+    pub fn would_read_by(&self, worker: &str, files: &BTreeMap<String, State>) -> bool {
+        let Some(read) = self.read.get(worker) else {
+            return true;
+        };
+        let sent = self.sent.get(worker);
+        files.iter().any(|(key, state)| {
+            let named = |hash: &String| Some(hash) == state.hash.as_ref();
+            let behind = sent
+                .and_then(|sent| sent.get(key))
+                .and_then(|sent| sent.iter().position(named))
+                .is_some_and(|held| held >= 1);
+            let ours = self
+                .files
+                .get(key)
+                .filter(|ours| ours.hash.is_some() && ours.hash == state.hash);
+            behind || read.get(key) != ours.map(Entry::state).as_ref()
+        })
+    }
+
     /// Enters what `worker`, given the quest to read, said it holds of
     /// `files`, answering whether that changed what the ledger holds of
     /// it. Only a file it holds as this machine holds it, by its content's
@@ -688,6 +716,35 @@ pub struct Held {
     _lock: fs::File,
 }
 
+/// A ledger held as a [`Held`] one is, nobody else on this machine
+/// reading or writing it until it is let go, and shared with the copy
+/// kept as read: its holder looks at it, and copies it only to change
+/// it ([`Self::to_change`]). On 6 December each Holds a worker said was
+/// heard under a hold that copied the ledger whole, and nearly every
+/// one changed nothing: a third of the time of a node's worker threads,
+/// on a machine sharing 309 quests with 25 workers.
+pub struct Looked {
+    /// The ledger, as it was read.
+    pub ledger: Arc<Ledger>,
+    path: PathBuf,
+    lock: fs::File,
+}
+
+impl Looked {
+    /// The ledger held still, and copied for changing: the one copy a
+    /// holder that changes it makes. One held anew, which nothing else
+    /// keeps, is handed over as it is.
+    #[must_use]
+    pub fn to_change(self) -> Held {
+        let ledger = Arc::try_unwrap(self.ledger).unwrap_or_else(|read| copy_of(&read));
+        Held {
+            ledger,
+            path: self.path,
+            _lock: self.lock,
+        }
+    }
+}
+
 impl Held {
     /// Writes the ledger back, by rename so no reader sees half of it, and
     /// keeps it as read, so the next hold need not parse what it wrote.
@@ -763,6 +820,28 @@ thread_local! {
 #[must_use]
 pub fn kept_here() -> usize {
     KEPT.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many ledgers this thread has copied whole from the one kept
+    /// as read, so a test can tell a ledger shared from one copied.
+    static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many ledgers this thread has copied whole from the one kept as
+/// read.
+#[cfg(test)]
+#[must_use]
+pub fn copied_here() -> usize {
+    COPIED.with(std::cell::Cell::get)
+}
+
+/// A copy of `ledger`, the one kept as read, whole.
+fn copy_of(ledger: &Ledger) -> Ledger {
+    #[cfg(test)]
+    COPIED.with(|copied| copied.set(copied.get() + 1));
+    ledger.clone()
 }
 
 /// What tells one written ledger from another without reading it: the
@@ -882,13 +961,15 @@ impl Ledgers {
     }
 
     /// What this machine knows of `quest` as last kept, read without
-    /// holding it, since [`Held::keep`] writes it whole by rename.
+    /// holding it, since [`Held::keep`] writes it whole by rename, and
+    /// shared with the copy kept as read rather than copied, as a look's
+    /// is ([`Self::look`]): a reader changes nothing.
     ///
     /// # Errors
     ///
     /// When `quest` isn't a quest's id, or its ledger isn't there or
     /// can't be read.
-    pub fn read(&self, quest: &str) -> io::Result<Ledger> {
+    pub fn read(&self, quest: &str) -> io::Result<Arc<Ledger>> {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -896,14 +977,12 @@ impl Ledgers {
             ));
         }
         let path = self.folder.join(format!("{quest}.json"));
-        read_ledger(&path)?
-            .map(|ledger| Ledger::clone(&ledger))
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("{} isn't there", path.display()),
-                )
-            })
+        read_ledger(&path)?.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} isn't there", path.display()),
+            )
+        })
     }
 
     /// What this machine knows of `quest` as last kept, an empty ledger
@@ -952,13 +1031,9 @@ impl Ledgers {
     /// Lets go of `machines` in `quest`'s ledger as [`Self::let_go`]
     /// does, answering whether it named one.
     fn let_go_of(&self, quest: &str, machines: &BTreeSet<String>) -> io::Result<bool> {
-        let looked = self.look(quest)?;
-        let named = looked.theirs.keys().chain(looked.read.keys());
-        let mut named = named.chain(looked.sent.keys());
-        if !named.any(|machine| machines.contains(machine)) {
+        if !self.look(quest)?.names_one_of(machines) {
             return Ok(false);
         }
-        drop(looked);
         // Held anew, so nothing kept since the look is lost; one stopped
         // meanwhile holds an empty ledger, naming none, and is never kept
         // again.
@@ -1278,6 +1353,19 @@ impl Ledgers {
     /// Holds `quest`'s ledger for changing, a new one if it has none,
     /// waiting for anyone else on this machine holding it.
     pub fn hold(&self, quest: &str) -> io::Result<Held> {
+        Ok(self.hold_to_look(quest)?.to_change())
+    }
+
+    /// Holds `quest`'s ledger as [`Self::hold`] does, and as it was
+    /// read, with no copy made of it: for a holder that most often
+    /// finds nothing to change, which copies it only once it does
+    /// ([`Looked::to_change`]).
+    ///
+    /// # Errors
+    ///
+    /// When `quest` isn't a quest's id, or its ledger can't be held or
+    /// read.
+    pub fn hold_to_look(&self, quest: &str) -> io::Result<Looked> {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1296,12 +1384,8 @@ impl Ledgers {
         };
         rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
         let path = self.folder.join(format!("{quest}.json"));
-        let ledger = read_ledger(&path)?.map_or_else(Ledger::default, Arc::unwrap_or_clone);
-        Ok(Held {
-            ledger,
-            path,
-            _lock: lock,
-        })
+        let ledger = read_ledger(&path)?.unwrap_or_default();
+        Ok(Looked { ledger, path, lock })
     }
 
     /// Holds `quest`'s ledger as [`Self::hold`] does where this machine
@@ -1317,7 +1401,17 @@ impl Ledgers {
     /// When the ledger can't be held, or whether it is there can't be
     /// told, which is never read as a quest shared no longer.
     pub fn hold_shared(&self, quest: &str) -> io::Result<Option<Held>> {
-        let held = self.hold(quest)?;
+        Ok(self.hold_shared_to_look(quest)?.map(Looked::to_change))
+    }
+
+    /// Holds `quest`'s ledger as [`Self::hold_shared`] does, and as it
+    /// was read, with no copy made of it ([`Self::hold_to_look`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::hold_shared`].
+    pub fn hold_shared_to_look(&self, quest: &str) -> io::Result<Option<Looked>> {
+        let held = self.hold_to_look(quest)?;
         Ok(held.path.try_exists()?.then_some(held))
     }
 }
@@ -1742,7 +1836,8 @@ mod tests {
         drop(held);
         let parsed = || PARSED.with(std::cell::Cell::get);
         let before = parsed();
-        let journey = |ledgers: &Ledgers| ledgers.read(quest_id).ok().and_then(|l| l.journey);
+        let journey =
+            |ledgers: &Ledgers| ledgers.read(quest_id).ok().and_then(|l| l.journey.clone());
         assert_eq!(journey(&ledgers).as_deref(), Some("here"), "read as kept");
         drop(ledgers.hold(quest_id).expect("held again"));
         assert_eq!(
@@ -1787,6 +1882,42 @@ mod tests {
             ledgers.hold(quest_id).expect("held").ledger,
             Ledger::default(),
             "and is held anew"
+        );
+    }
+
+    // 6 Dec: home's node took a whole core all day. A third of its
+    // worker threads' time went to copying whole ledgers and dropping
+    // them unchanged, 66.7 MB of them across 309 quests, as each reader
+    // of one field was handed a copy of its own.
+    #[test]
+    fn a_ledger_read_is_the_one_kept_as_read_and_no_copy_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        let mut held = ledgers.hold(quest_id).expect("held");
+        held.ledger.journey = Some("here".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        let before = copied_here();
+        for _ in 0..3 {
+            let read = ledgers.read(quest_id).expect("read");
+            assert_eq!(read.journey.as_deref(), Some("here"), "read as kept");
+        }
+        assert_eq!(
+            copied_here(),
+            before,
+            "a reader, which changes nothing, is handed the ledger as read"
+        );
+        // Our council, 6 December (F12): however a copy is made, two
+        // readers of a ledger kept unchanged are handed the one.
+        let first: &Ledger = &ledgers.read(quest_id).expect("read");
+        let again: &Ledger = &ledgers.read(quest_id).expect("read");
+        assert!(std::ptr::eq(first, again), "and each reader the same one");
+        drop(ledgers.hold(quest_id).expect("held"));
+        assert_eq!(
+            copied_here(),
+            before + 1,
+            "and a holder, which may change it, a copy of its own"
         );
     }
 
@@ -1849,6 +1980,17 @@ mod tests {
         );
     }
 
+    /// Whether entering what `worker` said it holds of `said` changed
+    /// what `ledger` holds, which it told beforehand, changing nothing:
+    /// our council on the copy a hold made, 6 December (F10), found
+    /// nothing holding the one to the other.
+    fn told_then_entered(ledger: &mut Ledger, worker: &str, said: BTreeMap<String, State>) -> bool {
+        let told = ledger.would_read_by(worker, &said);
+        let entered = ledger.read_by(worker, said);
+        assert_eq!(told, entered, "told of {worker} as it then was entered");
+        entered
+    }
+
     /// A worker given the quest names only files this machine holds, as
     /// it holds them, and what is kept of each is this machine's own.
     #[test]
@@ -1873,7 +2015,7 @@ mod tests {
             ("record/elsewhere.md".to_owned(), theirs("any")),
         ]);
         assert!(
-            ledger.read_by("tern", said.clone()),
+            told_then_entered(&mut ledger, "tern", said.clone()),
             "what it holds is heard"
         );
         assert_eq!(
@@ -1885,13 +2027,13 @@ mod tests {
             "only the file it holds as kestrel does, as kestrel holds it"
         );
         assert!(
-            !ledger.read_by("tern", said),
+            !told_then_entered(&mut ledger, "tern", said),
             "saying it again changes nothing"
         );
 
         let lacking = BTreeMap::from([("record/notes.md".to_owned(), theirs("another"))]);
         assert!(
-            ledger.read_by("wren", lacking),
+            told_then_entered(&mut ledger, "wren", lacking),
             "a worker holding none of kestrel's files as kestrel does is heard"
         );
         assert_eq!(
@@ -1900,11 +2042,11 @@ mod tests {
             "and kept holding nothing, so a wait for it waits for its files"
         );
         assert!(
-            ledger.read_by("osprey", BTreeMap::new()),
+            told_then_entered(&mut ledger, "osprey", BTreeMap::new()),
             "a worker saying it holds nothing yet is heard"
         );
         assert!(
-            !ledger.read_by("osprey", BTreeMap::new()),
+            !told_then_entered(&mut ledger, "osprey", BTreeMap::new()),
             "and saying it again changes nothing"
         );
 
@@ -1972,7 +2114,11 @@ mod tests {
             hash: Some(hashes[4].clone()),
             version: Version::default(),
         };
-        ledger.read_by("tern", BTreeMap::from([(KEY.to_owned(), fifth)]));
+        told_then_entered(
+            &mut ledger,
+            "tern",
+            BTreeMap::from([(KEY.to_owned(), fifth)]),
+        );
         assert_eq!(
             sent(&ledger, "tern"),
             [5, 6, 7, 8, 9],
@@ -1997,11 +2143,11 @@ mod tests {
             BTreeMap::from([(KEY.to_owned(), state)])
         };
         assert!(
-            ledger.read_by("tern", held(7)),
+            told_then_entered(&mut ledger, "tern", held(7)),
             "copies that drop out behind the one it holds are a change"
         );
         assert!(
-            !ledger.read_by("tern", held(7)),
+            !told_then_entered(&mut ledger, "tern", held(7)),
             "and its saying so again is none"
         );
         write(&quest, NOTES, &"a line\n".repeat(8));
@@ -2011,7 +2157,7 @@ mod tests {
             "a copy sent before, sent again, is the one sent last"
         );
         assert!(!ledger.sends("tern", KEY), "and is kept so once");
-        ledger.read_by("tern", held(8));
+        told_then_entered(&mut ledger, "tern", held(8));
         assert_eq!(
             sent(&ledger, "tern"),
             [8],
@@ -2033,10 +2179,10 @@ mod tests {
         fs::remove_file(quest.record.join(NOTES)).expect("removed");
         ledger.scan(&quest, "kestrel").expect("scanned");
         ledger.bound_theirs();
-        assert_eq!(
-            sent(&ledger, "tern"),
-            [0_usize; 0],
-            "nor is any copy kept of a file this machine holds no longer"
+        // By hand: with a worker sent none kept by name, this fails.
+        assert!(
+            sent(&ledger, "tern").is_empty() && ledger.sent.is_empty(),
+            "nor is any copy kept of a file this machine holds no longer, nor tern"
         );
     }
 

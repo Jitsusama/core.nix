@@ -28,6 +28,10 @@ module of its `tests` that shares its helpers:
   arrival is noted, so it stands as the cell it left as, only on the
   proofs that machine can check, and renames nothing that stands
   there.
+- `far.rs`: a start another machine's node answered as started. Where
+  no session of it is ever present there, the node that asked it says
+  so once on its own log, a sprout's patience on, naming the machine,
+  the hold and the quest, and ends nothing.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
@@ -37,3 +41,8 @@ module of its `tests` that shares its helpers:
   here or a far end, a group's and the node's own are never told; a
   sender is told once a minute, of every line; and a line passed over
   at a bound is said in the log.
+- `named.rs`: who a link's end says asked for a quest. The node's log
+  names that machine and session beside the end only where the asker
+  is a link's end, never a session, each cut to one line, on thirty
+  lines a minute for each machine, the log saying why where it leaves
+  them out, and the answer is the same with them and without.

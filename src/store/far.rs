@@ -12,7 +12,7 @@
 //! What is kept is bounded three ways. Only a message whose id says
 //! it was sent within [`NOTED_WITHIN`] of now, before or after, is
 //! noted, so a link catching up, or a far end listing all it holds
-//! or ids of a time to come, notes almost none. Each is
+//! or ids of a time to come, notes those minutes' and no more. Each is
 //! forgotten [`KEPT_FOR`] after it was first noted. And no more than
 //! [`MOST`] are kept: past that the oldest goes before its time, and
 //! for as long as one so lost could still be asked after, nothing is
@@ -29,7 +29,9 @@ use tokio::time::Instant;
 /// say it was sent and still be noted: twice what the node asks
 /// after ([`crate::node`] tells of no line stamped further from now),
 /// so the two clocks' reading a moment apart leaves none it asks
-/// after unnoted.
+/// after unnoted. A new link reaches back as long before its other
+/// end was last heard, so what goes over it and what is listed to
+/// it widen with this.
 pub const NOTED_WITHIN: i64 = 10 * 60 * 1000;
 
 /// How long a message's far ends are kept from when it was first
