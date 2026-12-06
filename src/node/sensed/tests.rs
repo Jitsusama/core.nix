@@ -14,6 +14,7 @@ use crate::store::memory::Memory;
 
 mod named;
 mod rest;
+mod rooms;
 mod sources;
 mod ties;
 

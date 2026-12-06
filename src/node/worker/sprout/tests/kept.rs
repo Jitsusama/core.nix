@@ -13,7 +13,7 @@ fn stands(held: &Path, id: &str) {
         command: vec!["pi".to_owned()],
         folder: held.to_owned(),
         holder: std::process::id(),
-        pid: 5151,
+        pid: P5151,
         parked: false,
         since: "2026-11-28T06:00:00Z".to_owned(),
         windows: Vec::new(),
@@ -29,7 +29,7 @@ fn stands(held: &Path, id: &str) {
 fn holder_keeping_its_record(dir: &Path, held: &Path) -> PathBuf {
     let holder = dir.join("keeping-holder");
     let record = format!(
-        r#"{{"id":"'"$2"'","command":["pi"],"folder":"/","holder":{},"pid":5151,"since":"2026-11-28T06:00:00Z"}}"#,
+        r#"{{"id":"'"$2"'","command":["pi"],"folder":"/","holder":{},"pid":{P5151},"since":"2026-11-28T06:00:00Z"}}"#,
         std::process::id()
     );
     crate::stand_in::program(

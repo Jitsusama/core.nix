@@ -231,3 +231,60 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
         "a link that says it carries what a room senses is handed it"
     );
 }
+
+// KP0L6A's a74e5f48, 5 December 2026: a run the node asks of a machine
+// that dialled this one crosses that machine's link, which runs apart
+// from the node and may be older than a carried run. The node reads
+// the link's own word for it as it connects.
+#[tokio::test]
+async fn a_run_is_handed_only_to_a_link_that_says_it_carries_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let run: Run = serde_json::from_value(json!({"work": {}, "command": ["true"]})).expect("a run");
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = shared.asks.run("tern", run.clone()) => refused.map(drop),
+    };
+    assert_eq!(
+        refused,
+        Err("tern's link here is too old to carry a run".to_owned()),
+        "the node answers the run itself"
+    );
+    // Another machine's link says it carries one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+    }});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.run("wren", run));
+    let next = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        (&next["ask"], &next["asked"]["Run"]["command"]),
+        (&json!(0), &json!(["true"])),
+        "a link that says it carries a run is handed it: {next}"
+    );
+    // The words a link and its node say of a run, as they cross: a
+    // link is a process apart and may be another build, so each is
+    // held here as it is written.
+    let running = json!({"ask": 0, "reply": {"Ok": {"Running": {"machine": "wren"}}}});
+    said(&mut writing, &running).await;
+    let mut ran = asking.await.expect("wren's link says it runs");
+    said(&mut writing, &json!({"ask": 0, "ran": {"Out": "b25l"}})).await;
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"took": 0}),
+        "the node says a piece went on to the run's asker"
+    );
+    assert_eq!(ran.recv().await, Some(Ran::Out("b25l".to_owned())));
+    drop(ran);
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"unrun": 0}),
+        "and lets the run go once that asker hangs up"
+    );
+}
