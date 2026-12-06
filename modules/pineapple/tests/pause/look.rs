@@ -7,6 +7,7 @@ use std::io::Write;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+use pineapple::pause::Plan;
 use pineapple::pause::carry::{AGAIN_MOST_MS, Carrier, Looking, WAITS};
 use serde_json::{Value, json};
 
@@ -16,8 +17,19 @@ use super::{Machine, json, machine, plan, scratch};
 
 /// What a look from this machine at `at` journals.
 fn look(looking: &mut Looking, state: &Path, at: u64, here: &mut Machine) -> Vec<String> {
+    look_under(&plan(), looking, state, at, here)
+}
+
+/// What a look from this machine at `at` journals under `plan`.
+fn look_under(
+    plan: &Plan,
+    looking: &mut Looking,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<String> {
     let mut lines = Vec::new();
-    looking.look(&plan(), state, "here", at, here, &mut |line| {
+    looking.look(plan, state, "here", at, here, &mut |line| {
         lines.push(line);
     });
     lines
@@ -232,65 +244,125 @@ fn waits_that_cant_be_read_are_told() {
 }
 
 #[test]
-fn the_listing_is_told_once_while_it_fails_the_same_way_and_a_few_times_an_hour_as_it_changes() {
-    let state = scratch("look-unlisted");
+fn a_wait_a_lot_changes_that_cant_be_kept_is_told_after_the_lots() {
+    let state = scratch("look-unkept-last");
     keep(&state, C2, &heard("slack:C2:2.000000"));
     let (mut looking, _) = Looking::kept(&state, 0);
     let mut here = Machine {
-        refusing: Some("sessions"),
-        refusal: Some("down\n<0>forged"),
+        unreached: Some("machine=mac"),
+        block: Some(state.join(WAITS).with_extension("new")),
         ..machine()
     };
-    let said = |why: &str| {
-        format!("<4>couldn't list every machine to give a stop: couldn't list the sessions: {why}")
+
+    let lines = look(&mut looking, &state, 1_000, &mut here);
+    assert!(
+        lines.len() == 2
+            && lines[0].starts_with(&format!("<4>couldn't give mac the stop {C2}"))
+            && unkept(&lines[1..]) == 1,
+        "the wait the Mac's failure starts can't be kept once the lots answer, and that is \
+         told after the failure: {lines:?}"
+    );
+}
+
+/// The journal line telling that the sessions couldn't be listed, `realm`
+/// saying where, for `why`.
+fn unlisted_line(realm: &str, why: &str) -> String {
+    format!(
+        "<4>couldn't list every machine to give a stop: couldn't list the sessions{realm}: \
+         {why}, so the machines running only those may run on"
+    )
+}
+
+#[test]
+fn a_listing_that_fails_is_told_once_ahead_of_the_gives_and_an_hour_from_a_step() {
+    let state = scratch("look-unlisted");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let ahead = 3 * AGAIN_MOST_MS;
+    let (mut looking, _) = Looking::kept(&state, ahead);
+    let mut here = Machine {
+        refusing: Some("sessions"),
+        refusal: Some("down"),
+        ..machine()
+    };
+
+    let first = look(&mut looking, &state, ahead, &mut here);
+    assert_eq!(
+        first,
+        [unlisted_line("", "down"), format!("gave mac the stop {C2}")],
+        "why the machines couldn't be listed is told once, ahead of the gives"
+    );
+    let same = look(&mut looking, &state, ahead + 5_000, &mut here);
+    assert!(
+        same.is_empty(),
+        "and not again while it fails the same way: {same:?}"
+    );
+
+    // The clock steps back past the hour it was told at. The journal's
+    // hour is as long as the carrier's longest wait.
+    let stepped = look(&mut looking, &state, 5_000, &mut here);
+    let early = look(&mut looking, &state, 5_000 + AGAIN_MOST_MS - 1, &mut here);
+    assert!(
+        stepped.is_empty() && early.is_empty(),
+        "nor within the hour from the look that saw the step: {stepped:?} {early:?}"
+    );
+    let again = look(&mut looking, &state, 5_000 + AGAIN_MOST_MS, &mut here);
+    assert_eq!(
+        again,
+        [unlisted_line("", "down")],
+        "a failure that lasts is told again an hour from that look, not an hour from the \
+         stamp ahead of the clock"
+    );
+}
+
+#[test]
+fn a_realms_listing_is_held_apart_from_another_realms() {
+    let state = scratch("look-unlisted-realms");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let (mut looking, _) = Looking::kept(&state, 0);
+    let realms = Plan {
+        realms: vec!["a".to_owned(), "b".to_owned()],
+        ..plan()
+    };
+    let mut here = Machine {
+        refusing: Some("sessions --realm a"),
+        ..machine()
     };
     let mut unlisted = |at: u64, here: &mut Machine| -> Vec<String> {
-        look(&mut looking, &state, at, here)
+        look_under(&realms, &mut looking, &state, at, here)
             .into_iter()
             .filter(|line| line.starts_with("<4>couldn't list"))
             .collect()
     };
 
-    let first = unlisted(1_000, &mut here);
+    let mut told = Vec::new();
+    for (at, why) in [
+        (1_000, "down 1"),
+        (2_000, "down 2"),
+        (3_000, "down 3"),
+        (4_000, "down 4"),
+        (5_000, "down 5"),
+    ] {
+        here.refusal = Some(why);
+        told.extend(unlisted(at, &mut here));
+    }
+    let in_a = |why: &str| unlisted_line(" in a", why);
     assert_eq!(
-        first,
-        [said("down")],
-        "why the machines couldn't be listed is told on one line of its own"
+        told,
+        [
+            in_a("down 1"),
+            in_a("down 2"),
+            in_a("down 3"),
+            in_a("down 4")
+        ],
+        "a realm's listing failing in new words at each look is told four times within the \
+         hour, not once a look"
     );
-    let same = unlisted(2_000, &mut here);
-    assert!(
-        same.is_empty(),
-        "and not again while it fails the same way: {same:?}"
-    );
-    here.refusing = None;
-    let listed = unlisted(3_000, &mut here);
-    assert!(
-        listed.is_empty(),
-        "a listing that works tells nothing: {listed:?}"
-    );
-    here.refusing = Some("sessions");
-    let after = unlisted(4_000, &mut here);
+    here.refusing = Some("sessions --realm b");
+    here.refusal = Some("down");
+    let other = unlisted(6_000, &mut here);
     assert_eq!(
-        after,
-        [said("down")],
-        "and the same failure after it is told again"
-    );
-
-    here.refusal = Some("down 1");
-    let third = unlisted(5_000, &mut here);
-    here.refusal = Some("down 2");
-    let fourth = unlisted(6_000, &mut here);
-    here.refusal = Some("down 3");
-    let held = unlisted(7_000, &mut here);
-    assert!(
-        third == [said("down 1")] && fourth == [said("down 2")] && held.is_empty(),
-        "words that change at each look are told four times within the hour, not once a \
-         look: {third:?} {fourth:?} {held:?}"
-    );
-    let freed = unlisted(1_000 + AGAIN_MOST_MS, &mut here);
-    assert_eq!(
-        freed,
-        [said("down 3")],
-        "and what was held back is told once the hour leaves room"
+        other,
+        [unlisted_line(" in b", "down")],
+        "and another realm's failure is told at once, though the first's four are spent"
     );
 }

@@ -1,10 +1,10 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
 //! says, why the machines couldn't all be listed when that changes, and
-//! why the waits couldn't be kept when that changes. It hands each line to
-//! the caller as it is made rather than printing it, and takes its clock
-//! and its runs from the caller, so a case can step the clock between two
-//! looks and see what each says, and when, and what each leaves on disk.
+//! why the waits couldn't be kept when that changes. It hands its lines to
+//! the caller rather than printing them, and takes its clock and its runs
+//! from the caller, so a case can step the clock between two looks and see
+//! what each says, and when, and what each leaves on disk.
 //!
 //! Each look reads every stamp later than its clock as now, the journal's
 //! and the carrier's alike, whether or not anything fails in it, and keeps
@@ -14,7 +14,9 @@
 //! carrier running. Why that keep failed is told before the lots too, so
 //! the warning reaches the journal ahead of the restart it warns of. The
 //! failures the lots meet are kept only once they have all answered, so a
-//! restart among them still tries those machines again at once.
+//! restart among them still tries those machines again at once; they are
+//! kept before any line about the lots is told, so a caller that stalls or
+//! fails on a line can't keep them from disk.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -59,7 +61,8 @@ impl Looking {
 
     /// Gives the other machines, from `host`, the stops under `state` they
     /// lack at `at`, in milliseconds, handing `tell` each journal line the
-    /// look makes as it makes it.
+    /// look makes: why the waits couldn't be kept before the lots run, and
+    /// the rest once they have answered and their waits are kept.
     pub fn look(
         &mut self,
         plan: &Plan,
@@ -76,6 +79,7 @@ impl Looking {
             tell(line);
         }
         let (gives, listing) = self.carrier.carry(plan, state, host, at, runs);
+        let unkept = self.keep_waits(state);
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
         }
@@ -88,7 +92,7 @@ impl Looking {
                 tell(carried_line(&one, wait));
             }
         }
-        if let Some(line) = self.keep_waits(state) {
+        if let Some(line) = unkept {
             tell(line);
         }
     }
@@ -123,50 +127,55 @@ const TELL_AGAIN_MS: u64 = 3_600_000;
 /// one a try.
 const TELLS_AN_HOUR: usize = 4;
 
-/// Why the machines couldn't all be listed, as last told, and when each
-/// change of it was told within the hour.
+/// Each line told within the hour of why the machines couldn't all be
+/// listed, with when, by what couldn't be listed: the words of the line
+/// before its first colon, which name the realm, so one realm's failing
+/// words hold back none of another's.
 #[derive(Default)]
 struct Unlisted {
-    last: Vec<String>,
-    told: Vec<u64>,
+    said: BTreeMap<String, Vec<(String, u64)>>,
 }
 
 impl Unlisted {
-    /// Reads each change told later than `at` as told at `at`, as
+    /// Reads each line told later than `at` as told at `at`, as
     /// [`Told::read_as_now`] does.
     fn read_as_now(&mut self, at: u64) {
-        for when in &mut self.told {
-            *when = (*when).min(at);
+        for said in self.said.values_mut() {
+            for (_, when) in said {
+                *when = (*when).min(at);
+            }
         }
     }
 
     /// The journal lines for `listing`, the reasons the machines couldn't
-    /// all be listed at `at`: each made plain by [`one_line`], when they
-    /// differ from those last told and fewer than [`TELLS_AN_HOUR`]
-    /// changes were told within the hour, and none otherwise. Words that
-    /// change at every look then cost a few lines an hour, not one a look.
-    /// A listing that works is told nothing but starts afresh, so the next
-    /// failure is told; a change held back is told at a later look, once
-    /// the hour leaves room.
+    /// all be listed at `at`, each made plain by [`one_line`]: one is told
+    /// when it wasn't within the hour and fewer than [`TELLS_AN_HOUR`] of
+    /// its realm's were, as [`Told`] holds a failing give, so a failure
+    /// that lasts is told hourly and words that change at every look cost
+    /// a few lines an hour, not one a look. A listing that works forgets
+    /// nothing, unlike a give that works, since a node that fails and lists
+    /// by turns would otherwise cost a line every other look: a failure
+    /// after it in words told within the hour isn't told again, and one in
+    /// a fifth wording waits out the hour, untold if it ends sooner.
     fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
-        let lines: Vec<String> = listing
-            .iter()
-            .map(|why| {
-                format!(
-                    "<4>couldn't list every machine to give a stop: {}",
-                    one_line(why, "; ")
-                )
-            })
-            .collect();
-        self.told
-            .retain(|when| at < when.saturating_add(TELL_AGAIN_MS));
-        if lines == self.last || (!lines.is_empty() && self.told.len() >= TELLS_AN_HOUR) {
-            return Vec::new();
+        self.said.retain(|_, said| {
+            said.retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
+            !said.is_empty()
+        });
+        let mut lines = Vec::new();
+        for why in listing {
+            let line = one_line(why, "; ");
+            let what = line
+                .split_once(": ")
+                .map_or(line.as_str(), |(what, _)| what);
+            let said = self.said.entry(what.to_owned()).or_default();
+            if said.len() < TELLS_AN_HOUR && !said.iter().any(|(told, _)| *told == line) {
+                lines.push(format!(
+                    "<4>couldn't list every machine to give a stop: {line}"
+                ));
+                said.push((line, at));
+            }
         }
-        if !lines.is_empty() {
-            self.told.push(at);
-        }
-        self.last.clone_from(&lines);
         lines
     }
 }
@@ -540,6 +549,39 @@ mod tests {
         assert!(
             told.tells(&nowhere, at + 1),
             "and a failure after it is told afresh"
+        );
+    }
+
+    #[test]
+    fn a_realms_listing_is_told_in_at_most_four_wordings_an_hour() {
+        let mut unlisted = Unlisted::default();
+        let mut told = |why: &str, at: u64| {
+            unlisted
+                .tells(&[format!("couldn't list the sessions in a: {why}")], at)
+                .len()
+        };
+        assert_eq!(
+            [
+                told("down 1", 0),
+                told("down 1", 1),
+                told("down 2", 2),
+                told("down 1", 3)
+            ],
+            [1, 0, 1, 0],
+            "words told within the hour aren't told again, though others came between"
+        );
+        assert_eq!(
+            [told("down 3", 4), told("down 4", 5), told("down 5", 6)],
+            [1, 1, 0],
+            "a fifth wording within the hour is held"
+        );
+        assert_eq!(
+            [
+                told("down 5", TELL_AGAIN_MS - 1),
+                told("down 5", TELL_AGAIN_MS)
+            ],
+            [0, 1],
+            "until an hour from the first, when it is told"
         );
     }
 }
