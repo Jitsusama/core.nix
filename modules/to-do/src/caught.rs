@@ -9,9 +9,11 @@
 //! whose review is asked of him and Slack's the changes a message
 //! waiting on him links to, each `{"repo", "number", "reason":
 //! "review-asked", "since"}`, GitHub's with a `by` where its receptor
-//! said the author; calls' keeps the calls a summary is written of,
-//! each `{"event", "reason": "summary-written", "since"}`. Never a
-//! title, so a row is worded from these alone.
+//! said the author; the reviews receptor keeps the changes whose review
+//! is asked of him on another host, each as GitHub's and never with a
+//! `by`; calls' keeps the calls a summary is written of, each
+//! `{"event", "reason": "summary-written", "since"}`. Never a title,
+//! so a row is worded from these alone.
 //!
 //! A file is read as the node reads it: never through a link, a plain
 //! file only, of at most [`LARGEST_FILE`] bytes and [`MOST_ITEMS`]
@@ -27,6 +29,13 @@
 //! or a `call`; `repo` and `number`, or `event`; `reason` and `since`
 //! as the file says them; `order`, its place with the newest first; and
 //! `cell`, the cell the node fed it to, null until the node says.
+//!
+//! An item never says a host, so where a change of the reviews
+//! receptor's opens is this machine's to say ([`place`]): its record
+//! holds it as `at`, and holds none where the machine said none, so
+//! nothing opens it at a page that isn't its own. The same owner, name
+//! and number in GitHub's file and the reviews receptor's are two
+//! changes, each under its own source's key.
 //!
 //! The folder is heard, never read on a clock: a file renamed into
 //! place wakes a reading, and so does the folder made, gone or made
@@ -75,11 +84,12 @@ pub enum Source {
     Github,
     Slack,
     Calls,
+    Reviews,
 }
 
 impl Source {
     /// Every source that keeps items, in the order their files are read.
-    const ALL: [Self; 3] = [Self::Github, Self::Slack, Self::Calls];
+    const ALL: [Self; 4] = [Self::Github, Self::Slack, Self::Calls, Self::Reviews];
 
     /// Its name, as its file's and its record's say it.
     fn name(self) -> &'static str {
@@ -87,13 +97,24 @@ impl Source {
             Self::Github => "github",
             Self::Slack => "slack",
             Self::Calls => "calls",
+            Self::Reviews => "reviews",
+        }
+    }
+
+    /// Its name as what owns its items, in a failing's words.
+    fn whose(self) -> &'static str {
+        match self {
+            Self::Github => "github's",
+            Self::Slack => "slack's",
+            Self::Calls => "calls'",
+            Self::Reviews => "reviews'",
         }
     }
 
     /// What an item of its is to Joel, in a word.
     fn item(self) -> &'static str {
         match self {
-            Self::Github => "review",
+            Self::Github | Self::Reviews => "review",
             Self::Slack => "slack-link",
             Self::Calls => "call",
         }
@@ -102,7 +123,7 @@ impl Source {
     /// The one reason its items are kept for.
     fn reason(self) -> &'static str {
         match self {
-            Self::Github | Self::Slack => "review-asked",
+            Self::Github | Self::Slack | Self::Reviews => "review-asked",
             Self::Calls => "summary-written",
         }
     }
@@ -157,8 +178,8 @@ struct WrittenChange {
     reason: String,
     since: String,
     /// Its author's login, which is the node's alone and never kept here.
-    #[serde(default, rename = "by")]
-    _by: Option<String>,
+    #[serde(default)]
+    by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -186,9 +207,14 @@ fn is_repo(repo: &str) -> bool {
 /// isn't, in words that say nothing it wrote.
 fn item_of(source: Source, written: WrittenItem) -> Result<Item, &'static str> {
     let (named, reason, since) = match (source, written) {
-        (Source::Github | Source::Slack, WrittenItem::Change(change)) => {
+        (Source::Github | Source::Slack | Source::Reviews, WrittenItem::Change(change)) => {
             if !is_repo(&change.repo) || change.number == 0 {
                 return Err("it names a change that isn't owner/name and a number");
+            }
+            // The reviews receptor may say no author, as the node holds
+            // it, so a file of its with one isn't its receptor's.
+            if source == Source::Reviews && change.by.is_some() {
+                return Err("it says an author, which its source never does");
             }
             (
                 Named::Change(change.repo, change.number),
@@ -262,11 +288,34 @@ fn fresh(item: &Item, now: Timestamp) -> bool {
     (0..KEPT_FOR_DAYS * 86_400).contains(&age)
 }
 
+/// The longest a host's name may be.
+const LONGEST_HOST: usize = 253;
+
+/// `said` as a place changes open at, where it is one: `https://` and
+/// a host's name of lowercase letters, digits, dots and dashes, opening
+/// and closing with a letter or a digit, and nothing after it. So it
+/// holds no login, port, path or query, and a change's owner, name and
+/// number are all that follow it.
+pub fn place(said: &str) -> Option<String> {
+    let host = said.strip_prefix("https://")?;
+    let edge = |c: Option<char>| c.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    let named = host.len() <= LONGEST_HOST
+        && edge(host.chars().next())
+        && edge(host.chars().last())
+        && host
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-'));
+    named.then(|| said.to_owned())
+}
+
 /// What the receptors keep, as last read, and how reading it stands.
 #[derive(Debug)]
 pub struct Caught {
     kept: BTreeMap<Source, Vec<Item>>,
     standing: Value,
+    /// Where a change of the reviews receptor's opens, as this machine
+    /// says, or none where it says none.
+    reviews_at: Option<String>,
     /// Whether the folder can't be watched now, as [`follow`] says, so
     /// nothing landing in it is heard while it lasts.
     deaf: Arc<AtomicBool>,
@@ -277,12 +326,21 @@ impl Default for Caught {
         Self {
             kept: BTreeMap::new(),
             standing: json!({"state": "absent"}),
+            reviews_at: None,
             deaf: Arc::new(AtomicBool::new(false)),
         }
     }
 }
 
 impl Caught {
+    /// The same, each change of the reviews receptor's told as opening
+    /// at `place`, one [`place`] gave.
+    #[must_use]
+    pub fn opening_reviews_at(mut self, place: Option<String>) -> Self {
+        self.reviews_at = place;
+        self
+    }
+
     /// Reads each source's file in the receptors' `folder` again. A
     /// folder not there keeps nothing; one that is no folder, a link
     /// among them, and a file unsound, keep what was last read and say
@@ -306,7 +364,7 @@ impl Caught {
                 Ok(items) => {
                     self.kept.insert(source, items);
                 }
-                Err(why) => unsound.push(format!("{}'s items aren't read: {why}", source.name())),
+                Err(why) => unsound.push(format!("{} items aren't read: {why}", source.whose())),
             }
         }
         if self.deaf.load(Ordering::Relaxed) {
@@ -356,6 +414,9 @@ impl Caught {
                     "reason": source.reason(), "since": item.since, "order": order,
                     "cell": null,
                 });
+                if let (Source::Reviews, Some(place)) = (source, &self.reviews_at) {
+                    record["at"] = json!(place);
+                }
                 let named = match &item.named {
                     Named::Change(repo, number) => {
                         record["repo"] = json!(repo);
@@ -743,5 +804,115 @@ mod tests {
         caught.read(folder.path());
         assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "its file gone");
         assert_eq!(caught.standing(), json!({"state": "answering"}));
+    }
+
+    /// The reviews receptor's file, keeping `items`.
+    fn reviews(items: &str) -> String {
+        format!(r#"{{"source": "reviews", "realm": "work", "items": [{items}]}}"#)
+    }
+
+    #[test]
+    fn a_review_asked_elsewhere_opens_where_the_machine_says_and_nowhere_without() {
+        let folder = holding(Source::Reviews, &reviews(TERN));
+        fs::write(Source::Github.file(folder.path()), github(TERN)).expect("written");
+        let place = place("https://changes.example");
+        assert_eq!(place.as_deref(), Some("https://changes.example"));
+        let mut caught = Caught::default().opening_reviews_at(place);
+        caught.read(folder.path());
+        let told: Vec<(Value, Value)> = caught
+            .records(at(NOW))
+            .into_iter()
+            .map(|record| (record["key"].clone(), record["at"].clone()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (json!("caught:github:jsama/tern#12"), Value::Null),
+                (
+                    json!("caught:reviews:jsama/tern#12"),
+                    json!("https://changes.example")
+                ),
+            ],
+            "the same name in two files is two changes, only the reviews one saying a place"
+        );
+        let mut placeless = Caught::default();
+        placeless.read(folder.path());
+        let records = placeless.records(at(NOW));
+        assert_eq!(records.len(), 2, "told all the same");
+        assert!(
+            records.iter().all(|record| record.get("at").is_none()),
+            "with no place said, none is told: {records:?}"
+        );
+    }
+
+    #[test]
+    fn the_reviews_receptor_keeps_a_change_and_never_its_author_or_a_call() {
+        for (unsound, why) in [
+            (
+                r#"{"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+                    "since": "2026-12-06T20:00:00Z", "by": "osprey-dev"}"#,
+                "it says an author, which its source never does",
+            ),
+            (
+                r#"{"event": "evt-7f3a", "reason": "summary-written",
+                    "since": "2026-12-06T20:00:00Z"}"#,
+                "it holds an item its source doesn't keep",
+            ),
+            (
+                r#"{"repo": "jsama/tern", "number": 12, "reason": "summary-written",
+                    "since": "2026-12-06T20:00:00Z"}"#,
+                "it holds an item kept for a reason its source doesn't keep one for",
+            ),
+            (
+                r#"{"repo": "https://x.example/jsama/tern", "number": 12,
+                    "reason": "review-asked", "since": "2026-12-06T20:00:00Z"}"#,
+                "it names a change that isn't owner/name and a number",
+            ),
+        ] {
+            let folder = holding(Source::Reviews, &reviews(unsound));
+            let mut caught = Caught::default();
+            caught.read(folder.path());
+            assert_eq!(
+                caught.standing(),
+                json!({"state": "failing",
+                    "reason": format!("reviews' items aren't read: {why}")}),
+                "{unsound}"
+            );
+            assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "{unsound}");
+        }
+    }
+
+    #[test]
+    fn a_place_is_https_and_a_hosts_name_and_nothing_after() {
+        let longest = format!("https://{}", "a".repeat(LONGEST_HOST));
+        for sound in [
+            "https://changes.example",
+            "https://a",
+            "https://a-1.b",
+            &longest,
+        ] {
+            assert_eq!(place(sound).as_deref(), Some(sound), "{sound}");
+        }
+        let longer = format!("{longest}a");
+        for unsound in [
+            "",
+            "https://",
+            "http://changes.example",
+            "changes.example",
+            "https://changes.example/",
+            "https://changes.example/pull",
+            "https://someone@changes.example",
+            "https://changes.example:8443",
+            "https://changes.example?x=1",
+            "https://changes.example#x",
+            "https://Changes.example",
+            "https://-changes.example",
+            "https://changes.example.",
+            "https://changes.example\n",
+            "https://chang\u{e9}s.example",
+            &longer,
+        ] {
+            assert_eq!(place(unsound), None, "{unsound:?}");
+        }
     }
 }
