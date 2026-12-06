@@ -173,3 +173,53 @@ function wherever(checkouts, folder) {
     const checkout = checkoutOf(checkouts, folder);
     return checkout === null ? folder : checkout.name + folder.slice(checkout.folder.length);
 }
+
+// The word Start New Work's acts of one kind say their keys are alike by
+// (Pacing.toWeigh's keysAlike), so the foot weighs one of a run rather
+// than each: its In acts name the same keys whatever their folder, and so
+// do In the Cloud's, and weighing each of Joel's 2,144 took 91 ms of his
+// step into it (6 December). From a Link stands alone. No two of a kind
+// can differ in what the foot weighs: one maker gives each its kind's verb
+// and ask from its id (Agents.qml's newWorkAct); a place gives only its
+// name and start, which the foot never reads, and its folder, which the
+// foot meets at the end of the act's key and walks back past to the
+// kind's own words, no words being kept under a folder; and what an act
+// says while its start is under way the foot shows only for the
+// selection, which is weighed each time.
+function alike(id) {
+    return id === "link" ? "" : `start-new-work:${id}`;
+}
+
+// Whether two places say the same in every field either holds.
+function saysTheSame(one, other) {
+    const fields = Object.keys(one);
+    return fields.length === Object.keys(other).length
+        && fields.every(field => one[field] === other[field]);
+}
+
+// Each of `listed`'s acts (as wheres gives them), in its order: the one
+// `kept` holds from the making before while its place says the same in
+// every field, so whatever an act was made from or reads when run is what
+// its place says now, and each of `parts` is what it was then, by
+// identity; else `make(one)`. `kept` is { rows, parts }, its rows a Map
+// by folder, held by a property that's never reassigned, so writing into
+// it tells no binding. A row kept is the same object, so the launcher weighs and draws
+// only what changed: a session's move while Joel was inside Start New Work
+// made every act anew, 129 ms of the shell's thread and their weighing
+// after it each time, and two drawers there took over 0.8 s to their
+// frame (6 December). A place no longer listed is let go.
+function acts(kept, listed, parts, make) {
+    const same = kept.parts.length === parts.length
+        && parts.every((part, at) => part === kept.parts[at]);
+    const next = new Map();
+    const rows = listed.map(one => {
+        const before = same ? kept.rows.get(one.folder) : undefined;
+        const now = before !== undefined && saysTheSame(before.one, one) ? before
+            : { one, row: make(one) };
+        next.set(one.folder, now);
+        return now.row;
+    });
+    kept.rows = next;
+    kept.parts = parts;
+    return rows;
+}

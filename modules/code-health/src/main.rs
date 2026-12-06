@@ -319,6 +319,8 @@ fn run(context: &Context) -> Result<(), Failure> {
     let mut figures = BTreeMap::new();
     let mut named = BTreeMap::new();
     let mut left_out = BTreeMap::new();
+    let mut unread = BTreeMap::new();
+    let mut placed = BTreeMap::new();
     let mut theirs = BTreeMap::new();
     for (name, repo) in &repos {
         match git::files_in(&repo.checkout, &repo.reference, &repo.under) {
@@ -341,6 +343,13 @@ fn run(context: &Context) -> Result<(), Failure> {
                 }
                 figures.insert(name.clone(), health.figures);
                 named.insert(name.clone(), health.named);
+                placed.insert(name.clone(), health.placed);
+                // Each why on one line, as a warning's is, since a tool's
+                // own words run to several.
+                let whys = health.unread.into_iter();
+                let whys: BTreeMap<&str, String> =
+                    whys.map(|(measure, why)| (measure, joined(&why))).collect();
+                unread.insert(name.clone(), whys);
             }
             Err(error) => {
                 let said = format!("{name} left out: {}", joined(&error));
@@ -363,7 +372,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     let at = now.timestamp().to_string();
     let earlier = earlier_counts(&into, &date);
     let days = newest_days(&into);
-    let hour = hour::hour(
+    let mut hour = hour::hour(
         &at,
         &figures,
         &named,
@@ -372,6 +381,8 @@ fn run(context: &Context) -> Result<(), Failure> {
         earlier.as_ref(),
         &days,
     );
+    hour::unread(&mut hour, &unread, &judged);
+    hour::placed(&mut hour, &placed, &judged);
     write_whole(&into, "hour.json", &hour).map_err(|what| Failure::new(Exit::Failed, what))?;
     let day = Day {
         date: &date,
@@ -404,8 +415,20 @@ fn joined(said: &str) -> String {
     out
 }
 
+/// The measures Terraform's tools read, which one of them failing
+/// leaves out together.
+const BY_TOOLS: [&str; 5] = [
+    "tf-unformatted",
+    "tflint-findings",
+    "trivy-findings",
+    "tf-invalid",
+    "tf-warnings",
+];
+
 /// Each Terraform measure of a repository's files, where it holds any;
-/// the tools' reads are left out whole when one of them can't run.
+/// the tools' reads are left out whole when one of them can't run, and
+/// each is then said in `health` as unread, with why, as a merges
+/// measure is (see `merges::put`).
 fn put_terraform(
     health: &mut measure::Health,
     paths: &[String],
@@ -420,17 +443,22 @@ fn put_terraform(
         health.put("tf-untested", untested, count);
     }
     if let Some(read) = terraform::read(files) {
-        let read = read?;
+        let read = read.inspect_err(|error| {
+            for measure in BY_TOOLS {
+                health.left(measure, error);
+            }
+        })?;
+        let [unformatted, findings, insecure, invalid, warned] = BY_TOOLS;
         let count = read.unformatted.len();
-        health.put("tf-unformatted", read.unformatted, count);
+        health.put(unformatted, read.unformatted, count);
         let count = read.findings.len();
-        health.put("tflint-findings", read.findings, count);
+        health.put(findings, read.findings, count);
         let count = read.insecure.len();
-        health.put("trivy-findings", read.insecure, count);
+        health.put(insecure, read.insecure, count);
         let count = read.invalid.len();
-        health.put("tf-invalid", read.invalid, count);
+        health.put(invalid, read.invalid, count);
         let count = read.warned.len();
-        health.put("tf-warnings", read.warned, count);
+        health.put(warned, read.warned, count);
     }
     Ok(())
 }

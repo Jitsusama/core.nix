@@ -60,17 +60,29 @@ const CODE: &[&str] = &[
     "sh", "tf", "ts", "tsx",
 ];
 
-/// A repository's figures, by measure, and what each counted, by name.
+/// A repository's figures, by measure, what each counted, by name, and
+/// each measure that couldn't be read this time, with why: a measure
+/// with nothing to count is in none of the three, so a reader of the
+/// hour can tell one that found nothing from one that couldn't look.
+/// A measure of the merges also keeps what places each entry it names
+/// with an owner (see `merges::Named`).
 #[derive(Debug, Default, PartialEq)]
 pub struct Health {
     pub figures: BTreeMap<&'static str, f64>,
     pub named: BTreeMap<&'static str, Vec<String>>,
+    pub unread: BTreeMap<&'static str, String>,
+    pub placed: BTreeMap<&'static str, Vec<crate::merges::Named>>,
 }
 
 impl Health {
     pub fn put(&mut self, measure: &'static str, names: Vec<String>, count: usize) {
         self.figures.insert(measure, figure(count));
         self.named.insert(measure, names);
+    }
+
+    /// Says that `measure` couldn't be read, and `why`.
+    pub fn left(&mut self, measure: &'static str, why: &str) {
+        self.unread.insert(measure, why.to_owned());
     }
 }
 

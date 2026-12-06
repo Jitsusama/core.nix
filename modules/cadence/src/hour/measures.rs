@@ -399,6 +399,13 @@ pub fn landed(log: &str, now: i64) -> usize {
 /// to `HEALTH`, code-health's own. Where it says which owner
 /// each gained file is, by folder, the files behind it are said with
 /// theirs, so a drag reaches who owns the code rather than code-health.
+///
+/// One code-health says it couldn't read this hour, with why and no
+/// figure, is unjudged under its own key, its words ending in that why:
+/// it judges nothing, so it opens no ask and closes none, and the ask
+/// open on it stays, where a measure gone from an hour that holds its
+/// repository's others closes its ask a day on as one its source
+/// dropped (see `owing`'s `left_by_its_source`).
 #[must_use]
 pub fn clean(text: &str) -> Vec<Measure> {
     // Code-health's owner since Y9XISP ended, as the machine's routes say.
@@ -411,13 +418,22 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .filter_map(|m| {
             let repo = m["repo"].as_str()?;
             let measure = m["measure"].as_str()?;
+            let owner = m["owner"].as_str().unwrap_or(HEALTH);
+            if let (None, Some(why)) = (m["now"].as_f64(), m["unread"].as_str()) {
+                return Some(Measure::unjudged(
+                    &format!("clean:{repo}:{measure}"),
+                    Class::Clean,
+                    format!("{measure} in {repo}{CLEAN_UNREAD}{}", one_line(why)),
+                    owner,
+                ));
+            }
             Some(Measure {
                 key: format!("clean:{repo}:{measure}"),
                 class: Class::Clean,
                 says: format!("{measure} in {repo}"),
                 now: m["now"].as_f64()?,
                 target: m["target"].as_f64(),
-                owner: m["owner"].as_str().unwrap_or(HEALTH).to_owned(),
+                owner: owner.to_owned(),
                 // With nothing gained, code-health gives no one anything, so the
                 // measure's own files are said, for its own owner.
                 behind: m["by_owner"]
@@ -441,6 +457,10 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .collect()
 }
 
+/// Said after a code-health measure it couldn't read this hour, before
+/// why: it judges nothing, and its ask stays open.
+pub const CLEAN_UNREAD: &str = ", unread this hour: ";
+
 /// The most of a note told, in characters, so one long note can't grow
 /// every card it's told on.
 const NOTE_MOST: usize = 300;
@@ -450,9 +470,10 @@ const NOTE_MOST: usize = 300;
 /// its target is what it is, such as one held where the count stands
 /// rather than lowered, or none. Each note is one line, so nothing in it
 /// reads as the card's own, and cut at [`NOTE_MOST`]. A measure not read
-/// this hour, as one with nothing merged or of a repository left out, isn't
-/// here at all, so it's no note taken away; and nothing is when
-/// code-health's hour can't be read.
+/// this hour, as one with nothing merged, of a repository left out, or
+/// one code-health says it couldn't read, isn't here at all, so it's no
+/// note taken away; and nothing is when code-health's hour can't be
+/// read.
 #[must_use]
 pub fn notes(text: &str) -> Option<BTreeMap<String, Option<String>>> {
     let read: Value = serde_json::from_str(text).ok()?;
@@ -461,6 +482,7 @@ pub fn notes(text: &str) -> Option<BTreeMap<String, Option<String>>> {
             .as_array()
             .into_iter()
             .flatten()
+            .filter(|m| m["unread"].is_null())
             .filter_map(|m| {
                 let note = m["note"].as_str().map(|note| {
                     let note = one_line(note);
@@ -1166,6 +1188,60 @@ mod tests {
             (read[0].owner.as_str(), read[1].owner.as_str()),
             ("Y9XISP", "CGFUHT"),
             "a measure's own owner wasn't kept, or one naming none didn't fall to code-health's"
+        );
+    }
+
+    /// What holds an ask through an hour code-health couldn't look: the
+    /// measure is there, under its own key, judging nothing.
+    #[test]
+    fn a_measure_code_health_couldnt_read_is_unjudged_under_its_own_key() {
+        let text = r#"{"measures":[{"repo":"core.nix","measure":"edit-to-merge","now":40,
+            "target":30,"owner":"G9XNTT"},{"repo":"core.nix","measure":"files-per-change",
+            "now":null,"owner":"KEEPER1","unread":"its week unread:\ngit said no",
+            "note":"held where it stands"},{"repo":"core.nix","measure":"shared-files",
+            "now":null}]}"#;
+        let read = clean(text);
+        let said: Vec<_> = read
+            .iter()
+            .map(|m| {
+                (
+                    m.key.as_str(),
+                    m.says.as_str(),
+                    m.now,
+                    m.target,
+                    m.owner.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (
+                    "clean:core.nix:edit-to-merge",
+                    "edit-to-merge in core.nix",
+                    40.0,
+                    Some(30.0),
+                    "G9XNTT"
+                ),
+                (
+                    "clean:core.nix:files-per-change",
+                    "files-per-change in core.nix, unread this hour: its week unread: git \
+                     said no",
+                    0.0,
+                    None,
+                    "KEEPER1"
+                ),
+            ],
+            "an unread measure wasn't unjudged under its key with why on one line, or one \
+             with neither a figure nor a why was read"
+        );
+        assert_eq!(read[1].past(), None, "an unread measure was judged");
+        let notes = notes(text).expect("code-health's hour read");
+        assert_eq!(
+            notes.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["edit-to-merge in core.nix", "shared-files in core.nix"],
+            "an unread measure's note was read, so one told before would be forgotten and \
+             told again"
         );
     }
 

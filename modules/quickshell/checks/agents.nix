@@ -275,9 +275,12 @@
   # Start New Work's In rows list his quests' folders, then the places the
   # realm's node names, each folder once and only in plain words, a zone
   # started by its name, Wheres.startAt giving a row picked before the places
-  # land the start it says after, and a node's 2000 read in under 50 ms of the
-  # shell's thread, as modules/quickshell/tests/start-new-work-places.qml
-  # holds launcher/Wheres.js to it in Qt's own engine.
+  # land the start it says after, a node's 2000 read in under 50 ms of the
+  # shell's thread, and each act kept while its place says the same and
+  # saying the word its kind's keys are alike by, as
+  # modules/quickshell/tests/start-new-work-places.qml holds
+  # launcher/Wheres.js to it in Qt's own engine and reads Agents' source to
+  # make its rows through it.
   start-new-work-finds-places =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -285,9 +288,14 @@
     pkgs.runCommandLocal "start-new-work-finds-places" { } ''
       cp ${../tests/start-new-work-places.qml} start-new-work-places.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "launcher/Wheres.js" ]}
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../launcher/Agents.qml} agents-view.txt
+      ${copied [
+        "launcher/Cloud.js"
+        "launcher/Wheres.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml start-new-work-places.qml
       touch $out
