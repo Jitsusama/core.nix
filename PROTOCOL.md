@@ -330,7 +330,11 @@ The lines are:
    says it carries starts, and `steers` steers; an end older than either
    is asked none of it. `releases` says the end's way to the other
    end's machine can release that machine, as a provider's program can;
-   only such an end is told the machine has handed over. `updates` says
+   only such an end is told the machine has handed over. It is a word
+   of the sayer's own dial, so it stands only from the end that
+   dialled the link: said by an end this machine's node dialled, which
+   has no way in here by that link, it is taken as unsaid by all that
+   reads the hello, and the log says so. `updates` says
    it carries update asks, `runs` runs and `carries` carry asks; an end
    older than any of them is asked none of it. `shows` says it tells of
    the carries its node ordered and keeps those the other end tells of;
@@ -1091,7 +1095,8 @@ The lines are:
     its log and tells as nothing new. The machine told
     keeps them with a `maker` field of true where that end is the
     one it keeps as having made it, the first whose hello said so
-    (see A Shared Quest), and each is an object
+    over a link it dialled that a pinned key proved (see A Shared
+    Quest), and each is an object
     whose `to` is its own name; one that names another machine is
     refused with all told beside it, and what it kept stays. What
     it kept of an end whose hello says `releases` it lets go as
@@ -1531,7 +1536,10 @@ Three seams shape a link:
   the node runs; root may own it, as Nix's store does), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
-  input and output to `mycelium link` on that machine, and run as
+  input and output to `mycelium link` on that machine, let in there by
+  a key pinned to this machine's name, as `ssh --from NAME` pins it,
+  where that machine is to keep this one as the machine that made it
+  ([A Shared Quest](#a-shared-quest)), and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
   and run as `PROGRAM release PLACE` once that machine has handed over,
   it lets the machine go, as its provider destroys a machine it lent;
@@ -2068,10 +2076,26 @@ Three seams shape a link:
   its writer's word alone. Where a way kept says otherwise, the
   name's at another address or, the name having none, another
   name's at that one, or the name's way can't be taken, the far end
-  is a sibling nothing proved, and the node's log says which. It is
-  linked on under the name it said, but no way it says over that
-  link is kept, since its own word of its way would prove it at its
-  next dial. A way a day unsaid is none kept, and another name's way
+  is a sibling nothing proved, and the node's log says which, and
+  again where that changes. It is linked on under the name it said,
+  but no way it says over that link is kept while it is so, since
+  its own word of its way would prove it at its next dial. So
+  nothing it says can mend the ways, and it is judged again over the
+  same link: at each look where the folder of ways has changed, or
+  had within two seconds of the last judging, and once a minute
+  where it hasn't, as a way lapses by its time alone. Once the ways
+  kept say nothing against it, it is the machine its line reaches
+  from then, as the log says, and ways cross, the latest 256 it said
+  while unheld heard then as if said then: a room given an address
+  a room gone within the day held is a sibling proven once its own
+  way is kept. A far end held is never judged again, so a way passed
+  on since proves nothing against it. A sibling that says a wrong
+  way first under a name none is kept for so holds unproven here,
+  from its link's next opening until a day after that way was last
+  said, that name's machine, and any machine no way is kept for that
+  a line reaches at the address it said. Being judged again gives it
+  no more than a way kept does (Discovery). A way a day unsaid is
+  none kept, and another name's way
   that can't be taken is passed over as at no address. An address is
   held by its numbers, so a line that names a host by name is at no
   way's address. An end that answers gates for
@@ -2941,8 +2965,9 @@ here.
 A machine that declares itself a worker, as a room does, shares quests
 only over a link whose other end has declared itself none, as the
 machine it works for does, whichever end dialled, or whose other end
-made it: the end that said in its hello that it `releases` the
-machine, with which a worker shares whatever that end declares, be it
+made it: the end that dialled it and said in its hello that it
+`releases` the machine, with which a worker shares whatever that end
+declares, be it
 nothing, as a home with no declaration written does, or that it is a
 worker, as a room that makes a room does. Rooms link with one another,
 and a quest given to one room is given to no other by that link: two
@@ -3192,23 +3217,55 @@ leaves none kept. A machine taken back to a build older than
 its `siblings` folder is removed with the build, and its maker's next
 `Shares` writes it again.
 
-Any end can say `releases` in its hello, so a machine keeps the first
-that does as the one that made it, by name, in `made-by` under the
-same state, and takes `given` by that machine's word alone after: an
-end that says it later is one that made no machine, and the log says
-whose word is kept as its link opens. The name is written through to
+Any end that dials in can say `releases` in its hello, so a machine
+keeps as the one that made it the first that does over a link a
+pinned key proved, one let in by a key pinned to that end's name as
+`ssh --from NAME` pins it ([A Link](#a-link)): by name, in `made-by`
+under the same state. It takes `given` by that machine's word alone
+after: an end that says it later is one that made no machine, and the
+log says whose word is kept as its link opens. An end that says it
+first over a link no such key let in is not kept and made no machine
+either, and the log says so as its link opens: a provider's way in
+must let the maker in by a key pinned to its name for its word to be
+kept: that line says it is kept from its next link once such a key
+lets it in or the record names it, since the record is read once, as
+a link opens. Where the record already names it, such an end is the
+maker as it was before the first word asked a key, its name as good
+as the way in that let it say so; so a record an older build wrote is
+as good as the first word then was, and is checked against the
+machine that made this one. The name is written through to
 the disk before it is put in place, and the log says which end is kept
-as it is written. A record that names no machine, an empty one among
-them, as a power loss could leave one an older build wrote, is none
-kept: the first end to say `releases` after is kept in its place, and
-until one does nothing is answered or asked by the record. That first
-is whichever end dials first once the machine is up, and two that
+as it is written. A record that names no machine and holds nothing,
+no byte or only blank and zero ones, as a power loss could leave one
+an older build wrote, is none kept: the first end a key proved to say
+`releases` after is kept in its place, and until one does nothing is
+answered or asked by the record. That first is whichever such end
+dials first once the machine is up, and two that
 write over such a record in the same instant may each be kept until
 their links end, the record keeping the later; so the log's line says
 the record was found to name none, and a wrong name there is mended by
-removing `made-by` with the node stopped. The name is as good as the way
-in that proved it: where each machine is let in by a key pinned to its
-name, as a room lets them in, no other says it is the maker. Said by
+removing `made-by` with the node stopped. So this stays open: a
+machine beside this one, let in by its own pinned key, that says
+`releases` before the maker has dialled a machine whose record names
+none is kept as the maker; and where the maker's way in is let in by
+no such key its first word is never kept, so that stands open until
+the record names it. It is closed by writing the record as the
+machine is made, before its node first starts: a plain file `made-by`
+in the node's state folder (`--state`) that the node's account reads,
+holding the maker's machine name alone, as its hello says it: ASCII
+letters, digits and `-`, a letter or digit first, so no dot, a
+newline after it passed over, and put in place whole. A node that
+finds one so written keeps it, writes none, and takes no end's first
+word over it. A record that holds anything else names no machine and
+is a hand's mistake, not a power loss: it is written over for no end,
+no end is the maker and nothing is answered or asked by the record
+until it is mended, and the log says so as each link opens that says
+`releases`. The record rules whose `given`, `reaches` and told
+carries are kept, and no more: what a worker shares from a link's
+opening goes by the hello of the end that dialled, as above, so a
+machine beside this one that dials in by its own key and says
+`releases` is shared with as the machine that made it is, whatever
+the record names. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
 link. By that record alone a room answers a room beside it for a quest
@@ -5921,6 +5978,23 @@ machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
 `aquifer`, and its `leaves_at`, or its make's end, is more than 30 days
 out (Carrying a Quest).
+Where true, `kept` says a machine is never software's to drain or
+stop, as the machine a realm's builds are signed on, or one holding
+work no other machine can take: what weighs whether the machines that
+cost money pack (`mycelium balance`) weighs it as any other, never
+names it the one to go, and names it in its `kept`. A machine that
+runs within another isn't weighed, so its word keeps nothing, which
+its node's log says: its host is kept by the host's own word. A
+machine that says nothing of it isn't kept, and one that says it in
+any shape but `false` or `null` is, so a word a later build wrote
+keeps it no less; a shape that is neither `true` nor those is said on
+its node's log each time it is read. It is the machine's own word and
+crosses to the weighing typed, so its own node, each link's end it
+passes and the command that weighs must each be a build that reads
+it, and one built before the word drops it unsaid: the weighing's
+`kept` names each machine weighed whose word arrived. That weighing is
+its one reader: a node still lets a machine it made go at its `until`,
+or a room once it has stood empty, kept or not.
 Where given, `fence` says the fences an agent session runs in there, by
 kind (`none`, `fence` or `strict`), each with the doors it opens:
 `{"strict": {"builders": [...], "forges": [...], "secrets": [...]}}`,
@@ -11323,8 +11397,27 @@ every sense is lowered, which is said once, so a cell whose fence
 rose meanwhile doesn't go on sensing what is shut to it.
 
 Each sense it reads is taken where its unit is open to its cell's
-fence and otherwise refused by its id, saying the unit isn't open to a
-cell so fenced. For that fence the node looks at its cells' processes
+fence and otherwise refused by its id. Where a row of the table opens
+the unit to a looser cell, the fence is what refuses, and the refusal
+says the unit isn't open to a cell so fenced. Where no row holds it,
+it is shut to every cell, most often by how it is spelt, and the
+refusal says so: it names the row nearest the unit among those of its
+source open to a cell fenced as its own is judged, saying that fence,
+or says that no unit of that source like it is open to such a cell.
+The nearest is the row agreeing with the unit in the most places,
+then the one whose first part to differ opens most as the unit's
+does, whatever their case, then the first in the table's order; a row
+that agrees in no place and opens unlike it is not named. A refusal
+never names a row its cell's fence shuts.
+
+So a cell learns two things of the table it didn't before, both of
+units its own fence could sense or that it named itself: whether a
+unit it names is open to a looser cell, since the two refusals read
+apart; and, by saying units of its own choosing, the rows of a source
+open to its fence, which it may sense. Thirty-two of a cell's wants
+are read at a gathering at most.
+
+For a cell's fence the node looks at its cells' processes
 at every gathering, once for them all, and the senses it judges are
 those of the very presences the look's claims were made from, so a
 presence saying another's session is never judged by a look made of
@@ -11753,8 +11846,11 @@ proves is answered. A host may start a command its agent chose the
 same way, so a session told only by that name reads the records of
 units the table opens to every cell, which any session it might name
 could sense itself, and of senses refused; and none of a unit open to
-some fences only. A command below a pi-spawner is told its spawner's
-session, whatever it names.
+some fences only. A refusal it reads as any cell may: where the
+refusal names the row nearest its unit, the session so named is told
+the nearest among the rows open to every cell, and never one chosen
+among those of a looser fence. A command below a pi-spawner is told
+its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the

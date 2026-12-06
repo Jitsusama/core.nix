@@ -7,43 +7,149 @@
 //! address dialled, or no way is kept under the name or at the
 //! address, and the line is its writer's word as before. A way kept
 //! that says otherwise, the name's at another address or the address
-//! under another name, leaves the far end proven by nothing.
+//! under another name, leaves the far end proven by nothing, until the
+//! ways kept change and say so no longer ([`Unheld`]).
 
 use std::fs;
 use std::io;
 use std::net::IpAddr;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use jiff::Timestamp;
 
 use super::ways::{self, Heard, Unkept};
 use crate::store::folders::safe;
 
-/// Whether the ways this process's node keeps leave the machine that
-/// said it is `name`, over this node's dial of `reached`, taken as the
-/// machine that line reaches ([`kept_in`]): said in the log where they
-/// don't. A process told no folder of ways keeps none, and holds every
-/// such machine as before.
-pub(super) async fn holds(name: &str, reached: Option<&str>) -> bool {
-    let Some(folder) = ways::KEPT_IN.get() else {
-        return true;
-    };
-    let (said, at) = (name.to_owned(), reached.map(str::to_owned));
-    let now = ways::now();
-    // Read on a thread of its own, as the ways are wherever they are
-    // read, so a folder on a stalled disk holds up no other link.
-    let otherwise = tokio::task::spawn_blocking(move || kept_in(folder, &said, at.as_deref(), now))
-        .await
-        .unwrap_or_else(|error| Some(format!("the ways kept weren't read ({error})")));
-    let Some(otherwise) = otherwise else {
-        return true;
-    };
-    let at = reached.unwrap_or("no address");
-    said!(
-        "{name}, which a line of the SSH file reached at {at}, is taken as no sibling \
-         proven: {otherwise}"
-    );
-    false
+/// How long a far end the ways spoke against goes without being
+/// judged again where the folder of ways reads unchanged: a way lapses
+/// by its time alone, which changes nothing there until its file is
+/// removed.
+const JUDGED_AGAIN: Duration = Duration::from_secs(60);
+
+/// How long ago the folder of ways must have changed for it to be
+/// taken as read: a file's time is told apart no finer than the clock
+/// that stamps it ticks, so one changed this very moment may change
+/// again within the same tick, and is read at the next look too, as
+/// where the ways are said ([`ways::Passing::say`]).
+const SETTLES_IN: Duration = Duration::from_secs(2);
+
+/// The machine that said it is `name` over this node's dial of a line
+/// of its SSH file, where the ways this process's node keeps spoke
+/// against its being the machine that line reaches ([`kept_in`]). No
+/// way it says is kept, so nothing it does over the link can mend
+/// them: it is judged again as they change.
+pub(super) struct Unheld {
+    /// The name it said.
+    name: String,
+    /// The address dialled, where the dial has one.
+    reached: Option<String>,
+    /// What the ways kept last said against it, as the log was told.
+    why: String,
+    /// When the folder of ways had last changed, as it was last judged.
+    changed: Option<SystemTime>,
+    /// Whether that was within [`SETTLES_IN`] of its judging, so it
+    /// is judged at the next look whatever the folder's time says.
+    unsettled: bool,
+    /// When it was last judged.
+    judged: tokio::time::Instant,
+}
+
+impl Unheld {
+    /// The machine that said it is `name` over this node's dial of
+    /// `reached`, where the ways kept speak against it, which the log
+    /// is told; none where they leave it taken as the machine that
+    /// line reaches. A process told no folder of ways keeps none, and
+    /// holds every such machine as before.
+    pub(super) async fn found(name: &str, reached: Option<&str>) -> Option<Self> {
+        let mut unheld = Self {
+            name: name.to_owned(),
+            reached: reached.map(str::to_owned),
+            why: String::new(),
+            changed: None,
+            unsettled: false,
+            judged: tokio::time::Instant::now(),
+        };
+        let Err(otherwise) = unheld.judged(true).await? else {
+            return None;
+        };
+        let at = reached.unwrap_or("no address");
+        said!(
+            "{name}, which a line of the SSH file reached at {at}, is taken as no sibling \
+             proven: {otherwise}"
+        );
+        unheld.why = otherwise;
+        Some(unheld)
+    }
+
+    /// Whether the ways kept now leave it the machine it said, read
+    /// again only where their folder changed since it was last judged
+    /// or had changed that very moment, or [`JUDGED_AGAIN`] went by.
+    /// The log is told where they do, and where what they say against
+    /// it is no longer what it was last told.
+    pub(super) async fn holds_now(&mut self) -> bool {
+        let due = self.unsettled || self.judged.elapsed() >= JUDGED_AGAIN;
+        let judged = self.judged(due).await;
+        let at = self.reached.as_deref().unwrap_or("no address");
+        match judged {
+            Some(Ok(())) => {
+                said!(
+                    "{}, which a line of the SSH file reached at {at}, is taken as that \
+                     machine from now: the ways kept speak against it no longer",
+                    self.name
+                );
+                true
+            }
+            Some(Err(otherwise)) if otherwise != self.why => {
+                said!(
+                    "{}, which a line of the SSH file reached at {at}, is still taken as no \
+                     sibling proven: {otherwise}",
+                    self.name
+                );
+                self.why = otherwise;
+                false
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the ways kept leave it the machine it said, or what
+    /// they say against that, and none where it wasn't judged: their
+    /// folder reads unchanged since it last was and this is not `due`
+    /// all the same. Read on a thread of its own, as the ways are
+    /// wherever they are read, so a folder on a stalled disk holds up
+    /// no other link.
+    async fn judged(&mut self, due: bool) -> Option<Result<(), String>> {
+        let Some(folder) = ways::KEPT_IN.get() else {
+            return Some(Ok(()));
+        };
+        let (said, at, last) = (self.name.clone(), self.reached.clone(), self.changed);
+        let now = ways::now();
+        let read = tokio::task::spawn_blocking(move || {
+            // Before the ways are read, so a change as they are read
+            // is one since.
+            let changed = fs::metadata(folder)
+                .and_then(|folder| folder.modified())
+                .ok();
+            let judged = (due || changed != last)
+                .then(|| kept_in(folder, &said, at.as_deref(), now).map_or(Ok(()), Err));
+            (changed, judged)
+        });
+        let (changed, judged) = match read.await {
+            Ok(read) => read,
+            Err(error) => {
+                let unread = format!("the ways kept weren't read ({error})");
+                (self.changed, Some(Err(unread)))
+            }
+        };
+        if judged.is_some() {
+            self.changed = changed;
+            self.unsettled = changed
+                .is_some_and(|changed| (changed.elapsed()).is_ok_and(|since| since < SETTLES_IN));
+            self.judged = tokio::time::Instant::now();
+        }
+        judged
+    }
 }
 
 /// What the ways kept in `folder` as of `now` say against the machine
