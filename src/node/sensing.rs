@@ -1319,7 +1319,14 @@ mod tests {
     /// looking at the processes and pi's logs that [`runs_pi`] writes
     /// there: none, until it does.
     fn sensing_node(dir: &Path) -> Shared<Memory> {
+        sensing_node_keeping(dir, None)
+    }
+
+    /// [`sensing_node`], judging the receptors of the folder `receptors`
+    /// where it names one.
+    fn sensing_node_keeping(dir: &Path, receptors: Option<PathBuf>) -> Shared<Memory> {
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
+        given.receptors = receptors;
         given.senses = Some(table_in(dir));
         given.runs.declarers = declarers();
         given.processes = crate::node::Processes::Folder(dir.join("proc"));
@@ -3279,22 +3286,27 @@ mod tests {
     /// Holds, as the node's own, a receptor of each of `sources` that
     /// reads and has brought nothing in.
     fn receptors_of(shared: &Shared<Memory>, sources: &[&str]) {
-        let now: jiff::Timestamp = "2026-12-04T19:00:00Z".parse().expect("a time");
         let mut held = shared.receptors.lock().expect("the receptors");
         for name in sources {
-            let source = receptor::Source::of(name).expect("a receptor's source");
-            let record = receptor::Record {
-                source,
-                realm: "work".to_owned(),
-                state: receptor::State::Quiet,
-                since: now,
-                read_at: now,
-                every: 60,
-                pid: std::process::id(),
-                started: None,
-                counts: receptor::Counts::default(),
-            };
-            held.insert(source, record);
+            let record = receptor_of(name);
+            held.insert(record.source, record);
+        }
+    }
+
+    /// A receptor of the source `name` names, kept by this process, that
+    /// reads and has brought nothing in.
+    fn receptor_of(name: &str) -> receptor::Record {
+        let now: jiff::Timestamp = "2026-12-04T19:00:00Z".parse().expect("a time");
+        receptor::Record {
+            source: receptor::Source::of(name).expect("a receptor's source"),
+            realm: "work".to_owned(),
+            state: receptor::State::Quiet,
+            since: now,
+            read_at: now,
+            every: 60,
+            pid: std::process::id(),
+            started: None,
+            counts: receptor::Counts::default(),
         }
     }
 
@@ -3494,6 +3506,53 @@ mod tests {
             crate::lines::said(),
             [left_out, left_out],
             "and one that went and came back is said anew"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_receptor_the_table_says_is_held_whatever_files_are_named_ahead_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("receptors");
+        let shared = sensing_node_keeping(dir.path(), Some(folder.clone()));
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({
+            "open": [TERN, "threads/harbour"],
+            "sources": {"threads": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        assert_eq!(why, None, "a table saying the source is taken");
+        shared.sensing.tray.opened(&open);
+        // As many files as a node holds receptors of the sources a table
+        // could say, each of a name ahead of the one this table says and
+        // of a source it doesn't; the one it says is written last.
+        let ahead = ('a'..='q').map(|letter| format!("pigeon{letter}"));
+        for name in ahead.chain(["threads".to_owned()]) {
+            receptor::write(&folder, "work", receptor_of(&name), &receptor::Here).expect("written");
+        }
+        let served = || {
+            wanted_of_each(&shared)
+                .iter()
+                .any(|(key, _)| key == "receptor:threads")
+        };
+        for _ in 0..250 {
+            if served() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(
+            served(),
+            "a receptor the node serves is held, and so served, however many files of \
+             sources its table doesn't say are named ahead of it"
+        );
+        assert_eq!(
+            shared.receptors.lock().expect("the receptors").len(),
+            17,
+            "and no more are held for it than a node could ever serve"
         );
     }
 
