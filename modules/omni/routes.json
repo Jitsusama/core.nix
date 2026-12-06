@@ -264,6 +264,11 @@
               "about": "how evenly they carry work"
             },
             {
+              "name": "hold-off",
+              "runs": ["mycelium", "hold-off"],
+              "about": "holds its link off this machine, 30 minutes at most, or ends that"
+            },
+            {
               "name": "update",
               "runs": ["update-to-main", "ask"],
               "about": "takes this machine to main"

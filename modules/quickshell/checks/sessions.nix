@@ -178,7 +178,8 @@ in
   # reopens itself beside those kept with it, and begins the next session
   # only while the machine queue says there's room, as
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
-  # Viewers.js to it in Qt's own engine.
+  # Viewers.js to it in Qt's own engine, and GivingBack.js to which window
+  # is Joel's as sessions join a walk.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -186,6 +187,7 @@ in
     pkgs.runCommandLocal "reopening-finds-each-screen" { } ''
       cp ${../tests/places.qml} places.qml
       ${copied [
+        "GivingBack.js"
         "Places.js"
         "Reopening.js"
         "Viewers.js"

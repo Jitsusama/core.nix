@@ -52,7 +52,7 @@ impl StandIns {
              *) echo '{REFUSED}' >&2; exit 1 ;;\n\
              esac\n\
              case \" $* \" in *' stop '*)\n\
-             [ ! -e '{at}/stops-slowly' ] || sleep 1\n\
+             [ ! -e '{at}/stops-slowly' ] || sleep 4\n\
              exit 0 ;;\n\
              esac\n\
              if [ -e '{at}/tried' ] && [ -e '{at}/shown-once-tried' ]; then\n\
@@ -169,7 +169,7 @@ impl StandIns {
         fs::write(self.folder.join("deaf"), "").unwrap();
     }
 
-    /// Have the manager take a second over each stop.
+    /// Have the manager take four seconds over each stop.
     pub fn stops_slowly(&self) {
         fs::write(self.folder.join("stops-slowly"), "").unwrap();
     }

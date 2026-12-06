@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{NO_FILE, is_a_file, named};
+use super::{NO_FILE, from_the_flake, is_a_file, named};
 
 /// How much of a line of Nix's is said again.
 const SAID_AT_MOST: usize = 300;
@@ -136,11 +136,7 @@ impl<'a> Failed<'a> {
     /// The word that builds `name` from the flake once more: at the
     /// commit the run compared, where the tree was one.
     fn pinned(&self, name: &str) -> String {
-        let Self { flake, system, .. } = self;
-        match self.commit {
-            Some(commit) => format!("{flake}?rev={commit}#checks.{system}.{name}"),
-            None => format!("{flake}#checks.{system}.{name}"),
-        }
+        from_the_flake(self.flake, self.commit, self.system, name)
     }
 
     /// The build this one is built once more by, having said `errors`,
@@ -163,15 +159,6 @@ impl<'a> Failed<'a> {
             }
             return None;
         }
-        let from = match self.commit.map(|commit| commit.get(..12).unwrap_or(commit)) {
-            Some(short) => format!("the flake at {short}, the commit this run compared"),
-            None => "the tree as it stands now, which has changes no commit holds".to_owned(),
-        };
-        let once_more = format!(
-            "Nix couldn't obtain their derivations from the files it was handed, so they are \
-             built once more from {from}"
-        );
-        eprintln!("changed-checks: {}", named(&once_more, &lost.checks));
         // The first build's files have no root once it ends, and this
         // one evaluates the flake before it reads any of them, under
         // the store that took one beside the first: each is looked for
@@ -193,6 +180,15 @@ impl<'a> Failed<'a> {
             targets.push(*name);
             words.push(word);
         }
+        let from = match self.commit.map(|commit| commit.get(..12).unwrap_or(commit)) {
+            Some(short) => format!("the flake at {short}, the commit this run compared"),
+            None => "the tree as it stands now, which has changes no commit holds".to_owned(),
+        };
+        let once_more = format!(
+            "Nix couldn't obtain their derivations from the files it was handed, so they are \
+             built once more from {from}"
+        );
+        eprintln!("changed-checks: {}", named(&once_more, &lost.checks));
         if !gone.is_empty() {
             eprintln!("changed-checks: {}", named(NO_FILE, &gone));
         }

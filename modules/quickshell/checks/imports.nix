@@ -86,6 +86,7 @@
   "Reopening.js" = [ "Places.js" ];
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
+    "GivingBack.js"
     "PiSource.js"
     "Places.js"
     "Reopening.js"

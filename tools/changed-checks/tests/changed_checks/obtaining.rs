@@ -372,3 +372,72 @@ fn a_check_built_once_more_is_judged_by_the_subtests_its_second_log_names() {
         "the subtest the build once more failed in wasn't named: {said}"
     );
 }
+
+/// The commit a stand-in's tree is once a case makes it clean.
+const COMMIT: &str = "fedcba9876543210fedc";
+
+// A check with no file the store holds is built from the flake by its
+// first build, and handed over again by that same word where another's
+// file was lost. Left as it was, that word read the tree as it stood
+// at each build, beside words pinned to the commit: one build of two
+// trees, the line naming only the pinned. Where the tree was its
+// commit every flake word names it, from the first build on.
+#[test]
+fn every_flake_word_of_a_tree_that_was_its_commit_names_that_commit() {
+    let stand_in = kept_as_files("obtaining-every-word-pinned", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("invalid"), format!("{}\n", new.display())).expect("written");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+
+    let said = passed(&stand_in);
+
+    let flake = flake(&stand_in, Some(COMMIT));
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {flake}.new {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            changed.display()
+        ),
+        "a flake word of a tree that was its commit didn't name the commit, in the first \
+         build or handed over again: {said}"
+    );
+}
+
+// A file gone between the two builds is built from the flake too, and
+// at the commit as the lost ones are: built from the tree as it stands
+// by then, it would pass as something the run never compared under a
+// line that says the build is at the commit.
+#[test]
+fn a_file_gone_before_the_build_once_more_is_built_at_the_trees_commit_too() {
+    let stand_in = kept_as_files("obtaining-gone-at-its-commit", &[]);
+    let (new, changed) = (stand_in.path("n.drv"), stand_in.path("a2.drv"));
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(
+        stand_in.path("unobtained"),
+        format!("{}\n", changed.display()),
+    )
+    .expect("written");
+    fs::write(
+        stand_in.path("collected-later"),
+        format!("{}\n", new.display()),
+    )
+    .expect("written");
+
+    let said = passed(&stand_in);
+
+    let flake = flake(&stand_in, Some(COMMIT));
+    assert_eq!(
+        stand_in.built(),
+        format!(
+            "{BUILT} {}^* {}^*\n{BUILT} {flake}.new {flake}.a\n",
+            new.display(),
+            changed.display()
+        ),
+        "a file gone since the first build wasn't built at the commit the run compared: {said}"
+    );
+}
