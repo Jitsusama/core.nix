@@ -5572,12 +5572,19 @@ so placement lets it take the work. Rooms and workers alike are ranked
 as placement ranks machines: by how each stands, and of those heard, one
 kept lively after one that isn't; then one not `cordoned`, which is
 being emptied, then the most headroom, then by name. That order is among
-the machines one step weighs, and the steps keep theirs but for a
-cordon: where the best cloud room is `cordoned`, one of the person's
-other machines that takes the session, heard, not saturated, within its
-limits and not `cordoned` itself, goes before it, and the reason says
-the room was passed over as it is cordoned, so being emptied. Where none
-of theirs stands so, the cordoned room still takes it. Any machine
+the machines one step weighs, and the steps keep theirs: the best of
+the person's ground in the cloud, a room or a machine of theirs there,
+takes a session before any of their other machines while it is heard,
+not saturated and within its limits, kept lively or not. A cordon
+alone reaches across them. Where that best cloud ground is `cordoned`,
+the one of the person's other machines placement chooses goes before
+it, where that one is heard, not saturated, within its limits, not
+kept lively and not `cordoned` itself, and the reason says the cloud
+ground was passed over as it is cordoned, so being emptied. Where that
+one doesn't stand so, the cordoned ground still takes the session: a
+cordon sends none to a machine kept lively or standing worse. Only
+the best cloud ground is asked of, so one kept lively that a cordoned
+one ranks before isn't weighed against theirs. Any machine
 that takes a session while `cordoned`, one of the person's own too, is
 said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
@@ -7813,13 +7820,16 @@ after all. Only
 the reading node's placements bend: it never gives the taint to its
 own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
-carry easing sessions off a machine picks where they go by its own
-ranking, where the taint weighs as any `prefer_not` does and isn't
-ordered ahead of headroom. A
+carry easing sessions off a machine ranks where they go as placement
+does, one `cordoned` after each standing as well that isn't, and
+passes cordoned cloud ground over for one of the person's other
+machines, as easing's own words have it. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
-write the file as the node's user may turn new work from any one
-machine while others fit. A node older than the flag refuses to start
+write the file as the node's user, or a room saying `cordoned` of
+itself, may turn new work from any one machine while others fit, and
+an eased session from the cloud onto one of the person's other
+machines standing so. A node older than the flag refuses to start
 with it.
 
 The node holds its own makes to a budget it reads from a plain JSON

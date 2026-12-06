@@ -868,8 +868,12 @@ fn carried(
 /// cloud ground is unheard, saturated or over ([`clear`]), or is
 /// cordoned, does one of their others that takes it go first, and only
 /// one that [`goes_before`] it: one placement ranks in a better
-/// [`tier`], or one standing clear where the room is cordoned. Where
-/// none does, that cloud ground still goes before any worker.
+/// [`tier`], or one standing clear and not kept lively where the room
+/// is cordoned. Only the one of theirs placement chose is asked, and
+/// only the best cloud ground is asked of, so cloud ground a cordoned
+/// one ranks before, as one kept lively, isn't weighed against theirs.
+/// Where theirs doesn't go first, that cloud ground still goes before
+/// any worker.
 /// Placement keeps work that names
 /// no worker off every machine it counts a worker, the person's cloud
 /// machines among them, so the first and last steps place each machine by
@@ -989,7 +993,8 @@ impl Taker {
 
 /// Whether placement judged `one` heard lately, its processors not
 /// saturated and within its limits: the tier placement ranks first, and
-/// the one cloud ground needs to go before the person's other machines.
+/// the one cloud ground that isn't cordoned needs to go before the
+/// person's other machines.
 fn clear(one: &placement::Judgement) -> bool {
     !(one.unheard || one.saturated || one.over)
 }
@@ -1011,9 +1016,10 @@ const fn tier(one: &placement::Judgement) -> u8 {
 /// but the unheard, one kept lively after one that isn't, so a machine
 /// kept lively for the person takes a session only after each standing
 /// as well that isn't, among those weighed together: the order of
-/// easing's steps stands over it, as it does over a cordon, so cloud
-/// ground kept lively and clear still goes before the person's other
-/// machines. One kept lively past its ceiling, which
+/// easing's steps stands over it, so cloud ground kept lively and
+/// clear, the best of its step, still goes before the person's other
+/// machines. A cordon alone reaches across the steps
+/// ([`goes_before`]). One kept lively past its ceiling, which
 /// placement ranks after all but the unheard, has no room by the
 /// reading, so it is no peer and easing never weighs it.
 const fn rank(one: &placement::Judgement) -> u8 {
@@ -1040,13 +1046,15 @@ fn stands(one: &placement::Judgement) -> Option<&'static str> {
 /// Whether `own`, the one of the person's other machines placement
 /// chose, takes a session before `room`, the best cloud ground: where
 /// placement ranks it in a better [`tier`], or where the room is
-/// cordoned while it stands [`clear`] and isn't. A room being emptied
-/// is passed over for one of theirs with room, as a session carried
-/// onto it is one more to move before it goes; it yields to nothing
-/// else, so one of theirs unheard, saturated, over or cordoned too
-/// leaves it to the room.
+/// cordoned while it stands [`clear`], isn't kept lively and isn't
+/// cordoned itself. A room being emptied is passed over for one of
+/// theirs with room, as a session carried onto it is one more to move
+/// before it goes; it yields to nothing else, as a cordon makes no
+/// work worse off: one of theirs unheard, saturated, over, cordoned
+/// too or kept lively for the person leaves it to the room, as
+/// placement's own order has the two.
 fn goes_before(own: &placement::Judgement, room: &placement::Judgement) -> bool {
-    tier(own) < tier(room) || (room.cordoned && clear(own) && !own.cordoned)
+    tier(own) < tier(room) || (room.cordoned && rank(own) == 0 && !own.cordoned)
 }
 
 /// Why `room`, cloud ground that would have taken a session, was passed
