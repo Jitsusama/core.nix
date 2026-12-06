@@ -202,3 +202,36 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
         fs::remove_dir_all(folder).unwrap();
     }
 }
+
+// The cases here give a way out a git that keeps each ask. Every
+// landing's way out and each ride's beginning go through the
+// train's own: bounded, in its checkout. Given another folder, or
+// one that answers unasked, a ref stayed up after every run, or its
+// name was let go with the ref still up, and no case here failed.
+#[test]
+fn the_trains_own_git_takes_a_ref_back_on_a_way_out_and_as_a_ride_begins() {
+    let (remote, state, main) = cloned("elsewhere-own-git");
+    let asked = RefCell::new(Vec::new());
+    let takes = asking(&state, &asked, |_| false);
+    let ways: [(&str, &dyn Fn()); 2] = [
+        ("a way out of a run", &|| {
+            way(&state, &Ended::Landed { left: false });
+        }),
+        ("a ride's beginning", &|| begin(&state, false)),
+    ];
+    for (which, goes) in ways {
+        let up = put_up(&state, &takes, &main, 100).unwrap();
+        assert_eq!(names_up(&remote), [up], "the run's ref didn't go up");
+        goes();
+        assert!(
+            names_up(&remote).is_empty() && names_kept(&state).is_empty(),
+            "{which} through the train's own git left the ref up, or its name kept: up \
+             {:?}, kept {:?}",
+            names_up(&remote),
+            names_kept(&state)
+        );
+    }
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
