@@ -249,7 +249,7 @@ pub struct Scan {
 }
 
 /// Whether file `key` lies under the folder `folder` is the key of.
-fn lies_under(key: &str, folder: &str) -> bool {
+pub(super) fn lies_under(key: &str, folder: &str) -> bool {
     key.strip_prefix(folder)
         .is_some_and(|rest| folder.ends_with('/') || rest.starts_with('/'))
 }
@@ -260,13 +260,36 @@ impl Ledger {
     /// came or went. Only a file `quest` carries is found gone, so a quest
     /// walking some of its folders finds nothing gone from the rest.
     ///
-    /// A file or folder this machine may not read, as one a seat made
-    /// for itself alone, is passed over and told of ([`Scan::unread`]):
-    /// it costs the scan only itself. What was last held of such a file
-    /// stands, one never held is not entered, and no file under a folder
-    /// that couldn't be listed is found gone, since whether it is there
-    /// can't be told.
+    /// # Errors
+    ///
+    /// Where a file or folder may not be read, naming the first where
+    /// it is: whoever asks this must have looked at all of the quest, as
+    /// one telling what of it reached a machine does, and what was last
+    /// held of a path isn't what is there. A link's look passes over
+    /// instead ([`Self::scan_past`]).
     pub fn scan(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
+        let scan = self.scan_past(quest, machine)?;
+        let Some(key) = scan.unread.iter().min() else {
+            return Ok(scan);
+        };
+        let path = shared_of(key)
+            .and_then(|shared| quest.path_of(&shared).ok())
+            .map_or_else(|| key.clone(), |path| path.display().to_string());
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("this machine may not read {path}, so not all of the quest is looked at"),
+        ))
+    }
+
+    /// Looks at every file of `quest` as [`Self::scan`] does, for a
+    /// link's look, which goes on past what it may not read: a file or
+    /// folder this machine may not read, as one a seat made for itself
+    /// alone, is passed over and told of ([`Scan::unread`]), so it costs
+    /// the scan only itself. What was last held of such a file stands,
+    /// one never held is not entered, and no file under a folder that
+    /// couldn't be listed is found gone, since whether it is there
+    /// can't be told.
+    pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
         let mut scan = Scan::default();
         let mut present = HashSet::new();
         let mut shut = Vec::new();
@@ -1243,15 +1266,6 @@ pub fn is_quest(id: &str) -> bool {
                 && short.len() == 6
                 && short.bytes().all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
     )
-}
-
-/// Stand in, for the tests alone, until a scan that passes over what
-/// it may not read, as a look's does, is told from one that doesn't.
-#[cfg(test)]
-impl Ledger {
-    pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
-        self.scan(quest, machine)
-    }
 }
 
 #[cfg(test)]

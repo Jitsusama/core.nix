@@ -195,6 +195,31 @@ impl Quest {
         })
     }
 
+    /// Calls `each` with every file of this quest's scratch this machine
+    /// carries, for whoever counts what a folder holds.
+    ///
+    /// # Errors
+    ///
+    /// Where a folder of the scratch may not be listed, naming it: what
+    /// it holds can't be counted, and a count that passed over it, as a
+    /// look does, would say less than is there.
+    pub fn each_counted(&self, each: &mut impl FnMut(Shared) -> io::Result<()>) -> io::Result<()> {
+        self.each_met(&mut |met| match met {
+            Met::File(shared) if shared.place == Place::Scratch => each(shared),
+            Met::Shut(folder) if folder.place == Place::Scratch => {
+                let at = self.path_of(&folder)?;
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    format!(
+                        "this machine may not list {}, so what it holds can't be counted",
+                        at.display()
+                    ),
+                ))
+            }
+            Met::File(_) | Met::Shut(_) => Ok(()),
+        })
+    }
+
     /// Calls `each` with every file of this quest this machine carries,
     /// and with every folder it may not list that could hold one; a
     /// folder that isn't here yet holds none. One such folder costs the
@@ -230,20 +255,18 @@ impl Quest {
 
     /// Whether a file this machine carries could lie under `folder`, a
     /// folder a walk reached: the record's own folder, a folder of its
-    /// documents, its attachments or anything within them, and a scratch
-    /// folder it shares or anything within it. A walk never reaches a
-    /// hidden folder or build output, so neither is asked of here.
+    /// documents, its attachments or anything within them, and anything
+    /// in the scratch, where a walk reaches only the folders it shares.
+    /// A walk never reaches a hidden folder or build output, so neither
+    /// is asked of here.
     fn could_carry_under(&self, folder: &Shared) -> bool {
         let names: Vec<&str> = folder.path.split('/').collect();
         match (folder.place, names.as_slice()) {
             (Place::Record, _) if self.record_waits => false,
-            (Place::Record, [""]) => true,
+            (Place::Record, [""]) | (Place::Scratch, [_, ..]) => true,
             (Place::Record, _) if self.readme_alone => false,
             (Place::Record, [name]) => *name == ATTACHMENTS || DOCUMENT_FOLDERS.contains(name),
             (Place::Record, [first, ..]) => *first == ATTACHMENTS,
-            (Place::Scratch, [first, ..]) => {
-                self.scratch.is_some() && self.folders.contains(*first)
-            }
             (_, []) => false,
         }
     }
