@@ -168,18 +168,18 @@ impl Verdicts {
     /// of the readings its last run took, any of which may have kept
     /// the machine, so it names none until every reading it would
     /// look back over is its own. The count begins again as well
-    /// with the first reading after ten minutes or more with none, as
-    /// with a node that didn't answer: none is left to look back
-    /// over, so the watch knows no more than one started again. A
-    /// line that holds one off for that
-    /// alone says how many were taken ([`VerdictHeld::taken`]).
+    /// wherever fewer than [`HELD_FROM`] readings are left to look
+    /// back over, as after three minutes or more nobody read, with
+    /// a node that didn't answer: nothing is held on so few, and the
+    /// watch knows no more of the minutes it missed than one started
+    /// again does. A line that holds one off for that alone says how
+    /// many were taken ([`VerdictHeld::taken`]).
     /// Nothing lingers as a flag does: a verdict the newest reading
     /// doesn't say isn't held, so this says when to begin, never
     /// whether to go on.
     pub fn take(&mut self, pack: Option<&Pack>, at: Option<jiff::Timestamp>) -> VerdictHeld {
         let Some(at) = at else {
             self.last.clear();
-            self.taken = 0;
             return VerdictHeld {
                 verdict: None,
                 machine: None,
@@ -196,18 +196,18 @@ impl Verdicts {
         let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
         if self.last.back().is_some_and(|(last, ..)| at < *last) {
             self.last.clear();
-            self.taken = 0;
         }
         self.last.push_back((at, said.clone(), kept));
         self.taken = self.taken.saturating_add(1);
         self.last
             .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
-        if self.last.len() == 1 {
-            // Nothing before this reading is left to look back over.
-            self.taken = 1;
-        }
         while self.last.len() > WINDOW {
             self.last.pop_front();
+        }
+        if self.last.len() < HELD_FROM {
+            // Too few are left to look back over to hold anything on:
+            // the count is of those, however many were taken before.
+            self.taken = self.last.len();
         }
         let last = || self.last.iter().map(|(_, one, _)| one.as_ref());
         let readings = said
