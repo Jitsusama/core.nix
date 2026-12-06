@@ -27,11 +27,12 @@
 //! is no name, so no record steers or hides itself in the terminal or the
 //! day it's named in, sets the priority of a journal line it opens, reads
 //! as two machines, or none, in a list of them, or takes another's name by
-//! its opening. A record under no name still counts when it says a call is
-//! on, heard as [`NAMELESS`], since no switch may cut a call for want of a
-//! name to say it under; it says nothing else, there being no name to say
-//! it under. This machine's own record is known by its name as written, or
-//! as held when that holds to one. At most [`MACHINES_AT_MOST`] machines
+//! a dash, dot or underscore opening it. A record under no name still
+//! counts when it says a call is on, heard as [`NAMELESS`], since no switch
+//! may cut a call for want of a name to say it under; it says nothing
+//! else, there being no name to say it under. This machine's own record is
+//! known by its name as written alone, so no peer whose name merely holds
+//! to the same is passed over for it. At most [`MACHINES_AT_MOST`] machines
 //! are kept, so no answer names as many as it likes; a call past them
 //! still counts, and a machine past them on no call is passed over
 //! unremarked.
@@ -131,7 +132,6 @@ const NAMELESS: &str = "(nameless)";
 /// node's list of machines says nothing; the caller counts a node that
 /// couldn't answer.
 pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
-    let held_here = host_name(here);
     let mut machines: BTreeMap<String, Said> = BTreeMap::new();
     // Each machine past the most named, by its strongest record, so one
     // seen in several realms counts once, and not at all when any says it's
@@ -144,9 +144,9 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     for record in records {
         let written = record["name"].as_str().unwrap_or_default();
         let name = host_name(written);
-        // Its own record, by the name as written or by the one it holds
-        // to; two names that are none are no match.
-        if (!written.is_empty() && written == here) || (!name.is_empty() && name == held_here) {
+        // Its own record, by its name as written: an empty one is no
+        // match, as when this machine's own name can't be read.
+        if !written.is_empty() && written == here {
             continue;
         }
         let Some(said) = said(record, now) else {
@@ -298,6 +298,12 @@ mod tests {
                "declared": {"probes": probes}, "reached": reached})
     }
 
+    /// A fresh record of `name` declaring the call probe, saying a call is
+    /// on.
+    fn yes(name: &str) -> Value {
+        record(name, NOW, true, &json!({"call": true}))
+    }
+
     /// A node's answer holding `records`.
     fn answer(records: &[Value]) -> Value {
         json!({"Ok": {"Machines": records}})
@@ -331,16 +337,7 @@ mod tests {
 
     #[test]
     fn only_a_literal_yes_in_a_fresh_record_is_a_call() {
-        let heard = judge(
-            &[answer(&[record(
-                "skiff",
-                NOW,
-                true,
-                &json!({"call": true}),
-            )])],
-            HERE,
-            AT + 30,
-        );
+        let heard = judge(&[answer(&[yes("skiff")])], HERE, AT + 30);
         assert_eq!(
             heard.calls,
             ["skiff"],
@@ -383,11 +380,7 @@ mod tests {
 
     #[test]
     fn this_machines_own_record_is_passed_over() {
-        let heard = judge(
-            &[answer(&[record(HERE, NOW, true, &json!({"call": true}))])],
-            HERE,
-            AT,
-        );
+        let heard = judge(&[answer(&[yes(HERE)])], HERE, AT);
         assert_eq!(
             heard,
             Heard::default(),
@@ -396,73 +389,73 @@ mod tests {
     }
 
     #[test]
-    fn this_machines_own_record_is_known_under_a_name_no_host_name_holds() {
-        let heard = judge(
-            &[answer(&[record(
-                "joel's-box",
-                NOW,
-                true,
-                &json!({"call": true}),
-            )])],
-            "joel's-box",
-            AT,
-        );
+    fn this_machines_own_record_is_known_by_its_name_as_written() {
+        let heard = judge(&[answer(&[yes("joel's-box")])], "joel's-box", AT);
         assert_eq!(
             heard,
             Heard::default(),
             "its own record, under a name a host name can't hold, was heard as a peer's"
         );
-        let heard = judge(
-            &[answer(&[record("-box", NOW, true, &json!({"call": true}))])],
-            "-box",
-            AT,
-        );
+        let heard = judge(&[answer(&[yes("-box")])], "-box", AT);
         assert_eq!(
             heard,
             Heard::default(),
             "its own record, under a name that holds to none, was heard as a peer's"
         );
+        let heard = judge(&[answer(&[yes("joels-box")])], "joel's-box", AT);
+        assert_eq!(
+            heard.calls,
+            ["joels-box"],
+            "a peer whose name only holds to this machine's was taken for it"
+        );
     }
 
     #[test]
-    fn a_peer_named_as_this_machine_but_for_its_opening_is_a_peer() {
-        let heard = judge(
-            &[answer(&[
-                record("-cistern", NOW, true, &json!({"call": true})),
-                record("_cistern", NOW, false, &json!({})),
-            ])],
-            HERE,
-            AT,
-        );
-        assert_eq!(
-            heard,
-            Heard {
-                calls: vec![NAMELESS.to_owned()],
-                ..Heard::default()
-            },
-            "a peer named this machine's name behind a dash or an underscore was taken for it"
-        );
+    fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_a_peer() {
+        for (written, heard_as) in [
+            ("-cistern", NAMELESS),
+            ("_cistern", NAMELESS),
+            (".cistern", NAMELESS),
+            ("'cistern", HERE),
+            ("cis tern!", HERE),
+        ] {
+            let heard = judge(&[answer(&[yes(written)])], HERE, AT);
+            assert_eq!(
+                heard.calls,
+                [heard_as],
+                "a peer written {written:?} on a call was taken for this machine: {heard:?}"
+            );
+        }
     }
 
     #[test]
     fn a_call_under_a_name_that_holds_to_none_still_counts() {
         let nameless = json!({"measured_at": NOW, "declared": {"probes": {"call": {}}},
                               "reached": {"call": true}});
-        let yes = |name| record(name, NOW, true, &json!({"call": true}));
-        for (said, under) in [
+        let calls = [
             (yes("...--"), "dots and dashes"),
             (yes("_"), "an underscore"),
             (yes("\u{1b}\u{7}"), "no host name's letter"),
             (yes(""), "an empty name"),
             (nameless, "no name at all"),
-        ] {
-            let heard = judge(&[answer(&[said])], HERE, AT);
-            assert_eq!(
-                heard.calls,
-                [NAMELESS],
-                "a call under {under} went unheard, so a switch would cut it: {heard:?}"
-            );
+        ];
+        // Here too under a name that holds to none, or none read at all.
+        for here in [HERE, "-box", ""] {
+            for (said, under) in &calls {
+                let heard = judge(&[answer(std::slice::from_ref(said))], here, AT);
+                assert_eq!(
+                    heard.calls,
+                    [NAMELESS],
+                    "a call under {under}, heard on {here:?}, went unheard, so a switch \
+                     would cut it: {heard:?}"
+                );
+            }
         }
+        assert_ne!(
+            host_name(NAMELESS),
+            NAMELESS,
+            "a machine could be named what a nameless call is heard as"
+        );
         // Nothing else is said under no name, there being none to say it
         // under.
         let heard = judge(
