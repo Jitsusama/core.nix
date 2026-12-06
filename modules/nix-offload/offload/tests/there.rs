@@ -7151,12 +7151,10 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
         .output()
         .unwrap();
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let commands = fs::read_to_string(bin.join("ssh-commands")).unwrap();
-    let hosts = fs::read_to_string(bin.join("ssh-hosts")).unwrap();
-    let sent: Vec<(&str, &str)> = hosts.lines().zip(commands.lines()).collect();
+    let sent = sent_whole(&bin);
     let asked = |host: &str, part: &str| {
         sent.iter()
-            .any(|(to, command)| *to == host && command.contains(part))
+            .any(|(to, command)| to == host && command.contains(part))
     };
     assert!(
         asked(
@@ -7179,7 +7177,7 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
     assert!(
         !sent
             .iter()
-            .any(|(to, command)| *to == "nix-offload-vm" && command.contains("#a")),
+            .any(|(to, command)| to == "nix-offload-vm" && command.contains("#a")),
         "and nothing else does: {sent:?}"
     );
 }
@@ -7226,13 +7224,25 @@ fn vm_lender_back(vm: &Path) -> std::thread::JoinHandle<()> {
     })
 }
 
+/// Each host ssh was sent to and the command it was sent, in the order
+/// they were written, as `ssh-sent` in `bin` keeps them: both on one
+/// line written at once. A run's parts call ssh at once, so a host and
+/// its command read from `ssh-hosts` and `ssh-commands` by their place
+/// could be another call's, and a long command's line could hold part
+/// of the next.
+fn sent_whole(bin: &Path) -> Vec<(String, String)> {
+    fs::read_to_string(bin.join("ssh-sent"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .map(|(host, command)| (host.to_owned(), command.to_owned()))
+        .collect()
+}
+
 /// Where each `nix build` sent by ssh went, `host: command` a line.
 fn builds_sent(bin: &Path) -> Vec<String> {
-    let hosts = fs::read_to_string(bin.join("ssh-hosts")).unwrap_or_default();
-    let commands = fs::read_to_string(bin.join("ssh-commands")).unwrap_or_default();
-    hosts
-        .lines()
-        .zip(commands.lines())
+    sent_whole(bin)
+        .iter()
         .filter(|(_, command)| command.contains("nix build") || command.contains("changed-checks"))
         .map(|(host, command)| format!("{host}: {command}"))
         .collect()
@@ -7350,8 +7360,7 @@ fn changed_checks_send_their_vm_tests_apart_while_the_vm_lender_restarts() {
     let (offload, vm) = vm_lender_restarting(folder.path());
     fs::write(bin.join("says"), "changed  a\nadded    vm-b\n").unwrap();
     let run = |arguments: &[&str]| {
-        let _ = fs::remove_file(bin.join("ssh-hosts"));
-        let _ = fs::remove_file(bin.join("ssh-commands"));
+        let _ = fs::remove_file(bin.join("ssh-sent"));
         there_command(&bin, &offload, folder.path())
             .args(["--changed", "--build"])
             .args(arguments)
@@ -7434,21 +7443,18 @@ fn two_lenders(folder: &Path) -> (PathBuf, PathBuf) {
 /// Where one run between `two_lenders` built, as the hosts it ran
 /// `nix build` on, and the pressures its journal line says it chose by.
 fn built_between(folder: &Path, offload: &Path, more: &Path) -> (String, serde_json::Value) {
-    let _ = fs::remove_file(folder.join("ssh-hosts"));
-    let _ = fs::remove_file(folder.join("ssh-commands"));
+    let _ = fs::remove_file(folder.join("ssh-sent"));
     let ran = there_command(folder, offload, folder)
         .args(["-L", "github:o/r/abc", "checks.x.a"])
         .env("NIX_OFFLOAD_MORE_DIR", more)
         .output()
         .unwrap();
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let hosts = fs::read_to_string(folder.join("ssh-hosts")).unwrap();
-    let commands = fs::read_to_string(folder.join("ssh-commands")).unwrap();
-    let built: Vec<&str> = hosts
-        .lines()
-        .zip(commands.lines())
+    let sent = sent_whole(folder);
+    let built: Vec<&str> = sent
+        .iter()
         .filter(|(_, command)| command.contains("nix build"))
-        .map(|(host, _)| host)
+        .map(|(host, _)| host.as_str())
         .collect();
     let journal = fs::read_to_string(folder.join("nix-offload/there.jsonl")).unwrap();
     let last: serde_json::Value = serde_json::from_str(journal.lines().last().unwrap()).unwrap();
