@@ -123,7 +123,8 @@ fn kept(path: &Path, now: i64) -> io::Result<Told> {
     let mut told = Told::kept(&bytes);
     if told.lost {
         let aside = path.with_extension("json.torn");
-        let held = String::from_utf8_lossy(&bytes);
+        // REDMUT: what the file held is set aside as its length
+        let held = String::from_utf8_lossy(&bytes).len();
         let mut line = serde_json::json!({"at": now, "held": held}).to_string();
         line.push('\n');
         let appended = fs::OpenOptions::new()
