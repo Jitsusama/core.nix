@@ -3232,21 +3232,33 @@ mod tests {
     // began, and a later gift of it by hand answered it no gate.
     #[test]
     fn a_carry_asked_that_lands_nowhere_takes_back_the_begun_mark_it_made() {
-        use super::{Owed, seat_after, seat_for_asked};
+        use super::{Owed, seat_for_asked, settled};
         let dir = tempfile::tempdir().expect("places");
         let (places, room) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
         let asked = || seat_for_asked(&places, (harbour, "tern"), &room);
-        let after = |owed: Owed| seat_after(&places, (harbour, "tern"), "osprey", owed);
+        // As the node settles a carry refused: by hand, with its mark
+        // as asked taken before the seat is settled, each leg that
+        // takes the begun mark fails.
+        let after = |owed: Owed| {
+            let said = settled(&places, (harbour, "tern"), "osprey", (owed, true));
+            said.unwrap_or_default()
+        };
         let stands = || {
             let seated = places.given_a_seat("osprey", harbour);
             (seated, places.began("osprey", harbour))
         };
+        let asking = places.state.join("asking").join("osprey").join(harbour);
 
         // By hand: with the mark the carry made kept for good, this
         // leg fails.
         assert_eq!(asked(), Ok(true));
         assert_eq!(stands(), (true, true), "seated as one that began it too");
+        assert_eq!(
+            fs::read_to_string(&asking).ok().as_deref(),
+            Some("tern\nbegan it for this carry\n"),
+            "and the carry's mark as asked says, on its second line, that it made that one"
+        );
         let said = after(Owed::Nowhere);
         assert_eq!(
             stands(),
@@ -3284,11 +3296,35 @@ mod tests {
         fs::remove_dir_all(&given).expect("the gifts taken away");
         fs::write(&given, "").expect("a file where the gifts go");
         let refused = asked();
-        let asking = places.state.join("asking").join("osprey").join(harbour);
         assert!(
             refused.is_err() && !begun.exists() && !asking.exists(),
             "a seat that can't be marked refuses the carry, and leaves no mark of \
              one asked or of a room beginning the quest: {refused:?}"
+        );
+
+        // By hand: with a begun mark that stood before the ask taken
+        // where its seat couldn't be given, this leg fails.
+        fs::create_dir_all(begun.parent().expect("its folder")).expect("made");
+        fs::write(&begun, "").expect("as if it began it before");
+        let refused = asked();
+        assert!(
+            refused.is_err() && begun.exists(),
+            "a mark that stood before the ask stays where the seat can't be marked: \
+             {refused:?}"
+        );
+
+        // By hand: with the seat given before the carry is marked as
+        // asked, this leg fails.
+        fs::remove_file(&begun).expect("as if it never began it");
+        fs::remove_file(&given).expect("the gifts' folder may be made again");
+        let marks = places.state.join("asking");
+        let _ = fs::remove_dir_all(&marks);
+        fs::write(&marks, "").expect("a file where the marks go");
+        let refused = asked();
+        assert!(
+            refused.is_err() && !places.given("osprey", harbour) && !begun.exists(),
+            "the carry is marked as asked before anything else, so one that can't \
+             be gives no seat and marks no room as beginning the quest: {refused:?}"
         );
     }
 
@@ -3341,6 +3377,113 @@ mod tests {
             by_hand.iter().all(Result::is_err),
             "each word of a person's that writes or takes a mark holds them too, so \
              none comes between that look and the taking: {by_hand:?}"
+        );
+    }
+
+    // Council 000013 of 6 December: the test above holds only that
+    // each word opens the lock, which a build that never locked it
+    // passed, as did one that looked at the seat before it held the
+    // gifts; and each word waited without bound on gifts another
+    // held, the node's with a quest's ledger and its asks held.
+    #[test]
+    fn gifts_another_holds_are_waited_on_a_while_and_no_mark_is_made_or_taken_meanwhile() {
+        use rustix::fs::{FlockOperation, flock};
+
+        use super::{Owed, seat_after, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let gave = seat_for_asked(&places, (harbour, "tern"), &room);
+        assert_eq!(gave, Ok(true), "the carry's seat is given");
+        let lock = fs::File::open(places.state.join("given.lock")).expect("the lock is there");
+        flock(&lock, FlockOperation::LockExclusive).expect("held as by another");
+        let (tell, told) = std::sync::mpsc::channel();
+        let there = places.clone();
+        let waits = std::thread::spawn(move || {
+            crate::share::exchange::gifts_wait_here(Duration::from_millis(50));
+            let said = seat_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
+            let by_hand = [
+                there.give_a_seat("osprey", harbour).is_err(),
+                there.give_to_write("osprey", harbour).is_err(),
+                there.give("osprey", harbour).is_err(),
+                there.give_attachments("osprey", harbour).is_err(),
+                there.take_back("osprey", harbour).is_err(),
+                there.offer_to("osprey", harbour, &[]).is_err(),
+                there.seat_for_a_carry("plover", harbour).is_err(),
+            ];
+            let _ = tell.send((said, by_hand));
+        });
+        // By hand: with the gifts waited on without bound, this leg
+        // fails.
+        let (said, by_hand) = told
+            .recv_timeout(Duration::from_secs(20))
+            .expect("each gives up in a while where another holds the gifts");
+        waits.join().expect("it ends");
+        // By hand: with the lock opened and never held, these legs
+        // fail.
+        assert!(
+            places.seated_for_a_carry("osprey", harbour)
+                && said.contains("couldn't be taken back")
+                && said.contains("`mycelium unshare QEST-20261115-HARBOR --from osprey`"),
+            "the seat is taken only holding the gifts, so while another holds them \
+             it is left, and the person is told: {said}"
+        );
+        assert_eq!(
+            by_hand, [true; 7],
+            "nor does a word of a person's, or a carry's seat, mark anything meanwhile"
+        );
+        drop(lock);
+
+        // By hand: with the seat taken on the look made before the
+        // gifts are held, this leg fails.
+        places.give_a_seat("osprey", harbour).expect("by hand");
+        let taken = places.take_back_a_carrys("osprey", harbour).ok();
+        assert!(
+            taken == Some(false) && places.given_a_seat("osprey", harbour),
+            "a seat a person gave is looked at once more holding the gifts, and left"
+        );
+    }
+
+    // Council 000013 of 6 December: a node that started on a carry
+    // it had no answer to took the carry's mark away without a word
+    // of the mark that carry made of the room as beginning the quest
+    // too, which nothing then said was the carry's.
+    #[test]
+    fn a_node_started_on_a_carry_says_the_begun_mark_that_carry_left() {
+        use super::{asked_as_stopped, seat_for_asked};
+        let dir = tempfile::tempdir().expect("places");
+        let (places, room) = harbour_a_worker_began(dir.path());
+        let harbour = "QEST-20261115-HARBOR";
+        let left = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("stays marked as one that began"))
+                .collect::<Vec<_>>()
+        };
+
+        // By hand: with the carry's mark taken away unsaid, this leg
+        // fails.
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        asked_as_stopped(&places);
+        let said = left();
+        assert!(
+            said.len() == 1
+                && said[0].contains("osprey")
+                && said[0].contains(harbour)
+                && places.began("osprey", harbour),
+            "the mark the carry made is left, and the log says so once: {said:?}"
+        );
+        asked_as_stopped(&places);
+        assert_eq!(left().len(), 1, "once, the carry's mark being gone");
+
+        // By hand: with a begun mark that stood before the ask said
+        // as the carry's, this leg fails.
+        places.take_back("osprey", harbour).expect("taken back");
+        assert_eq!(seat_for_asked(&places, (harbour, "tern"), &room), Ok(true));
+        asked_as_stopped(&places);
+        assert_eq!(
+            left().len(),
+            1,
+            "one that stood before the ask isn't spoken of"
         );
     }
 

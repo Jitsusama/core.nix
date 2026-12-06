@@ -556,9 +556,12 @@ mod tests {
     // good stayed in each ledger's record of what it held of this
     // machine's copies and of the bytes it wrote, so a machine that
     // took its name later had its writes judged by what another had
-    // built on, and counted against what another had written.
+    // built on. Council 000013 of 6 December: the bytes it wrote are
+    // another matter, since the files stand here still: they say a
+    // README is a worker's word, and count against what a machine of
+    // that name may write, so they stay.
     #[test]
-    fn a_worker_let_go_for_good_leaves_nothing_it_held_or_wrote() {
+    fn a_worker_let_go_for_good_leaves_what_it_held_and_keeps_what_it_wrote() {
         const QUEST: &str = "QEST-20261013-AAAAAA";
         let gone = BTreeSet::from(["tern".to_owned()]);
         let held = |ledger: &mut Ledger, worker: &str| {
@@ -570,7 +573,8 @@ mod tests {
             wrote.insert("plans/PLAN-20261115-AAAAAA.md".to_owned(), 7);
         };
 
-        // By hand: with either kept of a worker let go, this leg fails.
+        // By hand: with what it held kept of a worker let go, or what
+        // it wrote dropped, this leg fails.
         let mut ledger = Ledger::default();
         for worker in ["tern", "wren"] {
             ledger.read_by(worker, BTreeMap::new());
@@ -584,12 +588,16 @@ mod tests {
                 named(ledger.held_by.keys().collect()),
                 named(ledger.written.keys().collect())
             ),
-            (vec!["wren".to_owned()], vec!["wren".to_owned()]),
-            "nothing tern held or wrote is kept, and wren's is"
+            (
+                vec!["wren".to_owned()],
+                vec!["tern".to_owned(), "wren".to_owned()]
+            ),
+            "nothing tern held is kept, what it wrote is, and wren's are"
         );
 
-        // By hand: with a worker named in one of them alone passed
-        // over, these legs fail.
+        // By hand: with a worker named only by what it held passed
+        // over, or one named only by what it wrote held to be let
+        // go at each round, these legs fail.
         let (mut built, mut written) = (Ledger::default(), Ledger::default());
         held(&mut built, "tern");
         wrote(&mut written, "tern");
@@ -598,8 +606,8 @@ mod tests {
             "a ledger naming it only by what it held lets it go"
         );
         assert!(
-            written.let_go(&gone) && written.written.is_empty(),
-            "as does one naming it only by what it wrote"
+            !written.let_go(&gone) && written.written.contains_key("tern"),
+            "one naming it only by what it wrote names none to let go"
         );
 
         // By hand: with a ledger looked at for those sharing or
@@ -607,6 +615,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let ledgers = Ledgers::in_state(dir.path());
         let mut kept = ledgers.hold(QUEST).expect("held");
+        held(&mut kept.ledger, "tern");
         wrote(&mut kept.ledger, "tern");
         kept.keep().expect("kept");
         drop(kept);
@@ -616,9 +625,10 @@ mod tests {
             [QUEST],
             "a ledger on disk naming it so is found"
         );
+        let kept = ledgers.read(QUEST).expect("read");
         assert!(
-            ledgers.read(QUEST).expect("read").written.is_empty(),
-            "and is kept without it"
+            kept.held_by.is_empty() && kept.written.contains_key("tern"),
+            "and is kept without what it held, with what it wrote"
         );
     }
 }

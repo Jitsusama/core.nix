@@ -10475,6 +10475,22 @@ fn named_of(quest: &Quest, keys: &BTreeSet<String>) -> String {
 }
 
 #[cfg(test)]
+thread_local! {
+    /// How long a test has its own thread wait for this machine's
+    /// gifts ([`gifts_wait_here`]).
+    static GIFTS_WAIT_HERE: std::cell::Cell<Option<Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has the thread that calls it wait `wait`, and no longer, for this
+/// machine's gifts where another holds them, so a test of that wait
+/// ends in a moment.
+#[cfg(test)]
+pub(crate) fn gifts_wait_here(wait: Duration) {
+    GIFTS_WAIT_HERE.set(Some(wait));
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::gate::outbox::{
@@ -18623,6 +18639,78 @@ mod tests {
         assert!(
             beside.writes(QUEST) && !beside.gives(QUEST) && near.gives(QUEST),
             "what it writes of the record is taken, and no gate it asks is answered"
+        );
+    }
+
+    // Council 000013 of 6 December: a name was judged only as it was
+    // first asked, so one a person's gift answered was said and sent
+    // on once that gift was taken back and the seat was a carry's
+    // own; and a mark that couldn't be read was judged as a person's.
+    #[test]
+    fn a_name_a_persons_gift_answered_is_judged_again_once_the_seat_is_a_carrys() {
+        use std::os::unix::fs::PermissionsExt;
+        const LOGIN: &str = "scratch/notes/auth.json";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        put(&scratch, "notes/auth.json", "a login\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let named = |near: &mut Exchange| {
+            near.hear(asks_by_name(LOGIN)).expect("heard");
+            holds_said(near).contains(LOGIN)
+        };
+        let sent = |near: &mut Exchange| {
+            let want = Say::Want {
+                quest: QUEST.to_owned(),
+                file: LOGIN.to_owned(),
+                at: None,
+            };
+            let said = near.hear(want).expect("heard");
+            said.iter()
+                .any(|say| matches!(say, Say::Piece { .. } | Say::File { .. }))
+        };
+        assert_eq!(
+            (named(&mut near), sent(&mut near)),
+            (true, true),
+            "a person's gift is sent what it asks by name"
+        );
+
+        // By hand: with a name judged only as it is first asked,
+        // this leg fails.
+        skiff.places.take_back("tern", QUEST).expect("taken back");
+        skiff
+            .places
+            .seat_for_a_carry("tern", QUEST)
+            .expect("seated for a carry");
+        assert!(
+            !sent(&mut near) && !named(&mut near) && !sent(&mut near),
+            "a name kept from that gift is judged at each ask and each send, so \
+             the carry's own seat is sent no file naming a secret"
+        );
+
+        // By hand: with a mark that can't be read judged as a
+        // person's, this leg fails.
+        skiff.places.give_a_seat("tern", QUEST).expect("by hand");
+        assert!(named(&mut near), "a person's seat is sent it again");
+        let mark = skiff.places.state.join("given/tern").join(QUEST);
+        let mode = |mode| {
+            fs::set_permissions(&mark, fs::Permissions::from_mode(mode)).expect("its mode");
+        };
+        mode(0o000);
+        if fs::read(&mark).is_ok() {
+            // Root reads it all the same, so nothing here is unread.
+            return;
+        }
+        let unread = (named(&mut near), sent(&mut near));
+        mode(0o644);
+        assert_eq!(
+            unread,
+            (false, false),
+            "a mark that can't be read isn't known to be a person's, so a file \
+             naming a secret stays home"
         );
     }
 

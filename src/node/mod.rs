@@ -29526,7 +29526,7 @@ esac
         let mark = shares.state.join("asking").join("osprey").join(QUEST);
         let left = || {
             let said = crate::lines::said().into_iter();
-            said.filter(|line| line.contains("was stopped as it waited"))
+            said.filter(|line| line.contains("which this node has no answer to"))
                 .collect::<Vec<_>>()
         };
         let by_hand = "`mycelium unshare QEST-20261115-HARBOR --from osprey`";
