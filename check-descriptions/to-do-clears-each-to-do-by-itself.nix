@@ -6,6 +6,8 @@
   outside every sandbox and with the session's environment as it is then, keeps a to-do done
   through a failing check and a restart, says every figure it found, writes its verdicts only
   as they change, keeps them in a folder of its own as well as in the file beside the to-dos
-  and reads what was done from that folder first as it starts, and over its socket tells a watch each to-do with its verdict and Joel's word,
+  and reads what was done from that folder alone as it starts, judges again a done from
+  before its to-do was raised, and over its socket tells a watch each to-do with its verdict
+  and Joel's word,
   in the list For You puts it in, each look the agents left, and their counts, as they change
 ''

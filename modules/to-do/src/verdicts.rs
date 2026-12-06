@@ -160,17 +160,70 @@ pub fn file(verdicts: &BTreeMap<String, Verdict>) -> String {
 /// The name the verdicts go by in the folder the daemon alone writes.
 const KEPT: &str = "verdicts.json";
 
-/// What was found done before this start: as the daemon's own folder
-/// says, where it has kept its verdicts there, and else as the file
-/// beside the to-dos says, which the daemon before this one wrote and
-/// anything running as the account may have written since.
+/// Makes `own`, the folder the daemon alone writes, and holds it to a
+/// folder that is no link, since a link leads where whatever made it
+/// may write.
+///
+/// # Errors
+///
+/// When it couldn't be made, or is a link.
+pub fn make_own(own: &Path) -> io::Result<()> {
+    fs::create_dir_all(own).map_err(|error| naming(own, &error))?;
+    let found = fs::symlink_metadata(own).map_err(|error| naming(own, &error))?;
+    if found.is_dir() {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!(
+            "{}: a link, where a folder of its own is kept",
+            own.display()
+        ),
+    ))
+}
+
+/// What was found done before this start. With a folder of its own
+/// named, that folder alone says, and only by a file that is no link:
+/// the file beside the to-dos is never read, since anything running as
+/// the account may write it, so at the first start that names the
+/// folder nothing was done and each to-do is judged again. With none
+/// named, the file beside the to-dos says.
 pub fn done_before(own: Option<&Path>, beside: &Path) -> BTreeMap<String, Verdict> {
-    // Never kept there yet, as at the first start that names the folder:
-    // the file beside the to-dos says what was done.
-    let kept = own.and_then(|own| fs::read_to_string(own.join(KEPT)).ok());
-    // Never written yet, as before the first to-do was judged: none done.
-    let text = kept.or_else(|| fs::read_to_string(beside).ok());
-    text.map(|text| done_in(&text)).unwrap_or_default()
+    let Some(own) = own else {
+        // Never written yet, as before the first to-do was judged: none done.
+        let text = fs::read_to_string(beside).unwrap_or_default();
+        return done_in(&text);
+    };
+    let kept = own.join(KEPT);
+    match fs::symlink_metadata(&kept) {
+        Ok(found) if found.is_file() => {}
+        // Never kept there yet, as at the first start that names it.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeMap::new(),
+        Ok(_) => {
+            eprintln!(
+                "<4>{}: no file of its own, so nothing is taken as done",
+                kept.display()
+            );
+            return BTreeMap::new();
+        }
+        Err(error) => {
+            eprintln!(
+                "<4>{}: {error}, so nothing is taken as done",
+                kept.display()
+            );
+            return BTreeMap::new();
+        }
+    }
+    match fs::read_to_string(&kept) {
+        Ok(text) => done_in(&text),
+        Err(error) => {
+            eprintln!(
+                "<4>{}: {error}, so nothing is taken as done",
+                kept.display()
+            );
+            BTreeMap::new()
+        }
+    }
 }
 
 /// Writes `text` in `own`, the folder the daemon alone writes, where
@@ -188,13 +241,22 @@ pub fn write_both(own: Option<&Path>, beside: &Path, text: &str) -> io::Result<(
 }
 
 /// Writes `text` to `path` through a rename, so no reader sees half.
+/// A failure names the file, since the daemon writes two.
 fn write_whole(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let writing = path.with_extension("json.writing");
-    fs::write(&writing, text)?;
-    fs::rename(&writing, path)
+    let written = || {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let writing = path.with_extension("json.writing");
+        fs::write(&writing, text)?;
+        fs::rename(&writing, path)
+    };
+    written().map_err(|error| naming(path, &error))
+}
+
+/// `error`, saying which path it was about.
+fn naming(path: &Path, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
 #[cfg(test)]

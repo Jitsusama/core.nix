@@ -10,7 +10,8 @@
 //! harness's sandbox too, and a file replaced whole can't be closed to
 //! one. So it keeps its verdicts in a folder of its own as well (OWN),
 //! which a sandbox can be given read-only, writes there first, and
-//! reads what was done from there as it starts.
+//! reads what was done from there alone as it starts, never from the
+//! file anything may write.
 //!
 //! It holds what it found for the shell too, over a socket in the shell's
 //! daemon interface (daemon-serve, Joel's word answered by acts.rs),
@@ -424,7 +425,12 @@ impl Daemon {
         self.run_due(&todos, at);
         let mut found = BTreeMap::new();
         for todo in todos.iter().filter(|t| t.judged()) {
-            if let Some(kept) = self.found.get(&todo.key).filter(|v| v.state == State::Done) {
+            // A done from before the to-do was raised is of an earlier
+            // to-do of its name, as a folder left behind for a while holds.
+            let kept = self.found.get(&todo.key).filter(|v| {
+                v.state == State::Done && todo.raised.is_none_or(|raised| v.at >= raised)
+            });
+            if let Some(kept) = kept {
                 found.insert(todo.key.clone(), kept.clone());
                 continue;
             }
@@ -471,7 +477,12 @@ impl Daemon {
         if self.written.as_deref() != Some(text.as_str()) {
             match verdicts::write_both(self.paths.own.as_deref(), &self.paths.verdicts, &text) {
                 Ok(()) => self.written = Some(text),
-                Err(error) => eprintln!("<3>the verdicts couldn't be written: {error}"),
+                Err(error) => {
+                    // One of the two may hold this text now, so the next
+                    // tick writes both again, whatever it finds.
+                    self.written = None;
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                }
             }
         }
         self.found = found;
@@ -648,6 +659,9 @@ fn run(
 ) -> io::Result<()> {
     fs::create_dir_all(&paths.waiting)?;
     fs::create_dir_all(&paths.signins)?;
+    if let Some(own) = &paths.own {
+        verdicts::make_own(own)?;
+    }
     let inotify = Inotify::init()?;
     let mut watches = inotify.watches();
     let mask = WatchMask::CLOSE_WRITE

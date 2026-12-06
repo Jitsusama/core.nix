@@ -40,8 +40,8 @@ onLinux {
   # Joel's word, asked as an act, is kept beside what he said before, and
   # a file that can't be read is left as it is; and its verdicts are kept
   # in a folder of its own as well as beside the to-dos, what was done
-  # read from that folder at a start, and from the file beside it only
-  # while the folder holds none.
+  # read at a start from that folder alone, a done from before its to-do
+  # was raised judged again, and a folder that is a link stops the start.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
@@ -60,7 +60,7 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "to-do-runs-in-each-account"
-      "The to-do daemon lacks its git, journalctl, systemctl, socket or own folder, or outlives a switch."
+      "The to-do daemon lacks a tool, its socket or its own folder, or outlives a switch."
       (
         lib.hasInfix "--git /nix/store/" started
         && lib.hasInfix "--journalctl /nix/store/" started
