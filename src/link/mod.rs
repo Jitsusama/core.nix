@@ -4426,6 +4426,9 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
+            Frame::Run { ask, run } if self.asks_as_a_sibling() => {
+                self.run_for_a_sibling(ask, run);
+            }
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -4565,6 +4568,10 @@ impl<S: Store> End<S> {
             // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
+            // A sibling room's run is judged as it's answered
+            // ([`Self::run_for_a_sibling`]), by the word of the end
+            // that made this machine.
+            Frame::Run { .. } if self.asks_as_a_sibling() => None,
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
                 ask: *ask,
                 ran: Ran::Failed(format!(
@@ -5536,6 +5543,134 @@ impl<S: Store> End<S> {
                 return;
             }
         };
+        self.runs_on(node, ask, run);
+    }
+
+    /// Whether what the other end asks is weighed as a sibling room's:
+    /// each end said its machine declares itself a worker, the other
+    /// end didn't say it made this one, and it is no worker of this
+    /// machine by its way in. A machine this one made for the person
+    /// is no worker by its way in, so where both declare themselves
+    /// workers it is weighed so too.
+    const fn asks_as_a_sibling(&self) -> bool {
+        !self.worker && self.homed.siblings()
+    }
+
+    /// Answers a run a sibling room asks ([`Self::asks_as_a_sibling`]):
+    /// handed to this machine's node where all [`Self::lets_a_run`]
+    /// names holds, as a strictly fenced agent's whatever fence it
+    /// said, declaring none, and marked `proven`, the word by which a
+    /// node tells this run from any other asked from another machine.
+    /// One that misses any of it is refused saying which, never run
+    /// narrower, and the log says either way, naming the room that
+    /// asked and, where it is let, the quest and how its command
+    /// begins.
+    fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
+        let run = arrived(run, &self.other);
+        let (room, here) = (self.other.clone(), self.here.clone());
+        let node = self.lets_a_run(&run).and_then(|quest| {
+            let node = self.node.clone();
+            let node = node.ok_or_else(|| format!("this link reaches no node of {here}'s"))?;
+            Ok((quest, node))
+        });
+        match node {
+            Ok((quest, node)) => {
+                said!(
+                    "run: let {room}, a sibling room, run for {quest}, which the machine that \
+                     made {here} said it was given: {}",
+                    begins(&run.command)
+                );
+                let strict = crate::wire::By::Agent(crate::declared::Kind::Strict);
+                let run = Run {
+                    by: Some(strict),
+                    proven: true,
+                    work: crate::placement::Work {
+                        fence: None,
+                        ..run.work
+                    },
+                    ..run
+                };
+                self.runs_on(node, ask, run);
+            }
+            Err(why) => {
+                said!("run: refused a run {room}, a sibling room, asked: {why}");
+                let refused = Ran::Failed(format!("{here} runs nothing for {room}: {why}"));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
+            }
+        }
+    }
+
+    /// The quest a sibling room's run is let for, or why it isn't. A
+    /// pinned key proved that room, the key its link came in by or
+    /// this node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]), which proves the place
+    /// reached and leaves the name its own first word. The run is an
+    /// agent's, or
+    /// says nobody and so was taken as one ([`arrived`]): never the
+    /// person's, nor one they asked. It needs nothing of a machine or
+    /// this one by name, prefers and tolerates nothing, and names no
+    /// folder, so it runs where this machine's node puts it. And it
+    /// names a quest that the machine kept as having made this one
+    /// said that room was given ([`Places::sibling_given`]): that
+    /// record is its maker's word, kept on this machine's disk, and
+    /// never the asking room's, so a room is run nothing for a quest
+    /// its maker gave it no part in, nor for any where this machine
+    /// keeps no such record or its link shares no quests. Why the
+    /// record couldn't be read goes to the log alone.
+    fn lets_a_run(&self, run: &Run) -> Result<String, String> {
+        use crate::placement::Need;
+        let (room, here) = (&self.other, &self.here);
+        if !self.hears_a_proven_sibling() {
+            return Err(format!(
+                "nothing proved it is {room}, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file"
+            ));
+        }
+        if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
+            let persons = "it is the person's, or one they asked, and only an agent's runs \
+                           for a room beside this one";
+            return Err(persons.to_owned());
+        }
+        let named = |need: &Need| matches!(need, Need::Machine(name) if name == here);
+        if !run.work.needs.iter().all(named) {
+            return Err(format!("it needs more of a machine than that it is {here}"));
+        }
+        if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
+            return Err("it prefers or tolerates something of a machine".to_owned());
+        }
+        if run.folder.is_some() {
+            return Err("it names a folder to run in".to_owned());
+        }
+        let quest = run.quest.as_deref().ok_or("it names no quest")?;
+        if !crate::share::ledger::is_quest(quest) {
+            return Err("the quest it names is no quest's id".to_owned());
+        }
+        let shares = self.exchange.as_ref().map(Exchange::places);
+        let places = shares.ok_or_else(|| {
+            format!("this link shares no quests, so {here} keeps no word of what {room} was given")
+        })?;
+        match places.sibling_given(room, quest) {
+            Ok(true) => Ok(quest.to_owned()),
+            Ok(false) => Err(format!(
+                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+            )),
+            Err(error) => {
+                said!(
+                    "run: what the machine that made {here} said {room} was given can't be \
+                     read: {error}"
+                );
+                Err(format!(
+                    "{here} can't read what the machine that made it said {room} was given"
+                ))
+            }
+        }
+    }
+
+    /// Runs `run`, numbered `ask`, through this machine's node at
+    /// `node`, sending the other end what it says until it ends, the
+    /// other end lets go of it or the link drops.
+    fn runs_on(&mut self, node: PathBuf, ask: u64, run: Run) {
         let window = Arc::new(tokio::sync::Semaphore::new(runs::RUN_WINDOW));
         let (stop, stopped) = oneshot::channel();
         self.runs.here.insert(
@@ -10406,12 +10541,23 @@ fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
 /// `run`, asked over the link from `from`, as this end hands it to its
 /// node: one that doesn't say who asks is taken as a strictly fenced
 /// agent's, and the machine it came from is the one at the other end,
-/// whatever it says.
+/// whatever it says. That a link's end proved it (`proven`) is this
+/// end's word alone, so what the other end said of it is dropped.
 fn arrived(mut run: Run, from: &str) -> Run {
     run.by
         .get_or_insert(crate::wire::By::Agent(crate::declared::Kind::Strict));
     run.from = Some(from.to_owned());
+    run.proven = false;
     run
+}
+
+/// How `command` begins, for a line of the log: its first four words
+/// and 120 of their letters at most, written as Rust writes a string,
+/// so nothing another machine says breaks the line.
+fn begins(command: &[String]) -> String {
+    let words: Vec<&str> = command.iter().take(4).map(String::as_str).collect();
+    let cut: String = words.join(" ").chars().take(120).collect();
+    format!("{cut:?}")
 }
 
 #[cfg(test)]
@@ -10445,6 +10591,21 @@ mod tests {
             arrived(run, "tern").quest.as_deref(),
             Some("QEST-20261201-HARBOR"),
             "the other end hands its node the quest the asking node proved: {line}"
+        );
+    }
+
+    // KP0L6A's ab3a79da, 6 December 2026: that a link's end proved a
+    // run is that end's word to its own node, so a far end saying it
+    // of its own run says nothing.
+    #[test]
+    fn a_run_heard_across_a_link_is_proven_by_nothing_the_far_end_says() {
+        let said = Run {
+            proven: true,
+            ..serde_json::from_value(json!({"work": {}, "command": ["true"]})).expect("a run")
+        };
+        assert!(
+            !arrived(said, "tern").proven,
+            "what the far end says of it is dropped as the run is heard"
         );
     }
 
@@ -31807,7 +31968,11 @@ mod tests {
         );
         assert_eq!(
             ran,
-            Some(Ran::Failed("skiff runs nothing for a worker".to_owned())),
+            Some(Ran::Failed(
+                "skiff runs nothing for tern: nothing proved it is tern, neither the key \
+                 this link came in by nor this node's dial of a line of its SSH file"
+                    .to_owned()
+            )),
             "nor run anything there"
         );
         until(&skiff, |store| {
@@ -32005,19 +32170,456 @@ mod tests {
     }
 
     /// What skiff answers a sibling whose start its node answered as
-    /// `handed_on` says and [`all_else_a_worker_asks`]: all else
-    /// refused as a worker's is.
+    /// `handed_on` says and [`all_else_a_worker_asks`]: its run
+    /// refused as one that names no quest, all else as a worker's
+    /// is.
     fn the_start_alone(handed_on: &Reply) -> BTreeMap<u64, Reply> {
         let refused = |does: &str| Err(format!("skiff {does} a worker"));
         BTreeMap::from([
             (1, handed_on.clone()),
             (2, refused("takes no steers from")),
             (3, refused("updates nothing for")),
-            (4, refused("runs nothing for")),
+            (
+                4,
+                Err("skiff runs nothing for tern: it names no quest".to_owned()),
+            ),
             (5, refused("carries nothing for")),
             (6, refused("ends nothing for")),
             (7, refused("takes no build for")),
         ])
+    }
+
+    /// A quest kestrel, which made skiff, said tern was given too.
+    const GIVEN: &str = "QEST-20261124-GIVEN1";
+
+    /// What skiff keeps of what the machine that made it said tern, a
+    /// room beside it, was given.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Word {
+        /// That kestrel made skiff, and said tern was given [`GIVEN`].
+        Given,
+        /// That kestrel made skiff, and nothing of tern.
+        Ungiven,
+        /// As `Given`, the record last kept with a fault.
+        Faulted,
+        /// Nothing: its link shares no quests.
+        Unshared,
+        /// That kestrel made skiff, and said only that tern reaches
+        /// [`GIVEN`], the wider word.
+        Reaches,
+        /// That tern was given [`GIVEN`], and no machine that made
+        /// skiff.
+        Unmade,
+    }
+
+    /// How tern is proven to skiff: by the key its link came in by,
+    /// by skiff's own dial of a line of its SSH file, or by neither.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Reached {
+        ByKey,
+        ByLine,
+        Unproven,
+        /// By the key its link came in by, as a machine skiff
+        /// borrowed: a worker of skiff's by its way in.
+        AsItsWorker,
+    }
+
+    /// A run as a room's node says a packed one of a session in
+    /// `quest` across a link: an agent's, through its machine's door.
+    fn packed(quest: Option<&str>) -> Run {
+        let command = [
+            "pick-room",
+            "--cores",
+            "8",
+            "--name",
+            "pack",
+            "--",
+            "cargo",
+            "test",
+        ];
+        Run {
+            by: Some(By::Agent(Kind::Fence)),
+            quest: quest.map(str::to_owned),
+            ..serde_json::from_value(json!({"work": {}, "command": command})).expect("a run")
+        }
+    }
+
+    /// What skiff, a room kestrel made, says of each of `runs` as
+    /// tern, a room too, asks it: why it failed, which for one handed
+    /// on is that skiff's node refused it; and each run that node was
+    /// handed. tern is proven to skiff as `reached` says, and skiff
+    /// keeps of what tern was given what `word` says.
+    async fn runs_asked_of_skiff(
+        word: Word,
+        reached: Reached,
+        runs: Vec<Run>,
+    ) -> (Vec<String>, Vec<Run>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let (_node, mut heard) = keeping_node(&starting.node);
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        if word != Word::Unmade {
+            std::fs::write(shares.state.join("made-by"), "kestrel").expect("its maker kept");
+        }
+        if word != Word::Ungiven {
+            let pair = shares.state.join("siblings").join("tern").join(GIVEN);
+            std::fs::create_dir_all(&pair).expect("the pair's folder");
+            let mark = if word == Word::Reaches {
+                "reaches"
+            } else {
+                "given"
+            };
+            std::fs::write(pair.join(mark), "").expect("the mark");
+        }
+        if word == Word::Faulted {
+            std::fs::write(shares.state.join("siblings-unkept"), "").expect("the fault's mark");
+        }
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _end = tokio::spawn(async move {
+            let end = Connection {
+                worker: reached == Reached::AsItsWorker,
+                ..connection(reading, writing)
+            };
+            let end = if reached == Reached::ByLine {
+                dialled_by_a_line(end)
+            } else {
+                end
+            };
+            let shares = (word != Word::Unshared).then_some(shares);
+            let (store, starting) = (Memory::default(), Some(starting));
+            if matches!(reached, Reached::ByKey | Reached::AsItsWorker) {
+                let keyed = Proven {
+                    by: member("skiff"),
+                    far: "tern".to_owned(),
+                };
+                run(store, &keyed, end, shares, starting).await
+            } else {
+                run(store, &member("skiff"), end, shares, starting).await
+            }
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let frames: Vec<Frame> = (1..)
+            .zip(runs)
+            .map(|(ask, run)| Frame::Run { ask, run })
+            .collect();
+        says(&mut far_writing, &frames).await;
+        let mut failed = BTreeMap::new();
+        while failed.len() < frames.len() {
+            let ended = |frame: &Frame| {
+                matches!(
+                    frame,
+                    Frame::Ran {
+                        ran: Ran::Failed(_),
+                        ..
+                    }
+                )
+            };
+            let heard = heard_until(&mut lines, ended).await;
+            if let Some(Frame::Ran {
+                ask,
+                ran: Ran::Failed(why),
+            }) = heard.into_iter().last()
+            {
+                failed.insert(ask, why);
+            }
+        }
+        // A run handed on fails only once the node answered it, so
+        // all the node was asked is heard by now.
+        let handed = std::iter::from_fn(|| heard.try_recv().ok())
+            .filter_map(|request| match request {
+                crate::wire::Request::Run(run) => Some(run),
+                _ => None,
+            })
+            .collect();
+        (failed.into_values().collect(), handed)
+    }
+
+    /// What skiff says of a run its node was handed and refused, as
+    /// the node in [`runs_asked_of_skiff`] refuses each.
+    const HANDED: &str = "skiff refused the run: it starts nothing";
+
+    // KP0L6A's 7259f36b, 5 December 2026: a room refused a sibling
+    // room every run, so work packed on one room had nowhere to send
+    // a run but the machine that made both, and nowhere with it asleep.
+    #[tokio::test]
+    async fn a_sibling_rooms_run_for_a_quest_its_maker_said_it_was_given_goes_to_the_node() {
+        let skiff = crate::placement::Need::Machine("skiff".to_owned());
+        for reached in [Reached::ByKey, Reached::ByLine] {
+            let before = crate::lines::said().len();
+            let mut named = packed(Some(GIVEN));
+            named.work.needs.push(skiff.clone());
+            named.work.fence = Some(crate::placement::DeclaredFence {
+                kind: crate::placement::FenceKind::Fence,
+                from: crate::placement::FenceFrom::Spawn,
+            });
+            let unsaid = Run {
+                by: None,
+                proven: true,
+                ..packed(Some(GIVEN))
+            };
+            let (failed, handed) =
+                runs_asked_of_skiff(Word::Given, reached, vec![named, unsaid]).await;
+            assert_eq!(
+                failed,
+                [HANDED, HANDED],
+                "{reached:?}: each goes to the node"
+            );
+            assert_eq!(handed.len(), 2, "{reached:?}: {handed:?}");
+            for run in handed {
+                assert_eq!(
+                    run.by,
+                    Some(By::Agent(Kind::Strict)),
+                    "as a strictly fenced agent's, whatever fence it said"
+                );
+                assert_eq!(
+                    run.from.as_deref(),
+                    Some("tern"),
+                    "from the room that asked"
+                );
+                assert!(run.proven, "marked as a run this end's rule let");
+                assert_eq!(run.quest.as_deref(), Some(GIVEN), "for the quest it named");
+                assert_eq!(run.asked_by, None, "asked by no person");
+                assert_eq!(run.folder, None, "in no folder it names");
+                assert!(
+                    !run.work.needs.is_empty() && run.work.needs.iter().all(|need| *need == skiff),
+                    "pinned to skiff and needing nothing else: {:?}",
+                    run.work.needs
+                );
+                assert_eq!(run.work.fence, None, "declaring no fence");
+            }
+            let let_in = "run: let tern, a sibling room, run for QEST-20261124-GIVEN1, which the \
+                          machine that made skiff said it was given: \"pick-room --cores 8 \
+                          --name\"";
+            let said = crate::lines::said();
+            assert!(
+                said[before..].iter().any(|line| line.contains(let_in)),
+                "{reached:?}: the log names the room, the quest and how the command begins"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sibling_rooms_run_that_misses_a_condition_is_refused_naming_it() {
+        let needing = |need| {
+            let mut run = packed(Some(GIVEN));
+            run.work.needs.push(need);
+            run
+        };
+        let mut preferring = packed(Some(GIVEN));
+        preferring.work.prefers.push(crate::placement::Need::Cloud);
+        let mut tolerating = packed(Some(GIVEN));
+        tolerating.work.tolerates.push("disk-filling".to_owned());
+        let cases = vec![
+            (
+                Run {
+                    by: Some(By::Person),
+                    ..packed(Some(GIVEN))
+                },
+                "it is the person's, or one they asked, and only an agent's runs for a room \
+                 beside this one",
+            ),
+            (
+                Run {
+                    asked_by: Some(By::Person),
+                    ..packed(Some(GIVEN))
+                },
+                "it is the person's, or one they asked, and only an agent's runs for a room \
+                 beside this one",
+            ),
+            (
+                needing(crate::placement::Need::Machine("wren".to_owned())),
+                "it needs more of a machine than that it is skiff",
+            ),
+            (
+                needing(crate::placement::Need::System("linux".to_owned())),
+                "it needs more of a machine than that it is skiff",
+            ),
+            (preferring, "it prefers or tolerates something of a machine"),
+            (tolerating, "it prefers or tolerates something of a machine"),
+            (
+                Run {
+                    folder: Some(PathBuf::from("work")),
+                    ..packed(Some(GIVEN))
+                },
+                "it names a folder to run in",
+            ),
+            (packed(None), "it names no quest"),
+            (packed(Some("skiff")), "the quest it names is no quest's id"),
+            (
+                packed(Some("QEST-20261124-OTHER1")),
+                "skiff keeps no word of the machine that made it that tern was given \
+                 QEST-20261124-OTHER1",
+            ),
+        ];
+        let (mut runs, whys): (Vec<Run>, Vec<&str>) = cases.into_iter().unzip();
+        // The last is let, so all refused ahead of it were weighed.
+        runs.push(packed(Some(GIVEN)));
+        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, runs).await;
+        let mut refused: Vec<String> = whys
+            .iter()
+            .map(|why| format!("skiff runs nothing for tern: {why}"))
+            .collect();
+        refused.push(HANDED.to_owned());
+        assert_eq!(failed, refused);
+        assert_eq!(
+            handed.len(),
+            1,
+            "the last alone goes to the node: {handed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_sibling_room_is_run_nothing_where_nothing_proved_it_or_no_word_of_its_quest_reads() {
+        let unproven = "nothing proved it is tern, neither the key this link came in by nor \
+                        this node's dial of a line of its SSH file";
+        let ungiven = "skiff keeps no word of the machine that made it that tern was given \
+                       QEST-20261124-GIVEN1";
+        let unread = "skiff can't read what the machine that made it said tern was given";
+        let unshared = "this link shares no quests, so skiff keeps no word of what tern was given";
+        for (word, reached, why) in [
+            (Word::Given, Reached::Unproven, unproven),
+            (Word::Ungiven, Reached::ByKey, ungiven),
+            (Word::Faulted, Reached::ByLine, unread),
+            (Word::Unshared, Reached::ByKey, unshared),
+            // Our council 000018 (F8, F11, F12, F21), 6 December 2026:
+            // nothing held that the wider word lets no run, nor a
+            // record with no maker kept, nor that one nothing proved
+            // learns nothing of the record.
+            (Word::Reaches, Reached::ByKey, ungiven),
+            (Word::Unmade, Reached::ByKey, ungiven),
+            (Word::Ungiven, Reached::Unproven, unproven),
+            (Word::Faulted, Reached::Unproven, unproven),
+        ] {
+            let before = crate::lines::said().len();
+            let (failed, handed) =
+                runs_asked_of_skiff(word, reached, vec![packed(Some(GIVEN))]).await;
+            assert_eq!(
+                failed,
+                [format!("skiff runs nothing for tern: {why}")],
+                "{word:?}, {reached:?}"
+            );
+            assert!(
+                handed.is_empty(),
+                "and its node is asked nothing: {handed:?}"
+            );
+            let said = crate::lines::said();
+            let refusal = format!("run: refused a run tern, a sibling room, asked: {why}");
+            assert!(
+                said[before..].iter().any(|line| line.contains(&refusal)),
+                "{word:?}: the log says the refusal"
+            );
+            let fault = "run: what the machine that made skiff said tern was given can't be \
+                         read: siblings-unkept";
+            assert_eq!(
+                said[before..].iter().any(|line| line.contains(fault)),
+                word == Word::Faulted && reached != Reached::Unproven,
+                "{word:?}, {reached:?}: and why a record couldn't be read, there alone"
+            );
+        }
+        // A machine skiff borrowed is a worker by its way in, never a
+        // sibling, though both declare themselves workers.
+        let run = vec![packed(Some(GIVEN))];
+        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, run).await;
+        assert_eq!(failed, ["skiff runs nothing for a worker"]);
+        assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
+    }
+
+    // Our council 000018 (F12, F21, F29), 6 December 2026: each run
+    // refused missed one condition, so nothing held the order they
+    // are weighed in, by which a run unfit in itself is told nothing
+    // of what its room was given.
+    #[tokio::test]
+    async fn a_sibling_rooms_run_that_misses_two_conditions_is_refused_naming_the_first_weighed() {
+        use crate::placement::Need;
+        let persons = "it is the person's, or one they asked, and only an agent's runs for a \
+                       room beside this one";
+        let needs = "it needs more of a machine than that it is skiff";
+        let mut persons_and_needs = Run {
+            by: Some(By::Person),
+            ..packed(Some(GIVEN))
+        };
+        persons_and_needs
+            .work
+            .needs
+            .push(Need::System("linux".to_owned()));
+        let mut needs_and_prefers = packed(Some(GIVEN));
+        needs_and_prefers
+            .work
+            .needs
+            .push(Need::System("linux".to_owned()));
+        needs_and_prefers.work.prefers.push(Need::Cloud);
+        let mut prefers_and_folder = Run {
+            folder: Some(PathBuf::from("work")),
+            ..packed(Some(GIVEN))
+        };
+        prefers_and_folder.work.prefers.push(Need::Cloud);
+        let folder_and_no_quest = Run {
+            folder: Some(PathBuf::from("work")),
+            ..packed(None)
+        };
+        let persons_and_ungiven = Run {
+            by: Some(By::Person),
+            ..packed(Some("QEST-20261124-OTHER1"))
+        };
+        let cases = vec![
+            (persons_and_needs, persons),
+            (needs_and_prefers, needs),
+            (
+                prefers_and_folder,
+                "it prefers or tolerates something of a machine",
+            ),
+            (folder_and_no_quest, "it names a folder to run in"),
+            (persons_and_ungiven, persons),
+        ];
+        let (mut runs, whys): (Vec<Run>, Vec<&str>) = cases.into_iter().unzip();
+        // The last is let, so all refused ahead of it were weighed.
+        runs.push(packed(Some(GIVEN)));
+        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, runs).await;
+        let mut refused: Vec<String> = whys
+            .iter()
+            .map(|why| format!("skiff runs nothing for tern: {why}"))
+            .collect();
+        refused.push(HANDED.to_owned());
+        assert_eq!(failed, refused);
+        assert_eq!(handed.len(), 1, "the last alone goes to the node");
+    }
+
+    // Our council 000018 (F14), 6 December 2026: the command is the
+    // one part of the let line a sibling room picks freely, and only
+    // its four words were held.
+    #[tokio::test]
+    async fn a_sibling_rooms_let_run_is_said_in_the_log_cut_short_and_escaped() {
+        let before = crate::lines::said().len();
+        let long = Run {
+            command: vec!["x".repeat(200), "--next".to_owned()],
+            ..packed(Some(GIVEN))
+        };
+        let odd = Run {
+            command: vec!["say".to_owned(), "\"hi\"\nrun: let wren".to_owned()],
+            ..packed(Some(GIVEN))
+        };
+        let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::ByKey, vec![long, odd]).await;
+        assert_eq!(failed, [HANDED, HANDED], "each goes to the node");
+        let said = crate::lines::said();
+        let lets: Vec<&str> = said[before..]
+            .iter()
+            .filter_map(|line| line.split_once("said it was given: "))
+            .map(|(_, command)| command)
+            .collect();
+        let cut = format!("{:?}", "x".repeat(120));
+        assert_eq!(
+            lets,
+            [cut.as_str(), r#""say \"hi\"\nrun: let wren""#],
+            "120 letters at most, a quote and a line's end written escaped"
+        );
     }
 
     /// A connection as this node's dial of a line of its SSH file makes
@@ -32050,14 +32652,14 @@ mod tests {
             "never marked as the person's carry, which no room's word makes it"
         );
 
-        // All else a proven sibling asks stays refused, as a worker's
-        // is: its start alone is let in.
+        // All else a proven sibling asks here stays refused: its run
+        // for naming no quest, the rest as a worker's is.
         let (answers, relayed) =
             a_room_asked(proven(), |end| end, (true, false), all_else_a_worker_asks()).await;
         assert_eq!(
             answers,
             the_start_alone(&handed_on),
-            "a proven sibling steers, updates, runs, carries, ends and hands nothing"
+            "all but a proven sibling's start is refused, its run for naming no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
 
@@ -32094,8 +32696,8 @@ mod tests {
         );
         assert!(!start.carries, "and never marked as the person's carry");
 
-        // All else a sibling dialled so asks stays refused, as a
-        // worker's is: its start alone is let in.
+        // All else a sibling dialled so asks here stays refused: its
+        // run for naming no quest, the rest as a worker's is.
         let (answers, relayed) = a_room_asked(
             member("skiff"),
             dialled_by_a_line,
@@ -32106,7 +32708,7 @@ mod tests {
         assert_eq!(
             answers,
             the_start_alone(&handed_on),
-            "a sibling dialled so steers, updates, runs, carries, ends and hands nothing"
+            "all but the start of a sibling dialled so is refused, its run for no quest"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
 

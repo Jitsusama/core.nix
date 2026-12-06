@@ -32502,6 +32502,7 @@ esac
             from: None,
             asked_by: None,
             quest: None,
+            proven: false,
         }
     }
 
