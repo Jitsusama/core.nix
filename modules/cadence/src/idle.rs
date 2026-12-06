@@ -8,7 +8,12 @@
 //! than an hour of it; and each one still idle two hours past it is named to
 //! the orchestrator its presence names, once the question has had twenty
 //! minutes to take. A session is asked once for each step and told of
-//! once for each idle spell. On 18 November OX4WFV sat idle from 07:52 to
+//! once for each idle spell, and once only for a step it was asked of or
+//! while it is spared its wake, whatever turns it takes after: each turn
+//! begins a spell, so on 6 December F0BKO3, asked at 16:12 of a step
+//! others held, answered at 23:18 that it held none, and its orchestrator
+//! was told at 01:22, the old ask cited, that it had sat idle two hours.
+//! On 18 November OX4WFV sat idle from 07:52 to
 //! 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
 //! two hours, and each host restart began its spell again. That evening
 //! SEYNT2 sat idle from 20:25 to 23:11 unwoken, naming no step and with
@@ -361,6 +366,41 @@ pub struct Told {
     /// as 16 h 28 min idle.
     #[serde(default)]
     pub turns: BTreeMap<String, i64>,
+    /// The step each session's orchestrator last heard it was asked of,
+    /// empty for its quest, so a session that takes turns without moving
+    /// the step is told of once, not at each spell those turns begin.
+    #[serde(default)]
+    pub heard: BTreeMap<String, String>,
+    /// The sessions whose orchestrator heard they were spared a wake, so
+    /// each is told of once while it stays spared.
+    #[serde(default)]
+    pub spared: BTreeSet<String>,
+}
+
+impl Told {
+    /// Whether `session`'s orchestrator has heard already what a line on
+    /// it would say: that it was asked of `step`, or, naming none to wake
+    /// it to, that it is `spared` its wake.
+    fn has_heard(&self, session: &str, step: Option<&str>, spared: bool) -> bool {
+        match step {
+            Some(step) => self.heard.get(session).is_some_and(|heard| heard == step),
+            None => spared && self.spared.contains(session),
+        }
+    }
+
+    /// Counts `session`'s orchestrator as having heard it (see
+    /// `has_heard`).
+    fn hears(&mut self, session: &str, step: Option<&str>, spared: bool) {
+        match step {
+            Some(step) => {
+                self.heard.insert(session.to_owned(), step.to_owned());
+            }
+            None if spared => {
+                self.spared.insert(session.to_owned());
+            }
+            None => {}
+        }
+    }
 }
 
 /// A line for a session itself, to wake it, or for its orchestrator.
@@ -407,11 +447,14 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
         told.woken.remove(&tell.session);
     } else {
         told.spells.remove(&tell.session);
+        told.heard.remove(&tell.session);
+        told.spared.remove(&tell.session);
     }
 }
 
 /// Keeps in `told` each of `sessions`' last turn, forgetting a session no
-/// longer seen, since its spell needn't be remembered, so a spell still
+/// longer seen, since its spell needn't be remembered, and one no longer
+/// spared, which is told of again if it is spared again, so a spell still
 /// reads from its true last turn once the presence names none after
 /// midnight. It runs under a pause too, which
 /// stops only what is sent: a session woken at 17:50 that works until
@@ -422,6 +465,9 @@ pub fn watch(sessions: &[Quiet], told: &mut Told) {
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
+    told.heard.retain(|session, _| seen(session));
+    told.spared
+        .retain(|session| sessions.iter().any(|s| &s.session == session && s.spared));
     for s in sessions {
         if let Some(turned) = s.turned {
             let last = told.turns.entry(s.session.clone()).or_insert(turned);
@@ -468,6 +514,12 @@ pub fn due(
         if step.is_some() && woken.as_ref().is_none_or(|w| now - w.at < WAKE_AFTER) {
             continue;
         }
+        // Each turn begins a spell, so one that answers and sits again with
+        // the step it was asked of, or still spared, is heard of once.
+        if told.has_heard(&s.session, step, s.spared) {
+            continue;
+        }
+        told.hears(&s.session, step, s.spared);
         told.spells.insert(s.session.clone(), since);
         let minutes = (now - since) / 60;
         let on = s

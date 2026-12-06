@@ -760,6 +760,157 @@ fn a_step_is_asked_of_once_and_its_orchestrator_hears_when_turns_dont_move_it() 
     );
 }
 
+/// Idle from `at`, its last turn's end, with the step `with_next` names.
+fn stepped_from(at: i64) -> Quiet {
+    Quiet {
+        turned: Some(at),
+        since: Some(at),
+        ..with_next(0)
+    }
+}
+
+#[test]
+fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
+    // F0BKO3 on 6 December: asked at 16:12 of a step others held, it
+    // answered at 23:18 that it held none, and its orchestrator was told
+    // at 01:22 that it had sat idle two hours, the old ask cited again.
+    let mut told = Told::default();
+    assert_eq!(
+        due(&[with_next(WAKE_AFTER)], &mut told, NOW, clock).len(),
+        1,
+        "asked first"
+    );
+    let answered = NOW + 60;
+    let tells = due(
+        &[stepped_from(answered)],
+        &mut told,
+        answered + IDLE_FOR,
+        clock,
+    );
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    unsay(&mut told, &tells[0]);
+    let resent = due(
+        &[stepped_from(answered)],
+        &mut told,
+        answered + IDLE_FOR + 60,
+        clock,
+    );
+    assert!(
+        resent.len() == 1 && !resent[0].wakes,
+        "a line that couldn't be sent counted as heard: {resent:?}"
+    );
+    // It answers its orchestrator, a turn, and sits with the same step.
+    let again = answered + IDLE_FOR + 600;
+    let tells = due(&[stepped_from(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "the same ask was cited again a spell on: {tells:?}"
+    );
+    // A new step is asked of, and heard of when it sits unanswered.
+    let moved = Quiet {
+        next: Some("Rebase #12 onto main".into()),
+        ..stepped_from(again)
+    };
+    let asked = again + IDLE_FOR + 300;
+    let tells = due(std::slice::from_ref(&moved), &mut told, asked, clock);
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "a new step wasn't asked of: {tells:?}"
+    );
+    let tells = due(&[moved], &mut told, asked + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes && tells[0].text.contains("has taken no turn since"),
+        "a new step left unanswered wasn't heard of: {tells:?}"
+    );
+    watch(&[], &mut told);
+    assert!(
+        told.heard.is_empty(),
+        "what was heard of a session no longer seen is kept: {:?}",
+        told.heard
+    );
+}
+
+#[test]
+fn one_naming_no_step_is_heard_of_once_though_woken_to_its_quest_again() {
+    let mut told = Told::default();
+    let stepless = |at: i64| Quiet {
+        stepless: true,
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    };
+    let first = NOW - WAKE_AFTER;
+    assert_eq!(
+        due(&[stepless(first)], &mut told, NOW, clock).len(),
+        1,
+        "woken to its quest"
+    );
+    let tells = due(&[stepless(first)], &mut told, first + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    // Three hours on it answers that it holds nothing, a turn.
+    let again = NOW + 3 * 3600;
+    let tells = due(&[stepless(again)], &mut told, again + WAKE_AFTER, clock);
+    assert!(
+        tells.len() == 1 && tells[0].wakes,
+        "not woken to its quest in its new spell: {tells:?}"
+    );
+    let tells = due(&[stepless(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "its orchestrator heard again of one it knows names no step: {tells:?}"
+    );
+}
+
+#[test]
+fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
+    // 85PKB2 on 6 December: detached and holding nothing, it was told of
+    // at each spell a turn of its own began.
+    let mut told = Told::default();
+    let spared = |at: i64| Quiet {
+        spared: true,
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    };
+    let tells = due(&[spared(NOW - IDLE_FOR)], &mut told, NOW, clock);
+    assert!(
+        tells.len() == 1 && tells[0].text.contains("It wasn't woken"),
+        "its orchestrator didn't hear the first time: {tells:?}"
+    );
+    unsay(&mut told, &tells[0]);
+    let resent = due(&[spared(NOW - IDLE_FOR)], &mut told, NOW + 60, clock);
+    assert_eq!(
+        resent.len(),
+        1,
+        "a line that couldn't be sent counted as heard: {resent:?}"
+    );
+    let again = NOW + 600;
+    let tells = due(&[spared(again)], &mut told, again + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "one still spared was told of again a spell on: {tells:?}"
+    );
+    // Spared no longer, as when it attaches again, and then spared anew.
+    let attached = Quiet {
+        spared: false,
+        listening: false,
+        ..spared(again)
+    };
+    watch(&[attached], &mut told);
+    let later = again + IDLE_FOR + 600;
+    let tells = due(&[spared(later)], &mut told, later + IDLE_FOR, clock);
+    assert!(
+        tells.len() == 1 && !tells[0].wakes,
+        "one spared anew wasn't told of: {tells:?}"
+    );
+}
+
 #[test]
 fn one_first_seen_past_two_hours_is_asked_before_its_orchestrator_hears() {
     let mut told = Told::default();

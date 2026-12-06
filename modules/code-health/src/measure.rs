@@ -190,9 +190,14 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
         .filter(|file| is_quarantine(&file.path))
         .collect();
     if !lists.is_empty() {
+        // A test listed for two causes is still one test: on 6 December
+        // core's list held sixteen tests in seventeen entries, the
+        // connection's in two, and was said to be one over its sixteen.
+        let mut seen = BTreeSet::new();
         let quarantined: Vec<String> = lists
             .iter()
             .flat_map(|file| quarantined(&file.text))
+            .filter(|test| test == UNNAMED || seen.insert(test.clone()))
             .collect();
         let count = quarantined.len();
         health.put("quarantined-tests", quarantined, count);
@@ -301,8 +306,13 @@ fn waiting_points(text: &str) -> Vec<String> {
     points
 }
 
-/// The tests a quarantine list holds, by name: a list of entries, each
-/// naming its test. An entry with no name still counts, as "unnamed".
+/// What an entry of a quarantine list that names no test is counted as,
+/// each one a test of its own.
+const UNNAMED: &str = "unnamed";
+
+/// The tests a quarantine list's entries name, one for each entry: a
+/// list of entries, each naming its test. An entry with no name still
+/// counts, as `UNNAMED`.
 fn quarantined(text: &str) -> Vec<String> {
     let entries: Vec<serde_json::Value> = serde_json::from_str(text).unwrap_or_default();
     entries
@@ -311,7 +321,7 @@ fn quarantined(text: &str) -> Vec<String> {
             entry
                 .get("test")
                 .and_then(serde_json::Value::as_str)
-                .unwrap_or("unnamed")
+                .unwrap_or(UNNAMED)
                 .to_owned()
         })
         .collect()

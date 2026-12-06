@@ -196,6 +196,30 @@ fn each_quarantined_test_is_counted_by_its_name() {
 }
 
 #[test]
+fn a_test_quarantined_for_two_causes_is_counted_once() {
+    let files = [
+        file(
+            "tools/net/quarantine/vm-a.json",
+            r#"[{"test": "vm-a", "subtests": ["one"]}, {"test": "vm-a", "subtests": ["two"]}]"#,
+        ),
+        file(
+            "tools/net/quarantine/b.json",
+            r#"[{"test": "b"}, {"reason": "x"}, {"reason": "y"}]"#,
+        ),
+    ];
+    let health = measure(&paths(&files), &files);
+    assert_eq!(
+        health.named["quarantined-tests"],
+        ["vm-a", "b", "unnamed", "unnamed"],
+        "a test in two entries was counted twice, or entries naming none were folded into one"
+    );
+    assert!(
+        (health.figures["quarantined-tests"] - 4.0).abs() < f64::EPSILON,
+        "the figure didn't match the tests named: {health:?}"
+    );
+}
+
+#[test]
 fn a_quarantine_kept_a_file_a_test_is_counted_across_its_files() {
     let files = [
         file("tools/net/quarantine/vm-a.json", r#"[{"test": "vm-a"}]"#),
