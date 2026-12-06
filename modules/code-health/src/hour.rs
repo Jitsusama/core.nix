@@ -155,7 +155,8 @@ pub fn unread(
     for (repo, left) in left {
         let judged = judged.get(repo);
         for (measure, why) in left {
-            let read = |each: &Value| each["repo"] == *repo && each["measure"] == *measure;
+            // REDMUT: a measure read is one of another repository
+            let read = |each: &Value| each["repo"] != *repo && each["measure"] == *measure;
             if measures.iter().any(read) {
                 continue;
             }
