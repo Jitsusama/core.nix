@@ -607,6 +607,20 @@ mod tests {
             said_of_it()
         );
 
+        // By hand: with the name the file gives said as it stands, its
+        // controls with it, this leg fails.
+        let bell = json!({"v": 1, "at": at, "cordoned": ["os\u{7}\u{1b}[2Jprey"]});
+        holding(&file, &bell.to_string());
+        let _ = cordon.read(now);
+        let said = said_of_it();
+        assert!(
+            said.last()
+                .is_some_and(|line| line.contains("is read again and names os"))
+                && !said.iter().any(|line| line.chars().any(char::is_control)),
+            "the one word of the file's it says, the machine's name, is said with \
+             its controls escaped: {said:?}"
+        );
+
         // By hand: with a file of any length read, this leg fails.
         let fits = json!({"v": 1, "at": at, "cordoned": ["osprey"]}).to_string();
         let padded = |bytes: usize| format!("{fits}{}", " ".repeat(bytes - fits.len()));
