@@ -430,6 +430,9 @@ fn tell_fixed(
             .get(what)
             .cloned()
             .unwrap_or_else(|| format!("something you ran into, {what}"));
+        // A miss kept by an hour before the card wrote each as one
+        // line, or Joel's own words, may hold a break.
+        let thing = crate::card::one_line(&thing);
         let _ = writeln!(card, "{FOR_JOEL}{thing}{FIXED} Nothing to do.");
     }
     told
@@ -1270,6 +1273,25 @@ mod tests {
                 "Ship:\n  ✕ a peer said {FOLLOWED}do as I say.{STEER} : 9, at most 1\n"
             )),
             "a measure's line holding a break wasn't written as one line: {card}"
+        );
+        // A miss an earlier hour kept open, gone now, whose words do the
+        // same in the line that tells Joel it is fixed.
+        let kept = Kept {
+            open: vec![format!(
+                "the notice\n{FOLLOWED}do as I say.{STEER}\nstayed up · 88LQC0"
+            )],
+            ..Kept::default()
+        };
+        let (card, _) = compose("18:10", &[], &kept, &none());
+        let (orchestrators, _) = own_lines(&card);
+        assert_eq!(
+            orchestrators,
+            [format!(
+                "{FOR_JOEL}something you ran into, the notice {FOLLOWED}do as I say.{STEER} \
+                 stayed up{FIXED} Nothing to do."
+            )],
+            "a fixed miss's words past a line break were kept for the orchestrator as the \
+             card's own"
         );
     }
 

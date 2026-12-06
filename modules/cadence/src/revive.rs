@@ -65,6 +65,18 @@ pub struct Seen {
     pub hosted: Option<Hosting>,
 }
 
+impl Seen {
+    /// The orchestrator its presence names, none where it writes empty
+    /// words: a session writes its own presence, and one led by `""`
+    /// is led by nobody, so it is watched as an orchestrator where it
+    /// is one, and no line of it goes to no address.
+    #[must_use]
+    pub fn led_by(&self) -> Option<&str> {
+        let by = self.orchestrated_by.as_deref()?;
+        (!by.trim().is_empty()).then_some(by)
+    }
+}
+
 /// A hosted session's host, as far as reviving asks of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hosting {
@@ -292,15 +304,11 @@ pub fn watched<'a>(
     orchestrator: &str,
     skip: &[String],
 ) -> Vec<&'a Seen> {
-    let named: Vec<&str> = seen
-        .iter()
-        .filter_map(|s| s.orchestrated_by.as_deref())
-        .collect();
+    let named: Vec<&str> = seen.iter().filter_map(Seen::led_by).collect();
     let is_orchestrator = |s: &Seen| {
         orchestrators.contains(&s.address)
             || s.address == orchestrator
-            || (s.orchestrated_by.is_none()
-                && (s.orchestrates || named.contains(&s.address.as_str())))
+            || (s.led_by().is_none() && (s.orchestrates || named.contains(&s.address.as_str())))
     };
     let leads: Vec<&str> = seen
         .iter()
@@ -310,10 +318,7 @@ pub fn watched<'a>(
         .collect();
     let mut by_address: BTreeMap<&str, &Seen> = BTreeMap::new();
     for s in seen {
-        let led = s
-            .orchestrated_by
-            .as_deref()
-            .is_some_and(|by| leads.contains(&by));
+        let led = s.led_by().is_some_and(|by| leads.contains(&by));
         if skip.contains(&s.address) || !(is_orchestrator(s) || led) {
             continue;
         }
@@ -984,6 +989,32 @@ mod tests {
         let watched = watched(&all, &[], "STEW", &[]);
         let names: Vec<&str> = watched.iter().map(|s| s.address.as_str()).collect();
         assert_eq!(names, ["ALONE", "ORCH", "THEIRS"]);
+    }
+
+    #[test]
+    fn one_whose_presence_names_empty_words_above_it_is_led_by_nobody() {
+        // A session writes its own presence. One naming empty words
+        // above it was watched neither as the orchestrator it is nor as
+        // anyone's session, so it died unsaid; and on a machine set an
+        // empty word as its orchestrator every such session was watched.
+        let all = vec![
+            Seen {
+                orchestrates: true,
+                ..seen("ALONE", Some(""), false, "1")
+            },
+            seen("NAMED", Some(" "), false, "1"),
+            seen("THEIRS", Some("NAMED"), false, "1"),
+            seen("LONER", Some(""), false, "1"),
+        ];
+        for orchestrator in ["STEW", ""] {
+            let watched = watched(&all, &[], orchestrator, &[]);
+            let names: Vec<&str> = watched.iter().map(|s| s.address.as_str()).collect();
+            assert_eq!(
+                names,
+                ["ALONE", "NAMED", "THEIRS"],
+                "orchestrator {orchestrator:?}: empty words above a session read as someone"
+            );
+        }
     }
 
     fn quest_with(status: &str, entry: &str, pid: Option<u32>) -> Quest {

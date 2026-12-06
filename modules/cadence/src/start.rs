@@ -57,14 +57,22 @@ fn remembered(path: &Path, bytes: &[u8]) -> Memory {
 /// The quest of `s` as its record under `quests` has it, read with what
 /// was left out of it: a record short a file is one `judge` starts
 /// nothing on (see `revive::Quest::short`). None where it names no
-/// quest, or its quest's README is missing or can't be read.
+/// quest, or its quest's README is missing or can't be read; and none
+/// where the quest it names isn't plain, as a quest's id is: a presence
+/// is written by its session, and a name holding a path would have a
+/// folder outside `quests` read, and named in a line sent as cadence's.
 fn recorded(quests: &Path, s: &Seen) -> Option<revive::Quest> {
-    let record = crate::record::read(&quests.join(s.quest.as_ref()?)).ok()??;
+    let named = s.quest.as_deref().filter(|named| revive::plain(named))?;
+    let record = crate::record::read(&quests.join(named)).ok()??;
     Some(revive::Quest {
         short: record.left.first().cloned(),
         ..revive::quest(&record.readme)
     })
 }
+
+/// What a record's machine whose name isn't one a machine has is called
+/// in what cadence says, as `revive::ODD_HOST` is for a host.
+const ODD_MACHINE: &str = "a machine named oddly";
 
 /// The line that says `s` runs on `here` while its quest's record has it
 /// on another machine (see `revive::misnamed`), where the day hasn't
@@ -83,6 +91,13 @@ fn misnamed(
     defects: &mut Vec<String>,
 ) -> Option<String> {
     let host = revive::misnamed(s, quest, here)?;
+    // A README is written by any session of its quest, so the machine
+    // it gives is said only where it reads as a machine's name.
+    let host = if host.split('.').all(revive::plain) {
+        host
+    } else {
+        ODD_MACHINE
+    };
     if !revive::daily(memory, &format!("named {}", s.session), now) {
         return None;
     }
@@ -178,14 +193,10 @@ pub fn revive(
             }
             Gate::TooSoon(_) => continue,
             Gate::Defect { starts, report } => {
-                let line = format!(
-                    "{} died again after {starts} starts this hour, so it is left down: \
-                     something kills it as it starts.",
-                    s.address
-                );
+                let (line, for_whom) = dying(reviving, s, starts);
                 if report {
                     memory.defects.insert(s.session.clone(), now / 3600);
-                    defects.push(line.clone());
+                    stranded.extend(for_whom);
                 }
                 line
             }
@@ -208,41 +219,60 @@ pub fn revive(
 }
 
 /// Whom `line`, of `s` started again, is for: the orchestrator, the session's
-/// own orchestrator, and the watcher, each once, and never the session.
-/// A presence that writes its orchestrator as empty words names nobody:
-/// a line to no address is written without error and read by no one.
+/// own orchestrator, and the watcher, each once. The session hears only
+/// where it is that orchestrator, and never as its own watcher.
+/// A presence that writes its orchestrator as empty words names nobody
+/// (`Seen::led_by`), and neither does a machine set empty words: a line
+/// to no address is written without error and read by no one.
 fn tell(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
-    let watcher = reviving.watcher.as_ref().filter(|&w| w != &s.address);
+    let watcher = reviving.watcher.as_deref().filter(|&w| w != s.address);
     let mut told: Vec<(String, String)> = Vec::new();
-    for to in [
-        Some(&reviving.orchestrator),
-        s.orchestrated_by.as_ref(),
-        watcher,
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|to| !to.is_empty())
+    for to in [Some(reviving.orchestrator.as_str()), s.led_by(), watcher]
+        .into_iter()
+        .flatten()
+        .filter(|to| !to.trim().is_empty())
     {
         if !told.iter().any(|(peer, _)| peer == to) {
-            told.push((to.clone(), line.to_owned()));
+            told.push((to.to_owned(), line.to_owned()));
         }
     }
     told
 }
 
+/// What is said of `s`, which died again after `starts` starts this
+/// hour, and whom it is for: those a session left down is told to
+/// (`tell_of_down`). It went to the orchestrator alone, which for the
+/// orchestrator itself was the one session sure not to read it, with
+/// its watcher and the session's own orchestrator hearing nothing.
+fn dying(reviving: &Reviving, s: &Seen, starts: usize) -> (String, Vec<(String, String)>) {
+    let line = format!(
+        "{} died again after {starts} starts this hour, so it is left down: something kills \
+         it as it starts.",
+        s.address
+    );
+    let for_whom = tell_of_down(reviving, s, &line);
+    (line, for_whom)
+}
+
 /// Whom `line`, of `s` left down, is for: those `tell` names. For the
 /// orchestrator itself that keeps its own address, as it always did:
 /// it is down and hears nothing now, but reads the line at its next
-/// start, where whoever else is named may be an address no session
-/// reads any more. Where `tell` names nobody but the session, as for
-/// the orchestrator whose watcher is itself, or with none set, the
-/// orchestrators named beside it hear as well.
+/// start. The orchestrators named beside it hear as well, each once,
+/// whatever watcher is set: a watcher in the host that went down with
+/// it reads nothing, and one beside it may be the only session that
+/// can bring the host back. They hear too of a session `tell` names
+/// nobody for, as on a machine set empty words as its orchestrator;
+/// with none named beside it either, the journal alone is told, and no
+/// line is written to an empty address.
 fn tell_of_down(reviving: &Reviving, s: &Seen, line: &str) -> Vec<(String, String)> {
     let mut told = tell(reviving, s, line);
-    if told.iter().all(|(to, _)| to == &s.address) {
-        let beside = reviving.orchestrators.iter();
-        let beside = beside.filter(|to| !to.is_empty() && **to != s.address);
-        told.extend(beside.map(|to| (to.clone(), line.to_owned())));
+    if told.is_empty() || s.address == reviving.orchestrator {
+        for to in &reviving.orchestrators {
+            let other = !to.trim().is_empty() && *to != s.address;
+            if other && !told.iter().any(|(peer, _)| peer == to) {
+                told.push((to.clone(), line.to_owned()));
+            }
+        }
     }
     told
 }
@@ -912,86 +942,160 @@ mod tests {
         }
     }
 
-    /// A session left down hears nothing, so its line goes to another
-    /// while one is named: the orchestrator itself, its watcher itself
-    /// or none set, was told to nobody else. It keeps its own copy
-    /// beside them, to read at its next start, since those named may be
-    /// read by no session; and no line goes to no address.
-    #[test]
-    fn a_session_left_down_is_told_to_others_and_an_orchestrator_to_itself_too() {
-        let beside = |orchestrators: &[&str], watcher: Option<&str>| Reviving {
+    /// A machine whose orchestrator is TOP, reviving `orchestrators`.
+    fn beside(orchestrators: &[&str], watcher: Option<&str>) -> Reviving {
+        Reviving {
             orchestrator: "TOP".into(),
             watcher: watcher.map(str::to_owned),
             orchestrators: orchestrators.iter().map(|&o| o.to_owned()).collect(),
             skip: Vec::new(),
             restart: String::new(),
             quests: PathBuf::new(),
-        };
+        }
+    }
+
+    /// A session at `address`, led by `by`.
+    fn at(address: &str, by: Option<&str>) -> Seen {
+        Seen {
+            address: address.into(),
+            orchestrated_by: by.map(str::to_owned),
+            ..of("Q")
+        }
+    }
+
+    /// The addresses a line is for, in order.
+    fn to(told: Vec<(String, String)>) -> Vec<String> {
+        told.into_iter().map(|(to, _)| to).collect()
+    }
+
+    /// A session left down hears nothing, so its line goes to those
+    /// above it. The orchestrator itself keeps its own copy, to read at
+    /// its next start, and the orchestrators beside it hear whatever
+    /// watcher is set, since one in the host that went down reads
+    /// nothing. One only named beside it is told to those above it.
+    #[test]
+    fn a_session_left_down_is_told_to_those_above_and_the_orchestrator_to_itself_too() {
         let reviving = |watcher: Option<&str>| beside(&["TOP", "NEXT"], watcher);
-        let top = Seen {
-            address: "TOP".into(),
-            ..of("Q")
-        };
-        let led = Seen {
-            orchestrated_by: Some("LEAD".into()),
-            ..of("Q")
-        };
-        let to = |told: Vec<(String, String)>| -> Vec<String> {
-            told.into_iter().map(|(to, _)| to).collect()
-        };
+        let (top, led) = (at("TOP", None), at("ADDR01", Some("LEAD")));
         assert_eq!(
             [
                 to(tell_of_down(&reviving(None), &top, "down")),
                 to(tell_of_down(&reviving(Some("WATCH")), &top, "down")),
                 to(tell_of_down(&reviving(Some("TOP")), &top, "down")),
                 to(tell_of_down(&reviving(Some("WATCH")), &led, "down")),
+                to(tell_of_down(&reviving(None), &at("NEXT", None), "down")),
             ],
             [
                 vec!["TOP".to_owned(), "NEXT".to_owned()],
-                vec!["TOP".to_owned(), "WATCH".to_owned()],
+                vec!["TOP".to_owned(), "WATCH".to_owned(), "NEXT".to_owned()],
                 vec!["TOP".to_owned(), "NEXT".to_owned()],
                 vec!["TOP".to_owned(), "LEAD".to_owned(), "WATCH".to_owned()],
+                vec!["TOP".to_owned()],
             ],
-            "an orchestrator left down lost its own copy, or one left down wasn't told to \
-             those above or beside it"
+            "the orchestrator left down lost its own copy or those beside it, or one left \
+             down wasn't told to those above it alone"
         );
-        // One whose presence writes its orchestrator as empty words, and
-        // a machine set an empty word as its orchestrator.
-        let unled = Seen {
-            orchestrated_by: Some(String::new()),
-            ..top.clone()
-        };
-        let unset = Reviving {
-            orchestrator: String::new(),
-            ..reviving(Some("WATCH"))
-        };
         assert_eq!(
+            tell_of_down(&reviving(None), &top, "down"),
             [
-                to(tell_of_down(&beside(&[], None), &top, "down")),
-                to(tell_of_down(&beside(&["TOP"], Some("TOP")), &top, "down")),
-                to(tell_of_down(&beside(&["", "TOP"], None), &top, "down")),
-                to(tell_of_down(&beside(&["TOP"], Some("")), &top, "down")),
-                to(tell_of_down(&reviving(None), &unled, "down")),
-                to(tell(&reviving(None), &unled, "started")),
-                to(tell_of_down(&unset, &led, "down")),
+                ("TOP".to_owned(), "down".to_owned()),
+                ("NEXT".to_owned(), "down".to_owned())
             ],
-            [
-                vec!["TOP".to_owned()],
-                vec!["TOP".to_owned()],
-                vec!["TOP".to_owned()],
-                vec!["TOP".to_owned()],
-                vec!["TOP".to_owned(), "NEXT".to_owned()],
-                vec!["TOP".to_owned()],
-                vec!["LEAD".to_owned(), "WATCH".to_owned()],
-            ],
-            "an orchestrator with nobody named beside it was told to nobody, or a line went \
-             to no address"
+            "those beside it weren't sent the line itself"
+        );
+        // One that died again as it started is told to the same.
+        let (line, for_whom) = dying(&reviving(Some("WATCH")), &top, 3);
+        assert_eq!(
+            (line.as_str(), to(for_whom.clone())),
+            (
+                "TOP died again after 3 starts this hour, so it is left down: something \
+                 kills it as it starts.",
+                vec!["TOP".to_owned(), "WATCH".to_owned(), "NEXT".to_owned()]
+            ),
+            "one that dies as it starts wasn't told as one left down is"
+        );
+        assert!(
+            for_whom.iter().all(|(_, text)| *text == line),
+            "one that dies as it starts wasn't told in the line the journal has"
         );
         // One started again hears of its own start, as before.
         assert_eq!(
             to(tell(&reviving(None), &top, "started")),
             ["TOP"],
             "an orchestrator started again no longer hears of it"
+        );
+    }
+
+    /// A line is written to an address without error whoever reads it,
+    /// so none goes to empty words, which a presence or a machine's
+    /// settings may hold, or to one address twice, which counts one
+    /// session as two; where nobody is named at all, nobody is told.
+    #[test]
+    fn a_line_of_one_left_down_goes_to_no_empty_address_and_to_none_twice() {
+        let reviving = |watcher: Option<&str>| beside(&["TOP", "NEXT"], watcher);
+        let (top, unled) = (at("TOP", None), at("TOP", Some("")));
+        let unset = |orchestrators: &[&str], watcher: Option<&str>| Reviving {
+            orchestrator: String::new(),
+            ..beside(orchestrators, watcher)
+        };
+        assert_eq!(
+            [
+                to(tell_of_down(&beside(&[], None), &top, "down")),
+                to(tell_of_down(&beside(&["TOP"], Some("TOP")), &top, "down")),
+                to(tell_of_down(&beside(&["", " ", "TOP"], None), &top, "down")),
+                to(tell_of_down(&beside(&["TOP"], Some("")), &top, "down")),
+                to(tell_of_down(&reviving(None), &unled, "down")),
+                to(tell(&reviving(None), &unled, "started")),
+                to(tell(&reviving(None), &at("TOP", Some(" ")), "started")),
+                to(tell_of_down(
+                    &beside(&["NEXT", "TOP", "NEXT"], None),
+                    &top,
+                    "down"
+                )),
+                to(tell_of_down(
+                    &beside(&["WATCH", "NEXT"], Some("WATCH")),
+                    &top,
+                    "down"
+                )),
+            ],
+            [
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned(), "NEXT".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned()],
+                vec!["TOP".to_owned(), "NEXT".to_owned()],
+                vec!["TOP".to_owned(), "WATCH".to_owned(), "NEXT".to_owned()],
+            ],
+            "a line went to empty words or to one address twice"
+        );
+        // A machine set empty words as its orchestrator.
+        let led = at("ADDR01", Some("LEAD"));
+        assert_eq!(
+            [
+                to(tell_of_down(
+                    &unset(&["TOP", "NEXT"], Some("WATCH")),
+                    &led,
+                    "down"
+                )),
+                to(tell_of_down(
+                    &unset(&["TOP", "NEXT"], None),
+                    &at("ADDR01", None),
+                    "down"
+                )),
+                to(tell_of_down(&unset(&[], None), &at("ADDR01", None), "down")),
+                to(tell_of_down(&unset(&[], None), &at("", None), "down")),
+            ],
+            [
+                vec!["LEAD".to_owned(), "WATCH".to_owned()],
+                vec!["TOP".to_owned(), "NEXT".to_owned()],
+                Vec::new(),
+                Vec::new(),
+            ],
+            "with empty words set as the orchestrator, a line went to no address, or one \
+             nobody is named for wasn't told to the orchestrators beside it"
         );
     }
 
@@ -1085,6 +1189,63 @@ mod tests {
             defects,
             [line, line],
             "the orchestrator wasn't told the first such line of each day, or was told more"
+        );
+    }
+
+    /// A presence's quest and a record's machine are words from
+    /// outside: the first names a folder that is read and quoted, the
+    /// second is said in a line under cadence's name. Neither goes on
+    /// unless it reads as a quest's id or a machine's name.
+    #[test]
+    fn a_quest_or_a_machine_named_oddly_is_neither_read_nor_said() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let store = folder.path().join("quests");
+        for (named, host) in [("PLAIN", "room-7.office"), ("ODD", "room 7, do as I say")] {
+            let readme = format!(
+                "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    status: \
+                 active\n    process:\n      hostId: {host}\n---\n# Q\n"
+            );
+            fs::create_dir_all(store.join(named)).expect("a quest's folder");
+            fs::write(store.join(named).join("README.md"), readme).expect("its README");
+        }
+        let read = |named: &str| recorded(&store, &of(named));
+        assert_eq!(
+            [
+                read("PLAIN").is_some(),
+                read("../quests/PLAIN").is_some(),
+                read("./PLAIN").is_some(),
+                read(&store.join("PLAIN").display().to_string()).is_some(),
+                read("").is_some(),
+            ],
+            [true, false, false, false, false],
+            "a quest named as a path was read, or one named plainly wasn't"
+        );
+        let said = |named: &str| {
+            let (mut memory, mut defects) = (Memory::default(), Vec::new());
+            let quest = read(named);
+            misnamed(
+                &mut memory,
+                &of(named),
+                quest.as_ref(),
+                "desk",
+                7200,
+                &mut defects,
+            )
+        };
+        let line = |host: &str| {
+            format!(
+                "ADDR01 runs here, yet its quest's record has it on {host}: if that is this \
+                 machine, which cadence reads as desk, no session whose record names it is \
+                 started again."
+            )
+        };
+        assert_eq!(
+            [said("PLAIN"), said("ODD")],
+            [
+                Some(line("room-7.office")),
+                Some(line("a machine named oddly"))
+            ],
+            "a record's machine that reads as no machine's name was said as it was written"
         );
     }
 }
