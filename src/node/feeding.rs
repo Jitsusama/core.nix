@@ -200,7 +200,10 @@ async fn read_items(
     now: Timestamp,
 ) -> Vec<(Source, Vec<Item>)> {
     tokio::task::spawn_blocking(move || {
-        let receptors = receptor::judged(&folder, &realm, now, &receptor::Here);
+        // The sources fed from are each of the seven, which no bound
+        // on those a table could say reaches, so none is held first
+        // here: each is held whatever else the folder names.
+        let receptors = receptor::judged(&folder, &realm, now, &receptor::Here, &|_| false);
         sources
             .into_iter()
             .filter(|source| {

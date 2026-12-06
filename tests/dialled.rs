@@ -26,6 +26,11 @@ mod process;
 /// How long the node has to start, link and answer.
 const PATIENCE: Duration = Duration::from_secs(30);
 
+// Under the minute a node goes before it judges again one unheld
+// whose folder of ways reads settled, which one test's last wait
+// tells apart from a look's second by.
+const _: () = assert!(PATIENCE.as_secs() < 60);
+
 /// A node that is stopped once the test is done with it, however it ends.
 struct Running(Child);
 
@@ -603,7 +608,10 @@ fn written_over(ways: &Path, machine: &str, address: &str) {
 // ways are kept could change it at every look, a line a second for as
 // long as the link stood, where each other line a far end can have
 // said is counted (our council 000035: F6, F17 and F26; the owner's
-// ruling of 6 December 2026).
+// ruling of 6 December 2026). Shown here: four lines said plainly and
+// a fifth that says no more is said. Not shown: the silence after
+// it, since nothing a process shows tells that a sixth change was
+// judged before the next was made (our council 000036: F1, F12, F26).
 #[test]
 fn a_room_tells_its_log_four_times_at_most_what_else_speaks_against_one_unheld() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -678,8 +686,14 @@ fn a_room_judges_at_each_look_one_unheld_while_its_ways_read_changed_ahead_of_it
     (fs::File::open(&ways).and_then(|folder| folder.set_modified(ahead)))
         .expect("the folder's time is set ahead");
     written_over(&ways, "osprey", "192.0.2.30");
+    // Said whichever way such a folder is judged: setting its time
+    // is itself a change, so the look after it judges once.
     log.says("is still taken as no sibling proven: the way kept at 192.0.2.8 is wren's");
     written_over(&ways, "wren", "192.0.2.99");
+    // This wait is the proof. A folder taken as settled is judged
+    // again only a minute on, so the wait gives up before that, as
+    // `PATIENCE` is held to: a node that judges so would else pass,
+    // a minute slower (our council 000036: F8, F15).
     let held = later(home, "192.0.2.8");
     assert!(
         !held.contains(unproven),
@@ -699,12 +713,15 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
     let bin = home.join("bin");
     fs::write(bin.join("asks-192.0.2.8"), "wren 192.0.2.8 ").expect("what it waits for");
-    // Its own way as its own word, one it passes on, and one it
-    // passes on under the name of the machine that made this one.
+    // One it passes on, then its own way as its own word, and one it
+    // passes on under the name of the machine that made this one. Its
+    // own is said second and must be heard first, or the one before
+    // it is judged as said by an end that vouched for nothing and is
+    // let go (our council 000036: F3, F13).
     let at = now().to_string();
     let says = json!({"Ways": {"ways": [
-        {"way": way("skiff", "192.0.2.8"), "at": at},
         {"way": way("osprey", "192.0.2.30"), "at": at},
+        {"way": way("skiff", "192.0.2.8"), "at": at},
         {"way": way("tern", "192.0.2.40"), "at": at},
     ]}});
     fs::write(bin.join("own-192.0.2.8"), format!("{says}\n")).expect("the ways it says");
