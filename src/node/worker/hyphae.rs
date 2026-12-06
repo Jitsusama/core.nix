@@ -44,10 +44,10 @@
 //! never given, so none is asked on its own word, and a record that
 //! can't be looked at names none. What one of them answers is its own
 //! copy of the quest, as that room holds it. A room is told who else
-//! was given only the quests it is served itself, so this reads a
-//! quest the room was given whose files haven't come or can't be
-//! read; a quest under one it was given is still that machine's alone
-//! to answer.
+//! was given the quests it is served itself and, of those it reaches
+//! and isn't served, the first 256 by id, so this reads a quest the
+//! room was given whose files haven't come or can't be read, and a
+//! quest under one it was given from the room that holds it.
 //!
 //! A quest another machine answered is said with that machine, by
 //! the name the link that answered knows it by, so a reader knows

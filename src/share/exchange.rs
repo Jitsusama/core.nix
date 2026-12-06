@@ -665,9 +665,36 @@ impl Places {
         given
     }
 
-    /// Keeps `kept`, each a machine and a quest, as all that the end
-    /// that made this machine says of which other machines it gave
-    /// which quests: an empty file `given` for each under
+    /// The quests given to each machine but `worker`, by the
+    /// machine's name: every name with marks under `given` that a
+    /// room would keep ([`sibling_name`]), and each mark there that
+    /// names a quest. Marks that can't be looked at name none, as
+    /// the share reads them, and a machine with none isn't named: a
+    /// quest taken back leaves the machine's folder standing.
+    fn given_each(&self, worker: &str) -> BTreeMap<String, BTreeSet<String>> {
+        let named = |folder: PathBuf| -> Vec<String> {
+            let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+            entries
+                .filter_map(|entry| entry.file_name().into_string().ok())
+                .collect()
+        };
+        let machines = named(self.state.join("given")).into_iter();
+        let machines = machines.filter(|name| name != worker && sibling_name(name));
+        machines
+            .map(|name| {
+                let quests = named(self.given_to(&name)).into_iter();
+                let quests: BTreeSet<String> = quests.filter(|id| is_quest(id)).collect();
+                (name, quests)
+            })
+            .filter(|(_, quests)| !quests.is_empty())
+            .collect()
+    }
+
+    /// Keeps `kept` and `reaching`, each a machine and a quest, as
+    /// all that the end that made this machine says of which other
+    /// machines it gave which quests, and of which reach a quest
+    /// without being given it: an empty file `given`, or `reaches`,
+    /// for each under
     /// `siblings/<machine>/<quest>/`, so the record stands while that
     /// end can't be reached, and the same file taken away for every
     /// pair not among them, before any is written. Another word kept
@@ -688,7 +715,12 @@ impl Places {
     /// beside it until a keep next ends with no fault, where the disk
     /// takes one; a disk that takes none leaves the record standing
     /// as it was.
-    fn keep_siblings_given(&self, kept: &BTreeSet<(String, String)>) -> io::Result<()> {
+    fn keep_siblings_given(
+        &self,
+        kept: &BTreeSet<(String, String)>,
+        reaching: &BTreeSet<(String, String)>,
+    ) -> io::Result<()> {
+        let words = [(SIBLING_GIVEN, kept), (SIBLING_REACHES, reaching)];
         let siblings = self.state.join("siblings");
         let gone = |error: &io::Error| {
             let kind = error.kind();
@@ -719,31 +751,37 @@ impl Places {
                     machine.file_name().into_string(),
                     quest.file_name().into_string(),
                 );
-                if let (Ok(machine), Ok(quest)) = pair
-                    && kept.contains(&(machine, quest))
-                {
-                    continue;
-                }
-                match fs::remove_file(quest.path().join(SIBLING_GIVEN)) {
-                    Err(error) if !gone(&error) => drop(fault.get_or_insert(error)),
-                    _ => {}
+                let pair = match pair {
+                    (Ok(machine), Ok(quest)) => Some((machine, quest)),
+                    _ => None,
+                };
+                for (word, said) in words {
+                    if pair.as_ref().is_some_and(|pair| said.contains(pair)) {
+                        continue;
+                    }
+                    match fs::remove_file(quest.path().join(word)) {
+                        Err(error) if !gone(&error) => drop(fault.get_or_insert(error)),
+                        _ => {}
+                    }
                 }
                 // Refused while another word is kept there, and let be.
                 let _ = fs::remove_dir(quest.path());
             }
             let _ = fs::remove_dir(machine.path());
         }
-        for (machine, quest) in kept {
-            let pair = siblings.join(machine).join(quest);
-            let mark = pair.join(SIBLING_GIVEN);
-            let written = || {
-                fs::create_dir_all(&pair)?;
-                fs::write(&mark, "")
-            };
-            if !mark.exists()
-                && let Err(error) = written()
-            {
-                fault.get_or_insert(error);
+        for (word, said) in words {
+            for (machine, quest) in said {
+                let pair = siblings.join(machine).join(quest);
+                let mark = pair.join(word);
+                let written = || {
+                    fs::create_dir_all(&pair)?;
+                    fs::write(&mark, "")
+                };
+                if !mark.exists()
+                    && let Err(error) = written()
+                {
+                    fault.get_or_insert(error);
+                }
             }
         }
         let unkept = self.state.join(SIBLINGS_UNKEPT);
@@ -775,6 +813,24 @@ impl Places {
     /// folder is there, so no asker picks the name by the quest it
     /// asks for.
     pub fn sibling_given(&self, machine: &str, quest: &str) -> io::Result<bool> {
+        self.sibling_said(machine, quest, SIBLING_GIVEN)
+    }
+
+    /// Whether the end that made this machine said `machine` reaches
+    /// `quest` without being given it, as that end judges who
+    /// reaches a quest ([`Exchange::judged_by`]): its mark is kept
+    /// and read as that of a quest given is ([`Self::sibling_given`]).
+    ///
+    /// # Errors
+    ///
+    /// When this machine can't say, as [`Self::sibling_given`].
+    pub fn sibling_reaches(&self, machine: &str, quest: &str) -> io::Result<bool> {
+        self.sibling_said(machine, quest, SIBLING_REACHES)
+    }
+
+    /// Whether the end that made this machine said `word` of
+    /// `machine` and `quest`, as [`Self::sibling_given`] reads it.
+    fn sibling_said(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
         if !sibling_name(machine) || !is_quest(quest) {
             return Ok(false);
         }
@@ -826,7 +882,7 @@ impl Places {
                 Err(error) => return Err(named(above, &error)),
             }
         }
-        match fs::symlink_metadata(pair.join(SIBLING_GIVEN)) {
+        match fs::symlink_metadata(pair.join(word)) {
             Ok(mark) => Ok(mark.is_file()),
             Err(error) if gone(&error) => Ok(false),
             Err(error) => Err(named(&of_pair, &error)),
@@ -1444,10 +1500,17 @@ pub enum Say {
         #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
         above: BTreeSet<String>,
         /// The other machines this end made that were given each of
-        /// the quests, by the quest's id; an end older than this names
-        /// none.
+        /// the quests, by the quest's id, and each quest the other
+        /// end reaches and isn't served, which is none of `quests`;
+        /// an end older than this names none.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         given: BTreeMap<String, BTreeSet<String>>,
+        /// The other machines this end made that reach each of the
+        /// quests without being given it, by the quest's id, as this
+        /// end judges who reaches a quest; an end older than this
+        /// names none.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        reaches: BTreeMap<String, BTreeSet<String>>,
     },
     /// What this end holds of some of a quest's files.
     Holds {
@@ -1928,7 +1991,32 @@ pub struct Exchange {
     /// given what is no record, and that some of it wasn't said or
     /// kept, each once a link.
     given_said: (bool, bool),
+    /// Which machine reaches which quest, by this machine's marks
+    /// ([`Self::judged_by`]); none where no link handed one in.
+    judge: Option<Judge>,
+    /// The quests the other end reaches and isn't served, with the
+    /// machines given each, as last told ([`Self::name_reaches`]).
+    reached: BTreeMap<String, BTreeSet<String>>,
+    /// Whether the log was told that not every machine that reaches
+    /// a quest was said or kept, that not every quest reached was,
+    /// that not every machine given a quest reached was said, and
+    /// that not every judgement was made in one look, each once a
+    /// link.
+    reaches_said: (bool, bool, bool, bool),
+    /// Each machine and quest judged, and whether that machine
+    /// reaches that quest, as it was last judged: what a look that
+    /// judges no more than [`MOST_JUDGED`] reads the rest by.
+    judged: BTreeMap<(String, String), bool>,
+    /// The last machine and quest judged by a look that left some
+    /// unjudged, which the next starts after.
+    judged_to: Option<(String, String)>,
 }
+
+/// Whether a machine reaches a quest by this machine's marks in the
+/// places given: the judgement a link answers a quest by, handed in
+/// by the link ([`Exchange::judged_by`]) so the share makes no
+/// second one.
+pub type Judge = fn(&Places, &str, &str) -> bool;
 
 /// A gate's or outbox's file asked of a worker.
 #[derive(Debug)]
@@ -1957,6 +2045,22 @@ const JOURNEY: &str = "record/JOURNEY.md";
 /// answer.
 const MOST_SIBLINGS: usize = 32;
 
+/// How many quests a machine reaches and isn't served that an end
+/// names the holders of, and that a machine keeps: the first by id.
+/// A room reaches what hangs under the quests it was given, which is
+/// an orchestration's lanes and theirs; past this the rest are asked
+/// of the machine that made it alone, as all were before.
+const MOST_REACHED: usize = 256;
+
+/// How many times one look judges whether a machine reaches a quest,
+/// for one link: each is a walk up the quests' READMEs on the thread
+/// that holds the link's share, and the marks they are made for grow
+/// with every machine ever given a quest. Past this the rest wait
+/// for the next judging look, which starts after the last judged, so
+/// each is judged again within as many of those looks as hold them
+/// all.
+const MOST_JUDGED: usize = 4096;
+
 /// How many looks pass between two at which machines were given each
 /// quest an end shares to a machine it made: every folder of marks
 /// under `given` is looked into for each, where a look is every
@@ -1966,6 +2070,11 @@ const GIVEN_LOOKED_EVERY: u32 = 10;
 /// The file that says, under `siblings/<machine>/<quest>/`, that the
 /// end that made this machine gave that machine that quest.
 const SIBLING_GIVEN: &str = "given";
+
+/// The file that says, under `siblings/<machine>/<quest>/`, that the
+/// end that made this machine says that machine reaches that quest
+/// without being given it.
+const SIBLING_REACHES: &str = "reaches";
 
 /// The file, under the shares' state, that names the machine that
 /// made this one ([`Places::made_by`]).
@@ -2213,6 +2322,9 @@ struct Told {
     above: bool,
     /// The other machines given it, where this end made the other's.
     given: BTreeSet<String>,
+    /// The other machines that reach it without being given it,
+    /// where this end made the other's.
+    reaches: BTreeSet<String>,
 }
 
 /// What a look tells of a shared quest whose ledger is `ledger` and
@@ -2239,11 +2351,17 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
         ended,
         above: ledger.above,
         given: BTreeSet::new(),
+        reaches: BTreeSet::new(),
     }
 }
 
-/// What a look says of the quests `shares` holds, as told.
-fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
+/// What a look says of the quests `shares` holds, as told, and of
+/// the quests in `reached`, which the other end reaches and isn't
+/// served: the machines given each.
+fn shares_said(
+    shares: &BTreeMap<String, Told>,
+    reached: &BTreeMap<String, BTreeSet<String>>,
+) -> Say {
     Say::Shares {
         quests: shares.keys().cloned().collect(),
         scratch: shares
@@ -2270,8 +2388,33 @@ fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
             .iter()
             .filter(|(_, told)| !told.given.is_empty())
             .map(|(id, told)| (id.clone(), told.given.clone()))
+            .chain(
+                reached
+                    .iter()
+                    .map(|(id, names)| (id.clone(), names.clone())),
+            )
+            .collect(),
+        reaches: shares
+            .iter()
+            .filter(|(_, told)| !told.reaches.is_empty())
+            .map(|(id, told)| (id.clone(), told.reaches.clone()))
             .collect(),
     }
+}
+
+/// Those of `names`, said of one quest, that a machine keeps: mesh
+/// names ([`sibling_name`]) that are neither `machine`, which keeps
+/// them, nor `other`, which said them, the first [`MOST_SIBLINGS`];
+/// with how many were no such name, and how many past the most.
+fn fit_names(
+    names: BTreeSet<String>,
+    (machine, other): (&str, &str),
+) -> (Vec<String>, usize, usize) {
+    let said = names.len();
+    let fit = |name: &String| name != machine && name != other && sibling_name(name);
+    let fit: Vec<String> = names.into_iter().filter(fit).collect();
+    let (unfit, past) = (said - fit.len(), fit.len().saturating_sub(MOST_SIBLINGS));
+    (fit.into_iter().take(MOST_SIBLINGS).collect(), unfit, past)
 }
 
 impl Exchange {
@@ -2353,6 +2496,11 @@ impl Exchange {
             made: Made::Neither,
             looks: 0,
             given_said: (false, false),
+            judge: None,
+            reached: BTreeMap::new(),
+            reaches_said: (false, false, false, false),
+            judged: BTreeMap::new(),
+            judged_to: None,
         }
     }
 
@@ -2449,6 +2597,20 @@ impl Exchange {
         matches!(self.made, Made::ByTheOther)
     }
 
+    /// This end's talk where `judge` says which machine reaches which
+    /// quest by this machine's marks, as its link answers a quest
+    /// asked of it. The end that made a machine says by it which
+    /// other machines it made reach each quest it shares to that
+    /// one, and which were given a quest that one reaches and isn't
+    /// served ([`Self::name_reaches`]): its own judgement, carried,
+    /// so a machine it made can answer and ask one beside it while
+    /// this end can't be reached, and adds none of its own.
+    #[must_use]
+    pub fn judged_by(mut self, judge: Judge) -> Self {
+        self.judge = Some(judge);
+        self
+    }
+
     /// This end's talk where the two hellos say which end `made` the
     /// other's machine. The end that made a machine knows which other
     /// machines it gave each quest, and names them with what it
@@ -2499,10 +2661,15 @@ impl Exchange {
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
     /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
-    /// as it last was.
-    fn name_given(&mut self, shares: &mut BTreeMap<String, Told>) {
+    /// as it last was. With them, on the same looks, go the machines
+    /// that reach each quest and, as what is returned, the quests the
+    /// other end reaches and isn't served ([`Self::name_reaches`]).
+    fn name_given(
+        &mut self,
+        shares: &mut BTreeMap<String, Told>,
+    ) -> BTreeMap<String, BTreeSet<String>> {
         if self.made != Made::ByThisEnd || !self.worker {
-            return;
+            return BTreeMap::new();
         }
         // A quest this look first says is said with its set, so the
         // other end never holds the quest for ten looks with none.
@@ -2511,13 +2678,12 @@ impl Exchange {
         self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
         if look != 0 {
             for (id, told) in shares.iter_mut() {
-                told.given = self
-                    .told
-                    .get(id)
-                    .map(|told| told.given.clone())
-                    .unwrap_or_default();
+                if let Some(before) = self.told.get(id) {
+                    told.given.clone_from(&before.given);
+                    told.reaches.clone_from(&before.reaches);
+                }
             }
-            return;
+            return self.reached.clone();
         }
         let quests = shares.keys().cloned().collect();
         for (id, mut names) in self.places.given_beside(&self.other, &quests) {
@@ -2536,62 +2702,230 @@ impl Exchange {
                 told.given = names;
             }
         }
+        self.name_reaches(shares)
+    }
+
+    /// Names in `shares` the other machines this end made that reach
+    /// each quest without being given it, and returns the quests the
+    /// other end reaches and isn't served, with the machines given
+    /// each: both by the judge a link handed in
+    /// ([`Self::judged_by`]), so by the walk this machine answers a
+    /// quest asked of it by, and none where no judge was. No more
+    /// than [`MOST_SIBLINGS`] machines a quest, the first by name,
+    /// and no more than [`MOST_REACHED`] quests reached, the first by
+    /// id, each cut logged once a link.
+    ///
+    /// Every machine with marks is judged for every quest said that
+    /// it wasn't given, and the other end for every quest given to
+    /// another that it isn't served: a walk up the quests' READMEs
+    /// each, on the looks the marks are looked at, and no more than
+    /// [`MOST_JUDGED`] a look ([`Self::judge_some`]).
+    fn name_reaches(
+        &mut self,
+        shares: &mut BTreeMap<String, Told>,
+    ) -> BTreeMap<String, BTreeSet<String>> {
+        let Some(judge) = self.judge else {
+            return BTreeMap::new();
+        };
+        let beside = self.places.given_each(&self.other);
+        let unserved: BTreeSet<&String> = beside.values().flatten().collect();
+        let unserved = unserved.into_iter().filter(|id| !shares.contains_key(*id));
+        let unserved: Vec<&String> = unserved.collect();
+        let mut wanted = BTreeSet::new();
+        for id in shares.keys() {
+            let ungiven = beside.iter().filter(|(_, given)| !given.contains(id));
+            wanted.extend(ungiven.map(|(name, _)| (name.clone(), id.clone())));
+        }
+        wanted.extend(
+            unserved
+                .iter()
+                .map(|id| (self.other.clone(), (*id).clone())),
+        );
+        self.judge_some(judge, &wanted);
+        let judged = &self.judged;
+        let yes = |name: &str, id: &str| {
+            // One no look judged yet reaches nothing.
+            let pair = (name.to_owned(), id.to_owned());
+            judged.get(&pair).copied().unwrap_or(false)
+        };
+        for (id, told) in shares.iter_mut() {
+            let reaching = beside.keys().filter(|name| yes(name, id));
+            let mut names: BTreeSet<String> = reaching.cloned().collect();
+            if names.len() > MOST_SIBLINGS {
+                if !std::mem::replace(&mut self.reaches_said.0, true) {
+                    said!(
+                        "{id} is reached by {} machines beside {}, which is told the first \
+                         {MOST_SIBLINGS} by name",
+                        names.len(),
+                        self.other
+                    );
+                }
+                names = names.into_iter().take(MOST_SIBLINGS).collect();
+            }
+            told.reaches = names;
+        }
+        let mut reached = BTreeMap::new();
+        let other = self.other.as_str();
+        for id in unserved.into_iter().filter(|id| yes(other, id)) {
+            if reached.len() == MOST_REACHED {
+                if !std::mem::replace(&mut self.reaches_said.1, true) {
+                    said!(
+                        "{} reaches more than {MOST_REACHED} quests it isn't served that \
+                         machines beside it were given, and is told who was given the \
+                         first {MOST_REACHED} by id",
+                        self.other
+                    );
+                }
+                break;
+            }
+            let holders = beside.iter().filter(|(_, given)| given.contains(id));
+            let holders: Vec<&String> = holders.map(|(name, _)| name).collect();
+            if holders.len() > MOST_SIBLINGS && !std::mem::replace(&mut self.reaches_said.2, true) {
+                said!(
+                    "{id}, which {other} reaches and isn't served, is given to {} machines \
+                     beside it, and {other} is told the first {MOST_SIBLINGS} by name",
+                    holders.len()
+                );
+            }
+            let holders = holders.into_iter().take(MOST_SIBLINGS).cloned();
+            reached.insert(id.clone(), holders.collect());
+        }
+        reached
+    }
+
+    /// Judges which of `wanted`, each a machine and a quest, reaches,
+    /// by `judge`, and keeps each judgement: no more than
+    /// [`MOST_JUDGED`] a look, from after the last an earlier look
+    /// judged and round to it again, so none waits for good. One a
+    /// look didn't judge stays as it was last judged, and one never
+    /// judged reaches nothing until it is; the log says once a link
+    /// that some wait. A judgement of a machine and quest no longer
+    /// wanted is forgotten, so one that is given the quest, or isn't
+    /// served it, and later isn't again is judged anew.
+    fn judge_some(&mut self, judge: Judge, wanted: &BTreeSet<(String, String)>) {
+        self.judged.retain(|pair, _| wanted.contains(pair));
+        let after = self.judged_to.take();
+        let after = after.as_ref();
+        let later = wanted
+            .iter()
+            .filter(|pair| after.is_none_or(|after| *pair > after));
+        let earlier = wanted
+            .iter()
+            .filter(|pair| after.is_some_and(|after| *pair <= after));
+        for pair in later.chain(earlier).take(MOST_JUDGED) {
+            let reaches = judge(&self.places, &pair.0, &pair.1);
+            self.judged.insert(pair.clone(), reaches);
+            self.judged_to = Some(pair.clone());
+        }
+        if wanted.len() <= MOST_JUDGED {
+            self.judged_to = None;
+        } else if !std::mem::replace(&mut self.reaches_said.3, true) {
+            said!(
+                "whether a machine reaches a quest is to judge {} times for {}, and \
+                 {MOST_JUDGED} are judged a look, so {} wait for the next: one that waits \
+                 reads as it was last judged, and as reaching nothing where it never was",
+                wanted.len(),
+                self.other,
+                wanted.len() - MOST_JUDGED
+            );
+        }
     }
 
     /// Keeps which other machines the other end says in `given` were
-    /// given each of `quests`, the quests it says it shares, where it
-    /// made this machine: whole as said, so a name it leaves out is
-    /// taken out, and none is kept where it names none, as an end
-    /// older than this does. Only a machine's mesh name is kept
+    /// given each quest, and in `reaches` reach each without being
+    /// given it, where it made this machine: whole as said, so a
+    /// name it leaves out is taken out, and none is kept where it
+    /// names none, as an end older than either word does. Who was
+    /// given a quest is kept of each of `quests`, the quests it says
+    /// it shares, and of [`MOST_REACHED`] others, the first by id:
+    /// quests it says this machine reaches and isn't served. Who
+    /// reaches a quest is kept only of `quests`, since this machine
+    /// answers for no other. Only a machine's mesh name is kept
     /// ([`sibling_name`]), never this machine's own nor that end's,
-    /// which names no sibling by naming itself, of a quest that end
-    /// shares, [`MOST_SIBLINGS`] a quest; what isn't is logged once a
-    /// link. From any other end it is no record, a sibling's
-    /// own word least of all (HBZALA 8d55ded4): nothing is kept or
-    /// taken out, and the log says so once a link.
-    fn keep_given(&mut self, quests: &[String], given: BTreeMap<String, BTreeSet<String>>) {
+    /// which names no sibling by naming itself, [`MOST_SIBLINGS`] a
+    /// quest; what isn't is logged once a link, for each word and
+    /// for the quests past the most. From any other end it is no
+    /// record, a sibling's own word least of all (HBZALA 8d55ded4):
+    /// nothing is kept or taken out, and the log says so once a link.
+    fn keep_given(
+        &mut self,
+        quests: &[String],
+        given: BTreeMap<String, BTreeSet<String>>,
+        reaches: BTreeMap<String, BTreeSet<String>>,
+    ) {
         if self.made != Made::ByTheOther {
-            if !given.is_empty() && !std::mem::replace(&mut self.given_said.0, true) {
+            let said = given.len().max(reaches.len());
+            if said > 0 && !std::mem::replace(&mut self.given_said.0, true) {
                 said!(
-                    "{} said which machines were given {} of its quests, and didn't make \
-                     this machine, so that word is no record here",
-                    self.other,
-                    given.len()
+                    "{} said which machines were given or reach {said} of its quests, and \
+                     didn't make this machine, so that word is no record here",
+                    self.other
                 );
             }
             return;
         }
-        let mut kept = BTreeSet::new();
-        let mut left = None;
+        let ends = (self.machine.as_str(), self.other.as_str());
+        let (mut kept, mut reaching) = (BTreeSet::new(), BTreeSet::new());
+        let (mut left, mut left_reaching) = (None, None);
+        // The quests this machine reaches and isn't served: how many
+        // are kept, and how many said past them.
+        let (mut others, mut over) = (0, 0);
         for (quest, names) in given {
-            if !is_quest(&quest) || !quests.contains(&quest) {
+            if !is_quest(&quest) {
                 continue;
             }
-            let said = names.len();
-            let fit =
-                |name: &String| *name != self.machine && *name != self.other && sibling_name(name);
-            let fit: Vec<String> = names.into_iter().filter(fit).collect();
-            let (unfit, past) = (said - fit.len(), fit.len().saturating_sub(MOST_SIBLINGS));
+            if !quests.contains(&quest) {
+                if others == MOST_REACHED {
+                    over += 1;
+                    continue;
+                }
+                others += 1;
+            }
+            let (fit, unfit, past) = fit_names(names, ends);
             if unfit + past > 0 && left.is_none() {
                 left = Some((quest.clone(), unfit, past));
             }
-            let fit = fit.into_iter().take(MOST_SIBLINGS);
-            kept.extend(fit.map(|name| (name, quest.clone())));
+            kept.extend(fit.into_iter().map(|name| (name, quest.clone())));
         }
-        if let Some((quest, unfit, past)) = left
-            && !std::mem::replace(&mut self.given_said.1, true)
-        {
+        for (quest, names) in reaches {
+            if !is_quest(&quest) || !quests.contains(&quest) {
+                continue;
+            }
+            let (fit, unfit, past) = fit_names(names, ends);
+            if unfit + past > 0 && left_reaching.is_none() {
+                left_reaching = Some((quest.clone(), unfit, past));
+            }
+            reaching.extend(fit.into_iter().map(|name| (name, quest.clone())));
+        }
+        let cuts = [
+            ("given", left, &mut self.given_said.1),
+            ("that reach", left_reaching, &mut self.reaches_said.0),
+        ];
+        for (which, left, told) in cuts {
+            if let Some((quest, unfit, past)) = left
+                && !std::mem::replace(told, true)
+            {
+                said!(
+                    "what {} said of the machines {which} {quest} isn't kept whole: {unfit} \
+                     are no machine's mesh name, or are this machine or the one that said \
+                     so, and {past} are past the {MOST_SIBLINGS} a quest",
+                    self.other
+                );
+            }
+        }
+        if over > 0 && !std::mem::replace(&mut self.reaches_said.1, true) {
             said!(
-                "what {} said of the machines given {quest} isn't kept whole: {unfit} are no \
-                 machine's mesh name, or are this machine or the one that said so, and \
-                 {past} are past the {MOST_SIBLINGS} a quest",
-                self.other
+                "{} said which machines were given {} quests this machine reaches and \
+                 isn't served, and {over} are past the {MOST_REACHED} kept, the \
+                 first by id",
+                self.other,
+                others + over
             );
         }
-        if let Err(error) = self.places.keep_siblings_given(&kept) {
+        if let Err(error) = self.places.keep_siblings_given(&kept, &reaching) {
             said!(
-                "which machines {} said were given its quests couldn't be kept as said, \
-                 so what is kept may name one it no longer names: {error}",
+                "which machines {} said were given its quests or reach them couldn't be \
+                 kept as said, so what is kept may name one it no longer names: {error}",
                 self.other
             );
         }
@@ -4594,13 +4928,14 @@ impl Exchange {
             let reads = self.worker && !self.sent_whole(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
         }
-        self.name_given(&mut shares);
+        let reached = self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
         let mut says = Vec::new();
-        if shares != self.told {
-            says.push(shares_said(&shares));
+        if shares != self.told || reached != self.reached {
+            says.push(shares_said(&shares, &reached));
         }
+        self.reached = reached;
         says.extend(holds);
         says.append(&mut self.owed);
         // What stayed home is forgotten with a quest said no longer, and
@@ -5421,6 +5756,7 @@ impl Exchange {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         }
     }
 
@@ -5752,6 +6088,7 @@ impl Exchange {
                     ended: BTreeSet::new(),
                     above: BTreeSet::new(),
                     given: BTreeMap::new(),
+                    reaches: BTreeMap::new(),
                 })
             }
             Say::Holds { quest, files } => {
@@ -5809,8 +6146,9 @@ impl Exchange {
                 ended,
                 above,
                 given,
+                reaches,
             } => {
-                self.keep_given(&quests, given);
+                self.keep_given(&quests, given, reaches);
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
                 self.unname(&theirs);
                 self.theirs = Some(theirs);
@@ -10376,6 +10714,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         // Skiff shares the parent only for those under it, or on its own
         // while withheld: neither moves kestrel's scratch or starts a clone.
@@ -10452,6 +10791,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears");
 
@@ -10482,6 +10822,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears");
         // A Holds after the first says only what changed.
@@ -10528,6 +10869,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears");
         let holds = |hash: &str| Say::Holds {
@@ -10581,6 +10923,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears");
         let changed = State {
@@ -10768,6 +11111,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         let holds = || Say::Holds {
             quest: top.to_owned(),
@@ -10828,6 +11172,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears");
         assert_eq!(
@@ -11663,6 +12008,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("kestrel hears skiff share nothing");
         assert_eq!(far.waiting(), 0, "nothing of it is waited on");
@@ -12091,6 +12437,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         let holds = |quest: String| Say::Holds {
             quest,
@@ -13960,6 +14307,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("heard");
         far
@@ -15825,6 +16173,7 @@ mod tests {
             ended: ended.iter().map(|id| (*id).to_owned()).collect(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         let holds = |hash: Option<&str>| Say::Holds {
             quest: QUEST.to_owned(),
@@ -15876,6 +16225,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("heard");
         let files: BTreeMap<String, State> = (0..20)
@@ -15937,6 +16287,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         })
         .expect("heard");
         far.hear(Say::Holds {
@@ -15982,6 +16333,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         let holds = |version: Version| Say::Holds {
             quest: QUEST.to_owned(),
@@ -23302,6 +23654,7 @@ mod tests {
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         }
     }
 
@@ -23666,6 +24019,7 @@ mod tests {
             ended: both.iter().cloned().collect(),
             above: both.iter().cloned().collect(),
             given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
         };
         let keys = [
             README,
