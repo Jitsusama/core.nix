@@ -1018,6 +1018,31 @@ in
       touch $out
     '';
 
+  # A source's bindings follow the launcher's open through its own
+  # launcherOpen, so an opening's stall names the source they held it in,
+  # and ask openHere where something else must hold beside it
+  # (every-source-follows-the-launchers-open.py), its cases shown failing
+  # first (tests/every-source-follows-the-launchers-open-cases.sh). Read
+  # over every module's QML, since a source lives with what it shows. The
+  # functions bound before the rule wait in
+  # every-source-follows-the-launchers-open-waiting/.
+  every-source-follows-the-launchers-open =
+    let
+      sources = lib.fileset.toSource {
+        root = ../../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "qml") ../../.;
+      };
+      waiting =
+        (import ../../../tests/rules/waiting.nix { inherit lib; }).list
+          ../every-source-follows-the-launchers-open-waiting;
+    in
+    pkgs.runCommandLocal "every-source-follows-the-launchers-open" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/every-source-follows-the-launchers-open-cases.sh} \
+        ${lib.getExe pkgs.python3} ${../every-source-follows-the-launchers-open.py} \
+        ${sources} ${lib.escapeShellArgs waiting}
+      touch $out
+    '';
+
   # A thing's drawer says each of its parts as a fact, leaving out its
   # acts and opening a holder of figures in place, as
   # modules/quickshell/tests/plate.qml holds launcher/Plate.js to it in

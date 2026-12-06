@@ -52,8 +52,10 @@ Provider {
     readonly property var said: Words.of("vm").said ?? {}
     readonly property var tells: Words.of("vm").tells ?? {}
 
-    // Whether Joel can see what it says; only then is virsh asked.
-    readonly property bool shown: launcher !== null && launcherOpen
+    // Whether Joel can see what it says; only then is virsh asked. By
+    // openHere, since steppedIn reads it beside the steps held, which the
+    // launcher's own handler moves as it shuts.
+    readonly property bool shown: openHere()
     // Whether Programs › VMs is held, or anything below it.
     readonly property bool steppedIn: shown && program !== ""
         && (launcher.held ?? []).some(step => step.row?.key === `program:${program}`)
