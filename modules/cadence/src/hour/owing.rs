@@ -269,8 +269,9 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                  change, or answering this ask, closes nothing, nor does one whose first line \
                  says still, but, though, although, however, yet, broken, fails, failing or \
                  failed, so say what it fixed on the lines after. One needing no change \
-                 closes once you, or the orchestrator, send #v2-symbiosis a new note, not \
-                 a reply, opening `None: {short}` and then why, in words, since a reason \
+                 closes once you, or the orchestrator, send one address, as its sender's, \
+                 and not the group, a new note, not a reply, opening `None: {short}` and \
+                 then why, in words, since a reason \
                  of only ids, names or capitals closes nothing; a close on the ledger \
                  alone is filed again."
             );
@@ -769,6 +770,23 @@ pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
 /// owner: a clean file's and a cell's.
 fn routed(m: &Measure) -> bool {
     matches!(m.class, Class::Clean | Class::Cells)
+}
+
+/// Whether the hour asks `m`'s one owner of the whole measure, under the
+/// measure's own key, so that an owner line may say who that is
+/// (`measures::laid`). Not so a measure whose lines each go to an owner
+/// of their own: his misses, the findings, a class of cause, the
+/// untested misses, the claims of his rule, a clean zone's files and a
+/// cell measure's cells, where the measure's owner is the hour's
+/// orchestrator, who steers those lines and rules on a cell's case. Nor
+/// a switch hold's, whose owner is its holder and part of its ask's key;
+/// nor one owned by no one, which no one is asked of on purpose.
+#[must_use]
+pub fn asked_whole(m: &Measure) -> bool {
+    let by_line = m.class == Class::Miss
+        || routed(m)
+        || [causes::KEY, FINDINGS, UNTESTED, ruled::KEY].contains(&m.key.as_str());
+    !(by_line || m.owner.is_empty() || m.key == HELD_BY_A_HOLD)
 }
 
 /// Whether the class of cause `class` is back in: it's its owner's until
@@ -1616,6 +1634,70 @@ mod tests {
             filed(&m, Some(0)).is_empty(),
             "the owner was asked about what only the hour can mend"
         );
+    }
+
+    #[test]
+    fn only_a_measure_filed_whole_to_its_one_owner_may_be_laid_by_an_owner_line() {
+        // A plain line, one of his apps, a queue, a count on the way out
+        // and a merge's rounds: each is one ask, its measure's owner's.
+        let whole = [
+            measure("drift", Class::Slip, 3.0, Some(0.0)),
+            measure("apps:launcher open ms p99", Class::Apps, 57.0, Some(50.0)),
+            measure(&format!("{QUEUE}sends"), Class::Queues, 90.0, Some(60.0)),
+            measure(
+                &format!("{}refused", relay::PREFIX),
+                Class::Functional,
+                3.0,
+                Some(0.0),
+            ),
+            measure(
+                &format!("{}core #1", rounds::FRUITLESS),
+                Class::Ship,
+                7.0,
+                Some(5.0),
+            ),
+        ];
+        for m in &whole {
+            let filed = filed(m, None);
+            assert!(
+                asked_whole(m)
+                    && filed.len() == 1
+                    && filed[0].owner == "OWNER"
+                    && filed[0].key == format!("hour:{}", m.key),
+                "{} isn't one ask of its measure's owner, or an owner line can't lay it",
+                m.key
+            );
+        }
+        // A cell's line and a miss go to their own owners, and a hold's
+        // ask is kept by its holder: none is filed under the measure's
+        // key alone, so a line laying the measure would move no ask.
+        let mut cells = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
+        cells.behind = vec!["AAAAAA idle · THEIRS".to_owned()];
+        let mut miss = measure("misses", Class::Miss, 1.0, Some(0.0));
+        miss.behind = vec!["the host crashed · OSPHT4".to_owned()];
+        let hold = measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0));
+        for m in [cells, miss, hold] {
+            let filed = filed(&m, None);
+            assert!(
+                !asked_whole(&m)
+                    && !filed.is_empty()
+                    && filed.iter().all(|f| f.key != format!("hour:{}", m.key)),
+                "{} is asked line by line or of its holder, yet an owner line may lay it",
+                m.key
+            );
+        }
+        let mut unowned = measure("drift", Class::Slip, 3.0, Some(0.0));
+        unowned.owner = String::new();
+        assert!(
+            !asked_whole(&unowned),
+            "a measure owned by no one may be laid"
+        );
+        for key in [causes::KEY, FINDINGS, UNTESTED, ruled::KEY] {
+            assert!(
+                !asked_whole(&measure(key, Class::Functional, 1.0, Some(0.0))),
+                "{key}, whose lines each have their owner, may be laid"
+            );
+        }
     }
 
     #[test]
@@ -3600,6 +3682,11 @@ mod tests {
                 .1
                 .contains("opening `None: ab12` and then why, in words"),
             "the ask didn't say a None needs its reason in words: {told:?}"
+        );
+        // A close costs one reader, so the ask sends the None to no group.
+        assert!(
+            told[0].1.contains("send one address") && !told[0].1.contains("send #"),
+            "the ask sends a None for a finding to the whole group: {told:?}"
         );
         // Another of the same owner's, past a day while the first is open.
         found

@@ -174,6 +174,60 @@ onLinux {
         spares "askMisses" "SWITCHED_OFF" "cadence/misses-asks-off"
         && spares "askDates" "DATES_OFF" "cadence/dates-asks-off"
       );
+  # An owner line goes whole into each unit's command, which no shell
+  # reads, and to owners.txt, a line each: a bare `hour:` would name every
+  # measure of the hour's, systemd reads a `%` as a specifier and may take
+  # a `$` for a variable, and an `=` in a prefix or a newline would split
+  # one line into what was never typed. Each is refused, by its own line's
+  # assertion, and plain lines, one with no address among them, are not;
+  # given an orchestrator, the tick's, the day's and the hour's units each
+  # carry a plain line whole, as one argument after `--owner`.
+  cadence-refuses-owners-it-would-misread =
+    let
+      account =
+        settings:
+        (exampleLaptop.extendModules {
+          modules = [ { home-manager.users.joel.jitsusama.cadence = settings; } ];
+        }).config.home-manager.users.joel;
+      refused =
+        owners:
+        lib.length (
+          lib.filter (check: !check.assertion && lib.hasPrefix "jitsusama.cadence.owners:" check.message)
+            (account { inherit owners; }).assertions
+        );
+      asked = account {
+        orchestrator = "ABOVE";
+        owners."hour:apps:launcher" = "ADDRESS";
+      };
+      carries =
+        unit:
+        lib.hasInfix " --owner 'hour:apps:launcher=ADDRESS'" (
+          toString asked.systemd.user.services.${unit}.Service.ExecStart
+        );
+    in
+    holds "cadence-refuses-owners-it-would-misread"
+      "An owner line that is a bare `hour:`, or holds a `%` or `$`, an `=` in its prefix or a newline, isn't refused, or a plain one is, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
+      (
+        lib.all carries [
+          "cadence"
+          "cadence-day"
+          "cadence-hour"
+        ]
+        &&
+          refused {
+            "hour:" = "ADDRESS";
+            "hour:apps:100%" = "ADDRESS";
+            "crashes" = "$ADDRESS";
+            "unit:a=b" = "ADDRESS";
+            "switch." = "ADDRESS\n";
+          } == 5
+        &&
+          refused {
+            "hour:apps:launcher" = "ADDRESS";
+            "hour:apps:call" = "";
+            "crashes" = "A=B";
+          } == 0
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole

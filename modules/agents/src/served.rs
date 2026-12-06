@@ -398,6 +398,7 @@ mod tests {
             acts: vec!["switch", "talk"],
             leaves: String::new(),
             talk: None,
+            on_map: None,
             ranked: Ranked {
                 note: String::new(),
                 side: side.to_owned(),

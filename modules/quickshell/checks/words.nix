@@ -226,11 +226,11 @@
     pkgs.runCommandLocal "every-command-row-has-a-drawer" { } ''
       cp ${../tests/command-drawers.qml} command-drawers.qml
       cp ${../launcher/CommandRow.js} CommandRow.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${words} words.json
-      export QML_XHR_ALLOW_FILE_READ=1
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml command-drawers.qml
       touch $out

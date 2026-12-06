@@ -515,17 +515,23 @@ or launchd, and [`home.nix`][2] the account's.
   stderr the launcher reads whole as the error, and names the five when
   they run out. It asks the manager to thaw every scope of the guard's
   past one it refuses by reply, so one refused keeps none after it
-  frozen; one refused that the manager no longer has, or calls running
-  or thawing, is no miss, but is said with its refusal, in text and as
-  `not_frozen` in its JSON, as the daemon journals one, since systemd's
-  word can be wrong. Any other state counts as frozen. When any refused
-  may stay frozen it says how many of how many weren't thawed, each with
-  its refusal, and which were, and exits failed, suggesting the thaw
-  again; the lines it writes then are a courtesy, so a failed write
-  never takes the refusals' place. A call short of a reply is the
-  manager's silence, so it ends the thaw unavailable, as the daemon's
-  look stops at its first unanswered ask, saying the ask it left
-  unanswered and all it answered before. A system bus connection on
+  frozen; one refused that the manager no longer has, or calls running,
+  is no miss, but is said with its refusal, in text, as `not_frozen` in
+  its JSON and in the launcher's line, as the daemon journals one, since
+  systemd's word can be wrong. Any other state counts as frozen, thawing
+  and one the code never names included, for the command and for the
+  daemon's thaw alike, so neither reads a writer still stopped as done.
+  A freeze given up on, or a scope nothing remembers, still counts as
+  frozen only while systemd calls it frozen or freezing, as one thawing
+  is on its way to running and taken as frozen would be spared. When any
+  refused may stay frozen it says how many of every scope asked weren't
+  thawed, each with its refusal, and which were, and exits failed,
+  suggesting the thaw again; the lines it writes then are a courtesy, so
+  a failed write never takes the refusals' place. A call short of a
+  reply is the manager's silence, so it ends the thaw unavailable, as
+  the daemon's look stops at its first unanswered ask, saying the ask it
+  left unanswered, all it answered before and each scope it never
+  asked, and suggesting the thaw again. A system bus connection on
   which no profile
   read got a reply, a bus's word that no daemon has the name being
   one, is dropped and dialled afresh at the next read once the read

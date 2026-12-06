@@ -3979,6 +3979,8 @@ struct Manager {
     held: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The guard's scopes it has running, listed beside those it holds.
     running: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
+    /// The units it calls thawing: not frozen, but maybe still stopped.
+    thawing: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The guard's memory file, and what it read there as it was asked to
     /// freeze, as the guard had saved it by then.
     memory: std::sync::Arc<std::sync::Mutex<(Option<PathBuf>, Option<String>)>>,
@@ -4039,6 +4041,11 @@ impl disk_guard::freezer::Freeze for Manager {
         }
         let thawed = self.thawed.load(std::sync::atomic::Ordering::Relaxed);
         Ok(!thawed && self.held.lock().unwrap().contains(unit))
+    }
+
+    fn may_be_frozen(&mut self, unit: &str) -> Result<bool, String> {
+        let frozen = self.frozen(unit)?;
+        Ok(frozen || self.thawing.lock().unwrap().contains(unit))
     }
 
     fn ours(&mut self) -> Result<Vec<String>, String> {
@@ -4697,6 +4704,48 @@ fn a_refused_thaw_keeps_a_writer_still_frozen_and_lets_one_gone_go() {
     let reason = thawed["reason"].as_str().unwrap_or_default();
     let refusal = "its thaw was refused: Unit disk-guard-freeze-700.scope not loaded.";
     assert!(reason.ends_with(refusal), "the refusal unsaid: {thawed}");
+}
+
+/// Has `manager` call `unit` thawing: no longer frozen, but maybe stuck
+/// under a frozen parent with its writer still stopped.
+fn thawing(manager: &Manager, unit: &str) {
+    manager.held.lock().unwrap().remove(unit);
+    manager.thawing.lock().unwrap().insert(unit.to_owned());
+}
+
+#[test]
+fn a_writer_thawing_after_a_refused_thaw_is_kept_and_thawed_again() {
+    // Let go as not frozen, a writer stuck thawing would stay stopped
+    // with nothing to thaw it.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    thawing(&manager, "disk-guard-freeze-700.scope");
+    let refusing = &manager.thaw_fails;
+    refusing.store(true, std::sync::atomic::Ordering::Relaxed);
+    roomy_stepped(&home, &manager);
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "let go mid-thaw: {frozen}");
+    let thawed = last_thaw(&home);
+    let outcome = &thawed["outcome"];
+    assert_eq!(outcome, "failed", "said done mid-thaw: {thawed}");
+}
+
+#[test]
+fn a_writer_thawing_on_a_full_disk_is_kept_rather_than_spared() {
+    // Spared as thawed already, a writer stuck thawing would never be
+    // thawed, nor frozen, again.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let mut guard = measured_and_resting(&home, &manager);
+    thawing(&manager, "disk-guard-freeze-700.scope");
+    guard.step(&resting(30.0), &CALM).unwrap();
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "let go mid-thaw: {frozen}");
+    let spared = &home.memory()["spared"];
+    let none = spared.as_array().is_none_or(Vec::is_empty);
+    assert!(none, "spared though maybe frozen: {spared}");
 }
 
 /// The last thaw `home`'s journal holds.

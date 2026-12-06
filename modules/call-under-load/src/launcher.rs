@@ -35,21 +35,51 @@ const PRESENTED: &str = "opening presented ";
 const USABLE: &str = "opening usable ";
 
 /// The same of an opening the launcher stopped watching before it could
-/// be used, its ms how long it had waited: one re-asked or given up on
-/// with the launcher still up, or, where the line says [`SHUT`], one shut.
+/// tell it usable, its ms how long it had waited: one shut, one asked
+/// again, or one given up on at 15 s.
 const NOT_USABLE: &str = "opening not usable ";
 
-/// What a [`NOT_USABLE`] line says, past its ms, when the launcher was
-/// shut before it could be used.
-const SHUT: &str = ", closed first";
+/// Which of its lines a head opens.
+#[derive(Clone, Copy)]
+enum Head {
+    OnScreen,
+    Usable,
+    Untold,
+}
+
+/// Each head the launcher's lines are read by, with what a line opening
+/// with it says, so journalctl is asked for the heads that are read.
+const HEADS: [(&str, Head); 3] = [
+    (PRESENTED, Head::OnScreen),
+    (USABLE, Head::Usable),
+    (NOT_USABLE, Head::Untold),
+];
+
+/// How long the launcher's thread must stay calm before it tells an
+/// opening usable, in ms: `calmFor` of modules/quickshell/Launcher.qml's
+/// `feltPace`. An opening not told usable at a tick of its watch wasn't
+/// calm this long before that tick.
+const CALM: f64 = 100.0;
+
+/// The longest between two ticks of the launcher's watch that aren't a
+/// stall, in ms: `every` and `within` of the same `feltPace`. A tick
+/// later than this forgets the calm before it.
+const TICK: f64 = 33.0;
+
+/// How long the launcher watches an opening that never calms before it
+/// gives up on it, in ms: Launcher.qml's `feltGiveUp`.
+const GIVES_UP: f64 = 15_000.0;
 
 /// The tag the launcher's own lines open with in the shell's journal.
 const TAG: &str = "launcher: ";
 
-/// The longest an opening's line may say it took, in ms: four times the
-/// 15 s the launcher gives up at, so a give-up said late still counts
-/// and a number no opening takes doesn't.
-const LONGEST: f64 = 60_000.0;
+/// The longest an opening is counted as taking, in ms: four times what
+/// the launcher gives up at. A time on screen past it is no opening's.
+/// A wait saying longer, as a thread hung past a minute writes, counts
+/// as this long and is said. A usable time saying longer is said and
+/// left untimed: the launcher gives up long before, so only a clock
+/// stepped between the chord and its frame writes one.
+pub const LONGEST: f64 = 4.0 * GIVES_UP;
 
 /// The openings in one span: how many, their median and their p99 in ms.
 /// The median is the middle two's mean on an even count, so half a span's
@@ -83,16 +113,15 @@ pub struct Beside {
 #[derive(Default)]
 pub struct Read {
     pub opens: Vec<(f64, f64)>,
-    /// With the ms each of `gave_up` had waited, which it was at least as
-    /// late as, so the opening that never could be used isn't the one
-    /// left out of the hour's slowest.
     pub usable: Vec<f64>,
-    /// How many of `usable` never could be while the launcher was up.
-    pub gave_up: usize,
-    /// How many were shut before they could be used: counted and not
-    /// timed, since a pick made before the launcher's thread first calmed
-    /// shuts one as a wait he gave up on does.
-    pub shut: usize,
+    /// Of each opening the launcher stopped watching before it could
+    /// tell it usable, the least ms it could have been usable in, as
+    /// its line allows (see `least`), and 0 where the line can't say,
+    /// which tells nothing.
+    pub untold: Vec<f64>,
+    /// How many lines of when one could be used said a time past
+    /// [`LONGEST`]: a wait read as that, a usable time left untimed.
+    pub over: usize,
     pub unread: Option<String>,
 }
 
@@ -101,8 +130,57 @@ pub struct Read {
 enum Said {
     OnScreen(f64),
     Usable(f64),
-    GaveUp(f64),
-    Shut,
+    /// Not told usable when its watch ended, this many ms in, and how
+    /// its line says that came.
+    Untold(f64, Ended),
+}
+
+/// What a `not usable` line says past its wait.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Ended {
+    /// The longest its thread went between two ticks of the watch, in
+    /// ms, and how far in that began where the line says, both as the
+    /// line gives them straight after its wait; none where it doesn't.
+    stall: Option<(f64, Option<f64>)>,
+    /// Whether the line says the launcher was shut first.
+    shut: bool,
+}
+
+/// The least ms an opening not told usable `waited` ms in could have
+/// been usable in, from how its line says it `ended`; none where the
+/// line can't say. The launcher writes the line in one of three ways
+/// (Launcher.qml's `feltTicked` and `feltBegin`), and what the wait
+/// holds differs with each:
+///
+/// - Given up on, past [`GIVES_UP`], at a tick of its own watch with
+///   the launcher still up: it hadn't been calm [`CALM`] ms at that
+///   tick, and nothing but the opening held its thread.
+/// - Shut first, seen at the next tick, which comes after the closing's
+///   and the pick's own work on the same thread: a pick 125 ms into an
+///   opening calm from 30 writes a wait past 200. So the wait's last
+///   stretch may be his, not the opening's. The tick before it found
+///   the opening not yet calm [`CALM`] ms, and that stretch is no
+///   longer than the line's longest stall, so it wasn't usable before
+///   the wait less that stall and [`CALM`]. Where the longest stall
+///   ended a tick or more before the line, it was the opening's own,
+///   and the opening wasn't usable before it ended.
+/// - Asked again with the launcher still up, written as the next
+///   opening draws, off any tick and after that opening's own work,
+///   which the line doesn't measure: it can't say.
+///
+/// `closed first` is read wherever the line holds it past its stall, so
+/// a name the line carries could say it of an opening given up on, which
+/// only ever counts that opening for less.
+fn least(waited: f64, ended: Ended) -> Option<f64> {
+    if !ended.shut {
+        return (waited > GIVES_UP).then_some(waited - CALM);
+    }
+    let (stall, at) = ended.stall?;
+    let before_last = (waited - stall.max(TICK) - CALM).max(0.0);
+    let its_own = at
+        .map(|at| at + stall)
+        .filter(|ends| stall > TICK && *ends < waited - TICK);
+    Some(its_own.map_or(before_last, |ends| ends.max(before_last)))
 }
 
 /// Each opening over the last hour, from the lines the launcher writes to
@@ -132,30 +210,60 @@ pub fn read() -> Read {
 }
 
 /// What journalctl is asked to match: the launcher's tag and then any of
-/// the heads [`said`] reads, made from them so the two can't part.
+/// the [`HEADS`] that [`said`] reads, made from them so the two can't
+/// part.
 fn sought() -> String {
-    format!("{TAG}({PRESENTED}|{USABLE}|{NOT_USABLE})")
+    let heads: Vec<&str> = HEADS.iter().map(|(head, _)| *head).collect();
+    format!("{TAG}({})", heads.join("|"))
 }
 
 /// What journalctl's answer gave: the openings on stdout, kept even when
-/// the journal wasn't read whole, beside why it wasn't.
-fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
+/// the journal wasn't read whole, beside why it wasn't. Lines given of
+/// which none reads as an opening are said, where journalctl gave no
+/// reason of its own: it matched an opening's words in each, so either
+/// the shell's words before the launcher's tag have moved, or another
+/// part of the shell logged those words in an hour he never opened it.
+pub(crate) fn from(code: Option<i32>, stdout: &str, stderr: &str) -> Read {
     let mut read = Read {
         unread: answered(code, stderr).err(),
         ..Read::default()
     };
-    for (at, one) in timed(stdout) {
+    let said = timed(stdout);
+    let given = stdout
+        .lines()
+        .filter(|line| stamped(line).is_some())
+        .count();
+    if said.is_empty() && given > 0 && read.unread.is_none() {
+        let lines = if given == 1 { "line" } else { "lines" };
+        read.unread = Some(format!(
+            "journalctl gave {given} {lines} holding an opening's words, and none read as \
+             the launcher's own"
+        ));
+    }
+    for (at, one) in said {
         match one {
-            Said::OnScreen(ms) => read.opens.push((at, ms)),
-            Said::Usable(ms) => read.usable.push(ms),
-            Said::GaveUp(ms) => {
-                read.usable.push(ms);
-                read.gave_up += 1;
+            Said::OnScreen(ms) if ms <= LONGEST => read.opens.push((at, ms)),
+            Said::OnScreen(_) => {}
+            Said::Usable(ms) if ms <= LONGEST => read.usable.push(ms),
+            Said::Usable(_) => read.untold.push(0.0),
+            Said::Untold(waited, ended) => {
+                let floor = least(waited, ended).map_or(0.0, |floor| floor.min(LONGEST));
+                read.untold.push(floor);
             }
-            Said::Shut => read.shut += 1,
+        }
+        if matches!(one, Said::Usable(ms) | Said::Untold(ms, _) if ms > LONGEST) {
+            read.over += 1;
         }
     }
     read
+}
+
+/// The seconds a line of journalctl's short-unix opens with, and the
+/// shell's message after them; none where a line opens otherwise, as a
+/// message's own later line does.
+fn stamped(line: &str) -> Option<(f64, &str)> {
+    let (at, text) = line.split_once(' ')?;
+    Some((at.parse().ok()?, text))
 }
 
 /// Whether journalctl read the journal whole, from how it ended and what
@@ -182,8 +290,8 @@ fn timed(lines: &str) -> Vec<(f64, Said)> {
     lines
         .lines()
         .filter_map(|line| {
-            let (at, text) = line.split_once(' ')?;
-            Some((at.parse().ok()?, said(text)?))
+            let (at, text) = stamped(line)?;
+            Some((at, said(text)?))
         })
         .collect()
 }
@@ -192,26 +300,46 @@ fn timed(lines: &str) -> Vec<(f64, Said)> {
 /// if it is the launcher's own line of one: `launcher: opening presented
 /// N ms ...`, `... usable N ms ...` or `... not usable N ms ...`. The
 /// number must be followed by `ms`, so a line cut off partway is no
-/// opening, and must be a time an opening could take.
+/// opening, and must be a time: a number, and none below nothing.
 fn said(text: &str) -> Option<Said> {
     let line = own(text)?;
-    let took = |head: &str| {
-        let mut words = line.strip_prefix(head)?.split(' ');
-        let ms: f64 = words.next()?.parse().ok()?;
-        (words.next() == Some("ms") && (0.0..=LONGEST).contains(&ms)).then_some(ms)
-    };
-    if let Some(ms) = took(PRESENTED) {
-        return Some(Said::OnScreen(ms));
-    }
-    if let Some(ms) = took(USABLE) {
-        return Some(Said::Usable(ms));
-    }
-    let waited = took(NOT_USABLE)?;
-    Some(if line.contains(SHUT) {
-        Said::Shut
-    } else {
-        Said::GaveUp(waited)
+    HEADS.iter().find_map(|&(head, says)| {
+        let (ms, past) = ms_then(line.strip_prefix(head)?)?;
+        (past.is_empty() || past.starts_with(' ')).then(|| match says {
+            Head::OnScreen => Said::OnScreen(ms),
+            Head::Usable => Said::Usable(ms),
+            Head::Untold => Said::Untold(ms, ended(past)),
+        })
     })
+}
+
+/// The time `text` opens with, `N ms`, and what follows it; none where
+/// it opens otherwise, or with a number that is no time.
+fn ms_then(text: &str) -> Option<(f64, &str)> {
+    let (ms, past) = text.split_once(" ms")?;
+    let ms: f64 = ms.parse().ok()?;
+    (ms.is_finite() && ms >= 0.0).then_some((ms, past))
+}
+
+/// How a `not usable` line says its watch ended, from what follows its
+/// wait: `from the chord` or `the ask`, then `, its longest stall S ms`
+/// and, where there was one, `, X ms in: ` before the names of what ran
+/// in it. The stall is read only there, straight after the wait and
+/// before any name, so no name the line carries can change it.
+fn ended(past: &str) -> Ended {
+    let stall = past
+        .split_once(", its longest stall ")
+        .filter(|(from, _)| [" from the chord", " from the ask"].contains(from))
+        .and_then(|(_, stall)| ms_then(stall))
+        .map(|(stall, past)| {
+            let at = past.strip_prefix(", ").and_then(ms_then);
+            let at = at.filter(|(_, past)| past.starts_with(" in: "));
+            (stall, at.map(|(at, _)| at))
+        });
+    Ended {
+        stall,
+        shut: past.contains(", closed first"),
+    }
 }
 
 /// The launcher's own words in a journal line's `text`: what follows its
@@ -219,7 +347,10 @@ fn said(text: &str) -> Option<Said> {
 /// and the level Qt writes before a QML line. Another part of the shell
 /// that logs text from outside, a folder's name or a program's last
 /// line, can so hold the launcher's tag and an opening's words without
-/// their being read as one.
+/// their being read as one, within a line. Text from outside holding a
+/// line break starts a journal line of its own, which reads here as the
+/// launcher's wherever it opens with the tag: only its writer can keep
+/// that out.
 fn own(text: &str) -> Option<&str> {
     let message = text.split_once("]: ")?.1.trim_start();
     let message = message
@@ -292,386 +423,5 @@ fn seconds(at: u64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Openings at `at` s, each taking its ms.
-    fn opened(at: &[f64], ms: f64) -> Vec<(f64, f64)> {
-        at.iter().map(|at| (*at, ms)).collect()
-    }
-
-    #[test]
-    fn openings_are_read_with_their_times_from_short_unix_lines() {
-        let lines = "1795303690.981234 laptop quickshell[2101]: \
-                     INFO qml: launcher: opening presented 41 ms after the chord\n\
-                     -- No entries --\n\
-                     1795303700.5 laptop quickshell[2101]: launcher: opening presented 7 ms\n\
-                     1795303701.0 laptop quickshell[2101]: launcher: opening presented late\n\
-                     1795303701.1 laptop quickshell[2101]: launcher: opening presented 4\n\
-                     1795303701.2 laptop quickshell[2101]: launcher: opening presented inf ms\n\
-                     1795303701.3 laptop quickshell[2101]: launcher: opening presented -5 ms\n\
-                     1795303701.4 laptop quickshell[2101]: launcher: opening presented NaN ms\n\
-                     \x20 1795303702.0 launcher: opening presented 900 ms\n\
-                     1795303703.0 laptop quickshell[2101]: launcher: asked from outside to show \
-                     the network x launcher: opening presented 900 ms\n";
-        assert_eq!(
-            timed(lines),
-            [
-                (1_795_303_690.981_234, Said::OnScreen(41.0)),
-                (1_795_303_700.5, Said::OnScreen(7.0))
-            ],
-            "a later line of a message, a line cut off, a time no opening takes, or the \
-             phrase in text from elsewhere, is no opening"
-        );
-    }
-
-    #[test]
-    fn only_the_launcher_s_own_line_is_an_opening() {
-        // Another part of the shell logs a folder's name as it was handed
-        // it, and a number no opening takes passes for none either.
-        let lines = "1.0 main quickshell[1]:   INFO qml: sessions: x not reopened, since its \
-                     folder, /a/launcher: opening usable 900 ms /b, is gone\n\
-                     2.0 main quickshell[1]:   INFO qml: sessions: x, its folder, /a qml: \
-                     launcher: opening usable 900 ms /b, is gone\n\
-                     3.0 main quickshell[1]:   WARN qml: launcher: opening usable 80 ms\n\
-                     4.0 main quickshell[1]: launcher: opening usable 1e300 ms\n\
-                     5.0 main quickshell[1]: launcher: opening usable 60001 ms\n\
-                     6.0 main launcher: opening usable 70 ms\n";
-        assert_eq!(
-            timed(lines),
-            [(3.0, Said::Usable(80.0))],
-            "words another part of the shell logged, a line with no unit's tag, or a \
-             time past any opening's, was read as the launcher's opening"
-        );
-    }
-
-    #[test]
-    fn journalctl_is_asked_for_each_line_an_opening_is_read_from() {
-        // No test runs journalctl, so its pattern is held to the reader:
-        // each line read as an opening holds the tag and one of the
-        // pattern's heads, and the pattern has no head nothing reads.
-        let sought = sought();
-        let heads: Vec<&str> = sought
-            .strip_prefix("launcher: (")
-            .and_then(|rest| rest.strip_suffix(')'))
-            .expect("the tag, then the heads in one group")
-            .split('|')
-            .collect();
-        assert_eq!(heads.len(), 3, "{sought}");
-        for head in heads {
-            let line = format!("1.0 main quickshell[1]: launcher: {head}12 ms from x");
-            assert_eq!(
-                timed(&line).len(),
-                1,
-                "journalctl is asked for `{head}`, which nothing reads as an opening"
-            );
-        }
-    }
-
-    #[test]
-    fn a_journal_read_in_part_keeps_its_openings_beside_why() {
-        let stdout = "1000.0 laptop quickshell[1]: launcher: opening presented 41 ms\n\
-                      1001.0 laptop quickshell[1]: launcher: opening presented 7 ms\n";
-        let read = from(
-            Some(0),
-            stdout,
-            "Journal file x.journal~ is truncated, ignoring file.\n",
-        );
-        assert_eq!(read.opens, [(1000.0, 41.0), (1001.0, 7.0)]);
-        assert!(
-            read.unread
-                .as_deref()
-                .is_some_and(|why| why.contains("truncated")),
-            "the skipped file is said: {:?}",
-            read.unread
-        );
-        let whole = from(Some(0), stdout, "");
-        assert_eq!((whole.opens.len(), whole.unread), (2, None));
-    }
-
-    #[test]
-    fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen() {
-        // The first two as the shell's journal held an opening's lines on
-        // 5 December 2026, the second's cut short past its colon.
-        let stdout = "1796512362.1 main quickshell-hands-over[799048]:   INFO qml: launcher: \
-                      opening presented 32 ms from the chord; 2 frames at 120 Hz from its \
-                      swap to the screen (swapped 516943817.5, shown 516943834.1 monotonic \
-                      ms)\n\
-                      1796512362.3 main quickshell-hands-over[799048]:   INFO qml: launcher: \
-                      opening usable 241 ms from the chord, its longest stall 82 ms, 160 ms \
-                      in: keeping a line from notices 59, joining 3; its thread ran 62 ms\n\
-                      1796512604.2 main quickshell-hands-over[799048]: launcher: opening \
-                      presented 28 ms from the ask\n\
-                      1796512604.4 main quickshell-hands-over[799048]: launcher: opening \
-                      usable 190 ms from the ask, its longest stall 48 ms, 142 ms in: x\n\
-                      1796512700.0 main quickshell-hands-over[799048]: launcher: opening \
-                      usable soon\n\
-                      1796512701.0 main quickshell-hands-over[799048]: launcher: opening \
-                      closed before it was timed, though niri presented it\n";
-        let read = from(Some(0), stdout, "");
-        assert_eq!(
-            read.opens,
-            [(1_796_512_362.1, 32.0), (1_796_512_604.2, 28.0)],
-            "a usable line, or one closed untimed, was read as a time on screen"
-        );
-        assert_eq!(
-            (read.usable, read.gave_up, read.shut),
-            (vec![241.0, 190.0], 0, 0),
-            "a usable time wasn't read from its line's head, from the chord or the ask, or \
-             a line saying no time, or a presented one, was"
-        );
-    }
-
-    #[test]
-    fn an_opening_that_never_could_be_used_counts_as_the_ms_it_waited() {
-        // The launcher's other line for an opening, as it writes it when
-        // its thread never calmed in 15 s, when another opening was asked
-        // over it, and when he shut it first.
-        let stdout = "1.0 main quickshell[1]:   INFO qml: launcher: opening usable 80 ms from \
-                      the chord, its longest stall 12 ms\n\
-                      2.0 main quickshell[1]:   INFO qml: launcher: opening not usable 15016 \
-                      ms from the chord, its longest stall 9000 ms, 200 ms in: joining 3\n\
-                      3.0 main quickshell[1]:   INFO qml: launcher: opening not usable 3000 \
-                      ms from the ask, its longest stall 2900 ms, 40 ms in: joining 3, \
-                      closed first; its thread ran 2800 ms of the stall\n\
-                      4.0 main quickshell[1]:   INFO qml: launcher: opening not usable 61 ms \
-                      from the chord, its longest stall 0 ms, closed first\n\
-                      5.0 main quickshell[1]:   INFO qml: launcher: opening not usable soon\n";
-        let read = from(Some(0), stdout, "");
-        assert_eq!(
-            (read.usable, read.gave_up, read.shut),
-            (vec![80.0, 15_016.0], 1, 2),
-            "an opening given up on with the launcher up isn't timed as at least its wait, \
-             or one shut first, which a quick pick shuts too, is timed or goes uncounted"
-        );
-        assert!(
-            read.opens.is_empty(),
-            "a line of when it could be used read as on screen"
-        );
-    }
-
-    #[test]
-    fn a_journal_not_read_whole_can_t_tell_but_keeps_its_spans() {
-        // Three openings a side, the call's four times slower: worse,
-        // when the journal was read whole.
-        let mut opens = opened(&[910.0, 930.0, 950.0], 10.0);
-        opens.extend(opened(&[1010.0, 1030.0, 1050.0], 40.0));
-        let whole = Read {
-            opens,
-            ..Read::default()
-        };
-        let kept = written(&whole, 1000, 1100);
-        assert_eq!(kept["worse"], json!(true), "{kept}");
-        assert!(
-            kept.get("unread").is_none(),
-            "a whole read says nothing: {kept}"
-        );
-        let part = Read {
-            unread: Some("journalctl ended with code 2".to_string()),
-            ..whole
-        };
-        let kept = written(&part, 1000, 1100);
-        assert_eq!(
-            kept["worse"],
-            Value::Null,
-            "part of an hour can't tell: {kept}"
-        );
-        assert_eq!(kept["unread"], json!("journalctl ended with code 2"));
-        assert_eq!(
-            (
-                kept["before"]["opens"].clone(),
-                kept["during"]["opens"].clone()
-            ),
-            (json!(3), json!(3)),
-            "the spans read are kept beside why: {kept}"
-        );
-    }
-
-    #[test]
-    fn an_even_span_s_median_is_its_middle_two_s_mean() {
-        let mut split = opened(&[910.0, 930.0, 950.0], 30.0);
-        split.extend([
-            (1010.0, 20.0),
-            (1020.0, 20.0),
-            (1030.0, 200.0),
-            (1040.0, 200.0),
-        ]);
-        let seen = beside(&split, 1000, 1100);
-        assert_eq!(seen.during.p50, Some(110.0));
-        assert_eq!(
-            seen.worse,
-            Some(true),
-            "half the call's openings ten times slower is worse"
-        );
-        assert_eq!(median(&[]), None);
-        assert_eq!(median(&[3.0, 1.0, 2.0]), Some(2.0));
-    }
-
-    #[test]
-    fn the_call_s_span_is_set_against_the_same_span_before_it() {
-        // The call ran from 1000 to 1100, so the span before is 900 to 1000.
-        let opens = [
-            (850.0, 900.0),
-            (900.0, 20.0),
-            (950.0, 25.0),
-            (999.0, 30.0),
-            (1000.0, 40.0),
-            (1050.0, 42.0),
-            (1100.0, 46.0),
-            (1101.0, 900.0),
-        ];
-        let seen = beside(&opens, 1000, 1100);
-        assert_eq!(
-            seen.before,
-            Span {
-                opens: 3,
-                p50: Some(25.0),
-                p99: Some(30.0)
-            }
-        );
-        assert_eq!(
-            seen.during,
-            Span {
-                opens: 3,
-                p50: Some(42.0),
-                p99: Some(46.0)
-            }
-        );
-        assert_eq!(
-            seen.worse,
-            Some(true),
-            "a median of 42 ms against 25 before is past 1.5 times"
-        );
-        let mut even = opened(&[910.0, 930.0, 950.0], 30.0);
-        even.extend(opened(&[1010.0, 1030.0, 1050.0], 45.0));
-        assert_eq!(
-            beside(&even, 1000, 1100).worse,
-            Some(false),
-            "45 ms against 30 ms is exactly 1.5 times, not past it"
-        );
-    }
-
-    #[test]
-    fn one_slow_opening_on_either_side_doesn_t_decide_it() {
-        let mut cold = opened(&[910.0, 930.0, 950.0], 30.0);
-        cold.extend([(1010.0, 20.0), (1030.0, 20.0), (1050.0, 400.0)]);
-        let seen = beside(&cold, 1000, 1100);
-        assert_eq!(seen.during.p99, Some(400.0), "the slow opening still shows");
-        assert_eq!(
-            seen.worse,
-            Some(false),
-            "one cold opening during isn't the call"
-        );
-        let mut slowed = vec![(910.0, 30.0), (930.0, 30.0), (950.0, 400.0)];
-        slowed.extend([(1010.0, 200.0), (1030.0, 210.0), (1050.0, 220.0)]);
-        assert_eq!(
-            beside(&slowed, 1000, 1100).worse,
-            Some(true),
-            "one slow opening before doesn't hide a call that slowed every one"
-        );
-    }
-
-    #[test]
-    fn too_few_openings_on_either_side_can_t_be_told() {
-        let full = opened(&[910.0, 930.0, 950.0], 30.0);
-        let thin = opened(&[1010.0, 1050.0], 400.0);
-        let short_during: Vec<_> = full.iter().chain(&thin).copied().collect();
-        assert_eq!(
-            beside(&short_during, 1000, 1100).worse,
-            None,
-            "two openings during, however slow, can't be told"
-        );
-        let thin_before = opened(&[910.0, 950.0], 30.0);
-        let full_during = opened(&[1010.0, 1030.0, 1050.0], 400.0);
-        let short_before: Vec<_> = thin_before.iter().chain(&full_during).copied().collect();
-        assert_eq!(
-            beside(&short_before, 1000, 1100).worse,
-            None,
-            "two openings before can't be told"
-        );
-        let none = beside(&[], 1000, 1100);
-        assert_eq!(
-            none.during,
-            Span {
-                opens: 0,
-                p50: None,
-                p99: None
-            }
-        );
-        assert_eq!(none.worse, None, "no openings at all can't be told");
-        let backwards = beside(&[(950.0, 30.0), (1050.0, 30.0)], 1100, 1000);
-        assert_eq!(
-            (
-                backwards.before.opens,
-                backwards.during.opens,
-                backwards.worse
-            ),
-            (0, 0, None),
-            "ends the wrong way round read as can't tell"
-        );
-    }
-
-    #[test]
-    fn the_journal_counts_as_read_only_when_journalctl_said_nothing_on_stderr() {
-        assert_eq!(answered(Some(0), ""), Ok(()));
-        assert_eq!(
-            answered(Some(1), "\n"),
-            Ok(()),
-            "a grep that matched nothing"
-        );
-        assert_eq!(
-            answered(Some(1), "No journal files were found.\nsecond\n"),
-            Err("journalctl ended with code 1: No journal files were found.".to_string())
-        );
-        assert_eq!(
-            answered(
-                Some(0),
-                "Journal file x.journal~ is truncated, ignoring file.\n"
-            ),
-            Err(
-                "journalctl ended with code 0: Journal file x.journal~ is truncated, \
-                 ignoring file."
-                    .to_string()
-            ),
-            "a skipped file may hold some of the hour"
-        );
-        assert_eq!(
-            answered(Some(2), ""),
-            Err("journalctl ended with code 2".to_string())
-        );
-        assert_eq!(
-            answered(None, ""),
-            Err("journalctl was ended by a signal".to_string())
-        );
-        let long = "x".repeat(500);
-        assert_eq!(
-            answered(Some(1), &long),
-            Err(format!(
-                "journalctl ended with code 1: {}",
-                "x".repeat(SAID)
-            )),
-            "a long reason is cut to one short line"
-        );
-        assert_eq!(
-            answered(Some(1), &"é".repeat(300)),
-            Err(format!(
-                "journalctl ended with code 1: {}",
-                "é".repeat(SAID)
-            )),
-            "the cut falls between characters, never inside one"
-        );
-    }
-
-    #[test]
-    fn the_run_carries_the_spans_in_the_shape_its_readers_take() {
-        let seen = beside(&[(950.0, 30.0)], 1000, 1100);
-        assert_eq!(
-            serde_json::to_value(&seen).unwrap(),
-            json!({
-                "before": {"opens": 1, "p50": 30.0, "p99": 30.0},
-                "during": {"opens": 0, "p50": null, "p99": null},
-                "worse": null,
-            })
-        );
-    }
-}
+#[path = "launcher_tests.rs"]
+mod tests;
