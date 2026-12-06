@@ -359,8 +359,10 @@ pub enum Request {
     /// there, said whole in place of all it said of that source
     /// before, answered [`Response::RoomSensed`] with what moved of
     /// them after the count `after`, at once or once something does.
-    /// Asked by the end of the link to that room alone, which names
-    /// `room` as its way in pinned it.
+    /// Only the end of the link to that room is to ask it, naming
+    /// `room` as its way in pinned it: the request proves nothing of
+    /// who asks, so a node is to take it only from a process it reads
+    /// as a link's end.
     RoomSenses {
         /// The room, as its link's way in names it.
         room: String,

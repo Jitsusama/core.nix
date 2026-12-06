@@ -322,7 +322,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "ways", "many"}}`,
+   "senses", "ways", "many"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1402,10 +1402,14 @@ The lines are:
     a word of the frame, and answered by `Started`, its reply
     `{"RoomSensed": {"lines", "count", "shut"}}` as that node said
     it: at most 1,024 lines, the count to ask after next, and at
-    most 1,024 units shut, in a line of at most 1 MiB. Where the node
-    answers more, or what is no answer to it, the asking end is told
-    so and nothing of what the node said; where the node refuses it,
-    the asking end is told that and why. The node holds the ask until
+    most 1,024 units shut, in a line of at most 1 MiB, its end
+    counted. An answer within the counts can still pass the line's
+    bound, so the node is to cut what it answers to fit. Where the
+    node answers more, or what is no answer to it, the asking end is
+    told so and nothing of what the node said; where the node refuses
+    it, the asking end is told that and why; and where the link
+    reaches no node, or the node can't be reached or hangs up, the
+    asking end is told that. The node holds the ask until
     something moved, its own hour at most, and the end waits on it a
     minute longer, then answers that it gave none. One ask is held a
     source: a later ask of that source

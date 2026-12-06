@@ -2653,9 +2653,12 @@ const SENSES_MOST: usize = 1024;
 /// are shut.
 const SENSED_MOST: usize = 1024;
 
-/// The longest line this machine's node answers one in, in bytes: a
-/// KiB for each of the most lines, a unit's name being at most a
-/// quarter of that and its fields a few short words.
+/// The longest line this machine's node answers one in, in bytes,
+/// its end counted: what one answer may cost this end to hold and
+/// its link to write. It isn't sized from what a line holds, and an
+/// answer within the counts can pass it, as a source whose fields
+/// run long does; one past it is refused whole, so a node is to cut
+/// what it answers to fit and say the count to ask on from.
 const SENSED_LONGEST: usize = 1024 * 1024;
 
 /// How many sources' asks a link holds at once.
