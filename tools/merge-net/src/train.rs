@@ -650,13 +650,17 @@ pub fn fell_said(head: &str) -> Option<String> {
 /// Do to the right of way of the train under `root` what a run that
 /// `ended` so does, saying so in the train's log.
 fn way(root: &Path, ended: &Ended) {
+    let checkout = checkout_in(root);
+    way_by(root, ended, &|arguments| run_git(&checkout, arguments));
+}
+
+/// As `way`, the run's ref on the remote following the same way out
+/// through `git`.
+fn way_by(root: &Path, ended: &Ended, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     if let Some(said) = right_of_way::follow(root, ended, crate::state::now()) {
         say!("merge-net: {said}");
     }
-    // The run's ref on the remote follows the same way out.
-    let checkout = checkout_in(root);
-    let git = |arguments: &[&str]| run_git(&checkout, arguments);
-    if let Some(said) = elsewhere::follow(root, ended, &git) {
+    if let Some(said) = elsewhere::follow(root, ended, git) {
         say!("merge-net: {said}");
     }
 }
@@ -850,9 +854,8 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             }
             continue;
         }
-        let Some((base, done)) = cut_for_a_run(&root, &git, &turn, &mut unsaid)? else {
-            continue;
-        };
+        let cut = cut_for_a_run(&root, &git, &turn, &mut unsaid, &mut splitting)?;
+        let Some((base, done)) = cut else { continue };
         let candidate = git(&["rev-parse", "HEAD"])?;
         let log = folder(&root).join(format!("{candidate}.log"));
         let began = crate::state::now();
@@ -1002,8 +1005,12 @@ fn cut_for_a_run(
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     turn: &Turn,
     unsaid: &mut Unsaid,
+    splitting: &mut Splitting,
 ) -> Result<Option<(String, Cut)>, String> {
-    let why = match cut_on_main(root, git, &turn.takes)? {
+    // A stand-in for the red: the ref is named by the machine's
+    // clock, and the search stands as it was after the fall.
+    let _ = splitting;
+    let why = match cut_on_main(root, git, &turn.takes, crate::state::now())? {
         OnMain::Cut(base, done) => {
             unsaid.since = None;
             if done.merged.is_empty() {
@@ -1062,16 +1069,18 @@ enum OnMain {
 
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
 /// those that conflict falling. The run is said on the remote first,
+/// as one begun `now`,
 /// for every other room (`elsewhere`), and a train that can't say so
 /// cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     mergings: &[Merging],
+    now: u64,
 ) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
-    if let Err(why) = elsewhere::put_up(root, git, &base, crate::state::now()) {
+    if let Err(why) = elsewhere::put_up(root, git, &base, now) {
         return Ok(OnMain::Unsaid(why));
     }
     let done = cut(git, &base, mergings)?;

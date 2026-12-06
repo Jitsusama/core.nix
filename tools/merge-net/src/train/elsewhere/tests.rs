@@ -9,11 +9,12 @@ use std::time::Duration;
 
 use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
-    FETCH_WITHIN, OnMain, STOPPED, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin, checkout_in,
-    cut_for_a_run, cut_on_main, fell, folder, rider_at, unsays, way, within,
+    FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid, begin,
+    checkout_in, cut_for_a_run, cut_on_main, fell, folder, rider_at, unsays, way, way_by, within,
 };
 use super::*;
 
+mod fall;
 mod kept;
 
 /// A stand-in remote holding main, the state folder of a train whose
@@ -141,7 +142,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     let (remote, state, main) = room("elsewhere-before-the-cut");
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, |_| false);
-    let cut = cut_on_main(&state, &git, &[]);
+    let cut = cut_on_main(&state, &git, &[], NOW);
     let up = refs_up(&remote);
     assert!(
         matches!(&cut, Ok(OnMain::Cut(base, _)) if base == &main)
@@ -169,7 +170,7 @@ fn a_runs_ref_is_up_on_the_remote_before_its_candidate_is_cut() {
     // A remote that takes no push and lists nothing: nothing is cut.
     let asked = RefCell::new(Vec::new());
     let git = asking(&state, &asked, reaches);
-    let cut = cut_on_main(&state, &git, &[]);
+    let cut = cut_on_main(&state, &git, &[], NOW);
     let said = asked.borrow().clone();
     assert!(
         matches!(cut, Ok(OnMain::Unsaid(_))) && !said.iter().any(|ask| ask.starts_with("checkout")),
@@ -460,7 +461,13 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
     let aboard_now = || [&head, &unknown].map(|rider| rider_at(&state, rider).is_some());
     for (after, paused) in [(0, 1), (UNTAKEN_FOR - 1, 2)] {
         clock.set(NOW + after);
-        let cut = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+        let cut = cut_for_a_run(
+            &state,
+            &refuses,
+            &turn_of(&[&head]),
+            &mut unsaid,
+            &mut Splitting::default(),
+        );
         assert!(
             matches!(cut, Ok(None))
                 && *pauses.borrow() == vec![UNTAKEN_PAUSE; paused]
@@ -474,7 +481,13 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
         );
     }
     clock.set(NOW + UNTAKEN_FOR);
-    let cut = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    let cut = cut_for_a_run(
+        &state,
+        &refuses,
+        &turn_of(&[&head]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
     let why = fell(&state, &head).unwrap_or_default();
     assert!(
         matches!(cut, Ok(None))
@@ -496,7 +509,13 @@ fn a_train_that_cant_say_it_runs_pauses_and_lets_its_riders_fall_once_that_lasts
     // The wait is counted afresh after a fall.
     aboard(&state, &head);
     clock.set(NOW + UNTAKEN_FOR + 1);
-    let again = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    let again = cut_for_a_run(
+        &state,
+        &refuses,
+        &turn_of(&[&head]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
     assert!(
         matches!(again, Ok(None)) && pauses.borrow().len() == 3 && aboard_now() == [true, true],
         "a train whose riders fell didn't count its wait afresh for the next: {again:?}, \
@@ -526,20 +545,53 @@ fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
     let mut unsaid = Unsaid::by(&now, &pause);
     let refuses = asking(&state, &asked, |arguments| arguments[0] == "push");
     let takes = asking(&state, &asked, |_| false);
-    let first = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
+    let first = cut_for_a_run(
+        &state,
+        &refuses,
+        &turn_of(&[&head]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
     clock.set(NOW + 1);
-    let cut = cut_for_a_run(&state, &takes, &turn_of(&[&head]), &mut unsaid);
+    let cut = cut_for_a_run(
+        &state,
+        &takes,
+        &turn_of(&[&head]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
+    let merged = [head.clone()];
     assert!(
         matches!(first, Ok(None))
-            && matches!(&cut, Ok(Some((base, done))) if base == &main && done.merged == [head.clone()])
+            && matches!(&cut, Ok(Some((base, done))) if base == &main && done.merged == merged)
             && pauses.borrow().len() == 1,
         "a train that could say it runs didn't cut its rider on main, or paused: {first:?}, \
          {cut:?}, pauses {:?}",
         pauses.borrow()
     );
+    // The time in the name is what a reader holds the ref to its
+    // age by, so it is the given clock's as the cut was asked.
+    let whens: Vec<_> = names_up(&remote).iter().map(|name| began(name)).collect();
+    assert_eq!(
+        whens,
+        [Some(NOW + 1)],
+        "the ref of a run cut a second after {NOW} isn't named for when it was cut"
+    );
     clock.set(NOW + UNTAKEN_FOR);
-    let later = cut_for_a_run(&state, &refuses, &turn_of(&[&head]), &mut unsaid);
-    let none = cut_for_a_run(&state, &takes, &turn_of(&[]), &mut unsaid);
+    let later = cut_for_a_run(
+        &state,
+        &refuses,
+        &turn_of(&[&head]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
+    let none = cut_for_a_run(
+        &state,
+        &takes,
+        &turn_of(&[]),
+        &mut unsaid,
+        &mut Splitting::default(),
+    );
     assert!(
         matches!(later, Ok(None))
             && matches!(none, Ok(None))
@@ -569,7 +621,7 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
     let before = put_up(&state, &takes, &main, 100).unwrap();
     asked.borrow_mut().clear();
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
-    let cut = cut_on_main(&state, &refuses, &[]);
+    let cut = cut_on_main(&state, &refuses, &[], NOW);
     let asks = asked.borrow();
     let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
     assert!(
@@ -643,7 +695,13 @@ fn a_ref_no_run_follows_is_taken_back_unless_the_train_holds_the_right_of_way() 
         let (now, pause) = (|| clock.get(), |_: Duration| ());
         let mut unsaid = Unsaid::by(&now, &pause);
         let takes = asking(&state, &asked, |_| false);
-        let cut = cut_for_a_run(&state, &takes, &turn_of(&[]), &mut unsaid);
+        let cut = cut_for_a_run(
+            &state,
+            &takes,
+            &turn_of(&[]),
+            &mut unsaid,
+            &mut Splitting::default(),
+        );
         let (up, stands) = (names_up(&remote), usize::from(held));
         assert!(
             matches!(cut, Ok(None)) && up.len() == stands && names_kept(&state) == up,

@@ -123,7 +123,7 @@ fn a_second_push_the_remote_refuses_cuts_nothing_and_keeps_no_name() {
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     for (try_, pushes) in [("first", 2), ("second", 1)] {
         asked.borrow_mut().clear();
-        let cut = cut_on_main(&state, &refuses, &[]);
+        let cut = cut_on_main(&state, &refuses, &[], NOW);
         let asks = asked.borrow();
         let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
         let said = |why: &str| why.contains(DENIED) && why.contains("can never cut");
