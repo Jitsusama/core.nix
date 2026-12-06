@@ -76,6 +76,7 @@ impl Guard {
             last: None,
             failed: None,
             passing: None,
+            started: BTreeSet::new(),
             saved_at: None,
             save_refused: None,
             written: None,
@@ -219,6 +220,8 @@ impl Guard {
 
     pub fn step(&mut self, tick: &Tick, senses: &Senses) -> io::Result<()> {
         self.stepped = Instant::now();
+        // A pass a stop cut short ended with the step it began in.
+        self.started.clear();
         // Once: what it resumes it journals as ended, so looking again
         // would only re-read the journal every step to find nothing.
         if !self.resumed {
