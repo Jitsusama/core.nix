@@ -684,6 +684,28 @@ mod tests {
         serde_json::from_value(said).expect("a machine")
     }
 
+    /// What the view draws of `machine`, in the table and of it alone.
+    fn drawn_both(machine: &Machine) -> String {
+        [
+            table(std::slice::from_ref(machine), &[], &look(200)),
+            one(machine, &look(200)),
+        ]
+        .concat()
+    }
+
+    /// `said` as it is kept once its link dropped and a new one was
+    /// let in, before its node says the machine again.
+    fn back_in_reach(said: &Machine) -> Machine {
+        use crate::store::Store as _;
+        let store = crate::store::memory::Memory::default();
+        store.put_machine(said).expect("kept");
+        crate::store::out_of_reach(&store, &said.name, 7, None);
+        let _ = crate::store::reached(&store, &said.name);
+        (store.machines().into_iter())
+            .find(|one| one.name == said.name)
+            .expect("it is kept")
+    }
+
     // A build a full room's door turns away runs on the room beside
     // it. Where it went is said under the table while it goes, and of
     // one machine asked for by name whenever it has taken any, so the
@@ -742,35 +764,18 @@ mod tests {
         ] {
             let mut far = said.clone();
             far.state = state;
-            let drawn = [
-                table(std::slice::from_ref(&far), &[], &look(200)),
-                one(&far, &look(200)),
-            ]
-            .concat();
+            let drawn = drawn_both(&far);
             assert!(!drawn.contains("beside"), "none of one unreached: {drawn}");
         }
         // Nor of one back in reach over a new link, until its node says
         // the machine again: what it said before the link dropped may
         // be another run of its node's, which has taken none.
-        {
-            use crate::store::Store as _;
-            let store = crate::store::memory::Memory::default();
-            store.put_machine(&running).expect("kept");
-            crate::store::out_of_reach(&store, "kestrel", 7, None);
-            let _ = crate::store::reached(&store, "kestrel");
-            let back = (store.machines().into_iter())
-                .find(|one| one.name == "kestrel")
-                .expect("it is kept");
-            let drawn = [
-                table(std::slice::from_ref(&back), &[], &look(200)),
-                one(&back, &look(200)),
-            ]
-            .concat();
-            assert!(
-                back.state == Readiness::Ready && !drawn.contains("beside"),
-                "none of one whose node has yet to say it again: {drawn}"
-            );
-        }
+        let back = back_in_reach(&running);
+        let drawn = drawn_both(&back);
+        assert!(
+            back.state == Readiness::Ready && !drawn.contains("beside"),
+            "none of one whose node has yet to say it again: {drawn}"
+        );
         // Another machine's word is bounded where it is read: a room
         // with none going, one not named as a machine is and any past
         // sixteen are left out.
