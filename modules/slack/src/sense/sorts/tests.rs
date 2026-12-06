@@ -366,6 +366,21 @@ fn an_answer_of_what_a_conversation_holds_unsays_what_its_sort_would() {
     );
 }
 
+/// What `sorts` says now of an answer gone astray.
+fn said(sorts: &mut Sorts) -> String {
+    let mut notes = Vec::new();
+    sorts.tells(&mut notes);
+    String::from_utf8(notes).expect("text")
+}
+
+/// Turns the asking rounds in which no second answer gone astray is
+/// said.
+fn quiet_out(sorts: &mut Sorts) {
+    for _ in 0..RESTS_UNSAID {
+        sorts.turned();
+    }
+}
+
 #[test]
 fn only_an_answer_of_the_ask_a_stop_was_at_unsays_it() {
     let (at, sibling) = (thread("000200"), thread("000100"));
@@ -436,11 +451,6 @@ fn a_second_stop_at_another_ask_of_a_conversation_rests_all_of_it() {
 
 #[test]
 fn the_first_answer_of_another_conversation_than_asked_is_said_by_the_id_asked() {
-    let said = |sorts: &mut Sorts| {
-        let mut notes = Vec::new();
-        sorts.tells(&mut notes);
-        String::from_utf8(notes).expect("text")
-    };
     let mut sorts = Sorts::default();
     let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
     assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
@@ -458,7 +468,7 @@ fn the_first_answer_of_another_conversation_than_asked_is_said_by_the_id_asked()
     let told = said(&mut sorts);
     assert!(
         told.starts_with("<4>Slack, asked what the conversation C5 is, answered of another")
-            && told.ends_with("Only the first is said\n")
+            && told.ends_with("and Slack has answered of one asked\n")
             && !told.contains("C8"),
         "the first Slack answered of another than asked is said, by the id asked: {told}"
     );
@@ -466,8 +476,54 @@ fn the_first_answer_of_another_conversation_than_asked_is_said_by_the_id_asked()
     assert_eq!(
         (said(&mut sorts), said(&mut sorts)),
         (String::new(), String::new()),
-        "and no other while the daemon runs, so a Slack whose answers changed shape \
-         fills no journal"
+        "and no other straight after, so a Slack whose answers changed shape fills no \
+         journal"
+    );
+}
+
+#[test]
+fn an_answer_gone_astray_is_said_again_once_slack_answered_of_one_asked_and_rounds_went_by() {
+    let channel = json!({"ok": true, "channel": {"id": "C4", "is_channel": true}});
+    let astray = |sorts: &mut Sorts, id: &str| {
+        assert_eq!(
+            sorts.took(id, Some(&channel)),
+            Err(Short::Unread),
+            "an answer of C4 sorts no {id}"
+        );
+        said(sorts)
+    };
+    let mut sorts = Sorts::default();
+    assert!(
+        astray(&mut sorts, "C5").contains("the conversation C5 is"),
+        "the first gone astray is said"
+    );
+    quiet_out(&mut sorts);
+    assert_eq!(
+        astray(&mut sorts, "C6"),
+        "",
+        "Slack has answered of none asked since, so its answers have the shape that \
+         was said still, however many rounds went by"
+    );
+    assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    let told = astray(&mut sorts, "C7");
+    assert!(
+        told.contains("the conversation C7 is"),
+        "Slack answered of one asked since the last was said, so one gone astray now \
+         is news and is said by its id: {told}"
+    );
+    assert_eq!(sorts.took("C4", Some(&channel)), Ok(Sort::Channel));
+    assert_eq!(
+        astray(&mut sorts, "C8"),
+        "",
+        "one more within the rounds the last is asked again in is not said, so a \
+         Slack that answers some and not others says one line in that many rounds"
+    );
+    quiet_out(&mut sorts);
+    let told = astray(&mut sorts, "C9");
+    assert!(
+        told.contains("the conversation C9 is"),
+        "those rounds gone by, the answer of one asked that came within them counts: \
+         {told}"
     );
 }
 
