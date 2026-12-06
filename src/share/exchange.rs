@@ -2756,13 +2756,17 @@ const MOST_SIBLINGS: usize = 32;
 /// a machine again after waits that double to a minute, so one
 /// down half a minute is dialled next a minute after its link
 /// went, and one whose link stands a moment each time is dialled
-/// every minute: this is past two such waits and the dials
-/// between them. A room's node that starts again on a new build,
-/// or a link that drops and is dialled anew, is so back within
-/// it, and its place among the machines named isn't given to one
-/// that answers nothing and then taken back; and a node that
-/// stops, its links going one by one, names to no room the fewer
-/// it had left.
+/// every minute: this is past two such waits, with 28 looks over
+/// for the dials between them, which is enough where those fail
+/// fast. A room's node that starts again on a new build, or a
+/// link that drops and is dialled anew, is so back within it, and
+/// on every link that stood meanwhile its place among the
+/// machines named isn't given to one that answers nothing and
+/// then taken back; and a node that stops, its links going one by
+/// one, names to no room the fewer it had left. The count is each
+/// link's own and starts with the link: one made or dialled anew
+/// while another machine's link is gone knows nothing of that
+/// machine, and names it by name alone until it links again.
 const LINKED_STAYS: u32 = 150;
 
 /// The [`MOST_SIBLINGS`] of `names` an end says of one quest where
@@ -2865,9 +2869,9 @@ impl Cuts {
     /// is `linked` ([`linked_first`]). The log is told of the
     /// `first` quest of each cut a look makes: the first time a
     /// link makes that cut, and again each time the cut names more
-    /// or fewer machines by a link than the log last said, so it
-    /// says no line twice while nothing moves, however many quests
-    /// are cut.
+    /// or fewer machines by a link than the log last said, or more
+    /// or fewer are linked past those named, so it says no line
+    /// twice while nothing moves, however many quests are cut.
     fn cut(
         &mut self,
         (which, id, other): (usize, &str, &str),
@@ -3736,8 +3740,8 @@ impl Exchange {
     /// serves it as a worker, which is given its quests one by one:
     /// no more than [`MOST_SIBLINGS`] a quest, those a link here
     /// reaches now and then the first by name ([`linked_first`]), a
-    /// cut logged once a link and again as it names more or fewer
-    /// by a link ([`Cuts::cut`]). A machine made for the person is
+    /// cut logged once a link and again as the counts it says move
+    /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
     /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
@@ -3828,8 +3832,8 @@ impl Exchange {
     /// than [`MOST_SIBLINGS`] machines a quest, those among `linked`
     /// and then the first by name ([`linked_first`]), and no more
     /// than [`MOST_REACHED`] quests reached, the first by id, each
-    /// cut logged once a link, and a cut of machines again as it
-    /// names more or fewer by a link ([`Cuts::cut`]).
+    /// cut logged once a link, and a cut of machines again as the
+    /// counts it says move ([`Cuts::cut`]).
     ///
     /// Every machine with marks is judged for every quest said that
     /// it wasn't given, and the other end for every quest given to

@@ -4262,11 +4262,16 @@ that links later is named on the next look to the rooms that had
 their names, not ten on, since a node that starts again dials its
 rooms one after another and may go before the first of them is told
 the rest. A machine whose link went counts as linked for 150 looks
-more, two minutes and a half where each look takes its second and
-past two of the waits a node leaves between its dials of a machine,
-so a room's node that starts again, or a link dialled anew, moves
-nothing, and a node that stops tells no room the fewer links it had
-left; after them it gives its place back. A set that names the same
+more, two minutes and a half where each look takes its second: past
+two of the waits a node leaves between its dials of a machine, with
+28 seconds over for the dials between them. A room's node that
+starts again, or a link dialled anew within them, so moves nothing
+on the links that stood meanwhile, and a node that stops tells no
+room the fewer links it had left; after them the machine gives its
+place back. The looks are each link's own count and start with the
+link, so a link made or dialled anew while another machine's link
+is gone names that machine by name alone until it links again, as
+a node that starts again does. A set that names the same
 machines is not said again, so where 32 or fewer were given a quest
 a link that comes or goes says nothing. What a room is told so says
 which of the machines beside it its maker's node keeps a link to,
