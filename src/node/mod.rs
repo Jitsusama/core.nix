@@ -4217,8 +4217,9 @@ struct Said {
     /// Told as any of the sessions, the machines or the receptors are,
     /// whose records the cells are made of.
     cells: watch::Sender<u64>,
-    /// Told as the messages are, whose ties they make, and each minute,
-    /// as a message leaves a tie's hour or its day.
+    /// Told as the messages are, whose ties they make, as a find's
+    /// feeding of a cell counts, and each minute, as a message or a
+    /// feeding leaves a tie's hour or its day.
     ties: watch::Sender<u64>,
     /// Told as the sessions or the quests are, whose ends it tells, and
     /// each minute, as an end settles or leaves its day.
@@ -4680,8 +4681,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.said.forages.subscribe()),
             // A cell's purpose shows with its next murmur.
             murmur::KIND => Some(self.murmurs.told()),
-            // A tie moves as its messages come, and as one leaves its hour
-            // or its day, which the minute's tick tells.
+            // A tie moves as its messages come, as a find feeds a cell,
+            // and as either leaves its hour or its day, which the minute's
+            // tick tells.
             tie::KIND => Some(self.said.ties.subscribe()),
             // A cell is fed, or a feeding leaves its ten minutes, as the
             // node's feeding pass says.
@@ -7655,9 +7657,15 @@ impl<S: Store> Shared<S> {
     /// The ties between the realm's cells, and each cell's talk, as the
     /// messages held say of the last day, taken shared while the node is
     /// locked and folded once it is let go, since a fold of a busy day
-    /// takes milliseconds that every other reader would wait out.
+    /// takes milliseconds that every other reader would wait out. Beside
+    /// them, what each receptor here fed which cell (`sensed::Tied`),
+    /// which no network is woven of.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.ties_named(&self.who(), jiff::Timestamp::now().as_millisecond())
+        let now = jiff::Timestamp::now().as_millisecond();
+        let who = self.who();
+        let mut made = self.ties_named(&who, now);
+        made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
+        made
     }
 
     /// Each name a cell goes by, by that name, as its ties name it: each
@@ -7680,10 +7688,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// Each subject the realm's running cells declare, and its hubs, the
-    /// cells heard least lately first, by their own talk ([`hub::heard`]).
+    /// cells heard least lately first, by their own talk ([`hub::heard`]):
+    /// the ties of talk alone, so what a receptor fed is no cell's talk.
     fn hub_records(&self) -> BTreeMap<String, daemon::Record> {
+        let now = jiff::Timestamp::now().as_millisecond();
         let heard: HashMap<String, f64> = self
-            .tie_records()
+            .ties_named(&self.who(), now)
             .into_values()
             .filter_map(|record| hub::heard(&serde_json::from_str(record.as_str()).ok()?))
             .collect();

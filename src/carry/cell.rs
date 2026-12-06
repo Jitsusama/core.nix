@@ -111,7 +111,7 @@ pub fn arrived(path: &Path, session: &str) -> Option<Brought> {
 /// Whether `cell` is a name a tie's key could hold at an end: as the
 /// mesh's addresses are, uppercase, and never the `~` that joins a
 /// pair.
-fn named(cell: &str) -> bool {
+pub(crate) fn named(cell: &str) -> bool {
     !cell.is_empty()
         && cell.len() <= NAME_MOST
         && cell
@@ -287,7 +287,9 @@ pub fn formed_of(presence: &Value, formed: &[Value]) -> Vec<Value> {
 /// What the cell of the session `session`, going by `address`, brings
 /// of `ties`, every tie record the node holds. An address holding the
 /// `~` a pair's key joins its two cells with can't be told from a pair,
-/// so its cell brings none.
+/// so its cell brings none. A tie whose other end no cell could go by,
+/// as a receptor's is, says what fed the cell where it was, so it
+/// stays there.
 #[must_use]
 pub fn brought(session: &str, address: &str, ties: &[Value]) -> Brought {
     let cell = address.to_ascii_uppercase();
@@ -300,8 +302,9 @@ pub fn brought(session: &str, address: &str, ties: &[Value]) -> Brought {
     };
     let at_an_end = |tie: &&Value| {
         key(tie).is_some_and(|key| {
-            key.split_once('~')
-                .is_some_and(|(one, other)| one == cell || other == cell)
+            key.split_once('~').is_some_and(|(one, other)| {
+                (one == cell && named(other)) || (other == cell && named(one))
+            })
         })
     };
     Brought {
@@ -402,6 +405,23 @@ mod tests {
             (0, None, 0),
             "no ties or formed networks said is none; another's talk isn't its own"
         );
+    }
+
+    #[test]
+    fn a_cell_brings_no_tie_to_a_receptor_that_fed_it_where_it_was() {
+        let ties = [
+            json!({"key": "tie:HARBOR~KELP01", "kind": "tie", "strength": 1.0}),
+            json!({"key": "tie:HARBOR~receptor:slack@skiff", "kind": "tie", "strength": 9.0}),
+            json!({"key": "tie:HARBOR", "kind": "tie", "ties": 1}),
+        ];
+        let leaving = brought("s-harbour", "HARBOR", &ties);
+        let keys: Vec<Option<&str>> = leaving.ties.iter().map(|tie| tie["key"].as_str()).collect();
+        assert_eq!(
+            keys,
+            [Some("tie:HARBOR~KELP01")],
+            "a tie to this machine's receptor is of no other machine, so it stays"
+        );
+        assert!(leaving.talk.is_some(), "and the cell's own talk still goes");
     }
 
     #[test]

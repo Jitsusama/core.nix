@@ -299,6 +299,8 @@ pub(super) struct Found {
     pub refused: usize,
     /// Why, for the first few of them, each said once.
     pub why: Vec<String>,
+    /// The address of each cell a record of whose moved.
+    pub fed: BTreeSet<String>,
 }
 
 impl Found {
@@ -527,6 +529,7 @@ impl Tray {
             for record in records.values_mut() {
                 if record.take(&event, ends, &at, *seq + 1) {
                     *seq += 1;
+                    found.fed.insert(record.cell.clone());
                 }
             }
             let kept = Kept {
@@ -689,6 +692,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (client, processes) = (self.client, self.processes.clone());
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
+        let receptor = source.clone();
         let taken = tokio::task::spawn_blocking(move || {
             asker::persons_own(client, &processes, "say what a receptor found")?;
             let found = sensing.tray.found(&source, &lines, now)?;
@@ -697,6 +701,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (found, unrested) = taken
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
+        self.tie_fed(&receptor, &found.fed, now);
         if let Some(line) = unrested {
             said!("{line}");
         }
@@ -785,4 +790,6 @@ mod rest;
 mod source;
 #[cfg(test)]
 mod tests;
+mod tied;
 mod wait;
+pub(super) use self::tied::Tied;
