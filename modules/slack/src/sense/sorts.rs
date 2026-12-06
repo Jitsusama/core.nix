@@ -19,6 +19,8 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::Value;
+
 use super::unit::{Listed, Sort, sort_of};
 use super::{RESTS_UNREAD, Short, short};
 use crate::{Account, Slack};
@@ -60,20 +62,27 @@ impl Sorts {
         self.unsaid.contains_key(id)
     }
 
-    /// Takes that Slack said `id` is of `sort`.
-    pub fn learn(&mut self, id: &str, sort: Sort) {
+    /// Takes that Slack said `id` is of `sort`: its word alone, which
+    /// only [`Sorts::took`] and this module's cases hand it.
+    pub(super) fn learn(&mut self, id: &str, sort: Sort) {
         self.learned.insert(id.to_owned(), sort);
     }
 
     /// Asks Slack what sort of conversation `id` is and keeps what it
-    /// answers. One it won't say the sort of rests, and is unread; a
-    /// stop keeps nothing, but for the second running at one `id`,
-    /// which rests it.
+    /// answers ([`Sorts::took`]).
     pub fn asked(&mut self, slack: &Slack, account: &Account, id: &str) -> Result<Sort, Short> {
         let said = slack
             .ask(account, "conversations.info", &[("channel", id)])
             .ok();
-        let sort = match said.as_ref().map(short) {
+        self.took(id, said.as_ref())
+    }
+
+    /// Keeps what Slack `said` when asked what sort of conversation
+    /// `id` is, none where it gave no answer. One it won't say the sort
+    /// of rests, and is unread; a stop keeps nothing, but for the
+    /// second running at one `id`, which rests it.
+    pub(super) fn took(&mut self, id: &str, said: Option<&Value>) -> Result<Sort, Short> {
+        let sort = match said.map(short) {
             None | Some(Some(Short::Stop)) => {
                 if self.stopped_at.as_deref() == Some(id) {
                     self.stopped_at = None;
@@ -84,7 +93,7 @@ impl Sorts {
                 return Err(Short::Stop);
             }
             Some(Some(_)) => None,
-            Some(None) => said.as_ref().and_then(sort_of),
+            Some(None) => said.and_then(sort_of),
         };
         self.stopped_at = None;
         let Some(sort) = sort else {
