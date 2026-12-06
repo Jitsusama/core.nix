@@ -253,7 +253,9 @@ enum Taken {
     ThePersons,
     /// As the person's, relayed by the machine kept as having made this.
     ItsMakers,
-    /// As an agent's; `kept` where this machine keeps which one made it.
+    /// As an agent's; `kept` where this machine's record of which
+    /// one made it ruled it out, as it does every relay there but a
+    /// carry's arrival where no person works.
     AnAgents { kept: bool },
 }
 
@@ -8121,8 +8123,9 @@ impl<S: Store> Shared<S> {
         here.kit = self.given_kit().and_then(start::Kit::said);
         here.fences_held = self.fences_held;
         // Where a person works, their link's end relays an arrival as
-        // theirs, in the fence it declares; a room keeps a proven
-        // relay's where its agent fence opens nothing
+        // theirs, in the fence it declares; a room, and a machine
+        // that keeps which one made it, keeps a proven relay's where
+        // its agent fence opens nothing
         // ([`Self::relayed_as_an_agents`]).
         here.arrival_fence = self.keeps_an_arrivals_fence().into();
         // Only how the node was started tells it, so it says so: a node
@@ -13557,8 +13560,8 @@ impl<S: Store> Shared<S> {
 
     /// How a relay taken as an agent's says it was judged, and why it
     /// was taken so ([`Self::relayed_as_an_agents`]): its asker judged
-    /// `by` under `claims`, on a machine that keeps which one made it
-    /// where `kept`.
+    /// `by` under `claims`, ruled out by this machine's record of
+    /// which one made it where `kept`.
     fn taken_as_an_agents(&self, by: By, claims: &[String], kept: bool) -> (String, String) {
         let unattended = self.processes.is_unattended();
         let judged = if kept && !unattended {
@@ -13567,13 +13570,13 @@ impl<S: Store> Shared<S> {
             let unclaimed = asker::unclaimed_because(self.client, &self.processes);
             judged_as(by, claims, unclaimed)
         };
-        let why = if unattended {
-            "no person works on this machine, so its link's end can't be told from an \
-             agent's login"
-                .to_owned()
-        } else if kept {
+        let why = if kept {
             "this machine keeps which one made it, and its link's end didn't say that \
              one relayed this"
+                .to_owned()
+        } else if unattended {
+            "no person works on this machine, so its link's end can't be told from an \
+             agent's login"
                 .to_owned()
         } else {
             format!("this asker is judged {by}, so it relays nothing as the person's")
@@ -13715,15 +13718,18 @@ impl<S: Store> Shared<S> {
 
     /// Whether this node could start a carried session's arrival in the
     /// fence it declares, as it says of itself
-    /// ([`facts::Machine::arrival_fence`]): where a person works, whose
-    /// link's end relays it as theirs, and on a room that could keep a
-    /// proven relay's ([`Self::relayed_as_an_agents`]), as far as can be
+    /// ([`facts::Machine::arrival_fence`]): where a person works on a
+    /// machine that keeps none as having made it, whose link's end
+    /// relays it as theirs, and on a room, or a machine that keeps a
+    /// maker ([`Self::keeps_a_maker`]) and so takes a room beside's
+    /// arrival as a room does, that could keep a proven relay's
+    /// ([`Self::relayed_as_an_agents`]), as far as can be
     /// told ahead of one: its agent fence opens nothing, its kernel can
     /// prove a link's end ([`link_end::speaks_for_a_link`]), as a Mac's
     /// can't, and the fences its sessions were seen in can be told, since
     /// it raises every arrival to strict where they can't.
     fn keeps_an_arrivals_fence(&self) -> bool {
-        !self.processes.is_unattended()
+        (!self.processes.is_unattended() && !self.keeps_a_maker())
             || (self.opens_nothing()
                 && matches!(self.processes.kernel(), Processes::Folder(_))
                 && self.fences.strictest("").is_ok())
@@ -14177,13 +14183,17 @@ impl<S: Store> Shared<S> {
     /// where its link's end says the maker sent it
     /// ([`Self::is_its_makers`]), whatever its node says of who works
     /// there. A record that can't be read is one kept, so a fault
-    /// reading it makes nothing the person's; one naming no machine is
-    /// none kept, as the link's end reads it. A machine that declares
+    /// reading it makes no other machine's relay the person's, and
+    /// leaves its maker's to what its link's end read of the record;
+    /// one naming no machine is none kept, as the link's end reads
+    /// it. A machine that declares
     /// itself no worker keeps none by this, whatever its record says:
     /// an end that dials the person's own machine may say first that
     /// it made it, and that word must not turn what the person's
     /// other machines relay there into an agent's. A declaration that
-    /// can't be read is a worker's, as the stricter reading.
+    /// can't be read, or that isn't there, is a worker's: the
+    /// stricter reading of every other machine's relay, which leaves
+    /// the maker's to its link's end as well.
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
@@ -14252,7 +14262,9 @@ impl<S: Store> Shared<S> {
                 By::Person => By::Agent(crate::declared::Kind::Strict),
                 By::Agent(_) => by,
             };
-            (Taken::AnAgents { kept: true }, by)
+            // A carry's arrival where no person works was never
+            // weighed by the maker's word, so it is said as before.
+            (Taken::AnAgents { kept: !looked_at }, by)
         };
         Ok((taken, (by, claims, charged)))
     }

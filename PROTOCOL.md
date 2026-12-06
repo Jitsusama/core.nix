@@ -5919,11 +5919,12 @@ faking a link.
 
 Its `arrives_as_declared` is `true` where its node could start a
 carried session's arrival, relayed over a link its key proved, in the
-fence the arrival declares: a machine a person works at, where the
-link's end relays it as the person's, and one where no person works
-that keeps a proven relay's fence (see The Socket), whose kernel can
-prove a link's end and whose record of the fences its sessions were
-seen in can be read. It is absent where the node would start every
+fence the arrival declares: a machine a person works at that keeps
+none as having made it, where the link's end relays it as the
+person's, and one where no person works, or that keeps which machine
+made it, that keeps a proven relay's fence (see The Socket), whose
+kernel can prove a link's end and whose record of the fences its
+sessions were seen in can be read. It is absent where the node would start every
 arrival strict, and from a node too old to say. It says what the node
 could do, not what it will: an arrival is still started strict where
 it declares no fence on a machine no person works at, and raised
