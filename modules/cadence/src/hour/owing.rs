@@ -99,8 +99,10 @@ fn quoted(text: &str) -> String {
 /// What a routed line names, by what stays while it's red: a cell by its
 /// address, the first word of a line that goes on to say how long it's
 /// been idle; a report by its quest and id, before how long ago it was
-/// drafted; and anything else, as a file by its path, by its whole
-/// line. A parent's children are named apart (see `names_of`).
+/// drafted; a file changes share by its path, before how many of the
+/// day's changes touched it, which moves with each merge; and anything
+/// else, as a file by its path, by its whole line. A parent's children
+/// are named apart (see `names_of`).
 /// A whole line that changes as it waits asks again, which is noise; a
 /// name shared by two things would leave the second unasked, so a line
 /// not known to open with its cell never takes its first word, though a
@@ -112,6 +114,10 @@ fn name_of(key: &str, line: &str) -> String {
     } else if key == REPORTS {
         line.split_once(", drafted ")
             .map_or(line, |(named, _)| named)
+            .to_owned()
+    } else if key.rsplit(':').next() == Some(SHARED_FILES) {
+        line.rsplit_once(": ")
+            .map_or(line, |(file, _)| file)
             .to_owned()
     } else {
         line.to_owned()
@@ -154,6 +160,11 @@ pub(super) fn address(word: &str) -> bool {
 /// The key of the reports drafted and never asked of, whose lines open
 /// with their quest and report rather than a cell.
 const REPORTS: &str = "reports-unasked";
+
+/// The last part of the key of code-health's measure of the files
+/// changes share, whose every line is a file's path and then, after
+/// `: `, how many of the day's changes touched it.
+const SHARED_FILES: &str = "shared-files";
 
 /// The measures whose every line opens with the cell it's of: a cell
 /// idle, one parked on a quest that's done, and one the map draws wrong.
@@ -808,10 +819,12 @@ const CHANGES_CLOSE: &str = "its figure is back in or it names none of yours";
 /// went late beside a session that couldn't close it. A change's line
 /// stays as it is while it is named, so one named again within the day
 /// is held by that day (`unheard`). Not so the files changes share,
-/// the third of those measures: a shared file's line says how many of
-/// the day's changes touched it, which moves with each merge, so a file
-/// at the edge of shared would close and be asked of anew each time it
-/// crossed back, and its ask waits for its figure as any clean file's.
+/// the third of those measures: a file at the edge of shared leaves the
+/// measure's lines and comes back with each merge, so its ask waits for
+/// its figure as any clean file's does. That figure is the count of
+/// shared files, so one file's crossing can take it in and out too,
+/// and each file is named by its path alone (`name_of`), which the
+/// day holds whatever its line then counts.
 fn of_changes(m: &Measure) -> bool {
     m.key
         .rsplit(':')
@@ -2706,6 +2719,18 @@ mod tests {
             "a report wasn't named by its quest and id alone"
         );
         assert_eq!(
+            (
+                name_of("clean:core.nix:shared-files", "a: b.nix: 5 of 50 changes"),
+                name_of("clean:core.nix:long", "a: b.nix: 5 of 50 changes"),
+            ),
+            (
+                "a: b.nix".to_owned(),
+                "a: b.nix: 5 of 50 changes".to_owned()
+            ),
+            "a file changes share wasn't named by its whole path alone, or another \
+             measure's line was cut"
+        );
+        assert_eq!(
             miss_named("it froze, twice (2026-11-26T11:08:27-05:00), no test (yet), ever"),
             "it froze, twice (2026-11-26T11:08:27-05:00)",
             "a miss whose words hold a comma wasn't named through its time"
@@ -3668,17 +3693,20 @@ mod tests {
     }
 
     /// A shared file's line says how many of the day's changes touched it,
-    /// so it reads anew with each merge: closed the hour its file fell
-    /// under the share, its owner's ask would be filed afresh, and its
-    /// owner woken, each time the file crossed back. So it waits for the
-    /// repository's figure, as any clean file's does.
+    /// so it reads anew with each merge, and a file at the edge of the
+    /// share leaves the measure's lines and comes back. Closed on its
+    /// lines, or named by its whole line, its owner's ask was filed
+    /// afresh, and its owner woken, each time it crossed back. So the ask
+    /// waits for the figure, the count of shared files, and a file is
+    /// named by its path, which the day holds once the figure has been in.
     #[test]
     fn an_owners_drag_of_the_files_changes_share_waits_for_its_figure() {
-        let mut shared = measure("clean:core.nix:shared-files", Class::Clean, 3.0, Some(2.0));
-        shared.behind = vec![
-            "flake.nix: 5 of 50 changes · FLAKER".to_owned(),
-            "checks.nix: 9 of 50 changes · CHECKS".to_owned(),
-        ];
+        let lines = |these: &[&str]| these.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
+        let mut shared = measure("clean:core.nix:shared-files", Class::Clean, 2.0, Some(1.0));
+        shared.behind = lines(&[
+            "flake.nix: 5 of 50 changes · FLAKER",
+            "checks.nix: 9 of 50 changes · CHECKS",
+        ]);
         let mut ledger = Vec::new();
         let told = file(&mut ledger, &[shared.clone()], "2026-12-06", 1000);
         let said = told
@@ -3690,22 +3718,40 @@ mod tests {
                 && said.contains("closes by itself once its figure is back in."),
             "a drag of the files changes share spoke of changes, or of a close it hasn't: {said}"
         );
-        // The file falls under the share, the figure still past its target.
-        shared.behind.remove(0);
+        // One file falls under the share as another crosses over it, so
+        // the figure is still past its target.
+        shared.behind = lines(&[
+            "checks.nix: 9 of 51 changes · CHECKS",
+            "home.nix: 6 of 51 changes · HOMER",
+        ]);
         let dipped = file(&mut ledger, &[shared.clone()], "2026-12-06", 4600);
+        let whom: Vec<&str> = dipped.iter().map(|(whom, _)| whom.as_str()).collect();
         assert_eq!(
-            open_owners(&ledger),
-            ["CHECKS", "FLAKER"],
-            "a shared file's ask closed while the figure was past its target"
+            (open_owners(&ledger), whom),
+            (lines(&["CHECKS", "FLAKER", "HOMER"]), vec!["HOMER"]),
+            "a shared file's ask closed while the figure was past its target, or one \
+             whose line read anew was asked of again"
         );
-        // It crosses back, its line reading anew.
-        shared
-            .behind
-            .insert(0, "flake.nix: 6 of 52 changes · FLAKER".to_owned());
-        let back = file(&mut ledger, &[shared], "2026-12-06", 8200);
+        // A second falls under it: the figure is back in, and every ask closes.
+        shared.behind = lines(&["checks.nix: 9 of 52 changes · CHECKS"]);
+        shared.now = 1.0;
+        file(&mut ledger, &[shared.clone()], "2026-12-06", 8200);
         assert!(
-            dipped.is_empty() && back.is_empty(),
-            "a shared file at the edge of the share asked its owner anew: {dipped:?} {back:?}"
+            open_owners(&ledger).is_empty(),
+            "an ask of the shared files stayed open with their figure back in"
+        );
+        // Both cross back, every line's counts moved.
+        shared.behind = lines(&[
+            "flake.nix: 6 of 53 changes · FLAKER",
+            "checks.nix: 9 of 53 changes · CHECKS",
+            "home.nix: 6 of 53 changes · HOMER",
+        ]);
+        shared.now = 3.0;
+        let back = file(&mut ledger, &[shared], "2026-12-06", 11800);
+        assert!(
+            back.is_empty(),
+            "a shared file heard of within the day was asked of anew as its counts moved: \
+             {back:?}"
         );
     }
 
