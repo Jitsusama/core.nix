@@ -260,6 +260,7 @@ async fn end(store: Folders, machine: &str, stream: tokio::io::DuplexStream) -> 
         worker: false,
         named: None,
         way: None,
+        reached: None,
     };
     link::run(store, &realm, connection, None, None)
         .await

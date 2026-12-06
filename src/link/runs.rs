@@ -159,6 +159,8 @@ mod tests {
             from: Some("kestrel".to_owned()),
             asked_by: None,
             quest: None,
+            proven: false,
+            made: false,
         };
         let (back, mut said) = mpsc::unbounded_channel();
         let (_stop, stop) = oneshot::channel();

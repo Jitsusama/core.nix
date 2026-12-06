@@ -49,8 +49,19 @@ unsafe impl GlobalAlloc for Counting {
         // SAFETY: the caller keeps `realloc`'s contract, which this passes on.
         let made = unsafe { System.realloc(ptr, layout, new_size) };
         if !made.is_null() {
-            took(new_size);
-            gave(layout.size());
+            // A block grown is counted at both its sizes for the moment
+            // it moves, as the system may hold both to copy it. One cut
+            // down is counted as giving back what it lost: counted at
+            // both, a list read in place and cut to what it kept, as
+            // `collect` and `shrink_to_fit` cut one, told twice what it
+            // held, and a bar under that told nothing of what the code
+            // keeps.
+            if new_size > layout.size() {
+                took(new_size);
+                gave(layout.size());
+            } else {
+                gave(layout.size() - new_size);
+            }
         }
         made
     }

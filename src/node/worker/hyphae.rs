@@ -44,10 +44,10 @@
 //! never given, so none is asked on its own word, and a record that
 //! can't be looked at names none. What one of them answers is its own
 //! copy of the quest, as that room holds it. A room is told who else
-//! was given only the quests it is served itself, so this reads a
-//! quest the room was given whose files haven't come or can't be
-//! read; a quest under one it was given is still that machine's alone
-//! to answer.
+//! was given the quests it is served itself and, of those it reaches
+//! and isn't served, the first 256 by id, so this reads a quest the
+//! room was given whose files haven't come or can't be read, and a
+//! quest under one it was given from the room that holds it.
 //!
 //! A quest another machine answered is said with that machine, by
 //! the name the link that answered knows it by, so a reader knows
@@ -165,6 +165,16 @@ const WHY_SAID: usize = 200;
 /// How a link here too old to be asked for a quest is refused
 /// ([`crate::link::carried`]), which says nothing of the quest.
 const TOO_OLD: &str = "is too old to carry a quest's ask";
+
+/// How a link refuses a quest's ask for a machine whose own mycelium
+/// is older than that ask, and how that machine's end refuses one
+/// where it holds no node's socket or no shares to answer by
+/// ([`crate::link`], whose tests hold both): neither says anything
+/// of the quest, since that machine answers none at all.
+const ANSWERS_NONE: [&str; 2] = [
+    "is too old to answer a quest asked of it",
+    "answers no quest over this link",
+];
 
 /// Who the node's log says read, of a session in the hold `held`.
 fn session_in(held: &str) -> String {
@@ -381,8 +391,9 @@ async fn beside<S: Store>(shared: &Shared<S>, lender: &str, quest: &str, by: &st
 /// `lender`, the machine a node hangs from, is asked first, and alone
 /// where no machine is `beside`. Where some are, they are asked too,
 /// all at once, as soon as `lender` is known to say nothing of the
-/// quest ([`lenders`]: no link reaches it, its link dropped, or it
-/// can't answer now) or once it has said nothing for `after`. What
+/// quest ([`lenders`]: no link reaches it, its link dropped, it
+/// can't answer now, or it answers no quest at all) or once it has
+/// said nothing for `after`. What
 /// `lender` answers or refuses of the quest is taken where it comes
 /// before theirs or by when theirs is looked at, since it answers for
 /// more than they can. Once they are asked, the first of them to
@@ -473,9 +484,10 @@ pub(super) async fn far(
 /// stands; or why it said nothing of it. That is where its ask
 /// wasn't answered (no link reaches it, its link dropped, the wait
 /// ran out), where it or its link says it can't answer now and to
-/// `ask again`, and where its link here is too old to carry a
-/// quest's ask. Then the quest is as unanswered as with that machine
-/// asleep, so the machines beside are asked.
+/// `ask again`, where its link here is too old to carry a quest's
+/// ask, and where it answers no quest at all ([`ANSWERS_NONE`]).
+/// Then the quest is as unanswered as with that machine asleep, so
+/// the machines beside are asked.
 fn lenders(
     lender: &str,
     quest: &str,
@@ -484,6 +496,7 @@ fn lenders(
     match said {
         Err(unsent) => Err(unsent.why),
         Ok(Err(why)) if why.ends_with("ask again") || why.ends_with(TOO_OLD) => Err(why),
+        Ok(Err(why)) if ANSWERS_NONE.iter().any(|none| why.ends_with(none)) => Err(why),
         Ok(said) => Ok(answered(lender, quest, said)),
     }
 }

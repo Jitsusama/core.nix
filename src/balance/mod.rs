@@ -25,7 +25,8 @@
 //! them ([`Paid`]), which is no part of a machine's load, so the measures
 //! keep their name; a line kept before it was said lacks it. It says
 //! too whether those machines could carry their work on one fewer, or
-//! want one more ([`Pack`]), which nothing here acts on.
+//! want one more ([`Pack`]), which nothing here acts on; a watch holds
+//! that verdict too, for whatever does.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -45,7 +46,7 @@ mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
 
@@ -89,11 +90,12 @@ pub const STALE_SECONDS: i64 = 150;
 /// is out of balance.
 pub const IMBALANCE: f64 = 0.2;
 
-/// How many readings a [`Watch`] judges a flag over.
+/// How many readings a [`Watch`] judges a flag over, and the pack's
+/// verdict.
 pub const WINDOW: usize = 10;
 
 /// In how many of the last [`WINDOW`] readings a flag must be seen to be
-/// held.
+/// held, and the pack's verdict said.
 pub const HELD_FROM: usize = 8;
 
 /// In how few of the last [`WINDOW`] readings a held flag must be seen to
@@ -374,15 +376,20 @@ fn deviation(values: &[f64]) -> f64 {
 }
 
 /// Readings over time, holding each flag seen in most of the last
-/// [`WINDOW`] and letting it go once seen in few.
+/// [`WINDOW`] and letting it go once seen in few, and, for a follower
+/// ([`follow`]), the pack's verdict said now and in most of them.
 #[derive(Debug, Default)]
 pub struct Watch {
     seen: VecDeque<Vec<Flag>>,
     held: BTreeSet<Flag>,
+    packs: pack::Verdicts,
 }
 
 impl Watch {
-    /// Takes `reading` in, answering the flags held now.
+    /// Takes `reading` in, answering the flags held now. The pack's
+    /// verdict is held only through [`Watch::hold`], so a reading taken
+    /// in here alone, as a node's own while it eases itself, says none
+    /// held in its pack.
     pub fn take(&mut self, reading: &Reading) -> Vec<Flag> {
         self.seen.push_back(reading.flags.clone());
         while self.seen.len() > WINDOW {
@@ -403,6 +410,19 @@ impl Watch {
             .collect();
         self.held.iter().cloned().collect()
     }
+
+    /// Takes `reading` in and writes into it what is held now: its
+    /// flags ([`Watch::take`]) and, in its pack where it has one, what
+    /// is held of the verdict ([`pack::Verdicts::take`]), by the time
+    /// the reading says it was read at.
+    pub fn hold(&mut self, reading: &mut Reading) {
+        reading.held = Some(self.take(reading));
+        let at = reading.at.parse().ok();
+        let held = self.packs.take(reading.pack.as_deref(), at);
+        if let Some(pack) = reading.pack.as_mut() {
+            pack.held = Some(held);
+        }
+    }
 }
 
 /// The file in the balance folder holding the latest reading whole, for a
@@ -415,7 +435,7 @@ pub const NOW_FILE: &str = "now.json";
 /// # Errors
 ///
 /// When the day's file can't be written.
-pub fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
+fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
     let mut line = serde_json::to_vec(reading).map_err(io::Error::other)?;
     line.push(b'\n');
     // Appended in one write, so two writers' lines can't interleave.
@@ -436,7 +456,7 @@ pub fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Res
 /// # Errors
 ///
 /// When it can't be written; nothing is left beside it then.
-pub fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
+fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
     let whole = serde_json::to_vec(reading).map_err(io::Error::other)?;
     let writing = folder.join(format!("{NOW_FILE}.{}.new", std::process::id()));
     let written = fs::OpenOptions::new()
@@ -454,6 +474,37 @@ pub fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
         let _ = fs::remove_file(&writing);
     }
     written
+}
+
+/// Takes `reading` in for a follower: writes into it what `watch` holds
+/// ([`Watch::hold`]), keeps it as a line of `day` ([`keep`]), then whole
+/// as the latest ([`keep_latest`]), answering why the latest wasn't kept
+/// where it wasn't, since missing it a minute loses nothing the day's
+/// line doesn't keep.
+///
+/// # Errors
+///
+/// When the day's file can't be written.
+pub fn follow(
+    watch: &mut Watch,
+    folder: &Path,
+    reading: &mut Reading,
+    day: jiff::civil::Date,
+) -> io::Result<Option<io::Error>> {
+    watch.hold(reading);
+    keep(folder, reading, day)?;
+    Ok(keep_latest(folder, reading).err())
+}
+
+/// How long a follower rests after a reading that `took` this long, to
+/// read again `every` so long after it began: not at all after one
+/// that took as long or longer. Resting the whole of `every` each
+/// time, a follower of a node slow to answer read less often than each
+/// minute, and ten of its readings no longer fit in the ten minutes a
+/// verdict is held over ([`pack::Verdicts::take`]).
+#[must_use]
+pub fn rest(every: std::time::Duration, took: std::time::Duration) -> std::time::Duration {
+    every.saturating_sub(took)
 }
 
 #[cfg(test)]
@@ -893,6 +944,26 @@ mod tests {
             names,
             ["2026-11-16.jsonl", NOW_FILE],
             "nothing half-written left"
+        );
+    }
+
+    // A watch holds the pack's verdict over ten minutes, so a follower
+    // whose reading took seconds read each minute and those seconds:
+    // ten readings no longer fit in ten minutes, and on a node slow
+    // to answer, when one more is likeliest, none was ever held.
+    #[test]
+    fn a_follower_reads_again_a_minute_after_it_began() {
+        use std::time::Duration;
+        let (minute, seconds) = (Duration::from_secs(60), Duration::from_secs);
+        assert_eq!(
+            (rest(minute, seconds(7)), rest(minute, Duration::ZERO)),
+            (seconds(53), minute),
+            "it rests the minute less what the reading took"
+        );
+        assert_eq!(
+            (rest(minute, minute), rest(minute, seconds(75))),
+            (Duration::ZERO, Duration::ZERO),
+            "and not at all after one that took the minute or longer"
         );
     }
 

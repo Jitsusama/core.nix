@@ -41,11 +41,13 @@
 //! of sessions made by hand.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
+use crate::facts::Machine;
+use crate::store::folders::safe;
 use crate::store::{Presence, Reading};
 
 /// The field naming the machine a stub's session lives on, which only a
@@ -210,6 +212,64 @@ fn make(
     made
 }
 
+/// The machines each end of a link links itself, as each says them
+/// with its machine.
+#[derive(Debug, Default)]
+pub struct Linked {
+    /// Those this end found last ([`linked`]), which it says.
+    pub here: Vec<String>,
+    /// This end's machine as it last said it, kept only by an end that
+    /// says which machines it links, to say again as they move.
+    pub said: Option<Box<Machine>>,
+    /// Those the other end said last, as kept ([`links_heard`]).
+    pub there: BTreeSet<String>,
+    /// Whether the log was told that some it said were dropped, so it
+    /// is said once for as long as the link stands.
+    pub dropped: bool,
+}
+
+/// Keeps of `said`, the machines an end says it links itself, each
+/// that is a machine's name as a way's is ([`safe`]), [`MOST`] at
+/// most, and answers how many were dropped: what an end says is
+/// bounded where it is heard.
+pub fn links_heard(said: &mut Vec<String>) -> usize {
+    let all = said.len();
+    said.retain(|name| safe(name).is_ok());
+    said.truncate(MOST);
+    all - said.len()
+}
+
+/// The machine a link is with, as its stubs are chosen: its name,
+/// whether the link is one to a worker, and the machines it says tell
+/// it their sessions themselves ([`linked`]).
+#[derive(Clone, Copy)]
+pub struct There<'a> {
+    /// Its name.
+    pub name: &'a str,
+    /// Whether the link is one to a worker.
+    pub worker: bool,
+    /// The machines it said it links itself.
+    pub links: &'a BTreeSet<String>,
+}
+
+/// The machines whose own word of a living session is among
+/// `presences`, in reach now, but `there`: those this machine links
+/// itself, which an end whose node tells no stubs says to `there` with
+/// its machine, [`MOST`] at most, in the order of their names.
+pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
+    let names: BTreeSet<&str> = presences
+        .iter()
+        .filter(|presence| {
+            presence.lives
+                && presence.unreachable_since.is_none()
+                && presence.body.get(RELAYED_FROM).is_none()
+        })
+        .filter_map(|presence| presence.elsewhere.as_deref())
+        .filter(|machine| *machine != there)
+        .collect();
+    names.into_iter().take(MOST).map(str::to_owned).collect()
+}
+
 /// What `there` is told of `reading`'s sessions at `now`, in
 /// milliseconds since the epoch, as [`chosen`] says, each stub the one
 /// every link of its kind, a worker's or not, is told of that reading
@@ -217,8 +277,7 @@ fn make(
 /// machine, in the same measure.
 pub fn told_of(
     reading: &Reading,
-    there: &str,
-    worker: bool,
+    there: There<'_>,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
     linked: impl Fn(&str) -> Option<i64>,
@@ -228,7 +287,6 @@ pub fn told_of(
     chosen(
         (&reading.presences, &made),
         there,
-        worker,
         is_worker,
         told_before,
         linked,
@@ -248,10 +306,14 @@ pub fn told(
 ) -> Told {
     let now = super::now();
     let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs, now, |_| None));
+    let there = There {
+        name: there,
+        worker,
+        links: &BTreeSet::new(),
+    };
     chosen(
         (presences, &made),
         there,
-        worker,
         is_worker,
         told_before,
         |_| None,
@@ -259,12 +321,20 @@ pub fn told(
     )
 }
 
-/// What `there`, a link to a `worker` or not, is told of `presences` at
+/// What `there`, a link to a worker or not, is told of `presences` at
 /// `now`, each by the stub in its place in `made`, which holds none of
 /// a session that doesn't live, wasn't carried of late or is a stub
 /// already: a stub of each session living through another link, where
 /// `there` or the machine it lives on is a worker, as `is_worker` says,
 /// but none of `there`'s own, and none that is a stub already.
+///
+/// Nor is `there` told one of a machine it says it links itself, which
+/// tells it of the session by its own word, the nearer of the two: two
+/// rooms that link each other heard of each other's sessions twice.
+/// A machine with more sessions here than [`MOST_FROM`], in reach or
+/// standing, keeps its stubs all the same, since over their own link
+/// `there` may be told fewer of them than this node tells it, and
+/// other ones.
 ///
 /// One no link carries now, its machine out of reach, is told only
 /// where `told_before` says `there` holds its stub already, and only
@@ -295,8 +365,7 @@ pub fn told(
 /// and the rest go in the order of their ids.
 fn chosen(
     (presences, made): (&[Presence], &Made),
-    there: &str,
-    worker: bool,
+    there: There<'_>,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
     linked: impl Fn(&str) -> Option<i64>,
@@ -321,7 +390,7 @@ fn chosen(
             // would hold it on, has none of it, and it ends here all
             // the same, counted, and brings no look.
             if let Some(since) = presence.unreachable_since {
-                if new || machine == there || carried.contains(presence.session.as_str()) {
+                if new || machine == there.name || carried.contains(presence.session.as_str()) {
                     return None;
                 }
                 let stands = stub
@@ -347,9 +416,25 @@ fn chosen(
         lapsed: ended,
         ..Told::default()
     };
+    // Counted over every stub made, told to this link or not: of a
+    // machine out of reach only those told before are told, never
+    // more than a link's most.
+    let mut held: HashMap<&str, usize> = HashMap::new();
+    if !there.links.is_empty() {
+        let stubbed = presences
+            .iter()
+            .zip(made)
+            .filter(|(_, stub)| stub.is_some());
+        for machine in stubbed.filter_map(|(presence, _)| presence.elsewhere.as_deref()) {
+            *held.entry(machine).or_default() += 1;
+        }
+    }
+    let links_itself = |machine: &str| {
+        there.links.contains(machine) && held.get(machine).is_some_and(|held| *held <= MOST_FROM)
+    };
     let mut from: HashMap<&str, usize> = HashMap::new();
     for (_, of_worker, machine, presence, stub) in sorted {
-        if machine == there || !(worker || of_worker) {
+        if machine == there.name || !(there.worker || of_worker) || links_itself(machine) {
             continue;
         }
         let count = from.entry(machine).or_default();
@@ -365,8 +450,10 @@ fn chosen(
             continue;
         }
         *count += 1;
-        told.stubs
-            .insert(presence.session.clone(), Arc::clone(stub.told(worker)));
+        told.stubs.insert(
+            presence.session.clone(),
+            Arc::clone(stub.told(there.worker)),
+        );
     }
     told
 }
@@ -740,8 +827,15 @@ mod tests {
         // One reading's stubs are made by the first link to ask for it,
         // and are those made before of sessions that say the same.
         let reading = Reading::new(lanes().to_vec());
-        let of =
-            |there: &str, worker| told_of(&reading, there, worker, workers, |_| false, |_| None, 0);
+        let unlinked = BTreeSet::new();
+        let of = |name: &str, worker| {
+            let there = There {
+                name,
+                worker,
+                links: &unlinked,
+            };
+            told_of(&reading, there, workers, |_| false, |_| None, 0)
+        };
         assert!(
             Arc::ptr_eq(
                 &of("tern", false).stubs["once-k1"],
@@ -761,8 +855,13 @@ mod tests {
             lane("twin", "kestrel", &["TWINK1"]),
             lane("twin", "wren", &["TWINW1"]),
         ]);
-        let from = |there: &str| {
-            let told = told_of(&twins, there, true, workers, |_| false, |_| None, 0);
+        let from = |name: &str| {
+            let there = There {
+                name,
+                worker: true,
+                links: &unlinked,
+            };
+            let told = told_of(&twins, there, workers, |_| false, |_| None, 0);
             told.stubs["twin"][RELAYED_FROM].clone()
         };
         assert_eq!(from("wren"), "kestrel", "wren is told kestrel's");
@@ -1151,5 +1250,44 @@ mod tests {
         );
         assert_eq!(to_tern.stubs.len(), MOST_FROM, "every one told stays");
         assert!(to_tern.unsaid.contains_key("k000"));
+    }
+
+    #[test]
+    fn a_machine_gone_keeps_the_stubs_its_many_sessions_were_told_by() {
+        // The round on the stubs a room links itself: of a machine out
+        // of reach only the stubs a link was told were counted, never
+        // more than a link is told, so a room that linked it was told
+        // every one had ended the moment this node's own link dropped.
+        let now = crate::link::now();
+        let presences: Vec<Presence> = (0..=MOST_FROM)
+            .map(|n| Presence {
+                unreachable_since: Some(now - 1_000),
+                ..lane(&format!("w{n:03}"), "wren", &[&format!("W{n:03}")])
+            })
+            .collect();
+        let made = KEPT.with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None));
+        let links = BTreeSet::from(["wren".to_owned()]);
+        let kestrel = There {
+            name: "kestrel",
+            worker: true,
+            links: &links,
+        };
+        let last = format!("w{MOST_FROM:03}");
+
+        let to_kestrel = chosen(
+            (&presences, &made),
+            kestrel,
+            workers,
+            |session| session != last,
+            |_| None,
+            now,
+        );
+
+        assert_eq!(
+            to_kestrel.stubs.len(),
+            MOST_FROM,
+            "wren has more sessions here than a link is told, in reach or not, so \
+             each stub told stands through the hold"
+        );
     }
 }

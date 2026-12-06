@@ -438,6 +438,7 @@ mod tests {
             hello_within: None,
             named: None,
             way: None,
+            reached: None,
         };
         let skiff = Realm {
             name: "work".to_owned(),

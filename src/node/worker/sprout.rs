@@ -1,17 +1,23 @@
 //! A lane a worker's session sprouts below the hold it runs in: asked on
 //! the worker socket with words alone, started as any strict lane on this
-//! machine, counted toward the cell that asked, and ended once the hold
-//! above it is gone. Which hold that is, the node keeps in its book of
-//! starts and, for as long as the sprout is held, in a file of its own
-//! beside that book ([`kept_by`]), so the book letting its line go never
-//! parts a sprout from its family.
+//! machine, or at a room's fence level where this machine is a room
+//! ([`beside::fenced_as`]), counted toward the cell that asked, and ended once
+//! the hold above it is gone. Which hold that is, the node keeps in its
+//! book of starts and, for as long as the sprout is held, in a file of
+//! its own beside that book ([`kept_by`]), so the book letting its line
+//! go never parts a sprout from its family. One that names a room
+//! beside this one ([`beside::begins`]) is asked of that room instead, in a
+//! tree it cuts for the zone named, and is no sprout of a hold here.
 //!
 //! Who asks is never what the ask says. The kernel names the asking
 //! process, the node's own record of the holds names the one it runs
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries only its words and, at most, a folder within that
-//! hold's tree, so a session can't ask for a looser lane than its own,
-//! another model or settings, or a folder it may only read.
+//! hold's tree, or a room beside and a zone, so a session can't ask for
+//! a looser lane than its own, another model or settings, or a folder
+//! it may only read.
+
+mod beside;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -24,19 +30,19 @@ use serde::Deserialize;
 
 use super::super::{Shared, Vouched};
 use super::own;
-use crate::declared::Kind;
 use crate::forage;
-use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need, Work};
+use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::{Session, State};
 use crate::store::Store;
-use crate::wire::{By, Response, Start, Started};
+use crate::wire::{By, Maker, Response, Start, Started};
+use beside::{Begins, begins, fenced_as};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
 const WORDS_MOST: usize = 8192;
 
-/// A sprout as the worker socket takes it: its words and the folder it
-/// begins in, nothing else. Any other field refuses the ask, so nothing
+/// A sprout as the worker socket takes it: its words and where it
+/// begins, nothing else. Any other field refuses the ask, so nothing
 /// a session adds can choose a model, a fence or a setting.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,16 +53,41 @@ pub(super) struct Sprouting {
     /// from it or whole, or the tree itself where it names none.
     #[serde(default)]
     folder: Option<PathBuf>,
+    /// The room beside this one it begins on, where it names one
+    /// ([`beside::begins`]); else it begins here.
+    #[serde(default)]
+    on: Option<String>,
+    /// The zone that room cuts a tree of its own for, where the lane
+    /// begins: named with `on`, and only with it.
+    #[serde(default)]
+    zone: Option<PathBuf>,
+    /// Its asker's own name for the start asked of that room, as a
+    /// [`Start`]'s `once` is: asked again under it, the lane that
+    /// began is answered and no second is begun. Named with `on`, and
+    /// only with it.
+    #[serde(default)]
+    once: Option<String>,
 }
 
-/// Starts the lane `asked` sprouts below the hold process `pid` runs in,
-/// as a bare `pi` in the strict fence on this machine, through the
+/// Starts the lane `asked` sprouts below the hold the process `client`
+/// runs in, while it is still the one that connected
+/// ([`own::asker_hold`]),
+/// as a bare `pi` in the strict fence on this machine, or the agent
+/// fence where it is a room and the hold is one the node says is
+/// looser than strict ([`fenced_as`]), through the
 /// node's own start, so its limits, the person's stop and the machine's
 /// most sessions hold it as they hold any agent's start; or why not, in
-/// one line. It waits for no room: one refused now is refused.
+/// one line. It waits for no room: one refused now is refused. One that
+/// names a room beside this one ([`begins`]) is placed there by the
+/// same start, which asks it of that room through the link reaching
+/// it, saying which cell asked and declaring the agent fence, under
+/// the name its asker gave it, if any, so an ask again under that
+/// name joins it; it is
+/// kept as no sprout of the hold here, since that room's sweep knows
+/// nothing of this one's holds.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
-    pid: i32,
+    client: (i32, Option<u64>),
     asked: &Sprouting,
 ) -> Result<Started, String> {
     let words = asked.words.join(" ");
@@ -69,42 +100,61 @@ pub(super) async fn sprout<S: Store>(
             "a sprout's words may be {WORDS_MOST} bytes at most, so nothing was started"
         ));
     }
-    let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     let session = asking_in(shared, &hold)?;
-    let tree = crate::hold::held(&shared.held)
-        .into_iter()
-        .find(|one| one.id == hold)
-        .map(|one| one.folder)
-        .ok_or_else(|| format!("{hold} is no longer held here, so it sprouts nothing"))?;
-    let folder = folder_within(&tree, asked.folder.as_deref())
-        .map_err(|why| format!("{why}, so {hold} sprouts nothing there"))?;
+    let begins = begins(shared, &hold, asked)?;
+    let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
     // Who asked, where and when, never the words, which are the work's.
-    said!(
-        "{} in {hold} sprouts a lane in {}",
-        session.address,
-        folder.display()
-    );
+    let (on, folder, zone) = match begins {
+        Begins::Here(folder) => {
+            said!(
+                "{} in {hold} sprouts a lane in {}",
+                session.address,
+                folder.display()
+            );
+            (shared.machine.clone(), Some(folder), None)
+        }
+        Begins::Beside { room, zone } => {
+            said!(
+                "{} in {hold} sprouts a lane on {room}, in a tree cut there for {}",
+                session.address,
+                zone.display()
+            );
+            (room, None, Some(zone))
+        }
+    };
+    let beside = on != shared.machine;
+    let first = first_words(&session.address, words);
+    // A room keeps a fence looser than strict only for a session it
+    // can tell, as it can a sprout's own command word for word, whose
+    // guard ends it where it would begin in that room's home.
+    let command = if beside {
+        crate::sprout::command(&first, None)
+    } else {
+        vec!["pi".to_owned(), first]
+    };
     let start = Start {
         work: Work {
-            needs: vec![Need::Machine(shared.machine.clone())],
+            needs: vec![Need::Machine(on)],
             prefers: Vec::new(),
             tolerates: Vec::new(),
             may_wait: false,
             lasts: None,
             fence: Some(DeclaredFence {
-                kind: FenceKind::Strict,
+                kind: fence,
                 from: FenceFrom::Spawn,
             }),
         },
-        folder: Some(folder),
+        folder,
         strict: true,
-        command: vec!["pi".to_owned(), first_words(&session.address, words)],
+        command,
         may_cost: false,
         carries: false,
-        once: None,
+        once: asked.once.clone(),
         title: None,
         owner: None,
-        zone: None,
+        zone,
+        made_by: beside.then(|| Maker::Cell(session.address.clone())),
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.
@@ -112,7 +162,7 @@ pub(super) async fn sprout<S: Store>(
     node.client = None;
     node.client_started = None;
     node.vouched = Some(Arc::new(Vouched {
-        by: By::Agent(Kind::Strict),
+        by: By::Agent(fence.into()),
         charged: Some(session.id.clone()),
         unfenced: None,
         sprouted_from: Some(hold.clone()),
@@ -125,7 +175,9 @@ pub(super) async fn sprout<S: Store>(
                 started.held,
                 started.machine
             );
-            keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
+            if started.machine == shared.machine {
+                keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
+            }
             Ok(started)
         }
         Ok(_) => Err("its start answered with no session".to_owned()),

@@ -82,6 +82,20 @@ pub enum Request {
         /// start.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         proven: bool,
+        /// Whether the link's end says `from` is the machine that made
+        /// this one: its link's key proved `from`, and this machine's
+        /// record of its maker names it. What that machine relays, its
+        /// node has judged, counted and booked, its person's and its
+        /// agents' alike, so by this word a node that takes no asker
+        /// for the person may tell it from any other machine's relay.
+        /// Left out when not, so an older node still reads the start.
+        /// Only a link's end says it. No node believes it of any asker
+        /// yet; one that does must take it only of an asker it can
+        /// tell speaks for a link, which where no person works is its
+        /// own account's alone, its sessions running as another, as
+        /// for `proven`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        made: bool,
     },
     /// Start a session of new work, held in no window, as `mycelium
     /// sprout` says: the node finds its folder as the asker would see it,
@@ -142,6 +156,19 @@ pub enum Request {
         address: String,
         /// What is said, as the launcher writes it.
         steer: serde_json::Value,
+        /// Whether the end of a link says it for the person, as the
+        /// tell of a carry that end runs: the link's key proved the
+        /// other end the machine that made this one, and that
+        /// machine's node said it checked the person asked. Only a
+        /// link's end is to say it, and a node believes it only of
+        /// an asker that speaks for a link, reading it here and
+        /// never in what `steer` holds: a node where no person
+        /// works, whose sessions run as an account of their own,
+        /// of a bare carry bound for the machine that made it. Left
+        /// out when not, so a node built before it reads the steer as
+        /// before, and one that says it as one that doesn't.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        proven: bool,
     },
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
@@ -354,6 +381,49 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// What the room `room`, a machine this node made or holds as a
+    /// worker, wants told of `source`: the units its own cells sense
+    /// there, said whole in place of all it said of that source
+    /// before, answered [`Response::RoomSensed`] with what moved of
+    /// them after the count `after`, at once or once something does.
+    /// Only the end of the link to that room is to ask it, naming
+    /// `room` as its way in pinned it: the request proves nothing of
+    /// who asks, so a node is to take it only from a process it reads
+    /// as a link's end. `ask` and `opened` tell a later ask of one
+    /// room and source from an earlier one, whichever reaches the
+    /// node first: the later came over the link that opened later,
+    /// or over one link bears the greater number. That holds of the
+    /// asks a node holds at once and no further, so a node is to
+    /// keep neither word past the ask that said it: a clock set back
+    /// makes a later link read as the earlier, and two links that
+    /// opened within a millisecond, as an end built before the
+    /// words, say nothing that tells their asks apart.
+    RoomSenses {
+        /// The room, as its link's way in names it.
+        room: String,
+        /// The source, as a unit opens with it.
+        source: String,
+        /// The units its cells sense of that source.
+        units: Vec<String>,
+        /// The count the room has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+        /// The number the room's end gave the ask, which an end that
+        /// asks is to count upward over one link; nought from an end
+        /// built before the word.
+        #[serde(default)]
+        ask: u64,
+        /// When the link the ask came over opened, in milliseconds of
+        /// the wall clock of the machine whose node is asked: a
+        /// link's numbers start over as it opens again, so this
+        /// tells one link's asks from the next's, unless that clock
+        /// was set back between the two or both opened within a
+        /// millisecond. It is the asked node's own machine's clock,
+        /// so one ahead of that clock is no link's. Nought from an
+        /// end built before the word.
+        #[serde(default)]
+        opened: i64,
+    },
     /// As `Sensed`, held open: answered once a record of the cell's
     /// own has moved after `after`, or with none once `within` seconds
     /// pass; an asker that hangs up leaves the wait. An ask of its own
@@ -438,6 +508,123 @@ pub struct Start {
     /// it, and begins it where it would have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<PathBuf>,
+    /// Who asked for its cell, as the asker says: kept in the book with
+    /// the start for as long as the book holds its line, so a map says
+    /// which cell made which. The starter the node finds itself is the
+    /// hand the start came by, which for a cell started through another
+    /// is that other, whoever asked it. This is the asker's word alone,
+    /// so it proves nothing and nothing weighs it: it is drawn, never
+    /// judged by. One left out names none, an end that knows no maker
+    /// passes over it, and one this build can't read, or whose cell
+    /// could be no address, is read as none: a start that didn't read
+    /// would end the link it came over, for a word nothing rests on.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Maker::or_none"
+    )]
+    pub made_by: Option<Maker>,
+}
+
+/// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or
+/// `"person"`. Apart from the person rather than an address left out,
+/// so a start that says the person asked is told from one that says
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Maker {
+    /// A cell, by its address.
+    Cell(String),
+    /// The person, by their own hand or through a cell they told to.
+    Person,
+}
+
+impl Maker {
+    /// It where it could be so: a cell whose address could be none
+    /// ([`crate::forage::is_address`]) is no maker.
+    #[must_use]
+    pub fn fit(self) -> Option<Self> {
+        match &self {
+            Self::Cell(address) => crate::forage::is_address(address).then_some(self),
+            Self::Person => Some(self),
+        }
+    }
+
+    /// What a start or its line says of who made it: none where it
+    /// says nothing, and none too where what it says isn't a maker as
+    /// this build writes one, as a later build may write another, or
+    /// names a cell that could be no address ([`Self::fit`]), so that
+    /// costs the start or the line this word alone. It is read as it
+    /// was said, key by key, not out of a value already made of it: a
+    /// value keeps the last of a key said twice, where another reader
+    /// keeps the first, and each reader of a line has to make the same
+    /// of it.
+    ///
+    /// # Errors
+    ///
+    /// Only where what is said is held by no read at all: nested
+    /// deeper than a line is read to, a number past any kept, a string
+    /// that is no text. One said twice is no start either, as any word
+    /// a start knows is that is said twice.
+    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        Ok(said.deserialize_any(Said)?.and_then(Self::fit))
+    }
+}
+
+/// Reads what is said of a maker, whatever its shape
+/// ([`Maker::or_none`]).
+struct Said;
+
+impl<'de> serde::de::Visitor<'de> for Said {
+    type Value = Option<Maker>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("who asked for a cell")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_str<E>(self, said: &str) -> Result<Self::Value, E> {
+        Ok((said == "person").then_some(Maker::Person))
+    }
+
+    /// A list names none, and is read to its end as a value is, so
+    /// one no read holds is no start here either.
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        while said.next_element::<serde_json::Value>()?.is_some() {}
+        Ok(None)
+    }
+
+    /// A cell where `cell` is the one key said, once, and names text.
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
+        let mut keys = 0_usize;
+        let mut cell = None;
+        while let Some((key, value)) = said.next_entry::<String, serde_json::Value>()? {
+            keys += 1;
+            if let ("cell", serde_json::Value::String(address)) = (key.as_str(), value) {
+                cell = Some(address);
+            }
+        }
+        Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
+    }
 }
 
 /// The longest title a start may name, in characters, so a cell's name
@@ -472,6 +659,11 @@ pub struct Taking {
     /// would free it. Only words: the start itself is held to that line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ordered: bool,
+    /// Whether the end of a link asks it for the person, of a carry
+    /// that end runs, as [`Request::Steer`]'s `proven` says of its
+    /// tell. Left out when not, as there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
 }
 
 /// New work to start a session on: the session's first words come from
@@ -600,6 +792,28 @@ pub struct Run {
     /// cleared, and set from the session it proves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked: a pinned key proved
+    /// that room, and the machine that made this one said the room
+    /// was given the run's quest. Left out where false, so a node
+    /// from before it reads a run as it did. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// No node believes it of any asker yet; one that does must take
+    /// it only of an asker that speaks for a link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether a link's end, handing this run to its own node, says
+    /// the machine that made this one asked it: the link's key proved
+    /// that machine, and this machine's record of its maker names it,
+    /// as for a start it relays ([`Request::Relayed`]). Left out where
+    /// false, so a node from before it reads a run as it did. Only a
+    /// link's end says it: what a far end says of it is dropped as the
+    /// run is heard. No node believes it of any asker yet; one that
+    /// does must take it only of an asker it can tell speaks for a
+    /// link, which where no person works is its own account's alone,
+    /// its sessions running as another.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
 }
 
 /// What is asked of a node's book of starts.
@@ -991,6 +1205,16 @@ pub enum Response {
     },
     /// What a cell is told of what it senses, a record a sense.
     Sensed(Vec<serde_json::Value>),
+    /// What a room is told of the units it said its cells sense.
+    RoomSensed {
+        /// What each unit that moved holds, a line each.
+        lines: Vec<serde_json::Value>,
+        /// The count to ask after next.
+        count: u64,
+        /// The units this machine opens to no room.
+        #[serde(default)]
+        shut: Vec<String>,
+    },
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
@@ -1107,6 +1331,129 @@ mod tests {
     }
 
     #[test]
+    fn a_run_says_a_link_proved_it_only_where_one_did() {
+        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+            panic!("a run: {said}");
+        };
+        assert!(
+            !run.proven,
+            "a run saying nothing of it is proven by no link"
+        );
+        assert!(
+            !serde_json::to_string(&run)
+                .expect("a run writes")
+                .contains("proven"),
+            "and says nothing of it, as nodes before it wrote runs"
+        );
+        let proven = Run {
+            proven: true,
+            ..run
+        };
+        let written = serde_json::to_string(&proven).expect("a run writes");
+        assert!(written.contains(r#""proven":true"#), "{written}");
+        assert_eq!(
+            serde_json::from_str::<Run>(&written).expect("it reads back"),
+            proven
+        );
+    }
+
+    // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
+    // made a room asks of it for the person was refused by the room's
+    // node, where no person works, before any session was told, since
+    // nothing said what the link's end had proved of who asked. This
+    // holds the word's shape alone: the refusal stands until an end
+    // says the word and a node reads it.
+    #[test]
+    fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
+        let steer = |proven| Request::Steer {
+            address: "@20KSI7".to_owned(),
+            steer: serde_json::json!({"act": "carry", "from": "person"}),
+            proven,
+        };
+        let takes = |proven| {
+            Request::Takes(Taking {
+                starts: Vec::new(),
+                ordered: false,
+                proven,
+            })
+        };
+        for (kind, said) in [
+            ("Steer", &steer as &dyn Fn(bool) -> Request),
+            ("Takes", &takes),
+        ] {
+            let unproven = serde_json::to_value(said(false)).expect("it writes");
+            assert_eq!(
+                unproven[kind].get("proven"),
+                None,
+                "{kind}: one no link proved leaves it out, as nodes before it wrote one"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(unproven).expect("it reads back"),
+                said(false),
+                "{kind}: and one that leaves it out reads as proven by no link"
+            );
+            let proven = serde_json::to_value(said(true)).expect("it writes");
+            assert_eq!(
+                proven[kind]["proven"],
+                serde_json::json!(true),
+                "{kind}: one a link's end proved says so"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(proven).expect("it reads back"),
+                said(true),
+                "{kind}: and reads back as said"
+            );
+        }
+    }
+
+    // J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
+    // asked what a room senses couldn't tell a later ask of a source
+    // from the one it took the place of, nor one link's asks from the
+    // next's, since the request said neither the ask's number nor its
+    // link.
+    #[test]
+    fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
+        let asked = Request::RoomSenses {
+            room: "tern".to_owned(),
+            source: "threads".to_owned(),
+            units: vec!["threads/harbour/rooms/1".to_owned()],
+            after: 7,
+            ask: 3,
+            opened: 1_796_500_000_000,
+        };
+        let written = serde_json::to_value(&asked).expect("it writes");
+        assert_eq!(
+            written["RoomSenses"]["ask"],
+            serde_json::json!(3),
+            "the number the room's end gave the ask"
+        );
+        assert_eq!(
+            written["RoomSenses"]["opened"],
+            serde_json::json!(1_796_500_000_000_i64),
+            "and when the link it came over opened"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(written).expect("it reads back"),
+            asked,
+            "both read back as said"
+        );
+        let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
+        assert_eq!(
+            serde_json::from_str::<Request>(older).expect("an older end's reads"),
+            Request::RoomSenses {
+                room: "tern".to_owned(),
+                source: "threads".to_owned(),
+                units: Vec::new(),
+                after: 0,
+                ask: 0,
+                opened: 0,
+            },
+            "one an end built before the words wrote reads as nought of each"
+        );
+    }
+
+    #[test]
     fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
         let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
         let request = serde_json::from_str::<Request>(said).expect("a run reads");
@@ -1185,12 +1532,61 @@ mod tests {
         }
     }
 
+    // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
+    // no person works can't tell what the machine that made it relays
+    // from a room beside it's, so it takes each as an agent's or not at
+    // all. Its link's end says which its maker asked, in a word an
+    // older node passes over.
+    #[test]
+    fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
+        fn relay(made: bool) -> Request {
+            Request::Relayed {
+                from: "kestrel".to_owned(),
+                start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+                proven: true,
+                made,
+            }
+        }
+        fn run(made: bool) -> Request {
+            let run: Run =
+                serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
+            Request::Run(Run { made, ..run })
+        }
+        let holds = |kind: &str, said: fn(bool) -> Request| {
+            let unmade = serde_json::to_value(said(false)).expect("it writes");
+            assert_eq!(
+                unmade[kind].get("made"),
+                None,
+                "{kind}: one its maker didn't ask leaves the word out: {unmade}"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(unmade).expect("it reads back"),
+                said(false),
+                "{kind}: and one that leaves it out reads as not its maker's"
+            );
+            let made = serde_json::to_value(said(true)).expect("it writes");
+            assert_eq!(
+                made[kind]["made"],
+                serde_json::Value::Bool(true),
+                "{kind}: one its maker asked says so: {made}"
+            );
+            assert_eq!(
+                serde_json::from_value::<Request>(made).expect("it reads back"),
+                said(true),
+                "{kind}: and reads back as said"
+            );
+        };
+        holds("Relayed", relay);
+        holds("Run", run);
+    }
+
     #[test]
     fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
         let start = |proven| Request::Relayed {
             from: "tern".to_owned(),
             start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
             proven,
+            made: false,
         };
         let unproven = serde_json::to_value(start(false)).expect("a relay writes");
         assert_eq!(
@@ -1291,6 +1687,71 @@ mod tests {
             serde_json::from_str::<Start>(&written).expect("a titled start reads"),
             titled,
             "the title and owner cross whole, as a relay carries them"
+        );
+    }
+
+    // A start says who asked for its cell, a cell or the person, apart
+    // from the hand that ran the start; one that names none, as an older
+    // end writes it, reads as before, and one whose word this build
+    // can't read is still a start, without it.
+    #[test]
+    fn a_start_carries_who_asked_for_its_cell_and_reads_without_one() {
+        let bare = r#"{"work":{},"command":["pi"]}"#;
+        let start = serde_json::from_str::<Start>(bare).expect("a start naming none reads");
+        let written = serde_json::to_string(&start).expect("a start writes");
+        assert!(!written.contains("made_by"), "{written}");
+        // Each is read from a line's text, as a socket and a link read
+        // it: a word read out of a value already held proves less.
+        let read = |maker: &str| {
+            let said = format!(r#"{{"work":{{}},"command":["pi"],"made_by":{maker}}}"#);
+            serde_json::from_str::<Start>(&said)
+        };
+        for maker in [r#"{"cell":"TERN01"}"#, r#""person""#] {
+            let start = read(maker).expect("a start naming one reads");
+            let written = serde_json::to_value(&start).expect("a start writes");
+            assert_eq!(
+                written["made_by"].to_string(),
+                maker,
+                "who asked is written as it was read"
+            );
+        }
+        // A start that didn't read would end the link it came over, so a
+        // word a later build may write, or one that could be no cell's,
+        // costs the start that word alone. Only a word written as this
+        // build writes it names a maker.
+        for unread in [
+            "null",
+            r#""TERN01""#,
+            r#"{"cell":7}"#,
+            r#"{"machine":"kestrel"}"#,
+            r#"{"cell":"TERN 01"}"#,
+            r#"{"cell":""}"#,
+            r#"{"person":null}"#,
+            r#"{"cell":"TERN01","machine":"kestrel"}"#,
+            r#"{"cell":"OSPREY","cell":"TERN01"}"#,
+            r#"{"cell":"TERN01","cell":"TERN01"}"#,
+            r#"["person"]"#,
+            "[]",
+            "7",
+            "0.5",
+            "true",
+        ] {
+            let start = read(unread).expect("still a start");
+            assert_eq!(
+                (start.command.as_slice(), &start.made_by),
+                (["pi".to_owned()].as_slice(), &None),
+                "{unread} names no maker, and its start reads without one"
+            );
+        }
+        // What a line's read can't hold at all is no start.
+        let deep = format!("{}7{}", "[".repeat(200), "]".repeat(200));
+        for unheld in ["1e999", r#""\ud800""#, &deep] {
+            assert!(read(unheld).is_err(), "{unheld} is held by no read");
+        }
+        let twice = r#"{"work":{},"command":["pi"],"made_by":"person","made_by":"person"}"#;
+        assert!(
+            serde_json::from_str::<Start>(twice).is_err(),
+            "nor is a start one that says it twice"
         );
     }
 

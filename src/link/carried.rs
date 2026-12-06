@@ -667,6 +667,7 @@ mod tests {
             carries: false,
             once: None,
             zone: None,
+            made_by: None,
         }
     }
 

@@ -21,6 +21,45 @@ use serde::{Deserialize, Serialize};
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
+/// Whether a machine is kept: never software's to drain or stop. Said
+/// as `true`; nothing is said of one that isn't.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kept {
+    /// It isn't, as one that says nothing of it.
+    #[default]
+    No,
+    /// It is.
+    Yes,
+}
+
+impl Kept {
+    /// Whether it isn't, as one that says nothing of it, so nothing is
+    /// said of it.
+    #[must_use]
+    pub fn is_unkept(&self) -> bool {
+        *self == Self::No
+    }
+}
+
+impl Serialize for Kept {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*self == Self::Yes)
+    }
+}
+
+/// Kept in every shape but `false` and nothing at all: a word this
+/// build doesn't read, as a later build may write, keeps a machine no
+/// less, since read as unkept it is a machine drained that was to stay.
+impl<'de> Deserialize<'de> for Kept {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(match said {
+            serde_json::Value::Bool(false) | serde_json::Value::Null => Self::No,
+            _ => Self::Yes,
+        })
+    }
+}
+
 /// What a machine's configuration says of it. Tests alone have a
 /// default, declaring nothing at all: no reach, no taints, no fence,
 /// which as a real machine's word would read as looser ground.
@@ -87,6 +126,11 @@ pub struct Declared {
     /// none, and one of the person's own machines takes them either way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub takes_carries: bool,
+    /// Whether it is kept: never software's to drain or stop, as the
+    /// machine a realm's builds are signed on, or one holding work no
+    /// other machine can take.
+    #[serde(default, skip_serializing_if = "Kept::is_unkept")]
+    pub kept: Kept,
     /// The basin it is one of, as each cell a basin makes says it, so a
     /// map can draw the basin once rather than every cell in it; none
     /// where it is no basin's, or says it in any shape but a name. It is
@@ -148,7 +192,8 @@ pub struct Trees {
     /// as the session's account, within its launcher, in the folder the
     /// start begins in, it cuts a tree called `NAME` with `ZONE` checked
     /// out and prints the folder to begin in alone; or ends non-zero,
-    /// saying why, and the start begins where it would have.
+    /// saying why, and the start begins where it would have, but for
+    /// a strict one left in its sessions' home, which runs no command.
     pub cut: PathBuf,
 }
 
@@ -828,6 +873,22 @@ pub fn read(file: &Path) -> Option<Declared> {
         .flat_map(|lively| &lively.misshapen)
     {
         said!("{}: {line}", file.display());
+    }
+    let unread = |said: serde_json::Value| {
+        let kept = said.get("kept");
+        kept.is_some_and(|kept| !kept.is_boolean() && !kept.is_null())
+    };
+    if serde_json::from_slice(&text).is_ok_and(unread) {
+        said!(
+            "{}: `kept` isn't said as true or false, so the machine is kept",
+            file.display()
+        );
+    }
+    if declared.kept == Kept::Yes && declared.within.is_some() {
+        said!(
+            "{}: `kept` keeps nothing of a machine that runs within another: say it of its host",
+            file.display()
+        );
     }
     Some(declared)
 }
@@ -1691,6 +1752,7 @@ mod tests {
             Some(Declared {
                 pi_fences_itself: false,
                 takes_carries: false,
+                kept: Kept::No,
                 reach: vec!["home".to_owned(), "internet".to_owned()],
                 probes: BTreeMap::new(),
                 outlives: vec![Outlives::WindowClose, Outlives::NodeRestart],
@@ -1722,6 +1784,7 @@ mod tests {
         let lasting = Declared {
             pi_fences_itself: false,
             takes_carries: false,
+            kept: Kept::No,
             reach: vec!["home".to_owned(), "internet".to_owned()],
             probes: BTreeMap::new(),
             outlives: Vec::new(),
@@ -2530,6 +2593,97 @@ mod tests {
                 "{misshapen} leaves the rest of the declaration standing"
             );
         }
+    }
+
+    // Whatever packs the machines that cost money drains the emptiest,
+    // and no machine could say it must stay: the one a realm's builds
+    // are signed on, or one holding work no other machine can take.
+    #[test]
+    fn a_machine_declares_itself_kept_and_one_saying_nothing_isnt() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let written = |kept: &str| {
+            let said = format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": true, "taints": []{kept}}}"#
+            );
+            fs::write(&file, said).expect("written");
+            read(&file).expect("it reads")
+        };
+        let kept = written(r#", "kept": true"#);
+        assert_eq!(kept.kept, Kept::Yes, "a machine that says it is kept is");
+        assert_eq!(
+            serde_json::to_value(&kept).expect("it says itself")["kept"],
+            true,
+            "and says so again when the declaration is written out"
+        );
+        for unsaid in ["", r#", "kept": false"#, r#", "kept": null"#] {
+            let declared = written(unsaid);
+            let said = serde_json::to_value(&declared).expect("it says itself");
+            assert_eq!(
+                (declared.kept, said.get("kept")),
+                (Kept::No, None),
+                "one that says nothing, or that it isn't, isn't, and says nothing of it"
+            );
+        }
+        for misshapen in [
+            r#", "kept": "for good""#,
+            r#", "kept": {"until": 4}"#,
+            r#", "kept": "false""#,
+            r#", "kept": """#,
+            r#", "kept": 0"#,
+            r#", "kept": []"#,
+            r#", "kept": {}"#,
+        ] {
+            assert_eq!(
+                written(misshapen).kept,
+                Kept::Yes,
+                "a word in a shape this build doesn't read keeps it no less"
+            );
+        }
+    }
+
+    // A word meant as "not kept" but written as `0` or `"false"` kept
+    // the machine for good and nothing anywhere said why it never went.
+    #[test]
+    fn a_kept_in_a_shape_unread_is_told_of_and_a_plain_one_isnt() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let told = |kept: &str| {
+            let said = format!(
+                r#"{{"reach": [], "outlives": [], "costs_money": true, "taints": []{kept}}}"#
+            );
+            fs::write(&file, said).expect("written");
+            let before = crate::lines::said().len();
+            read(&file).expect("it reads");
+            let named = file.display().to_string();
+            crate::lines::said()[before..]
+                .iter()
+                .filter(|line| line.contains(&named) && line.contains("kept"))
+                .count()
+        };
+        for plain in [
+            "",
+            r#", "kept": true"#,
+            r#", "kept": false"#,
+            r#", "kept": null"#,
+        ] {
+            assert_eq!(told(plain), 0, "nothing is told of {plain:?}, read as said");
+        }
+        for misshapen in [r#", "kept": "false""#, r#", "kept": 0"#, r#", "kept": []"#] {
+            assert_eq!(
+                told(misshapen),
+                1,
+                "{misshapen} keeps the machine, and its node's log says so once a read"
+            );
+        }
+        // A machine within another isn't weighed, so its word keeps
+        // nothing, and said nothing of that either.
+        let guest = r#", "kept": true, "within": {"machine": "osprey", "file": "/run/host"}"#;
+        assert_eq!(
+            told(guest),
+            1,
+            "a guest's word keeps nothing, and its node's log says to say it of its host"
+        );
     }
 
     #[test]

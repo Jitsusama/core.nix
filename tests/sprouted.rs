@@ -7,10 +7,11 @@
 //! from before `"Sprout"`, and only once the session started.
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 /// A home kept in git, with a folder of notes in it that isn't a
 /// repository of its own.
@@ -362,5 +363,300 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
         asks(),
         below,
         "the worker socket was asked nothing more: {said}"
+    );
+}
+
+/// On a room a seat names a room beside its own with `--on` and the
+/// zone that room cuts a tree for with `--in`: both go to the worker
+/// socket its shell was told, which judges them, and no folder of
+/// this machine's goes with them. A need, a cell, a model or a join
+/// named is still refused here and asks nothing.
+#[test]
+fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![refusing(), refusing(), refusing()]);
+    let sprout = |named: &[&str]| {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(["--realm", "work", "sprout"])
+            .args(named)
+            .args(["make", "tea"])
+            .current_dir(&rows)
+            .env("HOME", home.path())
+            .env("XDG_RUNTIME_DIR", home.path().join("r"))
+            .env("XDG_STATE_HOME", home.path().join("s"))
+            .env("MYCELIUM_WORKER_SOCKET", &worker)
+            .env("MYCELIUM_REALM", "work")
+            .env_remove("AGENTS_RUNTIME_DIR")
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        (ran.status.success(), said)
+    };
+    let asks = || -> Vec<serde_json::Value> {
+        let lines = asked.lock().expect("the asks kept").clone();
+        lines
+            .iter()
+            .map(|line| {
+                let mut ask: serde_json::Value =
+                    serde_json::from_str(line).expect("an ask is JSON");
+                // Each goes under a fresh name, which the test after
+                // this one holds.
+                if let Some(sprout) = ask["Sprout"].as_object_mut() {
+                    sprout.remove("once");
+                }
+                ask
+            })
+            .collect()
+    };
+    let beside = |zone: serde_json::Value| serde_json::json!({"Sprout": {"words": ["make", "tea"], "on": "wren", "zone": zone}});
+
+    for zone in ["//areas/rows", "areas/rows"] {
+        let (ran, said) = sprout(&["--on", "wren", "--in", zone]);
+        assert!(
+            !ran && said.contains("asked of the worker socket"),
+            "{zone}: the worker socket is asked, and judges the room: {said}"
+        );
+    }
+    let (ran, said) = sprout(&["--on", "wren"]);
+    assert!(
+        !ran && said.contains("asked of the worker socket"),
+        "naming no zone, it is the node's to refuse: {said}"
+    );
+    assert_eq!(
+        asks(),
+        [
+            beside("areas/rows".into()),
+            beside("areas/rows".into()),
+            beside(serde_json::Value::Null)
+        ],
+        "the room and its zone as named, a zone's `//` taken off, and no folder"
+    );
+
+    for more in [
+        &["--need", "cloud"][..],
+        &["--from", "4UHC5Q"],
+        &["--model", "anthropic/claude-fable-5-2"],
+        &["--join"],
+    ] {
+        let named = [&["--on", "wren", "--in", "areas/rows"], more].concat();
+        let (ran, said) = sprout(&named);
+        assert!(
+            !ran && said.contains("--on alone"),
+            "{more:?} is refused here: {said}"
+        );
+    }
+    // A zone is plain words, so one that isn't text is refused here
+    // rather than sent as a name the room would cut nothing for.
+    let no_text = std::ffi::OsStr::from_bytes(b"areas/\xffrows");
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "sprout", "--on", "wren", "--in"])
+        .arg(no_text)
+        .args(["make", "tea"])
+        .current_dir(&rows)
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("r"))
+        .env("XDG_STATE_HOME", home.path().join("s"))
+        .env("MYCELIUM_WORKER_SOCKET", &worker)
+        .env("MYCELIUM_REALM", "work")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("isn't text"),
+        "a zone that isn't text is refused here: {said}"
+    );
+    assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
+}
+
+/// `mycelium sprout` with `named` then its words, to ask from `cwd` as
+/// a worker's session told the worker socket `worker` and reaching no
+/// node's own; or, told none, as the person, whose node's own socket
+/// isn't there.
+fn worker_sprout(home: &Path, cwd: &Path, worker: Option<&Path>, named: &[&str]) -> Command {
+    let mut sprout = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    match worker {
+        Some(worker) => sprout.env("MYCELIUM_WORKER_SOCKET", worker),
+        None => sprout.env_remove("MYCELIUM_WORKER_SOCKET"),
+    };
+    sprout
+        .args(["--realm", "work", "sprout"])
+        .args(named)
+        .args(["make", "tea"])
+        .current_dir(cwd)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env("MYCELIUM_REALM", "work")
+        .env_remove("AGENTS_RUNTIME_DIR");
+    sprout
+}
+
+/// What [`worker_sprout`] said and whether it ran well.
+fn worker_sprouts(
+    home: &Path,
+    cwd: &Path,
+    worker: Option<&Path>,
+    named: &[&str],
+) -> (bool, String) {
+    let ran = worker_sprout(home, cwd, worker, named)
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+    (ran.status.success(), said)
+}
+
+/// A node at `socket` that answers nothing: it takes each ask in turn,
+/// gives it on the first channel, and keeps its connection open until
+/// a word comes on the second, then hangs up.
+fn node_answering_nothing(socket: &Path) -> (mpsc::Receiver<String>, mpsc::Sender<()>) {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let (asks, asked) = mpsc::channel();
+    let (hangs_up, hung_up) = mpsc::channel();
+    std::thread::spawn(move || {
+        while let Ok((client, _)) = listener.accept() {
+            let mut ask = String::new();
+            let _ = BufReader::new(&client).read_line(&mut ask);
+            if asks.send(ask).is_err() || hung_up.recv().is_err() {
+                return;
+            }
+        }
+    });
+    (asked, hangs_up)
+}
+
+/// The name the ask on `line` goes under.
+fn name_of(line: &str) -> String {
+    let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+    let name = ask["Sprout"]["once"].as_str().expect("a name");
+    name.to_owned()
+}
+
+// Council, 6 December 2026 (F1, F11, F16, F23 on #1192): the fresh name
+// a sprout beside goes under was said only where the command heard a
+// refusal, so a seat whose harness gave up on the command first never
+// learned it, and asking again began a second lane. So the command
+// says a name of its own making before it asks.
+#[test]
+fn a_sprout_beside_cut_short_has_said_the_name_it_asks_under() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let (asked, hangs_up) = node_answering_nothing(&worker);
+    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let mut asking = worker_sprout(home.path(), &rows, Some(&worker), &beside)
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("mycelium runs");
+    let waits = std::time::Duration::from_secs(120);
+    let ask = asked.recv_timeout(waits).expect("it asks the node");
+    // Its caller gives up on it, the ask unanswered.
+    asking.kill().expect("it is cut short");
+    let cut_short = asking.wait_with_output().expect("it ends");
+    let said = String::from_utf8_lossy(&cut_short.stderr);
+    let name = name_of(&ask);
+    assert!(
+        said.contains(&format!("--once {name}")),
+        "the name was said before the ask, so one cut short knows it: {said}"
+    );
+    // Pinned by hand, not red before the name: a node that hangs up
+    // with no answer is said so, with the name; and a name the caller
+    // gave is its own to know, so nothing is said of it before the ask.
+    hangs_up.send(()).expect("the node hangs up on the first");
+    hangs_up.send(()).expect("and on the next");
+    let (ran, said) = worker_sprouts(home.path(), &rows, Some(&worker), &beside);
+    let name = name_of(&asked.recv_timeout(waits).expect("it asks the node"));
+    let last = said.lines().next_back().unwrap_or_default();
+    assert!(
+        !ran && last.contains("no answer") && last.contains(&format!("--once {name}")),
+        "a node that hangs up is said so, with the name to ask again under: {said}"
+    );
+    hangs_up.send(()).expect("and on the last");
+    let mine = [&beside[..], &["--once", "01J-mine"]].concat();
+    let (_, said) = worker_sprouts(home.path(), &rows, Some(&worker), &mine);
+    assert_eq!(
+        said.matches("01J-mine").count(),
+        1,
+        "a name it was given is said where the ask failed, and only there: {said}"
+    );
+}
+
+// Council, 6 December 2026 (F23, F49 on #1165): a seat that heard no
+// answer to a sprout on a room beside asked again, and the second ask
+// began a second lane. So it goes under a name, the one `--once`
+// says or a fresh one of this command's own, and where it fails the
+// name is said, so asking again under it joins the lane that began.
+#[test]
+fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refusing = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let answers = vec![refusing(), refusing(), refusing(), refusing()];
+    let asked = node_answering(&worker, answers);
+    let worker = Some(worker.as_path());
+    let beside = ["--on", "wren", "--in", "areas/rows"];
+    let mine = [&beside[..], &["--once", "01J-mine"]].concat();
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &mine);
+    assert!(
+        !ran && said.contains("asked of the worker socket") && said.contains("--once 01J-mine"),
+        "the node's refusal, and the name to ask again under: {said}"
+    );
+    let (_, first) = worker_sprouts(home.path(), &rows, worker, &beside);
+    let (_, second) = worker_sprouts(home.path(), &rows, worker, &beside);
+    let asks: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
+        .collect();
+    let names: Vec<&str> = asks
+        .iter()
+        .map(|ask| ask["Sprout"]["once"].as_str().expect("a name"))
+        .collect();
+    let [given, one, another] = names.as_slice() else {
+        panic!("three asks, each under a name: {asks:?}");
+    };
+    assert_eq!(*given, "01J-mine", "the name it was given");
+    assert!(
+        one != another
+            && [one, another]
+                .iter()
+                .all(|name| (1..=64).contains(&name.len())),
+        "a fresh name each ask where none is given, one a start takes: {names:?}"
+    );
+    let where_refused = |said: &str, name: &str| {
+        said.lines().any(|line| {
+            line.contains("asked of the worker socket") && line.contains(&format!("--once {name}"))
+        })
+    };
+    assert!(
+        where_refused(&first, one) && where_refused(&second, another),
+        "each said where its ask failed: {first} {second}"
+    );
+    // A lane below its own hold begins here at once, under no name.
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--once", "01J-mine"]);
+    assert!(
+        !ran && said.contains("--on <"),
+        "a name with no room beside is refused here: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("the asks kept").len(),
+        3,
+        "and asks nothing"
+    );
+    // Pinned by hand, not red before the name: a refusal printed as
+    // JSON says the name beside it all the same, and the person's own
+    // sprout, asked of the node's own socket, takes none.
+    let as_json = [&mine[..], &["-o", "json"]].concat();
+    let (_, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
+    assert!(
+        said.contains("asked under the name 01J-mine"),
+        "the name beside a refusal printed as JSON: {said}"
+    );
+    let (ran, said) = worker_sprouts(home.path(), &rows, None, &mine);
+    assert!(
+        !ran && said.contains("--once names a sprout a worker's session asks"),
+        "the person's sprout takes no name: {said}"
     );
 }
