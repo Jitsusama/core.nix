@@ -826,13 +826,19 @@ const CHANGES_CLOSE: &str =
 /// the newest of its week.
 const CHANGES_HELD: i64 = 7 * DAY;
 
-/// Whether `key`, filed without its `hour:`, asks an owner of their
-/// changes behind one of code-health's medians (see `of_changes`): its
-/// measure's key ends in one of `OF_CHANGES`, and its owner follows.
-fn asks_of_changes(key: &str) -> bool {
-    key.rsplit_once(':')
-        .and_then(|(measure, _)| measure.rsplit(':').next())
-        .is_some_and(|name| OF_CHANGES.contains(&name))
+/// Whether `key`, filed without its `hour:`, asks `owner` of their
+/// changes behind one of code-health's medians (see `of_changes`): a
+/// clean measure's key, as `clean:REPO:NAME`, its name one of
+/// `OF_CHANGES`, and that owner after it. It is read by where each part
+/// sits and never by what the key holds: a miss's key is its owner's own
+/// words, and one worded as a median's name and what went wrong read as
+/// an ask of changes, so it would close a day on with no check merged.
+fn asks_of_changes(key: &str, owner: &str) -> bool {
+    key.strip_suffix(owner)
+        .and_then(|key| key.strip_suffix(':'))
+        .and_then(|measure| measure.strip_prefix("clean:"))
+        .and_then(|named| named.rsplit_once(':'))
+        .is_some_and(|(_, name)| OF_CHANGES.contains(&name))
 }
 
 /// Whether the lines of `m` are the changes behind one of code-health's
@@ -1165,7 +1171,10 @@ fn asked_lately(ledger: &[Entry], owner: &str, now: i64) -> bool {
 /// each day, and one its owner closed was asked of the next hour.
 fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i64>> {
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
-    let changes = one.key.strip_prefix("hour:").is_some_and(asks_of_changes);
+    let changes = one
+        .key
+        .strip_prefix("hour:")
+        .is_some_and(|key| asks_of_changes(key, &one.owner));
     let held_for = if changes { CHANGES_HELD } else { DAY };
     // A run its owner closed holds nothing by the day, and nor does one
     // the hour ended on a fall while back, since what was said of its fix
@@ -1448,7 +1457,9 @@ fn close_the_answered(
             // changed, and a quiet repository names one for its week, so
             // held open while it was named the ask went late beside an
             // owner with nothing left to do.
-            Some(key) if asks_of_changes(key) => e.open = e.last_to + DAY > now && !back(e),
+            Some(key) if asks_of_changes(key, e.owner.as_deref().unwrap_or_default()) => {
+                e.open = e.last_to + DAY > now && !back(e);
+            }
             _ if shown::named_and_gone(e, measures, now) => shown::close_as_said(e, now),
             Some(key) if vanished(key, e, measures) && now >= e.last_to + DAY => {
                 e.open = false;
@@ -3783,6 +3794,67 @@ mod tests {
         assert!(
             closed.is_empty(),
             "a change whose ask its owner closed was asked of again while named: {closed:?}"
+        );
+    }
+
+    /// A key is read by where its parts sit, never by what it holds: a
+    /// miss's key is its owner's own words, and one worded as a median's
+    /// name and what went wrong read as an ask of changes, so it closed a
+    /// day on with no check merged and its miss was held a week.
+    #[test]
+    fn only_a_clean_measures_ask_of_an_owner_reads_as_an_ask_of_changes() {
+        let read: Vec<bool> = [
+            ("clean:core.nix:edit-to-merge:TELLER", "TELLER"),
+            ("clean:core.nix:files-per-change:a:b", "a:b"),
+            ("clean:core.nix:shared-files:TELLER", "TELLER"),
+            ("clean:core.nix:edit-to-merge", "KEEPER"),
+            ("clean:edit-to-merge:long", "KEEPER"),
+            ("clean:files-per-change:long:TELLER", "TELLER"),
+            ("miss:edit-to-merge: its ask went late", "TELLER"),
+            ("miss:clean:core.nix:edit-to-merge:TELLER", "TELLER"),
+            ("clean:core.nix:edit-to-merge:", ""),
+        ]
+        .iter()
+        .map(|(key, owner)| asks_of_changes(key, owner))
+        .collect();
+        assert_eq!(
+            read,
+            [true, true, false, false, false, false, false, false, false],
+            "a key was read as an ask of changes by what it holds, or one that is wasn't: \
+             an owner's ask of each median, then the files changes share, a measure asked \
+             whole, a repository named as a median, whole and routed, two misses so \
+             worded, and an ask of no owner"
+        );
+    }
+
+    /// A miss worded as a median's name and what went wrong keeps a
+    /// miss's rule: its ask stays open while it is named, a day on too,
+    /// and one its owner closed is asked of again the next hour.
+    #[test]
+    fn a_miss_worded_as_a_median_keeps_its_ask_open_and_is_asked_of_again() {
+        let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
+        misses.behind = vec!["edit-to-merge: its ask went late · TELLER".to_owned()];
+        let mut ledger = Vec::new();
+        let hour = |ledger: &mut Vec<Entry>, now: i64| {
+            file(ledger, std::slice::from_ref(&misses), "2026-12-06", now)
+        };
+        let first = hour(&mut ledger, 1000);
+        hour(&mut ledger, 1000 + DAY + 3600);
+        assert_eq!(
+            (first.len(), open_owners(&ledger)),
+            (1, vec!["TELLER".to_owned()]),
+            "a miss worded as a median wasn't asked of, or its ask closed a day on with \
+             no check merged"
+        );
+        let at = ledger.iter().position(|e| e.open).expect("its ask");
+        ledger[at].open = false;
+        ledger[at].closed = Some(1000 + DAY + 3700);
+        let again = hour(&mut ledger, 1000 + DAY + 7200);
+        assert_eq!(
+            again.len(),
+            1,
+            "a miss worded as a median, its ask closed by its owner, was held as a change \
+             is rather than asked of again: {again:?}"
         );
     }
 
