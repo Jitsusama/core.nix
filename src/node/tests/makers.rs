@@ -722,3 +722,57 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
         "nor does it run what another machine asks, in the words it always said"
     );
 }
+
+// KP0L6A, 6 December 2026 (81f95296): a room's node writes each seat's
+// presence itself, as the seat reaches it by its worker socket, and
+// names its own process the owner. Read as the seat's claim, that put
+// the node above every process it starts, so a link it dialled was
+// charged to the seat and marked as running below one: the room booked
+// its seat as starting what a cell on the room beside it sprouted, and
+// started it strict, as its asker was no link's end.
+#[tokio::test]
+async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    // The link's end is one the node dialled, so the node is its parent.
+    let node = std::process::id();
+    let procs = dir.path().join("proc");
+    let dialled = format!("Name:\tmycelium\nPPid:\t{node}\n");
+    fs::write(procs.join("31").join("status"), dialled).expect("its parent is the node");
+    let own = procs.join(node.to_string());
+    fs::create_dir_all(&own).expect("the node's own folder is made");
+    fs::write(own.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
+    let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
+    fs::write(own.join("cgroup"), group).expect("its group");
+    let seat = json!({
+        "session": "s-seat", "addresses": ["SEAT01"], "groups": [],
+        "state": "working", "at": "2026-12-06T14:36:00Z", "fence": "none",
+    });
+    // Written as the worker socket writes it, the node naming itself its
+    // owner, and read into what the node judges, as its loop reads it.
+    (link.store)
+        .put_own_presence("s-seat", &seat)
+        .expect("the node writes its seat's presence");
+    link.read_sessions();
+
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,
+        Ok("FENCED=fence"),
+        "the fence a proven sibling's start declares is kept, as a link's end asked it"
+    );
+    let starts = fs::read_to_string(dir.path().join("starts.jsonl")).expect("a book");
+    let newest = starts.lines().last().expect("a line");
+    let booked: Value = serde_json::from_str(newest).expect("the book's line");
+    assert_eq!(
+        (&booked["started_by"], &booked["relayed_from"]),
+        (&Value::Null, &json!(BESIDE)),
+        "booked as relayed from the room beside, and as no seat's start: {booked}"
+    );
+    assert!(
+        crate::lines::said().iter().any(|line| {
+            line.contains("runs in the agent fence it declares")
+                && line.ends_with("and it is charged to None")
+        }),
+        "and the log says so, naming no cell it counts toward"
+    );
+}
