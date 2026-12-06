@@ -388,11 +388,11 @@ fn offer_beside_tmp(
 ) {
     let id = workspace.file_name().and_then(|name| name.to_str());
     let ledger = OnceCell::new();
-    let shares = |name: &OsStr| ledger.get_or_init(|| shared_by(ledgers, id)).holds(name);
+    let in_ledger = |name: &OsStr| ledger.get_or_init(|| shared_by(ledgers, id)).holds(name);
     for mut entry in scratch::beside_tmp(workspace) {
         heard(world, &mut entry);
         let idle = scratch::idle(&entry, world.awake, world.now);
-        let shared = || entry.path.file_name().is_none_or(shares);
+        let shared = || entry.path.file_name().is_none_or(in_ledger);
         if idle < scratch::QUEST_SCRATCH_UNWRITTEN || shared() || worked_in(&entry.path) {
             continue;
         }
