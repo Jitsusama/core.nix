@@ -13468,7 +13468,19 @@ writes no items either; a write that fails on the disk after the items
 were written leaves them for the next round to write whole again. Each
 item is its change, `reason`
 (`review-asked`) and `since`, when it was first kept and never later
-than the writer's clock, never a title, body, author, branch or comment.
+than the writer's clock, never a title, body, branch or comment.
+
+GitHub's receptor may say who wrote a change, as `--item
+OWNER/NAME#N@LOGIN`: the login GitHub's own answer gave as the
+change's author, 1 to 39 letters, digits and dashes, kept as the
+item's `by`. It is kept for the node alone, which serves it to nobody
+and says it to no cell, and it proves nothing of who wrote the change,
+since whoever writes the file writes it: a cell that would act on a
+change by its author reads the author from GitHub itself. What follows
+the `@` and is no such login is refused, and so is the whole say. So
+is a login said by Slack's receptor, which reads no change's author,
+and an item of Slack's file holding `by`, or any holding what is no
+login, is unsound. A change said again with no login keeps none.
 
 `mycelium receptors say calls ... --event ID` writes calls' file
 whole each time it says `reading` or `quiet`, `--event` repeated, so a

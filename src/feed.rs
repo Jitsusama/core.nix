@@ -9,8 +9,9 @@
 //! one thing and says why it is there, a word from a short list:
 //! GitHub's and Slack's at a change, by its repository, as `owner/name`,
 //! and its number, and calls' at the calendar event a call was held for, by the
-//! event's id. Never a title, a body, an author, a branch, a comment, a
-//! person or a quote.
+//! event's id. Never a title, a body, a branch, a comment, a person or a
+//! quote. A change of GitHub's may keep the login GitHub gave as its
+//! author's, for the node alone: no cell is told it.
 //!
 //! A quest claims a change by its README's `github-pr` alias,
 //! `owner/name#N`, and a call by its `calendar-event` alias, the event's
@@ -55,6 +56,9 @@ const LARGEST_FILE: u64 = 64 * 1024;
 
 /// The longest name GitHub gives an owner or a repository.
 const LONGEST_NAME: usize = 100;
+
+/// The longest login GitHub gives an account.
+const LONGEST_LOGIN: usize = 39;
 
 /// The longest id an event may have: Google's run to about a hundred
 /// characters with a recurring event's instance suffix, so this is room
@@ -129,6 +133,12 @@ pub struct Change {
     /// When it was first read, so it is let go after
     /// [`KEPT_FOR_DAYS`].
     pub since: Timestamp,
+    /// The login of its author, where GitHub's receptor said the one
+    /// GitHub's own answer gave: kept for the node alone, never served
+    /// and never said to a cell, and no proof of who wrote the change,
+    /// since whoever writes the file writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 /// A calendar event an item points at.
@@ -154,6 +164,7 @@ impl Item {
                 number,
                 reason,
                 since,
+                by: None,
             }),
             Named::Event(event) => Self::Event(Event {
                 event,
@@ -187,6 +198,28 @@ impl Item {
         match self {
             Self::Change(change) => change.since,
             Self::Event(event) => event.since,
+        }
+    }
+
+    /// The login its receptor said wrote it, where it said one: a
+    /// change's alone, since an event has no author.
+    #[must_use]
+    pub fn by(&self) -> Option<&str> {
+        match self {
+            Self::Change(change) => change.by.as_deref(),
+            Self::Event(_) => None,
+        }
+    }
+
+    /// It, kept with `login` as what its receptor said wrote it; an
+    /// event keeps none.
+    fn said_by(self, login: Option<String>) -> Self {
+        match self {
+            Self::Change(change) => Self::Change(Change {
+                by: login,
+                ..change
+            }),
+            Self::Event(_) => self,
         }
     }
 
@@ -248,6 +281,31 @@ fn is_name(name: &str) -> bool {
             .all(|each| each.is_ascii_alphanumeric() || matches!(each, '-' | '_' | '.'))
 }
 
+/// Whether `repo` is a repository as GitHub names one, `owner/name`,
+/// each a name it could give.
+pub(crate) fn is_repo(repo: &str) -> bool {
+    repo.split_once('/')
+        .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
+}
+
+/// Whether `login` is one GitHub could give an account: letters,
+/// digits and `-`, at most [`LONGEST_LOGIN`] of them.
+pub(crate) fn is_login(login: &str) -> bool {
+    !login.is_empty()
+        && login.len() <= LONGEST_LOGIN
+        && login
+            .bytes()
+            .all(|each| each.is_ascii_alphanumeric() || each == b'-')
+}
+
+/// Whether `source`'s receptor may say `by` wrote a change, as it's
+/// written and as it's read: GitHub's alone, which reads a change's
+/// author from GitHub's own answer, and only a login GitHub could
+/// give. Saying none is any receptor's to do.
+fn may_say_by(source: Source, by: Option<&str>) -> bool {
+    by.is_none_or(|by| source == Source::Github && is_login(by))
+}
+
 /// The fewest characters Google gives an event's own id.
 const SHORTEST_EVENT: usize = 5;
 
@@ -284,10 +342,7 @@ fn is_event(event: &str) -> bool {
 fn may_name(source: Source, named: &Named, reason: Reason) -> bool {
     match (source, named, reason) {
         (Source::Github | Source::Slack, Named::Change(repo, number), Reason::ReviewAsked) => {
-            *number > 0
-                && repo
-                    .split_once('/')
-                    .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
+            *number > 0 && is_repo(repo)
         }
         (Source::Calls, Named::Event(event), Reason::SummaryWritten) => is_event(event),
         _ => false,
@@ -342,6 +397,38 @@ pub fn change_of(said: &str, owners: &[String]) -> io::Result<Named> {
     Ok(Named::Change(format!("{owner}/{name}"), number))
 }
 
+/// The change `said` names for `source`'s receptor, as [`change_of`]
+/// takes it, and the login said to have written it where one follows
+/// an `@`, as `owner/name#N@LOGIN`: refused when `source` isn't
+/// GitHub, or what follows is no login GitHub could give, so no word
+/// of a change reaches its file as its author.
+///
+/// # Errors
+///
+/// When a login is said by another source's receptor or isn't one, or
+/// the change is refused.
+pub fn change_by(
+    source: Source,
+    said: &str,
+    owners: &[String],
+) -> io::Result<(Named, Option<String>)> {
+    let Some((change, login)) = said.split_once('@') else {
+        return change_of(said, owners).map(|named| (named, None));
+    };
+    if source != Source::Github {
+        return Err(refused(format!(
+            "only GitHub's receptor says who wrote a change, never the {} receptor",
+            source.name()
+        )));
+    }
+    if !is_login(login) {
+        return Err(refused(format!(
+            "{login:?} is no GitHub login: letters, digits and dashes, at most {LONGEST_LOGIN}"
+        )));
+    }
+    change_of(change, owners).map(|named| (named, Some(login.to_owned())))
+}
+
 /// Whether `item` is still to be kept at `now`: first read less than
 /// [`KEPT_FOR_DAYS`] of whole days before it, and not after it, since a
 /// time ahead of the clock would otherwise keep it for good.
@@ -384,10 +471,9 @@ fn read_at(opened: impl AsFd, source: Source, realm: &str) -> Option<Vec<Item>> 
     let sound = written.source == source
         && written.realm == realm
         && written.items.len() <= MOST_ITEMS
-        && written
-            .items
-            .iter()
-            .all(|item| may_name(source, &item.named(), item.reason()));
+        && written.items.iter().all(|item| {
+            may_name(source, &item.named(), item.reason()) && may_say_by(source, item.by())
+        });
     sound.then_some(written.items)
 }
 
@@ -436,6 +522,31 @@ pub fn write(
     items: &[(Named, Reason)],
     now: Timestamp,
 ) -> io::Result<PathBuf> {
+    write_by(folder, source, realm, items, &BTreeMap::new(), now)
+}
+
+/// As [`write`], each change kept with the login `by` says wrote it,
+/// and a change `by` leaves out kept with none, whatever it kept
+/// before.
+///
+/// # Errors
+///
+/// As [`write`], or when `by` holds a login for a source that isn't
+/// GitHub's, or one that is no login.
+pub fn write_by(
+    folder: &Path,
+    source: Source,
+    realm: &str,
+    items: &[(Named, Reason)],
+    by: &BTreeMap<Named, String>,
+    now: Timestamp,
+) -> io::Result<PathBuf> {
+    if by.values().any(|login| !may_say_by(source, Some(login))) {
+        return Err(refused(format!(
+            "the {} receptor may not say those wrote its changes",
+            source.name()
+        )));
+    }
     if items.len() > MOST_ITEMS {
         return Err(refused(format!(
             "a receptor keeps at most {MOST_ITEMS} items, not {}",
@@ -469,7 +580,7 @@ pub fn write(
                 .get(&(named.clone(), *reason))
                 .copied()
                 .map_or(now, |since| since.min(now));
-            Item::new(named.clone(), *reason, since)
+            Item::new(named.clone(), *reason, since).said_by(by.get(named).cloned())
         })
         .filter(|item| fresh(item, now))
         .collect();

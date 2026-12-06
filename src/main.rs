@@ -2904,7 +2904,8 @@ struct ReceptorSaid {
     #[arg(long = "owner", value_name = "OWNER")]
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
-    /// for each; its owner must be named with `--owner`.
+    /// for each; its owner must be named with `--owner`. GitHub's
+    /// receptor may say who wrote it, as `owner/name#N@LOGIN`.
     #[arg(long = "item", value_name = "CHANGE", requires = "owners")]
     items: Vec<String>,
     /// A calendar event a call's summary is written for, by its id,
@@ -2975,14 +2976,16 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
                 .map_err(|error| asked_wrongly_by(error.to_string()))
         })
         .collect::<io::Result<Vec<_>>>()?;
+    let mut by = BTreeMap::new();
     let items = match source {
         Source::Github | Source::Slack if !said.owners.is_empty() => Some(
             said.items
                 .iter()
                 .map(|item| {
-                    mycelium::feed::change_of(item, &said.owners)
-                        .map(|named| (named, mycelium::feed::Reason::ReviewAsked))
-                        .map_err(|error| asked_wrongly_by(error.to_string()))
+                    let (named, login) = mycelium::feed::change_by(source, item, &said.owners)
+                        .map_err(|error| asked_wrongly_by(error.to_string()))?;
+                    by.extend(login.map(|login| (named.clone(), login)));
+                    Ok((named, mycelium::feed::Reason::ReviewAsked))
                 })
                 .collect::<io::Result<Vec<_>>>()?,
         ),
@@ -3014,7 +3017,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     // The items go first, so the node, woken by the record, reads the
     // items it was written beside rather than those before them.
     let kept = items
-        .map(|items| mycelium::feed::write(&folder, source, &realm, &items, now))
+        .map(|items| mycelium::feed::write_by(&folder, source, &realm, &items, &by, now))
         .transpose()?;
     let written = receptor::write(&folder, &realm, record, &receptor::Here)?;
     writeln!(io::stdout().lock(), "{}", written.display())?;
