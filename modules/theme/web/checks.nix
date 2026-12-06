@@ -25,19 +25,26 @@ let
   # A check named `name` running `test` with the skill's probes beside it,
   # and `env` added to what every probe test is given. Playwright's
   # evaluate has no bound of its own, so a page that never answers would
-  # hold a builder without a word. Five minutes ends the run, and pytest
-  # is interrupted rather than killed and names each case as it starts, so
-  # the log says which case never ended and what had failed before it.
-  # Five minutes is five times what the slowest of these, the pixels
-  # probe's, took on a busy machine outside a build on 6 December 2026:
-  # 55 s, most of it its pages' own timers, which a busy builder doesn't
-  # stretch. A run ended 124 or 137 says how long it had run and what
-  # each means, in `stopped`, since a log's reader has no comment to read.
+  # hold a builder without a word. `longest` seconds ends the run, and
+  # pytest is interrupted rather than killed and names each case as it
+  # starts, so the log says which case never ended and what had failed
+  # before it; one that hasn't left `grace` seconds on is killed. Five
+  # minutes is five times what the slowest of these, the pixels probe's,
+  # took on a busy machine outside a build on 6 December 2026: 55 s, most
+  # of it its pages' own timers, which a busy builder doesn't stretch.
+  longest = 300;
+  grace = 30;
+  bounded = "timeout -s INT -k ${toString grace} ${toString longest}";
+  # What a run ended 124 or 137 says, since a log's reader has no comment
+  # to read: how long it had run and what each means, by the two figures
+  # the run was bounded with. Its words go inside a shell's double quotes,
+  # where `$status` and `$SECONDS` are the shell's to fill, so they hold
+  # no other dollar, quote, backtick or backslash.
   stopped = lib.concatStringsSep " " [
     "ended $status after $SECONDS s."
-    "124 is a run interrupted at its 300 s bound;"
-    "137 at 330 s or later is one killed for not leaving on the interrupt,"
-    "and 137 sooner one that something else killed"
+    "124 is a run interrupted at its ${toString longest} s bound;"
+    "137 at ${toString (longest + grace)} s or later is one killed"
+    "for not leaving on the interrupt, and 137 sooner one that something else killed"
   ];
   probed =
     name: test: env:
@@ -52,7 +59,7 @@ let
         // env;
       }
       ''
-        HOME=$TMPDIR timeout -s INT -k 30 300 ${python}/bin/python -m pytest -v \
+        HOME=$TMPDIR ${bounded} ${python}/bin/python -m pytest -v \
           -p no:cacheprovider -p probe_browser --basetemp="$TMPDIR/pytest" ${test} || status=$?
         case "''${status:-0}" in 124 | 137) echo "${name}: ${stopped}" ;; esac
         [ "''${status:-0}" = 0 ] || exit "$status"
