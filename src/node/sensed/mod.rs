@@ -31,7 +31,10 @@
 //! node's account alone reads and writes, so a node that starts again
 //! counts on from where it was and takes no change it knew for a new
 //! one. The records themselves are made again from the presences, each
-//! told afresh how things stand. No unit's part names a file, and
+//! told afresh how things stand. Each unit held takes the count too
+//! as it moves, the one its record moved at or the next where no
+//! record took the move, and rests with it, so which units moved
+//! after a count is known whether or not a cell was told. No unit's part names a file, and
 //! nothing here is served by the daemon interface or crosses a link.
 //!
 //! What a change holds is let go once no receptor has said it for a
@@ -94,6 +97,9 @@ struct Kept {
     ended: bool,
     /// When a receptor last said it, in milliseconds since the epoch.
     said: i64,
+    /// The node's count as it last moved, which no other unit held
+    /// moved at.
+    moved: u64,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
@@ -222,7 +228,7 @@ impl Tray {
         held.unrested |= held.units.len() != known + rested;
     }
 
-    /// The count the newest record moved at.
+    /// The count the newest record or unit moved at.
     #[cfg(test)]
     pub(super) fn seq(&self) -> u64 {
         self.lock().seq
@@ -316,7 +322,6 @@ impl Tray {
             ..
         } = &mut *held;
         let (mut room, mut full) = (reads.room(units.keys()), false);
-        let before = *seq;
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
@@ -360,24 +365,29 @@ impl Tray {
                 changed,
                 fields,
             };
+            let untold = *seq;
             for record in records.values_mut() {
                 if record.take(&event, ends, &at, *seq + 1) {
                     *seq += 1;
                     found.fed.insert(record.cell.clone());
                 }
             }
+            // The unit moved at the count its last record did, and at
+            // the next where none took the move.
+            *seq += u64::from(*seq == untold);
             let kept = Kept {
                 fields: event.fields,
                 ended: ends,
                 said: now,
+                moved: *seq,
             };
             units.insert(said.unit, kept);
             *unrested = true;
         }
         *unrested |= let_go(units, now);
-        let moved = *seq != before;
         drop(held);
-        if moved {
+        // Only a record that moved is a word to a cell that waits.
+        if !found.fed.is_empty() {
             self.told.send_modify(|told| *told += 1);
         }
         Ok(found)
