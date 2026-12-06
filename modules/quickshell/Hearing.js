@@ -176,6 +176,16 @@ function read(what, from) {
     }
 }
 
+// What `work` gives, its running noted as `what` of the line told
+// (`reading`, `read`): a binding on what a line kept wraps what it works
+// out in this, so a stall that held it names it.
+function reader(what, work) {
+    const from = reading();
+    const got = work();
+    read(() => what, from);
+    return got;
+}
+
 // How many lines the shell read from each daemon, over every connection
 // it holds to it, and how long they were, by the daemon's name, since the
 // launcher's census last said so. Every line is parsed whole into strings,

@@ -61,6 +61,34 @@ QtObject {
             summaries(Lately.held(notices, ["slack"]).slack), []);
         check(failures, "Slack's answering takes nothing from the desktop's",
             summaries(Lately.held(notices, ["slack"]).desktop), ["Build finished"]);
+        // What Now's rows say of the held is each one's id, when it came
+        // and who sent it, by source in their order, and nothing else of
+        // one: a notice seen, or put away, says the same, and one come,
+        // gone or from another says otherwise.
+        const first = notice("First", { id: 7, at: 3000 });
+        const second = notice("Second", { id: 8, at: 2000, app: "Mail" });
+        const saidOf = desktop => Lately.heldSaid({ slack: [], desktop: desktop });
+        check(failures, "what the rows say of the held is each one's id, when and who",
+            [saidOf([first, second]), Lately.heldSaid(null)],
+            ["\u241e\u241e7 3000 Build\u241f8 2000 Mail", "\u241e\u241e"]);
+        check(failures, "a held notice changed in what no row says is said the same",
+            saidOf([Object.assign({}, first, { missed: true, summary: "Seen" }), second])
+                === saidOf([first, second]), true);
+        check(failures, "one come, gone or moved is said otherwise",
+            [[first, second, notice("Third", { id: 9 })], [first], [second, first]]
+                .map(desktop => saidOf(desktop) === saidOf([first, second])),
+            [false, false, false]);
+        check(failures, "and so is one that's another, from another sender or of another time",
+            [{ id: 9 }, { app: "Build" }, { at: 2500 }]
+                .map(other => saidOf([first, Object.assign({}, second, other)])
+                    === saidOf([first, second])),
+            [false, false, false]);
+        check(failures, "a source's notices are said as that source's",
+            Lately.heldSaid({ slack: [first], desktop: [] })
+                === Lately.heldSaid({ slack: [], desktop: [first] }), false);
+        // Every source is read from one pass, whatever is passed in.
+        check(failures, "what's no notice is held by no source",
+            Lately.held([null, "a notice", 7, first]).desktop.map(one => one.id), [7]);
 
         const opened = 5000;
         const readSince = notice("Read just now", { read: true, readAt: 6000 });
