@@ -266,7 +266,7 @@
             {
               "name": "hold-off",
               "runs": ["mycelium", "hold-off"],
-              "about": "holds off a machine's link for a while"
+              "about": "holds its link off this machine, 30 minutes at most, or ends that"
             },
             {
               "name": "update",

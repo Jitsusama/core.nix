@@ -225,6 +225,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | unanswered question | a question no peer has answered in five minutes | stuck question | |
 | glance | a mesh message given to a peer as one line, since it's another peer's own business | | |
 | hold | a peer asking every other to put something off, such as a switch, until it says it's over | | `intent: hold` |
+| hold-off | a machine refusing another machine's link for up to thirty minutes, lifted at its time or when ended, so the links left can be shown to carry what that one did; apart from a hold, which is a mesh message | | `omni solum machine hold-off`; `mycelium hold-off` |
 | pivot | an orchestrator changing what a session it orchestrates is doing, each answering once it has changed course | | `intent: pivot` |
 | fyi | a mesh message given as context only, asking nothing | | `intent: fyi` |
 | hand | a subagent, seen on the mesh as its parent's hands | | `hand.ts` |
