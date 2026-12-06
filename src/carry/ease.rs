@@ -2838,6 +2838,65 @@ pub(super) mod tests {
         }
     }
 
+    /// `room` cordoned, as its node marks the one its packer's file
+    /// names: it would rather not take new work, and refuses none.
+    fn cordoned(mut room: Machine) -> Machine {
+        use crate::declared::{Effect, Taint};
+        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: placement::CORDONED.to_owned(),
+            effect: Effect::PreferNot,
+            why: "the cordon file names it".to_owned(),
+        });
+        room
+    }
+
+    // A cordoned room is being emptied, so a session eased onto it is one
+    // more to move before it goes. Of rooms ranked alike it goes after
+    // every one that isn't cordoned, however idle it is, as placement
+    // orders them; a cordon still refuses nothing and yields to how a
+    // room stands, so no session is left where it is, or sent to a room
+    // unheard, saturated or over, for it.
+    #[test]
+    fn a_cordoned_room_takes_a_session_only_after_each_as_good_that_is_not() {
+        // Wren with room, as easing needs of a machine it carries to, but
+        // far less of it than tern idle: less even than tern's less what
+        // its cordon weighs, as any taint weighs.
+        let with_free = |mut room: Machine, memory: u64, disk: u64| {
+            room.room.as_mut().expect("a room").memory_available = memory << 30;
+            (room.disk, room.disk_free) = (Some(100 << 30), Some(disk << 30));
+            room
+        };
+        let realm = vec![
+            machine("skiff", 86.0),
+            cordoned(with_free(a_room("tern", 4.6), 64, 100)),
+            with_free(a_room("wren", 20.0), 16, 10),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room with less room goes before one idle but cordoned"
+        );
+        for (room, said) in tainted_rooms() {
+            let realm = vec![machine("skiff", 86.0), cordoned(a_room("wren", 4.6)), room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "wren")),
+                "a cordoned room heard with room goes before one that {said}"
+            );
+        }
+        let realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 4.6),
+            cordoned(a_room("tern", 20.0)),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "tern")),
+            "the one room, cordoned, still takes a session before the person's own machine"
+        );
+    }
+
     // #619's second Mac round, F28/F17: why the room was passed over is
     // said first, so rooms refusing past the most a reason names never
     // count it among those cut.
