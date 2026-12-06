@@ -161,8 +161,7 @@ impl<'slots> Ending<'slots> {
 
 impl Drop for Ending<'_> {
     fn drop(&mut self) {
-        // A stand-in for the red: a thread that panics gives nothing up.
-        if !self.had && !std::thread::panicking() {
+        if !self.had {
             self.slots.give_up();
         }
     }
@@ -333,11 +332,10 @@ impl<'slots> Side<'slots> {
             if room.given_up {
                 return Err(GIVEN_UP.to_owned());
             }
-            // A stand-in for the red: a chunk isn't told its side failed.
-            let _ = &gone;
-            // A stand-in for the red: the tree's side yields to no chunk,
-            // as nothing is given up here.
-            let yields = !self.first && room.given_up;
+            if let Some(why) = gone() {
+                return Err(why);
+            }
+            let yields = !self.first && room.ahead > 0;
             let free = room.under_way == 0 || (room.under_way < slots.most && may_begin());
             if free && !yields {
                 room.under_way += 1;

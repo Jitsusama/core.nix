@@ -109,7 +109,8 @@ two at a time, four fifths of each run. On a builder made for the run a
 base not kept yet is evaluated beside the tree's ordinary checks, the two
 sharing the chunks one evaluation takes there, so a side that waits or
 ends leaves its places to the other: on 2026-12-06 a train's run waited
-417.2 s for its base before a tree of 693.7 s. A clean tree that holds
+417.2 s for its base before a tree of 693.7 s. The base's chunks go
+first, as every other run with that base waits on its lock. A clean tree that holds
 its base's tree has the base first, as it then evaluates nothing. Each run
 adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
 side's evaluation took, chunk by chunk, what it named, what its build
