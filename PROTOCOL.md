@@ -4270,12 +4270,40 @@ it serves those; a room's links go only to rooms today.
 The end that made a worker, the one whose hello says its way in
 `releases` it while the other's says no such thing, names with each
 `Shares` the other machines it gave each of those quests, in `given`,
-by the quest's id: at most 32 a quest, the first by name, since a
-quest's lanes sit on a few rooms and each name is a folder the hearer
-keeps. A machine it made for the person is served every quest and is
-named none. It looks at who was given what as the link opens, when it
-first says a quest, and every tenth look after, so a set that changed
-is said again, whole, within ten looks. The machine made keeps them
+by the quest's id: at most 32 a quest, since a quest's lanes sit on a
+few rooms and each name is a folder the hearer keeps. Where more were
+given it, the machines a link of its node reaches now are named
+first, and then the first by name. A mark stands for every machine
+ever given a quest and a room made later is named later, so the first
+by name alone were the oldest, stopped or gone as they may be, and
+the rooms that answer today went unnamed. Only an end its node keeps
+in its own process knows which machines are linked, and counts those
+its node keeps a link to in that process, none whose link another
+process carries to it; any other end names the first by name. A
+machine it made for the person is served every quest and is named
+none. It looks at who was given what as the link opens, when it first
+says a quest, and every tenth look after, so a set that changed is
+said again, whole, within ten looks. Which machines are linked it
+reads on every look, and a set cut by others than are linked now it
+cuts anew at once, as it last found it and with no mark read: a room
+that links later is named on the next look to the rooms that had
+their names, not ten on, since a node that starts again dials its
+rooms one after another and may go before the first of them is told
+the rest. A machine whose link went counts as linked for 150 looks
+more, two minutes and a half where each look takes its second: past
+two of the waits a node leaves between its dials of a machine, with
+28 seconds over for the dials between them. A room's node that
+starts again, or a link dialled anew within them, so moves nothing
+on the links that stood meanwhile, and a node that stops tells no
+room the fewer links it had left; after them the machine gives its
+place back. The looks are each link's own count and start with the
+link, so a link made or dialled anew while another machine's link
+is gone names that machine by name alone until it links again, as
+a node that starts again does. A set that names the same
+machines is not said again, so where 32 or fewer were given a quest
+a link that comes or goes says nothing. What a room is told so says
+which of the machines beside it its maker's node keeps a link to,
+and by when it is said, when one linked. The machine made keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
@@ -4292,14 +4320,20 @@ of it ([A Link](#a-link), `Hypha`): a quest given, or one under such
 a quest that no worker began, none kept home on the way. With each
 `Shares` it names, in `reaches`, by the id of each quest it shares to
 the worker, the other machines it made that reach that quest without
-being given it, at most 32 a quest, the first by name. And `given`
-names, beside the quests it shares to the worker, each quest the
-worker reaches and isn't served, with the machines given it: at most
-256 such quests, the first by id, and one past them is asked of the
-maker alone, as all were before. Both are looked at on the looks
-`given` is and said again, whole, as either changes; each cut is
-logged once a link: of the machines that reach a quest, of the quests
-reached, and of the machines given one of those.
+being given it, at most 32 a quest, cut as those given it are. And
+`given` names, beside the quests it shares to the worker, each quest
+the worker reaches and isn't served, with the machines given it, at
+most 32 and cut the same way: at most 256 such quests, the first by
+id, and one past them is asked of the maker alone, as all were
+before. Both are looked at on the looks `given` is and said again,
+whole, as either changes, though a look that only a link's coming or
+going brought reads no mark and judges nothing, and cuts anew the
+sets the last look at the marks found. Each cut is logged once a
+link, for the first quest by id it is made of: of the machines given
+a quest, of those that reach one, of the quests reached, and of the
+machines given one of those. A cut of machines is logged again each
+time the counts it says move: how many of those named a link
+reaches and, where more are linked than named, how many are.
 
 Every machine with a quest given, whether or not this end made it or
 it stands still, since a mark goes only as a quest is taken back, is
@@ -9851,7 +9885,29 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
-A room passes on a build of mycelium it proved. **It passes only from
+A build a room proved stays with that room. **A build goes onward only
+where its take asked for that, and a take has no word to ask it with**:
+a node that proves a build is told nothing of the proof, asks no room,
+and says once in its log `take passed on no further: mycelium at PATH,
+which this node proved: its take asked for no passing, and a build goes
+onward only where its take asks`. A take that says nothing of a passing
+is so a take of the one machine, whoever asked it. Each room gets its
+builds from the machine that made it, which asks each, or by following
+its records (`mycelium follow`).
+
+That hold is the taken build's own. A node that restarts on a build from
+before it still passes that build on, and a room still takes what such a
+room passes it, held to its own key and floor as before. So a build from
+before it, asked of one room, still reaches each room that hears a room
+beside it, until each runs a build that holds it. A room that runs one
+refuses an older build by its floor, and passes to no room what it takes
+from a room that runs none.
+
+The rest of this section, down to the mark, says what a node told of a
+proof does. No node is told one, so on a build that holds this none of
+it happens: it is kept as it was, for a take's word to turn on.
+
+A node told of a proof passes the build on. **It passes only from
 the room that dialled to the room it dialled**: a take crosses a link
 only from the end that dialled it, so the passing node refuses the other
 half of each pair itself, saying that the room dialled this machine and
@@ -9862,9 +9918,9 @@ that dialled them all reaches each. Of two rooms each told of the other
 only the name that sorts first dials, so there a room passes a build to
 the rooms whose names sort after its own alone.
 
-A node that starts on a build it took and proves it by its own health,
-so that its take ends `took`, asks the rooms beside it to take the same
-build, as its own node's `"Take"`. A room beside it is a machine it
+A node told that its own health proved a build it took, so that its
+take ended `took`, asks the rooms beside it to take the same build, as
+its own node's `"Take"`. A room beside it is a machine it
 reaches that declares itself a worker, where this machine does too, and
 that says the kind of system and the architecture this machine is, since
 a build is one kind's and a room of another would fetch it whole to
@@ -9991,7 +10047,7 @@ Only one that isn't there holds nothing, which a session
 that may write the files of the node's account can bring about. It holds
 nothing that runs as the node or holds its key, nor a take of the room
 itself, which any process at its socket may ask: a build that is signed,
-above the floor and healthy there is proved and passed on as any is. And
+above the floor and healthy there is proved as any is. And
 a passing goes by the records the node keeps of the machines beside it:
 which of them are rooms, that a room's trial of the build failed, and
 how a room that restarted on it says its take ended. Whoever may write
@@ -10036,15 +10092,19 @@ and a machine that links to a room can end a build's passing there by
 saying so, where it can have nothing taken; the machine that made the
 rooms still asks each to take it.
 
-A build is held to one room by a mark: while `links/mycelium.alone`
-stands beside the node's link as its proof ends, the build is passed to
-no room, and the log says so once and by which file. The mark is read
-then and only then: one laid while the build is on trial holds, and one
-taken away later passes nothing, since only a proof's end passes a
-build. A mark that is no file, or that can't be looked at, holds too.
-The hold is the passer's alone: a room nobody marked passes on a build
-another room holds, so whoever holds a build back marks each room that
-takes it first, before its take. The mark stands in the node's own
+A room says its own no to passing by a mark: while
+`links/mycelium.alone` stands beside the node's link as its proof ends,
+the build is passed to no room whatever its take asked, and the log
+gives the mark as the reason, once and by which file, in place of the
+take's. The mark is read then and only then: one laid while the build is
+on trial holds, and one taken away later changes nothing, since a build
+could go on only as its proof ends. A mark that is no file, or that
+can't be looked at, holds too. The mark holds a build from going out of
+the room it stands on and nothing from coming in: a marked room is still
+asked by a room beside it that passes a build on, and takes it and
+restarts on it. So whoever holds a build back from rooms that pass one
+on marks each room that takes it first, before its take. The mark stands
+in the node's own
 state: on a room, where the node runs as an account of its own whose
 state no session's account may write, only that account or root lays it
 or lifts it, so a session on a room can neither lay the mark nor lift

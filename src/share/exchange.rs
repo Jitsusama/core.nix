@@ -2683,22 +2683,28 @@ pub struct Exchange {
     /// at every [`GIVEN_LOOKED_EVERY`] of them.
     looks: u32,
     /// Whether the log was told that the other end's word of who was
-    /// given what is no record, and that some of it wasn't said or
-    /// kept, each once a link.
+    /// given what is no record, and that some of it wasn't kept,
+    /// each once a link.
     given_said: (bool, bool),
     /// Which machine reaches which quest, by this machine's marks
     /// ([`Self::judged_by`]); none where no link handed one in.
     judge: Option<Judge>,
+    /// Which machines a link of this node reaches now
+    /// ([`Self::linked_by`]); none where no link handed one in, as
+    /// where another process than the node carries the link.
+    linked: Option<Linked>,
+    /// What this end keeps of the machines its node's links reach
+    /// and of the sets it cut by them.
+    cuts: Box<Cuts>,
     /// The quests the other end reaches and isn't served, with the
     /// machines given each, as last told ([`Self::name_reaches`]).
     reached: BTreeMap<String, BTreeSet<String>>,
     /// Whether the log was told that not every machine that reaches
-    /// a quest was said or kept, that not every quest reached was,
-    /// that not every machine given a quest reached was said, that
-    /// not every judgement was made in one look, and that not every
-    /// judgement there is to make is held ([`MOST_WANTED`]), each
-    /// once a link.
-    reaches_said: (bool, bool, bool, bool, bool),
+    /// a quest was kept, that not every quest reached was said or
+    /// kept, that not every judgement was made in one look, and
+    /// that not every judgement there is to make is held
+    /// ([`MOST_WANTED`]), each once a link.
+    reaches_said: (bool, bool, bool, bool),
     /// Each machine and quest judged, and whether that machine
     /// reaches that quest, as it was last judged: what a look that
     /// judges no more than [`MOST_JUDGED`] reads the rest by.
@@ -2713,6 +2719,11 @@ pub struct Exchange {
 /// by the link ([`Exchange::judged_by`]) so the share makes no
 /// second one.
 pub type Judge = fn(&Places, &str, &str) -> bool;
+
+/// Which machines a link of this machine's node reaches now, by
+/// name, as it is asked at each look: handed in by the link
+/// ([`Exchange::linked_by`]), since the share keeps no link.
+pub type Linked = Box<dyn Fn() -> BTreeSet<String> + Send + Sync>;
 
 /// A gate's or outbox's file asked of a worker.
 #[derive(Debug)]
@@ -2734,12 +2745,161 @@ const README: &str = "record/README.md";
 /// The key a quest's journey crosses under.
 const JOURNEY: &str = "record/JOURNEY.md";
 
-/// How many machines an end names as given one quest, and how many a
-/// machine keeps of one: the first by name. A quest's lanes sit on a
-/// few rooms, so a set past this is no orchestration's, and each name
-/// kept is a folder on the hearer's disk and a machine it may come to
-/// answer.
+/// How many machines an end names as given one quest: those a link
+/// of its node reaches now, then the first by name
+/// ([`linked_first`]). And how many a machine keeps of one: the
+/// first by name of those it is told, which the sayer cut already.
+/// A quest's lanes sit on a few rooms, so a set past this is no
+/// orchestration's, and each name kept is a folder on the hearer's
+/// disk and a machine it may come to answer.
 const MOST_SIBLINGS: usize = 32;
+
+/// How many looks a machine whose link went still counts as one a
+/// link of this node reaches ([`Exchange::linked_now`]): two
+/// minutes and a half, where a look is every second. A node dials
+/// a machine again after waits that double to a minute, so one
+/// down half a minute is dialled next a minute after its link
+/// went, and one whose link stands a moment each time is dialled
+/// every minute: this is past two such waits, with 28 looks over
+/// for the dials between them, which is enough where those fail
+/// fast. A room's node that starts again on a new build, or a
+/// link that drops and is dialled anew, is so back within it, and
+/// on every link that stood meanwhile its place among the
+/// machines named isn't given to one that answers nothing and
+/// then taken back; and a node that stops, its links going one by
+/// one, names to no room the fewer it had left. The count is each
+/// link's own and starts with the link: one made or dialled anew
+/// while another machine's link is gone knows nothing of that
+/// machine, and names it by name alone until it links again.
+const LINKED_STAYS: u32 = 150;
+
+/// The [`MOST_SIBLINGS`] of `names` an end says of one quest where
+/// they are more, how many of those said a link of its node reaches
+/// now, and how many more it reaches that weren't said: the machines
+/// among `linked` first, then the rest, each by name. Marks stand
+/// for every machine ever given a quest, and a machine made later is
+/// named later, so the first by name alone are the oldest, stopped
+/// or gone as they may be, and the machines that answer today went
+/// unnamed. Where none is linked, or no link said which are, they
+/// are the first by name.
+fn linked_first(
+    names: &BTreeSet<String>,
+    linked: &BTreeSet<String>,
+) -> (BTreeSet<String>, usize, usize) {
+    let (near, far): (Vec<&String>, Vec<&String>) =
+        names.iter().partition(|name| linked.contains(*name));
+    let reached = near.len();
+    let said = near.into_iter().chain(far).take(MOST_SIBLINGS);
+    let said: BTreeSet<String> = said.cloned().collect();
+    let near = said.iter().filter(|name| linked.contains(*name)).count();
+    (said, near, reached - near)
+}
+
+/// How the log says which [`MOST_SIBLINGS`] machines were named of
+/// more, `near` of them reached by a link of this node now and
+/// `past` more reached and not named.
+fn which_named(near: usize, past: usize) -> String {
+    if near == 0 {
+        format!("the first {MOST_SIBLINGS} by name")
+    } else if past == 0 {
+        format!("{MOST_SIBLINGS}: the {near} a link here reaches now, then the first by name")
+    } else {
+        format!(
+            "the first {MOST_SIBLINGS} by name of the {} a link here reaches now",
+            near + past
+        )
+    }
+}
+
+/// What an end keeps of the machines its node's links reach, and of
+/// the sets it cut by them: apart from the exchange, which a link's
+/// future holds whole, so that it grows by a pointer.
+#[derive(Default)]
+struct Cuts {
+    /// Each machine a link of this node reached within
+    /// [`LINKED_STAYS`] looks, by how many looks ago it last did
+    /// ([`Exchange::linked_now`]).
+    near: BTreeMap<String, u32>,
+    /// The machines a link reached as the sets found were last cut.
+    by: BTreeSet<String>,
+    /// Each set past the most that the last look at the marks found,
+    /// whole, by which cut it is of (the machines given a quest,
+    /// those reaching one, and those given one the other end
+    /// reaches, in that order) and by its quest: what a look that a
+    /// link's coming or going brought cuts anew, with no mark read
+    /// and nothing judged. A set the quest before it has is kept
+    /// once, as the quests under one orchestration mostly share one.
+    /// It holds no more than that look read and judged, a set for
+    /// each quest said and each of the quests reached that are
+    /// named, and nothing where no link handed in who is linked
+    /// ([`Self::reads`]), as such an end never cuts anew.
+    found: BTreeMap<(usize, String), Arc<BTreeSet<String>>>,
+    /// Whether a link handed in who is linked
+    /// ([`Exchange::linked_by`]).
+    reads: bool,
+    /// What the log last said of each of the three cuts: how many of
+    /// those named a link reached, and how many more it reached and
+    /// weren't ([`Self::cut`]).
+    said: [Option<(usize, usize)>; 3],
+}
+
+impl Cuts {
+    /// Keeps `names`, more than [`MOST_SIBLINGS`] and the set a look
+    /// at the marks found for the cut `which` of the quest `id`, and
+    /// answers those of them an end says to `other`
+    /// ([`Self::cut`]). Quests come in the order of their ids, so
+    /// the first of a cut is the first by id; an end that keeps no
+    /// set says each as the first, and so its line once a link, as
+    /// what it says of a cut never moves.
+    fn keep(
+        &mut self,
+        (which, id, other): (usize, &str, &str),
+        names: BTreeSet<String>,
+        linked: &BTreeSet<String>,
+    ) -> BTreeSet<String> {
+        let last = self.found.iter().next_back();
+        let first = last.is_none_or(|((of, _), _)| *of != which);
+        let same = last.and_then(|(_, kept)| (**kept == names).then(|| Arc::clone(kept)));
+        let names = same.unwrap_or_else(|| Arc::new(names));
+        let told = self.cut((which, id, other), &names, linked, first);
+        if self.reads {
+            self.found.insert((which, id.to_owned()), names);
+        }
+        told
+    }
+
+    /// Those of `names`, more than [`MOST_SIBLINGS`], that an end
+    /// says to `other` for the cut `which` of the quest `id`, by who
+    /// is `linked` ([`linked_first`]). The log is told of the
+    /// `first` quest of each cut a look makes: the first time a
+    /// link makes that cut, and again each time the cut names more
+    /// or fewer machines by a link than the log last said, or more
+    /// or fewer are linked past those named, so it says no line
+    /// twice while nothing moves, however many quests are cut.
+    fn cut(
+        &mut self,
+        (which, id, other): (usize, &str, &str),
+        names: &BTreeSet<String>,
+        linked: &BTreeSet<String>,
+        first: bool,
+    ) -> BTreeSet<String> {
+        let (told, near, past) = linked_first(names, linked);
+        let says = (near, past);
+        if first && self.said[which].replace(says) != Some(says) {
+            let (all, told) = (names.len(), which_named(near, past));
+            let cut = match which {
+                0 => format!("{id} is given to {all} machines beside {other}, which"),
+                1 => format!("{id} is reached by {all} machines beside {other}, which"),
+                _ => format!(
+                    "{id}, which {other} reaches and isn't served, is given to {all} \
+                     machines beside it, and {other}"
+                ),
+            };
+            said!("{cut} is told {told}");
+        }
+        told
+    }
+}
 
 /// How many quests a machine reaches and isn't served that an end
 /// names the holders of, and that a machine keeps: the first by id.
@@ -3342,8 +3502,10 @@ impl Exchange {
             looks: 0,
             given_said: (false, false),
             judge: None,
+            linked: None,
+            cuts: Box::default(),
             reached: BTreeMap::new(),
-            reaches_said: (false, false, false, false, false),
+            reaches_said: (false, false, false, false),
             judged: BTreeMap::new(),
             judged_to: None,
         }
@@ -3492,6 +3654,41 @@ impl Exchange {
         self
     }
 
+    /// This end's talk where `linked` says which machines a link of
+    /// this machine's node reaches now. The end that made a machine
+    /// names those first among the machines given a quest or
+    /// reaching it ([`Self::name_given`]), so a machine told at most
+    /// [`MOST_SIBLINGS`] a quest is told the ones that answer today.
+    /// It is asked on every look ([`Self::linked_now`]), so a
+    /// machine linked since is named on the next, and one whose link
+    /// went gives its place back [`LINKED_STAYS`] looks on.
+    #[must_use]
+    pub fn linked_by(mut self, linked: Linked) -> Self {
+        self.linked = Some(linked);
+        self.cuts.reads = true;
+        self
+    }
+
+    /// The machines a link of this machine's node reaches now, as
+    /// the link's reader says ([`Self::linked_by`]), with each it
+    /// reached within [`LINKED_STAYS`] looks; none where no link
+    /// handed a reader in. Asked once a look: the reader's cost,
+    /// and no walk of any mark.
+    fn linked_now(&mut self) -> BTreeSet<String> {
+        let Some(linked) = &self.linked else {
+            return BTreeSet::new();
+        };
+        let near = &mut self.cuts.near;
+        for ago in near.values_mut() {
+            *ago = ago.saturating_add(1);
+        }
+        for machine in linked() {
+            near.insert(machine, 0);
+        }
+        near.retain(|_, ago| *ago <= LINKED_STAYS);
+        near.keys().cloned().collect()
+    }
+
     /// This end's talk where the two hellos say which end `made` the
     /// other's machine. The end that made a machine knows which other
     /// machines it gave each quest, and names them with what it
@@ -3555,14 +3752,21 @@ impl Exchange {
     /// Names in `shares`, what this look tells, the other machines
     /// given each quest, where this end made the other's machine and
     /// serves it as a worker, which is given its quests one by one:
-    /// no more than [`MOST_SIBLINGS`] a quest, the first by name, a
-    /// cut logged once a link. A machine made for the person is
+    /// no more than [`MOST_SIBLINGS`] a quest, those a link here
+    /// reaches now and then the first by name ([`linked_first`]), a
+    /// cut logged once a link and again as the counts it says move
+    /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
     /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
-    /// as it last was. With them, on the same looks, go the machines
-    /// that reach each quest and, as what is returned, the quests the
-    /// other end reaches and isn't served ([`Self::name_reaches`]).
+    /// as it last was, but for the sets past the most on a look that
+    /// finds other machines linked than they were cut by
+    /// ([`Self::linked_now`]): those are cut anew as they were last
+    /// found ([`Self::cut_anew`]), so a machine that links is named
+    /// on the next look and not ten on, with no mark read. With
+    /// them, on the same looks, go the machines that reach each
+    /// quest and, as what is returned, the quests the other end
+    /// reaches and isn't served ([`Self::name_reaches`]).
     fn name_given(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
@@ -3575,6 +3779,7 @@ impl Exchange {
         let anew = shares.keys().any(|id| !self.told.contains_key(id));
         let look = if anew { 0 } else { self.looks };
         self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
+        let linked = self.linked_now();
         if look != 0 {
             for (id, told) in shares.iter_mut() {
                 if let Some(before) = self.told.get(id) {
@@ -3582,26 +3787,54 @@ impl Exchange {
                     told.reaches.clone_from(&before.reaches);
                 }
             }
-            return self.reached.clone();
+            if self.cuts.found.is_empty() || self.cuts.by == linked {
+                return self.reached.clone();
+            }
+            return self.cut_anew(shares, linked);
         }
         let quests = shares.keys().cloned().collect();
+        self.cuts.found.clear();
         for (id, mut names) in self.places.given_beside(&self.other, &quests) {
             if names.len() > MOST_SIBLINGS {
-                if !std::mem::replace(&mut self.given_said.1, true) {
-                    said!(
-                        "{id} is given to {} machines beside {}, which is told the first \
-                         {MOST_SIBLINGS} by name",
-                        names.len(),
-                        self.other
-                    );
-                }
-                names = names.into_iter().take(MOST_SIBLINGS).collect();
+                names = self.cuts.keep((0, &id, &self.other), names, &linked);
             }
             if let Some(told) = shares.get_mut(&id) {
                 told.given = names;
             }
         }
-        self.name_reaches(shares)
+        let reached = self.name_reaches(shares, &linked);
+        self.cuts.by = linked;
+        reached
+    }
+
+    /// Cuts anew by who is `linked` now, into `shares` as they were
+    /// last told and into the quests the other end reaches and isn't
+    /// served, which it returns, each set past the most that the
+    /// last look at the marks found ([`Cuts::found`]): what a look
+    /// does that a link's coming or going brought. It reads no mark
+    /// and judges nothing, so every set is as that look found it,
+    /// and only which [`MOST_SIBLINGS`] of it are said moves.
+    fn cut_anew(
+        &mut self,
+        shares: &mut BTreeMap<String, Told>,
+        linked: BTreeSet<String>,
+    ) -> BTreeMap<String, BTreeSet<String>> {
+        let mut reached = self.reached.clone();
+        let found = std::mem::take(&mut self.cuts.found);
+        let mut last = None;
+        for ((which, id), names) in &found {
+            let first = last.replace(*which) != Some(*which);
+            let told = (self.cuts).cut((*which, id, &self.other), names, &linked, first);
+            match (which, shares.get_mut(id)) {
+                (0, Some(quest)) => quest.given = told,
+                (1, Some(quest)) => quest.reaches = told,
+                (2, _) => drop(reached.insert(id.clone(), told)),
+                _ => {}
+            }
+        }
+        self.cuts.found = found;
+        self.cuts.by = linked;
+        reached
     }
 
     /// Names in `shares` the other machines this end made that reach
@@ -3610,9 +3843,11 @@ impl Exchange {
     /// each: both by the judge a link handed in
     /// ([`Self::judged_by`]), so by the walk this machine answers a
     /// quest asked of it by, and none where no judge was. No more
-    /// than [`MOST_SIBLINGS`] machines a quest, the first by name,
-    /// and no more than [`MOST_REACHED`] quests reached, the first by
-    /// id, each cut logged once a link.
+    /// than [`MOST_SIBLINGS`] machines a quest, those among `linked`
+    /// and then the first by name ([`linked_first`]), and no more
+    /// than [`MOST_REACHED`] quests reached, the first by id, each
+    /// cut logged once a link, and a cut of machines again as the
+    /// counts it says move ([`Cuts::cut`]).
     ///
     /// Every machine with marks is judged for every quest said that
     /// it wasn't given, and the other end for every quest given to
@@ -3626,6 +3861,7 @@ impl Exchange {
     fn name_reaches(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
+        linked: &BTreeSet<String>,
     ) -> BTreeMap<String, BTreeSet<String>> {
         let Some(judge) = self.judge else {
             return BTreeMap::new();
@@ -3645,7 +3881,7 @@ impl Exchange {
         for (name, id) in own.chain(theirs) {
             if wanted.len() < MOST_WANTED {
                 wanted.insert((name.clone(), id.clone()));
-            } else if self.reaches_said.4 {
+            } else if self.reaches_said.3 {
                 // Said already, so the rest aren't counted again.
                 break;
             } else {
@@ -3654,7 +3890,7 @@ impl Exchange {
             }
         }
         if let Some(from) = from {
-            self.reaches_said.4 = true;
+            self.reaches_said.3 = true;
             said!(
                 "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
                  {}, and {past} more are never judged, from {from}'s on in the order of the \
@@ -3673,15 +3909,7 @@ impl Exchange {
             let reaching = beside.keys().filter(|name| yes(name, id));
             let mut names: BTreeSet<String> = reaching.cloned().collect();
             if names.len() > MOST_SIBLINGS {
-                if !std::mem::replace(&mut self.reaches_said.0, true) {
-                    said!(
-                        "{id} is reached by {} machines beside {}, which is told the first \
-                         {MOST_SIBLINGS} by name",
-                        names.len(),
-                        self.other
-                    );
-                }
-                names = names.into_iter().take(MOST_SIBLINGS).collect();
+                names = self.cuts.keep((1, id, &self.other), names, linked);
             }
             told.reaches = names;
         }
@@ -3700,16 +3928,11 @@ impl Exchange {
                 break;
             }
             let holders = beside.iter().filter(|(_, given)| given.contains(id));
-            let holders: Vec<&String> = holders.map(|(name, _)| name).collect();
-            if holders.len() > MOST_SIBLINGS && !std::mem::replace(&mut self.reaches_said.2, true) {
-                said!(
-                    "{id}, which {other} reaches and isn't served, is given to {} machines \
-                     beside it, and {other} is told the first {MOST_SIBLINGS} by name",
-                    holders.len()
-                );
+            let mut holders: BTreeSet<String> = holders.map(|(name, _)| name.clone()).collect();
+            if holders.len() > MOST_SIBLINGS {
+                holders = self.cuts.keep((2, id, other), holders, linked);
             }
-            let holders = holders.into_iter().take(MOST_SIBLINGS).cloned();
-            reached.insert(id.clone(), holders.collect());
+            reached.insert(id.clone(), holders);
         }
         reached
     }
@@ -3740,7 +3963,7 @@ impl Exchange {
         }
         if wanted.len() <= MOST_JUDGED {
             self.judged_to = None;
-        } else if !std::mem::replace(&mut self.reaches_said.3, true) {
+        } else if !std::mem::replace(&mut self.reaches_said.2, true) {
             said!(
                 "whether a machine reaches a quest is to judge {} times for {}, and \
                  {MOST_JUDGED} are judged a look, so {} wait for the next: one that waits \
