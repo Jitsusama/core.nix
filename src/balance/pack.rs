@@ -522,8 +522,9 @@ impl Cordon {
     /// fewer.
     const MOST_BYTES: u64 = 4096;
 
-    /// One written `now`, cordoning `machine`.
-    fn of(machine: &str, now: jiff::Timestamp) -> Self {
+    /// One written `now`, cordoning `machine`: what a pass keeps while
+    /// its cordon stands.
+    pub fn of(machine: &str, now: jiff::Timestamp) -> Self {
         Self {
             v: Self::V,
             at: now.to_string(),
@@ -533,8 +534,9 @@ impl Cordon {
     }
 
     /// One written `now` that lifts the cordon `last` was under, or
-    /// that cordons none where none was.
-    fn lifting(last: Option<&str>, now: jiff::Timestamp) -> Self {
+    /// that cordons none where none was: what a pass keeps as its
+    /// cordon lifts.
+    pub fn lifting(last: Option<&str>, now: jiff::Timestamp) -> Self {
         Self {
             v: Self::V,
             at: now.to_string(),

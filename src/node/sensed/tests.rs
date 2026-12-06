@@ -13,6 +13,7 @@ use crate::sense::{Refused, Sense, Wanted};
 use crate::store::memory::Memory;
 
 mod named;
+mod refusals;
 mod rest;
 mod rooms;
 mod sources;
