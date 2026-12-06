@@ -1465,10 +1465,11 @@ async fn run_paced(
             releases,
             other.releases,
         ) {
-            (true, true, false) => Arrivals::Tells { told: false },
+            (true, true, false) => Arrivals::Tells,
             (true, false, true) => Arrivals::Keeps,
             _ => Arrivals::Neither,
         },
+        told_there: Vec::new(),
         handover: Handover::new(other.releases, skipped_shares),
         // Two ends that both take facts each say their machine every
         // minute, so either hearing nothing for longer knows the other
@@ -3144,19 +3145,17 @@ enum Arrivals {
     Neither,
     /// This end's way in releases the other end's machine, as the end
     /// that made it does, so it tells that machine of the carries its
-    /// node asked of another machine's that go to it, and of no
+    /// node asks of another machine's still that go to it, and of no
     /// other, nor of one that leaves this machine itself
-    /// ([`arriving_there`]); `told` says whether it last told of
-    /// any, so telling of none lets those go.
-    Tells {
-        /// Whether it last told of any.
-        told: bool,
-    },
+    /// ([`arriving_there`]), each time those differ from what it
+    /// last told ([`End::tell_arriving`]).
+    Tells,
     /// The other end said it releases this machine, as the end that
     /// made it does: what it tells of carries that come here is kept
     /// as this machine's maker's ([`crate::carry::MAKERS`]) where it
     /// is the end kept as having made this machine, and refused
-    /// where it isn't.
+    /// where it isn't; and what was kept of it is let go as the link
+    /// opens, whichever end is kept as that.
     Keeps,
 }
 
@@ -3184,6 +3183,10 @@ struct End<S: Store> {
     /// How the carries that go to the machine one end made cross,
     /// where they cross at all.
     arrivals: Arrivals,
+    /// What this end last told the machine it made, over this link,
+    /// of the carries that go to it ([`Arrivals::Tells`]): none as
+    /// the link opens, when that machine lets go of what it kept.
+    told_there: Vec<Value>,
     /// Where either machine's handover stands.
     handover: Handover,
     /// When this end last heard the other, and whether it should have.
@@ -3975,8 +3978,11 @@ impl<S: Store> End<S> {
         // What the end that made this machine told over an earlier link
         // is let go as this one opens: it tells again at once of any
         // that still go here, and of one withdrawn while no link stood
-        // it says nothing.
-        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+        // it says nothing. It is let go whether or not this is the end
+        // kept as having made this machine: nothing an end that
+        // releases it told is kept unless it is, and the file of which
+        // is may not read as the link opens.
+        if self.arrivals == Arrivals::Keeps {
             let record = format!("{}'s carries", self.other);
             self.kept(&record, self.store.put_told_carries(&self.other, &[]));
         }
@@ -4031,29 +4037,13 @@ impl<S: Store> End<S> {
     /// Tells the other end of the carries this end's machine's node
     /// ordered, if the two ends tell each other so. An end that made
     /// the other's machine ([`Arrivals::Tells`]) tells it only those
-    /// that go to that machine from another than this one, and of
-    /// each only what an arrival there is held to
-    /// ([`arriving_there`]): by them that machine starts a sibling
-    /// room's arrival ([`Self::answer_arrival`]). It says nothing
-    /// while none goes there, and tells of none once those it told
-    /// over this link have gone; what it told over an earlier link
-    /// the other end lets go as this one opens ([`Self::open`]).
+    /// that go to that machine, as [`Self::tell_arriving`] says.
     async fn send_carries(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if let Arrivals::Tells { told } = self.arrivals {
-            let own = self.store.told_carries().remove(&self.here);
-            let arriving = |carry: &Value| arriving_there(carry, &self.here, &self.other);
-            let mut carries: Vec<Value> = own.iter().flatten().filter_map(arriving).collect();
-            carries.dedup();
-            self.arrivals = Arrivals::Tells {
-                told: !carries.is_empty(),
-            };
-            if carries.is_empty() && !told {
-                return Ok(());
-            }
-            return send(writing, &Frame::Carries { carries }).await;
+        if self.arrivals == Arrivals::Tells {
+            return self.tell_arriving(writing).await;
         }
         if !self.shows {
             return Ok(());
@@ -4063,6 +4053,44 @@ impl<S: Store> End<S> {
             .told_carries()
             .remove(&self.here)
             .unwrap_or_default();
+        send(writing, &Frame::Carries { carries }).await
+    }
+
+    /// Tells the machine this end made of the carries this machine's
+    /// node asks of another's still that go to it, and of each only
+    /// what an arrival there is held to ([`arriving_there`]): by them
+    /// that machine starts a sibling room's arrival
+    /// ([`Self::answer_arrival`]). It tells only where they differ
+    /// from what it last told over this link, so it says nothing
+    /// while none goes there and tells of none once those it told
+    /// have gone; what it told over an earlier link the other end
+    /// lets go as this one opens ([`Self::open`]). It looks as the
+    /// link opens, as this node's carries change, and at each
+    /// catch-up ([`Self::catch_up`]), since a watch can miss a
+    /// change, and a carry withdrawn unseen would let an arrival
+    /// there for the rest of its hour. Carries that can't be read
+    /// are said here and not told as none: what was last told stands
+    /// until they read.
+    async fn tell_arriving(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let own = match self.store.told_carries_of(&self.here) {
+            Ok(own) => own,
+            Err(error) => {
+                said!(
+                    "the carries that go to {} can't be told it: {error}",
+                    self.other
+                );
+                return Ok(());
+            }
+        };
+        let arriving = |carry: &Value| arriving_there(carry, &self.here, &self.other);
+        let carries: Vec<Value> = own.iter().filter_map(arriving).collect();
+        if carries == self.told_there {
+            return Ok(());
+        }
+        self.told_there.clone_from(&carries);
         send(writing, &Frame::Carries { carries }).await
     }
 
@@ -8211,6 +8239,10 @@ impl<S: Store> End<S> {
         let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
+        // A watch may have missed this node's carries changing too.
+        if self.arrivals == Arrivals::Tells {
+            self.tell_arriving(writing).await?;
+        }
         self.send_presence(writing).await
     }
 
@@ -10144,14 +10176,20 @@ async fn hand_lent(
 /// What the end that made `there` tells it of `carry`, one this
 /// machine's node told: nothing unless it goes to `there` from another
 /// machine than this one, `here`, since only a sibling's arrival is
-/// started on that word; and then only when it was ordered and by whom,
-/// its quest, the two machines and its reason, which is all such an
-/// arrival is held to ([`crate::carry::told_by_its_maker`]). Its
-/// session, its address and what its session answered stay here: quest
-/// ids and reasons aren't work, and the machine told is a worker.
+/// started on that word, and this node asks it of that machine's
+/// still, which its line says as not left. One the node asked has
+/// answered is kept as left and timed at the answer, each session
+/// having arrived by then, so told on it would let more arrive for an
+/// hour after the carry ended. Of one it tells only when it was
+/// ordered and by whom, its quest, the two machines and its reason,
+/// which is all such an arrival is held to
+/// ([`crate::carry::told_by_its_maker`]). Its session, its address
+/// and what its session answered stay here: quest ids and reasons
+/// aren't work, and the machine told is a worker.
 fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
     let said = |name: &str| carry.get(name).and_then(Value::as_str);
-    if said("to") != Some(there) || said("from").is_none_or(|from| from == here) {
+    let asked_still = carry.get("left") == Some(&Value::Bool(false));
+    if !asked_still || said("to") != Some(there) || said("from").is_none_or(|from| from == here) {
         return None;
     }
     let held_to = ["at", "by", "quest", "from", "to", "why"];

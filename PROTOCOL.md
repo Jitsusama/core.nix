@@ -1061,20 +1061,27 @@ The lines are:
     refused, but one way: where both hellos say `shows`, an end whose
     hello says `releases` and whose other end's doesn't tells that end,
     whose machine it made and may reach as a worker, of the
-    carries that go to that machine from another than its own,
-    and of each only when it was ordered and by whom, its quest,
+    carries that go to that machine from another than its own
+    which its node asks of that other's still, and no more of
+    one once that node answered or the ask ended. It tells of
+    each only when it was ordered and by whom, its quest,
     the two machines and its reason: all that an arrival there is
-    held to. It says nothing while none goes there, and tells of
-    none once those it told over that link have gone. The machine told
+    held to. It tells only where those differ from what it last
+    told over that link, so it says nothing while none goes there
+    and tells of none once those it told have gone; it looks as
+    its node's carries change and each minute besides, since a
+    change may go unseen, and carries it can't read it says in
+    its log and tells as nothing new. The machine told
     keeps them with a `maker` field of true where that end is the
     one it keeps as having made it, the first whose hello said so
     (see A Shared Quest), and each is an object
     whose `to` is its own name; one that names another machine is
     refused with all told beside it, and what it kept stays. What
-    it kept of that end it lets go as a link to it next opens,
-    since that end tells again at once of any that still go
-    there; while no link to it stands, what it was told stays
-    kept, and lets an arrival within its hour. Each end
+    it kept of an end whose hello says `releases` it lets go as
+    a link to it next opens, whichever end it keeps as having
+    made it, since that end tells again at once of any that
+    still go there; while no link to it stands, what it was
+    told stays kept, and lets an arrival within its hour. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
