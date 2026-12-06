@@ -1452,10 +1452,11 @@ impl Folders {
     /// Each is closed at its strictest only where an answering end
     /// of a build that keeps copies has answered here
     /// ([`laid::strict`]), which is looked for at each opening until
-    /// it has: what stands there is then taken as it stood, once
-    /// ([`Self::first_closed`]). Until then the log says hourly that
-    /// it hasn't, and only what other accounts laid in `messages/`
-    /// is taken as it stood ([`Self::others_first`]).
+    /// it has: what this account wrote there is then taken as it
+    /// stood, once ([`Self::first_closed`]). Until then the log says
+    /// hourly that it hasn't. What other accounts laid in `messages/`
+    /// is taken as it stood at the first opening there is, either
+    /// way ([`Self::others_first`]).
     fn closes(&self, shared: Folder, kind: &str) -> io::Result<Folder> {
         let (marked, what): (fn(&str, &[u8]) -> bool, _) = match kind {
             "presence" => (presence_marked, "presence"),
@@ -1484,14 +1485,16 @@ impl Folders {
         };
         let strict = self.strict();
         let closed = shared.closed_by(own, marked).strictest(strict);
+        // Each before any file there is judged by who may write it,
+        // this account's own first, so a crowd of other accounts'
+        // files holds up none of them.
         if !strict {
             self.says_off();
-            if kind == "messages" && self.opens_first("messages, another account's") {
-                self.others_first(&closed);
-            }
         } else if self.opens_first(kind) {
-            // Before any file there is judged by who may write it.
             self.first_closed(&closed, kind, what);
+        }
+        if kind == "messages" && self.opens_first("messages, another account's") {
+            self.others_first(&closed);
         }
         drop(closing);
         Ok(closed)
@@ -1659,7 +1662,8 @@ impl Store for Folders {
             .collect();
         // Where the folder is closed its listing holds each copy kept,
         // whatever became of its file, and a file refused is left out,
-        // as is one an end from before wrote since the stricter close.
+        // as is one an end from before wrote since the stricter close
+        // that isn't taken as it is judged here.
         let ids = if closed {
             self.unloose(&messages, self.unrefused(&messages, ids))
         } else {

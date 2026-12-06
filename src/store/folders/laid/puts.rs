@@ -14,15 +14,18 @@ impl Folders {
     /// closed folder `messages`, and says whether it was new: not
     /// where a copy is kept of it, nor where an end from before the
     /// copies wrote it, at the top or in its day's folder, nor where a
-    /// file there with no copy says these very words, but one of this
-    /// account's own that others may write in place where the close
-    /// is at its strictest, which none has read: that one is kept
-    /// as its copy, the words vouched for now by whoever put them, so
-    /// a message a room held before its folder was closed, sent again
-    /// by a far end, wakes nobody a second time, one whose file says
-    /// a `session` at its top besides among them. Anything else under
-    /// its name is written over, and says nothing of whether the
-    /// message was said.
+    /// file there with no copy says these very words: that one is
+    /// kept as its copy, the words vouched for now by whoever put
+    /// them, so a message a room held before its folder was closed,
+    /// sent again by a far end, wakes nobody a second time, one whose
+    /// file says a `session` at its top besides among them. Where the
+    /// close is at its strictest and that file is one of this
+    /// account's own that others may write in place, as an end from
+    /// before writes one, it is written over besides, so the node is
+    /// told of a file it reads: that end woke the message's sessions
+    /// as it wrote it, so it is no more new than the others. Anything
+    /// else under its name is written over, and says nothing of
+    /// whether the message was said.
     ///
     /// Only this account's own copy can fail the put for what it
     /// reads as. Whatever stands in the shared folder that can't be
@@ -64,13 +67,12 @@ impl Folders {
                 laid == *body
             })
         };
+        let new = !folders().any(same);
         // A file of this account's own that others may write in
-        // place, where the close is at its strictest, is what an end
-        // from before wrote since: no listing holds it and none has
-        // read it, so its words are new to whoever they wake.
-        let unread = self.strict() && folders().any(|folder| folder.loose(file));
-        let new = unread || !folders().any(same);
-        if new {
+        // place, where the close is at its strictest, is one this
+        // node left unread: written over, it is told of again.
+        let unread = || self.strict() && folders().any(|folder| folder.loose(file));
+        if new || unread() {
             write_in(messages, file, body)?;
         } else {
             let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;

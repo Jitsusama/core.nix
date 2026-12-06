@@ -29,8 +29,7 @@ fn unmarked() -> (tempfile::TempDir, PathBuf, PathBuf) {
 /// one place these tests say it, so they stand on the code from
 /// before an end said so.
 fn end_answers(mesh: &Path, claims: &Path) -> std::io::Result<()> {
-    _ = mesh;
-    fs::write(claims.join(MARK), "0")
+    Folders::open(mesh, claims)?.keeps_copies()
 }
 
 /// The name of the file of the message `id`.

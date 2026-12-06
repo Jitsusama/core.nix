@@ -5043,7 +5043,8 @@ fn open_dialled(
     if let Err(error) = opened.0.keeps_copies() {
         tell!(
             "couldn't mark that an answering end of a build that keeps copies has \
-             answered here, so the stricter close stays off: {error}"
+             answered here, so the stricter close stays off until an end can: \
+             {error}"
         );
     }
     Ok(opened)
