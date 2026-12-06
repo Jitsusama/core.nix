@@ -181,7 +181,11 @@ fn fell_folder(root: &Path) -> PathBuf {
 ///
 /// # Errors
 ///
-/// When its file can't be written.
+/// When its file can't be written. It is written in place, so a
+/// write that failed, as on a full disk, may leave it empty: what
+/// is left is taken away, which needs no room, since a file that
+/// reads as no rider closes every run to a change beside it
+/// (`beside`) until somebody takes it away.
 pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
     let riders = riders_folder(root);
     fs::create_dir_all(&riders)?;
@@ -192,10 +196,10 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "shares": rider.shares,
         "tell": rider.tell,
     });
-    fs::write(
-        riders.join(format!("{}.json", rider.head)),
-        format!("{said}\n"),
-    )
+    let file = riders.join(format!("{}.json", rider.head));
+    fs::write(&file, format!("{said}\n")).inspect_err(|_| {
+        let _ = fs::remove_file(&file);
+    })
 }
 
 /// Every rider, in the order they ride: urgent ones first, then those
@@ -203,24 +207,44 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
 /// boarded (`order.rs`).
 #[must_use]
 pub fn riders(root: &Path) -> Vec<Rider> {
+    riders_read(root).0
+}
+
+/// As `riders`, and beside them the files among them that didn't
+/// read as a rider, which the train rides without: both from the one
+/// listing, so a reader that must know of every rider can't take a
+/// file written between two listings for one that read.
+fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
+    let mut unread = Vec::new();
     let mut riders: Vec<Rider> = fs::read_dir(riders_folder(root))
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|entry| {
-            let said: Value = serde_json::from_str(&fs::read_to_string(entry.path()).ok()?).ok()?;
-            Some(Rider {
-                head: said["head"].as_str()?.to_owned(),
-                branch: said["branch"].as_str()?.to_owned(),
-                at: said["at"].as_u64()?,
-                shares: said["shares"].as_bool().unwrap_or(false),
-                tell: said["tell"].as_str().map(str::to_owned),
-            })
+            let rider = rider_in(&entry.path());
+            if rider.is_none() {
+                unread.push(entry.path());
+            }
+            rider
         })
         .collect();
     riders.sort_by(|one, other| (one.at, &one.head).cmp(&(other.at, &other.head)));
     order::order(root, &mut riders);
-    riders
+    (riders, unread)
+}
+
+/// The rider `file` holds, where it reads as one.
+fn rider_in(file: &Path) -> Option<Rider> {
+    // A file that can't be read is no rider the train can ride with,
+    // as one written by half: `riders_read` names it.
+    let said: Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+    Some(Rider {
+        head: said["head"].as_str()?.to_owned(),
+        branch: said["branch"].as_str()?.to_owned(),
+        at: said["at"].as_u64()?,
+        shares: said["shares"].as_bool().unwrap_or(false),
+        tell: said["tell"].as_str().map(str::to_owned),
+    })
 }
 
 /// The rider at `head`, if it rides.
