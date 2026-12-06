@@ -91,8 +91,8 @@ $1 == id {
   found = 1
   split("Class Type Remote LockedHint", keys)
   for (k = 1; k <= 4; k++) if ($(k + 1) != "-") print keys[k] "=" $(k + 1)
-  print "State=" ($6 == "" ? "active" : $6)
-  print "Active=" ($7 == "" ? "yes" : $7)
+  if ($6 != "-") print "State=" ($6 == "" ? "active" : $6)
+  if ($7 != "-") print "Active=" ($7 == "" ? "yes" : $7)
 }
 END {
   if (!found) { print "Failed to get session: No session '" id "' known" > "/dev/stderr"; exit 1 }
@@ -139,12 +139,15 @@ plain() {
 {"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
  "handsOver": ["waybar*", "chat.service"],
  "waitsWhile": [{"command": ["${BASH}", "-c",
-   "true\necho looking >&2\nprintf 'no pressure\\\\a file\\\\n\\\\n  \\\\n' >&2\nexit \$(cat ${work}/check)"],
+   "true\ncat ${work}/says >&2\n[ ! -e ${work}/leaves ] || { sleep 20 >&2 & }\nexit \$(cat ${work}/check)"],
    "why": "apps are pressed"}]}
 EOF
 }
 plain
 echo 1 > "${work}/check"
+# What the check says on its error stream: a line before its last, its
+# last with a bell in it, and blank lines after.
+printf 'looking\nno pressure\a file\n\n  \n' > "${work}/says"
 
 failures=0
 fail() {
@@ -208,6 +211,10 @@ printf '2 user wayland no no closing yes\n' > "${sessions}"
 run
 [[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
   || fail "a closing session still active, it took nobody there: ${said}"
+printf '2 user wayland no no closing -\n' > "${sessions}"
+run
+[[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
+  || fail "a closing session logind didn't say the activity of, it took nobody there: ${said}"
 printf '2 user wayland no no closing no\n5 user wayland no no\n' > "${sessions}"
 run
 [[ ${answer} == 0 && ${said} == *"niri.service"* ]] \
@@ -488,10 +495,29 @@ again
 unsure="can't tell whether apps are pressed: it ended 2, saying no pressure file"
 [[ ${answer} == 0 && ${said} == *"${unsure}"* ]] \
   || fail "a check that couldn't tell didn't hold it saying its last line, blanks and bells left out: ${said}"
-[[ ${said} != *"saying looking"* ]] || fail "a check's earlier line was said: ${said}"
+# A last line with no newline, a carriage return, an escape and a byte
+# past 0x7f, which a UTF-8 grep could stop at, is said without them.
+printf 'looking\nno pressure\r\033\377 file' > "${work}/says"
+again
+[[ ${answer} == 0 && ${said} == *"${unsure}"* ]] \
+  || fail "a check's last line with no newline and odd bytes wasn't said whole: ${said}"
+# How the check ended is its own status, whatever it says.
+printf 'ended 1\n' > "${work}/says"
+again
+[[ ${answer} == 0 && ${said} == *"it ended 2, saying ended 1"* ]] \
+  || fail "a check that said 'ended 1' and ended 2 was taken at its word: ${said}"
+printf 'looking\nno pressure\a file\n\n  \n' > "${work}/says"
 echo 1 > "${work}/check"
 again
 [[ ${answer} == 1 ]] || fail "a check saying go held it, its word with a newline split: ${said}"
+# A check that goes and leaves something holding its error stream holds
+# nothing up.
+touch "${work}/leaves"
+began=${SECONDS}
+again
+[[ ${answer} == 1 && $((SECONDS - began)) -lt 15 ]] \
+  || fail "a check that left a process holding its error stream held it $((SECONDS - began)) s: ${said}"
+rm "${work}/leaves"
 
 # A kept list from the clock's future is read again.
 touch -d '+1 hour' "${work}/cache/"while-here-*

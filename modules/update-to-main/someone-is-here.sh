@@ -72,9 +72,11 @@ while IFS= read -r id; do
   fi
   # Only a person's own session on this machine's screens counts: not an
   # account's manager, a login over the network, a text console or one
-  # signed out, closing and no longer active.
+  # signed out, closing and said to be no longer active. One whose
+  # activity logind didn't say counts as it is, as what it can't read
+  # waits.
   if [[ ${class} != user || ${remote} != no ]] \
-    || [[ ${state} == closing && ${active} != yes ]]; then
+    || [[ ${state} == closing && ${active} == no ]]; then
     continue
   fi
   case ${type} in

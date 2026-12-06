@@ -185,9 +185,10 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Op
                 "{why} for an hour, so what was built waits in the store for the next ask"
             ));
         }
-        // Said again only when what holds it changes, not each time a
-        // check's own words beside it do, as a count or a time in them.
-        let holds = without_its_saying(&why).to_owned();
+        // Said again when why it waits changes, the words a check says
+        // beside it included, but not each time a count or a time in
+        // them does.
+        let holds = without_its_numbers(&why);
         if said.as_ref().map(|(said, _)| said) != Some(&holds) {
             eprintln!("the switch waits while {why}");
             said = Some((holds, busy));
@@ -216,9 +217,9 @@ fn the_wait_ended(busy: &Busy, waited: Duration, follower: bool) -> String {
     }
 }
 
-/// What holds a switch, without the words its check said beside it.
-fn without_its_saying(why: &str) -> &str {
-    why.split_once(", saying ").map_or(why, |(holds, _)| holds)
+/// Why a switch waits, without the digits of a count or a time in it.
+fn without_its_numbers(why: &str) -> String {
+    why.chars().filter(|c| !c.is_ascii_digit()).collect()
 }
 
 /// What `busy` says the machine is busy with, if anything, telling it the
@@ -369,12 +370,17 @@ mod tests {
     }
 
     #[test]
-    fn what_holds_a_switch_leaves_out_its_check_s_words() {
-        assert_eq!(
-            without_its_saying("a call is on, saying 3 people"),
-            "a call is on"
+    fn a_wait_is_said_again_when_its_reason_changes_but_not_its_numbers() {
+        let here = "someone is at the machine, saying ";
+        let pressed = format!("{here}apps are pressed");
+        let unsure = format!(
+            "{here}it can't tell whether apps are pressed: it ended 69, saying no pressure file"
         );
-        assert_eq!(without_its_saying("a call is on"), "a call is on");
+        assert_ne!(without_its_numbers(&pressed), without_its_numbers(&unsure));
+        assert_eq!(
+            without_its_numbers("a call is on, saying 3 people"),
+            without_its_numbers("a call is on, saying 12 people")
+        );
     }
 
     #[test]

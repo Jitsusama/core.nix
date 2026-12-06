@@ -69,23 +69,26 @@ waits() {
   exit 0
 }
 
-# Runs the command given, with no input and its output dropped, keeping
-# how it ended in `answer` and the last line of its error stream that
-# isn't blank in `last`, control bytes left out, so a wait it causes says
-# why. Nothing is written to a file, and no more than two lines are kept,
-# however much it says; update-to-main cuts the line the journal keeps.
+# Runs the command given, with no input, its output dropped and the list's
+# lock closed to it, keeping how it ended in `answer` and the last line
+# of its error stream that isn't blank in `last`, so a wait it causes
+# says why. How it ended is its own status, never read from what it
+# says, and its error stream goes to a file opened first, so a file that
+# can't be made ends this under errexit, which waits, and something it
+# leaves behind holding the stream holds nothing up. The line is read
+# from the file's last 4 KiB as bytes, without the control bytes or any
+# past 0x7f, which a journal line has no use for and a text tool in
+# another locale could stop at; update-to-main cuts it further.
 asking() {
-  local said
-  said=$({
-    local ended=0
-    "$@" 2>&1 > /dev/null < /dev/null || ended=$?
-    printf '\nended %s\n' "${ended}"
-  } | tr -d '\000-\010\013-\037\177' | grep -v '^[[:space:]]*$' | tail -n 2)
-  answer=${said##*ended }
-  last=
-  if [[ ${said} == *$'\n'* ]]; then
-    last=${said%%$'\n'*}
-  fi
+  local said stream
+  said=$(mktemp)
+  temporaries+=("${said}")
+  exec {stream}> "${said}"
+  answer=0
+  "$@" < /dev/null > /dev/null 2>&"${stream}" 9>&- || answer=$?
+  exec {stream}>&-
+  last=$(tail -c 4096 "${said}" | LC_ALL=C tr -d '\000-\010\013-\037\177-\377' \
+    | LC_ALL=C grep -a -v '^[[:space:]]*$' | tail -n 1) || last=
 }
 
 # Whether someone is there is someone-is-here.sh's, as without
