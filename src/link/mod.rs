@@ -31615,19 +31615,37 @@ mod tests {
     }
 
     /// How skiff stands in a test of a machine beside it: what its
-    /// machine declares, if anything, and whether tern's link came in
-    /// by a key of tern's own.
+    /// machine declares, if anything, whether tern's link came in
+    /// by a key of tern's own, and what else its connection is made
+    /// as.
     #[derive(Clone, Copy)]
     struct Stood {
         declares: Option<bool>,
         keyed: bool,
+        shaped: fn(Connection) -> Connection,
     }
 
     /// A room, which tern linked by a key of its own.
     const ROOM: Stood = Stood {
         declares: Some(true),
         keyed: true,
+        shaped: as_it_came,
     };
+
+    /// A connection as it came in, shaped no further.
+    fn as_it_came(connection: Connection) -> Connection {
+        connection
+    }
+
+    /// A connection as a provider's program makes one it dialled:
+    /// pinned to a name as a line of the SSH file is, over a way the
+    /// program keeps.
+    fn dialled_by_a_program(connection: Connection) -> Connection {
+        Connection {
+            way: Some("a provider's".to_owned()),
+            ..dialled_by_a_line(connection)
+        }
+    }
 
     /// What a link by tern to skiff yields a test: skiff's node as it
     /// hears quests asked, the lines skiff answers, tern's writing
@@ -31658,8 +31676,8 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let end = tokio::spawn(async move {
-            let (store, way) = (Memory::default(), connection(reading, writing));
-            let (here, starting) = (Some(here), Some(starting));
+            let way = (stood.shaped)(connection(reading, writing));
+            let (store, here, starting) = (Memory::default(), Some(here), Some(starting));
             if stood.keyed {
                 let keyed = Proven {
                     by: member("skiff"),
@@ -31859,8 +31877,6 @@ mod tests {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
-        const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in \
-                               by that machine's own key, and this one with tern didn't";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = tern_opening(Some(declares(true)));
         let mut maker = room.clone();
@@ -31903,6 +31919,72 @@ mod tests {
                     assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
                 }
             }
+        }
+    }
+
+    /// What skiff tells a room beside it that nothing proved.
+    const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in by \
+                           that machine's own key, or one skiff dialled by a line of its SSH \
+                           file, and this one with tern is neither";
+
+    // KP0L6A 08e261f9: of two rooms the one with the larger name
+    // dials, so on that room the other's end came in by no key, and
+    // it refused every quest the smaller name asked: half of every
+    // pair read nothing from the other. A line of its SSH file that
+    // this node dialled is proof too, the one word a sibling's start
+    // is let in by (3FF1KI's #1140). The record still bounds what is
+    // answered, and a dial a program made proves nothing.
+    #[tokio::test]
+    async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const ALONE: &str = "QEST-20261124-ALONE1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = tern_opening(Some(declares(true)));
+        let unkeyed = Stood {
+            keyed: false,
+            ..ROOM
+        };
+        let dialled = Stood {
+            shaped: dialled_by_a_line,
+            ..unkeyed
+        };
+        let a_programs = Stood {
+            shaped: dialled_by_a_program,
+            ..unkeyed
+        };
+        let lasting = Stood {
+            declares: Some(false),
+            ..dialled
+        };
+        let neither = "skiff answers a quest only for its workers and the machines it made, \
+                       and tern is neither";
+        for (name, stood, refused) in [
+            ("a line", dialled, None),
+            ("a program's dial", a_programs, Some(UNKEYED)),
+            ("a lasting machine's line", lasting, Some(neither)),
+        ] {
+            let kept = dir.path().join(name);
+            let here = room_holding(&kept, &[BOTH, ALONE]);
+            maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
+            let (mut asks, mut lines, mut far_writing, _end) =
+                skiff_linked_by_tern(&kept, here, stood, &room).await;
+            let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+            let Some(why) = refused else {
+                assert!(
+                    matches!(answer, Some(Ok(Response::Hypha(_)))) && asks.try_recv().is_ok(),
+                    "{name}: a room beside, dialled by a line, is answered: {answer:?}"
+                );
+                // Only what its maker said tern was given.
+                assert_eq!(
+                    beside_asked((&mut lines, &mut far_writing), 2, ALONE).await,
+                    Some(Err(BESIDE.to_owned())),
+                    "{name}: a quest tern wasn't given is refused it still"
+                );
+                assert!(asks.try_recv().is_err(), "{name}: the node hears no more");
+                continue;
+            };
+            assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+            assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
         }
     }
 
