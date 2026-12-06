@@ -33438,20 +33438,23 @@ mod tests {
                 Some(&Ok(sensed())),
                 "{room:?}: answered as skiff's node answers it"
             );
+            // Each word is named, so one the request gains is weighed
+            // here; when the link opened is held by the test after.
             let crate::wire::Request::RoomSenses {
                 room: named,
                 source,
                 units,
                 after,
-                ..
+                ask,
+                opened: _,
             } = told(&mut sensing.asks).await
             else {
                 panic!("{room:?}: skiff's node hears an ask of what a room senses");
             };
             assert_eq!(
-                (named.as_str(), source.as_str(), units, after),
-                ("tern", "threads", vec![SENSED.to_owned()], 7),
-                "{room:?}: under the name its way in pinned, with what it said of them"
+                (named.as_str(), source.as_str(), units, after, ask),
+                ("tern", "threads", vec![SENSED.to_owned()], 7, 1),
+                "{room:?}: under the name its way in pinned, with what it said and no more"
             );
             // An ask answered holds its source's place no longer, so
             // more sources than a link holds at once are answered in
@@ -33494,7 +33497,10 @@ mod tests {
                 opened.push(at);
                 started_for(&mut sensing.lines, &[ask]).await;
                 // The clock moves on between asks, so a time read as
-                // each is asked would differ from the last's.
+                // each is asked would differ from the last's; after a
+                // link's last ask it moves on before the next link
+                // opens, which alone makes that link's opening later:
+                // two that open within a millisecond say one time.
                 let asked_at = now();
                 while now() == asked_at {
                     tokio::task::yield_now().await;
