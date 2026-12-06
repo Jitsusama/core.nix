@@ -4005,8 +4005,9 @@ struct Shared<S> {
     runs: Arc<run::Given>,
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
-    /// Told when a start's book line may name a session's starter, so the
-    /// node's loop has the sessions judged again, apart from it.
+    /// Told when a start's book line may name a session, its title, owner,
+    /// starter and maker with it, so the node's loop has the sessions
+    /// judged again, apart from it.
     rejudge: Arc<Notify>,
     /// Each start asked under a name, so an ask again joins it.
     onces: Arc<once::Onces>,
@@ -13982,6 +13983,13 @@ impl<S: Store> Shared<S> {
                     .map(|started| (started.machine.clone(), started.held.clone()))
                     .map_err(Clone::clone);
                 self.starts.keep(admitted, landed, 0);
+                if started.is_ok() {
+                    // Its session may be judged already, its presence
+                    // written before its holder answered, so it is
+                    // judged again now its book's line names it, as a
+                    // start asked here is.
+                    self.rejudge.notify_one();
+                }
             }
             // The book refuses the person's line nothing today, so this
             // is said only should it come to. The start goes ahead with
