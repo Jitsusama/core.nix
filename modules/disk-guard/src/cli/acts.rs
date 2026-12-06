@@ -268,17 +268,41 @@ fn marked(env: &Env) -> Result<(), Failure> {
     crate::state::share(&env.status, &status).map_err(refused)
 }
 
-/// What a thaw says: each unit thawed, or that nothing was frozen.
-fn thawed(thawed: &[String], context: &Context, out: &mut dyn Write) -> Result<(), Failure> {
+/// What a thaw says of a scope the manager refused to thaw but calls
+/// not frozen, before the refusal.
+const NOT_FROZEN: &str = "isn't frozen, though its thaw was refused";
+
+/// What a thaw says: each unit thawed, and each the manager refused but
+/// calls not frozen with its refusal, or that nothing was frozen.
+fn thawed(
+    thawed: &[String],
+    not_frozen: &[(String, String)],
+    context: &Context,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
     if context.format().is_json() {
-        let answer = json!({"schema": "disk-guard.thaw/1", "thawed": thawed});
+        let not_frozen: Vec<Value> = not_frozen
+            .iter()
+            .map(|(unit, refusal)| json!({"unit": unit, "refusal": refusal}))
+            .collect();
+        let answer =
+            json!({"schema": "disk-guard.thaw/1", "thawed": thawed, "not_frozen": not_frozen});
         return context.answer_to(out, &answer).map_err(failed);
     }
-    if thawed.is_empty() {
+    if thawed.is_empty() && not_frozen.is_empty() {
         writeln!(out, "Nothing is frozen.").map_err(failed)?;
     }
+    said(thawed, not_frozen, out).map_err(failed)
+}
+
+/// Says on `out` each unit thawed, then each the manager refused but
+/// calls not frozen, with its refusal.
+fn said(thawed: &[String], not_frozen: &[(String, String)], out: &mut dyn Write) -> io::Result<()> {
     for unit in thawed {
-        writeln!(out, "Thawed {unit}.").map_err(failed)?;
+        writeln!(out, "Thawed {unit}.")?;
+    }
+    for (unit, refusal) in not_frozen {
+        writeln!(out, "{unit} {NOT_FROZEN}: {refusal}")?;
     }
     Ok(())
 }
@@ -321,46 +345,66 @@ pub fn thaw_over(
     // A failure claims nothing of the units the end doesn't know.
     if let Some(waiting) = waiting {
         let _ = match &thawing {
+            Ok(thawing) if thawing.unanswered.is_some() => waiting.failed("the thaw failed"),
             Ok(thawing) if thawing.unthawed.is_empty() => waiting.done("asked the service manager"),
             Ok(_) => waiting.failed("not every scope was thawed"),
             Err(_) => waiting.failed("the thaw failed"),
         };
     }
     let thawing = thawing.map_err(unasked)?;
-    if thawing.unthawed.is_empty() {
-        return thawed(&thawing.thawed, context, out);
+    if let Some(silence) = &thawing.unanswered {
+        // What the manager answered before its silence is said with it,
+        // as a retry that meets the same silence would never show it.
+        let mut why = vec![silence.clone()];
+        why.extend(answered(&thawing));
+        let what = "the service manager stopped answering";
+        return Err(Failure::new(Exit::Unavailable, what).because(why.join("; ")));
     }
-    // The manager answered every ask, so the scopes it thawed are said,
-    // and those it refused and still calls frozen with its refusal.
+    if thawing.unthawed.is_empty() {
+        return thawed(&thawing.thawed, &thawing.not_frozen, context, out);
+    }
+    // The manager answered every ask, so what it did is said, but as a
+    // courtesy: the failure names it too, and a write's own error, on a
+    // full disk or a closed pipe, mustn't take the refusals' place.
     if !context.format().is_json() {
-        for unit in &thawing.thawed {
-            writeln!(out, "Thawed {unit}.").map_err(failed)?;
-        }
+        let _ = said(&thawing.thawed, &thawing.not_frozen, out);
     }
     Err(unthawed(&thawing))
 }
 
+/// What the manager answered of a thaw, for a failure's why: each scope
+/// it refused and may still have frozen, with its refusal, each it
+/// refused but calls not frozen, and those it thawed.
+#[cfg(target_os = "linux")]
+fn answered(thawing: &crate::freezer::Thawing) -> Vec<String> {
+    let refused = thawing.unthawed.iter();
+    let refused = refused.map(|(unit, error)| format!("{unit}: {error}"));
+    let not_frozen = thawing.not_frozen.iter();
+    let not_frozen = not_frozen.map(|(unit, error)| format!("{unit} {NOT_FROZEN}: {error}"));
+    let mut why: Vec<String> = refused.chain(not_frozen).collect();
+    if !thawing.thawed.is_empty() {
+        why.push(format!("thawed {}", thawing.thawed.join(", ")));
+    }
+    why
+}
+
 /// The failure of a thaw the manager answered but refused for a scope
-/// it still calls frozen: how many of those asked, each with its
-/// refusal, and those thawed. A refusal may be of a moment, as one
-/// asked while a freeze is under way, so it suggests the thaw again.
+/// it still calls frozen, or wouldn't say of: how many of those asked,
+/// and what it answered. A refusal may be of a moment, as one asked
+/// while a freeze is under way, so it suggests the thaw again.
 #[cfg(target_os = "linux")]
 fn unthawed(thawing: &crate::freezer::Thawing) -> Failure {
     let (missed, of) = (
         thawing.unthawed.len(),
         thawing.unthawed.len() + thawing.thawed.len(),
     );
-    let mut why: Vec<String> = thawing
-        .unthawed
-        .iter()
-        .map(|(unit, error)| format!("{unit}: {error}"))
-        .collect();
-    if !thawing.thawed.is_empty() {
-        why.push(format!("thawed {}", thawing.thawed.join(", ")));
-    }
-    let what = format!("{missed} of {of} scopes still frozen");
+    let what = if of == 1 {
+        "the scope wasn't thawed".to_owned()
+    } else {
+        format!("{missed} of {of} scopes not thawed")
+    };
     Failure::new(Exit::Failed, what)
-        .because(why.join("; "))
+        .because(answered(thawing).join("; "))
         .try_this("disk-guard thaw")
 }
 
@@ -371,5 +415,5 @@ pub(super) fn thaw(
     out: &mut dyn Write,
     _err: &mut dyn Write,
 ) -> Result<(), Failure> {
-    thawed(&[], context, out)
+    thawed(&[], &[], context, out)
 }
