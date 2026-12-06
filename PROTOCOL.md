@@ -130,15 +130,17 @@ reading, and the log says so once, whichever file it is. That
 allowance is for an end from before this rule, which keeps no copy,
 and it stands until no machine runs one. While it stands an account
 that may write in `presence/` can still write such a file in place
-where its mode lets it, can put back under its own name a file the
-node's account wrote and has since let go, and can move in a message
-the node's account wrote in `messages/` for a far end that said a
-`session` at its top: each then reads as that account's word. That is
-open, and closes as the allowance goes and as a message is written
-with no such word. Such an account can also put a folder under a
-session's name, which no write takes the place of: no new word of
-that session is then written here, as before this rule, and the copy
-of its last one is read until one is. An end from before
+where its mode lets it, and can put back under its own name a file
+the node's account wrote and has since let go: each then reads as that
+account's word. That is open, and closes as the allowance goes. It
+could move in a message the node's account wrote in `messages/` for a
+far end that said a `session` at its top, too; a message is written
+without that word now, whoever said it, so only one written before
+this rule can be moved in so, for the week it is kept. Such an
+account can also put a folder under a session's name, which no write
+takes the place of: no new word of that session is then written here,
+as before this rule, and the copy of its last one is read until one
+is. An end from before
 this rule also reads and writes `presence/` alone. A presence it puts
 over a session this account keeps a copy of isn't read here, and is
 written over at this account's next word of the session, or goes with
@@ -211,12 +213,13 @@ stands, and what is read of it is its copy as last written, or none.
 
 What that leaves open stands until the allowance for an end from
 before this rule goes. An account that may write in `leases/` can
-write a holding of the node's account's that no copy is kept of in
-place where its mode lets it, as a worker machine's files do; can
 move there, under its session's name, a presence from before this rule
-that says only its `session` and `leases`; and can put back under its
+that says only its `session` and `leases`, and can put back under its
 own name a holding the node's account wrote and has since let go:
-each reads as the node's word. An end from before this rule reads
+each reads as the node's word where no other account may write it in
+place. One it may write in place, as a worker machine's files from
+before were, is no holding of the node's account's past the first
+opening told of below. An end from before this rule reads
 and writes `leases/` alone, so a holding it writes over or lets go
 under a name this account keeps a copy of reads here as the copy until
 this account's next word of the session. So does the copy of a
@@ -230,7 +233,371 @@ leases within its own list, so a hand's change leases cross no link
 from such a machine until then. Where the account's own folder can't
 be had, every session reads as holding none and no holding is written,
 until it can; the log says so once, as one of the sixty-four lines it
-says of that folder. `messages/` is not closed so.
+says of that folder.
+
+`messages/` is closed the same way, by `messages-own/` beside the
+claims. Whoever puts a message as the node's account writes it in
+`messages/` as before and as a copy there, as a presence is written, and
+reads it back from the copy alone, whatever stands in `messages/` under
+its name since or whichever day's folder its file was moved to: a file
+laid over it, or taken away, changes nothing that account reads or
+lists. A copy goes when its message is a week old by the node's clock:
+at the node's own tidy and, at most hourly, as a message is listed, put
+or taken, so an end that tidies nothing lets its copies go too. One kept
+under a name no tidy reads a stamp from, as a far end may name a
+message, goes a week after it was written. A write left staged among the
+copies goes an hour after it was: where a file system renames nothing
+without replacing, a copy is kept by a second name, and a writer that
+died between the two leaves a copy of two names, which reads as none,
+and what it vouched for as not judged yet, until the staged name goes.
+None goes while no message stamped within the week is kept or, in a
+folder of the account's alone, stands there, since nothing then says the
+clock is right; one name stamped far ahead says so for any clock, as it
+does for the tidy. So for its week a message the account put is on disk
+twice, once in the node's account's own state beside the claims, which
+must have room for a week of messages; each listing reads the names in
+both folders; and what is owed hourly is done on the thread that listed,
+put or took. Whether `messages/` is closed is judged at each opening, as
+for `presence/`, and the log says so when it is first found closed.
+Found the account's alone again it is read as it stands, a file another
+account left there before with the rest, but for a message a copy is
+kept of still: that one is read from its copy, and is put as said
+already, until the copy goes by its week. So nothing laid over a message
+while others might write there is read as it the moment they may not,
+and one process's finding at one opening lets go of nothing. A message
+whose file was taken away meanwhile is read by its copy and not listed.
+A machine that runs an older build again empties `messages-own/` first,
+as it does `presence-own/`: that build lets no copy go, and a later one
+would list each as a message held. It removes `presence.first-closed`,
+`leases.first-closed` and `messages.first-closed` beside the claims with
+them, which say the first opening below was done, with
+`messages.first-judged`, which says what other accounts laid was taken
+as it stood, and
+`ends.keep-copies`, which says the stricter rule below stands: left,
+what the older build writes for its group to write reads as another
+account's once a later build runs. Nothing checks that these were done.
+A later build run after them opens each folder as for a first time, so
+it takes what stands then whoever laid it, a file it had refused before
+and left lying among them: what isn't wanted is cleared from `messages/`
+first.
+
+In a closed folder the file every end reads, a message's, a presence's
+or a holding's, is opened for its account alone to write in place and for
+any to read: no mask the node runs under gives another account leave to
+write it, and a mask may take the others' leave to read it, as it may of
+any file the node writes. An end from before wrote each for its group to
+write. A file of the account's own that its group or any other account
+may write in place says nothing of who wrote its words, since an account
+that may write in the folder could have given it any, and a name to go
+with them by a rename. So such a file with no copy is none of the
+account's own, a message, a presence or a holding: a message or a
+presence is judged as another account's is, and a holding reads as none.
+
+That stricter rule, and the first opening below, stand only on a machine
+where the answering end of a link, of a build that keeps copies, has
+answered. Such an end writes `ends.keep-copies` beside the claims before
+it first serves, holding when it did, having first taken what stands in
+each closed folder as below. Ends answer several at once, each in a
+process of its own, so an end does both with `ends.keep-copies.lock`
+beside the claims locked, one end after another, and one that waited
+finds the mark laid. The lock is the account's alone to open, since an
+account that may open a file may hold its lock: it is made so, made so
+again where it stands looser, and opened without waiting and never
+through a link. An end waits for it no longer than is left of the twenty
+seconds it gives its node to settle the realm, which fit within what its
+dialler waits on a hello, and two seconds at most; past that it lays no
+mark and serves as it is, and holds the stricter rule from the opening
+that first sees another end's mark. The end that holds the lock takes
+whether or not a taking is marked: no mark stands, so an end before it
+took and laid none, or stopped part-way, and what the account wrote
+meanwhile was read as its own all along. It writes that taking's marker
+over and never takes it away. A folder that is the account's alone holds
+nothing to take and gets no marker, and one an end before left of it is
+taken away, which the log says, `messages.first-judged` laid first where
+that marker alone said other accounts' files were judged: given to
+others later, its first closed opening takes what stands then, as on a
+machine no end marked. A folder in whose place stands what the end can't
+open as one, a link or something else that is no folder, a folder it may
+not open, or nothing, is marked as taken with nothing taken, the marker
+holding why, and the log says so: what stands there after is judged as
+any file laid is, what other accounts laid in `messages/` before theirs
+were judged too, so an account that may put a link or a folder of its
+own in a folder's place holds no mark off. A folder that can't be opened
+for any other cause, as where the account's own copies can't be had, may
+be opened yet: the end marks nothing of it and lays no mark, and the
+next end tries again. The end lays the mark only where each closed
+folder is marked so. A file a taking couldn't read or keep, or a folder
+it couldn't list, is counted in the taking's line and judged from the
+mark on as any file laid is. Where a taking couldn't be marked, a marker
+couldn't be taken away, or what other accounts laid in `messages/` isn't
+marked as taken, the end lays none, the log says why, and the stricter
+close stays off until an end can. The mark is never taken away but by a
+machine that runs an older build again. Each of the account's processes
+looks for the mark as it opens a closed folder, until it sees it, and
+holds the stricter rule from that opening on, with no start. Until the
+mark stands, a file of the account's own that its group or any other
+account may write in place is read as its own where it bears its kind's
+mark, as before this rule, only what other accounts laid in `messages/`
+is taken as it stood, as below, and the log says at most hourly that the
+stricter close is off; it says once, in each process that held it off,
+when the rule comes on. The cause is an end from before: on a worker
+machine made before its image let the answering end follow what the node
+took, that end is the image's own build at every dial, whatever the node
+took. It runs as the node's account and writes each message and presence
+a far machine sends for its group to write, with no copy, and nothing in
+the folder tells such a file from one another account wrote in place:
+taken as another's, every line from a sender held elsewhere would be
+left unread there, and every presence would read as none. All else of
+this rule holds on such a machine: another account's file is judged as
+below, a copy is kept of each file the account writes, and its files are
+opened for it alone to write. So there an account that may write in the
+folder can still write a file of the node's account's in place where its
+mode lets it, as before this rule: that is open, and closes on each
+machine as an end of a build that keeps copies first answers it. A
+machine no link ever comes in to lays no mark, and stays so. The mark
+says only that an end of such a build has answered here: on a machine
+whose links are answered by builds of both kinds, as where one far
+machine's key names another program, what the end from before writes
+after the mark is left unread until an end that keeps copies is sent it,
+which from that far machine may be never. That is open too.
+
+An end from before can answer after the mark stands, as where a machine
+falls back to its image's build for a while. What it writes for a sender
+held elsewhere is then left unread, as above, and is mended by the link
+and not the file. A listing judges each message whose file is the
+account's own that others may write in place, with no copy kept, as a
+reading of it would, by one look at each file with no copy: one taken is
+listed by the copy kept of it then, and one left unread is left out, so
+a far end that holds the message sends it again, through the next end
+that keeps copies. That put writes it over the file with a copy, so the
+node is told of a file it reads; it wakes no session, since the end from
+before woke the message's sessions as it wrote it, and where this
+machine heard a message is no part of its words, so the line sent again
+by another far machine wakes none either. A presence such an
+end writes reads as none until an end that keeps copies writes that
+session's next.
+
+What a folder held before the account first opened it closed at its
+strictest, on a build that holds this, is taken once, as it stood. Until
+then every file there was read as it stood, whoever laid it. So of
+`messages/` a copy is kept of each file that bears a message's mark and
+stands at the top or in its own day's folder, stamped no more than a
+minute past the node's clock, whatever its mode: each is read from then
+on as it stood at that opening, whatever is written to its file since,
+by its name or through what an account held open. The account's own are
+taken at this opening, at the top and in each day; another account's at
+an opening of their own, as below, and only where each holds no more
+than the 256 KiB a laid file may. A presence is written again in place,
+so no copy of it would stay true: each file in `presence/` that is the
+account's own, reads as a record, bears a presence's mark under its name
+and may be written by its group or by others is made the account's alone
+to write, and each holding in `leases/` the same. A file that stood then
+under another name, in a folder that is no day's, in a day that is not
+its own or stamped further ahead is left as it is, and is judged as any
+file laid is once it stands as a message, a presence or a holding: so
+nothing kept aside then can be given words later and brought in as the
+account's. Nothing a room held then goes unread. The log says how many
+it took and how many it couldn't, which are judged as any file laid is.
+`presence.first-closed`, `leases.first-closed` and
+`messages.first-closed` beside the claims keep it from being done again,
+so a file found for its group to write at any later opening is left as
+it is. Each is written before anything is taken, saying when the opening
+began, and again once all is taken, saying it is done. It is laid only
+where none stands, so of two processes that open at once one alone
+takes. Where it can't be written first, nothing is taken, the log says
+so, and the next of the account's processes to open the folder tries
+again: it takes what stands then, a file laid or refused meanwhile among
+it. One that says it began over ten minutes ago and never that it was
+done was cut short, as by a node stopped part-way. The next start says
+so in its log, once, and takes nothing, since a file found then may have
+been laid since: each file the opening hadn't reached is judged as any
+file laid is, and a message refused so is sent again or lost. A marker
+that can't be read is taken as one that stands. The opening runs before
+anything else of the node's is read or written in that folder, what it
+reads or writes in the other closed folders waits on it too, and the log
+says when it begins. What another account wrote into a file before that
+opening is read as the node's account's word, as it was until then: that
+closes with the opening. So for their week the messages a room held then
+are on disk twice, as those the account puts are.
+
+What other accounts laid in `messages/` is taken apart from the
+account's own, at the account's first opening of it on a build that
+holds this, mark or no mark, the once: a copy is kept of each of theirs
+that stands as above, by the same bounds, said and marked the same way
+under `messages.first-judged` beside the claims. On a machine whose
+answering end is of a build from before, no opening at the strictest
+comes, and without this a line a session let go since laid for itself
+would be left unread there for good. The opening at the strictest takes
+the account's own alone, whenever it comes: what another account laid
+since the first was judged as it came, and a file refused then is not
+taken after all. Theirs goes first of the two, so where
+`messages.first-closed` stands and `messages.first-judged` doesn't,
+theirs were judged since and none of theirs is taken. Where
+`messages.first-judged` can't be laid, the log says so and neither is
+done by that process: both wait for an opening that can mark them,
+which takes what stands then, a file refused meanwhile among it. That
+is open while the claims can't be written.
+
+Past that opening these stay open:
+
+- an account that had a presence or a holding open for writing at that
+  opening writes it still through what it holds open, for as long as it
+  holds it;
+- an end from before that runs on past it, as a command of the node's
+  account left running may, or that answers a dial after the mark
+  stands, writes files for its group to write, which read as another
+  account's from then on: a message so written is judged as it is
+  listed, left out where it is left unread and written over when it is
+  sent again, as above, and a presence
+  reads as none until a later end writes it;
+- a folder found the account's alone and closed again later is not
+  opened as for a first time, so what its sessions wrote there meanwhile
+  for their group to write reads as another account's;
+- on a machine of one account whose folders are closed only because its
+  group may write in them, a file one of its own sessions writes for
+  that group reads as another account's;
+- whether another account may write in a day's folder is not asked: what
+  was found of `messages/` and the root stands for each;
+- leave given by an access list, as a Mac may keep beside a file's mode,
+  is not read;
+- nothing bounds how many copies an account's lines add up to but the
+  size of each and the week it is kept, nor how many files the first
+  opening keeps a copy of;
+- a first opening is not done again for a folder the older build wrote
+  into meanwhile unless its marker was removed, and one done again takes
+  what the later build had refused.
+
+A file in `messages/` that no copy is kept of is judged once, by
+whichever of the account's processes reads it first, and a copy is kept
+of what is taken, so it reads from then on as it did that once. Where a
+file of the account's own stands at the top or in its day's folder, that
+is the one judged, whatever another account laid under its id in the
+other. One of the account's own, which no other account may write in
+place, is taken where it bears a message's mark: its `id` is the one its
+name is of, and it says no `session`, which a presence and a holding say
+and no message does, since one put with that word is written without it,
+in every store. That allowance is for a message an end from before this
+rule wrote, and it stands until no machine runs one; while it stands an
+account that may write in `messages/` can still put one back under its
+own name, before it is first read. One stamped over a week ago is taken
+each time it is asked for, its copy let go within the hour. Another
+account's file is taken only where all of these hold:
+
+- it bears that mark;
+- its `from` is the sender its id names, however either is cased;
+- its id is stamped as a tidy reads a stamp, in thirteen digits or more,
+  no more than a minute past the node's clock, the drift a worker's node
+  allows a message said through its socket, and no more than a week
+  before it, since a copy goes by its message's stamp;
+- it holds no more than 256 KiB, since a copy of it is kept in the
+  node's account's own state;
+- it says no more than the home end of a link lets a worker's session say,
+  nor than a worker's socket takes: nothing of a shape the mesh does not
+  know, as an `intent` that is none of its words or a `to` that is no
+  list of words; no `from` that reads as a receptor's name; no hold,
+  pivot or end of a hold; nothing to the whole machine or answering what
+  was; no group beyond a worker; no more than 64 targets, nor one longer
+  than 128 bytes; no `supersedes` of another sender's message; an `omni`
+  only within a worker's bounds; and none of `worker`, `heardFrom`,
+  `fromRealm` and `forRealm`, which only a node writes. A message it
+  answers is read only where the account vouches for it, by its copy or
+  by a file of its own that bears the mark, so judging one file never
+  judges another; where that one can't be read this once, the file is
+  left for the next ask;
+- a session held here answers to that sender, by its id or an address
+  its presence lists, however cased: a presence the account keeps a copy
+  of in a closed `presence/`, that names no machine. Where `presence/`
+  is the account's alone nothing vouches, since a file there may be a
+  session's own writing;
+- no session held elsewhere answers to that sender too, by a presence
+  copy that names a machine, as the home end of a link takes such a
+  name;
+- it says an `invite` only to the quest its session's presence names, as
+  a worker's socket lets a session invite.
+
+So a harness's line for its own session is read, and it speaks as no
+session held elsewhere and as nobody. It can speak as any session held
+on its own machine, since every seat of a room is one account: that is
+open, and closes when no harness lays a message of its own. Its `pid`,
+`at`, `hosted` and `proposes`, and any field the mesh does not name, are
+read as the file says them, where a worker's socket writes a message
+again with its own: that is open the same way.
+A copy of a presence vouches until the node lets it go, so a session
+that has ended is spoken as until the node judges it ended. A harness
+reads `messages/` itself, so what the node refuses is kept only from
+those that watch its socket and from its links; the home end of a
+link judges a worker's message again.
+
+Any other file is left where it lies, unread and not listed again: one
+that reads as no record, is no plain file of one name, holds more than a
+file here may or is one the account may not open, among them. The log
+names the first file refused for each cause, and after that says at most
+hourly how many that cause refused since and the latest of them, as the
+next is refused or as a message is next listed, put or taken: so a file
+refused today is named today without a line a file, and a burst within
+the hour is told though nothing like it is refused again. A file in a
+day's folder that is not its own day's is read as none and never listed.
+A refusal is kept while the process runs and no copy is kept of the
+message. It is not looked at again should a session answering to its
+sender come later, so a line read before its session's presence is said,
+or after the node let that session go, is lost to the socket's watchers
+and the links. It is forgotten once the node's own word is put under its
+name, which is written over the file, or another of the account's
+processes keeps a copy. The node keeps the last 16,384 it judged; one
+judged before them is judged again when next asked for, and listed until
+it is, and the log says when the first is forgotten: from then on each
+full reading judges again as many as stand past the bound, until they
+are cleared from the folder or go by their week. A file that couldn't be
+read or judged this once is left for the next ask: where the presences
+can't be listed, or the copy of one, or of a message the file answers,
+can't be read. So is one no copy could be kept of, which is never taken
+with none: a read of a file with no copy needs room to write one. The
+log says each at most hourly while it lasts, and those watching the
+store are told of each file left so again, at once and then at most once
+a minute while it is left, as any folder of the mesh's is next opened,
+so the node asks again where a harness would not. Where two of the
+account's processes take one file at once, the first copy kept stands
+and both read it. A process that starts again judges afresh each file
+with no copy, so one refused for want of a session is taken then if one
+is held by then.
+
+Opened first on a machine that ran an end from before this rule, a copy
+is kept of each message that stands in `messages/`, as above: the week's
+messages, once. A file a process refused is no longer among the messages
+a link it runs says it has, so a far end that holds that message sends
+it again; a process that never judged the file says it still, but for a
+file of the account's own that others may write in place, which under
+the mark above a listing judges first and leaves out where it is left
+unread. Put in the very words its file holds, it is kept as that file's
+copy and is not new, so nobody is told of it a second time, a session by
+a wake or a watcher of the socket by a telling, until each lists again:
+what a room held before its folder was closed, sent again after, wakes
+no session. Such a file under the mark is written over besides, so the
+node is told of a file it reads, and still wakes none: the end from
+before that wrote it woke its sessions then. A `session` at the top of
+the file is none of its words there, since no put says one: an end from
+before wrote a far end's as it came, and such a file, passed over at the
+first opening and refused after, is kept so when its message is sent
+again. Put in any other words it is new, and written over the file. So
+an account that may write there and knows a message's id and words
+before it comes can lay it first, and have it come as not new: that is
+open, and does no more than taking the file away after would. Nothing
+else standing in `messages/` decides a put. A day's folder that can't be
+opened, a file or a link under a day's name, a link under the message's
+own, or a file there that can't be read for what it is, each reads as
+nothing there, since any account that may write in the folder can lay
+one and a put that failed for it would keep no message of that day. So a
+message an end from before wrote into a day's folder that can't be
+opened now is put again, and wakes its session twice. A folder laid
+under a message's own name still fails that message's put, by an account
+that knew its id first. The tidy still moves and lets go of the files in
+`messages/` by name and age, whoever wrote them, and reads one there
+only to know a hold that stands.
+
+A copy is placed before its file, so a node stopped between the two
+leaves a message the account reads and lists and no harness reading the
+folder sees, as a file another account took away does. Nothing puts
+such a file back yet: that is open.
 
 The mesh moves a message out of the top of `messages/` once it is six
 hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
@@ -4703,7 +5070,42 @@ in order and says each step:
    a new cell, and refused, where the limits or the person's stop
    refuse it, with no word of an orchestrator: it tells the person to
    carry to a machine a person works at, or, stopped, to resume starts
-   there. Where a person works, a carry relayed by a link end
+   there. A machine that keeps which one made it takes a room
+   beside's relay as an agent's too, a person working on it or not,
+   and with it the person's carry of a seat from that room. Its
+   start is an agent's: strict, or in the agent fence it declares
+   only on a room's conditions (the link's key proved, the asker a
+   link's end, the session told, an agent fence that opens no forge
+   and no secret), booked as relayed from that room, and counted
+   toward the agents of no known cell, 32 an hour on the arriving
+   machine, which a packer emptying a room meets. So a seat that ran
+   with a forge or a secret on the first room lands without it, and
+   one held strict isn't begun, as an arrival begins at home, where
+   no strict start may. One that started has its arrival noted all
+   the same, so the session stands as the cell it left as once its
+   cell is read, where a person works on this machine and five
+   things hold together: this machine's end of the link says its key
+   proved that room, or its own dial reached it; the asker is a
+   link's end; this machine's sessions run as an account of their
+   own, so none opens its node's socket to say so; the start is word
+   for word that room's arrival of the session; and that room's node
+   marked it the person's carry. With any of them missing it is a
+   new cell, or refused as above, as an agent's start shaped as a
+   carry always is, and so it is where no person works, whose node
+   looks at the carry as this step opens by saying; a carry refused
+   that would have stood so says that, not that a new cell would
+   have come. The note is the node's memory alone: one that starts
+   again has forgotten it, and reads the session after as a cell of
+   its own. No note is made of a session that stands on this machine
+   as its arrival is asked, running or parked, nor of one a cell is
+   kept for here, as one carried away and back within the day has:
+   each keeps what it stands as, with the ties it first came with,
+   the log saying so, since a seat on the room beside writes the
+   handover its node reads a carry's sessions from, and the cell
+   file read for a note. A carry only waited on, nothing read for
+   it yet, gives way to the one noted after, which renews its hour.
+   Where a person works on a machine
+   that keeps no such record, a carry relayed by a link end
    judged an agent's is refused, saying the session whose claim made
    it one where one did, and otherwise what of its process did: no
    process the kernel names, an agent's unit or pi above it, none that

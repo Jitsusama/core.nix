@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod laid;
 mod reached;
 mod stopped;
 mod unrecorded;

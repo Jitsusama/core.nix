@@ -8,11 +8,11 @@ use super::*;
 const MAKER: &str = "tern";
 
 /// A room beside skiff, which made nothing.
-const BESIDE: &str = "wren";
+pub(super) const BESIDE: &str = "wren";
 
 /// What skiff keeps of the machine that made it.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Keeps {
+pub(super) enum Keeps {
     /// No record, on a machine that declares itself a worker: one made
     /// before any was kept.
     None,
@@ -28,7 +28,7 @@ enum Keeps {
 /// a link's end, keeping of its maker what `keeps` says, and a person
 /// working on it where `attended` does, with the start that room's
 /// tests relay.
-fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
+pub(super) fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
     let (mut link, fenced) = a_room_opening_nothing(dir);
     if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
@@ -69,7 +69,7 @@ fn declaring_none(fenced: &Start) -> Start {
 /// `proven` and `made` as given, asked as its socket is: the fence it
 /// began in, by the words its holder's stand-in keeps in `dir`, or why
 /// it began nothing.
-async fn relayed_as(
+pub(super) async fn relayed_as(
     link: &Shared<Memory>,
     dir: &Path,
     (from, proven, made): (&str, bool, bool),
@@ -97,7 +97,7 @@ async fn relayed_as(
 
 /// Who the newest line of the book of starts in `dir` says asked, the
 /// machine it says relayed it, and whether it was refused.
-fn booked_last(dir: &Path) -> (Value, Value, bool) {
+pub(super) fn booked_last(dir: &Path) -> (Value, Value, bool) {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
     let line: Value =
         serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
