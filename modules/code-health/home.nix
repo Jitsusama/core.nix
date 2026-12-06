@@ -254,7 +254,8 @@ in
         # longest of two days' runs on the main machine took 66 s
         # (6 December), so twenty minutes ends only a hang, in time for
         # the next hour's.
-        TimeoutStartSec = "20min";
+        # REDMUT: a hung read is ended after three hours
+        TimeoutStartSec = "3h";
       };
     };
     systemd.user.timers.code-health = {
