@@ -245,7 +245,8 @@ struct Links {
     /// When the last link the node kept in its own process to each
     /// machine went ([`Keeping`]), for those that went within
     /// [`LINKED_STAYS`] of the last to go: the rest are let go as
-    /// one goes.
+    /// one goes, and as a link asks which went
+    /// ([`Asks::kept_or_lately`]).
     dropped: HashMap<String, tokio::time::Instant>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
@@ -821,12 +822,14 @@ impl Asks {
     /// none that only a link another process carries reaches. The
     /// node keeps when each went, so every link of it counts a
     /// machine from then, whenever the link that asks was made.
+    /// Those gone longer ago are let go here too, by the one time
+    /// this read takes, so a link's look walks none past its time.
     #[must_use]
     pub fn kept_or_lately(&self) -> BTreeSet<String> {
-        let links = self.lock();
-        let lately = links.dropped.iter();
-        let lately = lately.filter(|(_, went)| went.elapsed() <= LINKED_STAYS);
-        let lately = lately.map(|(machine, _)| machine);
+        let now = tokio::time::Instant::now();
+        let mut links = self.lock();
+        (links.dropped).retain(|_, went| now.duration_since(*went) <= LINKED_STAYS);
+        let lately = links.dropped.keys();
         links.kept.keys().chain(lately).cloned().collect()
     }
 
