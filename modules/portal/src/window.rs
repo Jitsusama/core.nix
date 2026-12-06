@@ -1184,16 +1184,22 @@ mod tests {
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
             opened.until("got [a][b]");
         }
-        // Shift+Escape reaches no cell, so it's heard whenever it's
-        // read: taken for nothing, what follows would be typed.
-        let (mut opened, now) = chose_the_mirror_long_ago();
-        opened.hears_joined("MIRROR", TWICE);
-        opened.struck_at(
-            KeyCode::Esc,
-            KeyModifiers::SHIFT,
-            now + Duration::from_millis(100),
-        );
-        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+        // Shift+Escape reaches no cell, nor do Ctrl+\ and Ctrl+N, so
+        // they're heard whenever they're read, even on from an Escape
+        // that came late: taken for nothing, what follows would be
+        // typed into a cell he believes he took the keys from.
+        let late = (KeyCode::Esc, KeyModifiers::NONE);
+        let shift = (KeyCode::Esc, KeyModifiers::SHIFT);
+        let first = (KeyCode::Char('\\'), KeyModifiers::CONTROL);
+        let second = (KeyCode::Char('n'), KeyModifiers::CONTROL);
+        for leaves in [&[shift][..], &[late, shift], &[late, first, second]] {
+            let (mut opened, now) = chose_the_mirror_long_ago();
+            opened.hears_joined("MIRROR", TWICE);
+            for (nth, (code, modifiers)) in (1..).zip(leaves) {
+                opened.struck_at(*code, *modifiers, now + Duration::from_millis(100) * nth);
+            }
+            said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+        }
     }
 
     #[test]

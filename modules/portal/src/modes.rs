@@ -218,11 +218,13 @@ impl Modes {
     /// seen, and with them a paste and any Escape a cell would be
     /// sent, pressed to call off an opening that had just ended.
     /// Return counts under any modifier, as it chooses a cell under
-    /// each; any other key pressed ends both, Shift+Escape among them,
-    /// which reaches no cell and takes the keys from one. And all
-    /// that's typed or pasted is nobody's that goes on what was typed
-    /// ahead of the node's answer, or on from that Escape, until half
-    /// a second passes with none.
+    /// each; any other key pressed ends both. And all that's typed or
+    /// pasted is nobody's that goes on what was typed ahead of the
+    /// node's answer, or on from that Escape, until half a second
+    /// passes with none. The keys that take the keys from a cell are
+    /// never nobody's, Shift+Escape and Ctrl+\ then Ctrl+N: they reach
+    /// no cell, and taken for nothing would leave what follows typed
+    /// into the cell he believes he took them from.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
         let since = |then: Instant| now.saturating_duration_since(then);
         let typed = match event {
@@ -230,12 +232,30 @@ impl Modes {
             Event::Paste(_) => true,
             _ => return false,
         };
+        let key = match event {
+            Event::Key(key) => Some(key),
+            _ => None,
+        };
+        let takes = |key: &KeyEvent| !self.held.is_empty() && keys::ends_leaving(key);
+        if key.is_some_and(|key| keys::stops_typing(key) || takes(key)) {
+            self.called_off();
+            return false;
+        }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 self.ahead = typed.then_some(now).or(self.ahead);
-                return true;
+                // Ctrl+\ is heard as the first of the two that leave
+                // a cell, and kept for the second; anything else typed
+                // after it drops it, sent to no cell.
+                let first = self.mode == Mode::Cell && key.is_some_and(keys::starts_leaving);
+                if typed {
+                    self.held.clear();
+                }
+                return !first;
             }
+            // Nor is Ctrl+\ sent that was typed ahead and left alone.
             self.ahead = None;
+            self.held.clear();
         }
         let Event::Key(key) = event else {
             return self.unseen.is_some_and(|answered| since(answered) <= HELD);
@@ -291,8 +311,9 @@ impl Modes {
         self.ahead = Some(now);
     }
 
-    /// Calls off what was held of an opening as Escape leaves it
-    /// unopened: the keys after it are his, for the cell still shown.
+    /// Calls off what was held of an opening, as Escape leaves it
+    /// unopened or as he takes the keys from the cell opened: the keys
+    /// after it are his, for the window or the cell still shown.
     pub fn called_off(&mut self) {
         self.asked = None;
         self.unseen = None;
@@ -910,6 +931,40 @@ mod tests {
         let mut modes = chose(now);
         modes.waited(&paste, answered);
         assert!(modes.still_held(&letter('s'), soon), "s reached the cell");
+        // The keys that take the keys from a cell are heard whatever
+        // was typed ahead, since they reach none: Shift+Escape, and
+        // Ctrl+\ then Ctrl+N, which are kept from the cell.
+        let first = key(KeyCode::Char('\\'), CONTROL);
+        let second = key(KeyCode::Char('n'), CONTROL);
+        let twice = [first.clone(), first.clone(), second.clone()];
+        for leaves in [&[takes][..], &[first.clone(), second], &twice] {
+            let mut modes = chose(now);
+            modes.waited(&letter('h'), answered);
+            modes.answered(answered);
+            modes.give_back(Some(KeyCode::Enter));
+            for key in leaves {
+                assert!(!modes.still_held(key, soon), "{key:?} was held");
+                assert_eq!(modes.take(key, pi(), soon), [], "{key:?} was sent");
+            }
+            assert_eq!(modes.mode, Mode::Normal);
+        }
+        // Ctrl+\ typed ahead and left alone is sent to no cell, with
+        // a key after it or with none.
+        for after in [Some(letter('x')), None] {
+            let mut modes = chose(now);
+            modes.waited(&letter('h'), answered);
+            modes.answered(answered);
+            modes.give_back(Some(KeyCode::Enter));
+            assert!(!modes.still_held(&first, soon), "Ctrl+\\ was held");
+            assert_eq!(modes.take(&first, pi(), soon), [], "Ctrl+\\ was sent");
+            if let Some(after) = after {
+                assert!(modes.still_held(&after, soon), "x reached the cell");
+            }
+            let later = soon + Duration::from_secs(2);
+            assert!(!modes.still_held(&letter('y'), later), "y was held");
+            let sent = modes.take(&letter('y'), pi(), later);
+            assert_eq!(sent.len(), 1, "Ctrl+\\ went with y: {sent:?}");
+        }
         // Called off, an opening holds nothing back.
         let mut modes = chose(now);
         modes.waited(&letter('h'), at);
