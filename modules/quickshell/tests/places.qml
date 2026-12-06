@@ -915,7 +915,8 @@ QtObject {
             ["q1", "q2", "q3"]);
         // Joel's window, as sessions join a walk: the one focused unless it's
         // the walk's own, then where he was as it last settled, then where
-        // it began, never one of its own; and the line the journal says.
+        // it began, which the walk never counts as its own; and the line the
+        // journal says.
         const own = [7, "60"];
         expect("Joel's window is the one focused, else where he was, else where he began",
             [GivingBack.joelsWindow(95, 90, 90, own), GivingBack.joelsWindow(null, 90, 90, own),
@@ -923,7 +924,7 @@ QtObject {
                 GivingBack.joelsWindow(60, 7, 90, own), GivingBack.joelsWindow(7, null, null, own),
                 GivingBack.joelsWindow(7, null, 60, own),
                 GivingBack.joelsWindow(50, null, 90, [])],
-            [95, null, 95, 90, 90, null, null, 50]);
+            [95, null, 95, 90, 90, null, 60, 50]);
         expect("the journal says whose window was focused as sessions joined, and where back goes",
             [GivingBack.joinedSaid(2, 95, 95), GivingBack.joinedSaid(1, 7, 90),
                 GivingBack.joinedSaid(1, 7, null), GivingBack.joinedSaid(3, null, null)],
@@ -933,6 +934,20 @@ QtObject {
                 "sessions: 1 join a reopening with window 7 focused, its own, so it gives "
                     + "nothing back",
                 "sessions: 3 join a reopening with no window focused, so it gives nothing back"]);
+        expect("the journal says a walk begun with no window of Joel's gives nothing back yet",
+            [GivingBack.begunSaid(null, null), GivingBack.begunSaid(90, null),
+                GivingBack.begunSaid(null, 60)],
+            ["sessions: a reopening begins with no window of Joel's focused, so it gives "
+                + "nothing back until sessions join it or it settles", "",
+                "sessions: a reopening begins in window 60, where the last left the keys, so it "
+                    + "gives nothing back while they stay, and focuses it at its end "
+                    + "after a move"]);
+        expect("the journal says where a walk follows Joel to, and that it gives back there",
+            [GivingBack.followedSaid(95), GivingBack.followedSaid(null)],
+            ["sessions: Joel went to window 95, none of the reopening's, so it gives the focus "
+                + "back there",
+                "sessions: Joel went to a workspace with no window, so the reopening gives "
+                    + "nothing back"]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each
