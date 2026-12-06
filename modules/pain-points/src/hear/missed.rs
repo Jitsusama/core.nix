@@ -418,8 +418,9 @@ fn line_of(pain: &Heard, owner: &str, offset_s: i64) -> String {
 }
 
 /// A moment, `at_ms`, as RFC 3339 at `offset_s` from UTC, as the keeper
-/// writes one: "2026-11-21T20:30:00-05:00".
-fn stamp(at_ms: i64, offset_s: i64) -> String {
+/// writes one: "2026-11-21T20:30:00-05:00". A finding names a pain's
+/// misses line by it too, so the two can't come apart.
+pub(super) fn stamp(at_ms: i64, offset_s: i64) -> String {
     let local = at_ms.div_euclid(1000) + offset_s;
     let (year, month, day) = civil(local.div_euclid(86_400));
     let time = local.rem_euclid(86_400);
