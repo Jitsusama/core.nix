@@ -57,17 +57,22 @@ const NO_NODE: &str = "no node answers at ";
 /// src/main.rs.
 const THE_NODE: &str = "the node at ";
 
-/// What a node that was reached gave in place of an answer, after its
-/// socket: none within mycelium's patience, or a hang-up, before it
-/// read the ask whole or unanswered.
-const GAVE_NONE: [&str; 2] = [" didn't answer within ", " hung up "];
+/// What a node that was reached gave in place of an answer, straight
+/// after its socket and a space: none within mycelium's patience, or
+/// a hang-up, before it read the ask whole or unanswered.
+const GAVE_NONE: [&str; 2] = ["didn't answer within ", "hung up "];
+
+/// The code mycelium ends with where it tried and failed, as it does
+/// where its node gave no answer: the shared table's `failed`.
+const FAILED: i32 = 1;
 
 /// Whether `erred`, mycelium's error output, is its word that the
 /// node it asked gave no answer. Only its first line is read, the one
 /// a round says ([`said_on`]), and only as mycelium opens a failure
 /// with those words: said further on, of something else or on a
 /// later line, they are somebody else's and say nothing of the node.
-/// The check `mycelium-takes-the-changes-reader-s-words` holds the
+/// A socket is read up to its first space, so one whose path holds a
+/// space gives a start no time. The check `mycelium-takes-the-changes-reader-s-words` holds the
 /// first of them to the mycelium core locks; the rest were read in
 /// its source at that revision, and a mycelium that words them
 /// otherwise gives a start no time, which ends a round short as
@@ -81,7 +86,8 @@ fn gave_no_answer(erred: &[u8]) -> bool {
     why.starts_with(NO_NODE)
         || why
             .strip_prefix(THE_NODE)
-            .is_some_and(|after| GAVE_NONE.iter().any(|gave| after.contains(gave)))
+            .and_then(|after| after.split_once(' '))
+            .is_some_and(|(_socket, gave)| GAVE_NONE.iter().any(|none| gave.starts_with(none)))
 }
 
 /// Why a node didn't say what its cells sense.
@@ -97,13 +103,14 @@ enum Unanswered {
 
 /// `ran`, where mycelium ran and did what it was asked, or why the
 /// node didn't: silent only where mycelium itself ended, in its own
-/// time, saying the node gave no answer ([`gave_no_answer`]).
+/// time and as it ends a plain failure, saying the node gave no
+/// answer ([`gave_no_answer`]).
 fn done(ran: Result<Ran, String>) -> Result<Ran, Unanswered> {
     let ran = ran.map_err(Unanswered::Failed)?;
     if ended_well(&ran) {
         return Ok(ran);
     }
-    let silent = !ran.stopped && gave_no_answer(&ran.erred);
+    let silent = !ran.stopped && ran.code == Some(FAILED) && gave_no_answer(&ran.erred);
     let why = said_on(&ran);
     Err(if silent {
         Unanswered::Silent(why)
