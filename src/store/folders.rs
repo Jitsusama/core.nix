@@ -1274,6 +1274,49 @@ impl Folders {
             || self.own_lives(held, &self.ended_processes().clone(), boot)
     }
 
+    /// Whether the parked presence `held` and `was` were read from
+    /// gives way to `said`, the node's own presence of its session:
+    /// it is this machine's, says its session parked, names a wake,
+    /// and the process that wrote it lives no more; and `said` names
+    /// the same wake. A wake is the node's word alone, the hold the
+    /// process that connected runs below (the worker's socket takes
+    /// none from what a session says), so `said` is of a program
+    /// below the hold the park names: which of them, the hold's own
+    /// or one that started, the store can't tell, and whoever asks it
+    /// judges. A park whose writer lives is that writer's to wake,
+    /// and one naming no owner is a pi host's.
+    ///
+    /// Whether the writer lives is asked of the machine each time
+    /// ([`Owner::ended`]), never of a verdict kept, which would refuse
+    /// a program woken a moment after its writer ended; nor of its
+    /// connection having closed, which says nothing of whether it
+    /// runs. A writer that has exited and isn't reaped yet is still
+    /// ending: what it said last may be on its way still, and a hold
+    /// starts no program anew before it has reaped the last. Where a
+    /// process's start can't be read, as on a Mac or of a park naming
+    /// none, another process that took the writer's number reads as
+    /// the writer, and the park stands until that one ends. A writer
+    /// this account may not signal is taken as running, unless its
+    /// start says the number is another's, and a park naming no
+    /// process has none to ask of, so it stands. One a fence numbers
+    /// is no process this node sees, so it reads as gone while it
+    /// runs: a fence passes its session no wake to name, so its park
+    /// names none and stands. The wakes are compared as written, so a
+    /// node started with its held folder spelled another way matches
+    /// no park an earlier run wrote.
+    fn gives_way_to_wake(
+        (held, was): (&Facts, &Value),
+        said: &serde_json::Map<String, Value>,
+        boot: Option<&str>,
+    ) -> bool {
+        let wake = was.get("wake").and_then(Value::as_str);
+        held.machine.is_none()
+            && held.state.as_deref() == Some("parked")
+            && wake.is_some_and(|wake| !wake.is_empty())
+            && wake == said.get("wake").and_then(Value::as_str)
+            && held.owner.as_ref().is_some_and(|owner| owner.ended(boot))
+    }
+
     /// Whether the file `facts` and `body` were read from gives way to
     /// `mine`, the presence the node holds of its session: another wrote
     /// it, and it stands for no session.
@@ -2013,9 +2056,15 @@ impl Store for Folders {
         fields.retain(|word, said| word != "leases" || !said.is_array());
         let presence = self.folder("presence")?;
         let mine = Owner::mine();
-        if let Some((held, was)) = read_facts(&presence, &file)
-            && held.owner.as_ref() != Some(&mine)
-            && self.stands(&held, &was, mine.boot_id.as_deref())
+        // What stands there for a session that isn't the node's own.
+        let stood = read_facts(&presence, &file).filter(|(held, was)| {
+            held.owner.as_ref() != Some(&mine) && self.stands(held, was, mine.boot_id.as_deref())
+        });
+        // A park laid over a presence the node holds is no wake's to
+        // take: who says this one may be the park's own writer, ending.
+        let fresh = !self.own_presences().contains_key(session);
+        if let Some((held, was)) = &stood
+            && !(fresh && Self::gives_way_to_wake((held, was), fields, mine.boot_id.as_deref()))
         {
             // What the node wrote before is no longer its word of the
             // session, so it never stands in once this file stands no
@@ -2059,6 +2108,13 @@ impl Store for Folders {
         if written.is_ok() {
             self.own_presences()
                 .insert(session.to_owned(), (Arc::new(facts), Arc::new(body)));
+            // Said once a wake: written over, the file is the node's.
+            if stood.is_some() {
+                said!(
+                    "the parked presence of {session:?} gave way to a program below the \
+                     hold it names, the process that wrote it gone"
+                );
+            }
         }
         self.wrote(&file);
         written
@@ -2652,6 +2708,32 @@ impl Owner {
             (Some(written), Some(now)) => written == now.start_ticks,
             _ => true,
         }
+    }
+
+    /// Whether the process that wrote the presence is known to run no
+    /// more: it wrote in another boot, the process that has its number
+    /// started at another time, or the machine says none has it. One
+    /// that has exited and isn't reaped yet is still ending, and one
+    /// this account may not signal says nothing of whether it runs,
+    /// so neither has ended; nor has one that names no process, of
+    /// which nothing can be asked, a number below one being a group
+    /// of processes to the machine and never a writer.
+    fn ended(&self, boot: Option<&str>) -> bool {
+        if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
+            && written != now
+        {
+            return true;
+        }
+        if self.pid <= 0 {
+            return false;
+        }
+        let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
+            return false;
+        };
+        let anothers = stat(self.pid)
+            .zip(self.start_ticks)
+            .is_some_and(|(now, written)| now.start_ticks != written);
+        anothers || rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
     }
 }
 
@@ -3346,6 +3428,272 @@ mod tests {
 
         folders.remove_own_presence("s-w").expect("let go");
         assert!(!presence.join("s-w.json").exists(), "its own is let go");
+    }
+
+    /// Lays a park of `s-p` as `file`, written by process `pid` in
+    /// this boot, saying `more` over that.
+    fn parked_at(file: &Path, pid: i32, more: &Value) {
+        let mut body = json!({"session": "s-p", "state": "parked", "owner": {
+            "pid": pid, "bootId": boot_id(), "startTicks": start_ticks(pid),
+        }});
+        for (name, said) in more.as_object().expect("fields") {
+            body[name.as_str()] = said.clone();
+        }
+        fs::write(file, body.to_string()).expect("written");
+    }
+
+    // A presence that says its session parked in this boot stands
+    // against every presence said of that session, so the node's own
+    // of the program its hold wakes was refused wherever the process
+    // that wrote the park is gone: a node that kept the presence of a
+    // parked hold and started again could never take its session back
+    // (read on 6 December 2026, before any node kept one). A wake is
+    // the node's word alone, the hold of the process that connected,
+    // so a presence naming the wake the park names is that program's.
+    // This holds the store's rule alone, over a park written here by
+    // hand: that a node which kept one and started again takes its
+    // session back is proved through the worker, where one is kept.
+    #[test]
+    fn a_parked_presence_gives_way_to_the_program_its_wake_wakes() {
+        let (dir, folders) = store();
+        let file = dir.path().join("mesh/presence/s-p.json");
+        let parent = rustix::process::getppid().map_or(1, |pid| pid.as_raw_nonzero().get());
+        // Past any machine's highest process id, so never running.
+        let gone = 0x3fff_fff0;
+        let park = |pid: i32, more: Value| parked_at(&file, pid, &more);
+        let woken = |wake: Option<&str>| {
+            folders.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        // Refused as another's, which is what the node ends its hold on.
+        let refused =
+            |wake: Option<&str>| woken(wake).is_err_and(|error| crate::store::anothers(&error));
+        let held = "/held/a.wake";
+        park(gone, json!({"wake": held}));
+        for other in [None, Some("/held/b.wake"), Some("")] {
+            assert!(refused(other), "{other:?} took a parked presence");
+        }
+        park(gone, json!({}));
+        assert!(refused(None), "a park naming no wake is given up");
+        park(gone, json!({"wake": ""}));
+        assert!(refused(Some("")), "an empty wake is none");
+        park(parent, json!({"wake": held}));
+        assert!(refused(Some(held)), "a park its writer still holds");
+        // One naming no start is its writer's while any process has
+        // its number, where the machine tells when each began too.
+        let unstarted = json!({"pid": parent, "bootId": boot_id()});
+        park(parent, json!({"wake": held, "owner": unstarted}));
+        assert!(refused(Some(held)), "a park naming no start gave way");
+        // And one naming no process has no writer to ask of.
+        for none in [0, -1] {
+            let nobody = json!({"pid": none, "bootId": boot_id()});
+            park(gone, json!({"wake": held, "owner": nobody}));
+            assert!(refused(Some(held)), "a park of no process ({none})");
+        }
+        park(parent, json!({"wake": held}));
+        folders.ended(parent);
+        assert!(refused(Some(held)), "a writer only said ended still runs");
+        park(gone, json!({"wake": held, "machine": "tern"}));
+        assert!(refused(Some(held)), "another machine's session");
+        park(gone, json!({"wake": held, "owner": null}));
+        assert!(refused(Some(held)), "a pi host's park, of no owner");
+        let told = || {
+            let said = crate::lines::said();
+            let gave = |line: &&String| line.contains("gave way") && line.contains("s-p");
+            said.iter().filter(gave).count()
+        };
+        assert_eq!(told(), 0, "a park that stands says nothing");
+
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-p");
+        park(gone, json!({"wake": held}));
+        let parked = found().expect("the park is read");
+        assert!(!parked.lives, "a park whose writer is gone reads as living");
+        let before = told();
+        // One that isn't written takes nothing, and says nothing.
+        let unread = json!({"session": "s-p", "wake": held, "state": 5});
+        let failed = (folders.put_own_presence("s-p", &unread)).expect_err("unread");
+        assert!(!crate::store::anothers(&failed), "one unread is no other's");
+        assert_eq!(found().map(|p| p.lives), Some(false), "the park stays");
+        // Nor one whose facts read and whose write then fails.
+        let wide = json!({"session": "s-p", "wake": held, "title": "t".repeat(1 << 21)});
+        (folders.put_own_presence("s-p", &wide)).expect_err("too large to write");
+        let after = (told(), found().map(|p| p.lives));
+        assert_eq!(
+            after,
+            (before, Some(false)),
+            "a write that fails says nothing"
+        );
+        woken(Some(held)).expect("the program its wake wakes is the session");
+        assert_eq!(told(), before + 1, "the log says once, as it gives way");
+        woken(Some(held)).expect("its own, written again");
+        assert_eq!(told(), before + 1, "and nothing of its own file");
+        let read: Value =
+            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("JSON");
+        assert_eq!(read["owner"]["pid"], json!(me().pid), "the node owns it");
+        assert_eq!(read.get("state"), None, "and it says what was said");
+        let taken = found().expect("it stands");
+        assert!(taken.lives, "the session woken reads as ended");
+        assert_eq!(taken.body["wake"], json!(held), "by the wake said");
+        // A park laid over a presence the node holds is no wake's to
+        // take: who says a presence then may be the park's own writer,
+        // whose last words reach the node as it ends. It is refused as
+        // any other, which ends the node's hold, and the program woken
+        // after is the session.
+        park(gone, json!({"wake": held}));
+        let kept = refused(Some(held));
+        assert!(kept, "a park over a session the node holds gave way");
+        assert_eq!(told(), before + 1, "a park that stands says nothing");
+        woken(Some(held)).expect("held no more, it is the woken program's");
+        assert_eq!(told(), before + 2, "the log says so each time one does");
+    }
+
+    // Whether a park's writer runs is asked of the machine as the wake
+    // is said, by the process alone: its number and when it began. A
+    // verdict kept from a moment before would refuse a program woken
+    // just after its writer ended. One that has exited and isn't
+    // reaped yet is still ending, so what it said last, read by the
+    // node as it ends, takes no park of its own; and one this account
+    // may not signal may run still.
+    #[test]
+    fn a_parks_writer_is_asked_of_the_machine_as_its_wake_is_said() {
+        let (dir, folders) = store();
+        let file = dir.path().join("mesh/presence/s-p.json");
+        let held = "/held/a.wake";
+        let woken = |wake: Option<&str>| {
+            folders.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        let refused =
+            |wake: Option<&str>| woken(wake).is_err_and(|error| crate::store::anothers(&error));
+        // A writer whose number another process took since is gone,
+        // where the machine tells when each began, whether or not this
+        // account may signal the one that took it.
+        if let Some(began) = start_ticks(1) {
+            let took = json!({"pid": 1, "bootId": boot_id(), "startTicks": began + 1});
+            parked_at(&file, 1, &json!({"wake": held, "owner": took}));
+            woken(Some(held)).expect("its number is another's now");
+            folders.remove_own_presence("s-p").expect("let go");
+        }
+        // The first process runs. Where this account may not signal
+        // it, as on any machine but inside a build's own sandbox, that
+        // it can't be asked says nothing of whether it does.
+        parked_at(&file, 1, &json!({"wake": held}));
+        assert!(refused(Some(held)), "a writer that runs or can't be asked");
+
+        // One read as living a moment ago, and ended since, is gone at
+        // once: no verdict kept of it stands in the way.
+        let found = || folders.presences().into_iter().find(|p| p.session == "s-p");
+        let quiet = std::process::Stdio::null;
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .stdout(quiet())
+            .stderr(quiet())
+            .spawn()
+            .expect("a child starts");
+        let writer = child.id().cast_signed();
+        // Named as it was while it ran, so each park is of the very
+        // owner the verdict is kept of.
+        let owner = json!({
+            "pid": writer, "bootId": boot_id(), "startTicks": start_ticks(writer),
+        });
+        let park = |state: Value| {
+            parked_at(
+                &file,
+                writer,
+                &json!({"wake": held, "owner": owner, "state": state}),
+            );
+        };
+        park(json!("parked"));
+        let stood = found().is_some() && refused(Some(held));
+        // One that never parked, read as its writer runs, stands by
+        // the verdict kept of it.
+        park(Value::Null);
+        let read = found().is_some();
+        let _ = child.kill();
+        // Exited and not yet reaped, where the machine says which.
+        let exited = || stat(writer).is_none_or(|now| now.exited);
+        let until = Instant::now() + PATIENCE;
+        while !exited() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let reached = exited();
+        park(json!("parked"));
+        let ending = refused(Some(held));
+        park(Value::Null);
+        let _ = child.wait();
+        assert!(reached, "the writer never read as exited and unreaped");
+        assert!(
+            stood && read,
+            "a park its writer still holds, read as it runs"
+        );
+        assert!(ending, "a writer not yet reaped gave its park up");
+        assert!(refused(Some(held)), "one that says no park gave way");
+        park(json!("parked"));
+        woken(Some(held)).expect("its writer ended a moment ago");
+    }
+
+    // The fake keeps the same rule, or a test of the node over it
+    // would trust what nothing held it to, as one of a carried
+    // holding did before (our round on #915).
+    #[test]
+    fn the_fake_gives_a_parked_presence_way_by_the_same_rule() {
+        use crate::store::memory::Memory;
+        let held = "/held/a.wake";
+        let park = |more: Value| {
+            let mut body = json!({
+                "session": "s-p", "state": "parked", "owner": {"pid": 1}, "wake": held,
+            });
+            for (name, said) in more.as_object().expect("fields") {
+                body[name.as_str()] = said.clone();
+            }
+            body
+        };
+        let gone = |more: Value| {
+            let fake = Memory::default();
+            fake.start_here("s-p", park(more), false);
+            fake
+        };
+        let woken = |fake: &Memory, wake: Option<&str>| {
+            fake.put_own_presence("s-p", &json!({"session": "s-p", "wake": wake}))
+        };
+        let refused = |fake: &Memory, wake: Option<&str>| {
+            woken(fake, wake).is_err_and(|error| crate::store::anothers(&error))
+        };
+        for other in [None, Some("/held/b.wake"), Some("")] {
+            let took = !refused(&gone(json!({})), other);
+            assert!(!took, "{other:?} took a parked presence");
+        }
+        let none = gone(json!({"wake": null}));
+        assert!(refused(&none, None), "a park naming no wake is given up");
+        let empty = gone(json!({"wake": ""}));
+        assert!(refused(&empty, Some("")), "an empty wake is none");
+        let living = Memory::default();
+        living.start_here("s-p", park(json!({})), true);
+        assert!(
+            refused(&living, Some(held)),
+            "a park its writer still holds"
+        );
+        living.ended(1);
+        let stands = refused(&living, Some(held));
+        assert!(stands, "a writer only said ended still runs");
+        let far = Memory::default();
+        // Held here by its living alone: the fake keeps no presence
+        // of another machine's that doesn't live.
+        far.start_elsewhere("s-p", "tern", park(json!({})));
+        assert!(refused(&far, Some(held)), "another machine's session");
+        let hosts = gone(json!({"owner": null}));
+        assert!(refused(&hosts, Some(held)), "a pi host's park, of no owner");
+
+        let fake = gone(json!({}));
+        woken(&fake, Some(held)).expect("the program its wake wakes is the session");
+        let taken = (fake.presences().into_iter()).find(|one| one.session == "s-p");
+        let taken = taken.expect("it stands");
+        assert!(taken.lives, "the session woken reads as ended");
+        assert_eq!(taken.body["wake"], json!(held), "by the wake said");
+        // Laid over a presence the node holds, a park is refused, and
+        // the program woken after takes it.
+        fake.start_here("s-p", park(json!({})), false);
+        let kept = refused(&fake, Some(held));
+        assert!(kept, "a park over a session the node holds gave way");
+        woken(&fake, Some(held)).expect("held no more, it is the woken program's");
     }
 
     // On a machine whose sessions run fenced, a session's harness writes
