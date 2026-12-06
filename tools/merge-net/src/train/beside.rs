@@ -56,9 +56,10 @@
 //! head can't be had to judge, or where the run closed, ended or
 //! took a rider aboard while the change was judged: the mark is read
 //! again once the judging, which fetches, is done. And where a
-//! rider's file can't be read, as the train then rides with a rider
-//! nothing here judged: a boarding takes away what its own failed
-//! write left, and nothing takes away any other, so each change
+//! rider's file can't be read, or the riders can't be listed, as
+//! the train may then ride with a rider nothing here judged: a
+//! boarding writes its rider's file whole, so a failed write leaves
+//! none, and nothing takes away one that doesn't read, so each change
 //! that boards for one is told which, and the train's log is told
 //! as each run begins. Each change told to merge beside a run
 //! is kept, with when, in `beside-log` in the train's folder.
@@ -347,11 +348,16 @@ fn run_beside(root: &Path, now: u64) -> Option<Result<Vec<String>, String>> {
     // judge, though it may ride. So every file must have read as a
     // rider, by the one listing that gave the riders.
     let (riders, unread) = super::riders_read(root);
+    // Asked before whether any rider read: with its one rider's file
+    // damaged the train reads none, and a run with no rider is no
+    // run to merge beside, so the worse state had the laxer answer.
+    if let Some(unread) = unread_said(&unread) {
+        return Some(Err(unread));
+    }
     if riders.is_empty() {
         return None;
     }
-    let heads = riders.into_iter().map(|rider| rider.head).collect();
-    Some(unread_said(&unread).map_or(Ok(heads), Err))
+    Some(Ok(riders.into_iter().map(|rider| rider.head).collect()))
 }
 
 /// What a head changes from the main it branched from: its files, and

@@ -191,11 +191,14 @@ fn fell_folder(root: &Path) -> PathBuf {
 ///
 /// # Errors
 ///
-/// When its file can't be written. It is written in place, so a
-/// write that failed, as on a full disk, may leave it empty: what
-/// is left is taken away, which needs no room, since a file that
-/// reads as no rider closes every run to a change beside it
-/// (`beside`) until somebody takes it away.
+/// When its file can't be written. It is written whole, by a
+/// rename (`whole`), so a write that fails, as on a full disk, or
+/// is killed leaves nothing under the rider's name and takes
+/// nothing of another's away: a file there that reads as no rider
+/// closes every run to a change beside it (`beside`) until somebody
+/// takes it away, and one that reads is a rider, another `ready`'s
+/// of the same head perhaps. What such a write leaves is named
+/// apart, and `riders_read` passes it by.
 pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
     let riders = riders_folder(root);
     fs::create_dir_all(&riders)?;
@@ -207,9 +210,7 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "tell": rider.tell,
     });
     let file = riders.join(format!("{}.json", rider.head));
-    fs::write(&file, format!("{said}\n")).inspect_err(|_| {
-        let _ = fs::remove_file(&file);
-    })
+    crate::whole::write(&file, &format!("{said}\n")).map_err(io::Error::other)
 }
 
 /// Every rider, in the order they ride: urgent ones first, then those
@@ -223,21 +224,39 @@ pub fn riders(root: &Path) -> Vec<Rider> {
 /// As `riders`, and beside them the files among them that didn't
 /// read as a rider, which the train rides without: both from the one
 /// listing, so a reader that must know of every rider can't take a
-/// file written between two listings for one that read.
+/// file written between two listings for one that read. Only a file
+/// named as a rider's is one, `<head>.json`. Where the listing
+/// itself fails, or fails at an entry, the folder stands for what
+/// wasn't read, as a rider may be among it; no folder is a train
+/// nothing ever boarded. What didn't read is in the order of its
+/// names, so each reader names the same file first.
 fn riders_read(root: &Path) -> (Vec<Rider>, Vec<PathBuf>) {
-    let mut unread = Vec::new();
-    let mut riders: Vec<Rider> = fs::read_dir(riders_folder(root))
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let rider = rider_in(&entry.path());
-            if rider.is_none() {
-                unread.push(entry.path());
-            }
-            rider
-        })
-        .collect();
+    let folder = riders_folder(root);
+    let (mut riders, mut unread) = (Vec::new(), Vec::new());
+    let listed = match fs::read_dir(&folder) {
+        Ok(listed) => Some(listed),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => {
+            unread.push(folder.clone());
+            None
+        }
+    };
+    for entry in listed.into_iter().flatten() {
+        let Ok(entry) = entry else {
+            unread.push(folder.clone());
+            continue;
+        };
+        let file = entry.path();
+        if file.extension().is_none_or(|kind| kind != "json") {
+            continue;
+        }
+        match rider_in(&file) {
+            Some(rider) => riders.push(rider),
+            None => unread.push(file),
+        }
+    }
+    unread.sort();
+    unread.dedup();
     riders.sort_by(|one, other| (one.at, &one.head).cmp(&(other.at, &other.head)));
     order::order(root, &mut riders);
     (riders, unread)
