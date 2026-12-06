@@ -138,12 +138,24 @@ fn this_machines_own_record_is_known_by_its_name_as_written() {
 
 #[test]
 fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
-    // A node goes by its host name up to the first dot.
-    let heard = judge(&[answer(&[yes(HERE)])], "cistern.lan", AT);
+    // A node goes by its host name up to the first dot, not the last.
+    for here in ["cistern.lan", "cistern.lan.example"] {
+        let heard = judge(&[answer(&[yes(HERE)])], here, AT);
+        assert_eq!(
+            heard,
+            Heard::default(),
+            "its own record, its host name {here}, was heard as a peer's"
+        );
+    }
+    // And a peer that can't be named apart from it is held to that name.
+    let heard = judge(&[answer(&[yes(HERE), yes("cistern!")])], "cistern.lan", AT);
     assert_eq!(
         heard,
-        Heard::default(),
-        "its own record, its host name dotted, was heard as a peer's"
+        Heard {
+            nameless_call: true,
+            ..Heard::default()
+        },
+        "a peer held to this machine's short name was named as it"
     );
     let heard = judge(&[answer(&[yes("cistern.lan")])], HERE, AT);
     assert_eq!(
@@ -155,8 +167,8 @@ fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
 
 #[test]
 fn a_second_record_in_one_answer_written_as_this_machine_is_under_no_name() {
-    // A node lists its own machine once, so the second is a peer's, two
-    // machines left at one name.
+    // A node lists its own machine first and once, so the second can only
+    // be a peer's from a node that doesn't, two machines left at one name.
     let unseen = record(HERE, NOW, false, &json!({}));
     let heard = judge(&[answer(&[yes(HERE), unseen.clone()])], HERE, AT);
     assert_eq!(

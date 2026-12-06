@@ -45,12 +45,13 @@ fn a_peer_saying_no_call_and_a_call_gone_stale_are_no_call() {
 
 #[test]
 fn this_machines_own_record_is_no_peers_call() {
-    // mycelium names a machine by its hostname, as the kernel holds it.
+    // mycelium names a machine by its hostname up to the first dot, so on
+    // a dotted host this is the dotted case end to end.
     let here = fs::read_to_string("/proc/sys/kernel/hostname").expect("a hostname");
+    let short = here.trim().split('.').next().unwrap_or_default();
     let world = World::new();
     world.account("1000", "[]");
-    let own =
-        peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &format!("{:?}", here.trim()));
+    let own = peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &format!("{short:?}"));
     node(&world, "1000", "work", &own);
     let told = world.told(&[world.runtimes()]);
     assert_eq!(
