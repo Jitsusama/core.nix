@@ -693,3 +693,70 @@ fn what_a_room_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_line_
     let line = said_as_ended("tern", &a_build(), &Err("c".repeat(100_000)));
     assert!(line.len() < 2_000, "nor a refusal of any length");
 }
+
+// Our council 000124 (F1, F7): every refusal a look gave in a test
+// was its first answer, so a passing that went on asking after a
+// later look said why none is asked passed them all. Such a look
+// ends the passing where it stands: it is said once, and no room
+// that comes after is looked for or asked.
+#[tokio::test(start_paused = true)]
+async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_rooms() {
+    let take = a_build();
+    let path = take.path.display().to_string();
+    let (machines, moved) = watch::channel(0_u64);
+    let (asks, mut asked) = mpsc::unbounded_channel();
+    let looks = Arc::new(Mutex::new(0_u32));
+    let looked = Arc::clone(&looks);
+    let whom = move || {
+        let mut looked = looked.lock().expect("the looks");
+        *looked += 1;
+        match *looked {
+            1 => Ok(vec!["tern".to_owned()]),
+            2 => Err("skiff is held to its room".to_owned()),
+            _ => Ok(vec!["wren".to_owned()]),
+        }
+    };
+    let passing = tokio::spawn(passes(take, moved, whom, asks));
+    assert_eq!(next(&mut asked).await.as_deref(), Some("tern"));
+    machines.send_modify(|said| *said += 1);
+    assert_eq!(next(&mut asked).await, None, "the passing is over");
+    passing.await.expect("it ends");
+    // Well inside the five minutes, and wren would be found now.
+    machines.send_modify(|said| *said += 1);
+    assert_eq!(*looks.lock().expect("the looks"), 2, "it looks no more");
+    let mut said = said_of_passing();
+    said.sort();
+    let mut each = [
+        format!("take passed on to tern: mycelium at {path}, which this node proved"),
+        format!("take passed on to tern ended: mycelium at {path}: restarting"),
+        format!(
+            "take passed on no further: mycelium at {path}, which this node proved: skiff \
+             is held to its room"
+        ),
+    ];
+    each.sort();
+    assert_eq!(said, each, "why is said once, and no window's end after it");
+}
+
+// Our council 000124 (F5, F10): the closing line's wording for one
+// room asked was run by no test.
+#[tokio::test(start_paused = true)]
+async fn a_proof_that_asked_one_room_says_one_as_its_five_minutes_end() {
+    let take = a_build();
+    let path = take.path.display().to_string();
+    let (_machines, moved) = watch::channel(0_u64);
+    let (asks, mut asked) = mpsc::unbounded_channel();
+    let whom = || Ok(vec!["wren".to_owned()]);
+    passes(take, moved, whom, asks).await;
+    assert_eq!(asked.recv().await.as_deref(), Some("wren"));
+    assert_eq!(
+        said_of_passing().last().map(String::as_str),
+        Some(
+            format!(
+                "take passed on no further: mycelium at {path}, which this node proved: the \
+                 5 minutes after its proof are over, and it asked 1 room in them"
+            )
+            .as_str()
+        )
+    );
+}

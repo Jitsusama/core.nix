@@ -34589,6 +34589,102 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Our council 000124 (F9): the test above this pair held two
+    // asks of a room whose link takes none, where the passing asks
+    // three, and nothing at the node held the closing line. Each
+    // such room is asked three times as the machines move and no
+    // fourth, and as the five minutes end the node says that no ask
+    // of the rooms it found left it.
+    #[tokio::test(start_paused = true)]
+    async fn rooms_whose_links_take_no_ask_are_asked_three_times_and_said_so_at_the_end() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_a_room_beside(dir.path(), None, &["tern", "wren"]);
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: dir.path().join("store").join(store_entry("mycelium")),
+        };
+        let _passing = passing_on(&shared);
+        proved(&shared.builds, &take);
+        let never_left = |room: &str| format!("take passed on to {room} never left: ");
+        for asks in 1..=3 {
+            said_opening_times(&never_left("tern"), asks).await;
+            said_opening_times(&never_left("wren"), asks).await;
+            shared.said.machines.send_modify(|moved| *moved += 1);
+        }
+        // The passing sees the third move before the clock moves on.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        for room in ["tern", "wren"] {
+            let said = said_opening_times(&never_left(room), 3).await;
+            assert_eq!(said.len(), 3, "{room} is asked no fourth time: {said:?}");
+        }
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        let said = said_opening("take passed on no further: ").await;
+        assert!(
+            said.ends_with(
+                "which this node proved: the 5 minutes after its proof are over, and no ask \
+                 of the 2 rooms it found in them left this node"
+            ),
+            "the node counts them apart from rooms asked: {said}"
+        );
+    }
+
+    // Our council 000124 (F6): the worker's mark that lets a take
+    // asked at a room's socket cross was laid by the test's own hand,
+    // so a link that laid none where the node reads it passed every
+    // test. A room that dialled a machine by a worker's way in asks
+    // it a take at its socket by its link's own mark, and a machine
+    // no such link reached is asked nothing.
+    #[tokio::test]
+    async fn a_worker_a_room_dialled_is_asked_a_take_by_its_links_own_mark() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        let far_store = Memory::default();
+        let far = alone(&far_store, "kestrel", &far_socket);
+        let dial = PipedToWorker(Piped {
+            machine: "kestrel",
+            store: far_store,
+            socket: far_socket.clone(),
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let near_store = Memory::default();
+        let near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        known_to(&near_store, "kestrel").await;
+        asks_as_person(&near_socket);
+        let a_workers = crate::declared::Declared {
+            costs_money: true,
+            ..crate::declared::Declared::default()
+        };
+        let declared = serde_json::to_vec(&a_workers).expect("a declaration");
+        fs::write(near_socket.with_file_name("declared.json"), declared)
+            .expect("what skiff declares is written");
+        let build = stand_in_nix(&far_socket).join(store_entry("mycelium"));
+        let take_of = |machine: &str| Request::Take {
+            machine: machine.to_owned(),
+            kind: crate::take::Kind::Mycelium,
+            path: build.clone(),
+            from: None,
+        };
+        assert_eq!(
+            ask(near_socket.clone(), take_of("wren")).await,
+            Err(no_worker_of_skiffs("wren")),
+            "a machine no link of skiff's reached as a worker is asked nothing"
+        );
+        assert_eq!(
+            ask(near_socket, take_of("kestrel")).await,
+            Err(
+                "kestrel takes a build only when asked over a link its key proved, which \
+                 this one isn't"
+                    .to_owned()
+            ),
+            "kestrel, reached by a worker's way in, is asked, and answers for itself"
+        );
+        stop([near, far]).await;
+    }
+
     // Our council 000122: a room whose declaration failed to read was
     // said to be no room, under the line that named the room it had
     // just asked. It passes to none, and says what it couldn't read.
