@@ -219,6 +219,11 @@ pub struct Asks(Arc<Mutex<Links>>);
 struct Links {
     next: u64,
     by_machine: HashMap<String, Reaches>,
+    /// How many links the node keeps in its own process to each
+    /// machine now ([`Asks::keep`]), whoever carries its asks of it:
+    /// `by_machine` is the last to take those, which any client of
+    /// the node's socket may be.
+    kept: HashMap<String, usize>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -768,14 +773,35 @@ impl Asks {
         (asked, reaching)
     }
 
-    /// Stands in, for a test, for a link reaching `machine`: what this
-    /// answers is the first run asked of it, answered as begun and ended
-    /// at once, as what the room's end would be sent. The link goes once
-    /// it takes one.
+    /// Counts a link the node keeps in its own process to `machine`,
+    /// until what this answers is dropped. A link another process
+    /// carries to the node is never counted, so it makes `machine`
+    /// none the node keeps a link to, and its going ends none.
+    pub(super) fn keep(&self, machine: &str) -> Keeping {
+        *self.lock().kept.entry(machine.to_owned()).or_default() += 1;
+        Keeping {
+            asks: self.clone(),
+            machine: machine.to_owned(),
+        }
+    }
+
+    /// Whether a link the node keeps in its own process reaches
+    /// `machine` now, whoever carries the node's asks of it.
+    #[must_use]
+    pub fn keeps(&self, machine: &str) -> bool {
+        self.lock().kept.contains_key(machine)
+    }
+
+    /// Stands in, for a test, for a link the node keeps reaching
+    /// `machine`: what this answers is the first run asked of it,
+    /// answered as begun and ended at once, as what the room's end
+    /// would be sent. The link goes once it takes one, or once another
+    /// takes the node's asks of `machine` in its place.
     #[cfg(test)]
     pub(crate) fn taking_a_run(&self, machine: &str) -> oneshot::Receiver<Run> {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, reaching) = self.reach(machine, there);
+        let kept = self.keep(machine);
         let (took, taken) = oneshot::channel();
         let machine = machine.to_owned();
         tokio::spawn(async move {
@@ -788,7 +814,7 @@ impl Asks {
                 let _ = took.send(run);
                 break;
             }
-            drop(reaching);
+            drop((reaching, kept));
         });
         taken
     }
@@ -818,6 +844,26 @@ impl Drop for Reaching {
             .is_some_and(|reaches| reaches.link == self.link)
         {
             links.by_machine.remove(&self.machine);
+        }
+    }
+}
+
+/// A link the node keeps in its own process to a machine, counted
+/// for as long as this is held ([`Asks::keep`]).
+#[must_use = "the link is counted only while this is held"]
+pub(super) struct Keeping {
+    asks: Asks,
+    machine: String,
+}
+
+impl Drop for Keeping {
+    fn drop(&mut self) {
+        let mut links = self.asks.lock();
+        if let Some(kept) = links.kept.get_mut(&self.machine) {
+            *kept = kept.saturating_sub(1);
+            if *kept == 0 {
+                links.kept.remove(&self.machine);
+            }
         }
     }
 }

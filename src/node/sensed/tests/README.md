@@ -3,6 +3,15 @@
 The tray's tests past those in `../tests.rs`, one file to an area, each
 a module of `tests.rs` that shares its helpers:
 
+- `links.rs`: whose link makes a machine a room a node answers, on
+  the helpers of `rooms.rs`. A machine only a link another process
+  carries reaches is told and kept nothing. A room a link the node
+  keeps reaches, run here as the node runs one, is refused once
+  that link ended, though a carried link still reaches it; stays
+  answered though a client of the node's socket took the node's
+  asks of it and hung up; and, where two links the node keeps
+  reached it, stays answered as the newer goes, and as the older
+  does, and is refused once both went.
 - `named.rs`: a session told only by the name its process gives. It
   reads the senses of the session it names that every cell may: none
   taken until the node has read its table, then those of a unit open
