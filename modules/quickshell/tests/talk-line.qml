@@ -651,11 +651,13 @@ QtObject {
                     lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
                         onLine("undone")]),
                     lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
-                        onLine("let-go", "A1")])],
+                        onLine("let-go", "A1")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                        began("GONE1", "Gone")])],
                 [alpha, { address: "FXLDGN", who: "Delta Deploy" },
                     { address: "FXLDGN", who: "Delta Deploy" },
                     { address: "FXLDGN", who: "Delta Deploy" },
-                    { address: "FXLDGN", who: "Delta Deploy" }]);
+                    { address: "FXLDGN", who: "Delta Deploy" }, alpha]);
             Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
                 [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
                     Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
@@ -712,16 +714,33 @@ QtObject {
             // that it's parked, the address under the fold; none where it goes nowhere.
             const listening = { address: "LISTEN", who: "Listening Quest" };
             const onItSteps = (follows, parked) => Thread.drawnOf(Thread.threadOf(threaded,
-                [began("listen", "Tern's fix")], threadWords), follows, parked, threadWords)
+                [began("listen", "Tern's fix")], threadWords),
+                Thread.goingOf(Thread.goingSaid(follows, parked)), threadWords)
                 .steps.map(step => [step.text, step.nerd, step.follows === true]);
             Expect.same("the thread's last step says who Ctrl+] goes to, and if parked",
                 [onItSteps(listening, false), onItSteps(listening, true), onItSteps(null, true),
-                    Thread.drawnOf(null, listening, false, threadWords)],
+                    Thread.drawnOf(null, listening, threadWords)],
                 [[["Tern's fix began from it", "spawned", false],
                     ["Listening Quest is on it now", "at LISTEN", true]],
                     [["Tern's fix began from it", "spawned", false],
                         ["Listening Quest is on it now, parked", "at LISTEN", true]],
                     [["Tern's fix began from it", "spawned", false]], null]);
+            // Where it goes is held as text, the same while it is, read back whole.
+            Expect.same("where Ctrl+] goes is said the same while it is, and read back",
+                [Thread.goingSaid(listening, false) === Thread.goingSaid(
+                    { address: "LISTEN", who: "Listening Quest" }, false),
+                    Thread.goingSaid(listening, true) === Thread.goingSaid(listening, false),
+                    Thread.goingSaid(null, true), String(Thread.goingOf("")),
+                    Thread.goingOf(Thread.goingSaid(listening, true))],
+                [true, false, "", "null",
+                    { address: "LISTEN", who: "Listening Quest", parked: true }]);
+            // A title is named by its first line with words, as the step says it on one.
+            const lined = { isVoid: () => false,
+                heldAt: address => ({ L1: { title: "Tern\nYour orchestrator let it go" },
+                    L2: { title: "\u2028Tern" }, L3: { title: "Tern \r\nmore" } })[address] };
+            Expect.same("a session is named by its title's first line",
+                ["L1", "L2", "L3"].map(address => Thread.reachedBy(lined, address)),
+                ["Tern", "Tern", "Tern"]);
             // The journal says whether Go To took the key, by the address alone, and the
             // launcher says a session gone by the press is gone.
             Expect.same("the journal says the key went only where Go To took it",

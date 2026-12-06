@@ -426,23 +426,29 @@ Scope {
             picked = Thread.picking(picked, by, talks.length);
     }
 
-    // Where Ctrl+] goes from the open thread, `{ address, who }`: whichever came last of the
-    // cell the void began for its line and whoever has the line now, where either is a
-    // session still here that isn't the void, named by its own title, as the thread's last
-    // step says (`drawn`); else null, and the foot offers no
-    // Ctrl+] (TalkThread.js's followed and reachedBy). Joel: "things that spawn from the
-    // void that i can track and then dive into" (2026-12-05 16:11). With the line down it
+    // Where Ctrl+] goes from the open thread, `{ address, who, parked }`: whichever came last
+    // of the cell the void began for its line and whoever has the line now, where either is
+    // a session still here that isn't the void, named by its own title, as the thread's
+    // pinned step says (`drawn`); else null, and the foot offers no Ctrl+]
+    // (TalkThread.js's followed and reachedBy). Held by value (goingSaid), so a session's
+    // record moving remakes neither the thread nor the foot while it names the same.
+    // Joel: "things that spawn from the void that i can track and then dive into"
+    // (2026-12-05 16:11). With the line down it
     // reads nothing else, and with no thread open or the launcher up, which Go To would
     // wait behind, nothing of the sessions, so a session starting or parking remakes
     // nothing here (0AC8C136 [804bd9fc]).
-    readonly property var follows: root.up && Thread.followable(root.thread, root.launcher)
-        ? Thread.followed(root.thread.key, root.events,
-            address => Thread.reachedBy(root.agents() ?? null, address))
-        : null
-    // The open thread as it's drawn, its last step naming the session Ctrl+] goes to and
-    // whether it's parked, so a press that wakes one says so first (TalkThread.js's onItOf).
-    readonly property var drawn: Thread.drawnOf(root.thread, root.follows,
-        root.follows !== null && Sessions.parkedAs(root.follows.address) !== null, root.said)
+    readonly property string followsSaid: {
+        const going = root.up && Thread.followable(root.thread, root.launcher)
+            ? Thread.followed(root.thread.key, root.events,
+                address => Thread.reachedBy(root.agents() ?? null, address))
+            : null;
+        return Thread.goingSaid(going,
+            going !== null && Sessions.parkedAs(going.address) !== null);
+    }
+    readonly property var follows: Thread.goingOf(root.followsSaid)
+    // The open thread as it's drawn, a step pinned under it naming the session Ctrl+] goes
+    // to and whether it's parked, so a press that wakes one says so first (onItOf).
+    readonly property var drawn: Thread.drawnOf(root.thread, root.follows, root.said)
 
     // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
     // as its Go To does (goToFor), raising its window or opening one on it, woken first where
@@ -842,8 +848,7 @@ Scope {
             bottom: up ? surface.margins.top + card.reach + card.height : -1,
             screen: surface.screen?.height ?? 0, scrolled: spoken.scrolled, picked,
             thread: root.thread, follows: root.follows, nerdy,
-            onIt: (root.drawn?.steps ?? []).filter(step => step.follows === true)
-                .map(step => step.text),
+            onIt: threadView.pinned.map(step => step.text),
             hearerWhole: foot.visible, hintsInside: offer.x >= 0,
             threadScrolled: threadView.scrolled,
             // Whether niri has given the surface the size it asks for, so a picture of it

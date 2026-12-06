@@ -185,12 +185,16 @@ function followable(thread, launcher) {
 // parked, by its own title, else its address, a blank title too; null where there's
 // none, or no Agents. Whether that session has a window is Go To's to say as it goes, as
 // from its own rows.
+const LINE_ENDS = /[\n\r\u2028\u2029]/u;
 function reachedBy(agents, address) {
     if ((agents ?? null) === null || agents.isVoid(address)) {
         return null;
     }
     const session = agents.heldAt(address) ?? null;
-    return session === null ? null : String(session.title ?? "").trim() || address;
+    // Its first line with words, as the step it names says it on one (round -000418's F103).
+    const title = String(session?.title ?? "").split(LINE_ENDS).map(line => line.trim())
+        .find(line => line !== "") ?? "";
+    return session === null ? null : title || address;
 }
 
 // What the journal says of a Ctrl+] once Go To answers (`going`, goToFor's answer, or
@@ -242,22 +246,38 @@ function followed(key, events, reach) {
     return holder ?? cell?.to ?? null;
 }
 
-// The thread's last step while Ctrl+] goes somewhere (`follows`, as followed gives it):
-// the session it goes to by its own title, and that it's parked, where it is, so a press
-// that wakes one says so first; the address under the fold. None where it goes nowhere.
-function onItOf(follows, parked, words) {
+// Where Ctrl+] goes (`going`, as followed gives it) and whether that session is parked, as
+// text, which is the same while they are, so the view holding it by value is made again
+// only when it changes, never at each change of the sessions (round -000418's F92); and
+// that text read back as `{ address, who, parked }`, or null for "", nowhere.
+function goingSaid(going, parked) {
+    return (going ?? null) === null ? "" : JSON.stringify([going.address, going.who, parked]);
+}
+function goingOf(said) {
+    if (said === "") {
+        return null;
+    }
+    const [address, who, parked] = JSON.parse(said);
+    return { address, who, parked: parked === true };
+}
+
+// The thread's step naming where Ctrl+] goes (`follows`, as goingOf gives it), drawn pinned
+// under the others (TalkThread.qml): the session by its own title, and that it's parked,
+// where it is, so a press that wakes one says so first; the address under the fold. None
+// where it goes nowhere.
+function onItOf(follows, words) {
     if ((follows ?? null) === null) {
         return [];
     }
-    const text = Said.worded(words, parked ? "onItParked" : "onIt", follows.who);
+    const text = Said.worded(words, follows.parked ? "onItParked" : "onIt", follows.who);
     return [{ text, answer: false, mine: false, by: "", side: "", nerd: `at ${follows.address}`,
         follows: true }];
 }
 
 // The thread as it's drawn: its steps, then onItOf's.
-function drawnOf(thread, follows, parked, words) {
+function drawnOf(thread, follows, words) {
     return thread === null ? null
-        : Object.assign({}, thread, { steps: thread.steps.concat(onItOf(follows, parked, words)) });
+        : Object.assign({}, thread, { steps: thread.steps.concat(onItOf(follows, words)) });
 }
 
 // The foot's keys that fit `room` whole, by `advance`, KeyHints' own measure of a key and

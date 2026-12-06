@@ -4291,20 +4291,21 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     talk_laid(at, asked)
     # The cell in small letters, as an owner may write it, and named as the void names it,
     # which the foot never says (the void's spawned line of 4 December's shape). The
-    # orchestrator takes it up after, so the line still waits on somebody and stays listed.
+    # orchestrator's taking up, an answer unseen, keeps the line listed; the cell begun
+    # after it is the thread's last word of who is on it, so the key goes there by order.
     events = [
         {"msg": "f1", "owner": "WCJQSG", "who": "Your orchestrator", "event": "routed"},
-        {"event": "spawned", "cell": "listen", "who": "Tern's fix", "by": "WCJQSG"},
         {"msg": "f2", "re": "f1", "owner": "WCJQSG", "who": "Your orchestrator",
          "event": "taken", "text": "On it."},
+        {"event": "spawned", "cell": "listen", "who": "Tern's fix", "by": "WCJQSG"},
     ]  # fmt: skip
     answers_written(key, clock, events)
 
     def goes_to(line: Json, pressed: str) -> bool:
         """Whether the foot offers `pressed` whole, and it goes to the cell by its title.
 
-        The thread says the void's beginning in its own words, then, as its last step, the
-        session the key goes to by that session's title.
+        The thread says the void's beginning in its own words, then, pinned under its steps,
+        the session the key goes to by that session's title, running, so not parked.
         """
         steps = [step["text"] for step in (line["thread"] or {}).get("steps", [])]
         return (
@@ -4312,7 +4313,8 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
             and line["hintsInside"]
             and "Tern's fix began from it" in steps
             and line["onIt"] == ["Listening Quest is on it now"]
-            and (line["follows"] or {}) == {"address": "LISTEN", "who": "Listening Quest"}
+            and (line["follows"] or {})
+            == {"address": "LISTEN", "who": "Listening Quest", "parked": False}
         )
 
     line = shell.ipc("line")
