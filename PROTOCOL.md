@@ -8248,10 +8248,13 @@ left out unless true, for the word that is to change that: what a
 link's end says of the tell and the takes of a carry it runs for the
 person, where its link's key proved the other end the machine that
 made this one and that machine's node said it checked the person
-asked. No end says it yet and no node reads it, so such a carry is
-refused there still; one written without it reads as before, by a
-node built before it too, and such a node reads one that says it as
-one that doesn't.
+asked. The end says it of no other carry: a room beside this one is
+refused the carry whole, as is the far end of a line this node
+dialled, and any other machine a key proved carries with no such
+word, as before. The starts a carry asks after say nothing of it.
+No node reads it yet, so such a carry is refused there still; one
+written without it reads as before, by a node built before it too,
+and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`. A

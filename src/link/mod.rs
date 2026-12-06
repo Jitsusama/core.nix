@@ -7871,6 +7871,17 @@ impl<S: Store> End<S> {
     /// to be its machine and its node `checked` the person asked, so no
     /// agent there carries a session here, and never as anyone but the
     /// person.
+    ///
+    /// Where the other end is also the machine kept as the one that
+    /// made this one ([`Places::maker`]), the end says of the carry's
+    /// tell and takes, as it puts them to its own node, that a link
+    /// proved them ([`crate::carry::through::for_a_link`]): the word
+    /// by which a node that takes no asker for the person may tell
+    /// this carry from an agent's. A sibling room is refused the
+    /// carry before this, as any worker is, and the far end of a line
+    /// this node dialled as one no key proved; any other machine a
+    /// key proved carries as before, with no such word. A record of
+    /// the maker that can't be read vouches for none.
     fn carry(&self, ask: u64, (quest, to): (String, String), checked: bool) {
         let answering = self.answering.clone();
         let hands = if !self.proven {
@@ -7909,13 +7920,17 @@ impl<S: Store> End<S> {
             }
         };
         let asked = format!("carry {quest} to {to}");
-        said!(
-            "{}",
-            asked_said(&self.other, &self.here, &asked, ", for the person")
-        );
+        let made = places.maker().ok().flatten();
+        let vouched = made.is_some_and(|made| made == self.other);
+        let outcome = if vouched {
+            ", for the person, said proven to its node as asked by the machine that made it"
+        } else {
+            ", for the person"
+        };
+        said!("{}", asked_said(&self.other, &self.here, &asked, outcome));
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = starts::carry(node, places, here, (quest, to)).await;
+            let reply = starts::carry(node, places, here, (quest, to, vouched)).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

@@ -64,6 +64,9 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// Whether these hands say of the tell and the takes they put to
+    /// the node that a link proved them ([`Self::proven`]).
+    proven: bool,
     /// When the carry began, before any session was told: a refusal
     /// older than this is an earlier carry's.
     began: jiff::Timestamp,
@@ -104,6 +107,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
@@ -136,10 +140,15 @@ impl Through {
         self
     }
 
-    /// These hands, as a link's end makes them for the machine that
-    /// made this one.
+    /// These hands, saying of the tell and the takes they put to the
+    /// node that a link proved them, as the two requests have it
+    /// ([`Request::Steer`]'s `proven`): a link's end alone makes them
+    /// so, of a carry the machine that made this one asked for the
+    /// person ([`for_a_link`]). The starts a carry asks after say
+    /// nothing of it.
     #[must_use]
-    pub fn proven(self) -> Self {
+    pub fn proven(mut self) -> Self {
+        self.proven = true;
         self
     }
 
@@ -310,7 +319,7 @@ impl Hands for Through {
         let asked = Request::Steer {
             address: address.to_owned(),
             steer,
-            proven: false,
+            proven: self.proven,
         };
         match self.ask(&asked)? {
             Response::Steered {
@@ -496,11 +505,16 @@ impl Hands for Through {
     }
 
     fn takes(&mut self, taking: &Taking) -> Result<(), Untaken> {
+        // Said of these hands, whatever the carry's steps built.
+        let takes = Request::Takes(Taking {
+            proven: self.proven,
+            ..taking.clone()
+        });
         if let Some(asking) = &self.asking {
-            return untaken(asking(&Request::Takes(taking.clone())));
+            return untaken(asking(&takes));
         }
         let answer = Client::connect(&self.socket)
-            .and_then(|mut client| client.ask(&Request::Takes(taking.clone())))
+            .and_then(|mut client| client.ask(&takes))
             .map_err(|error| Untaken::Unasked(format!("it didn't answer: {error}")))?;
         untaken(answer)
     }
@@ -546,20 +560,6 @@ struct Refusal {
     at: jiff::Timestamp,
 }
 
-/// Carries a quest as [`for_the_person`] does, as a link's end.
-///
-/// # Errors
-///
-/// As [`for_the_person`].
-pub fn for_a_link(
-    socket: PathBuf,
-    shares: Places,
-    names: (&str, &str, &str),
-    _vouched: bool,
-) -> Result<Value, String> {
-    for_the_person(socket, shares, names)
-}
-
 /// Carries `quest` from `here` to `to` as the person asks, through the
 /// node at `socket` with the quest's share in `shares`, answering the
 /// carry's last line, where each session went. It waits as `mycelium
@@ -572,9 +572,35 @@ pub fn for_a_link(
 pub fn for_the_person(
     socket: PathBuf,
     shares: Places,
-    (quest, here, to): (&str, &str, &str),
+    names: (&str, &str, &str),
 ) -> Result<Value, String> {
-    let mut hands = Through::new(socket, shares, quest, PATIENCE);
+    carried(Through::new(socket, shares, names.0, PATIENCE), names)
+}
+
+/// Carries a quest as [`for_the_person`] does, as the end of a link
+/// whose other end asked it for the person. Where `vouched`, the hands
+/// say of the tell and the takes they put to this machine's node that
+/// a link proved them ([`Through::proven`]): the end says so only of
+/// the machine that made this one, over a link its key proved, whose
+/// node said it checked the person asked. Where not, it carries as
+/// [`for_the_person`] does.
+///
+/// # Errors
+///
+/// As [`for_the_person`].
+pub fn for_a_link(
+    socket: PathBuf,
+    shares: Places,
+    names: (&str, &str, &str),
+    vouched: bool,
+) -> Result<Value, String> {
+    let hands = Through::new(socket, shares, names.0, PATIENCE);
+    carried(if vouched { hands.proven() } else { hands }, names)
+}
+
+/// Carries a quest from `here` to `to` by `hands`, as the person asks,
+/// answering the carry's last line or why it went no further.
+fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
     let mut last = None;
     let asked = super::Asked::Person;
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
