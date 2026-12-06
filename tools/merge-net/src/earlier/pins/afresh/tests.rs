@@ -535,7 +535,9 @@ fn a_cache_a_killed_ask_left_long_ago_goes_at_the_next_ask_and_nothing_else_does
 // A leftover that can't be removed is every later ask's to meet. It
 // stops none of them, as each is given a folder of another name, but it
 // is a copy of the pinned repo nothing else would ever show, so the
-// sweep says where it is and why it stayed.
+// sweep says where it is and why it stayed. What a try at removing it
+// took out of it makes it new again, so it is made old once more for
+// the ask's own sweep to meet.
 #[test]
 fn a_leftover_the_sweep_cant_remove_is_said_and_stops_no_ask() {
     let parent = parent("stuck");
@@ -549,15 +551,19 @@ fn a_leftover_the_sweep_cant_remove_is_said_and_stops_no_ask() {
     fs::create_dir(&held).unwrap();
     fs::write(held.join("file"), "kept").unwrap();
     let closed = Shut::at(&held);
-    File::open(&stuck)
-        .unwrap()
-        .set_modified(SystemTime::now() - hours)
-        .unwrap();
+    let aged = || {
+        File::open(&stuck)
+            .unwrap()
+            .set_modified(SystemTime::now() - hours)
+            .unwrap();
+    };
+    aged();
+    let again = sweep(&parent);
+    aged();
     let said = with_its_own_cache(&parent, |cache| {
         used(cache);
         Ok("said".to_owned())
     });
-    let again = sweep(&parent);
     drop(closed);
     assert_eq!(
         said,
@@ -616,5 +622,16 @@ fn the_watchs_round_removes_what_a_killed_ask_left_and_counts_it() {
         !old.exists() && young.is_dir(),
         "the watch's round left an old cache or removed a young one"
     );
+    // A link where the caches' folder would be leads to another's.
+    let linked = parent("round-linked");
+    let old = left(&kept, "merge-net-prefetch-3-0-3", Duration::from_hours(3));
+    symlink(&kept, linked.join("pin-caches")).unwrap();
+    assert_eq!(
+        swept(&linked),
+        Swept::default(),
+        "the watch's round swept what a link at the caches' folder leads to"
+    );
+    assert!(old.is_dir(), "what a link leads to was swept");
+    fs::remove_dir_all(&linked).unwrap();
     fs::remove_dir_all(&state).unwrap();
 }

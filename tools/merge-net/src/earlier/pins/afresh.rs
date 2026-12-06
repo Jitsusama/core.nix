@@ -11,14 +11,23 @@
 //! The caches are made in a folder of merge-net's own in its state
 //! folder, `pin-caches`, so every ask sweeps the one folder whichever
 //! shell `ready` runs from: the temporary folder is whichever one that
-//! shell names, and is read by every user of the machine.
+//! shell names, and is read by every user of the machine. The one
+//! folder is one user's: it is closed to every other, so a second user
+//! told the same state folder is refused there and sweeps nothing. The
+//! state folder is named whole before the caches' is, since Nix refuses
+//! a cache named from the folder it runs in and a shell may name its
+//! state so.
+//!
+//! What an ask ended early left is removed by the next ask and by the
+//! watch's round, an hour on, whichever comes first: nothing else ages
+//! the state folder, and a pin ask may be days after the one killed.
 //!
 //! Only `asked` is given out, so nothing beside this file can build the
 //! command without the folder made for it.
 
 use std::fs::{self, DirBuilder};
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;
 use std::process::{self, Command};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -36,6 +45,13 @@ const NAMED: &str = "merge-net-prefetch-";
 /// the folder itself changes, so one this old is no ask's still running.
 const LEFT_AFTER: Duration = Duration::from_hours(1);
 
+// A longer limit on an ask would have one ask's sweep take the cache of
+// another still running.
+const _: () = assert!(
+    super::LIMIT.as_secs() * 10 <= LEFT_AFTER.as_secs(),
+    "a cache is swept while an ask may still run in it"
+);
+
 /// What a sweep of the caches' folder did: how many leftovers it
 /// removed, and of each it couldn't, where it is and why.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -49,15 +65,21 @@ pub struct Swept {
 /// Sweeps the caches kept in `state`, merge-net's state folder, of what
 /// asks ended early left there over `LEFT_AFTER` ago, as the watch's
 /// round does: a pin ask may be days after the one that was killed.
-pub(super) fn swept(state: &Path) -> Swept {
-    let _ = state;
-    Swept::default()
+/// A state folder no ask has made the caches' folder in is left as it
+/// is, and a link where that folder would be is never followed.
+pub fn swept(state: &Path) -> Swept {
+    let kept = state.join(KEPT_IN);
+    let ours = fs::symlink_metadata(&kept).is_ok_and(|own| own.is_dir());
+    if ours { sweep(&kept) } else { Swept::default() }
 }
 
 /// What `run` says of Nix's prefetch of `rev` of `repo`, the command it
 /// is handed carrying a cache made for this one ask in `KEPT_IN` of
 /// `state`, merge-net's state folder: the one place the folder made
-/// meets the command run.
+/// meets the command run. `state` is named whole first, from the folder
+/// the process runs in where it is named from there: handed a cache so
+/// named, nix 2.35.6 made its `nix` folder in it and failed, "not an
+/// absolute path".
 pub(super) fn asked(
     state: &Path,
     repo: &str,
@@ -65,7 +87,13 @@ pub(super) fn asked(
     within: Duration,
     run: impl FnOnce(Command) -> Result<String, String>,
 ) -> Result<String, String> {
-    with_its_own_cache(&state.join(KEPT_IN), |cache| {
+    let whole = std::path::absolute(state).map_err(|why| {
+        format!(
+            "merge-net's state folder, {}, couldn't be named whole for Nix's cache: {why}",
+            state.display()
+        )
+    })?;
+    with_its_own_cache(&whole.join(KEPT_IN), |cache| {
         run(prefetch(repo, rev, within, cache))
     })
 }
@@ -95,25 +123,19 @@ fn prefetch(repo: &str, rev: &str, within: Duration, cache: &Path) -> Command {
 /// What `ask` says, given an empty folder made under `parent` for it
 /// alone and removed after (`in_a_cache_at`). Its name holds the time as
 /// well as the process, so a folder a killed run left is never met by a
-/// later process of its number. `parent` is made first where it isn't
-/// there, as on a machine's first ask, for its user alone: the caches
-/// in it hold copies of the repos pinned.
+/// later process of its number. `parent` is first made its user's alone
+/// (`its_users_alone`) and swept, a leftover that stays said on standard
+/// error: it stops no ask, but is a copy of a pinned repo that nothing
+/// else would show.
 fn with_its_own_cache(
     parent: &Path,
     ask: impl FnOnce(&Path) -> Result<String, String>,
 ) -> Result<String, String> {
     static MADE: AtomicU32 = AtomicU32::new(0);
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(parent)
-        .map_err(|why| {
-            format!(
-                "the folder its fetcher caches are made in couldn't be made at {}: {why}",
-                parent.display()
-            )
-        })?;
-    let _ = sweep(parent);
+    its_users_alone(parent)?;
+    for stuck in sweep(parent).stuck {
+        eprintln!("merge-net: {stuck}");
+    }
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
@@ -125,15 +147,61 @@ fn with_its_own_cache(
     in_a_cache_at(&cache, ask)
 }
 
+/// Makes `parent`, the folder the caches are made in, where it isn't
+/// there, as on a machine's first ask, and holds it to its user alone,
+/// since the caches in it hold copies of the repos pinned and whoever
+/// can write in it can put another cache in an ask's place. The folders
+/// above it are made as anything else makes them: they aren't
+/// merge-net's to close. One already there is closed to others where
+/// it is open to them, and refused where that can't be done, or where
+/// it is a link or a file: what a link leads to is another's to fill.
+fn its_users_alone(parent: &Path) -> Result<(), String> {
+    let unmade = |why: io::Error| {
+        format!(
+            "the folder its fetcher caches are made in couldn't be made at {}: {why}",
+            parent.display()
+        )
+    };
+    if let Some(above) = parent.parent() {
+        fs::create_dir_all(above).map_err(unmade)?;
+    }
+    match DirBuilder::new().mode(0o700).create(parent) {
+        Err(why) if why.kind() != io::ErrorKind::AlreadyExists => return Err(unmade(why)),
+        _ => {}
+    }
+    // The entry's own, never what a link there leads to.
+    let own = fs::symlink_metadata(parent).map_err(unmade)?;
+    if !own.is_dir() {
+        return Err(format!(
+            "the folder its fetcher caches are made in, {}, is a link or a file, no folder of \
+             merge-net's own",
+            parent.display()
+        ));
+    }
+    if own.permissions().mode() & 0o077 != 0 {
+        fs::set_permissions(parent, fs::Permissions::from_mode(0o700)).map_err(|why| {
+            format!(
+                "the folder its fetcher caches are made in, {}, is open to others than its \
+                 user and couldn't be closed to them: {why}",
+                parent.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
 /// Removes the cache folders under `parent` last changed longer ago than
 /// `LEFT_AFTER`: an ask ended while Nix fetched leaves its folder, a
 /// copy of the pinned repo in it, and nothing else would remove it. A
 /// link of a cache's name is neither followed nor removed. One that
-/// can't be read or removed is left for the next ask to try: the ask
-/// this runs before is given a folder of another name either way.
+/// can't be removed is said and left for a later sweep to try: the ask
+/// this runs before is given a folder of another name either way. A
+/// folder that can't be read is swept of nothing, as a second user's
+/// ask finds the first's, and that ask is refused its own cache there.
 fn sweep(parent: &Path) -> Swept {
+    let mut swept = Swept::default();
     let Ok(under) = fs::read_dir(parent) else {
-        return Swept::default();
+        return swept;
     };
     for entry in under.flatten() {
         // Only a cache's name is looked at further, whatever else the
@@ -146,11 +214,18 @@ fn sweep(parent: &Path) -> Swept {
             let changed = folder.modified().ok().and_then(|at| at.elapsed().ok());
             folder.is_dir() && changed.is_some_and(|ago| ago > LEFT_AFTER)
         });
-        if left {
-            let _ = fs::remove_dir_all(entry.path());
+        if !left {
+            continue;
+        }
+        match fs::remove_dir_all(entry.path()) {
+            Ok(()) => swept.removed += 1,
+            Err(why) => swept.stuck.push(format!(
+                "a fetcher cache an ask left at {} over an hour ago couldn't be removed: {why}",
+                entry.path().display()
+            )),
         }
     }
-    Swept::default()
+    swept
 }
 
 /// Whether Nix kept a fetcher cache in `cache`, as nix 2.35.6 does on

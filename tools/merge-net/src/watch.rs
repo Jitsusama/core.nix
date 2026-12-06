@@ -1490,6 +1490,21 @@ fn age_out_logs(state: &State) {
     }
 }
 
+/// Remove the fetcher caches that pin asks ended early left in the state
+/// folder over an hour ago, saying how many went: a round comes sooner
+/// than the next pin ask, which may be days off, and nothing else ages
+/// that folder. One that can't be removed is said by the ask that next
+/// meets it, not here every round.
+fn sweep_pin_caches(state: &State) {
+    let swept = crate::earlier::pin_caches_swept(&state.root);
+    if swept.removed > 0 {
+        state.say(&format!(
+            "removed {} fetcher caches that pin asks ended early left over an hour ago",
+            swept.removed
+        ));
+    }
+}
+
 /// Hand `settler` a Mac's comparison at each merge since `base` up to
 /// `head` whose gate skipped one, against the merge's first parent, so its
 /// blame is the merge's alone. Of 13 records a day on 15 November that kept
@@ -1532,6 +1547,7 @@ pub fn round_beside(
 ) -> Result<Round, String> {
     settler.take_up();
     age_out_logs(state);
+    sweep_pin_caches(state);
     if let Some(Held { why, from }) = world.held() {
         state.say(&format!("held, starting nothing: {why}"));
         if let Err(error) = state.held(&why, from.as_deref()) {

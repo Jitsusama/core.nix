@@ -57,6 +57,8 @@ use crate::{State, git_at, short};
 
 mod afresh;
 
+pub use afresh::swept as caches_swept;
+
 /// The repos whose every change merges through a round of ours, by their
 /// owner and name on GitHub, each with its trunk. The harness is reviewed
 /// the same way but isn't an input of this flake, so it joins only with
