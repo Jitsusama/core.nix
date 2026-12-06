@@ -21506,6 +21506,43 @@ mod tests {
         );
     }
 
+    // The rest is the greater name's alone: the room whose name sorts
+    // first dials whoever carries the other, so a pair has one rule.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_name_sorts_first_dials_the_room_beside_it_whoever_carries_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(1)).await,
+            1,
+            "skiff sorts before wren, so it dials though wren's own link stands"
+        );
+    }
+
+    // KP0L6A's ruling on the mend: it holds between two rooms alone. A
+    // maker always dials its room, and nothing rests a room's dial of
+    // its maker, or a dial where this node can't say both are rooms of
+    // another's making.
+    #[tokio::test(start_paused = true)]
+    async fn only_a_room_beside_is_rested_on_and_never_a_maker_or_its_room() {
+        for wren in [
+            Wren::Made,
+            Wren::ItsWorker,
+            Wren::ItsMaker,
+            Wren::NoMaker,
+            Wren::LastingHere,
+            Wren::Lasting,
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut room = room_beside(dir.path(), "wrentit", wren);
+            assert_eq!(
+                room.dialled_within(Duration::from_secs(1)).await,
+                1,
+                "{wren:?}: wren is dialled at once, though its claim here is held"
+            );
+        }
+    }
+
     // The swap the rest leaves: the dial a room made while the other's
     // was down is taken over when the other's comes again, the once.
     #[tokio::test(start_paused = true)]
