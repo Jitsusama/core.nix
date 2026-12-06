@@ -17,9 +17,10 @@
 //! A machine handed its lend, as a room is, lends it to a room beside
 //! it too ([`answer_beside`]), asked over a link that proved that room
 //! a sibling. Such a lend is counted in the hand's own day and again
-//! under the sibling's name, and refused once the hand's day has
-//! reached one part in [`BESIDE_PART`] of what it may make or spend,
-//! so a room keeps the rest of its hand for its own sessions.
+//! under the sibling's name, and refused where it would take the
+//! hand's day past one part in [`BESIDE_PART`] of what it may make or
+//! spend, so a room keeps the rest of its hand for its own sessions.
+//! Only its model calls are lent so, never a forge's budget.
 
 mod drain;
 pub mod feeds;
@@ -1203,9 +1204,11 @@ impl Lender {
     /// what `machine` was handed: in `machine`'s own day against its
     /// `limits`, as [`Self::count`] does, and again under `sibling`'s
     /// name, which has no limits of its own, so the day's files say who
-    /// used the hand. Refused once `machine`'s day, every sibling's
-    /// lends in it, has reached one part in [`BESIDE_PART`] of either,
-    /// which the log says the first time a day it refuses `sibling` so.
+    /// used the hand. Refused where it would take `machine`'s day,
+    /// every sibling's lends in it, past one part in [`BESIDE_PART`]
+    /// of either, which the log says the first time a day it refuses
+    /// `sibling` so, and no more that day: what a day holds falls as
+    /// its lends settle, so one refused may be lent again.
     fn count_beside(
         &self,
         machine: &str,
@@ -1229,7 +1232,10 @@ impl Lender {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             halved.retain(|(on, _)| *on == day);
             if halved.insert(said) {
-                said!("mycelium: {why}; each lend {sibling} asks is refused until tomorrow");
+                said!(
+                    "mycelium: {why}; the log says so once a day for {sibling}, however often \
+                     it is refused so"
+                );
             }
         }
         counted.map_err(faulted)?;
@@ -1382,28 +1388,56 @@ fn within_its_day(machine: &str, limits: Limits, tally: &mut Tally) -> Result<()
     Ok(())
 }
 
-/// Why `machine` lends `sibling`, a room beside it, nothing more of
-/// its hand today, where its day's `tally` has reached one part in
-/// [`BESIDE_PART`] of what its `limits` let it make or spend.
+/// Why `machine` lends `sibling`, a room beside it, no more of its
+/// hand for now, where one more request, or what this one reserves,
+/// would take its day's `tally` past one part in [`BESIDE_PART`] of
+/// what its `limits` let it make or spend: the request is weighed
+/// with what the day holds, so the rest stays whole for `machine`'s
+/// own sessions. For now and not for the day, since what a day holds
+/// falls as its lends settle or are given back.
 fn kept_from_beside(machine: &str, sibling: &str, limits: Limits, tally: &Tally) -> Option<String> {
-    let reached = |used: u64, most: u64| used.saturating_mul(BESIDE_PART) >= most;
-    let kept = "and keeps the rest of what it was handed for its own sessions";
-    if reached(tally.requests, limits.requests) {
+    let passes = |used: u64, most: u64| used.saturating_mul(BESIDE_PART) > most;
+    let lends = format!("would pass the one part in {BESIDE_PART} it lends the rooms beside it");
+    if passes(tally.requests.saturating_add(1), limits.requests) {
         return Some(format!(
-            "{machine} lends {sibling}, a room beside it, nothing more today: {} of its {} \
-             requests are made, one in {BESIDE_PART} or more, {kept}",
+            "{machine} lends {sibling}, a room beside it, no more for now: {} of its {} \
+             requests a day are made, and one more {lends}",
             tally.requests, limits.requests
         ));
     }
     let spending = limits.spending?;
-    reached(tally.spent, spending.most).then(|| {
+    passes(tally.spent.saturating_add(spending.reserved), spending.most).then(|| {
         format!(
-            "{machine} lends {sibling}, a room beside it, nothing more today: ${} of its ${} \
-             is spent or held, one part in {BESIDE_PART} or more, {kept}",
+            "{machine} lends {sibling}, a room beside it, no more for now: ${} of its ${} a \
+             day is spent or held, and this request at its most {lends}",
             dollars(tally.spent),
             dollars(spending.most)
         )
     })
+}
+
+/// Why `machine` lends `sibling`, a room beside it, nothing of what
+/// `lender` holds, before the lend is weighed at all: it reads a lend
+/// file, which names no room beside it; it holds nothing handed it
+/// now, said in `machine`'s own name, since the words it tells its
+/// own sessions, "this machine", would read to `sibling`'s agent as
+/// its own machine's; or `sibling` is cut off.
+fn not_lent_beside(lender: &Lender, machine: &str, sibling: &str) -> Option<Refusal> {
+    if !lender.lends_a_hand() {
+        let why = format!(
+            "{machine} lends {sibling}, a room beside it, only what it was handed, and this \
+             is its lend file's"
+        );
+        return Some(refused(403, why));
+    }
+    if !lender.lends() {
+        let why = format!(
+            "{machine} holds nothing handed it to lend now, so it lends {sibling}, a room \
+             beside it, nothing"
+        );
+        return Some(refused(403, why));
+    }
+    lender.cut_off_why(sibling).map(|why| refused(403, why))
 }
 
 /// A day's tally by machine, as `file` keeps it; none where there is no
@@ -1574,8 +1608,9 @@ pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver
 /// `machine`'s own are, within that hand's limits and through its
 /// budget, counted in `machine`'s day and again under `sibling`'s
 /// name, and refused where `sibling` is cut off, where this lender
-/// reads a file rather than a hand, or once `machine`'s day has
-/// reached one part in [`BESIDE_PART`] of what it may make or spend.
+/// reads a file rather than a hand or holds none now, where the
+/// budget is a forge's, or where it would take `machine`'s day past
+/// one part in [`BESIDE_PART`] of what it may make or spend.
 #[must_use]
 pub fn answer_beside(
     lender: &Arc<Lender>,
@@ -1767,22 +1802,27 @@ async fn lent(
     used: &mut Used,
 ) -> Ended {
     let beside = used.beside.clone();
-    if let Some(sibling) = &beside {
-        if !lender.lends_a_hand() {
-            let why = format!(
-                "{machine} lends {sibling}, a room beside it, only what it was handed, and \
-                 this is its lend file's"
-            );
-            return Ended::Refused(refused(403, why));
-        }
-        if let Some(why) = lender.cut_off_why(sibling) {
-            return Ended::Refused(refused(403, why));
-        }
+    if let Some(sibling) = &beside
+        && let Some(refusal) = not_lent_beside(lender, machine, sibling)
+    {
+        return Ended::Refused(refusal);
     }
     let (asking, budget, limits) = match allowed(lender, machine, &lend, used) {
         Ok(allowed) => allowed,
         Err(refusal) => return Ended::Refused(refusal),
     };
+    if let Some(sibling) = &beside
+        && budget.kind == Kind::Forge
+    {
+        // A forge's key pushes as the room: only its model calls are
+        // lent a room beside it.
+        let named = used.budget.clone().unwrap_or_default();
+        let why = format!(
+            "{machine} lends {sibling}, a room beside it, its model calls alone, and {named} \
+             is a forge's budget"
+        );
+        return Ended::Refused(refused(403, why));
+    }
     let counted = match &beside {
         None => lender.count(machine, limits),
         Some(sibling) => lender.count_beside(machine, sibling, limits),
@@ -1894,7 +1934,8 @@ async fn carried(
         Ok(reached) => reached,
         Err(refusal) => return give_back(Ended::Refused(refusal)),
     };
-    let cut_off = [Some(machine), beside.as_deref()]
+    let lent_to = [Some(machine), beside.as_deref()];
+    let cut_off = lent_to
         .into_iter()
         .flatten()
         .find_map(|one| lender.cut_off_why(one));
@@ -1918,7 +1959,7 @@ async fn carried(
             SENT_WITHIN,
             asked(stream, key.as_deref(), asking, budget, machine),
         ) => sent,
-        ended = watched(lender, machine, sending) => return give_back(ended),
+        ended = watched(lender, lent_to, sending) => return give_back(ended),
     };
     let reading = match sent {
         Ok(Ok(reading)) => reading,
@@ -1944,23 +1985,30 @@ async fn carried(
     };
     let ended = tokio::select! {
         ended = answered(reading, again, sending, used) => ended,
-        ended = watched(lender, machine, sending) => ended,
+        ended = watched(lender, lent_to, sending) => ended,
     };
     (ended, true)
 }
 
 /// How a lend being answered ends without its answer: its borrower
-/// stopped reading, the node's stop cut it, `machine` was cut off
-/// meanwhile, or the lend handed this machine was taken back or ran out,
-/// which a lend finds within [`CUTS_LOOKED_AT`]. Never, while none is so;
-/// a lend handed again while one is answered leaves it be.
-async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -> Ended {
+/// stopped reading, the node's stop cut it, one of `lent_to`, the
+/// machine it is lent as and the room beside it that borrows it where
+/// one does, was cut off meanwhile, or the lend handed this machine was
+/// taken back or ran out, which a lend finds within [`CUTS_LOOKED_AT`].
+/// Never, while none is so; a lend handed again while one is answered
+/// leaves it be.
+async fn watched(
+    lender: &Lender,
+    lent_to: [Option<&str>; 2],
+    sending: &mpsc::Sender<Lent>,
+) -> Ended {
     loop {
         tokio::select! {
             () = sending.closed() => return Ended::Gone,
             () = lender.lends.cut() => return Ended::Cut,
             () = tokio::time::sleep(CUTS_LOOKED_AT) => {
-                if let Some(why) = lender.cut_off_why(machine) {
+                let cut_off = lent_to.into_iter().flatten().find_map(|one| lender.cut_off_why(one));
+                if let Some(why) = cut_off {
                     return Ended::Refused(refused(403, why));
                 }
                 if !lender.lends() {

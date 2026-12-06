@@ -9757,14 +9757,20 @@ Each such lend is counted in the lending machine's own day, against
 the `requests_a_day` and `usd_a_day` it was handed, and again under
 the borrowing room's name, which has no limits of its own, so the
 day's counts say who used the hand. A room beside it is refused 429
-once the lending machine's day, its own lends and every room's, has
-reached one part in two of either: `MACHINE lends ROOM, a room beside
-it, nothing more today: N of its M requests are made, one in 2 or
-more, and keeps the rest of what it was handed for its own sessions`,
-or the same of the dollars spent or held. The log says so the first
-time a day it refuses each room, and the rest of the day is its own
-sessions'. `mycelium lend cut ROOM` on the lending machine cuts a
-room beside it off, refused 403 as any machine cut off is. The lend's
+where one more request, or what this one may cost at its most, would
+take the lending machine's day, its own lends and every room's, past
+one part in two of either, so the other part stays whole for its own
+sessions: `MACHINE lends ROOM, a room beside it, no more for now: N
+of its M requests a day are made, and one more would pass the one
+part in 2 it lends the rooms beside it`, or the like of the dollars
+spent or held. For now, since what a day holds falls as its lends
+settle; the log says so the first time a day it refuses each room,
+and no more that day. Only model calls are lent so: a forge's budget
+is refused 403. A room holding nothing handed it now refuses 403 in
+its own name. `mycelium lend cut ROOM` on the lending machine cuts a
+room beside it off, refused 403 as any machine cut off is, and what
+it is being answered ends short within a second, as any cut's. The
+lend's
 `mycelium-lend:` line names the borrowing room as its `vm` and the
 lending machine as `hand_of`, which is null for every other lend.
 

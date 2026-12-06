@@ -251,21 +251,21 @@ async fn a_room_beside_is_lent_until_half_the_hands_day_is_made_and_the_rooms_ow
         assert_eq!(
             why,
             format!(
-                "skiff lends {sibling}, a room beside it, nothing more today: 2 of its 4 \
-                 requests are made, one in 2 or more, and keeps the rest of what it was \
-                 handed for its own sessions"
+                "skiff lends {sibling}, a room beside it, no more for now: 2 of its 4 \
+                 requests a day are made, and one more would pass the one part in 2 it \
+                 lends the rooms beside it"
             ),
             "saying whose hand, how much of it is made and why the rest is kept"
         );
     }
-    let logged = said("each lend tern asks is refused until tomorrow");
+    let logged = said("the log says so once a day for tern, however often");
     assert_eq!(
         logged.len(),
         1,
         "said in the log once a room a day: {logged:?}"
     );
     assert_eq!(
-        said("each lend wren asks is refused until tomorrow").len(),
+        said("the log says so once a day for wren, however often").len(),
         1,
         "each room beside it once"
     );
@@ -313,9 +313,9 @@ async fn a_room_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_
         refusal_of(&lent),
         Some((
             429,
-            "skiff lends tern, a room beside it, nothing more today: $5.00 of its $10.00 is \
-             spent or held, one part in 2 or more, and keeps the rest of what it was handed \
-             for its own sessions"
+            "skiff lends tern, a room beside it, no more for now: $5.00 of its $10.00 a day \
+             is spent or held, and this request at its most would pass the one part in 2 it \
+             lends the rooms beside it"
         )),
         "at half, it is refused in the hand's dollars: {lent}"
     );
