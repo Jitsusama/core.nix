@@ -1,9 +1,10 @@
 //! The status the guard writes for `disk-guard status`, the bar and the
 //! shell, with its heartbeat, and the previews it answers.
 
-use super::{Guard, WRITING_WINDOW, ending, held_off, wall_now};
+use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
+use crate::journal::Line;
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
 use crate::state;
@@ -737,5 +738,44 @@ impl Guard {
         drop(beaten);
         self.written = Some((now, status));
         Ok(())
+    }
+
+    /// Tells the status a pass is at work on `path` for `why` in `band`,
+    /// from when the first of its steps began, its survey or its judging,
+    /// and writes it, telling none if the write fails. The pass goes on
+    /// whatever the write did: a disk too full for the status file is the
+    /// one most in need of its pass, and saying so is only a courtesy. A
+    /// pass newly told is journalled as started too, and a journal that
+    /// can't be written is told of as the pass goes on.
+    pub(super) fn tell_passing(&mut self, tick: &Tick, path: &Path, band: Band, why: Why) {
+        let told = self
+            .passing
+            .as_ref()
+            .filter(|passing| passing.path == path)
+            .map(|passing| passing.since);
+        let since = told.unwrap_or_else(wall_now);
+        if told.is_none() {
+            let line = Line::Start {
+                // As its own line is, so the journal, sorted by time,
+                // keeps the start before it.
+                at: tick.wall,
+                band,
+                path: path.to_owned(),
+                why: why.word(),
+            };
+            if let Err(error) = self.journal.write(&line) {
+                say!("disk-guard: journalling a pass's start: {error}");
+            }
+        }
+        self.passing = Some(Passing {
+            since,
+            path: path.to_owned(),
+            band,
+            why: why.word().to_owned(),
+        });
+        if let Err(error) = self.write_status(tick.wall) {
+            say!("disk-guard: telling the pass at work: {error}");
+            self.end_passing();
+        }
     }
 }

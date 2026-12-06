@@ -988,6 +988,26 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
 }
 
 #[test]
+fn the_journal_says_a_pass_started_and_on_which_disk() {
+    let machine = Machine::new();
+    let line = format!(
+        r#"{{"event":"start","at":{},"band":"filling","path":"/home","why":"reach"}}"#,
+        wall() - 60.0
+    );
+    fs::write(machine.env.state.join("journal.jsonl"), format!("{line}\n")).unwrap();
+    let (code, out, _) = machine.run("journal");
+    assert_eq!(code, 0, "{out}");
+    let row = out.lines().find(|row| row.contains("started"));
+    assert!(
+        row.is_some_and(|row| row.contains("filling")
+            && row.split_whitespace().any(|word| word == "reach")
+            && row.ends_with("/home")
+            && !row.contains('?')),
+        "a pass's start should say its band, what set it going and its disk: {out}"
+    );
+}
+
+#[test]
 fn the_journal_says_how_long_an_emptied_disk_rests_and_for_what() {
     // As the guard writes them: one waiting for what ripens, one resting
     // the longest for want of it.

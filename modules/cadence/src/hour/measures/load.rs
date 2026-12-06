@@ -7,7 +7,10 @@
 //!
 //! - Joel slowed: minutes his apps or his desktop waited on a CPU, memory
 //!   or the disk past 2% of the minute. His apps are his own units in
-//!   app.slice, not the hourly test call or an agent's pi in there.
+//!   app.slice, not the hourly test call or an agent's pi in there. Each
+//!   wait past it is said with the minute of its worst, in UTC as
+//!   lag-watch's windows are dated: on 6 December the one minute an hour
+//!   counted was read as three others before its windows were read.
 //! - The agents held with room: of the time the agents' work (pi itself,
 //!   the commands it runs, and Nix's builds) waited on the disk, the share
 //!   it waited while the drive had room, which holding it back can't
@@ -157,6 +160,8 @@ struct Held {
 /// One minute's windows.
 #[derive(Default)]
 struct Minute {
+    /// Which minute, counted from 1970.
+    at: i64,
     seconds: f64,
     /// Each of Joel's waits weighted by its window's length, and how long
     /// it was read.
@@ -279,9 +284,13 @@ pub fn load(text: &str, now: i64) -> [Measure; 3] {
         if ended <= now - 3600 || ended > now || seconds <= 0.0 {
             continue;
         }
+        let at = ended.div_euclid(60);
         minutes
-            .entry(ended.div_euclid(60))
-            .or_default()
+            .entry(at)
+            .or_insert_with(|| Minute {
+                at,
+                ..Minute::default()
+            })
             .add(&window, seconds);
     }
     let watched: Vec<&Minute> = minutes.values().filter(|m| m.watched()).collect();
@@ -311,8 +320,17 @@ fn short(watched: usize, read: usize, what: &str) -> Option<String> {
     (read < READ_ENOUGH).then(|| format!("{what} read in {read} of 60 minutes"))
 }
 
+/// The minute `at`, counted from 1970, as its hour and minute in UTC.
+fn clock(at: i64) -> String {
+    Timestamp::from_second(at.saturating_mul(60)).map_or_else(
+        |_| "a minute out of range".to_owned(),
+        |at| at.strftime("%H:%MZ").to_string(),
+    )
+}
+
 /// Minutes Joel's apps or desktop waited past `HIS_MOST`, each wait past
-/// it named under them with its minutes and its worst.
+/// it named under them with its minutes, its worst and the first minute
+/// it was that bad.
 fn slowed(watched: &[&Minute]) -> Measure {
     const SAYS: &str = "minutes his apps or desktop waited past 2%, this hour";
     let shares: Vec<[Option<f64>; HIS.len()]> = watched.iter().map(|m| m.his_shares()).collect();
@@ -323,13 +341,18 @@ fn slowed(watched: &[&Minute]) -> Measure {
     if let Some(why) = short(watched.len(), fewest, HIS[i].2) {
         return unread(SLOWED, Class::Apps, SAYS, MACHINE_OWNER, &why);
     }
-    let mut past = [(0_u32, 0.0_f64); HIS.len()];
+    let mut past = [(0_u32, 0.0_f64, 0_i64); HIS.len()];
     let mut over = 0_u32;
-    for each in &shares {
+    for (minute, each) in watched.iter().zip(&shares) {
         let mut any = false;
         for (i, share) in each.iter().enumerate() {
             if let Some(share) = share.filter(|&share| share > HIS_MOST) {
-                past[i] = (past[i].0 + 1, past[i].1.max(share));
+                let (spent, worst, at) = past[i];
+                past[i] = if share > worst {
+                    (spent + 1, share, minute.at)
+                } else {
+                    (spent + 1, worst, at)
+                };
                 any = true;
             }
         }
@@ -338,12 +361,13 @@ fn slowed(watched: &[&Minute]) -> Measure {
     let mut behind: Vec<(u32, String)> = HIS
         .iter()
         .zip(past)
-        .filter(|(_, (spent, _))| *spent > 0)
-        .map(|((_, _, said), (spent, worst))| {
+        .filter(|(_, (spent, _, _))| *spent > 0)
+        .map(|((_, _, said), (spent, worst, at))| {
             let line = format!(
-                "{said} over {}%: {spent} min, worst {}%",
+                "{said} over {}%: {spent} min, worst {}% at {}",
                 figure(HIS_MOST),
-                figure(worst)
+                figure(worst),
+                clock(at)
             );
             (spent, line)
         })

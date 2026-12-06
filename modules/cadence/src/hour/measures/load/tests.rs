@@ -143,10 +143,11 @@ fn each_minute_joel_waited_past_2_percent_counts_once_naming_each_wait() {
     assert_eq!(
         slowed.behind,
         [
-            "his apps waiting for a CPU over 2%: 12 min, worst 5%",
-            "his desktop waiting on the disk over 2%: 3 min, worst 4%",
+            "his apps waiting for a CPU over 2%: 12 min, worst 5% at 23:05Z",
+            "his desktop waiting on the disk over 2%: 3 min, worst 4% at 23:10Z",
         ],
-        "the waits past weren't each named, most minutes first"
+        "the waits past weren't each named, most minutes first, with the first minute \
+         each was at its worst"
     );
 }
 
@@ -307,7 +308,7 @@ fn his_apps_are_read_from_his_own_units_where_lag_watch_keeps_them() {
         (slowed.now, slowed.behind.first().map(String::as_str)),
         (
             30.0,
-            Some("his apps waiting for a CPU over 2%: 30 min, worst 5%")
+            Some("his apps waiting for a CPU over 2%: 30 min, worst 5% at 23:00Z")
         ),
         "his apps weren't read from his own units where kept, or from the slice where not"
     );
@@ -335,7 +336,7 @@ fn each_of_joel_s_waits_is_read_from_some_of_him_waiting() {
             (slowed.now, slowed.behind.first().map(String::as_str)),
             (
                 60.0,
-                Some(format!("{said} over 2%: 60 min, worst 3%").as_str())
+                Some(format!("{said} over 2%: 60 min, worst 3% at 23:00Z").as_str())
             ),
             "{group}'s {field} wasn't read from some of it waiting"
         );

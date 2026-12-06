@@ -31,7 +31,7 @@ mod tell;
 mod told;
 
 pub use tell::wake;
-pub use told::{Told, Woken, Wrote};
+pub use told::{Blind, Told, Woken, Wrote};
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -421,18 +421,20 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// One tick that reads none forgets nothing: a presence being written
 /// reads as none, and dropped at that one tick, its session was asked a
 /// second time of the step it had been asked of, and told of again in a
-/// spell already told. Nor does a tick that read no presence at all,
-/// which says nothing of any one session, however many such ticks run
-/// and however long: the day begins anew at each. What an orchestrator
-/// heard of one is forgotten as well once
-/// it is seen naming another step, on another quest or spared no longer,
-/// or once the ticks, of which this is the one at `now`, have seen it
-/// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since
-/// makes its next idleness news, where an answer that moved nothing
-/// doesn't. Each forgetting is noted for the journal with why (see
-/// `Heard::watched`). It runs under a pause too, which stops only what
-/// is sent: a session woken at 17:50 that works until 23:50 under the
-/// night's pause is otherwise read at 09:00 as idle since before 18:00.
+/// spell already told. Nor does a tick that couldn't list the presence
+/// folder (`Told::blind`), which says nothing of any one session,
+/// however many such ticks run and however long: the day begins anew
+/// at each. One that lists it and finds no presence there is a look
+/// like any other. What an orchestrator heard of one is forgotten as
+/// well once it is seen naming another step, on another quest or
+/// spared no longer, or once the ticks, of which this is the one at
+/// `now`, have seen it moving longer than an answer takes
+/// (`ANSWERS_WITHIN`): its work since makes its next idleness news,
+/// where an answer that moved nothing doesn't. Each forgetting is noted
+/// for the journal with why (see `Heard::watched`). It runs under a
+/// pause too, which stops only what is sent: a session woken at 17:50
+/// that works until 23:50 under the night's pause is otherwise read at
+/// 09:00 as idle since before 18:00.
 pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let gone = told.gone(sessions, now);
     told.spells.retain(|session, _| !gone.contains_key(session));

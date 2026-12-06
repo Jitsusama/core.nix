@@ -368,88 +368,6 @@ const JOURNAL: [(&str, layout::Align); 7] = [
 /// terminal loses it, and `--json` still gives it.
 const JOURNAL_GIVES_WAY: [usize; 4] = [2, 4, 1, 5];
 
-/// What a journal line says after when, whose and in what band: what
-/// was done, to what kind, how big, and what. A pass says its kind as
-/// what set it going, how big as what it freed, and what as how it ended
-/// and how long it took.
-fn said(entry: &Value) -> [String; 4] {
-    match entry["event"].as_str() {
-        Some("action") => {
-            let mut what = entry["path"].as_str().unwrap_or("?").to_owned();
-            if let Some(reason) = entry["reason"].as_str() {
-                // Writing to a String can't fail.
-                _ = write!(what, " ({reason})");
-            }
-            [
-                entry["outcome"].as_str().unwrap_or("?").to_owned(),
-                entry["kind"].as_str().unwrap_or("?").to_owned(),
-                size(entry["size"].as_u64().unwrap_or(0)),
-                what,
-            ]
-        }
-        Some("pass") => [
-            "pass".to_owned(),
-            // What set it going; a journal from before passes said so
-            // leaves it empty.
-            entry["why"].as_str().unwrap_or_default().to_owned(),
-            size(entry["freed"].as_u64().unwrap_or(0)),
-            format!(
-                "{}{}",
-                entry["end"].as_str().unwrap_or("?"),
-                // A journal from before passes were timed says nothing.
-                entry["seconds"]
-                    .as_f64()
-                    .map_or_else(String::new, |seconds| format!(" in {}", span(seconds))),
-            ),
-        ],
-        // A walk frees nothing, so its size is what it read from disk, and
-        // a walk that couldn't tell leaves it empty.
-        Some("walk") => [
-            "walked".to_owned(),
-            entry["step"].as_str().unwrap_or("?").to_owned(),
-            entry["read"].as_u64().map_or_else(String::new, size),
-            entry["seconds"]
-                .as_f64()
-                .map_or_else(String::new, |seconds| format!("in {}", span(seconds))),
-        ],
-        // A rest frees nothing, so its size is left empty; its kind says
-        // what it waits for.
-        Some("rest") => [
-            "rested".to_owned(),
-            if entry["ripens"].as_bool().unwrap_or(false) {
-                "ripening"
-            } else {
-                "nothing ripe"
-            }
-            .to_owned(),
-            String::new(),
-            format!(
-                "{} for {}",
-                entry["path"].as_str().unwrap_or("?"),
-                span(entry["seconds"].as_f64().unwrap_or(0.0)),
-            ),
-        ],
-        Some("replaced") => [
-            "swept".to_owned(),
-            "replaced".to_owned(),
-            size(entry["bytes"].as_u64().unwrap_or(0)),
-            match entry["count"].as_u64().unwrap_or(0) {
-                1 => format!("1 build from {}", entry["target"].as_str().unwrap_or("?")),
-                count => format!(
-                    "{count} builds from {}",
-                    entry["target"].as_str().unwrap_or("?")
-                ),
-            },
-        ],
-        other => [
-            other.unwrap_or("?").to_owned(),
-            String::new(),
-            String::new(),
-            entry.to_string(),
-        ],
-    }
-}
-
 /// The journals, oldest first: as text, every entry but a reclaim's
 /// beginning; as JSON, every entry as the guard wrote it, with whose guard
 /// wrote it, all in one answer or one `entry` line each under `jsonl`.
@@ -496,7 +414,7 @@ pub(super) fn journal(
                         None => "?".to_owned(),
                     },
                 ];
-                row.extend(said(&entry));
+                row.extend(super::entries::said(&entry));
                 rows.push(row);
             }
         }
