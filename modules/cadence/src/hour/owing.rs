@@ -462,7 +462,9 @@ fn filed_by_kind(
                     (Class::Cells, heavy::KEY) if steers => ("lines", RUNS_CLOSE),
                     (Class::Cells, heavy::KEY) => ("runs", RUNS_CLOSE),
                     (Class::Cells, _) => ("cells", "none of them is left"),
-                    _ => ("files", "its figure is back in"),
+                    _ => merged(m).map_or(("files", "its figure is back in"), |things| {
+                        (things, MERGED_CLOSE)
+                    }),
                 };
                 let asked = asked_of_routed(m, steers);
                 Filed {
@@ -791,6 +793,34 @@ fn routed(m: &Measure) -> bool {
     matches!(m.class, Class::Clean | Class::Cells)
 }
 
+/// Code-health's measures of the merges (its `merges::MEASURES`), by the
+/// last part of a clean measure's key, each with what its lines are.
+const OF_MERGES: [(&str, &str); 3] = [
+    ("edit-to-merge", "changes"),
+    ("files-per-change", "changes"),
+    ("shared-files", "files"),
+];
+
+/// How the ask about an owner's lines of a measure of the merges closes.
+const MERGED_CLOSE: &str = "its figure is back in or it names none of yours";
+
+/// What the lines of `m` are where its key says it is one of
+/// code-health's measures of the merges, which are all clean ones, and
+/// none for any other. Its lines are the changes
+/// behind a median, or the files changes share, each said with the owner
+/// of the folder that holds most of it. That owner moves their own
+/// changes and files and not the repository's figure, so the ask filed
+/// for them is back in once the measure names none of theirs; held to
+/// the figure, it stayed open and went late beside a session that
+/// couldn't close it.
+fn merged(m: &Measure) -> Option<&'static str> {
+    let name = m.key.rsplit(':').next()?;
+    OF_MERGES
+        .iter()
+        .find(|(of, _)| *of == name)
+        .map(|(_, things)| *things)
+}
+
 /// Whether the hour asks `m`'s one owner of the whole measure, under the
 /// measure's own key, so that an owner line may say who that is
 /// (`measures::laid`). Not so a measure whose lines each go to an owner
@@ -866,7 +896,8 @@ fn hold_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
 /// owner carries that owner after its measure's key, and a cells one is
 /// back in once none of the measure's lines names them, since a cell's
 /// line goes only when it is fixed. A clean file's line can go as the day
-/// turns, so a clean one waits for its zone. A measure that couldn't be
+/// turns, so a clean one waits for its zone; but one of the merges is
+/// back in as a cells one is (`merged`). A measure that couldn't be
 /// read says nothing, so it closes none. A merge whose rounds past five
 /// caught nothing is back in once its line is gone, the merge a day old,
 /// unless the rounds measure couldn't read the review record. A figure of
@@ -938,7 +969,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
                 return Some((m, None));
             }
             let owner = key.strip_prefix(m.key.as_str())?.strip_prefix(':')?;
-            routed(m).then_some((m, (m.class == Class::Cells).then_some(owner)))
+            let theirs = m.class == Class::Cells || merged(m).is_some();
+            routed(m).then_some((m, theirs.then_some(owner)))
         })
         .is_some_and(|(m, owner)| {
             m.target.is_some()
@@ -1286,8 +1318,17 @@ const UNHELD: [&str; 1] = [WORLD_HERE];
 /// Whether `key`, filed without its `hour:`, asks of a measure among
 /// [`UNHELD`] that this hour's `measures` show and hold to nothing. One
 /// held to a target again, should it be, keeps its ask as any other.
+/// So does it of the rounds median while too few of the day's merges
+/// have a record to judge it by (`rounds::too_few`): the ask was filed
+/// of the median of the few that had one, as on 6 December of two of
+/// 213, the measure is still made, and no fix its owner names can be
+/// shown while it is unjudged, so nothing else would close it. A day
+/// judged again and past its target is asked of anew, which a share
+/// that crosses one in ten hour by hour would do each time it crossed.
 fn unheld(key: &str, measures: &[Measure]) -> bool {
-    UNHELD.contains(&key) && measures.iter().any(|m| m.key == key && m.target.is_none())
+    let held_to_nothing = |m: &Measure| m.key == key && m.target.is_none();
+    (UNHELD.contains(&key) && measures.iter().any(held_to_nothing))
+        || (key == rounds::KEY && measures.iter().any(rounds::too_few))
 }
 
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
@@ -3233,6 +3274,58 @@ mod tests {
         );
     }
 
+    /// On 6 December the median of the two merges of 213 with a record
+    /// asked the orchestrator about rounds no change had taken. Unjudged
+    /// for want of records, the measure is still made, so that ask could
+    /// never come back in: the hour closes it, and keeps one whose
+    /// records couldn't be read, which is an hour that couldn't look.
+    #[test]
+    fn an_ask_of_the_rounds_median_is_closed_once_too_few_merges_have_a_record() {
+        let median = |says: &str, target: Option<f64>| {
+            let mut made = measure(rounds::KEY, Class::Ship, 4.0, target);
+            made.owner = "ORCH".to_owned();
+            says.clone_into(&mut made.says);
+            made
+        };
+        let judged = median(
+            "median council rounds per change merged in the last day, of 2 with a review \
+             record, 18 with none",
+            Some(3.0),
+        );
+        let few = median(
+            "median council rounds per change merged in the last day, of 2 with a review \
+             record, 211 with none, too few with a record to judge the day by",
+            None,
+        );
+        let unread = median(
+            "median council rounds per change merged in the last day, of 0 with a review \
+             record, 213 with none, this machine's review records unread, too few with a \
+             record to judge the day by",
+            None,
+        );
+        let open = |ledger: &[Entry]| {
+            ledger
+                .iter()
+                .any(|e| e.open && e.key == format!("hour:{}", rounds::KEY))
+        };
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[judged], "2026-12-06", 1000);
+        assert!(
+            owners(&told) == ["ORCH"] && open(&ledger),
+            "a median past its target wasn't asked of: {told:?}"
+        );
+        file(&mut ledger, &[unread], "2026-12-06", 4600);
+        assert!(
+            open(&ledger),
+            "an hour that couldn't read the records closed the median's ask: {ledger:?}"
+        );
+        file(&mut ledger, &[few], "2026-12-06", 8200);
+        assert!(
+            !open(&ledger),
+            "an ask of a median too few merges have a record to judge stayed open: {ledger:?}"
+        );
+    }
+
     #[test]
     fn failing_calls_and_a_slow_path_are_each_asked_naming_the_path() {
         let lead = measure("misses", Class::Miss, 1.0, Some(0.0));
@@ -3474,6 +3567,85 @@ mod tests {
         assert!(
             ledger.iter().all(|e| e.open),
             "a clean owner's drag closed while the zone was still past its target"
+        );
+    }
+
+    /// A folder's owner asked of the changes behind a repository's median
+    /// can't move the median: held to it, as a clean file's owner is to
+    /// their zone, their ask would stay open and go late beside them
+    /// though no change of theirs was behind it any more.
+    #[test]
+    fn an_owners_drag_of_the_merges_closes_once_the_measure_names_none_of_theirs() {
+        let mut wide = measure(
+            "clean:core.nix:files-per-change",
+            Class::Clean,
+            6.0,
+            Some(4.0),
+        );
+        wide.behind = vec![
+            "abc1234 Launcher rows: 39 files · LAUNCH".to_owned(),
+            "def5678 Net walks: 12 files · NETTER".to_owned(),
+        ];
+        let mut shared = measure("clean:core.nix:shared-files", Class::Clean, 3.0, Some(2.0));
+        shared.behind = vec!["flake.nix: 5 of 20 changes · FLAKER".to_owned()];
+        let mut ledger = Vec::new();
+        let told = file(
+            &mut ledger,
+            &[wide.clone(), shared.clone()],
+            "2026-12-06",
+            1000,
+        );
+        let said_to = |owner: &str| {
+            told.iter()
+                .find(|(whom, _)| whom == owner)
+                .map_or("", |(_, text)| text.as_str())
+        };
+        let closes = "closes by itself once its figure is back in or it names none of yours.";
+        assert!(
+            said_to("LAUNCH").contains("these of its changes are yours")
+                && said_to("LAUNCH").contains(closes),
+            "a drag of the changes behind a median spoke of files, or of the figure alone: {}",
+            said_to("LAUNCH")
+        );
+        assert!(
+            said_to("FLAKER").contains("these of its files are yours")
+                && said_to("FLAKER").contains(closes),
+            "a drag of the files changes share spoke of changes, or of the figure alone: {}",
+            said_to("FLAKER")
+        );
+        let open = |ledger: &[Entry]| -> BTreeSet<String> {
+            ledger
+                .iter()
+                .filter(|e| e.open)
+                .filter_map(|e| e.owner.clone())
+                .collect()
+        };
+        let asked = |these: &[&str]| -> BTreeSet<String> {
+            these.iter().map(|owner| (*owner).to_owned()).collect()
+        };
+        // Both figures are still past their targets.
+        wide.behind.remove(0);
+        file(
+            &mut ledger,
+            &[wide.clone(), shared.clone()],
+            "2026-12-06",
+            4600,
+        );
+        assert_eq!(
+            open(&ledger),
+            asked(&["FLAKER", "NETTER"]),
+            "an owner the median names no change of stayed asked of it, or another's ask closed"
+        );
+        // The median unread, and the shared file now in another's folder.
+        wide.target = None;
+        wide.behind.clear();
+        shared.behind = vec!["flake.nix: 5 of 20 changes · SHARER".to_owned()];
+        file(&mut ledger, &[wide, shared], "2026-12-06", 8200);
+        assert_eq!(
+            open(&ledger),
+            asked(&["NETTER", "SHARER"]),
+            "an hour that couldn't read the median closed its drag, or the shared file's \
+             last owner stayed asked with none of theirs named"
         );
     }
 

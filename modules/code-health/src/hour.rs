@@ -4,11 +4,16 @@
 //! those holding more than the day before first, what each of those holds
 //! by who owns it, and the one furthest past its target. It's
 //! `hour.json`, rewritten whole each hour, so it always says this hour and
-//! the last.
+//! the last. A measure a read left out is in it too, with why and no
+//! figure (see `unread`), so its reader can tell it from one that had
+//! nothing to count, which isn't. What a measure of the merges names
+//! goes by owner as `placed` says, not by what gained.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
+
+use crate::merges::Named;
 
 /// How many of a measure's files the hour names; the day's named file
 /// holds the rest.
@@ -22,7 +27,7 @@ pub const DAYS: usize = 7;
 /// The measures of the day's merges, which swing with how many merged
 /// and what, so their lowest says nothing of what's kept; they're held
 /// only to the target set.
-const SWINGING: [&str; 3] = ["edit-to-merge", "files-per-change", "shared-files"];
+const SWINGING: [&str; 3] = crate::merges::MEASURES;
 
 /// The folders a repository's owners are given that own nothing, which
 /// is always a mistake, so it's held to none where no target is set.
@@ -129,6 +134,139 @@ pub fn hour(
     json!({"at": at, "measures": measures, "worst": worst})
 }
 
+/// Adds to `hour` each measure a read left out, by repository, as
+/// `left` has them with why: its repository, its name, a `now` of null,
+/// its owner as `judged` names one, and the why as `unread`. It has no
+/// figure, so it's held to no target and is never the worst; what it
+/// says is that the hour couldn't look, where a measure not in the hour
+/// at all had nothing to count. Cadence closes an ask a day after its
+/// measure goes from an hour that holds its repository's others, as one
+/// its source dropped, so a measure only absent while unread lost its
+/// ask with no fix shown (G9XNTT, 6 December). One the hour holds a
+/// figure for isn't added, whatever `left` says of it.
+pub fn unread(
+    hour: &mut Value,
+    left: &BTreeMap<String, BTreeMap<&'static str, String>>,
+    judged: &BTreeMap<String, Judged>,
+) {
+    let Some(measures) = hour["measures"].as_array_mut() else {
+        return;
+    };
+    for (repo, left) in left {
+        let judged = judged.get(repo);
+        for (measure, why) in left {
+            let read = |each: &Value| each["repo"] == *repo && each["measure"] == *measure;
+            if measures.iter().any(read) {
+                continue;
+            }
+            let owner =
+                judged.and_then(|judged| judged.owners.get(*measure).or(judged.owner.as_ref()));
+            measures.push(json!({
+                "repo": repo,
+                "measure": measure,
+                "now": null,
+                "owner": owner,
+                "unread": why,
+            }));
+        }
+    }
+}
+
+/// Says whose each entry of a merges' measure is, in its `by_owner`,
+/// from what places it (see `merges::Named`), in place of what `hour`
+/// gave it by the files that gained. A change is named by its merge and
+/// title, which no folder holds, so each went to the measure's owner,
+/// who was asked of changes to other owners' folders: on 6 December
+/// cadence asked its keeper of three, 39 of one's files the launcher's.
+/// And a file shared day after day gained nothing, so its owner was
+/// never named.
+///
+/// An entry with a figure of its own is said only when that is past
+/// the measure's target, as the changes behind a median past it are;
+/// one with none, a shared file, always. It is whose folders hold most
+/// of the files that place it, each file its deepest folder's of the
+/// repository's `folders`, else the measure's owner; the measure's
+/// owner too where two hold as many. Each owner is given at most
+/// `FILES`, in the measure's order, and the hour's worst says the same.
+pub fn placed(
+    hour: &mut Value,
+    placed: &BTreeMap<String, BTreeMap<&'static str, Vec<Named>>>,
+    judged: &BTreeMap<String, Judged>,
+) {
+    let unjudged = Judged::default();
+    let worst = (
+        hour["worst"]["repo"].clone(),
+        hour["worst"]["measure"].clone(),
+    );
+    let mut worst_says = None;
+    for each in hour["measures"].as_array_mut().into_iter().flatten() {
+        let (Some(repo), Some(measure)) = (each["repo"].as_str(), each["measure"].as_str()) else {
+            continue;
+        };
+        let Some(named) = placed.get(repo).and_then(|placed| placed.get(measure)) else {
+            continue;
+        };
+        let judged = judged.get(repo).unwrap_or(&unjudged);
+        let owner = judged.owners.get(measure).or(judged.owner.as_ref());
+        let target = each["target"].as_f64();
+        let mut whose: BTreeMap<&String, Vec<&String>> = BTreeMap::new();
+        for one in named {
+            let behind = one
+                .own
+                .is_none_or(|own| target.is_some_and(|target| own > target));
+            let Some(holder) = holder(&one.files, &judged.folders, owner).filter(|_| behind) else {
+                continue;
+            };
+            let theirs = whose.entry(holder).or_default();
+            if theirs.len() < FILES {
+                theirs.push(&one.entry);
+            }
+        }
+        let whose = json!(whose);
+        if each["repo"] == worst.0 && each["measure"] == worst.1 {
+            worst_says = Some(whose.clone());
+        }
+        each["by_owner"] = whose;
+    }
+    if let Some(whose) = worst_says {
+        hour["worst"]["by_owner"] = whose;
+    }
+}
+
+/// Who holds most of `files`, each its deepest folder's owner of
+/// `folders`, else `owner`: `owner` where two hold as many, or the
+/// first of them where there is none, and nobody where no file has
+/// either.
+fn holder<'a>(
+    files: &[String],
+    folders: &'a BTreeMap<String, String>,
+    owner: Option<&'a String>,
+) -> Option<&'a String> {
+    let mut held: BTreeMap<&String, usize> = BTreeMap::new();
+    for file in files {
+        if let Some(whose) = deepest(folders, file).or(owner) {
+            *held.entry(whose).or_default() += 1;
+        }
+    }
+    let most = held.values().copied().max()?;
+    let mut leading = held.into_iter().filter(|(_, count)| *count == most);
+    let first = leading.next().map(|(whose, _)| whose);
+    if leading.next().is_some() {
+        owner.or(first)
+    } else {
+        first
+    }
+}
+
+/// The owner of the deepest folder of `folders` that holds `file`.
+fn deepest<'a>(folders: &'a BTreeMap<String, String>, file: &str) -> Option<&'a String> {
+    folders
+        .iter()
+        .filter(|(folder, _)| holds(folder, file))
+        .max_by_key(|(folder, _)| folder.len())
+        .map(|(_, whose)| whose)
+}
+
 /// The lowest figure `days` held for a measure two records in a row, the
 /// higher of each two, so one odd read doesn't lower it; of the records
 /// from `since` on, when its target was set that day.
@@ -187,12 +325,7 @@ fn by_owner<'a>(
         if !gained.contains(file) {
             continue;
         }
-        let within = |folder: &&String| holds(folder, file);
-        let deepest = folders
-            .iter()
-            .filter(|(folder, _)| within(folder))
-            .max_by_key(|(folder, _)| folder.len());
-        if let Some(whose) = deepest.map(|(_, whose)| whose).or(owner) {
+        if let Some(whose) = deepest(folders, file).or(owner) {
             each.entry(whose.clone()).or_default().push(entry);
         }
     }
@@ -247,466 +380,4 @@ fn was(before: Option<&Value>, repo: &str, measure: &str) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::measure::NAMED;
-
-    #[test]
-    fn a_folder_owned_but_holding_no_file_is_astray() {
-        let folders: BTreeMap<String, String> = [
-            ("modules/net", "someone"),
-            ("modules/ne", "a typo"),
-            ("modules/gone", "another"),
-            ("modules/net/switch", "a third"),
-            (
-                "modules/odd:name",
-                "a fourth, whose entries by_owner cuts at the colon",
-            ),
-            ("", "a fifth, given the empty folder"),
-        ]
-        .into_iter()
-        .map(|(folder, whose)| (folder.to_owned(), whose.to_owned()))
-        .collect();
-        let paths = [
-            "modules/net/home.nix".to_owned(),
-            "modules/net/switch/main.rs".to_owned(),
-            "modules/gone.nix".to_owned(),
-            "modules/odd:name/home.nix".to_owned(),
-        ];
-        assert_eq!(
-            astray(&folders, &paths),
-            ["", "modules/gone", "modules/ne", "modules/odd:name"],
-            "a folder by_owner gives entries to was called astray, or one it gives none wasn't"
-        );
-    }
-
-    fn figures(
-        each: &[(&str, &'static str, f64)],
-    ) -> BTreeMap<String, BTreeMap<&'static str, f64>> {
-        let mut figures: BTreeMap<String, BTreeMap<&'static str, f64>> = BTreeMap::new();
-        for (repo, measure, figure) in each {
-            figures
-                .entry((*repo).to_owned())
-                .or_default()
-                .insert(measure, *figure);
-        }
-        figures
-    }
-
-    fn judged(targets: &[(&str, f64)], owner: Option<&str>) -> Judged {
-        Judged {
-            targets: targets
-                .iter()
-                .map(|(measure, figure)| ((*measure).to_owned(), *figure))
-                .collect(),
-            owner: owner.map(str::to_owned),
-            ..Judged::default()
-        }
-    }
-
-    /// The hour of `read` and `named`, with no targets or hour before, since
-    /// the day `earlier` counted by file.
-    fn since_earlier(
-        read: &BTreeMap<String, BTreeMap<&'static str, f64>>,
-        named: &BTreeMap<String, BTreeMap<&'static str, Vec<String>>>,
-        earlier: &Value,
-    ) -> Value {
-        hour(
-            "now",
-            read,
-            named,
-            &BTreeMap::new(),
-            None,
-            Some(earlier),
-            &[],
-        )
-    }
-
-    /// `records`, each a day's, dated from 24 November 2026 a day apart.
-    fn dated(records: Vec<Value>) -> Vec<(jiff::civil::Date, Value)> {
-        let first = jiff::civil::date(2026, 11, 24);
-        records
-            .into_iter()
-            .zip(0..)
-            .map(|(record, after)| (first + jiff::Span::new().days(after), record))
-            .collect()
-    }
-
-    fn measure<'a>(hour: &'a Value, repo: &str, measure: &str) -> &'a Value {
-        hour["measures"]
-            .as_array()
-            .expect("no measures")
-            .iter()
-            .find(|each| each["repo"] == repo && each["measure"] == measure)
-            .unwrap_or_else(|| panic!("{repo}'s {measure} wasn't in the hour"))
-    }
-
-    #[test]
-    fn each_measure_says_its_target_the_hour_before_its_owner_and_files() {
-        let read = figures(&[
-            ("core", "long-files", 98.0),
-            ("core", "suppressions", 487.0),
-        ]);
-        let named = BTreeMap::from([(
-            "core".to_owned(),
-            BTreeMap::from([(
-                "long-files",
-                (0..30).map(|n| format!("f{n}.rs")).collect::<Vec<_>>(),
-            )]),
-        )]);
-        let mut core = judged(&[("long-files", 96.0)], Some("someone"));
-        core.owners
-            .insert("suppressions".to_owned(), "another".to_owned());
-        let judged = BTreeMap::from([("core".to_owned(), core)]);
-        let before = json!({"at": "then", "measures": [
-            {"repo": "core", "measure": "long-files", "now": 97.0},
-        ]});
-        let hour = hour("now", &read, &named, &judged, Some(&before), None, &[]);
-        assert_eq!(hour["at"], "now", "the hour didn't say when it was read");
-        let long = measure(&hour, "core", "long-files");
-        assert_eq!(
-            (&long["now"], &long["target"], &long["was"], &long["owner"]),
-            (&json!(98.0), &json!(96.0), &json!(97.0), &json!("someone")),
-            "a measure's figure, target, hour before or owner was lost: {long}"
-        );
-        assert_eq!(
-            long["files"].as_array().map(Vec::len),
-            Some(FILES),
-            "the hour didn't name the first of a measure's files: {long}"
-        );
-        let suppressions = measure(&hour, "core", "suppressions");
-        assert_eq!(
-            (&suppressions["target"], &suppressions["was"]),
-            (&Value::Null, &Value::Null),
-            "a measure with no target or no hour before wasn't said as none: {suppressions}"
-        );
-        assert_eq!(
-            suppressions["owner"], "another",
-            "a measure's own owner didn't come before its repository's"
-        );
-        assert_eq!(
-            suppressions["files"],
-            json!([]),
-            "a measure naming nothing didn't say so"
-        );
-    }
-
-    #[test]
-    fn the_worst_is_furthest_past_its_target_for_its_size() {
-        // 7,227 lines past 7,000 is 3% over; 43 tests past 21 is double.
-        let read = figures(&[
-            ("core", "duplicated-lines", 7227.0),
-            ("core", "quarantined-tests", 43.0),
-            ("core", "suppressions", 900.0),
-            ("pi", "long-files", 1.0),
-        ]);
-        let judged = BTreeMap::from([
-            (
-                "core".to_owned(),
-                judged(
-                    &[("duplicated-lines", 7000.0), ("quarantined-tests", 21.0)],
-                    None,
-                ),
-            ),
-            ("pi".to_owned(), judged(&[("long-files", 0.0)], None)),
-        ]);
-        let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, &[]);
-        assert_eq!(
-            (&hour["worst"]["repo"], &hour["worst"]["measure"]),
-            (&json!("core"), &json!("quarantined-tests")),
-            "the worst wasn't the measure furthest past its target: {}",
-            hour["worst"]
-        );
-        assert_eq!(
-            hour["worst"]["owner"],
-            Value::Null,
-            "a measure no one owns was given an owner"
-        );
-    }
-
-    #[test]
-    fn a_stray_owner_is_held_to_none_unless_a_target_is_set() {
-        let read = figures(&[
-            ("core", STRAY_OWNERS, 1.0),
-            ("pi", STRAY_OWNERS, 0.0),
-            ("set", STRAY_OWNERS, 1.0),
-        ]);
-        let judged = BTreeMap::from([("set".to_owned(), judged(&[(STRAY_OWNERS, 2.0)], None))]);
-        let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, &[]);
-        let targets =
-            ["core", "pi", "set"].map(|repo| &measure(&hour, repo, STRAY_OWNERS)["target"]);
-        assert_eq!(
-            targets,
-            [&json!(0.0), &json!(0.0), &json!(2.0)],
-            "a stray owner wasn't held to none, or a target set for it was lost"
-        );
-        assert_eq!(
-            (&hour["worst"]["repo"], &hour["worst"]["measure"]),
-            (&json!("core"), &json!(STRAY_OWNERS)),
-            "a stray owner with no target set wasn't the worst: {}",
-            hour["worst"]
-        );
-    }
-
-    #[test]
-    fn no_measure_is_worst_when_none_is_past_its_target() {
-        let read = figures(&[
-            ("core", "long-files", 96.0),
-            ("core", "suppressions", 900.0),
-        ]);
-        let judged = BTreeMap::from([("core".to_owned(), judged(&[("long-files", 96.0)], None))]);
-        let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, &[]);
-        assert_eq!(
-            hour["worst"],
-            Value::Null,
-            "a measure at its target, or with none, was called the worst"
-        );
-    }
-
-    #[test]
-    fn an_hour_before_that_cant_be_read_leaves_was_unsaid() {
-        let read = figures(&[("core", "long-files", 96.0)]);
-        let before = json!({"measures": "not a list"});
-        let hour = hour(
-            "now",
-            &read,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            Some(&before),
-            None,
-            &[],
-        );
-        assert_eq!(
-            measure(&hour, "core", "long-files")["was"],
-            Value::Null,
-            "an hour before out of shape gave a figure"
-        );
-    }
-
-    #[test]
-    fn what_a_file_gained_since_the_day_before_is_named_first() {
-        let read = figures(&[("core", "suppressions", 4.0), ("core", "tf-invalid", 1.0)]);
-        let named = BTreeMap::from([(
-            "core".to_owned(),
-            BTreeMap::from([
-                (
-                    "suppressions",
-                    ["a.sh:3", "b.rs:4", "b.rs:9", "c.py:2"]
-                        .map(str::to_owned)
-                        .to_vec(),
-                ),
-                ("tf-invalid", vec!["ws: Missing provider".to_owned()]),
-            ]),
-        )]);
-        let earlier = json!({"core": {"suppressions": {"a.sh": 1, "b.rs": 1}, "tf-invalid": 3}});
-        let hour = since_earlier(&read, &named, &earlier);
-        assert_eq!(
-            measure(&hour, "core", "suppressions")["files"],
-            json!(["b.rs:4", "b.rs:9", "c.py:2", "a.sh:3"]),
-            "what files gained since the day before wasn't named first, in order"
-        );
-        assert_eq!(
-            measure(&hour, "core", "tf-invalid")["files"],
-            json!(["ws: Missing provider"]),
-            "an earlier record out of shape lost a measure's files"
-        );
-    }
-
-    #[test]
-    fn a_file_past_the_days_named_is_named_first_when_it_gained() {
-        let read = figures(&[("core", "suppressions", 251.0)]);
-        let mut every: Vec<String> = (0..250).map(|line| format!("a.rs:{line}")).collect();
-        every.push("z.rs:1".to_owned());
-        let named =
-            BTreeMap::from([("core".to_owned(), BTreeMap::from([("suppressions", every)]))]);
-        let earlier = json!({"core": {"suppressions": {"a.rs": 250}}});
-        let hour = since_earlier(&read, &named, &earlier);
-        assert_eq!(
-            measure(&hour, "core", "suppressions")["files"][0],
-            "z.rs:1",
-            "a file past the first {NAMED} names wasn't named first when it gained"
-        );
-    }
-
-    #[test]
-    fn each_gained_entry_goes_to_the_owner_of_its_deepest_folder() {
-        let read = figures(&[("core", "suppressions", 5.0)]);
-        let entries = [
-            "modules/net/a.rs:1",
-            "modules/net/switch/b.py:2",
-            "modules/netting.rs:3",
-            "c.sh:4",
-            "old.rs:5",
-        ];
-        let named = BTreeMap::from([(
-            "core".to_owned(),
-            BTreeMap::from([("suppressions", entries.map(str::to_owned).to_vec())]),
-        )]);
-        let mut core = judged(&[], Some("me"));
-        core.folders = BTreeMap::from([
-            ("modules/net".to_owned(), "net".to_owned()),
-            ("modules/net/switch".to_owned(), "switch".to_owned()),
-        ]);
-        let judged = BTreeMap::from([("core".to_owned(), core)]);
-        let earlier = json!({"core": {"suppressions": {"old.rs": 1}}});
-        let hour = hour("now", &read, &named, &judged, None, Some(&earlier), &[]);
-        assert_eq!(
-            measure(&hour, "core", "suppressions")["by_owner"],
-            json!({
-                "net": ["modules/net/a.rs:1"],
-                "switch": ["modules/net/switch/b.py:2"],
-                "me": ["modules/netting.rs:3", "c.sh:4"],
-            }),
-            "a gained entry wasn't given to its deepest folder's owner, or the measure's"
-        );
-    }
-
-    #[test]
-    fn with_no_counts_the_day_before_no_owner_is_given_entries() {
-        let read = figures(&[("core", "suppressions", 1.0)]);
-        let named = BTreeMap::from([(
-            "core".to_owned(),
-            BTreeMap::from([("suppressions", vec!["a.rs:1".to_owned()])]),
-        )]);
-        let judged = BTreeMap::from([("core".to_owned(), judged(&[], Some("me")))]);
-        let hour = hour("now", &read, &named, &judged, None, None, &[]);
-        assert_eq!(
-            measure(&hour, "core", "suppressions").get("by_owner"),
-            None,
-            "entries were given owners with nothing to say what they gained"
-        );
-    }
-
-    #[test]
-    fn a_figure_held_two_days_running_is_the_lowest_held() {
-        let days = |each: &[Option<f64>]| {
-            dated(
-                each.iter()
-                    .map(|figure| figure.map_or(json!({}), |f| json!({"core": {"long-files": f}})))
-                    .collect(),
-            )
-        };
-        let cases = [
-            (
-                days(&[Some(10.0), Some(10.0), Some(0.0), Some(0.0)]),
-                Some(0.0),
-            ),
-            (
-                days(&[Some(10.0), Some(0.0), Some(10.0), Some(0.0)]),
-                Some(10.0),
-            ),
-            (days(&[Some(9.0), None, Some(3.0)]), None),
-            (days(&[Some(4.0)]), None),
-        ];
-        for (given, lowest) in cases {
-            assert_eq!(
-                held(&given, None, "core", "long-files"),
-                lowest,
-                "the lowest held two records running wasn't found in {given:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_target_ratchets_down_to_what_was_held_but_not_a_merges_figure() {
-        let read = figures(&[
-            ("dots", "duplicated-lines", 3.0),
-            ("dots", "edit-to-merge", 3.0),
-        ]);
-        let set = judged(&[("duplicated-lines", 10.0), ("edit-to-merge", 10.0)], None);
-        let judged = BTreeMap::from([("dots".to_owned(), set)]);
-        let day = json!({"dots": {"duplicated-lines": 0.0, "edit-to-merge": 1.0}});
-        let hour = hour(
-            "now",
-            &read,
-            &BTreeMap::new(),
-            &judged,
-            None,
-            None,
-            &dated(vec![day.clone(), day]),
-        );
-        let lines = measure(&hour, "dots", "duplicated-lines");
-        assert_eq!(
-            (&lines["target"], &lines["set"]),
-            (&json!(0.0), &json!(10.0)),
-            "the target wasn't ratcheted to what was held, beside the one set"
-        );
-        assert_eq!(
-            hour["worst"]["measure"], "duplicated-lines",
-            "a figure past its ratcheted target wasn't the worst"
-        );
-        let merges = measure(&hour, "dots", "edit-to-merge");
-        assert_eq!(
-            (&merges["target"], merges.get("set")),
-            (&json!(10.0), None),
-            "a merges figure was ratcheted"
-        );
-    }
-
-    #[test]
-    fn a_target_set_on_a_day_ratchets_only_by_the_records_from_then() {
-        let read = figures(&[
-            ("core", "duplicated-lines", 10761.0),
-            ("core", "suppressions", 565.0),
-        ]);
-        let mut core = judged(
-            &[("duplicated-lines", 10761.0), ("suppressions", 564.0)],
-            None,
-        );
-        core.set_on.insert(
-            "duplicated-lines".to_owned(),
-            jiff::civil::date(2026, 11, 27),
-        );
-        let judged = BTreeMap::from([("core".to_owned(), core)]);
-        // 24 to 27 November, lower before the 27th, the day it was set.
-        let day = |lines: f64| json!({"core": {"duplicated-lines": lines, "suppressions": 539.0}});
-        let days = dated(vec![day(10598.0), day(10598.0), day(10650.0), day(10761.0)]);
-        let target = |days: &[(jiff::civil::Date, Value)], measure: &str| {
-            let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, days);
-            hour_target(&hour, measure)
-        };
-        assert_eq!(
-            target(&days, "duplicated-lines"),
-            json!(10761.0),
-            "a target set on a day was undercut by the records before it"
-        );
-        assert_eq!(
-            target(&days, "suppressions"),
-            json!(539.0),
-            "a target with no day set wasn't ratcheted by every record"
-        );
-        // Then lower on the set day itself and the day after, which a
-        // ratchet keeps, the set day's record among those it reads.
-        let mut lower = days[..3].to_vec();
-        lower.push((jiff::civil::date(2026, 11, 27), day(10700.0)));
-        lower.push((jiff::civil::date(2026, 11, 28), day(10700.0)));
-        assert_eq!(
-            target(&lower, "duplicated-lines"),
-            json!(10700.0),
-            "a figure held lower from the day it was set, that day's own record \
-             among them, didn't lower its target"
-        );
-    }
-
-    fn hour_target(hour: &Value, measure_named: &str) -> Value {
-        measure(hour, "core", measure_named)["target"].clone()
-    }
-
-    #[test]
-    fn a_note_is_said_only_on_the_measure_it_names() {
-        let read = figures(&[("dots", "suppressions", 9.0), ("dots", "long-files", 9.0)]);
-        let mut set = judged(&[("suppressions", 9.0)], None);
-        set.notes
-            .insert("suppressions".to_owned(), "held where it is".to_owned());
-        let judged = BTreeMap::from([("dots".to_owned(), set)]);
-        let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, &[]);
-        assert_eq!(
-            (
-                measure(&hour, "dots", "suppressions").get("note"),
-                measure(&hour, "dots", "long-files").get("note"),
-            ),
-            (Some(&json!("held where it is")), None),
-            "a note was lost, or said on a measure it doesn't name"
-        );
-    }
-}
+mod tests;

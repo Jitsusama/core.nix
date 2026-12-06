@@ -49,28 +49,53 @@ const WEEK: i64 = 7 * DAY;
 ///
 /// What couldn't be read is the error, in words that say which
 /// measures it left out: a week unread leaves out files-per-change
-/// alone, the other two being put already.
+/// alone, the other two being put already. Each measure left out is
+/// also said in `health` as unread, with why, so the hour carries it:
+/// a measure merely absent from an hour that holds the repository's
+/// others reads, a day on, as one its source dropped, and the ask
+/// open on it closes with no fix shown. One with nothing to judge, as
+/// on a day nothing merged, is still absent, and its ask closes so.
 pub fn put(
     health: &mut Health,
     now: i64,
     read: impl Fn(i64, i64, usize) -> Result<Vec<Merged>, String>,
 ) -> Result<(), String> {
     let (since, back) = (now - DAY, now - WEEK);
-    let merged =
-        read(since, back, FEWEST_READ).map_err(|error| format!("merges left out: {error}"))?;
-    let mut keep = |measure: &'static str, found: Option<(f64, Vec<String>)>| {
+    let merged = read(since, back, FEWEST_READ).map_err(|error| {
+        for measure in MEASURES {
+            health.left(measure, &error);
+        }
+        format!("merges left out: {error}")
+    })?;
+    let mut keep = |measure: &'static str, found: Option<(f64, Vec<Named>)>| {
         if let Some((figure, named)) = found {
+            let entries = named.iter().map(|one| one.entry.clone()).collect();
             health.figures.insert(measure, figure);
-            health.named.insert(measure, named);
+            health.named.insert(measure, entries);
+            health.placed.insert(measure, named);
         }
     };
-    keep("edit-to-merge", edit_to_merge(&merged));
-    keep("shared-files", shared_files(&merged));
-    let wide = files_per_change(&merged, since, || read(back, back, 0))
-        .map_err(|error| format!("files-per-change left out, its week unread: {error}"))?;
-    keep("files-per-change", wide);
+    keep(EDIT_TO_MERGE, edit_to_merge(&merged));
+    keep(SHARED_FILES, shared_files(&merged));
+    match files_per_change(&merged, since, || read(back, back, 0)) {
+        Ok(wide) => keep(FILES_PER_CHANGE, wide),
+        Err(error) => {
+            health.left(FILES_PER_CHANGE, &format!("its week unread: {error}"));
+            return Err(format!(
+                "files-per-change left out, its week unread: {error}"
+            ));
+        }
+    }
     Ok(())
 }
+
+/// The measures of a repository's merges, as the hour names them.
+const EDIT_TO_MERGE: &str = "edit-to-merge";
+const SHARED_FILES: &str = "shared-files";
+const FILES_PER_CHANGE: &str = "files-per-change";
+
+/// Each of them, which a day of merges unread leaves out together.
+pub const MEASURES: [&str; 3] = [EDIT_TO_MERGE, FILES_PER_CHANGE, SHARED_FILES];
 
 /// A change merged into the line read: its merge commit, its title, when
 /// its first commit was authored and when it merged, in Unix seconds, and
@@ -81,6 +106,20 @@ pub struct Merged {
     pub title: String,
     pub first: i64,
     pub landed: i64,
+    pub files: Vec<String>,
+}
+
+/// An entry a measure of the merges names, with what says whose it is:
+/// its own figure, which the hour holds to the measure's target, and the
+/// files that place it. A change's are its files of behaviour, or all
+/// it touched where none is; a shared file's is its own path, and it
+/// has no figure of its own, each being one of its measure's count. A
+/// change is named by its merge and title, which no folder holds, so
+/// without these every one went to the measure's owner.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Named {
+    pub entry: String,
+    pub own: Option<f64>,
     pub files: Vec<String>,
 }
 
@@ -101,7 +140,7 @@ const FEWEST: usize = 5;
 
 /// How many files the day's changes shared, and each with how many of
 /// them touched it, most first; none when nothing merged.
-pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
+pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
     if merged.is_empty() {
         return None;
     }
@@ -116,9 +155,13 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
         .filter(|(_, times)| *times >= FEWEST && times * SHARE >= merged.len())
         .collect();
     shared.sort_by_key(|(_, times)| std::cmp::Reverse(*times));
-    let named: Vec<String> = shared
+    let named: Vec<Named> = shared
         .iter()
-        .map(|(file, times)| format!("{file}: {times} of {} changes", merged.len()))
+        .map(|(file, times)| Named {
+            entry: format!("{file}: {times} of {} changes", merged.len()),
+            own: None,
+            files: vec![(*file).to_owned()],
+        })
         .collect();
     let count = u32::try_from(shared.len()).unwrap_or(u32::MAX);
     Some((f64::from(count), named))
@@ -129,17 +172,22 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 /// test or a note read as behaviour asks its owner a question, where
 /// behaviour read as either hides the drift this is kept for.
 ///
-/// Its tests don't: a file under a folder named `tests` or
-/// `__tests__`, Go's `x_test.go`, which the language builds for tests
-/// alone, and `x.test.ts` or `x.spec.ts`, with any of `SCRIPTS` for
-/// its `ts`. So too, where the file is a program's (see `PROGRAMS`),
-/// one under a folder named `test` and one named `tests` or `test`
-/// before its dot: `test` alone also names an environment, so
-/// `environments/test/main.tf` and `test.tfvars` are behaviour, as an
-/// interface's `openapi.spec.yaml` is. Nor do its notes, a `.md`
-/// whose whole name before that is `README`, in any case, or one of
-/// `NOTES` in capitals, as a repository writes its own documents, or a
-/// lock a tool wrote (`.lock`).
+/// Its tests don't: a file under a folder named `tests`, `__tests__`
+/// or `__snapshots__`, where a test kept beside its code has its
+/// snapshot written, Go's `x_test.go`, which the language builds for
+/// tests alone, and `x.test.ts` or `x.spec.ts`, with any of `SCRIPTS`
+/// for its `ts`. So too a program's file (see `PROGRAMS`) named `tests`
+/// before its dot. `test` alone, as a folder or a name, is no such
+/// mark: it also names an environment and a command, and the folder
+/// is one or the other for every file in it, so its script or its
+/// `test.rs` would be behaviour read as a test (G9XNTT, 6 December);
+/// an interface's `openapi.spec.yaml` is behaviour likewise. Nor do
+/// its notes, a `.md` whose whole name before that is `README`, in any
+/// case, or one of `NOTES` in capitals, as a repository writes its own
+/// documents. A `README.md` is set aside though code-health's own
+/// measures and an agent's digest read one: it is prose about the
+/// work far more often than what a program is run by. Nor does a lock
+/// a tool wrote: any `.lock`, and one of `LOCKS` by its whole name.
 ///
 /// Everything else is behaviour. A name that only mentions tests is:
 /// code-health's own `terraform_tests.rs` measures them, and nothing in
@@ -152,10 +200,14 @@ pub fn shared_files(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 /// `TODO.prompt.md` and `security.instructions.md`. What that
 /// costs is known: core's `x_tests.rs` and `x-test.sh` are counted, as
 /// are a check's wiring in `checks.nix`, what it proves, kept in a
-/// `.nix` file, its notes under `docs`, and a note about the work
-/// that a repository names in small letters (`changelog.md`); a file
-/// a program ships from under `tests` isn't, nor the rules core hands
-/// other repositories from there, nor a `README.md` a measure reads.
+/// `.nix` file, its notes under `docs`, a note about the work that a
+/// repository names in small letters (`changelog.md`), and the tests
+/// of a repository that keeps them under a folder named `test`, with
+/// their fixtures; a file a program ships from under `tests` isn't,
+/// nor the rules core hands other repositories from there, nor a
+/// `README.md` a measure reads. A file a change moved is two, the path
+/// it left and the one it took (see `git::merged`), so a change that
+/// only moves five reads ten wide.
 /// A file that keeps its tests beside its
 /// code is behaviour whichever of the two a change touched: what was
 /// changed inside a file isn't read.
@@ -169,27 +221,39 @@ pub fn behaves(path: &str) -> bool {
     let program = PROGRAMS.contains(&extension);
     let script = SCRIPTS.contains(&extension);
     let marked = dotted.rev().nth(1);
-    let tests = folders.any(|folder| match folder {
-        "tests" | "__tests__" => true,
-        "test" => program,
-        _ => false,
-    }) || (program && matches!(stem, "tests" | "test"))
+    let tests = folders.any(|folder| matches!(folder, "tests" | "__tests__" | "__snapshots__"))
+        || (program && stem == "tests")
         || name.ends_with("_test.go")
         || (script && matches!(marked, Some("test" | "spec")));
     // The three bytes of its `.md`, in whatever case, end its name.
     let whole = name.get(..name.len().saturating_sub(3)).unwrap_or(name);
     let note = extension == "md" && (whole.eq_ignore_ascii_case(README) || NOTES.contains(&whole));
-    !tests && !note && extension != "lock"
+    let lock = extension == "lock" || LOCKS.contains(&name);
+    !tests && !note && !lock
 }
+
+/// The locks a tool writes under a name that doesn't end in `.lock`,
+/// each by its whole name: a bump that moved one alone was read as a
+/// change of behaviour one file wide, so a day of them read as a
+/// design grown narrow.
+const LOCKS: [&str; 4] = [
+    ".terraform.lock.hcl",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "go.sum",
+];
 
 /// The extensions a `.test.` or `.spec.` before them marks a test by.
 const SCRIPTS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
 
-/// The extensions of a program's own files, which a folder or a file
-/// named `test` holds tests in: under any other, `test` may name an
-/// environment.
-const PROGRAMS: [&str; 15] = [
-    "rs", "go", "py", "rb", "sh", "java", "kt", "c", "h", "ts", "tsx", "js", "jsx", "mjs", "cjs",
+/// The extensions of a program's own files, which one named `tests`
+/// before its dot holds tests in: under any other, as `tests.toml`,
+/// the name says what the file is about. They are those `measure`
+/// reads as code, with `java`, `kt` and `jsx`, less `tf`, `nix` and
+/// `qml`, where a file named `tests` is as likely settings as tests.
+const PROGRAMS: [&str; 19] = [
+    "rs", "go", "py", "rb", "sh", "bash", "lua", "java", "kt", "c", "cc", "cpp", "h", "ts", "tsx",
+    "js", "jsx", "mjs", "cjs",
 ];
 
 /// A folder's own note, before `.md`, which is written in any case.
@@ -241,7 +305,7 @@ pub fn files_per_change(
     merged: &[Merged],
     since: i64,
     week: impl FnOnce() -> Result<Vec<Merged>, String>,
-) -> Result<Option<(f64, Vec<String>)>, String> {
+) -> Result<Option<(f64, Vec<Named>)>, String> {
     let behaving = |change: &&Merged| reach(change) > 0;
     let day: Vec<&Merged> = merged
         .iter()
@@ -267,7 +331,7 @@ pub fn files_per_change(
 
 /// The day's median minutes from first edit to merge, and each change
 /// with its minutes, slowest first; none when nothing merged.
-pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
+pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<Named>)> {
     let all: Vec<&Merged> = merged.iter().collect();
     ranked(
         &all,
@@ -278,12 +342,13 @@ pub fn edit_to_merge(merged: &[Merged]) -> Option<(f64, Vec<String>)> {
 
 /// The median of what `measure` gives each of `merged`, and each change
 /// with its own as `said` says it, most first; none when there are
-/// none, as when nothing merged.
+/// none, as when nothing merged. Each is placed by its files of
+/// behaviour, or by all it touched where it has none.
 fn ranked(
     merged: &[&Merged],
     measure: impl Fn(&Merged) -> f64,
     said: impl Fn(&Merged, f64) -> String,
-) -> Option<(f64, Vec<String>)> {
+) -> Option<(f64, Vec<Named>)> {
     let mut each: Vec<(f64, &Merged)> = merged
         .iter()
         .map(|change| (measure(change), *change))
@@ -299,7 +364,17 @@ fn ranked(
         .iter()
         .map(|(figure, change)| {
             let short = change.merge.get(..12).unwrap_or(&change.merge);
-            format!("{short} {}: {}", change.title, said(change, *figure))
+            let behaving = || change.files.iter().filter(|file| behaves(file));
+            let files: Vec<String> = if behaving().next().is_some() {
+                behaving().cloned().collect()
+            } else {
+                change.files.clone()
+            };
+            Named {
+                entry: format!("{short} {}: {}", change.title, said(change, *figure)),
+                own: Some(*figure),
+                files,
+            }
         })
         .collect();
     Some((median, named))
@@ -313,421 +388,4 @@ fn minutes(seconds: i64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn change(merge: &str, first: i64, landed: i64) -> Merged {
-        Merged {
-            merge: merge.to_owned(),
-            title: format!("Merge {merge}"),
-            first,
-            landed,
-            files: Vec::new(),
-        }
-    }
-
-    fn touching(files: &[&str]) -> Merged {
-        Merged {
-            files: files.iter().map(|file| (*file).to_owned()).collect(),
-            ..change("a", 0, 0)
-        }
-    }
-
-    /// A change touching `files` that landed at `landed`.
-    fn landing(landed: i64, files: &[&str]) -> Merged {
-        Merged {
-            landed,
-            ..touching(files)
-        }
-    }
-
-    /// The figure of a day whose week holds it alone.
-    fn alone(day: &[Merged]) -> Option<(f64, Vec<String>)> {
-        files_per_change(day, 0, || Ok(day.to_vec())).expect("the week couldn't be read")
-    }
-
-    /// A week that mustn't be asked for.
-    fn unasked() -> Result<Vec<Merged>, String> {
-        Err("the week was asked for".to_owned())
-    }
-
-    #[test]
-    fn a_file_a_tenth_of_the_days_changes_touched_is_shared() {
-        let mut day: Vec<Merged> = (0..40)
-            .map(|each| touching(&[&format!("own-{each}.rs")]))
-            .collect();
-        day.extend((0..5).map(|_| touching(&["table.nix", "list.json"])));
-        day.extend((0..5).map(|_| touching(&["table.nix"])));
-        day.extend((0..4).map(|_| touching(&["rare.md"])));
-        let (shared, named) = shared_files(&day).expect("54 merges said nothing");
-        assert!(
-            (shared - 1.0).abs() < f64::EPSILON,
-            "not only table.nix, 10 of 54, was shared: {shared}, {named:?}"
-        );
-        assert_eq!(
-            named,
-            ["table.nix: 10 of 54 changes"],
-            "the shared file wasn't named with its count"
-        );
-    }
-
-    #[test]
-    fn a_few_changes_share_no_file() {
-        let day: Vec<Merged> = (0..4).map(|_| touching(&["main.rs"])).collect();
-        let (shared, _) = shared_files(&day).expect("four merges said nothing");
-        assert!(shared.abs() < f64::EPSILON, "four changes shared {shared}");
-        assert_eq!(shared_files(&[]), None, "no merges gave a figure");
-    }
-
-    #[test]
-    fn the_figure_is_the_middle_change_and_each_is_named_slowest_first() {
-        let day = [
-            change("aaaaaaaaaaaaaaaa", 0, 600),
-            change("bbbbbbbbbbbbbbbb", 0, 3600),
-            change("cccccccccccccccc", 0, 1200),
-        ];
-        let (median, named) = edit_to_merge(&day).expect("three merges said nothing");
-        assert!(
-            (median - 20.0).abs() < f64::EPSILON,
-            "the median was {median}"
-        );
-        assert_eq!(
-            named,
-            [
-                "bbbbbbbbbbbb Merge bbbbbbbbbbbbbbbb: 60 min",
-                "cccccccccccc Merge cccccccccccccccc: 20 min",
-                "aaaaaaaaaaaa Merge aaaaaaaaaaaaaaaa: 10 min",
-            ],
-            "the changes weren't named slowest first"
-        );
-    }
-
-    #[test]
-    fn an_even_day_takes_the_two_middle_changes_mean() {
-        let day = [change("a", 0, 600), change("b", 0, 1800)];
-        let (median, _) = edit_to_merge(&day).expect("two merges said nothing");
-        assert!(
-            (median - 20.0).abs() < f64::EPSILON,
-            "the median was {median}"
-        );
-    }
-
-    #[test]
-    fn the_figure_is_the_middle_changes_files_and_the_widest_are_named() {
-        let mut day = vec![
-            touching(&["a.rs"]),
-            touching(&["a.rs", "b.rs", "c.rs", "d.rs"]),
-            touching(&["a.rs", "b.rs"]),
-        ];
-        day[1].merge = "bbbbbbbbbbbbbbbb".to_owned();
-        day[1].title = "Wide".to_owned();
-        let (median, named) = alone(&day).expect("three merges said nothing");
-        assert!(
-            (median - 2.0).abs() < f64::EPSILON,
-            "the median was {median}"
-        );
-        assert_eq!(
-            named.first().map(String::as_str),
-            Some("bbbbbbbbbbbb Wide: 4 of 4 files"),
-            "the widest change wasn't named first: {named:?}"
-        );
-        assert_eq!(alone(&[]), None, "no merges gave a figure");
-    }
-
-    /// The paths of `paths` read otherwise than `behaviour` says.
-    fn misread(paths: &[&str], behaviour: bool) -> Vec<String> {
-        paths
-            .iter()
-            .filter(|path| behaves(path) != behaviour)
-            .map(|path| (*path).to_owned())
-            .collect()
-    }
-
-    /// The tests that prove a change, the notes that say it and a lock
-    /// a tool wrote beside it are none of its behaviour, where their
-    /// names leave no doubt of what they are.
-    #[test]
-    fn a_file_named_beyond_doubt_a_test_a_note_or_a_lock_is_no_behaviour() {
-        let aside = [
-            "tests/vm/launcher.py",
-            "modules/cadence/tests/hour.rs",
-            "node/test/carry.rs",
-            "panels/__tests__/guard.ts",
-            "modules/cadence/src/hour/stuck/tests.rs",
-            "tools/reader/test.py",
-            "node/carry_test.go",
-            "panels/guard.test.ts",
-            "panels/guard.spec.tsx",
-            "panels/guard.test.mjs",
-            "README.md",
-            "modules/cadence/README.md",
-            "docs/Readme.md",
-            "readme.md",
-            "README.MD",
-            "CHANGELOG.md",
-            "CHANGES.md",
-            "HISTORY.md",
-            "LICENSE.md",
-            "LICENCE.md",
-            "NOTICE.md",
-            "AUTHORS.md",
-            "CONTRIBUTING.md",
-            "CODE_OF_CONDUCT.md",
-            "docs/SECURITY.md",
-            "TODO.md",
-            "tests/rules/held-counts.nix",
-            "modules/quickshell/tests/notice.qml",
-            "panels/__tests__/guard.snap",
-            "flake.lock",
-            "modules/cadence/Cargo.lock",
-        ];
-        assert_eq!(
-            misread(&aside, false),
-            Vec::<String>::new(),
-            "a test, a note or a lock was read as behaviour"
-        );
-    }
-
-    /// A name that only mentions tests, a `test` that may name an
-    /// environment, a `.md` by any name but a note's, and a name that
-    /// looks like one set aside are behaviour: read as tests or notes,
-    /// their drift would go unseen.
-    #[test]
-    fn a_name_that_leaves_doubt_is_behaviour() {
-        let behaviour = [
-            "modules/cadence/src/hour.rs",
-            "modules/cadence/checks.nix",
-            "modules/code-health/src/terraform_tests.rs",
-            "modules/code-health/src/attributes_tests.rs",
-            "node/src/speed_test.rs",
-            "tools/load_test.py",
-            "tools/test_reader.py",
-            "modules/reader/src/test_folder.rs",
-            "src/test_support/mod.rs",
-            "src/testing.rs",
-            "modules/mpv/keys-test.sh",
-            "node/carry_test.go.orig",
-            "modules/theme/SKILL.md",
-            "AGENTS.md",
-            "CLAUDE.md",
-            "node/PROTOCOL.md",
-            "GEMINI.md",
-            "prompts/SYSTEM.md",
-            "modules/neovim/KEYBINDINGS.md",
-            "docs/Design.md",
-            "README-dev.md",
-            "README.tmpl.md",
-            "TODO.prompt.md",
-            ".github/instructions/security.instructions.md",
-            "modules/review/prompts/security.md",
-            "prompts/todo.md",
-            "skills/release/changelog.md",
-            "Changelog.md",
-            "jobs/load.test.py",
-            "rules/guard.spec.rb",
-            "docs/\u{8a2d}\u{8a08}.md",
-            "api/openapi.spec.yaml",
-            "deploy/values.test.yaml",
-            "rpm/tool.spec.in",
-            ".env.test.local",
-            "settings.test.toml",
-            "environments/test/main.tf",
-            "overlays/test/kustomization.yaml",
-            "test.tfvars",
-            "tests.toml",
-            "panels/guard.test.d.ts",
-            "modules/review/prompts/good.md",
-            "docs/glossary.md",
-            "node/src/attest.rs",
-            "node/src/contests.rs",
-            "tools/latest_reader.py",
-            "tools/testbed/run.sh",
-            "panels/inspect.ts",
-            "panels/spec.ts",
-            "docs/protocol.txt",
-            "README",
-            "2026.md",
-            "Cargo.toml",
-            "lock",
-            "md",
-        ];
-        assert_eq!(
-            misread(&behaviour, true),
-            Vec::<String>::new(),
-            "behaviour was read as a test, a note or a lock"
-        );
-    }
-
-    #[test]
-    fn a_change_is_as_wide_as_its_behaviour_and_named_with_all_it_touched() {
-        let mut day = vec![
-            touching(&["src/a.rs", "src/a/tests.rs", "README.md", "Cargo.lock"]),
-            touching(&["flake.lock"]),
-            touching(&["tests/a.rs", "README.md"]),
-            touching(&["src/a.rs", "src/b.rs", "src/c.rs", "tests/c.rs"]),
-            touching(&["src/a.rs", "PROTOCOL.md", "README.md"]),
-        ];
-        day[0].title = "One".to_owned();
-        day[3].title = "Three".to_owned();
-        day[4].title = "Two".to_owned();
-        let (median, named) = alone(&day).expect("three changes of behaviour said nothing");
-        assert!(
-            (median - 2.0).abs() < f64::EPSILON,
-            "the median of one file, two and three was {median}"
-        );
-        assert_eq!(
-            named,
-            [
-                "a Three: 3 of 4 files",
-                "a Two: 2 of 3 files",
-                "a One: 1 of 4 files"
-            ],
-            "a change wasn't named with its files of behaviour out of all it touched, or one \
-             of none was named"
-        );
-        // A week of two changes of behaviour is no design to read: the
-        // wider would be half its figure, and alone all of it.
-        assert_eq!(
-            (alone(&day[..4]), alone(&day[3..4])),
-            (None, None),
-            "a week of one change of behaviour, or of two, gave a figure"
-        );
-        assert_eq!(
-            files_per_change(&day[1..3], 0, unasked),
-            Ok(None),
-            "a day whose changes touched no behaviour gave a figure, or asked for its week"
-        );
-    }
-
-    /// A day of two changes of behaviour among ten lock moves: read
-    /// alone, the wide one and the narrow one are its whole figure.
-    #[test]
-    fn a_day_of_few_changes_of_behaviour_reads_the_weeks_newest_ten_of_them() {
-        let since = 1_000;
-        let mut day = vec![
-            landing(
-                2_100,
-                &[
-                    "a.rs", "b.rs", "c.rs", "d.rs", "e.rs", "f.rs", "g.rs", "h.rs",
-                ],
-            ),
-            landing(2_000, &["a.rs", "README.md"]),
-        ];
-        day.extend((0..10).map(|each| landing(1_900 - each, &["flake.lock"])));
-        let mut week = day.clone();
-        week.extend((0..12).map(|each| landing(900 - each, &["a.rs", "b.rs", "tests/a.rs"])));
-        week.last_mut()
-            .expect("a week")
-            .files
-            .push("c.rs".to_owned());
-        let (median, named) = files_per_change(&day, since, || Ok(week.clone()))
-            .expect("the week wasn't read")
-            .expect("two changes of behaviour said nothing");
-        assert!(
-            (median - 2.0).abs() < f64::EPSILON,
-            "a day of two changes of behaviour wasn't read as the week's newest ten: {median}"
-        );
-        assert_eq!(
-            (named.len(), named.first().map(String::as_str)),
-            (10, Some("a Merge a: 8 of 8 files")),
-            "not the newest ten of behaviour, the day's widest first: {named:?}"
-        );
-        assert_eq!(
-            files_per_change(&day, since, unasked),
-            Err("the week was asked for".to_owned()),
-            "a week that couldn't be read left the day's few to stand for it"
-        );
-        // Ten of the day's own are read as they are, the week unasked.
-        let busy: Vec<Merged> = (0..10)
-            .map(|each| landing(2_000 + each, &["a.rs"]))
-            .collect();
-        let whole = files_per_change(&busy, since, unasked).expect("its week was asked for");
-        assert!(
-            whole.is_some_and(
-                |(median, named)| (median - 1.0).abs() < f64::EPSILON && named.len() == 10
-            ),
-            "a day of ten changes of behaviour wasn't read as itself"
-        );
-        // What git widened a quiet day to is older than the day: a day
-        // whose own change touched no behaviour has no figure.
-        let quiet = [landing(2_000, &["flake.lock"]), landing(500, &["a.rs"])];
-        assert_eq!(
-            files_per_change(&quiet, since, unasked),
-            Ok(None),
-            "an older change spoke for a day with none of behaviour"
-        );
-    }
-
-    /// What `put` asks for: the day, widened to its fewest no further
-    /// back than a week, and the week whole only for a day of few
-    /// changes of behaviour, which is then read by it.
-    #[test]
-    fn a_day_of_few_is_given_its_week_and_a_week_unread_leaves_out_its_measure_alone() {
-        let now = 10 * WEEK;
-        let (since, back) = (now - DAY, now - WEEK);
-        let day = vec![
-            landing(now - 10, &["a.rs", "b.rs", "c.rs", "d.rs"]),
-            landing(now - 20, &["flake.lock"]),
-        ];
-        let mut week = day.clone();
-        week.extend((0..9).map(|each| landing(since - 10 - each, &["a.rs", "tests/a.rs"])));
-        let asked = std::cell::RefCell::new(Vec::new());
-        let read = |from: i64, to: i64, fewest: usize| {
-            asked.borrow_mut().push((from, to, fewest));
-            Ok(if from == since {
-                day.clone()
-            } else {
-                week.clone()
-            })
-        };
-        let mut health = Health::default();
-        assert_eq!(put(&mut health, now, read), Ok(()), "a read failed");
-        assert_eq!(
-            *asked.borrow(),
-            [(since, back, FEWEST_READ), (back, back, 0)],
-            "not the day first and then the week whole"
-        );
-        let wide = health.figures.get("files-per-change");
-        assert!(
-            wide.is_some_and(|files| (files - 1.0).abs() < f64::EPSILON),
-            "a day of one wide change wasn't read by its week's ten: {wide:?}"
-        );
-        let unread = |from: i64, _: i64, _: usize| {
-            if from == since {
-                Ok(day.clone())
-            } else {
-                Err("git said no".to_owned())
-            }
-        };
-        let mut health = Health::default();
-        assert_eq!(
-            put(&mut health, now, unread),
-            Err("files-per-change left out, its week unread: git said no".to_owned()),
-            "a week unread wasn't said as the one measure left out"
-        );
-        let kept: Vec<&str> = health.figures.keys().copied().collect();
-        assert_eq!(
-            kept,
-            ["edit-to-merge", "shared-files"],
-            "a week unread took the day's other measures with it"
-        );
-        let mut health = Health::default();
-        assert_eq!(
-            put(&mut health, now, |_, _, _| Err("git said no".to_owned())),
-            Err("merges left out: git said no".to_owned()),
-            "a day unread wasn't said as every measure of its merges left out"
-        );
-        assert!(health.figures.is_empty(), "a day unread gave a figure");
-    }
-
-    #[test]
-    fn a_day_with_no_merge_has_no_figure() {
-        assert_eq!(edit_to_merge(&[]), None, "no merges gave a figure");
-    }
-
-    #[test]
-    fn a_merge_before_its_edit_took_no_time() {
-        let (median, _) = edit_to_merge(&[change("a", 900, 600)]).expect("one merge said nothing");
-        assert!(median.abs() < f64::EPSILON, "the median was {median}");
-    }
-}
+mod tests;
