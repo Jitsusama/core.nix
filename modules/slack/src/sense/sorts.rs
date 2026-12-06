@@ -151,10 +151,12 @@ impl Sorts {
         self.unsaid.get(id).is_some_and(|rests| *rests > 0)
     }
 
-    /// Whether `id` rests, or rested and Slack has answered nothing of
-    /// it since: what is counted as at rest, so one whose rest ends
-    /// with a round isn't counted as read in it.
-    pub fn rested(&self, id: &str) -> bool {
+    /// Whether `id` is counted as at rest: it rests, or its rest is
+    /// over and Slack has answered nothing of it since, so one whose
+    /// rest ends with a round isn't counted as read in it. Only the
+    /// count reads this: what is asked goes by [`Sorts::rests`], or
+    /// one whose rest is over would never be asked again.
+    pub fn counted_at_rest(&self, id: &str) -> bool {
         self.unsaid.contains_key(id)
     }
 
