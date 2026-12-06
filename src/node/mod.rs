@@ -9882,9 +9882,19 @@ impl<S: Store> Shared<S> {
         self.is_home(said.get("to").and_then(serde_json::Value::as_str)?)
     }
 
-    /// As [`Self::carried_home`], of the machine `to`.
+    /// As [`Self::carried_home`], of the machine `to`. Where no
+    /// person works a record kept on the first word of an end that
+    /// said it made this machine ([`Places::maker_said_first`]) names
+    /// no home, nor does one whose mark can't be looked for: a room
+    /// beside this one says that word as readily as its maker, and
+    /// home is where a carry is told and arrives as the person's.
     fn is_home(&self, to: &str) -> Option<bool> {
-        let maker = self.shares.as_ref()?.maker().ok().flatten()?;
+        let places = self.shares.as_ref()?;
+        let maker = places.maker().ok().flatten()?;
+        // Read after the record, which is put in place after its mark.
+        if self.processes.is_unattended() && !matches!(places.maker_said_first(), Ok(false)) {
+            return None;
+        }
         (maker == to).then(|| {
             (self.store.machines().iter())
                 .any(|one| one.name == maker && one.attended == facts::Attended::ByAPerson)
@@ -13893,7 +13903,7 @@ impl<S: Store> Shared<S> {
             judged_as(by, claims, unclaimed)
         };
         let why = if kept {
-            "this machine keeps which one made it, and its link's end didn't say that \
+            "this machine keeps which one made it, and nothing it believes says that \
              one relayed this"
                 .to_owned()
         } else if unattended {
@@ -14506,16 +14516,18 @@ impl<S: Store> Shared<S> {
     /// ([`Self::is_its_makers`]), whatever its node says of who works
     /// there. A record that can't be read is one kept, so a fault
     /// reading it makes no other machine's relay the person's, and
-    /// leaves its maker's to what its link's end read of the record;
-    /// one naming no machine is none kept, as the link's end reads
-    /// it. A machine that declares
+    /// leaves its maker's to what its link's end read of the record
+    /// where a person works, and to nothing where none does
+    /// ([`Self::unread_as_its_maker`]); one naming no machine is none
+    /// kept, as the link's end reads it. A machine that declares
     /// itself no worker keeps none by this, whatever its record says:
     /// an end that dials the person's own machine may say first that
     /// it made it, and that word must not turn what the person's
     /// other machines relay there into an agent's. A declaration that
     /// can't be read, or that isn't there, is a worker's: the
     /// stricter reading of every other machine's relay, which leaves
-    /// the maker's to its link's end as well.
+    /// the maker's to its link's end where a person works, and to
+    /// nothing where none does.
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
