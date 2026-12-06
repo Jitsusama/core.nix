@@ -31,7 +31,7 @@ mod tell;
 mod told;
 
 pub use tell::wake;
-pub use told::{Told, Woken};
+pub use told::{Told, Woken, Wrote};
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -160,8 +160,9 @@ const READ_BY: &str = "Cadence rests a session by its quest's priority or by the
                        holds its wake while unanswered, and one its session listing marks \
                        detached, or whose quest a live session on another machine carries \
                        on a sidequest beneath it, is spared a wake, though its orchestrator \
-                       still hears of each at two hours. An answer's words change none of \
-                       these, so a park said only in words rests nothing.";
+                       hears of each at two hours idle, once a day while it stays so. An \
+                       answer's words change none of these, so a park said only in words \
+                       rests nothing.";
 
 /// Who carries a spared seat's quest, by address and by the session the
 /// sidequest beneath it lists as attached, and that sidequest, from which
@@ -342,6 +343,9 @@ pub struct Tell {
     pub to: String,
     pub text: String,
     pub wakes: bool,
+    /// What saying it did to what its orchestrator had heard, for
+    /// `unsay` to put back.
+    pub wrote: Wrote,
 }
 
 /// When `s`'s spell began. Its own last turn says so when its presence
@@ -373,13 +377,24 @@ fn read_spell(s: &Quiet, told: &Told) -> Option<i64> {
 }
 
 /// Takes back what `tell` counted said, when it couldn't be sent, so the
-/// next tick says it again.
+/// next tick says it again. What its orchestrator had heard before is
+/// left as it stood: a line that wrote nothing there, as one of a
+/// session waiting on an answer does, takes nothing from it, and one
+/// written over an earlier hearing puts that back.
 pub fn unsay(told: &mut Told, tell: &Tell) {
     if tell.wakes {
         told.woken.remove(&tell.session);
-    } else {
-        told.spells.remove(&tell.session);
-        told.heard.remove(&tell.session);
+        return;
+    }
+    told.spells.remove(&tell.session);
+    match &tell.wrote {
+        Wrote::Nothing => {}
+        Wrote::First => {
+            told.heard.remove(&tell.session);
+        }
+        Wrote::Over(before) => {
+            told.heard.insert(tell.session.clone(), before.clone());
+        }
     }
 }
 
@@ -391,24 +406,28 @@ pub fn unsay(told: &mut Told, tell: &Tell) {
 /// or once the ticks, of which this is the one at `now`, have seen it
 /// moving longer than an answer takes (`ANSWERS_WITHIN`): its work since
 /// makes its next idleness news, where an answer that moved nothing
-/// doesn't. It runs under a pause too, which stops only what is sent: a
-/// session woken at 17:50 that works until 23:50 under the night's pause
-/// is otherwise read at 09:00 as idle since before 18:00.
+/// doesn't. Each forgetting is noted for the journal with why (see
+/// `Heard::watched`). It runs under a pause too, which stops only what
+/// is sent: a session woken at 17:50 that works until 23:50 under the
+/// night's pause is otherwise read at 09:00 as idle since before 18:00.
 pub fn watch(sessions: &[Quiet], told: &mut Told, now: i64) {
     let seen = |session: &String| sessions.iter().any(|s| &s.session == session);
     told.spells.retain(|session, _| seen(session));
     told.woken.retain(|session, _| seen(session));
     told.turns.retain(|session, _| seen(session));
-    for s in sessions {
-        if let Some(heard) = told.heard.get_mut(&s.session) {
-            heard.sees(s, now);
-        }
-    }
+    let mut notes = Vec::new();
     told.heard.retain(|session, heard| {
-        sessions
-            .iter()
-            .any(|s| &s.session == session && heard.stands(s))
+        let copies: Vec<&Quiet> = sessions.iter().filter(|s| &s.session == session).collect();
+        let Some(why) = heard.watched(&copies, now) else {
+            return true;
+        };
+        notes.push(format!(
+            "cadence: what {} heard of session {session} sitting idle is forgotten: {why}.",
+            heard.by
+        ));
+        false
     });
+    told.notes.append(&mut notes);
     for s in sessions {
         if let Some(turned) = s.turned {
             let last = told.turns.entry(s.session.clone()).or_insert(turned);
@@ -458,9 +477,10 @@ pub fn due(
         // Each turn begins a spell, so one that answers and sits again with
         // the step it was asked of, or still spared, is heard of once.
         if told.has_heard(s, step, by, now) {
+            told.withholds(s, since, by, &clock);
             continue;
         }
-        told.hears(s, step, by, now);
+        let wrote = told.hears(s, step, by, now);
         told.spells.insert(s.session.clone(), since);
         let minutes = (now - since) / 60;
         let on = s
@@ -517,6 +537,7 @@ pub fn due(
                 session = s.session,
             ),
             wakes: false,
+            wrote,
         });
     }
     tells
@@ -525,7 +546,11 @@ pub fn due(
 /// The sessions to wake now, the longest idle first, at most
 /// `WAKE_AT_MOST` of them. A session is asked once of each step: one that
 /// answers without moving it is its orchestrator's to hear of, at two
-/// hours, rather than asked again every twenty minutes all night.
+/// hours, rather than asked again every twenty minutes all night. One
+/// woken to its quest that answered, and sits two hours on naming no
+/// step still, is left to that line as well: asked again as the line
+/// fell due, it answered each time a minute on, each answer a spell of
+/// its own, and its orchestrator never heard.
 fn wakes(
     sessions: &[Quiet],
     told: &mut Told,
@@ -540,7 +565,8 @@ fn wakes(
             let next = s.step(since, now)?;
             let asked = told.woken.get(&s.session).is_some_and(|w| {
                 if next.is_empty() {
-                    (w.next.is_empty() && w.since == since)
+                    let unmoved = now - since >= IDLE_FOR && now - w.at >= WAKE_AFTER;
+                    (w.next.is_empty() && (w.since == since || unmoved))
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
                 } else {
                     w.asked_of(next, s.starts)
@@ -613,6 +639,7 @@ fn wakes(
             to: s.address.clone(),
             text,
             wakes: true,
+            wrote: Wrote::Nothing,
         });
     }
     tells

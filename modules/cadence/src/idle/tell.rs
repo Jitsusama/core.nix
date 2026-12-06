@@ -288,7 +288,9 @@ pub fn wake(mesh: &Mesh, config: &Path, logs: &Path, quests: &Path, folder: &Pat
 /// of its sessions idle two hours, remembering in `idle.json` what was
 /// said. Sessions of the quests in the store `quests` that route or rest
 /// are left alone, and a step dated ahead begins its spell at its start.
-/// While `paused`, it only keeps what it saw, sending nothing.
+/// While `paused`, it only keeps what it saw, sending nothing. What it
+/// forgot of what an orchestrator heard, and each line it withheld for
+/// what one heard, is said to the journal, being in no line it sends.
 pub fn tell_idle(
     mesh: &Mesh,
     logs: &Path,
@@ -331,6 +333,9 @@ pub fn tell_idle(
         &elsewhere(mesh, &presences, &terminal_kit::environment::machine(), now),
     );
     let tells = said(&sessions, &mut told, now, paused);
+    for note in &told.notes {
+        eprintln!("{note}");
+    }
     let mut failed = None;
     for tell in &tells {
         if failed.is_some() {

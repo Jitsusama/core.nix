@@ -5,6 +5,8 @@
 use super::told::HEARD_FOR;
 use super::*;
 
+mod since;
+
 const NOW: i64 = 100_000;
 
 /// One naming no step it can be woken to, as one waiting on an answer
@@ -709,8 +711,9 @@ fn one_with_a_next_step_is_woken_itself_at_twenty_minutes_once() {
          or by the session's own park, which the harness makes once it is idle. A question it \
          asked holds its wake while unanswered, and one its session listing marks detached, \
          or whose quest a live session on another machine carries on a sidequest beneath \
-         it, is spared a wake, though its orchestrator still hears of each at two hours. An \
-         answer's words change none of these, so a park said only in words rests nothing. \
+         it, is spared a wake, though its orchestrator hears of each at two hours idle, once \
+         a day while it stays so. An answer's words change none of these, so a park said \
+         only in words rests nothing. \
          Answer this with re, saying which. Send it to CGFUHT, \
          cadence's keeper, with re set: cadence reads it by its re, whoever it goes to. VP50PC \
          hears of it at two hours idle."
@@ -833,10 +836,15 @@ fn an_orchestrator_hears_once_of_a_step_that_turns_dont_move() {
         tells.len() == 1 && !tells[0].wakes && tells[0].text.contains("has taken no turn since"),
         "a new step left unanswered wasn't heard of: {tells:?}"
     );
+    // A presence unread at one tick may be one being written: only the
+    // second tick running that reads none forgets what was heard.
     watch(&[], &mut told, asked + WAKE_AFTER);
-    assert!(
-        told.heard.is_empty(),
-        "what was heard of a session no longer seen is kept: {:?}",
+    let flickered = told.heard.len();
+    watch(&[], &mut told, asked + WAKE_AFTER + 300);
+    assert_eq!(
+        (flickered, told.heard.len()),
+        (1, 0),
+        "what was heard was forgotten at one tick's unread presence, or kept past two: {:?}",
         told.heard
     );
 }
@@ -960,29 +968,6 @@ fn what_was_heard_stands_only_for_the_one_that_heard_and_a_day() {
     assert!(
         early.is_empty() && tells.len() == 1 && tells[0].to == "WCJQSG",
         "what was heard didn't stand a day, or stood longer: {early:?} {tells:?}"
-    );
-    // A record kept before any of this was heard reads whole.
-    let kept: Told = serde_json::from_str(r#"{"spells":{"s-1":1},"woken":{},"turns":{}}"#)
-        .expect("an older record");
-    assert_eq!(
-        (kept.spells.get("s-1"), kept.heard.len()),
-        (Some(&1), 0),
-        "a record with nothing heard in it lost what it held"
-    );
-    // One heard ahead of this clock, as a clock set back leaves it,
-    // would otherwise stand for as long as it is ahead.
-    let ahead = format!(
-        r#"{{"heard":{{"s-1":{{"step":"Merge #12 once its gate passes","by":"VP50PC",
-        "at":{},"quest":"QEST-1"}}}}}}"#,
-        NOW + WAKE_AFTER + 1
-    );
-    let mut kept: Told = serde_json::from_str(&ahead).expect("a record heard ahead");
-    due(&[stepped_from(first)], &mut kept, NOW, clock);
-    let tells = due(&[stepped_from(first)], &mut kept, NOW + WAKE_AFTER, clock);
-    assert_eq!(
-        told_to_orchestrator(&tells).len(),
-        1,
-        "what was heard ahead of the clock stood: {tells:?}"
     );
 }
 
@@ -1198,17 +1183,39 @@ fn a_spared_session_is_heard_of_once_while_it_stays_spared() {
         tells.is_empty(),
         "one still spared was told of again a spell on: {tells:?}"
     );
-    // Spared no longer, as when it attaches again, and then spared anew.
-    let attached = Quiet {
+    // Unspared for one tick, as a helper is while its quest's holder is
+    // between two steps, and for another with a spared one between, it
+    // is the same spared session a spell on.
+    let attached = |at: i64| Quiet {
         spared: false,
-        ..spared(again)
+        ..spared(at)
     };
-    watch(&[attached], &mut told, again + IDLE_FOR + 300);
-    let later = again + IDLE_FOR + 600;
+    watch(&[attached(again)], &mut told, again + IDLE_FOR + 300);
+    watch(&[spared(again)], &mut told, again + IDLE_FOR + 600);
+    watch(&[attached(again)], &mut told, again + IDLE_FOR + 900);
+    let back = again + IDLE_FOR + 1200;
+    let tells = due(&[spared(back)], &mut told, back + IDLE_FOR, clock);
+    assert!(
+        tells.is_empty(),
+        "one tick unspared made the same spared session news: {tells:?}"
+    );
+    // Spared no longer at two ticks running, as when it attaches again,
+    // and then spared anew.
+    for tick in [300, 600] {
+        watch(&[attached(back)], &mut told, back + IDLE_FOR + tick);
+    }
+    let later = back + IDLE_FOR + 900;
     let tells = due(&[spared(later)], &mut told, later + IDLE_FOR, clock);
     assert!(
         tells.len() == 1 && !tells[0].wakes,
         "one spared anew wasn't told of: {tells:?}"
+    );
+    assert!(
+        told.notes.iter().any(|note| note
+            == "cadence: what VP50PC heard of session s-1 sitting idle is forgotten: two \
+                ticks running found it spared no longer."),
+        "the journal isn't told why what was heard was forgotten: {:?}",
+        told.notes
     );
 }
 
