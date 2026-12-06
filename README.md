@@ -183,7 +183,15 @@ The harness mesh's messages and presence, carried between machines:
   and null otherwise; its `machine` is the emptiest, said only where
   `one_fewer` is held. `one_fewer` isn't held while any of those
   readings said `one_more` or kept the machine it names; `one_more`
-  is held whatever they said. A
+  is held whatever they said. Nor is `one_fewer` held until the watch
+  has taken ten readings since its count began, so a follower started
+  again names no machine on fewer than it looks back over, nor does
+  one left fewer than eight readings to look back over, as by four
+  missed of the last ten, together or apart, whose count begins
+  again there, so one that keeps missing a reading in four names
+  none; a line
+  that holds one off for that alone says, as its `taken`, how many
+  the watch has taken, and no other line says it. A
   minute that says no verdict counts for none, and so does a minute
   nobody read, since only readings of the last ten minutes count: so
   nothing is held on a guess, nor with more than two of those minutes
@@ -250,7 +258,10 @@ The harness mesh's messages and presence, carried between machines:
   know, so a cordon it lays doesn't bite for work preferring what only
   that machine has. Otherwise `cordoned` is null and `why` says which:
   `no_reading`, none kept that this build reads; `old_reading`;
-  `none_held`; `kept`; `absent`, the node's machines lacking it now;
+  `none_held`; `name_refused`, the machine's name being one the node
+  reading the file would turn it away for, empty, more than 64 bytes or
+  other than ASCII letters, digits, `-`, `_` and `.`, so no file
+  names it; `kept`; `absent`, the node's machines lacking it now;
   `kit_unheard`, the machine carrying no kit, a refused one or one
   the node's file of kits doesn't hold;
   `no_bite`; `another`, `lately` or `unread`. The file is the loop's
@@ -278,7 +289,8 @@ The harness mesh's messages and presence, carried between machines:
   and goes on. That a machine any of the last ten readings kept is
   never the one to go is the watch's to hold, in its `held`, over the
   readings its own run took: a follower started again begins with
-  none. The pass looks only at the latest reading's `kept` and at
+  none, and names no machine until it has taken ten. The pass looks
+  only at the latest reading's `kept` and at
   what the node says now. It holds nothing between passes, and every
   pass acts, one run by hand too. It is to run as the node's own
   account: a pass reads the readings and kits in its own account's
