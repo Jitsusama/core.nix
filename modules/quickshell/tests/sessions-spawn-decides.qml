@@ -253,12 +253,11 @@ ShellRoot {
             !Niri.spawns.some(command => command.includes("s;row") || command.includes("s;found"))
                 && root.unhosted["A Row"] === "unworded",
             `${JSON.stringify(root.unhosted)}\n${Niri.spawns.join("\n")}`);
-        // The resume of an id that's no text is refused where its words
-        // are made, and let go of, so a later one isn't left alone.
-        Expect.expect("and the resume of one that's no text begins nothing, and is let go",
-            !Niri.spawns.some(command => command.includes("toString"))
-                && !Sessions.beginning.includes('{"toString":0}'),
-            `${JSON.stringify(Sessions.beginning)}\n${Niri.spawns.join("\n")}`);
+        // The resume of an id that's no text has no record to read, so its
+        // quest starts afresh in its folder (resumed); the id itself is let
+        // go once its look is told, so a later one isn't left alone.
+        Expect.expect("and the resume of one that's no text is let go once its look is told",
+            !Sessions.beginning.includes('{"toString":0}'), JSON.stringify(Sessions.beginning));
         Expect.expect("one another machine holds is joined by its own words, whatever its id",
             Niri.spawns.filter(command => command.endsWith(" mycelium attach FARBAD")).length === 1,
             Niri.spawns.join("\n"));

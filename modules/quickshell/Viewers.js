@@ -440,10 +440,12 @@ function windowStartSaid(quest, words, shown) {
 // Those `passed` names, a fence among them, are always said, first, so
 // one that didn't survive is never hidden; of the rest, the first
 // NAMES_SAID and how many more, so a record of many can't make one line
-// past what the journal takes whole. An env that's no object names only
-// itself, said as its JSON, never its toString.
+// past what the journal takes whole. A fence left out starts it under the
+// strict fence, never none, so a fenced session never comes back unfenced.
+// An env that's no object names only itself, said as its JSON.
 const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
 const NAMES_SAID = 5;
+const FENCE = "PI_SANDBOX";
 function startedAgain(id, given, passed, shown) {
     if (given === undefined || given === null) {
         return { kept: [], said: "" };
@@ -463,13 +465,14 @@ function startedAgain(id, given, passed, shown) {
         .concat(others.slice(0, NAMES_SAID))
         .map(name => wordsSaid(name, shown));
     const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
+    const strict = passed.includes(FENCE) && left.includes(FENCE) ? [`${FENCE}=strict`] : [];
     const said =
         left.length === 0
             ? ""
             : `sessions: ${idSaid(id, shown)} started without ${named.join(", ")}${more} ` +
               `from its record, since only ${passed.join(" and ")}, each a plain word, ` +
-              "are passed on";
-    return { kept: kept.map(name => `${name}=${given[name]}`), said };
+              `are passed on${strict.length > 0 ? ", so it starts under the strict fence" : ""}`;
+    return { kept: kept.map(name => `${name}=${given[name]}`).concat(strict), said };
 }
 
 // The words a hosted session's viewer runs while its host isn't serving

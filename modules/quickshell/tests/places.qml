@@ -1433,13 +1433,24 @@ QtObject {
             Viewers.startedAgain("A1", fenced, ["PI_SANDBOX"], 80).said.split(" from ")[0],
             "sessions: A1 started without \"PI_SANDBOX\", \"N0\", \"N1\", \"N2\", \"N3\", "
                 + "\"N4\" and 1 more");
+        // A fence that won't pass starts it under the strict fence, never
+        // none, and says so; one that passes is kept as it is.
+        const strictly = Viewers.startedAgain("A1", fenced, ["PI_SANDBOX", "PI_SPAWNER"], 80);
+        expect("a fence left out starts it under the strict fence, and says so",
+            [strictly.kept, strictly.said.endsWith("are passed on, so it starts under the "
+                + "strict fence"),
+                Viewers.startedAgain("A1", { PI_SANDBOX: "fence", N: "a b" }, ["PI_SANDBOX"],
+                    80).kept,
+                Viewers.startedAgain("A1", { PI_SPAWNER: "a b" }, ["PI_SANDBOX", "PI_SPAWNER"],
+                    80).kept],
+            [["PI_SANDBOX=strict"], true, ["PI_SANDBOX=fence"], []]);
         const five = { N0: "a b", N1: "a b", N2: "a b", N3: "a b", N4: "a b" };
         expect("five left out are all said, with no count",
             Viewers.startedAgain("A1", five, [], 80).said.split(" from ")[0],
             "sessions: A1 started without \"N0\", \"N1\", \"N2\", \"N3\", \"N4\"");
         // Marks from outside the escaped ranges' own list: those that draw
         // as nothing are escaped, and the spaces and dashes beside them,
-        // and a selector's form of a letter, stay whole.
+        // and an emoji's or a symbol's form, stay whole.
         const hidden = ["\u206a", "\u206f", "\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5",
             "\u180b", "\u180c", "\u180d", "\u180f", "\u3164", "\uffa0", "\ufff0", "\ufff8",
             "\u{E0100}",
@@ -1467,11 +1478,15 @@ QtObject {
                 "\"\ufe10\ufdff\ufe10\ufe10\"", "\"\ud83d\ude00\ufe0f\""]);
         // No letter of ASCII takes a form, so a selector behind one, or
         // behind a mark escaped as its digits, is escaped: none rides
-        // whole behind each letter.
+        // whole behind an ASCII letter. Behind any other character the
+        // first of a run stays whole, a letter that takes no form among
+        // them: the hold is ASCII's alone, as Viewers.js says.
         expect("a selector behind a letter, a digit or an escaped mark goes",
             [Viewers.wordsSaid("a\ufe0fb\ufe0e", 80), Viewers.wordsSaid("1\ufe03", 80),
-                Viewers.wordsSaid("\u200b\ufe0f", 80)],
-            ["\"a\\ufe0fb\\ufe0e\"", "\"1\\ufe03\"", "\"\\u200b\\ufe0f\""]);
+                Viewers.wordsSaid("\u200b\ufe0f", 80), Viewers.wordsSaid("\u007f\ufe0f", 80),
+                Viewers.wordsSaid("\u00a1\ufe0f", 80), Viewers.wordsSaid("\u00e9\ufe0f", 80)],
+            ["\"a\\ufe0fb\\ufe0e\"", "\"1\\ufe03\"", "\"\\u200b\\ufe0f\"",
+                "\"\\u007f\\ufe0f\"", "\"\u00a1\ufe0f\"", "\"\u00e9\ufe0f\""]);
         // The session lines whose words come from outside, each whole as
         // Sessions.qml says it: a line end in a word stays in its line, and
         // an id past shown is cut.
@@ -1486,21 +1501,57 @@ QtObject {
                 SessionLines.leftOff(["a/b", outside], 80),
                 SessionLines.noLongerLeftOff([outside], 80),
                 SessionLines.wantBellRung(outside, outside, 80),
-                SessionLines.wantBellRung("a/b", undefined, 80),
+                SessionLines.placeUntold(longId, [], 80),
                 SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80)]
                 .filter(line => line.includes("\n") || line.includes(longId)), []);
+        // Each whole, so a builder that drops its word, says another's or
+        // swaps its two bounds is seen: a folder past the id's 80 is said
+        // whole up to the folder's own.
+        const heldWord = "\"x\\nsessions: forged\"";
+        const cut = `"${"a".repeat(20)}"..."${"a".repeat(57)}"`;
+        const folder = `/${"a".repeat(99)}`;
+        const addresses = Array.from({ length: 25 }, (unused, at) => `s-${at}`);
         expect("and says each as the journal's readers read it",
-            [SessionLines.folderGone("x", "/a", 80, 512),
+            [SessionLines.realmUnnamed(outside, 80),
+                SessionLines.folderGone(longId, folder, 80, 512),
+                SessionLines.folderGone("x", "/a", 80, 512),
+                SessionLines.presenceStale(longId, outside, 80),
                 SessionLines.presenceStale("s-1", "h", 80),
-                SessionLines.leftOff(["a/b", "c/d"], 80),
+                SessionLines.causeUnknown(longId, outside, 80),
+                SessionLines.causeHeardAgain(outside, 80),
+                SessionLines.leftOff(["a/b", outside], 80),
+                SessionLines.noLongerLeftOff([outside], 80),
+                SessionLines.noLongerLeftOff(addresses, 80),
+                SessionLines.wantBellRung(outside, outside, 80),
                 SessionLines.wantBellRung("a/b", null, 80),
-                SessionLines.wantBellRung("a/b", "ask", 80)],
-            ["sessions: x not reopened, since its folder, \"/a\", is gone",
+                SessionLines.wantBellRung("a/b", undefined, 80),
+                SessionLines.wantBellRung("a/b", "ask", 80),
+                SessionLines.viewerGivenUp(outside, "no sessions kitty took it", 80),
+                SessionLines.placeUntold(outside, [null, 92, 93], 80),
+                SessionLines.placeUntold("s-1", [], 80)],
+            [`sessions: the realm file says ${heldWord}, which names no realm, so sessions start `
+                + "unheld",
+                `sessions: ${cut} not reopened, since its folder, "${folder}", is gone`,
+                "sessions: x not reopened, since its folder, \"/a\", is gone",
+                `sessions: ${cut}'s hosted presence is stale, since ${heldWord} doesn't list it, `
+                    + "so it's reopened",
                 "sessions: s-1's hosted presence is stale, since h doesn't list it, so it's "
                     + "reopened",
-                "sessions: left off what waits on Joel, out of his reach: \"a/b\" \"c/d\"",
+                `sessions: ${cut}'s give-up gave a cause it doesn't know, ${heldWord}, so it's `
+                    + "taken as untaken",
+                `sessions: ${heldWord}'s give-up heard again without its cause, taken once`,
+                `sessions: left off what waits on Joel, out of his reach: "a/b" ${heldWord}`,
+                `sessions: no longer left off what waits on Joel: ${heldWord}`,
+                "sessions: no longer left off what waits on Joel: "
+                    + `${addresses.slice(0, 20).join(" ")} and 5 more`,
+                `sessions: rang the want bell for ${heldWord} (${heldWord})`,
                 "sessions: rang the want bell for \"a/b\" (a want)",
-                "sessions: rang the want bell for \"a/b\" (ask)"]);
+                "sessions: rang the want bell for \"a/b\" (a want)",
+                "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: ${heldWord}'s viewer waited on no more, as no sessions kitty took it`,
+                `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
+                    + "workspace and window 92 and window 93",
+                "sessions: s-1's place not told focused as its wait ended"]);
         expect("a plain id is said bare up to shown, and cut past it",
             [Viewers.idSaid("a".repeat(80), 80), Viewers.idSaid("a".repeat(81), 80)],
             ["a".repeat(80), `"${"a".repeat(20)}"..."${"a".repeat(57)}"`]);

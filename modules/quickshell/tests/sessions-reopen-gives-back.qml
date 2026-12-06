@@ -331,12 +331,16 @@ ShellRoot {
             JSON.stringify(root.placesFocused) === '["the keys there already"]',
             JSON.stringify(root.placesFocused));
         root.placesFocused = [];
-        Sessions.placeLeftUntold.connect(id => root.leftUntold = root.leftUntold.concat([id]));
+        Sessions.placeLeftUntold.connect((id, line) => {
+            root.leftUntold = root.leftUntold.concat([id]);
+            root.untoldLines = root.untoldLines.concat([line]);
+        });
         root.handOverKept(3, "untold", "s-56");
     }
 
     // Landings whose wait ended never told (placeLeftUntold).
     property var leftUntold: []
+    property var untoldLines: []
 
     // One whose place niri never tells: its wait ending says so, and says
     // no landing.
@@ -373,22 +377,28 @@ ShellRoot {
         root.listElsewhere();
     }
 
-    // And opened where Joel is, left there: said as it's placed. Its place
-    // is let go as it opens, since the monitor it was kept on lists no
-    // workspace, which would hold it waiting.
+    // And opened where it's kept, the monitor's third workspace, so placed
+    // as held there: said as it's placed, with the ask it was still behind.
     function untoldPlaced() {
         const waiting = Sessions.reopening?.waiting;
         if (!waiting)
             return;
         // The lock let go again, as the last stage's left it held.
         Sessions.lockLetGo = true;
-        waiting.at = null;
+        Niri.workspaces = Object.assign({}, Niri.workspaces, {
+            "19": { id: 19, idx: 3, output: "Virtual-2", "is_focused": false } });
+        Niri.windows = Object.assign({}, Niri.windows, { "92": { id: 92, pid: 920,
+            "workspace_id": 19, opened: "kitty", layout: { "pos_in_scrolling_layout": [1, 1] } } });
+        waiting.landsOn.before = [92];
         waiting.opened = 92;
         Sessions.placeOpened();
-        Expect.expect("one placed untold says so as its wait ends",
+        Expect.expect("one placed untold says so as its wait ends, and what it was behind",
             JSON.stringify(root.leftUntold) === '["s-56","s-58","s-59"]'
-                && root.placesFocused.length === 0,
-            JSON.stringify([root.leftUntold, root.placesFocused, Sessions.reopening]));
+                && root.untoldLines[2] === "sessions: s-59's place not told focused as its "
+                    + "wait ended, behind window 92"
+                && root.placesFocused.length === 0 && Sessions.reopening.waiting === null,
+            JSON.stringify([root.leftUntold, root.untoldLines, root.placesFocused,
+                Sessions.reopening]));
         Qt.exit(0);
     }
 

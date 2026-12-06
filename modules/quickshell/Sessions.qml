@@ -602,8 +602,9 @@ Singleton {
     // its record's `env` as the harness writes it in restore.json and hands
     // it over (its #1345): the fence, PI_SANDBOX and PI_SPAWNER alone, each
     // a plain word, so a fenced session never comes back unfenced (85PKB2,
-    // 2026-11-11, after Reopen Them All did so at 11:07). Anything else is
-    // left out, and said, since nothing fails silently (Viewers.startedAgain).
+    // 2026-11-11, after Reopen Them All did so at 11:07): a fence whose value
+    // isn't one starts it under the strict fence. Anything else is left out,
+    // and said, since nothing fails silently (Viewers.startedAgain).
     readonly property var passedOn: ["PI_SANDBOX", "PI_SPAWNER"]
     function startedWith(one) {
         const again = Viewers.startedAgain(one.id, one.env, root.passedOn, wordsShown);
@@ -1674,23 +1675,22 @@ Singleton {
     // asks it was still behind. One never told as its wait ends is said
     // too, since niri telling it later is taken for Joel's move, and the
     // journal should say why.
-    signal placeLeftUntold(string id)
+    signal placeLeftUntold(string id, string line)
     function landingLeft(going) {
         const on = going?.waiting?.landsOn ?? null;
         if (on === null || on.said === true)
             return;
         on.said = true;
         const id = going.waiting.id;
+        const before = on.before ?? [];
         if (on.told !== true) {
-            console.info(`sessions: ${Viewers.idSaid(id, root.wordsShown)}'s place not told `
-                + "focused as its wait ended");
-            root.placeLeftUntold(String(id));
+            const line = SessionLines.placeUntold(id, before, root.wordsShown);
+            console.info(line);
+            root.placeLeftUntold(String(id), line);
             return;
         }
-        const behind = (on.before ?? [])
-            .map(ask => ask === null ? "an empty workspace" : `window ${Number(ask)}`);
         root.landingSaid(id, `${on.how}, said as its wait ended`
-            + (behind.length > 0 ? `, behind ${behind.join(" and ")}` : ""));
+            + (before.length > 0 ? `, behind ${SessionLines.behindSaid(before)}` : ""));
     }
     // The one saying of how session `id`'s landing ended, from here or as
     // reopenNext asks it, so the cases hear the line the journal gets.

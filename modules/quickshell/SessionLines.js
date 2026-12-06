@@ -1,9 +1,11 @@
-// The session work's journal lines that carry a word from outside the
-// shell, each built whole here, so the places cases hold the very line
-// Sessions.qml says rather than only the builders it calls. A word from a
-// presence, a hand-over, a give-up or a file is said through Viewers.js,
-// so no line end or hidden mark in it can forge a line of its own, and no
-// id is bare past what's shown.
+// The session work's journal lines whose outside words no rule upstream
+// holds to a plain word's letters, each built whole here, so the places
+// cases hold the very line Sessions.qml says rather than only the builders
+// it calls. A word from a presence, a hand-over, a give-up or a file is
+// said through Viewers.js, so no line end or hidden mark in it can forge a
+// line of its own, and no id on these lines is bare past what's shown. The
+// lines saying an id held upstream (Reopening.plainId, aViewersName and
+// the walk's wordable) still say it bare, uncut.
 .pragma library
 .import "Viewers.js" as Viewers
 
@@ -40,14 +42,38 @@ function causeHeardAgain(named, shown) {
 }
 
 // The sessions left off what waits on Joel as they go out of his reach,
-// or back on as they come into it, by address.
+// or back on as they come into it, by address: the first ADDRESSES_SAID
+// and how many more, since a realm's presences set how many there are and
+// a line past what the journal takes whole is split where their words are.
+const ADDRESSES_SAID = 20;
+function addressesSaid(addresses, shown) {
+    const more = addresses.length - ADDRESSES_SAID;
+    return addresses.slice(0, ADDRESSES_SAID).map(address => Viewers.idSaid(address, shown))
+        .join(" ") + (more > 0 ? ` and ${more} more` : "");
+}
 function leftOff(addresses, shown) {
     return "sessions: left off what waits on Joel, out of his reach: "
-        + addresses.map(address => Viewers.idSaid(address, shown)).join(" ");
+        + addressesSaid(addresses, shown);
 }
 function noLongerLeftOff(addresses, shown) {
-    return "sessions: no longer left off what waits on Joel: "
-        + addresses.map(address => Viewers.idSaid(address, shown)).join(" ");
+    return `sessions: no longer left off what waits on Joel: ${addressesSaid(addresses, shown)}`;
+}
+
+// The asks a reopened session's landing was still behind as its wait
+// ended, in the order niri carries them out: a window by its id, or a
+// screen's empty workspace, come home with no window (a null ask).
+function behindSaid(asks) {
+    return asks.map(ask => (ask === null ? "an empty workspace" : `window ${Number(ask)}`))
+        .join(" and ");
+}
+
+// A reopened session's landing never told focused as its wait ended, with
+// the asks it was still behind, as niri telling it later is taken for
+// Joel's move.
+function placeUntold(id, asks, shown) {
+    const behind = asks.length > 0 ? `, behind ${behindSaid(asks)}` : "";
+    return `sessions: ${Viewers.idSaid(id, shown)}'s place not told focused as its wait `
+        + `ended${behind}`;
 }
 
 // The want bell rung for a session, with the kind of want its presence
@@ -57,7 +83,8 @@ function wantBellRung(address, kind, shown) {
     return `sessions: rang the want bell for ${Viewers.idSaid(address, shown)} (${what})`;
 }
 
-// A viewer no kitty took, waited on no more, for the shell's own `why`.
+// A viewer no kitty took, waited on no more, for the shell's own `why`,
+// one of its fixed sayings, never an outside word, which is said bare.
 function viewerGivenUp(id, why, shown) {
     return `sessions: ${Viewers.idSaid(id, shown)}'s viewer waited on no more, as ${why}`;
 }
