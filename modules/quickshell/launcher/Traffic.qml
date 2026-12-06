@@ -628,7 +628,7 @@ Provider {
     Timer {
         interval: provider.second
         repeat: true
-        running: provider.launcher !== null && provider.launcherOpen
+        running: provider.launcherOpen
         onTriggered: provider.look()
     }
 

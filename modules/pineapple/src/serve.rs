@@ -118,8 +118,9 @@ const STEP: Duration = Duration::from_secs(6);
 /// How often the other machines are given the stops they lack: a stop
 /// heard reaches them within this and a [`CARRY_STEP`] for each sixteen
 /// lacking it, since they're given it sixteen at a time, each lot waiting
-/// for the one before, and one that hangs then waits a minute before it's
-/// given a standing stop again, however long it has failed; for a mesh of
+/// for the one before, and one that fails then waits a minute from when
+/// the last lot of its give answered before it's given a standing stop
+/// again, however long it has failed; for a mesh of
 /// tens of machines, well inside the five minutes a stop has to land in.
 /// Only a resume or an end waits longer, up to an hour, for a machine
 /// mycelium keeps saying it never ran on (src/pause/carry.rs).
@@ -253,9 +254,16 @@ fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
 /// the machines couldn't all be listed each time that changes, not each
 /// time it looks.
 fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
-    let mut carrier = pause::carry::Carrier::default();
+    let mut carrier = pause::carry::Carrier::kept(state, now_ms()).unwrap_or_else(|error| {
+        eprintln!(
+            "<4>couldn't read how long each machine waits to be given a stop again, so each \
+             is tried at once: {error}"
+        );
+        pause::carry::Carrier::default()
+    });
     let mut told = Told::default();
     let mut unlisted = Vec::new();
+    let mut unkept = String::new();
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
         let at = now_ms();
@@ -277,6 +285,17 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
                 eprintln!("{}", carried_line(&one, wait));
             }
         }
+        let keeping = match carrier.keep(state) {
+            Ok(()) => String::new(),
+            Err(error) => error.to_string(),
+        };
+        if keeping != unkept && !keeping.is_empty() {
+            eprintln!(
+                "<4>couldn't keep how long each machine waits, so a restart tries each at \
+                 once: {keeping}"
+            );
+        }
+        unkept = keeping;
         std::thread::sleep(CARRY_EVERY);
     }
 }
@@ -287,29 +306,59 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
 /// 38 gone cloud rooms cost it 38 lines a minute on 5 Dec.
 const TELL_AGAIN_MS: u64 = 3_600_000;
 
-/// What the journal was last told of each machine failing to take a stop,
-/// by the machine and the stop's name: what it couldn't take, why, and
-/// when.
+/// How many ways of failing one machine and stop are told within an hour,
+/// so words that change at every try, a count or a time among them, or
+/// that flip between a hang and a refusal, cost a few lines an hour, not
+/// one a try.
+const TELLS_AN_HOUR: usize = 4;
+
+/// What the journal was told within the hour of each machine failing to
+/// take a stop, by the machine and the stop's name, where a give that
+/// couldn't be noted here goes by no machine.
 #[derive(Default)]
 struct Told {
-    last: BTreeMap<(String, String), (pause::carry::Gift, String, u64)>,
+    last: BTreeMap<(String, String), Telling>,
+}
+
+/// What failed for one machine and stop, and each line told of it within
+/// the hour, as the journal shows it, with when.
+struct Telling {
+    gift: pause::carry::Gift,
+    said: Vec<(String, u64)>,
 }
 
 impl Told {
-    /// Whether `one`, tried at `at`, is journalled: each give that worked
-    /// or couldn't be noted here, and a failure when it's the first, when
-    /// what failed or why has changed, or an hour after it was last told.
+    /// Whether `one`, tried at `at`, is journalled: each give that worked,
+    /// and a failure when what failed has changed, or when its line, as
+    /// [`pause::one_line`] makes it, wasn't told within the hour and fewer
+    /// than [`TELLS_AN_HOUR`] were. A give that worked starts its machine
+    /// and stop afresh, and what was told an hour ago is forgotten, so a
+    /// stop gone or a machine no longer listed holds nothing for long.
     fn tells(&mut self, one: &pause::carry::Carried, at: u64) -> bool {
         let key = (one.machine.clone(), one.name.clone());
-        let Some(why) = one.failed.as_ref().filter(|_| !one.machine.is_empty()) else {
+        let Some(why) = &one.failed else {
             self.last.remove(&key);
             return true;
         };
-        let fresh = self.last.get(&key).is_none_or(|(gift, said, when)| {
-            *gift != one.gift || said != why || at >= when.saturating_add(TELL_AGAIN_MS)
+        self.last.retain(|_, telling| {
+            telling
+                .said
+                .retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
+            !telling.said.is_empty()
         });
+        let line = pause::one_line(why, "; ");
+        let telling = self.last.entry(key).or_insert_with(|| Telling {
+            gift: one.gift,
+            said: Vec::new(),
+        });
+        if telling.gift != one.gift {
+            telling.gift = one.gift;
+            telling.said.clear();
+        }
+        let fresh = telling.said.len() < TELLS_AN_HOUR
+            && !telling.said.iter().any(|(said, _)| *said == line);
         if fresh {
-            self.last.insert(key, (one.gift, why.clone(), at));
+            telling.said.push((line, at));
         }
         fresh
     }
@@ -331,7 +380,7 @@ fn carried_line(one: &pause::carry::Carried, wait: u64) -> String {
         }
         Some(why) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails so: {}",
+             hourly while it fails the same way: {}",
             waited(wait),
             pause::one_line(why, "; ")
         ),
@@ -804,13 +853,15 @@ mod tests {
             gift: pause::carry::Gift::Stop,
             failed: Some(why.to_owned()),
         };
-        let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}(exit status: 255)";
+        let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}\u{202e}\u{2028}\
+                   \u{200b}(exit status: 255)";
         assert_eq!(
-            carried_line(&failed("mac\nfake", why), pause::carry::AGAIN_MS),
+            carried_line(&failed("mac\u{2066}\nfake", why), pause::carry::AGAIN_MS),
             "<4>couldn't give mac fake the stop joel-1, tried again in a minute, told \
-             again hourly while it fails so: mycelium: nowhere; <3>forged; [2Kwiped; \
-             (exit status: 255)",
-            "every control character a far machine says is a break, never a line"
+             again hourly while it fails the same way: mycelium: nowhere; <3>forged; \
+             [2Kwiped; (exit status: 255)",
+            "every control character a far machine says is a break, never a line, and so \
+             is each that turns the line around or hides as it's read"
         );
 
         let wide = "\u{e9}";
@@ -863,15 +914,109 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
-        let mut told = Told::default();
-        let one = |gift, why: Option<&str>| pause::carry::Carried {
+    /// What giving `gift` of the stop `joel-1` to a machine gone came to,
+    /// failing for `why` where there is one.
+    fn one(gift: pause::carry::Gift, why: Option<&str>) -> pause::carry::Carried {
+        pause::carry::Carried {
             name: "joel-1".to_owned(),
             machine: "gone".to_owned(),
             gift,
             failed: why.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_failure_that_lasts_is_told_once_an_hour_and_each_change_at_once() {
+        let mut told = Told::default();
+        let stop = pause::carry::Gift::Stop;
+        let nowhere = one(stop, Some("nowhere (exit status: 255)"));
+        assert!(told.tells(&nowhere, 0), "a failure is told");
+        assert!(!told.tells(&nowhere, 1), "and not again at once");
+        assert!(
+            told.tells(&one(stop, None), 2),
+            "a give that worked is told"
+        );
+        assert!(
+            told.tells(&nowhere, 3),
+            "and the same failure after it is told afresh, since the machine took it between"
+        );
+        assert!(
+            told.tells(
+                &pause::carry::Carried {
+                    name: "joel-2".to_owned(),
+                    ..nowhere.clone()
+                },
+                4
+            ),
+            "another stop failing the same way on the same machine is told too"
+        );
+    }
+
+    #[test]
+    fn words_that_change_at_every_try_are_told_a_few_times_an_hour() {
+        let mut told = Told::default();
+        let stop = |why: &str| one(pause::carry::Gift::Stop, Some(why));
+        let (hung, nowhere) = (
+            stop("no answer in 30 s"),
+            stop("nowhere (exit status: 255)"),
+        );
+        let flipping: Vec<bool> = (0..6)
+            .map(|minute| {
+                let which = if minute % 2 == 0 { &hung } else { &nowhere };
+                told.tells(which, minute * 60_000)
+            })
+            .collect();
+        assert_eq!(
+            flipping,
+            [true, true, false, false, false, false],
+            "a machine that hangs one try and refuses the next is told each way once"
+        );
+
+        let mut told = Told::default();
+        let counting: Vec<bool> = (0..6)
+            .map(|minute| told.tells(&stop(&format!("try {minute} failed")), minute * 60_000))
+            .collect();
+        assert_eq!(
+            counting,
+            [true, true, true, true, false, false],
+            "words that count each try are told {TELLS_AN_HOUR} times within the hour"
+        );
+        assert!(
+            told.tells(&stop("try 60 failed"), TELL_AGAIN_MS),
+            "and again once the hour is out"
+        );
+
+        let mut told = Told::default();
+        let tail = "x".repeat(1_000);
+        assert!(
+            told.tells(&stop(&format!("a{tail}")), 0),
+            "a long failure is told the first time"
+        );
+        let mut cut_away = tail.clone();
+        cut_away.replace_range(500..501, "y");
+        assert!(
+            !told.tells(&stop(&format!("a{cut_away}")), 1),
+            "words that differ only where the line cuts them read the same, so aren't told"
+        );
+
+        let mut told = Told::default();
+        let unnoted = pause::carry::Carried {
+            machine: String::new(),
+            ..stop("couldn't note what was given: No space left on device (os error 28)")
         };
+        assert!(
+            told.tells(&unnoted, 0),
+            "a give that couldn't be noted is told"
+        );
+        assert!(
+            !told.tells(&unnoted, 5_000),
+            "and not again at the next look while the state folder stays full"
+        );
+    }
+
+    #[test]
+    fn a_failure_told_hourly_starts_afresh_with_a_new_gift() {
+        let mut told = Told::default();
         let stop = pause::carry::Gift::Stop;
         let nowhere = one(stop, Some("nowhere (exit status: 255)"));
         let minutes: Vec<u64> = (0..=120).map(|minute| minute * 60_000).collect();

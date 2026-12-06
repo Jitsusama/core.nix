@@ -164,6 +164,9 @@ let
     "--orchestrator"
     cfg.orchestrator
   ];
+  # Whether an address is set as words that name nobody: none at all, or
+  # spaces alone.
+  blank = word: word != null && builtins.match "[[:space:]]*" word != null;
   # The tick is given its orchestrator only beside a watcher (`asking`),
   # and revives nothing without one, so reviving needs all three; a
   # machine set to revive with one missing is refused below.
@@ -524,6 +527,14 @@ in
         {
           assertion = cfg.revive.restart == null || reviving;
           message = "jitsusama.cadence.revive: `restart` is set, yet no session is revived without both `jitsusama.cadence.orchestrator` and `jitsusama.cadence.watcher`: set them, or leave `restart` null.";
+        }
+        # An address set as empty words reads as set and names nobody: a
+        # line to it is written without error and read by no one, so
+        # every line for the orchestrator, or the watcher, went nowhere
+        # with nothing saying so.
+        {
+          assertion = !blank cfg.orchestrator && !blank cfg.watcher;
+          message = "jitsusama.cadence.addresses: `orchestrator` or `watcher` is set as empty words, which name no session, so a line sent there is read by no one: name a session's address, or leave it null.";
         }
       ];
 

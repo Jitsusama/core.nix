@@ -1678,3 +1678,47 @@ fn the_trains_gate_waits_for_its_turn_where_it_runs() {
         "the train's gate didn't ask to wait for its turn, or kept a session's keys"
     );
 }
+
+// Git gives a fetch no bound of its own. The landing fetches main to
+// judge what moved it between the train's merges, with main on a tree
+// neither kept nor reverted, and a link that stalled there held the
+// train and every merge that waits on its landing, with no word in
+// its log. A fetch is stopped at a bound, as a call to GitHub is, and
+// said to have given no answer; no other word of git's is bound.
+#[test]
+fn a_fetch_that_gives_no_answer_is_stopped_at_its_bound_and_said_so() {
+    let remote = root("fetch-stalls-remote");
+    based(&remote);
+    let checkout = root("fetch-stalls");
+    let (from, to) = (remote.display().to_string(), checkout.display().to_string());
+    git_in(&remote, &["clone", "--quiet", &from, &to]).unwrap();
+    // The remote answers a fetch only after `waits`.
+    let answers_after = |waits: &str| {
+        let serves = format!("{waits}; git upload-pack");
+        git_in(&checkout, &["config", "remote.origin.uploadpack", &serves]).unwrap();
+    };
+    let fetch = ["fetch", "--quiet", "origin", "main"];
+    // Longer than the bound given below by more than any load makes
+    // git slow to start, and never waited out: the bound cuts it.
+    answers_after("sleep 5");
+    let stalled = run_git_within(&["timeout", "-k", "1", "0.3"], &checkout, &fetch);
+    assert!(
+        matches!(&stalled, Err(why) if why.contains("gave no answer in time")),
+        "a fetch that gave no answer wasn't stopped at its bound, or wasn't said to have \
+         given none: {stalled:?}"
+    );
+    answers_after("true");
+    assert!(
+        within(&fetch) == FETCH_WITHIN && run_git(&checkout, &fetch).is_ok(),
+        "a fetch isn't run under the train's bound for one, or one that answers fails \
+         under it: {:?}",
+        within(&fetch)
+    );
+    assert!(
+        within(&["rev-parse", "HEAD"]).is_empty() && within(&["clone", "--quiet"]).is_empty(),
+        "a word of git's that reaches no remote, or a clone, is bound as a fetch is"
+    );
+    for folder in [remote, checkout] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

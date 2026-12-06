@@ -364,15 +364,19 @@ in
         # Killing it is safe: what it learns is saved as it goes, and its
         # commands are killed the same way.
         TimeoutStopSec = "3s";
-        # The high mark reclaims what the guard's walks fill, nearly all of
-        # it the kernel's records of the entries walked: 107 MiB of the 124
-        # the unit held on a workstation on 6 December. The guard's own heap
-        # was 50 MiB there, past its high water of 84 MiB in its first hour,
-        # where it had been 17 MiB at its peak in November; at a mark of
-        # 128M a walk pushed most of it out, and the unit read about 560 MB
-        # back from swap in 80 minutes. So the mark leaves room for both.
-        # The ceiling is the producers it runs, Podman's prune among them,
-        # which need more than the guard does.
+        # The high mark reclaims what the guard's walks fill, the kernel's
+        # records of the entries walked and the pages read, and no mark
+        # bounds that: on a workstation on 6 December memory.stat gave
+        # 108.7 MiB of slab in the 123.5 the unit held at a mark of 128M,
+        # and at 256M the unit's memory.peak reached the mark in its first
+        # hour as well. Each time reclaim took some of the guard's heap with
+        # it: in that hour at each mark memory.stat counted 35,397 and then
+        # 54,193 pages read back from swap, beside about as many from
+        # zswap, which keeps them compressed in memory. Swap stays allowed:
+        # with none, heap past the mark couldn't be reclaimed at all, and no
+        # unit holding both has been measured. The ceiling is the producers
+        # it runs, Podman's prune among them, which need more than the guard
+        # does.
         MemoryHigh = "256M";
         MemoryMax = "512M";
         # A command that still overruns it is killed and journaled, never

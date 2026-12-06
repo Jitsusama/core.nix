@@ -21,22 +21,35 @@
   # every account runs, at the builds' weight. Past the ceiling the kernel
   # kills in the unit, and systemd's default then stops the whole unit, a
   # guard that was only waiting on a command among it. The account's high
-  # mark is held too, since at 128M its walks pushed the guard's own heap
-  # out to swap, and nothing else would see it drift back.
+  # mark is held above 128M, where its walks pushed the guard's own heap
+  # out to swap, and its ceiling above the mark, so a raise passes and a
+  # drift back or a lost mark fails, which nothing else would see.
   disk-guard-stays-in-the-background =
     let
       inherit (workstation.config) systemd;
       system = systemd.services.disk-guard.serviceConfig;
       user = (account workstation).systemd.user.services.disk-guard.Service;
+      # A mark in MiB, as systemd takes one given in M or G, or null.
+      mib =
+        mark:
+        let
+          parts = if builtins.isString mark then builtins.match "([0-9]+)([MG])" mark else null;
+          scale = if builtins.elemAt parts 1 == "G" then 1024 else 1;
+        in
+        if parts == null then null else lib.toInt (builtins.head parts) * scale;
+      high = mib (user.MemoryHigh or null);
+      ceiling = mib (user.MemoryMax or null);
     in
     holds "disk-guard-stays-in-the-background"
-      "A command overrunning the disk guard's memory would stop the guard, the account's guard has lost its memory marks, or a guard runs outside a background.slice at the builds' weight."
+      "A command overrunning the disk guard's memory would stop the guard, the account's guard's high mark is 128M or under or its ceiling not above it, or a guard runs outside a background.slice at the builds' weight."
       (
         system.OOMPolicy == "continue"
         && user.OOMPolicy == "continue"
         && user.Slice == "background.slice"
-        && user.MemoryHigh == "256M"
-        && user.MemoryMax == "512M"
+        && high != null
+        && high > 128
+        && ceiling != null
+        && ceiling > high
         && (system.Slice or null) == "background.slice"
         && (systemd.slices.background.sliceConfig.CPUWeight or null) == 10
       );
@@ -170,9 +183,10 @@
       # The start is shell-quoted, and a word holding `=` arrives quoted,
       # so the whole start is searched rather than each word's head.
       givenInOne = unit: lib.hasInfix "--state=" (toString unit.Service.ExecStart);
-      # A start quoted as the node's is, for each reading above to be seen
-      # finding a state, since the real nodes give it them in no word: a
-      # reading that could never find one passed here before.
+      # A start quoted as the node's is, for givenInOne to be seen finding
+      # a state, since no real node gives it one: a reading that could
+      # never find one passed here before. stateOf is seen finding the
+      # further realm's below.
       started = said: { Service.ExecStart = lib.escapeShellArgs said; };
       joined = account (bareNixos [
         self.nixosModules.workstation
@@ -200,12 +214,6 @@
           "node"
           "--state=/elsewhere"
         ])
-        &&
-          stateOf (started [
-            "node"
-            "--state"
-            "/elsewhere"
-          ]) == "/elsewhere"
         && further != null
         && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]

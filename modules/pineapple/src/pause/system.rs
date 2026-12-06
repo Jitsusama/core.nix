@@ -63,8 +63,9 @@ impl Runs for System {
             .collect()
     }
 
-    /// The wall clock, read as each lot has answered or been killed, so a
-    /// run killed at its limit counts its minute from then.
+    /// The wall clock, read once the last lot of a give has answered or
+    /// been killed, so a run killed at its limit counts its minute from
+    /// then at the soonest.
     fn now_ms(&self) -> Option<u64> {
         let since = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
         u64::try_from(since.as_millis()).ok()
@@ -131,6 +132,14 @@ struct Running {
     err: JoinHandle<Vec<u8>>,
 }
 
+/// How what a run of `program` that couldn't start here says begins: the
+/// system refused it, as one whose arguments are too long, so nothing of
+/// it reached anywhere.
+#[must_use]
+pub fn unstarted(program: &Path) -> String {
+    format!("{} can't run: ", program.to_string_lossy())
+}
+
 /// Starts `program` with `args`, reading what it prints as it runs, since
 /// a program printing more than a pipe holds waits for its reader and
 /// would otherwise never end.
@@ -141,7 +150,7 @@ fn start(program: &Path, args: &[String]) -> Result<Running, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("{} can't run: {error}", program.to_string_lossy()))?;
+        .map_err(|error| format!("{}{error}", unstarted(program)))?;
     match (drain(child.stdout.take()), drain(child.stderr.take())) {
         (Ok(out), Ok(err)) => Ok(Running { child, out, err }),
         (out, err) => {
@@ -208,10 +217,10 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> Result<JoinHandle<Vec<u8>>
 #[cfg(test)]
 mod tests {
     use std::path::Path;
-    use std::time::{Duration, Instant};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use super::super::reach::{BEGUN, didnt_run};
-    use super::{AT_ONCE, Runs, System};
+    use super::{AT_ONCE, Runs, System, unstarted};
 
     /// `sh -c` running `line`.
     fn sh(line: &str) -> Vec<String> {
@@ -253,7 +262,7 @@ mod tests {
         assert!(
             answers[3]
                 .as_ref()
-                .is_err_and(|why| why.starts_with("/nowhere/at/all can't run")),
+                .is_err_and(|why| why.starts_with(&unstarted(Path::new("/nowhere/at/all")))),
             "one that couldn't start said so: {answers:?}"
         );
         // One after another they'd take 2 + 4 + 2 seconds; together, the
@@ -328,6 +337,26 @@ mod tests {
         assert!(
             answers[0].as_ref().is_err_and(|why| !didnt_run(why)),
             "its words unread, it may have begun, so it isn't read as never run: {answers:?}"
+        );
+    }
+
+    #[test]
+    fn the_time_a_run_answers_is_the_wall_clock_in_milliseconds() {
+        let wall = || {
+            let since = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("after the epoch");
+            u64::try_from(since.as_millis()).expect("fits")
+        };
+        let system = System {
+            limit: Duration::from_secs(1),
+        };
+        let before = wall();
+        let now = system.now_ms().expect("the wall clock reads");
+        let after = wall();
+        assert!(
+            (before..=after).contains(&now),
+            "{now} is read between {before} and {after}"
         );
     }
 }

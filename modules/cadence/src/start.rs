@@ -1,9 +1,10 @@
 //! Starting a died session again: what reviving reads (presences, quest
 //! READMEs, processes, niri's windows) and what it does (a new terminal
 //! on the session's own log, its window put back, a line to the orchestrator).
-//! The decisions are revive.rs's. Long because its cases are over a fifth
+//! The decisions are revive.rs's. Long because its cases are near half
 //! of it: each way a session's host, viewer, window or terminal is found,
-//! and told apart from another program's.
+//! and told apart from another program's, and what a look says of one
+//! left down, hour after hour over one memory.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -117,7 +118,8 @@ fn misnamed(
 ///
 /// # Errors
 ///
-/// When its memory can't be written, or a line can't be sent.
+/// When its memory can't be written. A line that can't be sent is said
+/// in the journal, and is no error.
 pub fn revive(
     reviving: &Reviving,
     mesh: &Mesh,
@@ -137,9 +139,8 @@ pub fn revive(
     // The kit's reader, whose name a session's record gives as its machine.
     let here = terminal_kit::environment::machine();
     let mut said = Vec::new();
-    let mut told = Vec::new();
-    let mut stranded = Vec::new();
-    let mut defects = Vec::new();
+    let mut gathered = Gathered::default();
+    let mut starting = Vec::new();
     for s in revive::watched(
         &seen,
         &reviving.orchestrators,
@@ -152,72 +153,371 @@ pub fn revive(
             memory.homes.insert(s.session.clone(), ws);
         }
         let quest = recorded(&reviving.quests, s);
-        let odd = misnamed(&mut memory, s, quest.as_ref(), &here, now, &mut defects);
+        let odd = misnamed(
+            &mut memory,
+            s,
+            quest.as_ref(),
+            &here,
+            now,
+            &mut gathered.defects,
+        );
         said.extend(odd);
-        let hold = revive::holding(s, node.as_deref(), is_pi, is_viewer, |counts| {
-            held(&s.session, counts)
-        });
-        let named = hold.names();
-        let cwd = match revive::judge(s, quest.as_ref(), is_pi, named, &here) {
-            Verdict::Died { cwd } => cwd,
-            Verdict::Stranded(why) => {
-                // Said once an hour, gathered for each peer as starts are,
-                // to whoever can bring it back: on 18 November a host left
-                // down would otherwise have left its sessions down unsaid.
-                let first = revive::newly_down(memory.stranded.get(&s.session).copied(), now);
-                if revive::strand(&mut memory, &s.session, now) {
-                    let line = format!("{} died and is left down, since {why}.", s.address);
-                    stranded.extend(tell_of_down(reviving, s, &line, first));
-                    said.push(line);
-                }
+        let (_, verdict) = judged(s, quest.as_ref(), node.as_deref(), &here);
+        match fate(&mut memory, reviving, s, verdict, now) {
+            Fate::Rest => {}
+            Fate::Start => starting.push(s),
+            Fate::Down(down) => said.extend(gathered.take(down)),
+        }
+    }
+    let judge = |s: &Seen| {
+        let quest = recorded(&reviving.quests, s);
+        judged(s, quest.as_ref(), node.as_deref(), &here)
+    };
+    let open = |s: &Seen, cwd: &str, hold: &Held, home: Option<u32>| {
+        let closed = close_dead(&s.session, hold, node.as_deref().unwrap_or_default());
+        let line = start(reviving, mesh, s, cwd, home);
+        if closed > 0 {
+            format!("{line} It closed {closed} window(s) left showing it dead.")
+        } else {
+            line
+        }
+    };
+    let hands = Hands {
+        send,
+        judge: &judge,
+        open: &open,
+    };
+    let acts = act(
+        &mut memory,
+        &path,
+        reviving,
+        &gathered,
+        &starting,
+        now,
+        &hands,
+    )?;
+    said.extend(acts);
+    Ok(said)
+}
+
+/// How a look's line is sent: to whom, as what kind, and its words.
+type Sends<'a> = &'a dyn Fn(&str, &str, String) -> io::Result<()>;
+
+/// How one queued to start is judged again: what holds it, and how it
+/// stands.
+type Judges<'a> = &'a dyn Fn(&Seen) -> (Held, Verdict);
+
+/// How a session is started in its folder, with what holds it and the
+/// workspace its window was last on: the line that says it was.
+type Opens<'a> = &'a dyn Fn(&Seen, &str, &Held, Option<u32>) -> String;
+
+/// What a look does on the machine, which a case stands in for: how a
+/// line is sent, how one queued to start is judged again, and how it is
+/// started.
+struct Hands<'a> {
+    send: Sends<'a>,
+    judge: Judges<'a>,
+    open: Opens<'a>,
+}
+
+/// What a look does once every watched session is judged: says those
+/// left down, starts each of `starting` in turn, and tells of the
+/// starts. It gives the journal's lines. The look took these steps in
+/// its own body, where no case could ask their order.
+///
+/// Those left down are said before any is started: a start waits on
+/// its session for minutes, and a look ended while one waited had
+/// noted its lines as said and sent none.
+///
+/// Each queued is asked of again just before its own start, as it was
+/// when the look judged and started one session in one turn, since the
+/// starts ahead of it wait minutes each. The gate is asked again, so a
+/// second presence naming a session this look has started is left;
+/// started on the gate's first answer, one session ran twice on one
+/// log. And it is judged again (`judged` says what that reads anew),
+/// so one ended through its quest's record meanwhile, or found running
+/// by its processes, isn't started on what was read before them.
+///
+/// # Errors
+///
+/// When the memory can't be written.
+fn act(
+    memory: &mut Memory,
+    path: &Path,
+    reviving: &Reviving,
+    gathered: &Gathered,
+    starting: &[&Seen],
+    now: i64,
+    hands: &Hands,
+) -> io::Result<Vec<String>> {
+    tell_down(memory, path, reviving, gathered, now, hands.send)?;
+    let (mut said, mut told) = (Vec::new(), Vec::new());
+    for &s in starting {
+        if revive::gate(memory, &s.session, now) != Gate::Go {
+            said.push(format!(
+                "{} died and isn't started this look: the session it names was started by \
+                 this look already, under another address.",
+                s.address
+            ));
+            continue;
+        }
+        let (hold, verdict) = (hands.judge)(s);
+        let cwd = match still_died(s, verdict) {
+            Ok(cwd) => cwd,
+            Err(line) => {
+                said.push(line);
                 continue;
             }
-            Verdict::Alive | Verdict::Left(_) => continue,
         };
-        let line = match revive::gate(&memory, &s.session, now) {
-            Gate::Go => {
-                revive::started(&mut memory, &s.session, now);
-                write_whole(&path, &serde_json::to_string_pretty(&memory)?)?;
-                let closed = close_dead(&s.session, &hold, node.as_deref().unwrap_or_default());
-                let mut line = start(
-                    reviving,
-                    mesh,
-                    s,
-                    &cwd,
-                    memory.homes.get(&s.session).copied(),
-                );
-                if closed > 0 {
-                    line = format!("{line} It closed {closed} window(s) left showing it dead.");
-                }
-                told.extend(tell(reviving, s, &line));
-                line
-            }
-            Gate::TooSoon(_) => continue,
-            Gate::Defect { starts, report } => {
-                let first = revive::newly_down(memory.defects.get(&s.session).copied(), now);
-                let (line, for_whom) = dying(reviving, s, starts, first);
-                if report {
-                    memory.defects.insert(s.session.clone(), now / 3600);
-                    stranded.extend(for_whom);
-                }
-                line
-            }
-        };
+        revive::started(memory, &s.session, now);
+        write_whole(path, &serde_json::to_string_pretty(memory)?)?;
+        let home = memory.homes.get(&s.session).copied();
+        let line = (hands.open)(s, &cwd, &hold, home);
+        told.extend(tell(reviving, s, &line));
         said.push(line);
     }
-    write_whole(&path, &serde_json::to_string_pretty(&memory)?)?;
     // What was done this look is said in the journal whether or not its
     // peers could be told.
-    let watcher = reviving.watcher.as_deref();
-    let lines = revive::Said {
-        defects: &defects,
-        stranded: &stranded,
+    let started = revive::Said {
+        defects: &[],
+        stranded: &[],
         told: &told,
     };
-    if let Err(err) = revive::say(&reviving.orchestrator, watcher, &lines, send) {
-        eprintln!("cadence: telling of revivals: {err}");
-    }
+    let watcher = reviving.watcher.as_deref();
+    unreached(revive::say(
+        &reviving.orchestrator,
+        watcher,
+        &started,
+        hands.send,
+    ));
     Ok(said)
+}
+
+/// What holds `s` and how it stands on the machine `here`, by its
+/// quest's record as `quest` has it and the processes that run now,
+/// both read at this call, and by `s` and `node`, its presence and the
+/// node's holders as the look read them when it began. So one about to
+/// be started is read again as far as its quest's record, whether the
+/// pids known of it still run a pi, and, where the node went unread,
+/// every process: one reopened under a holder the look never read, or
+/// ended by a word its presence alone holds, reads here as it did when
+/// the look began, as it did when one turn judged and started it.
+fn judged(
+    s: &Seen,
+    quest: Option<&revive::Quest>,
+    node: Option<&[Holder]>,
+    here: &str,
+) -> (Held, Verdict) {
+    let hold = revive::holding(s, node, is_pi, is_viewer, |counts| held(&s.session, counts));
+    let verdict = revive::judge(s, quest, is_pi, hold.names(), here);
+    (hold, verdict)
+}
+
+/// The folder to start `s` in, where `verdict`, read again just before
+/// its start, still has it died; else the journal's line for why it is
+/// left. One left so is said by no line to a peer this look: the next
+/// look reads it as it then stands, and says it as any other. The line
+/// is the journal's alone, and is to stay so: why one is left may carry
+/// words of its quest's README, which any session of the quest writes.
+fn still_died(s: &Seen, verdict: Verdict) -> Result<String, String> {
+    let why = match verdict {
+        Verdict::Died { cwd } => return Ok(cwd),
+        Verdict::Alive => "it runs again".to_owned(),
+        Verdict::Left(why) | Verdict::Stranded(why) => why,
+    };
+    Err(format!(
+        "{} died and isn't started this look: read again just before its start, {why}.",
+        s.address
+    ))
+}
+
+/// What a look gathered of those left down, to send before any start.
+#[derive(Debug, Default)]
+struct Gathered {
+    /// The lines for the orchestrator alone.
+    defects: Vec<String>,
+    /// Each line of one left down, with whom it is for.
+    stranded: Vec<(String, String)>,
+    /// Each session told of as the first of its spell, and the
+    /// orchestrators beside it its line is for (see `Down::first`).
+    first: Vec<(String, Vec<String>)>,
+}
+
+impl Gathered {
+    /// Takes what a look says of one left down, giving the journal's
+    /// line where it has one: whom its line is for, and those beside
+    /// it to note once the lines were sent.
+    fn take(&mut self, down: Down) -> Option<String> {
+        self.stranded.extend(down.for_whom);
+        self.first.extend(down.first);
+        down.said
+    }
+}
+
+/// Keeps `memory` at `path`, sends what `gathered` holds of those left
+/// down, and then notes those beside each told of its spell, keeping
+/// that too. The hourly marks are kept before a line is sent, so a
+/// look ended as it sends says each line once an hour and never every
+/// look; the spell's mark only once the lines were sent, and never for
+/// one a line of this look didn't reach (`revive::heard`), so a send
+/// that failed is tried again the next hour. The look took these steps
+/// in its own body, where nothing could ask their order.
+///
+/// # Errors
+///
+/// When the memory can't be written, before anything is sent.
+fn tell_down(
+    memory: &mut Memory,
+    path: &Path,
+    reviving: &Reviving,
+    gathered: &Gathered,
+    now: i64,
+    send: &dyn Fn(&str, &str, String) -> io::Result<()>,
+) -> io::Result<()> {
+    write_whole(path, &serde_json::to_string_pretty(memory)?)?;
+    let down = revive::Said {
+        defects: &gathered.defects,
+        stranded: &gathered.stranded,
+        told: &[],
+    };
+    let watcher = reviving.watcher.as_deref();
+    let unsent = unreached(revive::say(&reviving.orchestrator, watcher, &down, send));
+    if revive::heard(memory, &gathered.first, &unsent, now) {
+        write_whole(path, &serde_json::to_string_pretty(memory)?)?;
+    }
+    Ok(())
+}
+
+/// Says in the journal each line of a look that couldn't be sent, and
+/// gives back the peers they were for.
+fn unreached(failed: Vec<(String, io::Error)>) -> Vec<String> {
+    failed
+        .into_iter()
+        .map(|(to, error)| {
+            eprintln!("cadence: telling of revivals: {to}: {error}");
+            to
+        })
+        .collect()
+}
+
+/// Why a session is left down.
+enum Why<'a> {
+    /// `revive::judge` strands it, for the reason given.
+    Stranded(&'a str),
+    /// It died again after this many starts this hour, which is to be
+    /// reported now or was already this hour, as `revive::gate` says.
+    Dying { starts: usize, report: bool },
+}
+
+/// What a look says of a session left down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Down {
+    /// The journal's line, where it has one this look.
+    said: Option<String>,
+    /// Whom the line is for, where it is told this look.
+    for_whom: Vec<(String, String)>,
+    /// The session and the orchestrators beside it its line is for as
+    /// the first of its spell, where this look tells of the spell
+    /// first: what `revive::heard` notes once the lines were sent.
+    first: Option<(String, Vec<String>)>,
+}
+
+/// What a look does about a watched session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Fate {
+    /// Nothing.
+    Rest,
+    /// It is to be started again, where it still reads as died just
+    /// before its own start (`still_died`).
+    Start,
+    /// It is left down, and this is said of it.
+    Down(Down),
+}
+
+/// What is done about `s` at `now`, which `revive::judge` gave
+/// `verdict`, and what `memory` keeps of it: one alive is noted up,
+/// which ends the spell it was down in once it has stayed up
+/// (`revive::up`); one gone and left so has stayed up no time; one
+/// that died is to be started where `revive::gate` lets it; one
+/// stranded, or dying as it starts, is said (`left_down`). The
+/// look took these steps in its own loop, which no case could ask: the
+/// order they read and wrote the memory in was held by nothing.
+fn fate(memory: &mut Memory, reviving: &Reviving, s: &Seen, verdict: Verdict, now: i64) -> Fate {
+    match verdict {
+        Verdict::Alive => {
+            revive::up(memory, &s.session, now);
+            Fate::Rest
+        }
+        Verdict::Left(_) => {
+            // Gone, and left so: it has stayed up no time either, and a
+            // host that resumes it begins its ten minutes anew.
+            memory.up.remove(s.session.as_str());
+            Fate::Rest
+        }
+        Verdict::Stranded(why) => {
+            Fate::Down(left_down(memory, reviving, s, &Why::Stranded(&why), now))
+        }
+        Verdict::Died { .. } => {
+            // Down, whatever is done about it: it has stayed up no time.
+            memory.up.remove(&s.session);
+            match revive::gate(memory, &s.session, now) {
+                Gate::Go => Fate::Start,
+                Gate::TooSoon(_) => Fate::Rest,
+                Gate::Defect { starts, report } => {
+                    let why = Why::Dying { starts, report };
+                    Fate::Down(left_down(memory, reviving, s, &why, now))
+                }
+            }
+        }
+    }
+}
+
+/// What is said of `s`, left down at `now` for `why`, and whom it is
+/// for. One stranded is said once an hour, gathered for each peer as
+/// starts are, to whoever can bring it back: on 18 November a host
+/// left down would otherwise have left its sessions down unsaid. One
+/// dying as it starts is told once an hour too, and the journal has its
+/// line every look. Whether those beside it are still to hear of the
+/// spell is asked before the hour is noted as said, and every look it
+/// is down, which is what keeps the spell (`revive::untold`).
+fn left_down(memory: &mut Memory, reviving: &Reviving, s: &Seen, why: &Why, now: i64) -> Down {
+    let first = revive::untold(memory, &s.session, now);
+    let (line, for_whom, told, journal) = match *why {
+        Why::Stranded(why) => {
+            let line = format!("{} died and is left down, since {why}.", s.address);
+            let for_whom = tell_of_down(reviving, s, &line, first);
+            let told = revive::strand(memory, &s.session, now);
+            (line, for_whom, told, told)
+        }
+        Why::Dying { starts, report } => {
+            let (line, for_whom) = dying(reviving, s, starts, first);
+            if report {
+                memory.defects.insert(s.session.clone(), now / 3600);
+            }
+            (line, for_whom, report, true)
+        }
+    };
+    if !told {
+        return Down {
+            said: journal.then_some(line),
+            for_whom: Vec::new(),
+            first: None,
+        };
+    }
+    // Those the hourly line is for hear every hour, so only the others
+    // are told once a spell.
+    let hourly = tell_of_down(reviving, s, &line, false);
+    let beside = for_whom
+        .iter()
+        .map(|(to, _)| to)
+        .filter(|&to| !hourly.iter().any(|(peer, _)| peer == to))
+        .cloned()
+        .collect();
+    Down {
+        said: Some(line),
+        first: first.then(|| (s.session.clone(), beside)),
+        for_whom,
+    }
 }
 
 /// Whom `line`, of `s` started again, is for: the orchestrator, the session's
@@ -268,8 +568,8 @@ fn dying(
 /// start. The orchestrators named beside it hear as well, each once,
 /// whatever watcher is set: a watcher in the host that went down with
 /// it reads nothing, and one beside it may be the only session that
-/// can bring the host back. That is in the `first` hour it is said
-/// down in (`revive::newly_down`) and no later one: the line is said
+/// can bring the host back. That is in the `first` hour of the spell
+/// it is down in (`revive::untold`) and no later one: the line is said
 /// again each hour it stays down, a line sent starts a parked session,
 /// and one beside it parked on purpose would be started every hour of
 /// a night to read what it has had. The hourly copy stays the
@@ -462,7 +762,7 @@ fn seen(mesh: &Mesh, now: i64) -> Vec<Seen> {
     mesh.all()
         .into_iter()
         .filter_map(|p: Presence| {
-            let address = p.addresses.first()?.clone();
+            let address = revive::address(&p.addresses)?.to_owned();
             let orchestrates = p
                 .groups
                 .iter()
@@ -1152,6 +1452,543 @@ mod tests {
             ],
             "with empty words set as the orchestrator, a line went to no address, or one \
              nobody but itself is named for wasn't told to the orchestrators beside it"
+        );
+    }
+
+    /// Whom a look's line of a session is for, and the orchestrators
+    /// beside it told as the first of its spell, where it is the first:
+    /// nobody and none where the look tells nothing of it.
+    fn told(fate: Fate) -> (Vec<String>, Option<Vec<String>>) {
+        match fate {
+            Fate::Down(down) => (to(down.for_whom), down.first.map(|(_, beside)| beside)),
+            Fate::Rest | Fate::Start => (Vec::new(), None),
+        }
+    }
+
+    /// What a look does about `s`, stranded with its host down.
+    fn stranded(memory: &mut Memory, reviving: &Reviving, s: &Seen, now: i64) -> Fate {
+        let verdict = Verdict::Stranded("its host is down".into());
+        fate(memory, reviving, s, verdict, now)
+    }
+
+    /// The orchestrator's line told whole, to those beside it too, as
+    /// `told` gives it, and what `revive::heard` then notes.
+    type Whole = (
+        (Vec<String>, Option<Vec<String>>),
+        [(String, Vec<String>); 1],
+    );
+
+    fn whole() -> Whole {
+        let beside = vec!["NEXT".to_owned()];
+        (
+            (
+                vec!["TOP".to_owned(), "WATCH".to_owned(), "NEXT".to_owned()],
+                Some(beside.clone()),
+            ),
+            [("one".to_owned(), beside)],
+        )
+    }
+
+    /// The hourly copy, as `told` gives it: the watcher's and its own.
+    fn hourly() -> (Vec<String>, Option<Vec<String>>) {
+        (vec!["TOP".to_owned(), "WATCH".to_owned()], None)
+    }
+
+    /// The look's own steps over one memory, hour after hour: whether
+    /// those beside are still to hear is asked before the hour is noted
+    /// as said, and noted once their line was sent.
+    #[test]
+    fn an_orchestrator_left_down_for_hours_names_those_beside_it_in_the_first_only() {
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let top = at("TOP", None);
+        let mut memory = Memory::default();
+        let line = "TOP died and is left down, since its host is down.";
+        let (_, first) = whole();
+        assert_eq!(
+            stranded(&mut memory, &reviving, &top, 7_200),
+            Fate::Down(Down {
+                said: Some(line.to_owned()),
+                for_whom: ["TOP", "WATCH", "NEXT"]
+                    .map(|to| (to.to_owned(), line.to_owned()))
+                    .into(),
+                first: first.first().cloned(),
+            }),
+            "one newly left down wasn't said, or not to those beside it as the first of \
+             its spell"
+        );
+        assert_eq!(
+            stranded(&mut memory, &reviving, &top, 7_300),
+            Fate::Down(Down {
+                said: None,
+                for_whom: Vec::new(),
+                first: None,
+            }),
+            "one said this hour was said in it again"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 7_300),
+            "those beside it, whose line was sent, weren't noted as told"
+        );
+        // The next two hours, and one after hours no look ran in.
+        let later: Vec<_> = [10_800, 14_400, 25_200]
+            .into_iter()
+            .map(|now| told(stranded(&mut memory, &reviving, &top, now)))
+            .collect();
+        assert_eq!(
+            later,
+            vec![hourly(); 3],
+            "one still down wasn't said each hour to its watcher and itself, or those \
+             beside it heard again"
+        );
+    }
+
+    /// Whom each line of a look was sent to, and whether the memory
+    /// kept by then held the hour and the spell of the session `one`.
+    type Sent = Vec<(String, bool, bool)>;
+
+    /// A look at `now` over the memory kept at `path`, with TOP left
+    /// down and `deaf` unreached: what it does about TOP, and `Sent`.
+    /// It holds as well that what the look noted last is what is kept.
+    fn look(memory: &mut Memory, path: &Path, now: i64, deaf: &str) -> (Fate, Sent) {
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let fate = stranded(memory, &reviving, &at("TOP", None), now);
+        let mut gathered = Gathered::default();
+        if let Fate::Down(down) = fate.clone() {
+            let _said = gathered.take(down);
+        }
+        let kept = || -> Memory {
+            let bytes = fs::read(path).expect("the memory kept before a line is sent");
+            serde_json::from_slice(&bytes).expect("the memory kept whole")
+        };
+        let lines = std::cell::RefCell::new(Vec::new());
+        let send = |to: &str, _: &str, _: String| {
+            let by_then = kept();
+            lines.borrow_mut().push((
+                to.to_owned(),
+                by_then.stranded.contains_key("one"),
+                by_then.beside.contains_key("one"),
+            ));
+            if to == deaf {
+                Err(io::Error::other("unreached"))
+            } else {
+                Ok(())
+            }
+        };
+        tell_down(memory, path, &reviving, &gathered, now, &send).expect("the memory kept");
+        assert_eq!(kept(), *memory, "what a look noted last wasn't kept");
+        (fate, lines.into_inner())
+    }
+
+    /// The look's own steps, over a memory kept in a folder and a send
+    /// that fails for one peer: the hour is kept before a line is sent
+    /// and the spell only after, and never for one a line didn't reach.
+    #[test]
+    fn those_beside_whose_line_wasnt_sent_are_told_the_next_hour() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("revive.json");
+        let mut memory = Memory::default();
+        let (whole, _) = whole();
+        let unnoted = ["TOP", "WATCH", "NEXT"].map(|to| (to.to_owned(), true, false));
+        let (fate, sent) = look(&mut memory, &path, 7_200, "NEXT");
+        assert_eq!(
+            told(fate),
+            whole,
+            "one newly left down wasn't told to those beside it"
+        );
+        assert_eq!(
+            sent, unnoted,
+            "a line was sent before its hour was kept, or its spell noted before it was"
+        );
+        assert!(
+            !memory.beside.contains_key("one"),
+            "a line NEXT wasn't sent was noted as told"
+        );
+        let (fate, sent) = look(&mut memory, &path, 10_800, "WATCH");
+        assert_eq!(
+            told(fate),
+            whole,
+            "those beside it whose line wasn't sent weren't tried the next hour"
+        );
+        assert_eq!(
+            sent, unnoted,
+            "the second hour's lines weren't sent as the first's were"
+        );
+        assert!(
+            memory.beside.contains_key("one"),
+            "the watcher's hourly copy, unsent, kept those beside from being noted"
+        );
+        let (fate, sent) = look(&mut memory, &path, 14_400, "");
+        assert_eq!(
+            told(fate),
+            hourly(),
+            "those beside it were told again once their line was sent"
+        );
+        assert_eq!(
+            sent,
+            ["TOP", "WATCH"].map(|to| (to.to_owned(), true, true)),
+            "the spell noted once its lines were sent wasn't kept"
+        );
+    }
+
+    /// A host that starts again resumes what it holds, and a session
+    /// of its is judged gone and left so meanwhile: seen up before and
+    /// after, it hasn't stayed up through that.
+    #[test]
+    fn one_left_gone_between_two_looks_up_has_not_stayed_up() {
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let top = at("TOP", None);
+        let mut memory = Memory::default();
+        let (whole, first) = whole();
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 35_400)),
+            whole,
+            "one newly left down wasn't told to those beside it"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 35_400),
+            "those beside it weren't noted as told"
+        );
+        // Up at 10:05, left gone at 10:10 and up at 10:15: ten minutes
+        // since it was first seen up, and five since it was last gone.
+        let looks = [
+            (Verdict::Alive, 36_300),
+            (Verdict::Left("its host is resuming it".into()), 36_600),
+            (Verdict::Alive, 36_900),
+        ];
+        for (verdict, now) in looks {
+            assert_eq!(
+                fate(&mut memory, &reviving, &top, verdict, now),
+                Fate::Rest,
+                "one alive, or gone and left so, wasn't left be"
+            );
+        }
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 37_200)),
+            hourly(),
+            "the time one stayed up was counted through a look it was gone at"
+        );
+    }
+
+    #[test]
+    fn one_queued_to_start_is_left_unless_it_still_reads_as_died() {
+        let top = at("TOP", None);
+        let died = Verdict::Died {
+            cwd: "/work".into(),
+        };
+        assert_eq!(
+            still_died(&top, died),
+            Ok("/work".to_owned()),
+            "one that still reads as died isn't started in its folder"
+        );
+        let left = [
+            Verdict::Alive,
+            Verdict::Left("its quest is concluded".into()),
+            Verdict::Stranded("its host is down".into()),
+        ]
+        .map(|verdict| still_died(&top, verdict));
+        let line = |why: &str| -> Result<String, String> {
+            Err(format!(
+                "TOP died and isn't started this look: read again just before its start, \
+                 {why}."
+            ))
+        };
+        assert_eq!(
+            left,
+            [
+                line("it runs again"),
+                line("its quest is concluded"),
+                line("its host is down"),
+            ],
+            "one reopened, ended or stranded while earlier starts waited is started, or \
+             the journal doesn't say why it is left"
+        );
+    }
+
+    /// A session that died, at `address`, whose log is `session`'s.
+    fn died(address: &str, session: &str) -> Seen {
+        Seen {
+            session: session.into(),
+            ..at(address, None)
+        }
+    }
+
+    /// What `act` did with `starting` queued and one line of a session
+    /// left down to send: the journal's lines, then each line sent and
+    /// each session opened in the order they happened, and the starts
+    /// the memory holds, which it holds as well are what is kept. The
+    /// session at `reopened` reads as running once any was opened, as
+    /// one reopened while a start ahead of it waited does.
+    fn acted(starting: &[&Seen], reopened: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("revive.json");
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let gathered = Gathered {
+            defects: Vec::new(),
+            stranded: vec![("WATCH".to_owned(), "HOSTED is left down.".to_owned())],
+            first: Vec::new(),
+        };
+        let did: std::cell::RefCell<Vec<String>> = std::cell::RefCell::default();
+        let send = |to: &str, _: &str, text: String| -> io::Result<()> {
+            let what = if text.contains("left down") {
+                "down"
+            } else {
+                "started"
+            };
+            did.borrow_mut().push(format!("{what} to {to}"));
+            Ok(())
+        };
+        let judge = |s: &Seen| {
+            let opened = did.borrow().iter().any(|d| d.starts_with("opened"));
+            let verdict = if opened && s.address == reopened {
+                Verdict::Alive
+            } else {
+                Verdict::Died {
+                    cwd: format!("/work/{}", s.address),
+                }
+            };
+            (Held::Not, verdict)
+        };
+        let open = |s: &Seen, cwd: &str, _: &Held, _: Option<u32>| {
+            did.borrow_mut()
+                .push(format!("opened {} in {cwd}", s.address));
+            format!("{} was started again.", s.address)
+        };
+        let hands = Hands {
+            send: &send,
+            judge: &judge,
+            open: &open,
+        };
+        let mut memory = Memory::default();
+        let said = act(
+            &mut memory,
+            &path,
+            &reviving,
+            &gathered,
+            starting,
+            7_200,
+            &hands,
+        )
+        .expect("the memory kept");
+        let bytes = fs::read(&path).expect("the memory kept");
+        let kept: Memory = serde_json::from_slice(&bytes).expect("the memory kept whole");
+        assert_eq!(kept, memory, "a start the look noted wasn't kept");
+        let starts = memory.starts.into_keys().collect();
+        (said, did.into_inner(), starts)
+    }
+
+    /// The look's own steps once every session is judged: the lines of
+    /// those left down go before any start, since a start waits minutes
+    /// and a look ended meanwhile had told nobody; each queued is read
+    /// again after the starts ahead of it; and a session is started once
+    /// however many presences name it, as the gate held when one turn
+    /// asked it and noted the start.
+    #[test]
+    fn each_queued_is_asked_of_again_after_the_starts_ahead_of_it_and_the_down_lines() {
+        let (first, second) = (died("AAA", "a"), died("BBB", "b"));
+        let opened = |address: &str| format!("opened {address} in /work/{address}");
+        let lines = |between: &[String]| {
+            let mut all = vec!["down to WATCH".to_owned()];
+            all.extend_from_slice(between);
+            all.extend(["started to TOP".to_owned(), "started to WATCH".to_owned()]);
+            all
+        };
+        let (said, did, starts) = acted(&[&first, &second], "");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "BBB was started again.".to_owned()
+                ],
+                lines(&[opened("AAA"), opened("BBB")]),
+                vec!["a".to_owned(), "b".to_owned()],
+            ),
+            "two that died weren't each started once, after the lines of those left down \
+             and before the lines of the starts"
+        );
+        let (said, did, starts) = acted(&[&first, &second], "BBB");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "BBB died and isn't started this look: read again just before its start, \
+                     it runs again."
+                        .to_owned(),
+                ],
+                lines(&[opened("AAA")]),
+                vec!["a".to_owned()],
+            ),
+            "one reopened while the start ahead of it waited was started on what was read \
+             before that start"
+        );
+        let again = died("CCC", "a");
+        let (said, did, starts) = acted(&[&first, &again], "");
+        assert_eq!(
+            (said, did, starts),
+            (
+                vec![
+                    "AAA was started again.".to_owned(),
+                    "CCC died and isn't started this look: the session it names was started \
+                     by this look already, under another address."
+                        .to_owned(),
+                ],
+                lines(&[opened("AAA")]),
+                vec!["a".to_owned()],
+            ),
+            "a second presence naming a session this look started had it started again \
+             on the one log"
+        );
+    }
+
+    /// On 6 December a spell was read from the hour a session was last
+    /// said down in, which coming back forgot nothing of: brought back
+    /// at 10:05 and down again at 10:42, it was in no new spell, and
+    /// the orchestrator that had acted the first time never heard.
+    #[test]
+    fn one_brought_back_and_down_again_is_newly_down_once_it_had_stayed_up() {
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let top = at("TOP", None);
+        let mut memory = Memory::default();
+        let (whole, first) = whole();
+        let up = |memory: &mut Memory, when: [i64; 2]| {
+            for now in when {
+                assert_eq!(
+                    fate(memory, &reviving, &top, Verdict::Alive, now),
+                    Fate::Rest,
+                    "one alive wasn't left be"
+                );
+            }
+        };
+        // Down at 09:50; up at 10:05 and still at 10:16; down at 10:42.
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 35_400)),
+            whole,
+            "one newly left down wasn't told to those beside it"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 35_400),
+            "those beside it weren't noted as told"
+        );
+        up(&mut memory, [36_300, 36_960]);
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 38_520)),
+            whole,
+            "one down again the hour after it was brought back wasn't told to those \
+             beside it"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 38_520),
+            "those beside it weren't noted as told of the second spell"
+        );
+        // Up at 10:44 and still at 10:55; down at 10:58, in the hour it
+        // was last said in.
+        up(&mut memory, [38_640, 39_300]);
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 39_480)),
+            whole,
+            "one down again in the hour it was said in went unsaid"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 39_480),
+            "those beside it weren't noted as told of the third spell"
+        );
+        // Up for a minute, at 10:59 and 11:00, then down at 11:01.
+        up(&mut memory, [39_540, 39_600]);
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 39_660)),
+            hourly(),
+            "one up for a minute began a new spell"
+        );
+        // Up at 11:01:40, dead and started at 11:06:40, up at 11:08:20
+        // and 11:13:20: five minutes since it was seen up again, and
+        // near twelve since it first was.
+        up(&mut memory, [39_700, 39_700]);
+        let died = Verdict::Died {
+            cwd: "/work".into(),
+        };
+        assert_eq!(
+            fate(&mut memory, &reviving, &top, died, 40_000),
+            Fate::Start,
+            "one that died wasn't started"
+        );
+        up(&mut memory, [40_100, 40_400]);
+        assert_eq!(
+            told(stranded(&mut memory, &reviving, &top, 43_200)),
+            hourly(),
+            "the time one stayed up was counted through a death between"
+        );
+    }
+
+    #[test]
+    fn one_dying_as_it_starts_is_told_to_those_beside_it_once_a_spell() {
+        let reviving = beside(&["TOP", "NEXT"], Some("WATCH"));
+        let top = at("TOP", None);
+        let mut memory = Memory::default();
+        let (_, first) = whole();
+        let died = |memory: &mut Memory, now: i64| {
+            let verdict = Verdict::Died {
+                cwd: "/work".into(),
+            };
+            fate(memory, &reviving, &top, verdict, now)
+        };
+        assert_eq!(
+            fate(
+                &mut memory,
+                &reviving,
+                &top,
+                Verdict::Left("ended".into()),
+                1
+            ),
+            Fate::Rest,
+            "one ended on purpose wasn't left be"
+        );
+        assert_eq!(memory, Memory::default(), "one left be was remembered");
+        // Started at 10:25, 10:35 and 10:45, and dead again each time.
+        memory
+            .starts
+            .insert("one".into(), vec![37_500, 38_100, 38_700]);
+        assert_eq!(
+            died(&mut memory, 38_760),
+            Fate::Rest,
+            "one started a minute ago wasn't given time to come up"
+        );
+        let line = "TOP died again after 3 starts this hour, so it is left down: something \
+                    kills it as it starts.";
+        assert_eq!(
+            died(&mut memory, 39_300),
+            Fate::Down(Down {
+                said: Some(line.to_owned()),
+                for_whom: ["TOP", "WATCH", "NEXT"]
+                    .map(|to| (to.to_owned(), line.to_owned()))
+                    .into(),
+                first: first.first().cloned(),
+            }),
+            "one dying as it starts wasn't told as one newly left down is"
+        );
+        assert_eq!(
+            died(&mut memory, 39_360),
+            Fate::Down(Down {
+                said: Some(line.to_owned()),
+                for_whom: Vec::new(),
+                first: None,
+            }),
+            "a minute on the journal lost its line, or it was told twice in an hour"
+        );
+        assert!(
+            revive::heard(&mut memory, &first, &[], 39_360),
+            "those beside it weren't noted as told"
+        );
+        // Its starts an hour old, it is started at 11:45, 11:55 and
+        // 12:05 and is dead at 12:15: reported two hours after the
+        // last, with no hour's report between.
+        memory
+            .starts
+            .insert("one".into(), vec![42_300, 42_900, 43_500]);
+        assert_eq!(
+            told(died(&mut memory, 44_100)),
+            hourly(),
+            "a loop reported two hours apart read as newly down"
         );
     }
 

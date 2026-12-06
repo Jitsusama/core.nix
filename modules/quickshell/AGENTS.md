@@ -87,7 +87,12 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   what sits beside a row in `said`, lowercase, and a sentence its drawer
   tells in `tells`;
   `the-launcher-means-one-thing-a-word` fails on a word that finds two
-  things, and prints each. What it can do is asked from outside through
+  things, and prints each. A provider's binding hears the launcher open
+  through its own `launcherOpen`, so a slow opening names the provider
+  that held it, and asks `openHere()` where something else must hold
+  beside it, or `heldKeysHere()` for the steps held below it;
+  `every-source-follows-the-launchers-open` fails one that
+  reads the launcher's own `open`. What it can do is asked from outside through
   its catalogue, `qs ipc call launcher list`, `run` and `runWith`, which
   walks the same rows Return takes by `launcher/Catalogue.js`'s rules, so
   pi-ask acts by what the launcher holds and gains whatever it gains.
