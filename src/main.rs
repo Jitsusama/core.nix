@@ -5133,6 +5133,7 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
     std::fs::create_dir_all(&kept)?;
     let mut watch = mycelium::balance::Watch::default();
     loop {
+        let began = std::time::Instant::now();
         // A node restarting or slow to answer misses a minute, not the
         // watch, so say why and read again at the next.
         match balance_read(socket) {
@@ -5148,7 +5149,9 @@ fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
             }
             Err(error) => tell!("mycelium balance: couldn't read the node: {error}"),
         }
-        std::thread::sleep(BALANCE_EVERY);
+        // A minute after this reading began, however long it took, so
+        // ten of them fit in the ten minutes a verdict is held over.
+        std::thread::sleep(mycelium::balance::rest(BALANCE_EVERY, began.elapsed()));
     }
 }
 

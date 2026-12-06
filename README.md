@@ -199,7 +199,8 @@ The harness mesh's messages and presence, carried between machines:
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads
-  each minute, says the flags seen in most of the last ten, and keeps
+  each minute, a minute after the reading before began however long
+  that took, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
   renamed into place, for a node to serve as a kind. `--hours N` reads

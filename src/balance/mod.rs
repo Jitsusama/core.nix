@@ -497,11 +497,14 @@ pub fn follow(
 }
 
 /// How long a follower rests after a reading that `took` this long, to
-/// read again `every` so long after it began.
+/// read again `every` so long after it began: not at all after one
+/// that took as long or longer. Resting the whole of `every` each
+/// time, a follower of a node slow to answer read less often than each
+/// minute, and ten of its readings no longer fit in the ten minutes a
+/// verdict is held over ([`pack::Verdicts::take`]).
 #[must_use]
 pub fn rest(every: std::time::Duration, took: std::time::Duration) -> std::time::Duration {
-    let _ = took;
-    every
+    every.saturating_sub(took)
 }
 
 #[cfg(test)]
