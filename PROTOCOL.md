@@ -2939,9 +2939,12 @@ thread that holds the link's share. So an end judges at most 4,096 a
 look and a link. Past that the rest wait for the next such look,
 which starts after the last judged and goes round, so of n to judge
 each is judged again within n / 4,096 of those looks, rounded up, ten
-seconds apart. One that waits reads as it was last judged, and as
+looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
-many wait. What a worker is told so is ids and names alone, of quests
+many wait. A link judges anew from its start, so where there are more
+than 4,096 to judge, a link that opens again first says fewer than
+the last did, and the machine made keeps those alone until the rest
+are judged. What a worker is told so is ids and names alone, of quests
 it reaches: the ids of up to 256 quests under its own with who holds
 each, and who reaches its own, a machine given a quest above it among
 them.
