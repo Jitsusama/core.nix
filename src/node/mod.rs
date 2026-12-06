@@ -20853,9 +20853,10 @@ mod tests {
     // Our round on what waits as a node ends a link itself (F18): the
     // link's own tests drop a bare link, and this is the node's way to
     // it. A worker's line leaves with a message waiting that the
-    // worker's next link won't say again, said more than a minute
-    // before, and its machine leaves the realm; the line put back,
-    // its sender's presence comes and the message is taken.
+    // worker's next link won't say again, stamped half an hour
+    // before, past the ten minutes a link reaches back, and its
+    // machine leaves the realm; the line put back, its sender's
+    // presence comes and the message is taken.
     #[tokio::test]
     async fn what_waits_for_a_worker_whose_line_leaves_is_taken_once_the_line_is_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -20916,7 +20917,7 @@ mod tests {
             kept(&far_store, "hub001")
         })
         .await;
-        let said = jiff::Timestamp::now().as_millisecond() - 90_000;
+        let said = jiff::Timestamp::now().as_millisecond() - 1_800_000;
         let id = format!("{said}-SAK9FZ-1-1");
         far_store.send_here(
             &id,
@@ -20941,8 +20942,9 @@ mod tests {
         let (_naming, named) = link::discovery::naming(2);
         let _keeping = keep(named);
         // Our round on #893 (F22): the worker's next link says again
-        // what it said in the last minute, so only the line that the
-        // new link took up what was kept tells this from that.
+        // what it said within its reach, which this one is from
+        // before, and the line that the new link took up what was
+        // kept says so of itself.
         let taken_up = "the link with tern takes up 1 of its messages that waited";
         comes("the line put back takes up what was kept", &|| {
             crate::lines::said()

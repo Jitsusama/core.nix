@@ -16508,11 +16508,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_held_back_stays_in_reach_of_the_next_link() {
-        // Proves a message held back from a link that drops stays within
-        // the next link's reach, though older than the last word heard,
-        // and goes there once its peer's first presence arrives, not with
+        // Proves a message held back from a link that drops is the next
+        // link's to judge, though older than the last word heard, and
+        // goes there once its peer's first presence arrives, not with
         // the catch-up its Have asks. Half an hour old, it is from before
-        // the next link's reach, so only what the last link kept brings it.
+        // how far the next link reaches back by a stamp, so only what
+        // the last link kept brings it.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
@@ -16586,12 +16587,9 @@ mod tests {
             heard.iter().any(listed),
             "and this end's Have names it, so a far end that held it is sent it no more: {heard:?}"
         );
+        // And it is noted as sent there, which is what the node reads
+        // before it tells a sender.
         until(&skiff, |store| sent_on(store, &late) == ["kestrel"]).await;
-        assert_eq!(
-            sent_on(&skiff, &late),
-            ["kestrel"],
-            "and it is noted as sent there, which is what the node reads before it tells a sender"
-        );
     }
 
     #[tokio::test]
@@ -16654,7 +16652,9 @@ mod tests {
         // Proves a link dialled again judges the messages the last one held
         // back, however long ago they were sent, sending each once its
         // peer's first presence comes, and resends nothing else the far
-        // end's Have leaves out from before the last word heard.
+        // end's Have leaves out from before its reach: the one it could
+        // use is half an hour old, past the ten minutes before the last
+        // word heard.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
@@ -20995,7 +20995,7 @@ mod tests {
         let reach = reach_start(&store, "kestrel");
         assert_eq!(
             reach,
-            hearing.heard - store::NOTED_WITHIN,
+            hearing.heard - 10 * minute,
             "a message sent after the other end went quiet, or in the ten minutes before, \
              which may not have crossed, is offered again, and no earlier"
         );
@@ -22245,8 +22245,8 @@ mod tests {
         .await;
         let mut lines = BufReader::new(far_reading).lines();
         // The link runs once its machine is said; what is said here
-        // before it takes tern's Have is within the minute it reaches
-        // back, so its catching up judges it as a change would.
+        // before it takes tern's Have is within what it reaches back,
+        // so its catching up judges it as a change would.
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
         (skiff_end, far_writing, lines)
     }
@@ -22921,8 +22921,10 @@ mod tests {
     // minute. So one that waited longer than that as its link dropped
     // was lost with most of its two minutes left, though its sender's
     // presence came at once over the next link. A link reaches ten
-    // minutes back now, and the far end here is written by hand and
-    // says none again. What waits is kept for the worker's next link,
+    // minutes back now; the far end here is written by hand and says
+    // again only what the test has it say, where a worker's own end
+    // would say each of these again. What waits is kept for the
+    // worker's next link,
     // which takes it unsaid, by the time it first came; and one no
     // link comes for in its time is let go and said, once, as its own
     // time comes and no sooner.
