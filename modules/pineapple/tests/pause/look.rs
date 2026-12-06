@@ -266,7 +266,7 @@ fn a_wait_a_lot_changes_that_cant_be_kept_is_told_after_the_lots() {
 
 #[test]
 fn the_waits_a_lot_changes_are_kept_before_any_line_about_the_lots_is_told() {
-    let state = scratch("look-kept-first");
+    let state = scratch("look-kept-before-told");
     keep(&state, C2, &heard("slack:C2:2.000000"));
     let (mut looking, _) = Looking::kept(&state, 0);
     let mut here = Machine {
