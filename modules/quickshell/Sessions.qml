@@ -1398,7 +1398,7 @@ Singleton {
             return own === "" || workspace.output === own ? "held" : "standing";
         }
         root.askedNiri = false;
-        root.tookFocus = false;
+        root.focusedIds = [];
         const into = entry.quiet === true ? root.moveQuietly(window, where, workspace)
             : root.moveTo(window, where, workspace, column, beside);
         if (into === null)
@@ -1411,18 +1411,16 @@ Singleton {
         // out (settleWaitMs). Only a move that asked niri something is
         // waited for: one that asked nothing, as a window already in the
         // column it'd be moved to, would wait in vain. It notes when it
-        // was asked, and the windows it focused, the moved one or the one
-        // it goes beside, so the focus is given back only from those.
+        // was asked.
         entry.moved = root.askedNiri ? { workspace: workspace.id, column,
-            tile: window.layout.pos_in_scrolling_layout[1], to: into, at: root.settleClock(),
-            focused: root.tookFocus ? [entry.id, where.after, where.before]
-                .filter(one => one !== undefined) : [] } : undefined;
+            tile: window.layout.pos_in_scrolling_layout[1], to: into, at: root.settleClock() }
+            : undefined;
         return "moved";
     }
-    // Whether moveTo or moveQuietly asked niri for anything, and whether
-    // that took the focus.
+    // Whether moveTo or moveQuietly asked niri for anything, and the
+    // windows it focused.
     property bool askedNiri: false
-    property bool tookFocus: false
+    property var focusedIds: []
     function askNiri(action) {
         root.askedNiri = true;
         Niri.act(action);
@@ -1442,7 +1440,7 @@ Singleton {
             if (into === null)
                 return null;
             if (into !== workspace.id) {
-                root.focusedToPlace();
+                root.focusedToPlace([id]);
                 root.askNiri({ MoveWindowToWorkspace: { window_id: id, reference: { Id: into },
                     focus: true } });
             }
@@ -1454,12 +1452,12 @@ Singleton {
             // the column left of it when it goes under, which needs no focus.
             const to = Places.columnTo(where, column, beside);
             if (to !== column) {
-                root.focusedToPlace();
+                root.focusedToPlace([id]);
                 root.askNiri({ FocusWindow: { id } });
                 root.askNiri({ MoveColumnToIndex: { index: to } });
             }
         } else {
-            root.focusedToPlace();
+            root.focusedToPlace([where.after ?? where.before, id]);
             root.askNiri({ FocusWindow: { id: where.after ?? where.before } });
             root.askNiri({ MoveWindowToWorkspace: { window_id: id, reference: { Id: where.join },
                 focus: true } });
@@ -1492,11 +1490,15 @@ Singleton {
 
     // Says Reopen Them All moved the focus to put a window in place, so
     // Joel's window is focused again once every one is placed. A session
-    // that opened where it goes (opensOn) never moves it.
-    function focusedToPlace() {
-        root.tookFocus = true;
-        if (reopening !== null)
+    // that opened where it goes (opensOn) never moves it. The windows it
+    // focused are noted for the walk, so the focus is given back from
+    // them while a move is waited for.
+    function focusedToPlace(ids) {
+        root.focusedIds = root.focusedIds.concat(ids);
+        if (reopening !== null) {
             reopening.focused = true;
+            reopening.focusedBy = (reopening.focusedBy ?? []).concat(ids);
+        }
     }
     // Moves a window to the workspace whereBack says without the focus,
     // answering it as moveTo does: Joel's window and workspace stay his.
@@ -1539,9 +1541,15 @@ Singleton {
         reopening.rounds = 0;
         // Each settling has its own waits: one a window ran out before
         // may be carried out now, as when its screen is back.
+        // A wait begun before, cut short as sessions were handed over, is
+        // begun afresh or dropped, not charged as run out.
         reopening.ranOutMs = 0;
-        for (const one of reopening.placed)
+        reopening.spentSaid = false;
+        for (const one of reopening.placed) {
             one.ranOut = false;
+            if (one.moved !== undefined)
+                one.moved.waiting = false;
+        }
         if (reopening.back === null)
             reopening.back = Niri.current;
         reopenSettling.interval = 150;
@@ -1595,8 +1603,14 @@ Singleton {
         const moved = entry.moved;
         const window = Niri.windows[entry.id];
         const place = window?.layout?.pos_in_scrolling_layout;
-        if (entry.ranOut || (going.ranOutMs ?? 0) >= root.settleWaitsMs || !window
-            || !Niri.workspace(moved.to) || window.workspace_id !== moved.workspace
+        const spent = (going.ranOutMs ?? 0) >= root.settleWaitsMs;
+        if (spent && !going.spentSaid) {
+            going.spentSaid = true;
+            console.info(`sessions: settling waits no more, ${going.ranOutMs} ms of waits `
+                + "having run out");
+        }
+        if (entry.ranOut || spent || !window || !Niri.workspace(moved.to)
+            || window.workspace_id !== moved.workspace
             || place?.[0] !== moved.column || place?.[1] !== moved.tile)
             return 0;
         const left = moved.at + root.settleWaitMs - root.settleClock();
@@ -1616,10 +1630,10 @@ Singleton {
     }
     // Joel's window is given the focus back while a move is waited for,
     // so what he types goes to it rather than to a session's: only while
-    // the focus is on a window that move itself focused, so a window he
-    // has gone to since, a session's among them, stays his.
-    function giveBack(going, moved) {
-        if (going.back === null || !moved.focused.includes(Niri.current))
+    // the focus is on a window one of the walk's moves focused, so a
+    // window he has gone to since that none focused stays his.
+    function giveBack(going) {
+        if (going.back === null || !(going.focusedBy ?? []).includes(Niri.current))
             return false;
         Niri.act({ FocusWindow: { id: going.back } });
         return true;
@@ -1638,10 +1652,6 @@ Singleton {
             return;
         const ordered = going.placed.filter(one => Niri.windows[one.id])
             .sort((a, b) => root.keptOrder(a.at, b.at));
-        // The focus on a window none of these is, which no move of
-        // settling's focuses, is where Joel has gone: given back there.
-        if ((Niri.current ?? null) !== null && !ordered.some(one => one.id === Niri.current))
-            going.back = Niri.current;
         for (let at = 0; at < ordered.length; at += 1) {
             // A window that has landed stays wherever it is now, so a
             // move Joel or a session makes after it lands sticks (Joel,
@@ -1657,7 +1667,7 @@ Singleton {
                 && (!spent || root.judgedAfter(ordered, at)) ? root.waitsOn(entry, going) : 0;
             if (left > 0) {
                 if (!entry.moved.gaveBack)
-                    entry.moved.gaveBack = root.giveBack(going, entry.moved);
+                    entry.moved.gaveBack = root.giveBack(going);
                 reopenSettling.interval = Math.min(1000, left);
                 reopenSettling.restart();
                 return;
@@ -1710,6 +1720,7 @@ Singleton {
             Niri.act({ FocusWindow: { id: going.back } });
         going.back = null;
         going.focused = false;
+        going.focusedBy = [];
         if (going.late.length === 0 && going.behind.length === 0)
             reopening = null;
     }

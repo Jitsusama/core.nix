@@ -19,11 +19,13 @@ pragma ComponentBehavior: Bound
 // it where it was, however many of niri's events come, the second judged only
 // once niri has moved the first, and beside it. Then the wait's edges: a last
 // try waited for only while one after it is still to be judged; the focus
-// given back while one is waited for, to the window Joel went to meanwhile,
-// and never for a quiet move; 8 s a move and 30 s of waits run out in all, a
-// workspace gone or a clock set back ending one; one niri moves elsewhere
-// moved again at once; and a move that asks niri nothing not waited for. It
-// exits 0 once that holds, and otherwise 1, saying what didn't.
+// given back to the window Joel began in while one is waited for, only from
+// a window one of the walk's moves focused; 8 s a move, a stale move not
+// waited on, 30 s of waits run out in all, and waits again in a settling
+// begun again; a workspace gone or a clock set back ending a wait; one niri
+// moves elsewhere, by workspace, column or tile, judged again at once; and a
+// move that asks niri nothing not waited for. It exits 0 once that holds,
+// and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -316,6 +318,25 @@ ShellRoot {
         Sessions.lockLetGo = true;
         Sessions.reopening = { waiting: null, late: [], queue: [], placed, behind: [],
             begun: [], looking: null, settling: true, rounds: 0, back: null, focused: false };
+        // Each case begins with Joel in his window, whatever the last left.
+        Niri.current = 90;
+    }
+    // niri lists window `id` on workspace `workspace` at `place`.
+    function listsAt(id, workspace, place) {
+        Niri.windows = Object.assign({}, Niri.windows, { [id]: Object.assign({},
+            Niri.windows[id], { workspace_id: workspace,
+                layout: { pos_in_scrolling_layout: place } }) });
+        Niri.revision += 1;
+    }
+    // The monitor's first workspace holding window 7, as once niri has
+    // carried out its move there.
+    function monitorHolds7() {
+        root.listsAt(7, 14, [1, 1]);
+        root.workspacesAre([
+            { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
+            { id: 14, idx: 1, output: "Virtual-2", active_window_id: 7 },
+            { id: 10, idx: 2, output: "Virtual-2", active_window_id: 91 }
+        ]);
     }
     // Rounds as niri's events bring them, 150 ms apart, with no time
     // passing between them as the case sees it, so they spend none of a
@@ -369,6 +390,8 @@ ShellRoot {
         Expect.expect("once niri has moved the first, it holds and the second is sent beside it",
             first.landed === true && joined === 1 && root.movesOf(7) === before + 1,
             `${joined} joined, ${said()}`);
+        Expect.expect("a wait niri ends by moving its window spends none of the 30 s",
+            (Sessions.reopening.ranOutMs ?? 0) === 0, JSON.stringify(Sessions.reopening));
         Niri.windows = Object.assign({}, Niri.windows, { "8": Object.assign({}, Niri.windows["8"],
             { workspace_id: 14, layout: { pos_in_scrolling_layout: [2, 1] } }) });
         Niri.revision += 1;
@@ -378,8 +401,13 @@ ShellRoot {
             `${JSON.stringify(second)} ${JSON.stringify(Sessions.reopening)}`);
         root.lastTry();
         root.givesUp();
+        root.keepsHisWindow();
+        root.earlierFocus();
         root.quietly();
         root.landsElsewhere();
+        root.movesAlone();
+        root.staleMove();
+        root.waitsAgain();
         root.withinAll();
         root.asksNothing();
         console.log("a session niri is slow to move is waited for, and its kin judged after it");
@@ -410,34 +438,34 @@ ShellRoot {
     }
 
     // One that niri never moves, kept before one that opened where it
-    // goes. Joel goes to a window of his own while it's waited for: it
-    // stays his, it's the one given back once the move has the focus, and
-    // it's focused again after the later tries, a round apart once 8 s
-    // are past.
+    // goes. While it's waited for, a window Joel goes to that no move
+    // focused stays his, a session's among them; with the focus on the
+    // window the move focused, his own is given it back, once; and his is
+    // focused again after the later tries, a round apart once 8 s are past.
     function givesUp() {
         root.laptopHolds([7, 8]);
         const stuck = root.keptAt(7, 1);
         const landed = Object.assign(root.keptAt(8, 2), { landed: true });
         root.reopened([stuck, landed]);
         Sessions.reopening.back = 90;
-        Niri.current = 90;
         const before = root.movesOf(7);
-        const his = root.backs(95);
         const old = root.backs(90);
-        const said = () => `${root.movesOf(7) - before} moves, ${root.backs(95) - his} to 95, `
-            + `${root.backs(90) - old} to 90, ${JSON.stringify(Sessions.reopening)}`;
+        const said = () => `${root.movesOf(7) - before} moves, ${root.backs(90) - old} backs, `
+            + JSON.stringify(Sessions.reopening);
         root.rounds(1);
         Niri.current = 95;
         root.rounds(2);
-        Expect.expect("a window Joel went to meanwhile keeps the focus",
-            root.movesOf(7) === before + 1 && root.backs(95) === his && root.backs(90) === old,
-            said());
+        Expect.expect("a window of his own Joel went to meanwhile keeps the focus",
+            root.movesOf(7) === before + 1 && root.backs(90) === old, said());
+        Niri.current = 8;
+        root.rounds(2);
+        Expect.expect("and so does a session's no move focused",
+            root.movesOf(7) === before + 1 && root.backs(90) === old, said());
         // niri carries out the move's focus, and not the move.
         Niri.current = 7;
         root.rounds(3);
-        Expect.expect("once the move has the focus, it's given back to his window, once",
-            root.movesOf(7) === before + 1 && root.backs(95) === his + 1
-                && root.backs(90) === old, said());
+        Expect.expect("once the move has the focus, his window has it back, asked once",
+            root.movesOf(7) === before + 1 && root.backs(90) === old + 1, said());
         Sessions.clockShift += 9000;
         root.rounds(1);
         Expect.expect("after 9 s it's moved again", root.movesOf(7) === before + 2, said());
@@ -446,9 +474,46 @@ ShellRoot {
         Expect.expect("its later tries come a round apart, and settling ends after the last",
             root.movesOf(7) === before + 3 && stuck.tries === 3
                 && Sessions.reopening?.settling !== true, said());
-        Expect.expect("the window Joel went to is focused after the last move",
-            last.FocusWindow?.id === 95 && root.backs(95) === his + 2 && root.backs(90) === old,
-            JSON.stringify(last));
+        Expect.expect("his window is focused after the last move",
+            last.FocusWindow?.id === 90 && root.backs(90) === old + 2, JSON.stringify(last));
+    }
+
+    // A session reopened with no place keeps the focus it opened with, so
+    // settling's first round finds it on a window none placed: the window
+    // Joel was in when the walk began is still the one focused at the end.
+    function keepsHisWindow() {
+        root.laptopHolds([7, 50]);
+        root.reopened([root.keptAt(7, 1)]);
+        Sessions.reopening.back = 90;
+        Sessions.reopening.focused = true;
+        Niri.current = 50;
+        root.rounds(1);
+        root.monitorHolds7();
+        root.rounds(1);
+        const last = Niri.acts[Niri.acts.length - 1];
+        Expect.expect("a window the walk opened focused isn't taken for his",
+            Sessions.reopening?.settling !== true && last.FocusWindow?.id === 90,
+            `${JSON.stringify(last)} ${JSON.stringify(Sessions.reopening)}`);
+    }
+
+    // The focus a move niri carried out at once took is given back while a
+    // later window, moved quietly, is waited for.
+    function earlierFocus() {
+        root.laptopHolds([7, 8]);
+        const first = root.keptAt(7, 1);
+        const second = Object.assign(root.keptAt(8, 2), { quiet: true });
+        root.reopened([first, second]);
+        Sessions.reopening.back = 90;
+        const old = root.backs(90);
+        const said = () => `${root.backs(90) - old} backs, ${JSON.stringify(first)} `
+            + JSON.stringify(second);
+        root.rounds(1);
+        root.monitorHolds7();
+        Niri.current = 7;
+        root.rounds(3);
+        Expect.expect("while the next is waited for, the focus the first's move took is given back",
+            first.landed === true && second.tries === 1 && second.moved !== undefined
+                && root.backs(90) === old + 1, said());
     }
 
     // One handed over quietly, which takes no focus, waited for after a
@@ -490,19 +555,87 @@ ShellRoot {
     }
 
     // One niri moves, but not where it was sent, is moved again a round on
-    // rather than waited for.
+    // rather than waited for: first to another tile of its column, then to
+    // another column.
     function landsElsewhere() {
         root.laptopHolds([7]);
         const off = root.keptAt(7, 1);
         root.reopened([off]);
         const before = root.movesOf(7);
         root.rounds(2);
-        Niri.windows = Object.assign({}, Niri.windows, { "7": Object.assign({}, Niri.windows["7"],
-            { layout: { pos_in_scrolling_layout: [1, 2] } }) });
-        Niri.revision += 1;
+        root.listsAt(7, 6, [2, 2]);
         root.rounds(1);
-        Expect.expect("one niri moves elsewhere than it was sent is moved again a round on",
+        Expect.expect("one niri moves to another tile is moved again a round on",
             root.movesOf(7) === before + 2 && off.tries === 2, JSON.stringify(off));
+        root.rounds(1);
+        root.listsAt(7, 6, [1, 2]);
+        root.rounds(1);
+        Expect.expect("and one niri moves to another column",
+            root.movesOf(7) === before + 3 && off.tries === 3, JSON.stringify(off));
+    }
+
+    // One alone on a laptop workspace, sent to the monitor's empty one,
+    // lands in the same column and tile there: the workspace alone says
+    // niri moved it, so it's judged at once, held, not waited for.
+    function movesAlone() {
+        Niri.windows = {
+            "90": { id: 90, pid: 900, workspace_id: 6, opened: "kitty",
+                layout: { pos_in_scrolling_layout: [1, 1] } },
+            "7": { id: 7, pid: 70, workspace_id: 8, opened: "pi-session.7",
+                layout: { pos_in_scrolling_layout: [1, 1] } }
+        };
+        root.workspacesAre([
+            { id: 6, idx: 1, output: "Virtual-1", is_focused: true, active_window_id: 90 },
+            { id: 8, idx: 2, output: "Virtual-1", active_window_id: 7 },
+            { id: 10, idx: 1, output: "Virtual-2", active_window_id: 91 },
+            { id: 14, idx: 2, output: "Virtual-2" }
+        ]);
+        const alone = root.keptAt(7, 1);
+        root.reopened([alone]);
+        const before = root.movesOf(7);
+        root.rounds(1);
+        root.monitorHolds7();
+        root.rounds(1);
+        Expect.expect("one niri moved to the same place on another workspace is held at once",
+            alone.landed === true && root.movesOf(7) === before + 1
+                && Sessions.reopening?.settling !== true, JSON.stringify(alone));
+    }
+
+    // A move older than its span by settling's first look, as one asked as
+    // its window opened, isn't waited on and costs nothing: the window is
+    // moved again, and that move is waited for.
+    function staleMove() {
+        root.laptopHolds([7]);
+        const old = root.keptAt(7, 1);
+        root.reopened([old]);
+        root.rounds(1);
+        Sessions.clockShift += 9000;
+        root.rounds(1);
+        Expect.expect("a move never waited on, past its span, is moved again at no cost",
+            old.tries === 2 && old.ranOut !== true && (Sessions.reopening.ranOutMs ?? 0) === 0,
+            `${JSON.stringify(old)} ${JSON.stringify(Sessions.reopening)}`);
+        root.rounds(1);
+        Expect.expect("and that move is waited for",
+            old.tries === 2 && old.moved?.waiting === true, JSON.stringify(old));
+    }
+
+    // A window whose wait ran out, with tries left, is waited for again in
+    // a settling begun again, as when its screen is back.
+    function waitsAgain() {
+        root.laptopHolds([7]);
+        const again = root.keptAt(7, 1);
+        root.reopened([again]);
+        root.rounds(2);
+        Sessions.clockShift += 9000;
+        root.rounds(1);
+        Expect.expect("its wait runs out and it's moved again",
+            again.ranOut === true && again.tries === 2, JSON.stringify(again));
+        Sessions.settleReopened();
+        Sessions.settleTimer.stop();
+        root.rounds(1);
+        Expect.expect("a settling begun again waits for it again",
+            again.ranOut !== true && again.tries === 2 && Sessions.reopening?.settling === true
+                && Sessions.settleTimer.running, JSON.stringify(again));
     }
 
     // Once a settling's waits that ran out come to 30 s, a window it moves
@@ -524,6 +657,7 @@ ShellRoot {
         Expect.expect("with 30 s of waits run out, the second is moved again the next round",
             second.tries === 2, said());
         Sessions.settleReopened();
+        Sessions.settleTimer.stop();
         root.rounds(1);
         Expect.expect("a settling begun again waits again",
             second.tries === 2 && Sessions.reopening?.settling === true
