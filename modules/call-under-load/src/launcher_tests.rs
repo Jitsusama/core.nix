@@ -357,6 +357,13 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[212.0],
         0,
     ),
+    // The same with no pick, asked again.
+    (
+        "388 ms from the ask, its longest stall 160 ms, 228 ms in: the drawer 150; not usable \
+         before 212 ms, after a stall of 140 ms begun 72 ms in, asked again",
+        &[212.0],
+        0,
+    ),
     // Asked again before any tick of its own.
     (
         "48 ms from the ask, its longest stall 0 ms; asked again",
@@ -551,8 +558,11 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[],
         1,
     ),
-    // The stall his key sat behind with no time ahead of it, after his
-    // pick, said twice, and worded otherwise.
+    // The stall his key sat behind after his pick, said twice, and
+    // worded otherwise. First with no time ahead of it: none of the
+    // three that open the part stands there, so it reads as closing
+    // words, and the line is refused as one that names a stall and says
+    // no time.
     (
         "388 ms from the ask, its longest stall 160 ms, 228 ms in: x, closed first; after a \
          stall of 140 ms begun 72 ms in, picked 220 ms in",

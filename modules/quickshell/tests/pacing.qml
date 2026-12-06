@@ -611,8 +611,32 @@ QtObject {
             "opening not usable 372 ms from the ask, its longest stall 300 ms, 72 ms in: "
                 + "filling 130, the drawer 150, closed first; not usable before 212 ms, after"
                 + " a stall of 140 ms begun 72 ms in, picked 212 ms in");
-        // The cases above whose own longest gap was a tick on time, 16 ms,
-        // say none: that's no stall, and the reader takes each as before.
+        // The same stall with his closing a hair longer, so both round to
+        // the one ms: where it began still tells them apart, and it's said.
+        const alike = his(his(Felt.picked(tick(Felt.begun(100), [116, 132, 272]), 280, 281),
+            288), 428.4);
+        check(failures, "a stall as long as his pick's to the ms is told apart by where it began",
+            said(alike, { now: 428.4, up: false, ranInto: "the drawer 130" }),
+            "opening not usable 368 ms from the ask, its longest stall 140 ms, 228 ms in: "
+                + "the drawer 130, closed first; not usable before 212 ms, after a stall of"
+                + " 140 ms begun 72 ms in, picked 220 ms in");
+        // No pick, and another opening asked over it: the stall still
+        // follows what was its own, ahead of the ask.
+        const unpicked = his(his(tick(Felt.begun(100), [116, 132, 272]), 288, 280), 448);
+        check(failures, "one with no pick says the stall his key sat behind all the same",
+            said(unpicked, { now: 448, again: true, ranInto: "the drawer 150" }),
+            "opening not usable 388 ms from the ask, its longest stall 160 ms, 228 ms in: "
+                + "the drawer 150; not usable before 212 ms, after a stall of 140 ms begun 72"
+                + " ms in, asked again");
+        // A gap is a stall where its tick came late, by the pace's own
+        // bar: 33 ms between ticks is on time, 34 is late.
+        const gapped = gap => his(his(tick(Felt.begun(100), [116, 116 + gap]), 180, 170), 400);
+        check(failures, "a longest gap of its own that was a tick on time is no stall to keep",
+            [gapped(33), gapped(34)].map(felt => JSON.stringify(felt.behind)).join(" "),
+            `null ${JSON.stringify({ stall: 34, stallAt: 116 })}`);
+        // Its longest stall its own, late, and the one the head names: said
+        // once. The older cases here, whose own longest gap was a tick on
+        // time, 16 ms, keep none and read as before.
         const once = his(his(Felt.picked(tick(Felt.begun(100), [116, 132, 300]), 310, 311),
             316), 330);
         check(failures, "one whose longest stall was its own says it once, in its head",

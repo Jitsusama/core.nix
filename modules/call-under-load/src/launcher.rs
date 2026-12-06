@@ -41,7 +41,8 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// usable, it was no quick pick's, though the hour can give it no time.
 const HUNG: f64 = 1000.0;
 
-/// How long a line's longest stall ran, in ms, for a line under a
+/// How long a line's longest stall ran, or the one its watch keeps
+/// apart as the opening's own, in ms, for a line under a
 /// second that says no time past the bar to be counted all the same,
 /// where the stall ended before his pick or, with none said, before
 /// the line was written: a tenth of a second his keys sat behind,
@@ -166,7 +167,8 @@ pub struct Read {
     /// How many of the `untold` were written under [`HUNG`] in by a line
     /// that says a least on or under [`USABLE_WITHIN`] and a longest
     /// stall of [`STALLED`] or more that ended before his pick or,
-    /// where it says none, before the line was written. The least
+    /// where it says none, before the line was written, or says such
+    /// a stall kept apart from its longest (see `known`). The least
     /// stops at his first key, so the stall after it is the opening's
     /// work or his keys', which the line can't tell apart; it is no
     /// pick's work or close's, whose stall ends as the line is
@@ -503,7 +505,8 @@ struct Knows {
     picked: Option<f64>,
 }
 
-/// The earliest an opening could have been usable and when he picked,
+/// The earliest an opening could have been usable, the stall his key
+/// sat behind and when he picked,
 /// in ms, as the part of its line `past` its stall that says what the
 /// watch knows gives them: `; not usable before N ms, after a stall of
 /// S ms begun I ms in, picked P ms in, asked again`, each of the four

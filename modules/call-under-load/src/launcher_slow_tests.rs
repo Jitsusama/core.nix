@@ -90,7 +90,7 @@ const A_SECOND_LONG: [Row; 11] = [
 /// and ended before his pick, or before the line was written where it
 /// says none: his keys sat behind work that was no pick's or close's
 /// own.
-const BEHIND_A_STALL: [Row; 12] = [
+const BEHIND_A_STALL: [Row; 14] = [
     // A pick's closing, a fifth of a second in, and a pick's work
     // begun in the tick before it: each stall ends as the line is
     // written, past his pick, so it is his pick's own.
@@ -166,6 +166,23 @@ const BEHIND_A_STALL: [Row; 12] = [
     (
         "900 ms from the chord, its longest stall 800 ms, 99 ms in: x, closed first; not \
          usable before 25 ms",
+        0,
+        0,
+    ),
+    // A stall kept apart from the line's longest, his pick's own: it
+    // is held to the same test by its numbers, ended by his pick or
+    // not. The launcher's watch puts its time past such a stall, so no
+    // line of its own says both a time under the bar and one; a line
+    // that does is counted by what it says all the same.
+    (
+        "900 ms from the chord, its longest stall 160 ms, 700 ms in: x, closed first; not \
+         usable before 25 ms, after a stall of 140 ms begun 60 ms in, picked 690 ms in",
+        0,
+        1,
+    ),
+    (
+        "900 ms from the chord, its longest stall 160 ms, 700 ms in: x, closed first; not \
+         usable before 25 ms, after a stall of 140 ms begun 60 ms in, picked 197 ms in",
         0,
         0,
     ),
