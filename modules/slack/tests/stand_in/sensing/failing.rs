@@ -54,6 +54,44 @@ fn states_in_order(sensing: &Sensing) -> Vec<String> {
     states
 }
 
+/// Each time mycelium was run to say what is wanted of Slack or to
+/// take what was found, in the order it was run: whether it was
+/// handed what was found.
+fn handings(sensing: &Sensing) -> Vec<bool> {
+    let asked = sensing.kept("asked");
+    let run = |act: &str| format!("--realm\nwork\nreceptors\n{act}\nslack\n");
+    let (wants, found) = (run("wants"), run("found"));
+    let asks = asked.match_indices(&wants).map(|(at, _)| (at, false));
+    let hands = asked.match_indices(&found).map(|(at, _)| (at, true));
+    let mut runs: Vec<(usize, bool)> = asks.chain(hands).collect();
+    runs.sort_unstable();
+    runs.into_iter().map(|(_, handed)| handed).collect()
+}
+
+/// Whether, from the first round that handed the node anything, each
+/// round handed it what it held: no asking of what is wanted follows
+/// another with no handing between. A round asks and then hands, and
+/// the last asking's round may be going on yet, so that one is left
+/// out. It is told by the order mycelium was run in and by no count,
+/// so a daemon that ran on while the case's thread was held is judged
+/// no differently.
+fn each_round_handed(handings: &[bool]) -> bool {
+    let Some(first) = handings.iter().position(|handed| *handed) else {
+        return false;
+    };
+    let whole = handings.len() - usize::from(handings.last() == Some(&false));
+    handings[first..whole]
+        .windows(2)
+        .all(|pair| pair[0] || pair[1])
+}
+
+/// How often `journal` says that Slack stopped a round.
+fn stops_said(journal: &str) -> usize {
+    journal
+        .matches("<4>Slack stopped a round of reading for cells")
+        .count()
+}
+
 /// Whether the journal says a stop of Slack's, then that it answers
 /// again, then a stop, and so on, a stop first: so each stop is said
 /// once until Slack answers, however many rounds stopped.
@@ -71,6 +109,28 @@ fn stops_are_said_once_each(journal: &str) -> bool {
     said.first() == Some(&true) && said.windows(2).all(|pair| pair[0] != pair[1])
 }
 
+/// The rounds `heard`, whether each asked Slack of the channel it
+/// faults on.
+fn faulted(heard: &[Heard]) -> Vec<bool> {
+    rounds_asking(heard, "channel=C1&limit=1 ")
+}
+
+/// Waits out Slack's first stop at the channel it faults on, then the
+/// rest after it and the second stop, then `watched` rounds more, each
+/// stretch on its own.
+fn stopped_twice_and_on(stand_in: &StandIn, watched: usize) {
+    until("Slack was never asked of the channel it faults on", || {
+        !places(&faulted(&stand_in.heard())).is_empty()
+    });
+    until("Slack was never asked again after its rest", || {
+        places(&faulted(&stand_in.heard())).len() >= 2
+    });
+    until("the daemon made no more rounds", || {
+        let faulted = faulted(&stand_in.heard());
+        faulted.len() > places(&faulted)[1] + watched
+    });
+}
+
 #[test]
 fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
     let stand_in = StandIn::new(faulting);
@@ -82,26 +142,15 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
     // Each claim is judged over the rounds heard whole, cut by the
     // stops themselves, or by the order things were said in, never by
     // how far the daemon had run at one moment: it makes a round every
-    // twentieth of a second however long this thread is held. Each
-    // stretch is waited out on its own.
-    let faulted = |heard: &[Heard]| rounds_asking(heard, "channel=C1&limit=1 ");
-    until("Slack was never asked of the channel it faults on", || {
-        !places(&faulted(&stand_in.heard())).is_empty()
-    });
-    // Long enough for the rest after a stop to end and Slack to stop
-    // the next round too.
-    until("Slack was never asked again after its rest", || {
-        places(&faulted(&stand_in.heard())).len() >= 2
-    });
-    // And for the ten rounds the asking rests after its second stop,
+    // twentieth of a second however long this thread is held. The ten
+    // rounds the asking rests after its second stop are waited out,
     // and eight more.
     let watched = STOPPED + 8;
-    until("the daemon made no more rounds", || {
-        let faulted = faulted(&stand_in.heard());
-        faulted.len() > places(&faulted)[1] + watched
-    });
+    stopped_twice_and_on(&stand_in, watched);
+    // The journal is read before what Slack heard, so every stop it
+    // says was at an ask heard.
+    let journal = sensing.kept("journal");
     let heard = stand_in.heard();
-    let handed = sensing.asked("found");
     let asking = rounds_asking(&heard, "limit=1 ");
     let (first, second) = (places(&faulted(&heard))[0], places(&faulted(&heard))[1]);
     assert_eq!(
@@ -126,12 +175,12 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
          it faults on are first asked of once its second stop's rest is over: \
          {heard:?}"
     );
+    let handings = handings(&sensing);
     assert!(
-        handed + first >= asking.len(),
+        each_round_handed(&handings),
         "what a round held before its stop is still handed to the node, as what \
-         waits is in each round from the first that asks, those stopped and those at \
-         rest: {handed} handings in the {} rounds from it",
-        asking.len() - first
+         waits is in each round, those stopped and those at rest: each asking of \
+         what is wanted is followed by a handing: {handings:?}"
     );
     assert!(
         sensing.found().contains(&line(
@@ -142,15 +191,22 @@ fn once_slack_stops_a_round_what_was_read_is_handed_on_and_it_is_left_alone() {
         sensing.found()
     );
     assert!(
-        stops_are_said_once_each(&sensing.kept("journal")),
-        "a stop is said once until Slack answers: {}",
-        sensing.kept("journal")
+        stops_are_said_once_each(&journal),
+        "a stop is said once until Slack answers: {journal}"
     );
-    assert_eq!(
-        states_in_order(&sensing).first().map(String::as_str),
-        Some("failing"),
-        "while Slack stops the reading for cells, the receptor says itself failing, \
-         before it ever says it reads"
+    let faults = times(&heard, "channel=C1&limit=1 ");
+    assert!(
+        (1..faults).contains(&stops_said(&journal)),
+        "and Slack answered nothing between its first two stops, so they are said in \
+         one line: fewer lines than the {faults} stops heard: {journal}"
+    );
+    let through = second + STOPPED + 1 - first;
+    let said = states_in_order(&sensing);
+    assert!(
+        said.len() >= through && said[..through].iter().all(|state| state == "failing"),
+        "from Slack's first stop through the rest after its second, the receptor says \
+         itself failing each round, those at rest too, before it ever says it reads: \
+         the first {through} of {said:?}"
     );
     // The unit that stopped two rounds running is passed over, so the
     // channels after it have their turns.
@@ -199,15 +255,23 @@ fn slack_giving_no_answer_of_a_unit_stops_the_round_and_rests_no_unit() {
     until("Slack was never asked of the channel it fails on", || {
         !places(&failed(&stand_in.heard())).is_empty()
     });
+    // The round of the second stop heard whole, so what it said is in
+    // the journal, which is read before what Slack heard.
     until("Slack was never asked of it again after its rest", || {
         places(&failed(&stand_in.heard())).len() >= 2
     });
+    let journal = sensing.kept("journal");
     let heard = stand_in.heard();
     let stops = places(&failed(&heard));
     assert!(
-        stops_are_said_once_each(&sensing.kept("journal")),
-        "no answer is a stop, said as one: {}",
-        sensing.kept("journal")
+        stops_are_said_once_each(&journal),
+        "no answer is a stop, said as one: {journal}"
+    );
+    let faults = times(&heard, "channel=C2&limit=1 ");
+    assert!(
+        (1..faults).contains(&stops_said(&journal)),
+        "and with no answer of Slack's between the two, both are said in one line: \
+         fewer lines than the {faults} stops heard: {journal}"
     );
     assert_eq!(
         stops[1] - stops[0],
@@ -220,6 +284,53 @@ fn slack_giving_no_answer_of_a_unit_stops_the_round_and_rests_no_unit() {
         other.iter().all(|at| *at > stops[1]),
         "the round it stopped asks Slack nothing more, nor the next it stops: \
          {heard:?}"
+    );
+}
+
+/// `quiet`, but answering a fault of its own whenever it is asked of
+/// the second channel.
+fn faulting_at_the_second(line: &str) -> String {
+    if line.contains("conversations.history?channel=C2&") {
+        r#"{"ok": false, "error": "internal_error"}"#.into()
+    } else {
+        quiet(line)
+    }
+}
+
+#[test]
+fn what_slack_gave_before_it_stopped_a_round_is_handed_on_in_that_round() {
+    let stand_in = StandIn::new(faulting_at_the_second);
+    // One Slack reads, asked first, and the one it faults on.
+    let wants = "slack/harbour/channels/C1\n\
+                 slack/harbour/channels/C2\n";
+    let sensing = Sensing::started("held", &stand_in, wants);
+    until("the node was never handed anything", || {
+        !sensing.found().is_empty()
+    });
+    // Judged by the order mycelium was run in, so by no moment: the
+    // round that stops is the first, and what waits on nobody here is
+    // handed by no round at rest.
+    let handings = handings(&sensing);
+    assert!(
+        handings.starts_with(&[false, true]),
+        "the round Slack stopped hands the node what it read before the stop, so \
+         the first asking of what is wanted is followed by a handing: {handings:?}"
+    );
+    let found = sensing.kept("found");
+    let first: serde_json::Value =
+        serde_json::from_str(found.lines().next().unwrap_or_default()).expect("a JSON line");
+    assert_eq!(
+        first.to_string(),
+        line(
+            "slack/harbour/channels/C1",
+            serde_json::json!({"latest": "1796497200.000200"})
+        ),
+        "and it is what Slack gave of the channel asked before the one it faults on"
+    );
+    assert!(
+        times(&stand_in.heard(), "channel=C2&limit=1 ") > 0,
+        "Slack having been asked of the channel it faults on: {:?}",
+        stand_in.heard()
     );
 }
 
@@ -291,6 +402,13 @@ fn a_conversation_slack_twice_faults_on_sorting_rests_and_the_units_are_read_on(
         on.clone().all(|at| read[at]),
         "once it has rested, a single stop rests it again, so each of its rests costs \
          the units one stopped round and not two: rounds {on:?} of {read:?}"
+    );
+    let said = "<4>Slack stopped the asking again at the conversation C4, so every unit";
+    assert!(
+        sensing.journalled(said) >= 2,
+        "each stop that rests the conversation says it by its id, the second and the \
+         one after its rest: {}",
+        sensing.kept("journal")
     );
     let found = sensing.found();
     assert!(
@@ -565,6 +683,40 @@ fn once_a_cell_has_wanted_a_unit_the_idle_line_says_nothing_of_the_node() {
         1,
         "a node that said a unit is wanted opens them, so cells wanting none again \
          points nobody at its table: {}",
+        sensing.kept("journal")
+    );
+}
+
+#[test]
+fn a_unit_of_another_word_for_the_workspace_leaves_the_idle_line_pointing_at_the_node() {
+    let stand_in = StandIn::new(planted);
+    let sensing = Sensing::started("idle-foreign", &stand_in, "");
+    let (idle, hint) = (
+        "<5>cells sense no unit of Slack",
+        "opens none until its next start",
+    );
+    until("the daemon never said its cells sense nothing", || {
+        sensing.journalled(idle) == 1
+    });
+    // A node started under the machine's earlier word for the workspace
+    // opens that word's units still, and a cell wants one.
+    let wants = sensing.folder.join("wants");
+    std::fs::write(&wants, "slack/quay/channels/C3\n").unwrap();
+    until(
+        "the daemon never said a cell wants a unit it reads none of",
+        || sensing.journalled("none read for the node: 1 of no unit read here") == 1,
+    );
+    std::fs::write(&wants, "").unwrap();
+    until(
+        "the daemon never said its cells sense nothing again",
+        || sensing.journalled(idle) == 2,
+    );
+    assert_eq!(
+        sensing.journalled(hint),
+        2,
+        "a unit of a word this daemon reads nothing of shows only that the node opens \
+         some unit of Slack, as one started before the machine's word changed does, so \
+         the idle line still says where to look: {}",
         sensing.kept("journal")
     );
 }

@@ -18,6 +18,7 @@ use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
+mod compared;
 mod once_more;
 
 /// The seconds a check built here may print nothing before Nix fails it,
@@ -217,7 +218,23 @@ struct Asked<'a> {
     gone: BTreeSet<&'a str>,
 }
 
-impl Kept<'_> {
+impl<'a> Kept<'a> {
+    /// What the store said of the run's derivations, asked by the
+    /// first build here to want it.
+    fn asked(&self) -> &Asked<'a> {
+        self.asked
+            .get_or_init(|| asked(&self.targets, self.after, &stores_folder()))
+    }
+
+    /// The derivation the run compared for each of `targets`, which a
+    /// build asked what it built is held to (`compared`), letter for
+    /// letter: Nix names a derivation as its evaluation wrote it,
+    /// wherever the store's folder is.
+    fn compared<'t>(&self, targets: &[&'t str]) -> BTreeMap<&'t str, &'a str> {
+        let compared = |name: &&'t str| Some((*name, self.after.get(*name)?.as_deref()?));
+        targets.iter().filter_map(compared).collect()
+    }
+
     /// The word Nix is given to build each of `targets` from: its
     /// derivation where the store was found to hold it, and otherwise
     /// the flake, why being said here, by the build that builds it, so
@@ -231,9 +248,7 @@ impl Kept<'_> {
     /// before Nix reads the file, and tells nothing of what the store
     /// holds by then: what gets by it is `once_more`'s to read.
     fn words(&self, flake: &str, system: &str, targets: &[&str]) -> Vec<String> {
-        let asked = self
-            .asked
-            .get_or_init(|| asked(&self.targets, self.after, &stores_folder()));
+        let asked = self.asked();
         let elsewhere: Vec<&str> = targets
             .iter()
             .copied()
@@ -348,36 +363,33 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // last build ends, 1.4 to 4 GiB through a VM test. A derivation the
     // store says it doesn't hold, collected since or never registered,
     // is built from the flake, as before.
-    let nix = |words: &[String]| {
-        let mut errors = Vec::new();
-        let (built, failed) = quarantine::heard_each(
-            Command::new("nix")
-                .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
-                .args(["--keep-going", "-L"])
-                .args(PURE)
-                .args(standing())
-                .args(words),
-            |line| errors.extend(line.starts_with("error:").then(|| line.to_owned())),
-        )
-        .map_err(|error| format!("running nix: {error}"))?;
-        Ok::<_, String>((built.success(), failed, errors))
-    };
     let words = kept.words(flake, system, targets);
-    let (mut passed, mut failed, errors) = nix(&words)?;
-    if !passed {
+    // A flake's word no commit pins reads the tree as it stands by
+    // now, so a build that carries one is asked which derivations it
+    // built, and held to those the run compared (`compared`).
+    let unpinned = kept.commit.is_none() && words.iter().any(|word| !word.ends_with("^*"));
+    let first = nix(&words, unpinned)?;
+    let (mut passed, mut failed) = (first.passed, first.failed);
+    if passed && unpinned {
+        let checks = kept.compared(targets).into_iter().collect();
+        let how = compared::AS_IT_STANDS;
+        passed = compared::Compared { how, checks }.met(&first.named);
+    } else if !passed {
         // What Nix couldn't obtain from a file handed it is built once
-        // more, and no more than once (`once_more`).
-        let first = once_more::Failed {
+        // more, and no more than once, and that build is asked which
+        // derivations it built (`once_more`).
+        let lost = once_more::Failed {
             flake,
             system,
             commit: kept.commit,
             targets,
             words: &words,
+            compared: kept.compared(targets),
         };
-        if let Some(again) = first.again(&errors) {
-            let (rebuilt, more, errors) = nix(&again.words)?;
-            passed = again.passed(rebuilt, &errors);
-            failed.extend(more);
+        if let Some(again) = lost.again(&first.errors) {
+            let second = nix(&again.words, true)?;
+            passed = again.passed(second.passed, &second.errors, &second.named);
+            failed.extend(second.failed);
         }
     }
     Ok(Sent {
@@ -385,6 +397,54 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
         there: false,
         bytes: None,
         failed,
+    })
+}
+
+/// How a build Nix was asked for ended.
+struct Ended {
+    /// Whether every build of it passed.
+    passed: bool,
+    /// The subtests its log says failed.
+    failed: BTreeSet<String>,
+    /// Its lines that begin `error:`.
+    errors: Vec<String>,
+    /// What it wrote on its standard output, where it was asked which
+    /// derivations it built.
+    named: Vec<u8>,
+}
+
+/// Have Nix build `words` here, its log passed on, and, where `naming`,
+/// say which derivations it built (`--json`), which is kept and never
+/// passed on.
+fn nix(words: &[String], naming: bool) -> Result<Ended, String> {
+    let unrun = |error: io::Error| format!("running nix: {error}");
+    let mut command = Command::new("nix");
+    command
+        .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
+        .args(["--keep-going", "-L"])
+        .args(naming.then_some("--json"))
+        .args(PURE)
+        .args(standing())
+        .args(words)
+        .stderr(Stdio::piped());
+    if naming {
+        command.stdout(Stdio::piped());
+    }
+    let mut child = command.spawn().map_err(unrun)?;
+    // Nix names what it built once every build has ended, its log
+    // still open, and a gate's checks make more of that than a pipe
+    // holds. Read after the log, it would wait on Nix and Nix on it,
+    // so it is read beside the log.
+    let named = whole(child.stdout.take());
+    let mut errors = Vec::new();
+    let failed = quarantine::passed_on(&mut child, |line| {
+        errors.extend(line.starts_with("error:").then(|| line.to_owned()));
+    });
+    Ok(Ended {
+        passed: child.wait().map_err(unrun)?.success(),
+        failed,
+        errors,
+        named: named.join().unwrap_or_default(),
     })
 }
 

@@ -387,6 +387,32 @@ fn a_file_changed_for_another_since_it_was_found_is_left_out() {
     );
 }
 
+/// A pipe put where a plain file was found is opened without waiting
+/// on a writer, and left out as not the file that was found. The read
+/// is given ten seconds on a thread of its own, so an open that waits
+/// fails the case rather than holding the suite.
+#[test]
+fn a_pipe_put_where_a_file_was_found_isn_t_waited_on() {
+    let store = tempfile::tempdir().expect("a folder");
+    let (found, pipe) = (store.path().join("found"), store.path().join("pipe"));
+    fs::write(&found, "one").expect("written");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .expect("mkfifo ran");
+    assert!(made.success(), "mkfifo made the pipe to open");
+    let (said, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let got = as_found(&pipe, fs::metadata(&found), MOST);
+        let _ = said.send(matches!(got, Got::Left(why) if why == CHANGED));
+    });
+    assert_eq!(
+        heard.recv_timeout(std::time::Duration::from_secs(10)),
+        Ok(true),
+        "a pipe changed in for the file found was waited on, or read as the file"
+    );
+}
+
 /// A README that is there and can't be read is no quest passed
 /// over, and a place for the machines' files that is no folder, or
 /// a link to one, keeps none that is read: each is given back in
@@ -413,8 +439,10 @@ fn what_can_t_be_read_or_listed_is_given_back_to_say() {
     fs::write(elsewhere.join("sessions-from-room-7.json"), ROOM).expect("written");
     // A plain file where the folder would be, then a link to a
     // folder that holds a room's file: neither is the quest's own.
-    for stands in ["a file", "a link"] {
-        let folder = store.path().join(stands);
+    // Each quest's folder is named with a line break, which what is
+    // said of it gives as a space.
+    for (stands, spelt) in [("a file", "a\nfile"), ("a link", "a\nlink")] {
+        let folder = store.path().join(spelt);
         fs::create_dir_all(&folder).expect("a folder");
         fs::write(folder.join(README), HOME).expect("written");
         let attachments = folder.join(ATTACHMENTS);
@@ -430,13 +458,15 @@ fn what_can_t_be_read_or_listed_is_given_back_to_say() {
             "a README with {stands} where its machines' files would be wasn't read \
              as it stands, or that went unsaid"
         );
-        assert!(
-            record.left[0].ends_with(
-                "attachments couldn't be listed, so what each machine keeps of its quest \
-                 is left out: it isn't a folder"
-            ),
-            "what couldn't be listed was said otherwise: {:?}",
-            record.left
+        assert_eq!(
+            record.left,
+            [format!(
+                "{} couldn't be listed, so what each machine keeps of its quest is left \
+                 out: it isn't a folder",
+                store.path().join(stands).join(ATTACHMENTS).display()
+            )],
+            "what couldn't be listed was said otherwise, or a folder's name broke it \
+             into lines"
         );
     }
 }

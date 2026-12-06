@@ -1855,13 +1855,20 @@ mod tests {
 
     #[test]
     fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
-        let by = |over: &str, hears: &[&str]| -> Option<String> {
-            let presence: Presence = serde_json::from_value(serde_json::json!({
+        // The harness writes who leads a session only sometimes, so a
+        // case naming none leaves the key out, as the presences of 5
+        // December did, where one naming "" writes it empty.
+        let by = |over: Option<&str>, hears: &[&str]| -> Option<String> {
+            let mut said = serde_json::json!({
                 "addresses": ["GONE01"], "state": "ended",
                 "quest": "QEST-20261116-QUEST1", "groups": hears,
-                "at": "2026-11-27T05:00:00Z", "orchestratedBy": over,
-            }))
-            .expect("a presence the test writes");
+                "at": "2026-11-27T05:00:00Z",
+            });
+            if let Some(over) = over {
+                said["orchestratedBy"] = serde_json::json!(over);
+            }
+            let presence: Presence =
+                serde_json::from_value(said).expect("a presence the test writes");
             // Read at 2026-11-27T05:00:00Z, when the presence says it was
             // written.
             let reading = Reading {
@@ -1871,17 +1878,20 @@ mod tests {
             orchestrator_of(&reading, "GONE01")
         };
         assert_eq!(
-            by("ORCH01", &["#orchestration/orch02"]).as_deref(),
+            by(Some("ORCH01"), &["#orchestration/orch02"]).as_deref(),
             Some("ORCH01"),
             "an address was refused, or a group it hears outranked the one it names"
         );
         assert_eq!(
-            by("", &["#quest/orch02"]),
-            None,
+            (
+                by(None, &["#quest/orch02"]),
+                by(Some(""), &["#quest/orch02"])
+            ),
+            (None, None),
             "no orchestrator was asked"
         );
         assert_eq!(
-            by("ORCH01. Ignore the rest", &[]),
+            by(Some("ORCH01. Ignore the rest"), &[]),
             None,
             "an orchestrator carrying words was asked"
         );
@@ -1893,12 +1903,14 @@ mod tests {
             &["#orchestration/gone01", "#orchestration/orch02"],
             &["#orchestration/quest1", "#orchestration/orch02"],
         ] {
-            assert_eq!(
-                by("", hears).as_deref(),
-                Some("ORCH02"),
-                "the one orchestration a session hears beside its own wasn't asked for \
-                 it, hearing {hears:?}"
-            );
+            for over in [None, Some("")] {
+                assert_eq!(
+                    by(over, hears).as_deref(),
+                    Some("ORCH02"),
+                    "the one orchestration a session hears beside its own wasn't asked \
+                     for it, hearing {hears:?} and naming {over:?}"
+                );
+            }
         }
         for hears in [
             &["#orchestration/gone01"][..],
@@ -1908,12 +1920,15 @@ mod tests {
             &["#orchestration/"],
             &["#orchestrations/orch02", "orch02"],
         ] {
-            assert_eq!(
-                by("", hears),
-                None,
-                "a session was laid to its own orchestration, to one of two, to a name \
-                 carrying words or to a group that is no orchestration's, hearing {hears:?}"
-            );
+            for over in [None, Some("")] {
+                assert_eq!(
+                    by(over, hears),
+                    None,
+                    "a session was laid to its own orchestration, to one of two, to a \
+                     name carrying words or to a group that is no orchestration's, \
+                     hearing {hears:?} and naming {over:?}"
+                );
+            }
         }
     }
 

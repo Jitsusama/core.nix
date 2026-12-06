@@ -4,7 +4,8 @@
 
 use std::fs;
 
-use super::{BASE, MOVED, StandIn, WORKING, kept_alone, text};
+use super::alone::vm_alone;
+use super::{BASE, MOVED, RECORDED, StandIn, WORKING, kept_alone, kept_behind, text};
 
 /// A comparison of one system's checks that builds nothing.
 const COMPARING: [&str; 2] = ["--system", "x86_64-linux"];
@@ -132,4 +133,45 @@ fn what_a_change_reaches_is_asked_of_the_commit_a_clean_tree_is() {
         !at_its_commit.is_empty() && at_its_commit.iter().all(|to| to == COMMIT),
         "a tree that is its commit was asked of as it stood: {at_its_commit:?}"
     );
+}
+
+// Two more ask what a change reaches, and no case ran either on a tree
+// that is its commit: the VM tests judged each by what it read alone,
+// where the change reaches what they read together, and those judged
+// by what they read at a head of main recorded before the base. Asked
+// of the tree as it stood, either keeps a derivation unevaluated for a
+// tree the run never read.
+#[test]
+fn what_a_change_reaches_of_the_vm_tests_is_asked_of_the_commit_too() {
+    let alone = vm_alone("pinning-vm-alone", "M\ttests/x.nix\n");
+    let behind = kept_behind("pinning-vm-behind", RECORDED, "M\ta.nix\n", "M\ta.nix\n");
+    for (stand_in, judged) in [
+        (&alone, "evaluates 1 of x86_64-linux's 2 VM tests"),
+        (
+            &behind,
+            "the change reaches nothing x86_64-linux's 1 VM tests read at 9876543210fe",
+        ),
+    ] {
+        let _ = fs::remove_file(stand_in.path("diffs"));
+        fs::write(stand_in.path("clean"), "").expect("written");
+
+        let ran = stand_in.run(&COMPARING);
+
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{said}");
+        assert!(
+            said.contains(judged),
+            "the VM tests weren't judged by what they read: {said}"
+        );
+        // What main changed from the recorded head runs to the base.
+        let asked = changes_to(stand_in);
+        assert!(
+            asked.iter().any(|to| to == COMMIT)
+                && asked
+                    .iter()
+                    .all(|to| to == COMMIT || to == "0123456789abcdef0123"),
+            "a tree that is its commit was asked of as it stood, the run having said \
+             \"{judged}\": {asked:?}"
+        );
+    }
 }

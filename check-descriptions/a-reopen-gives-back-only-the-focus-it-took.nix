@@ -3,8 +3,9 @@
   by opening it, is given back once to the window Joel is in, and to no window taken after,
   taking the keys from every window focused before it too; a session he asked for keeps it, a
   wait gives back to it, and he's followed out of it and back, to an empty workspace too, but
-  not into the last column of the workspace the walk's own focus of a place lands on until
-  that wait ends with him still there, behind the lock, nor into a window niri hasn't listed
+  not as niri tells the walk's own focus of a place, on that workspace up to its last column
+  or a floating window, unless the keys were there as it asked, however the wait ends, and
+  never no window on another workspace, behind the lock, nor into a window niri hasn't listed
   until it's listed as none of the walk's; niri carrying out the walk's own focus, a give-back
   spending every focus asked before it, isn't Joel going back; a walk begun with no window of
   his, or in one of its own, gives back
@@ -18,5 +19,6 @@
   him is its own, but one he asked for there, in time or late, is neither its own nor his,
   and a walk let go owns only the window it left the keys in, while they stay there, through
   the shell's own putting back and focusing again, and the walk's own landings, till niri
-  carries out its end's focus, which a walk begun meanwhile then takes as where he is
+  carries out its end's focus, where a walk begun meanwhile then takes the keys to be, unless
+  Joel moved first
 ''

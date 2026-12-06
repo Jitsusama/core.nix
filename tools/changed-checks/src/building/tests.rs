@@ -1,7 +1,8 @@
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::ExitStatus;
 
-use super::once_more::lost;
+use super::compared::{AS_IT_STANDS, Compared, ONCE_MORE, derivations};
+use super::once_more::{Lost, lost};
 use super::*;
 
 /// The processes a child started in a group of its own, ended when this
@@ -314,7 +315,7 @@ fn only_what_nix_couldnt_obtain_of_the_files_handed_it_is_built_once_more() {
     let a = "error: failed to obtain derivation of '/nix/store/a-x.drv'";
     let b = "error: failed to obtain derivation of '/nix/store/b-y.drv'";
     let c = "error: failed to obtain derivation of '/nix/store/c-z.drv'";
-    let built = "error: builder for '/nix/store/c-z.drv' failed with exit code 1";
+    let built = "error: Cannot build '/nix/store/c-z.drv'.";
     let both = "error: build of '/nix/store/a-x.drv^*', '/nix/store/b-y.drv^*' failed";
     let beside = "error: build of '/nix/store/a-x.drv^*', '/nix/store/c-z.drv^*' failed";
     for (errors, checks, alone) in [
@@ -391,6 +392,116 @@ fn what_nix_itself_said_of_files_it_couldnt_obtain_is_read_as_their_loss_alone()
     );
 }
 
+/// What nix 2.35.6 wrote on standard error on 6 December, byte for
+/// byte, handed one derivation by a file the store didn't hold beside
+/// a flake's check whose builder fails, under `--keep-going`. Asked
+/// for `--json` too, it wrote nothing on standard output.
+const LOST_BESIDE_FAILED: &str = "\
+this derivation will be built:
+  /nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv
+don't know how to build these paths:
+  /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv
+building '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'...
+b> b fails
+error: failed to obtain derivation of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv'
+error: Cannot build '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'.
+       Reason: builder failed with exit code 1.
+       Output paths:
+         /nix/store/hr0z859rkyky75fxz2fp2cdmmk0d8zyc-b
+       Last 1 log lines:
+       > b fails
+       For full logs, run:
+         nix log /nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv
+error: build of '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv^*', \
+'/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv^*' failed
+";
+
+// Nix's own words of a loss beside a build that failed: a line of the
+// loss, one of the failed build, whose reason follows set in from the
+// margin, and one naming both. The check lost is built once more, to
+// say how it ends, and the run can't pass by it: the failed build's
+// line is the one that stands beside, and is said again as why.
+#[test]
+fn what_nix_itself_said_of_a_loss_beside_a_failed_build_is_a_failure_that_stands() {
+    let a = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-unheld.drv";
+    let handed = BTreeMap::from([(a, vec!["a"])]);
+    let errors: Vec<String> = LOST_BESIDE_FAILED
+        .lines()
+        .filter(|line| line.starts_with("error:"))
+        .map(str::to_owned)
+        .collect();
+    let failed = "error: Cannot build '/nix/store/lw8jcy2xl9c79agmcpzc1aj8xzxs52g2-b.drv'.";
+    assert_eq!(
+        lost(&errors, &handed),
+        Lost {
+            checks: vec!["a"],
+            alone: false,
+            beside: Some(failed.to_owned()),
+        },
+        "Nix's words of a loss beside a failed build weren't read as a failure that stands"
+    );
+}
+
+/// An entry nix 2.35.6 wrote on standard output on 6 December, byte
+/// for byte, of a check `a` it built, asked for `--json`.
+const A_BUILT: &str = concat!(
+    r#"{"drvPath":"/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv","#,
+    r#""outputs":{"out":"/nix/store/7yjr7zwm9g57199zl6mznb7s4h7fbjs0-a"}}"#,
+);
+
+/// All it wrote there, byte for byte, handed a flake's checks `c` and
+/// `a` in that order, both built
+/// (`nix build --no-link --keep-going -L --json '<flake>#checks.x86_64-linux.c' ...`).
+const TWO_BUILT: &str = concat!(
+    r#"[{"drvPath":"/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv","#,
+    r#""outputs":{"out":"/nix/store/fdyd4n55h1vwvy6qlzx2jzyhd8qgc8px-c"}},"#,
+    r#"{"drvPath":"/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv","#,
+    r#""outputs":{"out":"/nix/store/7yjr7zwm9g57199zl6mznb7s4h7fbjs0-a"}}]"#,
+    "\n",
+);
+
+// What Nix names of a build that passed, as it wrote it: an entry a
+// word, and nine of one derivation where three words came to it, so
+// its entries are read as the derivations built and never counted.
+// Asked beside a build that failed it wrote nothing, and what isn't
+// its list of entries, each with a `drvPath`, names nothing.
+#[test]
+fn what_nix_itself_said_it_built_is_read_as_the_derivations_and_never_counted() {
+    let (a, c) = (
+        "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv",
+        "/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv",
+    );
+    assert_eq!(
+        derivations(TWO_BUILT.as_bytes()),
+        Some(BTreeSet::from([a.to_owned(), c.to_owned()])),
+        "the two derivations Nix said it built weren't read"
+    );
+    let thrice = format!("[{}]\n", [A_BUILT; 9].join(","));
+    assert_eq!(
+        derivations(thrice.as_bytes()),
+        Some(BTreeSet::from([a.to_owned()])),
+        "nine entries of one derivation weren't read as that derivation"
+    );
+    assert_eq!(
+        derivations(b"[]\n"),
+        Some(BTreeSet::new()),
+        "a list of nothing built wasn't read as one"
+    );
+    for unread in [
+        "",
+        r#"{"drvPath":"/nix/store/x.drv"}"#,
+        r#"["/nix/store/x.drv"]"#,
+        r#"[{"drvPath":"/nix/store/x.drv"},{"outputs":{}}]"#,
+        r#"[{"drvPath":7}]"#,
+    ] {
+        assert_eq!(
+            derivations(unread.as_bytes()),
+            None,
+            "what isn't Nix's list of what it built was read as one: {unread}"
+        );
+    }
+}
+
 #[test]
 fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as_they_are() {
     let line = "built from the flake, as their derivations aren't written as paths in the \
@@ -414,5 +525,68 @@ fn the_checks_passed_over_are_named_eight_at_most_and_the_derivations_counted_as
         unasked(2, "why"),
         "the store couldn't be asked which of the 2 derivations kept as files it holds, so \
          each built here is built from its file: why"
+    );
+}
+
+// A build that passed is held to the derivations compared for its
+// checks: each of them, and no other. Two checks compared as one
+// derivation are met by that one, however many entries Nix wrote of
+// it. Where one of the two moved, the other still names the
+// derivation compared for both, and only the stranger beside it
+// tells. A check built as another derivation is named, and where Nix
+// named nothing, every check is.
+#[test]
+fn a_build_is_met_by_the_derivations_compared_for_its_checks_and_no_other() {
+    let (a, c) = (
+        "/nix/store/llfsdd7zryijgz0h2hznllj2796s7xj7-a.drv",
+        "/nix/store/3z164ry30pqd5ig2i0s37kryafmsfqgd-c.drv",
+    );
+    let taken = "that build is taken as failed though it passed";
+    let two = Compared {
+        how: ONCE_MORE,
+        checks: vec![("a", a), ("c", c)],
+    };
+    assert_eq!(
+        two.unmet(TWO_BUILT.as_bytes()),
+        None,
+        "a build of each derivation compared, and no other, wasn't met"
+    );
+    let as_one = Compared {
+        how: AS_IT_STANDS,
+        checks: vec![("a", a), ("also-a", a)],
+    };
+    let thrice = format!("[{}]\n", [A_BUILT; 9].join(","));
+    assert_eq!(
+        as_one.unmet(thrice.as_bytes()),
+        None,
+        "two checks compared as one derivation weren't met by that one"
+    );
+    assert_eq!(
+        as_one.unmet(TWO_BUILT.as_bytes()),
+        Some(format!(
+            "built from the tree as it stands, the checks came to derivations this run \
+             compared for none of them, so the tree has moved since, and {taken}: {c}"
+        )),
+        "a derivation compared for no check, beside the one compared for both, wasn't named"
+    );
+    assert_eq!(
+        two.unmet(format!("[{A_BUILT}]\n").as_bytes()),
+        Some(format!(
+            "built once more, they came to other derivations than this run compared, so the \
+             tree has moved since, and {taken}: c"
+        )),
+        "a check Nix didn't name the compared derivation of wasn't named"
+    );
+    assert_eq!(
+        two.unmet(b""),
+        Some(format!(
+            "built once more, Nix didn't say as which derivations, so whether they are the \
+             ones this run compared isn't known, and {taken}: a, c"
+        )),
+        "a build Nix named no derivation of wasn't said of every check"
+    );
+    assert!(
+        two.met(TWO_BUILT.as_bytes()) && !two.met(b"[]"),
+        "a build of what was compared wasn't met, or one of nothing was"
     );
 }

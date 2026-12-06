@@ -408,6 +408,44 @@ mod tests {
         );
     }
 
+    /// The build refuses a `nones` line by a rule of its own, in Nix
+    /// (owners.nix, `reader`), which no test here can run: both are tried
+    /// on one list of words, so a form of address that moved in one and
+    /// not the other fails the suite of whichever stayed.
+    #[test]
+    fn the_words_the_build_tries_a_reader_by_read_the_same_to_the_hour() {
+        let words: std::collections::BTreeMap<String, Vec<String>> =
+            serde_json::from_str(include_str!("../../../tests/readers.json")).expect("the words");
+        let read = |word: &str| {
+            let line = [("nones".to_owned(), word.to_owned())];
+            nones(&line).map(|named| named.map(str::to_owned))
+        };
+        assert_eq!(
+            words.keys().collect::<Vec<_>>(),
+            ["none", "reader", "refused"],
+            "the list holds a kind of word nothing here tries"
+        );
+        for (kind, word) in words
+            .iter()
+            .flat_map(|(k, all)| all.iter().map(move |w| (k, w)))
+        {
+            let wanted = match kind.as_str() {
+                "none" => Some(None),
+                "reader" => Some(Some(word.trim().to_owned())),
+                _ => None,
+            };
+            assert_eq!(
+                read(word).ok(),
+                wanted,
+                "`{word}`, which the build holds as {kind}, read otherwise to the hour"
+            );
+        }
+        assert!(
+            words.values().all(|all| !all.is_empty()),
+            "a kind of word is tried on nothing"
+        );
+    }
+
     #[test]
     fn the_owner_is_the_first_name_before_those_helping() {
         assert_eq!(first_owner("PN2VZC (H6EDLC)"), "PN2VZC");

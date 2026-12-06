@@ -16,9 +16,14 @@
 //! commit when the run compared it, the word names that commit, so what
 //! is built is what was compared; a tree with changes no commit holds
 //! can only be built as it stands, and the line says which.
+//!
+//! So Nix is asked which derivations this build built, and it is held
+//! to those the run compared for its checks (`compared`). A build
+//! once more that failed is told by how it ended alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::compared::{Compared, ONCE_MORE};
 use super::{NO_FILE, from_the_flake, is_a_file, named};
 
 /// How much of a line of Nix's is said again.
@@ -111,13 +116,15 @@ fn again_said(line: &str) -> String {
 /// A build that failed, as `build` made it: `targets` of the flake
 /// `flake` for `system`, each handed to Nix by the word beside it in
 /// `words`, in a tree that was `commit` when the run compared it, if it
-/// was a commit.
+/// was a commit, where the run compared each check in `compared` as
+/// the derivation beside it.
 pub(super) struct Failed<'a> {
     pub flake: &'a str,
     pub system: &'a str,
     pub commit: Option<&'a str>,
     pub targets: &'a [&'a str],
     pub words: &'a [String],
+    pub compared: BTreeMap<&'a str, &'a str>,
 }
 
 /// The one build more a failed build is given.
@@ -130,6 +137,9 @@ pub(super) struct Again<'a> {
     alone: bool,
     /// What the first build said beside, where the run can't.
     beside: Option<String>,
+    /// What it is held to: each check it builds, with the derivation
+    /// the run compared for it.
+    compared: Compared<'a>,
 }
 
 impl<'a> Failed<'a> {
@@ -192,22 +202,39 @@ impl<'a> Failed<'a> {
         if !gone.is_empty() {
             eprintln!("changed-checks: {}", named(NO_FILE, &gone));
         }
+        // Every check it builds is held to what was compared, a file
+        // handed over among them: Nix names that file for it.
+        let compared = Compared {
+            how: ONCE_MORE,
+            checks: targets
+                .iter()
+                .filter_map(|name| Some((*name, *self.compared.get(name)?)))
+                .collect(),
+        };
         Some(Again {
             targets,
             words,
             alone: lost.alone,
             beside: lost.beside,
+            compared,
         })
     }
 }
 
 impl Again<'_> {
     /// Whether the run passed by this build, which ended `rebuilt`,
-    /// having said `errors`, its lines that begin `error:`. Why a run
-    /// stays failed where this build passed, and that this build lost
-    /// a file too, are said here, since Nix's own lines say neither.
-    pub fn passed(&self, rebuilt: bool, errors: &[String]) -> bool {
+    /// having said `errors`, its lines that begin `error:`, and
+    /// written `said` on its standard output. Why a run stays failed
+    /// where this build passed, that it built another derivation than
+    /// was compared, and that it lost a file too, are said here,
+    /// since Nix's own lines say none of them.
+    pub fn passed(&self, rebuilt: bool, errors: &[String], said: &[u8]) -> bool {
         if rebuilt {
+            // Said in place of that it passed, which would be said of
+            // what the run never compared.
+            if !self.compared.met(said) {
+                return false;
+            }
             if let Some(beside) = self.beside.as_deref().filter(|_| !self.alone) {
                 eprintln!(
                     "changed-checks: what was built once more passed, and the run stays \

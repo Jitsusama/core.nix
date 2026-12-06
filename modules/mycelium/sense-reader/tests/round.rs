@@ -2,9 +2,12 @@
 //! script in a folder of the test's own that keeps what it was asked.
 //! Long because every case makes its round on the one stand-in machine
 //! built here, its mycelium and its programs, which a split would have
-//! to pass from file to file.
+//! to pass from file to file. What a node's silence is given is in
+//! round/silences.rs, a part of this file's own.
 
 mod common;
+#[path = "round/silences.rs"]
+mod silences;
 
 use std::cell::Cell;
 use std::fs;
@@ -19,15 +22,30 @@ use sense_reader::stand::Kept;
 use serde_json::{Value, json};
 
 /// A mycelium that answers `wants` from `wants-REALM` beside it, failing
-/// where there's none, keeps what it's handed to `found-REALM`,
+/// where there's none as mycelium does where nothing answers at a
+/// node's socket, keeps what it's handed to `found-REALM`,
 /// refusing a line where `refuses-REALM` is there, and takes how a
 /// receptor stands unless `deaf-REALM` is there, which it then says.
+/// Where `fails-ACT-REALM` is there it does none of that for the act
+/// and realm named: it ends with the code that file opens with, saying
+/// the words after it, a line at each `\n` in them, and where
+/// `hangs-ACT-REALM` is there too it says them and never ends.
 const MYCELIUM: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 echo "$*" >> "$here/asked"
+if [ -f "$here/fails-$4-$2" ]; then
+    read -r code words < "$here/fails-$4-$2"
+    cat > /dev/null
+    printf '%b\n' "$words" >&2
+    [ ! -f "$here/hangs-$4-$2" ] || exec sleep 600
+    exit "$code"
+fi
 case "$4" in
 wants)
-    [ -f "$here/wants-$2" ] || { echo "no node answers" >&2; exit 1; }
+    [ -f "$here/wants-$2" ] || {
+        echo "mycelium: no node answers at /run/$2.sock: refused" >&2
+        exit 1
+    }
     cat "$here/wants-$2"
     ;;
 found)
@@ -82,6 +100,10 @@ struct Machine {
     /// How long a program may take: the reader's own patience, unless a
     /// case is of a program that never ends.
     reading: Duration,
+    /// How long mycelium may take to say what a node's cells sense:
+    /// the reader's own patience, unless a case is of a mycelium that
+    /// never ends.
+    asking: Duration,
     /// What keeps its rounds coming, where a case is of the reader
     /// saying itself.
     kept: Option<Kept>,
@@ -102,6 +124,7 @@ impl Machine {
                 hosts: std::collections::BTreeMap::new(),
             },
             reading: Patience::default().reading,
+            asking: Patience::default().asking,
             kept: None,
             ran: Duration::ZERO,
         }
@@ -156,6 +179,7 @@ impl Machine {
             now,
             patience: Patience {
                 reading: self.reading,
+                asking: self.asking,
                 ..Patience::default()
             },
             kept: self.kept,
@@ -533,19 +557,29 @@ fn a_node_that_doesnt_answer_is_left_out_and_never_read_as_wanting_nothing() {
     assert_eq!(
         notes,
         "sense-reader: the work realm's node didn't say what its cells sense: \
-         it ended 1: no node answers\n"
+         it ended 1: mycelium: no node answers at /run/work.sock: refused\n",
+        "a reader not told how far apart its rounds come gives no silence any time"
     );
 }
 
 #[test]
-fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer() {
-    let machine = Machine::new();
+fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer_and_is_given_no_time() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 60,
+        keeper: 1,
+    });
     machine.wants("home", &[TERN, "mail/inbox"]);
     machine.wants("work", &["changes/-tern"]);
 
-    let (outcome, _) = machine.round(&["home", "work"], 1000);
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
 
     assert_eq!(outcome.unanswered, names(&["home", "work"]));
+    assert_eq!(
+        (outcome.short().as_deref(), outcome.starting),
+        (Some("no answer from the realm home, work"), names(&[])),
+        "a node that answered what can't be read isn't one starting: {notes}"
+    );
 }
 
 #[test]
