@@ -18,7 +18,11 @@ pragma ComponentBehavior: Bound
 // workspace gone or a clock set back ending a wait; one niri moves
 // elsewhere, by workspace, column or tile, judged again at once; and a
 // move that asks niri nothing not waited for. It exits 0 once that holds,
-// and otherwise 1, saying what didn't.
+// and otherwise 1, saying what didn't. Long because the focus's cases and
+// the waits' drive the one walk through the same helpers (laptopHolds,
+// reopened, rounds), after the one docking its check pays for; the focus's
+// cases are the first to go to a file of their own, their helpers to
+// screens-cases.js, if it grows past this.
 import qs
 import Quickshell
 import QtQuick
