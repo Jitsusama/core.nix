@@ -123,6 +123,11 @@ ShellRoot {
         }
         Expect.expect("the sessions' kitty's pid is known, so its windows are judged by it",
             Sessions.sessionsKittyPid === "4242", Sessions.sessionsKittyPid);
+        // An id whose own toString is no function is left out, never asked
+        // for its text, so it can't throw and lose the hand-over.
+        const shaped = Sessions.handedOver('[{"id":{"toString":0},"cwd":"/tmp"}]');
+        Expect.expect("an id shaped to throw as text is only left out",
+            shaped === "refused: no session with an id and a folder", shaped);
         root.handedAt = Date.now();
         const taken = Sessions.handedOver(JSON.stringify({ sessions: [one("s-saved", false),
             one("s-hosted", true), one("s-stayed", true), one("s-broken", true),

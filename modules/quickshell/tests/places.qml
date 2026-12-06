@@ -1296,6 +1296,128 @@ QtObject {
                 again.said.includes("\"X\\nsessions: A2 opened\"")], [false, true, true]);
         expect("and none when it has none", Viewers.startedAgain("A1", null, [], 80),
             { kept: [], said: "" });
+        expect("and none when it gave none, nor when it passes on all it had",
+            [Viewers.startedAgain("A1", undefined, [], 80),
+                Viewers.startedAgain("A1", { PI_SANDBOX: "fence" }, ["PI_SANDBOX"], 80)],
+            [{ kept: [], said: "" }, { kept: ["PI_SANDBOX=fence"], said: "" }]);
+        expect("its line says it whole", again.said, "sessions: A1 started without "
+            + "\"PI_SPAWNER\", \"X\\nsessions: A2 opened\" from its record, since only "
+            + "PI_SANDBOX and PI_SPAWNER, each a plain word, are passed on");
+        // An env that's no object names only itself, said as its JSON, so
+        // one shaped to throw on its toString can't wedge the asks after it.
+        const shaped = ["X\nsessions: A2 opened", ["PI_SANDBOX"],
+            [JSON.parse('{"toString":0}')]].map(env => Viewers.startedAgain("A1", env,
+            ["PI_SANDBOX"], 80));
+        expect("an env that's no object passes nothing on, said in one line",
+            shaped.map(one => [one.kept, one.said.includes("\n")]),
+            [[[], false], [[], false], [[], false]]);
+        expect("and names itself as its JSON", shaped.map(one => one.said.split(" without ")[1]
+            .split(" from ")[0]), ["\"X\\nsessions: A2 opened\"",
+            "\"[\\\"PI_SANDBOX\\\"]\"", "\"[{\\\"toString\\\":0}]\""]);
+        const many = {};
+        for (let name = 0; name < 2000; name++)
+            many[`N${name}`] = "a b";
+        expect("a record of many names says the first five and how many more",
+            Viewers.startedAgain("A1", many, [], 80).said.split(" from ")[0],
+            "sessions: A1 started without \"N0\", \"N1\", \"N2\", \"N3\", \"N4\" "
+                + "and 1995 more");
+        expect("and an id that's no plain word quoted",
+            Viewers.startedAgain("a\nb", { X: "1" }, [], 80).said.split(" started ")[0],
+            "sessions: \"a\\nb\"");
+        // Every mark the journal escapes, one by one, is said escaped and
+        // reads back as it was; a pair drawn as a letter stays whole, as do
+        // the selectors that pick a glyph's form.
+        const marks = [];
+        for (const [from, to] of [[0x7f, 0x9f], [0xad, 0xad], [0x61c, 0x61c],
+            [0x180e, 0x180e], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069],
+            [0xfeff, 0xfeff], [0xfff9, 0xfffb], [0xd800, 0xd800], [0xdc00, 0xdc00]])
+            for (let code = from; code <= to; code++)
+                marks.push(String.fromCharCode(code));
+        marks.push("\udb40\udc00", "\udb40\udc41", "\udb40\udc7f");
+        const unescaped = marks.filter(mark => {
+            const told = Viewers.wordsSaid(`a${mark}b`, 80);
+            return told.includes(mark) || JSON.parse(told) !== `a${mark}b`;
+        }).map(mark => mark.split("").map(unit => unit.charCodeAt(0).toString(16)).join(""));
+        expect("each mark that hides or turns text is escaped, and reads back", unescaped, []);
+        expect("while a pair drawn as a letter, and a glyph's form, stay whole",
+            [Viewers.wordsSaid("\u{1F600}", 80), Viewers.wordsSaid("\u2764\ufe0f", 80)],
+            ["\"\u{1F600}\"", "\"\u2764\ufe0f\""]);
+        expect("80 characters are said whole, 81 cut, 80 pairs whole",
+            [Viewers.wordsSaid("a".repeat(80), 80), Viewers.wordsSaid("a".repeat(81), 80),
+                Viewers.wordsSaid("\u{1F600}".repeat(80), 80)],
+            [`"${"a".repeat(80)}"`, `"${"a".repeat(20)}"..."${"a".repeat(57)}"`,
+                `"${"\u{1F600}".repeat(80)}"`]);
+        // Cut from as many units at each end as could hold their
+        // characters, a halved pair at a slice's end is never said.
+        const tailed = Viewers.wordsSaid("\u{1F600}".repeat(100) + "x", 80).split("...")
+            .map(piece => JSON.parse(piece));
+        expect("a slice that halves a pair at its end says none of it", tailed,
+            ["\u{1F600}".repeat(20), "\u{1F600}".repeat(56) + "x"]);
+        const headed = Viewers.wordsSaid("x" + "\u{1F600}".repeat(100), 80).split("...")
+            .map(piece => JSON.parse(piece));
+        expect("nor at its start", headed, ["x" + "\u{1F600}".repeat(19),
+            "\u{1F600}".repeat(57)]);
+        const hostile = `\u202e\n${"a".repeat(200)}\u2066\r\u001b`;
+        expect("a forged one past 80 is cut with its ends still escaped",
+            [/[\n\r\u001b\u202e\u2066]/u.test(Viewers.wordsSaid(hostile, 80)),
+                Viewers.wordsSaid(hostile, 80).split("...").map(piece => JSON.parse(piece))
+                    .join("")],
+            [false, hostile.slice(0, 20) + hostile.slice(-57)]);
+        expect("a long one's pieces are its own head and tail",
+            said.split("...").map(piece => JSON.parse(piece)),
+            [deep.slice(0, 20), deep.slice(-57)]);
+        expect("a number, a yes or no, and null are said as their JSON, quoted",
+            [Viewers.wordsSaid(7, 80), Viewers.wordsSaid(true, 80), Viewers.wordsSaid(null, 80)],
+            ["\"7\"", "\"true\"", "\"null\""]);
+        const loop = {};
+        loop.self = loop;
+        expect("and one JSON can't say by its kind and why", Viewers.wordsSaid(loop, 80),
+            "\"object with no JSON (TypeError)\"");
+        // An id is said bare where it's a plain word, else quoted, and a
+        // hand-over's is taken as text without its own toString.
+        expect("an id is said bare where it's a plain word, else quoted",
+            [Viewers.idSaid("s-a", 80), Viewers.idSaid("a b", 80),
+                Viewers.idSaid(JSON.parse('{"toString":0}'), 80)],
+            ["s-a", "\"a b\"", "\"{\\\"toString\\\":0}\""]);
+        const thrower = JSON.parse('{"toString":0}');
+        expect("a hand-over's id is a number's digits, else as it came, or none",
+            [Viewers.handedId(7), Viewers.handedId("s-a"), Viewers.handedId(thrower) === thrower,
+                Viewers.handedId(undefined), Reopening.plainId(Viewers.handedId(thrower))],
+            ["7", "s-a", true, "", false]);
+        expect("those left out of a hand-over are said with what the first fell short in",
+            [Viewers.leftOutSaid([{ id: thrower, cwd: "/tmp" }], 2, 80),
+                Viewers.leftOutSaid([{ id: "s-a", cwd: "x\ny" }, null], 3, 80),
+                Viewers.leftOutSaid([null], 1, 80), Viewers.leftOutSaid(["s-a"], 1, 80)],
+            ["sessions: 1 of 2 handed over are left out, the first as its id is no plain "
+                + "word: \"{\\\"toString\\\":0}\"",
+                "sessions: 2 of 3 handed over are left out, the first as its folder is no "
+                + "whole path: \"x\\ny\"",
+                "sessions: 1 of 1 handed over are left out, the first as its id is no plain "
+                + "word: none",
+                "sessions: 1 of 1 handed over are left out, the first as its id is no plain "
+                + "word: none"]);
+        // A decider's lines say its words quoted, and an id or host from
+        // it bare only where it's a plain word, so none can start a line.
+        expect("a fresh session's decider is said with its words quoted",
+            [Viewers.decidedSaid("s-a", "hosted", "opened\nsessions: x", 80),
+                Viewers.decidedSaid("s-a", "stayed", "no\nhost", 80),
+                Viewers.decidedSaid("a\nb", "late", "", 80),
+                Viewers.decidedSaid("s-a", "failed", "", 80)],
+            ["sessions: s-a started in pi's host, \"opened\\nsessions: x\"",
+                "sessions: s-a opens in a window, since its decider kept it out of a host: "
+                + "\"no\\nhost\"",
+                "sessions: \"a\\nb\" opens in a window, since its decider said nothing in time",
+                "sessions: s-a opens in a window, since its decider failed"]);
+        expect("and his own start's, an untold host and id said so",
+            [Viewers.unviewedSaid("QEST-A", undefined, undefined, 80),
+                Viewers.unviewedSaid("QEST-A", "h\nx", "-flag", 80),
+                Viewers.windowStartSaid("QEST-A", "quest-workflow.startHost no\nx", 80)],
+            ["sessions: started QEST-A in pi's host unnamed, as no id, but it can't be "
+                + "viewed by that host and id",
+                "sessions: started QEST-A in pi's host \"h\\nx\", as \"-flag\", but it can't be "
+                + "viewed by that host and id",
+                "sessions: QEST-A starts in a window, since "
+                + "\"quest-workflow.startHost no\\nx\""]);
         // The marks themselves take an id of any name, whatever a way in
         // asks of one before it words it: marked again, handed back and
         // kept past another's going.

@@ -291,8 +291,8 @@ Singleton {
     // every session unheld, which is said as it's read rather than silently.
     onRealmChanged: {
         if (realm !== "" && !holds)
-            console.log(`sessions: the realm file says "${realm}", which names no realm, `
-                + "so sessions start unheld");
+            console.log(`sessions: the realm file says ${Viewers.wordsSaid(realm, wordsShown)}, `
+                + "which names no realm, so sessions start unheld");
     }
     // One run unheld isn't told its window's app id, which every program
     // it starts would inherit, as a session it spawns would, and say as
@@ -336,12 +336,14 @@ Singleton {
     // may be named anything; an orchestrator's id comes from its quest's
     // record as written. Any other names no session of pi's, so it goes
     // as one with no session file does: started afresh in its folder, or
-    // for `kept`, told as gone.
+    // for `kept`, told as gone; one that's no text goes on as its JSON, so
+    // nothing after asks its own toString.
     function resume(id, quest, folder, gone, kept) {
         if (!Reopening.plainId(id)) {
             console.info(`sessions: ${Viewers.wordsSaid(id, wordsShown)} is no `
                 + "plain word, so it's resumed as one with no session file");
-            resumed({ id: id, quest: quest, folder: folder, gone: gone, kept: kept ?? null }, "");
+            resumed({ id: typeof id === "string" ? id : Viewers.shapeSaid(id), quest: quest,
+                folder: folder, gone: gone, kept: kept ?? null }, "");
             return;
         }
         resuming = resuming.concat([{ id: id, quest: quest, folder: folder, gone: gone,
@@ -470,7 +472,7 @@ Singleton {
     // How much of a folder, or a decider's last words, a journal line shows:
     // more, since those are what a reader goes to look in or acts on, and a
     // tree's folder passes 80 as a matter of course.
-    readonly property int wholeShown: 512
+    readonly property int folderShown: 512
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
@@ -579,8 +581,8 @@ Singleton {
             return "begun";
         }
         if (may === "waits") {
-            console.info(`sessions: ${id} asked for again as its folder is looked for, `
-                + "so it waits for that look");
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} asked for again as its `
+                + "folder is looked for, so it waits for that look");
             lookFor([], again);
             return "waits";
         }
@@ -591,8 +593,8 @@ Singleton {
         root.beginning = root.beginning.filter(one => one !== id);
     }
     function leftAlone(id, done) {
-        console.info(`sessions: ${id} not ${done}, since it was begun moments ago `
-            + "and hasn't said it runs");
+        console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not ${done}, `
+            + "since it was begun moments ago and hasn't said it runs");
         root.leftBegun(id, done);
     }
 
@@ -2472,21 +2474,18 @@ Singleton {
             : Array.isArray(read?.sessions) ? read.sessions : null;
         if (listed === null)
             return "refused: not a list of sessions";
+        // An id is taken as text without its own toString (handedId), so
+        // one shaped to throw there is only left out.
         const whole = one => one !== null && typeof one === "object"
-            && Reopening.plainId(String(one.id ?? ""))
+            && Reopening.plainId(Viewers.handedId(one.id))
             && typeof one.cwd === "string" && one.cwd.startsWith("/");
         // Those left out are said in one line, with what the first gave
         // for what it fell short in, since the answer only counts them.
         const left = listed.filter(one => !whole(one));
-        if (left.length > 0) {
-            const plain = Reopening.plainId(String(left[0]?.id ?? ""));
-            const gave = (plain ? left[0]?.cwd : left[0]?.id) ?? null;
-            console.info(`sessions: ${left.length} of ${listed.length} handed over are left out, `
-                + `the first as its ${plain ? "folder is no whole path" : "id is no plain word"}: `
-                + (gave === null ? "none" : Viewers.wordsSaid(gave, wholeShown)));
-        }
+        if (left.length > 0)
+            console.info(Viewers.leftOutSaid(left, listed.length, folderShown));
         const given = listed.filter(whole)
-            .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
+            .map(one => ({ id: Viewers.handedId(one.id), cwd: one.cwd, fresh: one.fresh === true,
                 quest: typeof one.quest === "string" ? one.quest : "",
                 from: typeof one.from === "string" ? one.from : "",
                 // Who orchestrates it and its title, as its record will say
@@ -2512,7 +2511,7 @@ Singleton {
         console.info(`sessions: reopening ${given.length} handed over`);
         // The folder quoted, so a line break in it can't forge a line.
         const gone = (one, cwd) => console.info(`sessions: ${one.id} not reopened, `
-            + `since its folder, ${Viewers.wordsSaid(cwd, wholeShown)}, is gone`);
+            + `since its folder, ${Viewers.wordsSaid(cwd, folderShown)}, is gone`);
         const now = given.filter(one => !one.fresh);
         if (now.length > 0)
             reopenAll(now, gone);
@@ -2611,8 +2610,7 @@ Singleton {
                     // Its host runs it, so a window here would begin a
                     // second pi on its quest; with no viewer it can name
                     // and attach, it's said started, not viewed.
-                    console.info(`sessions: started ${quest} in pi's host ${host ?? "unnamed"}, `
-                        + `as ${id ?? "no id"}, but it can't be viewed by that host and id`);
+                    console.info(Viewers.unviewedSaid(quest, host, id, root.folderShown));
                     Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`
                         + " in pi's host");
                     // Said by which held, its host's name or its id.
@@ -2629,7 +2627,7 @@ Singleton {
                     return;
                 }
                 if (last.startsWith("quest-workflow.startHost ")) {
-                    console.info(`sessions: ${quest} starts in a window, since ${last}`);
+                    console.info(Viewers.windowStartSaid(quest, last, root.folderShown));
                     Report.say(last);
                 }
                 root.startWindow(quest, folder, orchestrates);
@@ -2689,18 +2687,14 @@ Singleton {
                     return;
                 settled = true;
                 if (way === "hosted") {
-                    console.info(`sessions: ${one.id} started in pi's host, `
-                        + Viewers.wordsSaid(last, root.wholeShown));
+                    console.info(Viewers.decidedSaid(one.id, way, last, root.folderShown));
                     Report.say(`started session ${one.id} in the background`);
                     return;
                 }
                 // Kept out with no reason after its word of opening says none.
                 const why = last.startsWith("opening ") ? "" : last;
                 const stayed = way === "stayed" ? { stayed: why } : {};
-                console.info(`sessions: ${one.id} opens in a window, since its decider `
-                    + (way === "stayed"
-                        ? `kept it out of a host: ${Viewers.wordsSaid(why, root.wholeShown)}`
-                        : way === "late" ? "said nothing in time" : "failed"));
+                console.info(Viewers.decidedSaid(one.id, way, why, root.folderShown));
                 // Its mark stays as its decider gives it back, so a second
                 // hand-over before the walk begins it leaves it alone, and
                 // only the walk is let past it (Reopening.handingBack).
@@ -2804,7 +2798,8 @@ Singleton {
         }
         if (found.as === "stale")
             console.info(`sessions: ${next.one.id}'s hosted presence is stale, since `
-                + `${found.session.presence.owner.host} doesn't list it, so it's reopened`);
+                + `${Viewers.idSaid(found.session.presence.owner.host, wordsShown)} doesn't `
+                + "list it, so it's reopened");
         reopening.begun.push(next.one.id);
         reopening.looking = next;
         lookFor([next.one.cwd], there => {
@@ -3089,9 +3084,9 @@ Singleton {
             }
             const id = Places.freshId(Date.now(), Math.random);
             console.info(`sessions: ${next.one.id}'s folder, `
-                + `${Viewers.wordsSaid(next.one.cwd, wholeShown)}, is gone, so `
+                + `${Viewers.wordsSaid(next.one.cwd, folderShown)}, is gone, so `
                 + `${Viewers.wordsSaid(quest, wordsShown)} starts afresh in `
-                + `${Viewers.wordsSaid(start, wholeShown)}, as ${id}`);
+                + `${Viewers.wordsSaid(start, folderShown)}, as ${id}`);
             reopening.queue = [Object.assign({}, next, { one: Places.afresh(next.one, start, id) })]
                 .concat(reopening.queue);
             reopenNext();
@@ -3972,15 +3967,17 @@ Singleton {
     // A give-up heard with its cause and then again without, as the
     // script's fallback sends when qs loses the shell's answer to the
     // first (ipc-replies-whole.patch), is taken once: the second would end
-    // a refusal the first kept.
+    // a refusal the first kept. One naming no viewer as viewerNamed names
+    // them is no ask of the shell's, so it's let be, its words unsaid.
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
-        if (!String(named).startsWith("pi-hosted.") || !/^\d+$/.test(String(asked)))
+        if (!/^pi-hosted\.[A-Za-z0-9][A-Za-z0-9-]*$/.test(String(named))
+            || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
             console.info(`sessions: ${named}'s give-up gave a cause it doesn't know, `
-                + `${JSON.stringify(given.slice(0, 40))}, so it's taken as untaken`);
+                + `${Viewers.wordsSaid(given, wordsShown)}, so it's taken as untaken`);
         if (given === "" && causedAsks[named]?.asked === String(asked)) {
             console.info(`sessions: ${named}'s give-up heard again without its cause, `
                 + "taken once");
@@ -4750,8 +4747,10 @@ Singleton {
             // Never while notices are held, and Arrivals holds its card.
             if (Options.sounds.wants !== "" && !Quiet.on) {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(`sessions: rang the want bell for ${session.address} `
-                    + `(${session.presence?.wants?.kind ?? "a want"})`);
+                const kind = session.presence?.wants?.kind;
+                console.info("sessions: rang the want bell for "
+                    + `${Viewers.idSaid(session.address, wordsShown)} `
+                    + `(${kind === undefined ? "a want" : Viewers.idSaid(kind, wordsShown)})`);
             }
         }
     }
