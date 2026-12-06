@@ -42199,16 +42199,28 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
-    // Our council's round: what placement says of a machine that can't
-    // say its cores free is no word that they are only taken now.
+    /// `machine` with a run waiting in its room that said no cores, so
+    /// the cores taken there can't be counted.
+    fn with_a_run_that_said_no_cores(mut machine: facts::Machine) -> facts::Machine {
+        let room = machine.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
+        in_hand.waiting = 1;
+        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+        machine
+    }
+
+    // Our council's rounds: a machine out of reach, and one whose room
+    // says no runs in hand, say nothing of cores that come free,
+    // whatever can or can't be counted of them.
     #[test]
-    fn a_machine_that_cant_say_its_cores_free_tells_no_run_to_ask_again() {
-        let osprey = two_taken_of("osprey", 8);
+    fn a_room_away_or_with_no_runs_in_hand_tells_no_run_to_ask_again() {
+        let osprey = with_a_run_that_said_no_cores(two_taken_of("osprey", 8));
         assert_eq!(
             told_first(std::slice::from_ref(&osprey), vec![cores_free(7)]),
-            CORES_TAKEN_NOW
+            CORES_TAKEN_NOW,
+            "in reach and heard, its runs in hand end, counted or not"
         );
-        let mut away = osprey.clone();
+        let mut away = osprey;
         away.state = Readiness::Unreachable;
         assert_eq!(
             told_first(&[away], vec![cores_free(7)]),
@@ -42221,15 +42233,51 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "nor is one that says no runs in hand known to have them later"
         );
-        let mut uncounted = osprey;
-        let room = uncounted.room.as_mut().expect("a room");
-        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
-        in_hand.waiting = 1;
-        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
+    }
+
+    // KP0L6A dd2d2378: cores a room heard lately can't count are taken
+    // by runs that end all the same, so its miss tells a run to ask
+    // again as a counted one's does.
+    #[test]
+    fn a_room_that_cant_count_its_cores_taken_tells_a_run_to_ask_again() {
+        use placement::Because;
+        let uncounted = [with_a_run_that_said_no_cores(two_taken_of("osprey", 8))];
         assert_eq!(
-            told_first(&[uncounted], vec![cores_free(7)]),
+            told_first(&uncounted, vec![cores_free(7)]),
+            CORES_TAKEN_NOW,
+            "a run that said no cores waits there, and ends"
+        );
+        assert_eq!(
+            told_first(&uncounted, vec![cores_free(9)]),
             "",
-            "nor one a run that said no cores waits on, whose cores taken nobody can count"
+            "it has eight in all, whatever is taken of them"
+        );
+        let unknown = |because: Vec<Because>, now: jiff::Timestamp| {
+            let miss = Miss {
+                machine: "osprey".to_owned(),
+                because,
+            };
+            taken_now(&[miss], &uncounted, now)
+        };
+        let now = jiff::Timestamp::now();
+        let seven = || Because::Unknown(cores_free(7));
+        assert_eq!(unknown(vec![seven()], now), CORES_TAKEN_NOW);
+        assert_eq!(
+            unknown(vec![seven(), Because::Lacks(cores_free(7))], now),
+            CORES_TAKEN_NOW,
+            "each reason is of its cores"
+        );
+        let basin = Because::Unknown(Need::Reach("basin".to_owned()));
+        assert_eq!(
+            unknown(vec![seven(), basin], now),
+            "",
+            "what else it can't say is no matter of its cores"
+        );
+        let late = now + placement::ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
+        assert_eq!(
+            unknown(vec![seven()], late),
+            "",
+            "unheard by the moment asked of, nothing says they come free"
         );
     }
 
@@ -42253,8 +42301,9 @@ exec sleep 30 >/dev/null 2>&1
             "",
             "one away that lacks them too misses for more than cores"
         );
+        let basin = Because::Unknown(Need::Reach("basin".to_owned()));
         assert_eq!(
-            told("osprey", vec![seven(), Because::Unknown(cores_free(7))]),
+            told("osprey", vec![seven(), basin]),
             "",
             "every reason is read, not the first"
         );
@@ -42283,12 +42332,6 @@ exec sleep 30 >/dev/null 2>&1
         let mut unsaid = osprey.clone();
         unsaid.room.as_mut().expect("a room").in_hand = None;
         assert_eq!(lacking(unsaid, now), "", "its room says no runs in hand");
-        let mut uncounted = osprey.clone();
-        let room = uncounted.room.as_mut().expect("a room");
-        let in_hand = room.in_hand.as_mut().expect("its runs in hand");
-        in_hand.waiting = 1;
-        in_hand.waiting_cores = Some(room::Cores { said: 0, unsaid: 1 });
-        assert_eq!(lacking(uncounted, now), "", "a run there said no cores");
         let late = now + placement::ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
         assert_eq!(
             lacking(osprey, late),
