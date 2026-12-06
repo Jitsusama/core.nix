@@ -9,6 +9,7 @@
 use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::failure::shell_word;
+use terminal_kit::layout::one_line;
 use terminal_kit::{Exit, Failure};
 
 /// How a cell stands, in the node's own words (mycelium's PROTOCOL.md,
@@ -81,10 +82,12 @@ fn cell(record: &Value) -> Option<Cell> {
     let address = text(record, "name");
     (text(record, "type") == "session").then(|| Cell {
         address: address.to_owned(),
-        name: Some(named(text(record, "title")))
+        // Named as it's drawn, so two cells that read alike are found
+        // and ordered alike, whatever unseen letters a title holds.
+        name: Some(one_line(named(text(record, "title"))))
+            .map(|name| name.trim().to_owned())
             .filter(|name| !name.is_empty())
-            .unwrap_or(address)
-            .to_owned(),
+            .unwrap_or_else(|| address.to_owned()),
         session: text(record, "id").to_owned(),
         standing: Standing::of(record.get("standing").and_then(Value::as_str)),
     })
@@ -597,6 +600,18 @@ mod tests {
             found(&untitled, "gate01").expect("it's there").name,
             "GATE01"
         );
+    }
+
+    #[test]
+    fn a_cell_is_named_as_its_title_is_drawn_with_none_of_its_unseen_letters() {
+        // A title's control letters draw nothing, so a cell that holds
+        // them reads as the one without, and is named and ordered so.
+        let title = "\u{3c0} - The \u{1}Mirror\tBuilds\u{1b}[31m - core.nix";
+        let odd = held(&json!([session("MIRROR", title, "quiet")]));
+        let cell = found(&odd, "mirror").expect("it's there");
+        assert_eq!(cell.name, "The Mirror Builds[31m");
+        let only = held(&json!([session("GATE01", "\u{1}\u{2}", "quiet")]));
+        assert_eq!(found(&only, "gate01").expect("it's there").name, "GATE01");
     }
 
     #[test]

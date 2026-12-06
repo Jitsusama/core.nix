@@ -1200,6 +1200,12 @@ mod tests {
             }
             said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
         }
+        // The two keys split by the node's answer take the keys too.
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(first.0, first.1, now);
+        opened.hears_joined("MIRROR", TWICE);
+        opened.struck_at(second.0, second.1, now + Duration::from_millis(100));
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
     }
 
     #[test]

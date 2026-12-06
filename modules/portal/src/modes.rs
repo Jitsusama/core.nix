@@ -145,6 +145,10 @@ pub struct Modes {
     /// Return among it, was meant no more for a cell unread than its
     /// head was.
     ahead: Option<Instant>,
+    /// Whether the last key typed ahead was Ctrl+\, the first of the
+    /// two that leave a cell, read while the window had the keys: its
+    /// second, read once the cell has them, takes them back.
+    leaving: bool,
 }
 
 impl Default for Modes {
@@ -159,6 +163,7 @@ impl Default for Modes {
             asked: None,
             unseen: None,
             ahead: None,
+            leaving: false,
         }
     }
 }
@@ -241,6 +246,14 @@ impl Modes {
             self.called_off();
             return false;
         }
+        if key.is_some_and(|key| self.leaving && keys::ends_leaving(key)) {
+            // The pair's first key was read as the cell opened, and its
+            // second finds the cell with the keys: they're the window's.
+            self.called_off();
+            self.mode = Mode::Normal;
+            return true;
+        }
+        self.leaving &= !typed;
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 self.ahead = typed.then_some(now).or(self.ahead);
@@ -299,6 +312,7 @@ impl Modes {
     pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
             self.ahead = Some(now);
+            self.leaving = false;
             return;
         };
         if key.kind == KeyEventKind::Release {
@@ -309,6 +323,7 @@ impl Modes {
             return;
         }
         self.ahead = Some(now);
+        self.leaving = keys::starts_leaving(key);
     }
 
     /// Calls off what was held of an opening, as Escape leaves it
@@ -318,6 +333,7 @@ impl Modes {
         self.asked = None;
         self.unseen = None;
         self.ahead = None;
+        self.leaving = false;
     }
 
     /// Whether a key is the one that asked: Return under any modifier,
@@ -931,30 +947,74 @@ mod tests {
         let mut modes = chose(now);
         modes.waited(&paste, answered);
         assert!(modes.still_held(&letter('s'), soon), "s reached the cell");
+        // Called off, an opening holds nothing back.
+        let mut modes = chose(now);
+        modes.waited(&letter('h'), at);
+        modes.called_off();
+        assert!(
+            !modes.still_held(&letter('i'), at),
+            "i after Escape was held"
+        );
+    }
+
+    /// The modes of a window whose finder chose a cell, heard a letter
+    /// typed ahead and then the node's answer, and gave the cell the
+    /// keys.
+    fn typed_ahead_into(now: Instant, answered: Instant) -> Modes {
+        let mut modes = chose(now);
+        modes.waited(&letter('h'), answered);
+        modes.answered(answered);
+        modes.give_back(Some(KeyCode::Enter));
+        modes
+    }
+
+    #[test]
+    fn the_keys_that_take_the_keys_from_a_cell_are_heard_whatever_was_typed_ahead() {
+        let now = Instant::now();
+        let answered = now + Duration::from_secs(1);
+        let soon = answered + Duration::from_millis(200);
+        let takes = key(KeyCode::Esc, SHIFT);
         // The keys that take the keys from a cell are heard whatever
         // was typed ahead, since they reach none: Shift+Escape, and
         // Ctrl+\ then Ctrl+N, which are kept from the cell.
         let first = key(KeyCode::Char('\\'), CONTROL);
         let second = key(KeyCode::Char('n'), CONTROL);
         let twice = [first.clone(), first.clone(), second.clone()];
-        for leaves in [&[takes][..], &[first.clone(), second], &twice] {
-            let mut modes = chose(now);
-            modes.waited(&letter('h'), answered);
-            modes.answered(answered);
-            modes.give_back(Some(KeyCode::Enter));
+        for leaves in [&[takes][..], &[first.clone(), second.clone()], &twice] {
+            let mut modes = typed_ahead_into(now, answered);
             for key in leaves {
                 assert!(!modes.still_held(key, soon), "{key:?} was held");
                 assert_eq!(modes.take(key, pi(), soon), [], "{key:?} was sent");
             }
             assert_eq!(modes.mode, Mode::Normal);
         }
+        // The two split by the node's answer take the keys as well: the
+        // first read while the cell opened, the second once it has
+        // them. A key between them, on either side of the answer, and
+        // they're no pair.
+        let x = letter('x');
+        let split = [(None, None), (Some(&x), None), (None, Some(&x))];
+        for (before, after) in split {
+            let mut modes = chose(now);
+            modes.waited(&first, answered);
+            modes.waited(&released(KeyCode::Char('\\'), CONTROL), answered);
+            if let Some(before) = before {
+                modes.waited(before, answered);
+            }
+            modes.answered(answered);
+            modes.give_back(Some(KeyCode::Enter));
+            if let Some(after) = after {
+                assert!(modes.still_held(after, soon), "x reached the cell");
+            }
+            assert!(modes.still_held(&second, soon), "Ctrl+N reached the cell");
+            let pair = before.or(after).is_none();
+            let mode = if pair { Mode::Normal } else { Mode::Cell };
+            assert_eq!(modes.mode, mode);
+        }
         // Ctrl+\ typed ahead and left alone is sent to no cell, with
         // a key after it or with none.
         for after in [Some(letter('x')), None] {
-            let mut modes = chose(now);
-            modes.waited(&letter('h'), answered);
-            modes.answered(answered);
-            modes.give_back(Some(KeyCode::Enter));
+            let mut modes = typed_ahead_into(now, answered);
             assert!(!modes.still_held(&first, soon), "Ctrl+\\ was held");
             assert_eq!(modes.take(&first, pi(), soon), [], "Ctrl+\\ was sent");
             if let Some(after) = after {
@@ -965,14 +1025,6 @@ mod tests {
             let sent = modes.take(&letter('y'), pi(), later);
             assert_eq!(sent.len(), 1, "Ctrl+\\ went with y: {sent:?}");
         }
-        // Called off, an opening holds nothing back.
-        let mut modes = chose(now);
-        modes.waited(&letter('h'), at);
-        modes.called_off();
-        assert!(
-            !modes.still_held(&letter('i'), at),
-            "i after Escape was held"
-        );
     }
 
     #[test]
