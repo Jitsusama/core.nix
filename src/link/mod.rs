@@ -33227,12 +33227,13 @@ mod tests {
 
     /// How skiff stands in a test of a machine beside it: what its
     /// machine declares, if anything, whether tern's link came in
-    /// by a key of tern's own, and what else its connection is made
-    /// as.
+    /// by a key of tern's own, whether skiff's node dialled the link
+    /// and so keeps it, and what else its connection is made as.
     #[derive(Clone, Copy)]
     struct Stood {
         declares: Option<bool>,
         keyed: bool,
+        dials: bool,
         shaped: fn(Connection) -> Connection,
     }
 
@@ -33240,6 +33241,7 @@ mod tests {
     const ROOM: Stood = Stood {
         declares: Some(true),
         keyed: true,
+        dials: false,
         shaped: as_it_came,
     };
 
@@ -33291,7 +33293,12 @@ mod tests {
                 .expect("what it declares is written");
         }
         let asks = quests_node(&kept.join("node.sock"));
-        let starting = steering(kept);
+        let mut starting = steering(kept);
+        if stood.dials {
+            // A link skiff's node keeps, as it keeps each it dials.
+            let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+            starting.asking = Some(Asking::Kept(starts::Asks::default(), there));
+        }
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let end = tokio::spawn(async move {
@@ -33579,7 +33586,11 @@ mod tests {
     // answered, and who is a machine beside is judged as over a key:
     // what the far end says of itself over such a line makes it no
     // more (our council 000075). The dial proves a place: the name
-    // is the one the far end says first, here tern's.
+    // is the one the far end says first, here tern's. Nor does its
+    // word that its way in releases skiff make it less: over skiff's
+    // own dial that word is taken as unsaid (KP0L6A 96d6fd4c), so a
+    // room that says it is answered as it is without it, where it
+    // was refused as a maker no record named (our council 000079).
     #[tokio::test]
     async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
@@ -33595,6 +33606,7 @@ mod tests {
         }
         let dialled = Stood {
             keyed: false,
+            dials: true,
             shaped: dialled_by_a_line,
             ..ROOM
         };
@@ -33618,7 +33630,8 @@ mod tests {
             ),
             ("a program's dial", a_programs, &room, Some(None)),
             ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
-            ("its maker", dialled, &maker, Some(Some(NEITHER))),
+            // A room that says it made skiff.
+            ("a maker's word", dialled, &maker, None),
         ] {
             let kept = dir.path().join(name);
             let here = room_holding(&kept, &[BOTH, ALONE]);
@@ -34475,7 +34488,14 @@ mod tests {
             let _end = tokio::spawn(async move {
                 let (reading, writing) = tokio::io::split(near);
                 let end = connection(reading, writing);
-                run(store, &realm("skiff"), end, Some(shares), Some(starting)).await
+                // Held as a key proved it too, which no dial of a
+                // node's is, so that only which end dialled can turn
+                // the word away here (our council 000079).
+                let by_key = Proven {
+                    by: realm("skiff"),
+                    far: "kestrel".to_owned(),
+                };
+                run(store, &by_key, end, Some(shares), Some(starting)).await
             });
             let (_far_reading, mut far_writing) = tokio::io::split(far);
             let hello = Hello {
@@ -34554,6 +34574,7 @@ mod tests {
         // Osprey dials in by no key pinned to its name and says first
         // that it made skiff.
         let unkeyed = ("osprey", "gull");
+        let before = crate::lines::said().len();
         let (_ospreys_reading, mut osprey, _) =
             says_it_made_skiff_let_in(&skiff, dir.path(), unkeyed, false).await;
         says(&mut osprey, &[carries(), present("gull")]).await;
@@ -34569,6 +34590,17 @@ mod tests {
             skiff.told_carries().get("osprey"),
             None,
             "nor is what it tells kept as a maker's"
+        );
+        // The one line that tells why such a machine keeps nothing
+        // its maker says (our council 000079).
+        let said = crate::lines::said();
+        let said: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains("no key pinned to its name let its link in"))
+            .collect();
+        assert!(
+            said.len() == 1 && said[0].starts_with("osprey says it made this machine"),
+            "the log says once why osprey's word isn't kept: {said:?}"
         );
 
         // Kestrel, which did make skiff, dials in by its pinned key.
@@ -34598,6 +34630,36 @@ mod tests {
             store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
         })
         .await;
+    }
+
+    // Our council 000079: PROTOCOL.md has a machine's making write
+    // the record of which machine made it, the close of a keyed
+    // machine beside it saying so first. A record written wrongly,
+    // a name with a dot in it say, read as one a power loss left
+    // empty: the first keyed end to say it made the machine was
+    // written over it, and the log laid that to a power loss.
+    #[tokio::test(start_paused = true)]
+    async fn a_makers_record_a_hand_wrote_is_written_over_for_no_end() {
+        for wrote in ["kestrel\n", "kestrel.example\n", "# kestrel\n"] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let state = places_in(dir.path()).state;
+            std::fs::create_dir_all(&state).expect("its state");
+            let made_by = state.join("made-by");
+            std::fs::write(&made_by, wrote).expect("a record a hand wrote");
+            let (_ospreys_reading, mut osprey, _) =
+                says_it_made_skiff(&skiff, dir.path(), ("osprey", "gull")).await;
+            says(&mut osprey, &[present("gull")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "gull")
+            })
+            .await;
+            assert_eq!(
+                std::fs::read_to_string(&made_by).ok().as_deref(),
+                Some(wrote),
+                "{wrote:?}: osprey, let in by its key, says it made skiff, and the record stands"
+            );
+        }
     }
 
     /// The quest tern carries to skiff where a room asks an arrival.
