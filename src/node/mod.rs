@@ -16864,6 +16864,10 @@ impl<S: Store> Shared<S> {
                 drop(beside);
             });
             said
+        } else if bounds {
+            // Its needs pin it here ([`run_beside::misses`]), where it
+            // was counted; this stands behind that.
+            return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
             self.asks.run(&machine, asked).await?
         };
