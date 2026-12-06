@@ -30815,8 +30815,9 @@ esac
                 .expect("the node's folder");
         }
         // Kestrel's book says OAR001 asked for the hold SAK9FZ runs in,
-        // and that 7WRKR1 was said to have asked for its cell, which
-        // skiff's never says.
+        // and that 7WRKR1 was said to have asked for its cell. Skiff's
+        // book, where it names the hold, says OAR003 was: each node says
+        // its own book's word of that, and never the other's.
         let near = skiffs.unwrap_or("OAR001");
         let books = [(&far_socket, Some("OAR001")), (&near_socket, skiffs)];
         for (socket, by) in books
@@ -30827,9 +30828,12 @@ esac
                 "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
                 "started_by": by, "machine": "kestrel", "held": "5e551011",
             });
-            if socket == &far_socket {
-                started["made_by"] = json!({"cell": "7WRKR1"});
-            }
+            let maker = if socket == &far_socket {
+                "7WRKR1"
+            } else {
+                "OAR003"
+            };
+            started["made_by"] = json!({"cell": maker});
             fs::write(
                 socket.with_file_name("starts.jsonl"),
                 format!("{started}\n"),
@@ -30877,32 +30881,27 @@ esac
             "the session carried says the starter skiff's own book holds, else kestrel's"
         );
         // Who asked for its cell is said by the node whose book names
-        // them alone: no link carries the word, so skiff names none.
+        // them alone: no link carries the word, so skiff names none
+        // where its own book doesn't.
         let own = listed_as(far_socket.clone(), "0e50", |one| one.started_by.is_some()).await;
         let said = |one: &Session| {
             let record = serde_json::to_value(one).expect("a record is said");
             record.get("made_by").cloned()
         };
+        let skiffs_maker = skiffs.map(|_| json!({"cell": "OAR003"}));
         assert_eq!(
             (said(&own), said(&carried)),
-            (Some(json!({"cell": "7WRKR1"})), None),
-            "kestrel's record names who its book says asked, and skiff's none"
+            (Some(json!({"cell": "7WRKR1"})), skiffs_maker.clone()),
+            "kestrel's record names who its book says asked, and skiff's who its own does"
         );
 
         let booked = Some(json!({"cell": "7WRKR1"}));
-        for (socket, by, maker) in [(&far_socket, "OAR001", booked), (&near_socket, near, None)] {
-            let (mut client, _hello) = Speaking::hello(socket).await;
-            client
-                .ask(json!({"id": 2, "ask": "watch", "kind": "cell"}))
-                .await;
-            let cell = tokio::time::timeout(
-                PATIENCE,
-                watched_until(&mut client, "cell:SAK9FZ", |one| {
-                    one["started_by_from"] == "book"
-                }),
-            )
-            .await
-            .unwrap_or_else(|_| panic!("{} says SAK9FZ's starter in time", socket.display()));
+        let cells = [
+            (&far_socket, "OAR001", booked),
+            (&near_socket, near, skiffs_maker),
+        ];
+        for (socket, by, maker) in cells {
+            let cell = cell_once_booked(socket, "cell:SAK9FZ").await;
             let asked = cell.get("made_by").filter(|maker| !maker.is_null());
             assert_eq!(
                 (&cell["started_by"], asked),
@@ -30910,6 +30909,26 @@ esac
                 "each machine's cell says its starter, and who asked where its own book does: {cell}"
             );
         }
+    }
+
+    /// The cell record keyed `key` as the node at `socket` says it whole,
+    /// once it says its starter from a book. A watch tells a record that
+    /// moved by the fields that moved alone, so the record is read from
+    /// a watch begun after, whose first word is each record whole: a
+    /// field read off a change says only that it moved then.
+    async fn cell_once_booked(socket: &Path, key: &str) -> Value {
+        let booked = |one: &Value| one["started_by_from"] == "book";
+        let mut whole = Value::Null;
+        for (id, holds) in [(2, booked as fn(&Value) -> bool), (3, |_: &Value| true)] {
+            let (mut client, _hello) = Speaking::hello(socket).await;
+            client
+                .ask(json!({"id": id, "ask": "watch", "kind": "cell"}))
+                .await;
+            whole = tokio::time::timeout(PATIENCE, watched_until(&mut client, key, holds))
+                .await
+                .unwrap_or_else(|_| panic!("{} says {key}'s starter in time", socket.display()));
+        }
+        whole
     }
 
     // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
@@ -36109,7 +36128,8 @@ esac
             .expect("its folder is made, shut to others as the node's is");
         let booked = |held: &str, by: &str| {
             json!({"at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "strict"},
-                   "started_by": by, "program": "pi", "machine": "tern", "held": held})
+                   "started_by": by, "program": "pi", "machine": "tern", "held": held,
+                   "made_by": {"cell": "OAR009"}})
         };
         fs::write(
             socket.with_file_name("starts.jsonl"),
@@ -36196,6 +36216,17 @@ esac
                  QEST-20261108-OSPHT4, one its orchestrator started, or the person"
             )),
             "a hold the book can't tie to one claimant is no orchestrator's start: {shared:?}"
+        );
+        // Nor does the book say who asked for either's cell, which it
+        // names by the hold too: one that claims a hold alone says it.
+        let mut makers = Vec::new();
+        for session in ["s-shared", "s-twin", "s-led"] {
+            makers.push(json_of(&listed(socket.clone(), session).await.made_by));
+        }
+        assert_eq!(
+            makers,
+            [Value::Null, Value::Null, json!({"cell": "OAR009"})],
+            "a hold two living sessions claim names neither's maker"
         );
         // KP0L6A's review (2026-11-22): one that ended still shares its
         // hold with the twin it left.
