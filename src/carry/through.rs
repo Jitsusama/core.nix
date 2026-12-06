@@ -214,9 +214,11 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// beginning it too ([`Places::begun_beside`]), so the seat reads as
 /// no person's gift: what `to` writes of the record comes home, and
 /// no gate it asks of the quest is answered, the quest being here by
-/// a worker's word alone. A mark that can't be looked at counts as
-/// one that stands, and the log says it couldn't be. One the person
-/// gave the quest to read keeps what that gift answers it.
+/// a worker's word alone. Where the marks can't be looked at,
+/// nothing says by whose word the quest is here, so `to` is given
+/// no seat and no mark on a guess, and the log says so; the carry is
+/// asked all the same. One the person gave the quest to read keeps
+/// what that gift answers it, whatever the marks say.
 ///
 /// # Errors
 ///
@@ -249,12 +251,20 @@ pub fn seat_for_asked(
     };
     let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
     let begun = match shares.begun_read(quest) {
-        Ok(false) => None,
-        _ if read => None,
-        Ok(true) => Some("a worker having begun it"),
-        Err(_) => Some("since whether a worker began it couldn't be looked at"),
+        Ok(false) => false,
+        _ if read => false,
+        Ok(true) => true,
+        Err(error) => {
+            said!(
+                "mycelium: {to} is given no seat on {quest} for the carry there asked \
+                 of {}, since whether a worker began it couldn't be looked at: {error}; \
+                 what a session carried there writes of it stays there",
+                crate::declared::controls_escaped(from)
+            );
+            return Ok(false);
+        }
     };
-    let marked = if begun.is_some() {
+    let marked = if begun {
         shares.begun_beside(to, quest)
     } else {
         Ok(())
@@ -273,9 +283,12 @@ pub fn seat_for_asked(
     } else {
         ""
     };
-    let ungated = begun.map_or_else(String::new, |why| {
-        format!(", as one that began it too, {why}, so no gate it asks of it is answered")
-    });
+    let ungated = if begun {
+        ", as one that began it too, a worker having begun it, so no gate it asks of it \
+         is answered"
+    } else {
+        ""
+    };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
          {}{less}; it stays so{}, until the quest ends or \

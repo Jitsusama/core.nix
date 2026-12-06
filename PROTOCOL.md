@@ -4577,8 +4577,10 @@ asks of it answered, as of one it began itself. Whether a worker
 began the quest is read from this machine's `begun` alone, which
 marks those a worker began through a link to this machine: one a
 worker began through another of the person's machines reads here
-as a quest no worker began, and is seated as such. A mark there
-that can't be looked at counts as one that stands. The
+as a quest no worker began, and is seated as such. Where the marks
+there can't be looked at, the machine is given no seat and no mark,
+since nothing then says by whose word the quest is here; the log
+says so, and the carry is asked all the same. The
 mark made is for good, whatever becomes of the seat, so a later
 gift of the quest to that machine answers it no gate either, and
 it counts among the 64 of that machine's that stand here. A machine
