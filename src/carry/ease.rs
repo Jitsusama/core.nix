@@ -865,10 +865,12 @@ fn carried(
 /// such as a Mac; then the workers. Easing is there to move load into the
 /// cloud and keep the person's own machines light, so a room that takes
 /// the session goes before their Mac with more room. Only where the best
-/// cloud ground is unheard, saturated or over ([`clear`]) does one of
-/// their others that takes it go first, and only where placement ranks
-/// that one in a better [`tier`] than the cloud ground; where none
-/// does, that cloud ground still goes before any worker. Placement keeps work that names
+/// cloud ground is unheard, saturated or over ([`clear`]), or is
+/// cordoned, does one of their others that takes it go first, and only
+/// one that [`goes_before`] it: one placement ranks in a better
+/// [`tier`], or one standing clear where the room is cordoned. Where
+/// none does, that cloud ground still goes before any worker.
+/// Placement keeps work that names
 /// no worker off every machine it counts a worker, the person's cloud
 /// machines among them, so the first and last steps place each machine by
 /// name, alone ([`best_alone`]), while the person's other machines are
@@ -893,7 +895,10 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     };
     let mut refused = Vec::new();
     let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
-    if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
+    if let Some(best) = in_cloud
+        .as_ref()
+        .filter(|best| clear(best) && !best.cordoned)
+    {
         return Ok(Taker::judged(best, refused));
     }
     if !own.is_empty() {
@@ -901,12 +906,11 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         match decision.placement {
             Placement::Placed { machine, .. } => {
                 let judged = decision.judged.iter().find(|one| one.machine == machine);
-                let ranks = judged.map(tier);
                 let standing = judged.and_then(stands);
                 match &in_cloud {
                     // One of theirs no better than the cloud ground
                     // leaves it to the cloud, which easing is for.
-                    Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
+                    Some(room) if !judged.is_some_and(|own| goes_before(own, room)) => {}
                     Some(room) => {
                         return Ok(Taker {
                             machine,
@@ -1033,10 +1037,23 @@ fn stands(one: &placement::Judgement) -> Option<&'static str> {
     unclear(one).or_else(|| one.cordoned.then_some(EMPTYING))
 }
 
+/// Whether `own`, the one of the person's other machines placement
+/// chose, takes a session before `room`, the best cloud ground: where
+/// placement ranks it in a better [`tier`], or where the room is
+/// cordoned while it stands [`clear`] and isn't. A room being emptied
+/// is passed over for one of theirs with room, as a session carried
+/// onto it is one more to move before it goes; it yields to nothing
+/// else, so one of theirs unheard, saturated, over or cordoned too
+/// leaves it to the room.
+fn goes_before(own: &placement::Judgement, room: &placement::Judgement) -> bool {
+    tier(own) < tier(room) || (room.cordoned && clear(own) && !own.cordoned)
+}
+
 /// Why `room`, cloud ground that would have taken a session, was passed
-/// over for one of the person's own machines.
+/// over for one of the person's own machines: how it stands
+/// ([`stands`]), one clear but cordoned said as being emptied.
 fn passed_over(room: &placement::Judgement) -> String {
-    let why = unclear(room).unwrap_or("ranks after it");
+    let why = stands(room).unwrap_or("ranks after it");
     format!("{} passed over, as it {why}", room.machine)
 }
 

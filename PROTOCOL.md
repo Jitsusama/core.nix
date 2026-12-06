@@ -5572,7 +5572,12 @@ so placement lets it take the work. Rooms and workers alike are ranked
 as placement ranks machines: by how each stands, and of those heard, one
 kept lively after one that isn't; then one not `cordoned`, which is
 being emptied, then the most headroom, then by name. That order is among
-the machines one step weighs, and the steps keep theirs. Any machine
+the machines one step weighs, and the steps keep theirs but for a
+cordon: where the best cloud room is `cordoned`, one of the person's
+other machines that takes the session, heard, not saturated, within its
+limits and not `cordoned` itself, goes before it, and the reason says
+the room was passed over as it is cordoned, so being emptied. Where none
+of theirs stands so, the cordoned room still takes it. Any machine
 that takes a session while `cordoned`, one of the person's own too, is
 said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
