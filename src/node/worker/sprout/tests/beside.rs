@@ -263,6 +263,19 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
     let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&skiff, asked).await.expect("it sprouts on tern");
     let start = sent.lock().expect("what tern was asked")[0].clone();
+    // It needs tern alone and takes no name of its own, and what a
+    // sweep here reads names it no sprout of a hold on skiff.
+    assert!(
+        start.work.needs == [Need::Machine("tern".to_owned())]
+            && start.once.is_none()
+            && start.title.is_none()
+            && start.owner.is_none(),
+        "needing tern alone, by no name of its own: {start:?}"
+    );
+    assert!(
+        skiff.starts.sprouted("skiff").is_empty(),
+        "and no sweep here would end it"
+    );
     let far = tempfile::tempdir().expect("a temporary folder");
     let (tern, given, cut) = a_room(far.path(), "tern");
     let refused = |answered: Result<Response, String>, why: &str| match answered {
