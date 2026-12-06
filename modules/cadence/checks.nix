@@ -181,7 +181,9 @@ onLinux {
   # a newline or a return would split one line into what was never typed.
   # Each is refused, by its own line's assertion, each mark tried in a
   # prefix and in an address, and plain lines, one with no address and
-  # the reader of a None among them, are not;
+  # the reader of a None among them, are not. The reader of a None is
+  # held to an address's form besides, as the hour holds it, each way
+  # one misses it refused and one set in spaces, or left blank, taken;
   # given an orchestrator, the tick's, the day's and the hour's units each
   # carry a plain line whole, as one argument after `--owner`.
   cadence-refuses-owners-it-would-misread =
@@ -208,7 +210,7 @@ onLinux {
         );
     in
     holds "cadence-refuses-owners-it-would-misread"
-      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
+      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or a `nones` line naming what is no address is taken or one naming an address isn't, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
       (
         lib.all carries [
           "cadence"
@@ -237,6 +239,19 @@ onLinux {
             "crashes" = "A=B";
             "nones" = "READER";
           } == 0
+        && lib.all (named: refused { "nones" = named; } == 1) [
+          "reader"
+          "READ-ER"
+          "READE"
+          "READER789"
+          "123456"
+        ]
+        && lib.all (named: refused { "nones" = named; } == 0) [
+          ""
+          " "
+          " READER7 "
+          "R2345678"
+        ]
       );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start

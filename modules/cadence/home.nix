@@ -250,8 +250,10 @@ in
         `None:` note for a finding is sent to, which `cadence hour` says in
         each finding's ask: the hour counts a `None` from this machine's
         own messages, and a note to one address comes here only where its
-        recipient lives here. One that reads as no session's address names
-        no reader, which the hour's journal says.
+        recipient lives here. One that reads as no session's address, six
+        to eight capitals and digits with a capital among them, is refused
+        as the machine is built; `cadence hour` handed such a line by hand
+        names no reader and says so.
         A line with no address names no owner to the tick, the day or the
         hour, and keeps what its prefix opens out of a shorter line: a unit
         or a finding it opens goes as one no line names.
@@ -497,19 +499,34 @@ in
     # and a bare `hour:` would name every measure of the hour's. A return
     # ends a line for a reader of owners.txt that a newline ends. The
     # order's names are refused the same marks by their type.
-    assertions = lib.mapAttrsToList (prefix: address: {
-      assertion =
-        prefix != "hour:"
-        && !(lib.hasInfix "=" prefix)
-        && lib.all (mark: !(lib.hasInfix mark "${prefix}${address}")) [
-          "\n"
-          "\r"
-          "\\"
-          "%"
-          "$"
-        ];
-      message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a return, a backslash, a `%` or a `$`.";
-    }) cfg.owners;
+    assertions =
+      lib.mapAttrsToList (prefix: address: {
+        assertion =
+          prefix != "hour:"
+          && !(lib.hasInfix "=" prefix)
+          && lib.all (mark: !(lib.hasInfix mark "${prefix}${address}")) [
+            "\n"
+            "\r"
+            "\\"
+            "%"
+            "$"
+          ];
+        message = "jitsusama.cadence.owners: `${prefix}` is a bare `hour:` or holds an `=`, or it or its address holds a newline, a return, a backslash, a `%` or a `$`.";
+      }) cfg.owners
+      # Held here as the hour holds it (src/hour/owing.rs, `address`), so a
+      # line that names no reader stops the build that brings it in, where
+      # the hour could only say so in its journal, an hour at a time.
+      ++ [
+        {
+          assertion =
+            let
+              named = lib.trim (cfg.owners.nones or "");
+            in
+            named == ""
+            || (builtins.match "[A-Z0-9]{6,8}" named != null && builtins.match "[0-9]+" named == null);
+          message = "jitsusama.cadence.owners: `nones` names `${cfg.owners.nones or ""}`, which reads as no session's address: six to eight capitals and digits, a capital among them.";
+        }
+      ];
 
     systemd.user.services.cadence = {
       Unit.Description = "Watches the delivery cycle and writes its card";
