@@ -279,7 +279,7 @@ impl<Out: Write> Window<Out> {
             Told::Reach(answered) => self.answered(answered)?,
             Told::Woke(at) => self.modes.woke(at),
             Told::Node(Heard::Answer(answer)) => {
-                let counted = (self.counts(), self.cell.standing);
+                let counted = self.in_the_counts_place();
                 self.held.took(&answer);
                 self.answering = true;
                 match cells::at(&self.held, &self.cell.address) {
@@ -290,9 +290,8 @@ impl<Out: Write> Window<Out> {
                 }
                 // A note that says how many need him stands in the
                 // counts' place. Once what they'd say there changes,
-                // which the cell shown is left out of, that's the news
-                // and the note is old.
-                if (self.counts(), self.cell.standing) != counted {
+                // that's the news and the note is old.
+                if self.in_the_counts_place() != counted {
                     self.modes.counted();
                 }
                 self.found_again();
@@ -401,6 +400,15 @@ impl<Out: Write> Window<Out> {
     /// last said; none while it isn't answering.
     fn counts(&self) -> Option<(usize, usize)> {
         self.answering.then(|| cells::wanting(&self.held))
+    }
+
+    /// What decides the words in the counts' place: the counts, and
+    /// whether the cell shown is among each, since the line leaves it
+    /// out of what it says.
+    fn in_the_counts_place(&self) -> (Option<(usize, usize)>, bool, bool) {
+        let standing = self.cell.standing;
+        let among = (standing == Standing::NeedsYou, standing == Standing::Stuck);
+        (self.counts(), among.0, among.1)
     }
 
     /// The whole window as it should read now.
@@ -1280,6 +1288,19 @@ mod tests {
     }
 
     #[test]
+    fn the_keys_that_leave_a_cell_both_read_before_it_opens_keep_the_keys_from_it() {
+        let (mut opened, now) = chose_the_mirror_long_ago();
+        opened.struck_at(KeyCode::Char('\\'), KeyModifiers::CONTROL, now);
+        let then = now + Duration::from_millis(50);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::CONTROL, then);
+        opened.hears_joined("MIRROR", TWICE);
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+        // What he types on is the window's, however long after.
+        opened.pressed_at(KeyCode::Char('q'), now + Duration::from_secs(60));
+        said_in_normal(&opened, "q does nothing \u{b7} :q closes");
+    }
+
+    #[test]
     fn a_note_of_the_counts_gives_way_once_they_change_and_no_other_note_does() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
@@ -1307,6 +1328,11 @@ mod tests {
         opened.window.hear(swapped).expect("it hears");
         said_in_normal(&opened, "1 needs you");
         hears(&mut opened, "NEARBY", "quiet");
+        opened.type_in(" n");
+        said_in_normal(&opened, "no other cell needs you");
+        // The cell shown moving again changes nothing said there.
+        hears(&mut opened, "GATE01", "moving");
+        said_in_normal(&opened, "no other cell needs you");
         // The node gone silent is no count at all, and is said.
         let silent = Told::Node(Heard::Silent);
         opened.window.hear(silent).expect("it hears");

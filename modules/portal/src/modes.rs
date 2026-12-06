@@ -111,6 +111,19 @@ enum Pressed {
 /// The commands the command line knows, each with what it does.
 const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
 
+/// How far the two keys that leave a cell, Ctrl+\ then Ctrl+N, have
+/// got while the window had the keys of a cell being opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leaving {
+    No,
+    /// The last key typed ahead was the first of the two: the second,
+    /// read once the cell has the keys, takes them back.
+    Began,
+    /// Both were read before the cell had the keys: he took them
+    /// first, so it's shown with the keys the window's.
+    Whole,
+}
+
 #[derive(Debug)]
 pub struct Modes {
     pub mode: Mode,
@@ -147,10 +160,9 @@ pub struct Modes {
     /// Return among it, was meant no more for a cell unread than its
     /// head was.
     ahead: Option<Instant>,
-    /// Whether the last key typed ahead was Ctrl+\, the first of the
-    /// two that leave a cell, read while the window had the keys: its
-    /// second, read once the cell has them, takes them back.
-    leaving: bool,
+    /// How far the two keys that leave a cell got among what was
+    /// typed ahead of one being shown.
+    leaving: Leaving,
     /// Whether the leader has waited long enough that its verbs are
     /// named, until a key ends its wait.
     lists: bool,
@@ -169,7 +181,7 @@ impl Default for Modes {
             asked: None,
             unseen: None,
             ahead: None,
-            leaving: false,
+            leaving: Leaving::No,
             lists: false,
         }
     }
@@ -253,14 +265,17 @@ impl Modes {
             self.called_off();
             return false;
         }
-        if key.is_some_and(|key| self.leaving && keys::ends_leaving(key)) {
+        let began = self.leaving == Leaving::Began;
+        if key.is_some_and(|key| began && keys::ends_leaving(key)) {
             // The pair's first key was read as the cell opened, and its
             // second finds the cell with the keys: they're the window's.
             self.called_off();
             self.mode = Mode::Normal;
             return true;
         }
-        self.leaving &= !typed;
+        if typed && began {
+            self.leaving = Leaving::No;
+        }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 self.ahead = typed.then_some(now).or(self.ahead);
@@ -319,7 +334,9 @@ impl Modes {
     pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
             self.ahead = Some(now);
-            self.leaving = false;
+            if self.leaving == Leaving::Began {
+                self.leaving = Leaving::No;
+            }
             return;
         };
         if key.kind == KeyEventKind::Release {
@@ -330,7 +347,22 @@ impl Modes {
             return;
         }
         self.ahead = Some(now);
-        self.leaving = keys::starts_leaving(key);
+        self.leaving = match self.leaving {
+            Leaving::Whole => Leaving::Whole,
+            Leaving::Began if keys::ends_leaving(key) => Leaving::Whole,
+            _ if keys::starts_leaving(key) => Leaving::Began,
+            _ => Leaving::No,
+        };
+    }
+
+    /// Whether the keys that take the keys from a cell were both read
+    /// ahead of the node's answer, asked once as the cell is shown.
+    pub fn took_ahead(&mut self) -> bool {
+        let took = self.leaving == Leaving::Whole;
+        if took {
+            self.leaving = Leaving::No;
+        }
+        took
     }
 
     /// Calls off what was held of an opening, as Escape leaves it
@@ -340,7 +372,7 @@ impl Modes {
         self.asked = None;
         self.unseen = None;
         self.ahead = None;
-        self.leaving = false;
+        self.leaving = Leaving::No;
     }
 
     /// Whether a key is the one that asked: Return under any modifier,
@@ -430,6 +462,10 @@ impl Modes {
         self.mode = Mode::Normal;
         self.note = Some(parts(note));
         self.counts = false;
+        // Nor is a cell that wasn't opened one he took the keys from.
+        if self.leaving == Leaving::Whole {
+            self.leaving = Leaving::No;
+        }
         // A leader left waiting was for the keys as they were, and so
         // was a way out of the cell half pressed.
         self.unled();
@@ -1098,6 +1134,30 @@ mod tests {
             let pair = before.or(after).is_none();
             let mode = if pair { Mode::Normal } else { Mode::Cell };
             assert_eq!(modes.mode, mode);
+        }
+        // The second is the pair's however long after the answer it's
+        // read, as it is of a first the cell's own mode holds back.
+        let mut modes = chose(now);
+        modes.waited(&first, answered);
+        modes.answered(answered);
+        modes.give_back(Some(KeyCode::Enter));
+        let long_after = answered + Duration::from_secs(60);
+        assert!(modes.still_held(&second, long_after), "Ctrl+N was sent");
+        assert_eq!(modes.mode, Mode::Normal);
+        // Both read ahead of the answer are the pair too, which the
+        // window asks of as it shows the cell; an opening called off
+        // or refused forgets them.
+        for forgets in [None, Some(false), Some(true)] {
+            let mut modes = chose(now);
+            modes.waited(&first, answered);
+            modes.waited(&second, answered);
+            match forgets {
+                Some(true) => modes.called_off(),
+                Some(false) => modes.stand(&["GATE01 is gone"]),
+                None => {}
+            }
+            assert_eq!(modes.took_ahead(), forgets.is_none(), "{forgets:?}");
+            assert!(!modes.took_ahead(), "the pair was kept for another cell");
         }
         // Ctrl+\ typed ahead and left alone is sent to no cell, with
         // a key after it or with none.
