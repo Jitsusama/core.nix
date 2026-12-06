@@ -33,7 +33,11 @@
 //! A unit started so runs under the user's manager and outside its
 //! asker's fence, as one started by the plain door outside a fence
 //! always has: what the fence kept from the asker it doesn't keep from
-//! the train.
+//! the train. The user asked for and the folders told are as the asker
+//! sees them, and the manager reads them outside the fence, so the
+//! door relies on a fence that keeps the user's number and those paths
+//! as the machine has them, as the one it was seen through did: there
+//! a unit started so ran in the folder it was given and wrote its log.
 
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
