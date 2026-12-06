@@ -160,7 +160,8 @@ pub fn unread(
                 continue;
             }
             let owner =
-                judged.and_then(|judged| judged.owners.get(*measure).or(judged.owner.as_ref()));
+                // REDMUT: an unread measure is its repository's owner's
+                judged.and_then(|judged| judged.owner.as_ref());
             measures.push(json!({
                 "repo": repo,
                 "measure": measure,
