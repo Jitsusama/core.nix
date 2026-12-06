@@ -28,7 +28,8 @@
 # from mission/settled.json, which it keeps as he says it, each look the
 # agents left him in the harness's looks folder, and all of it counted,
 # for the bar's For You mark. What the receptors caught and still keep it
-# serves as well, which For You shows (Caught.qml) wherever the shell is.
+# serves as well, which For You shows (Caught.qml) wherever the shell is:
+# it reads the mycelium's receptors folder and never writes there.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {
@@ -92,6 +93,8 @@ in
             "${config.xdg.stateHome}/pi/agentic-harness.pi/looks"
             "--settled"
             "${mission}/settled.json"
+            "--caught"
+            "${config.xdg.stateHome}/mycelium/receptors"
           ]
           ++ lib.optionals (words != null) [
             "--words"
