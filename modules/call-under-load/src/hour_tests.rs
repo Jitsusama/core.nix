@@ -143,12 +143,11 @@ fn a_figure_is_rounded_toward_its_worse_side() {
 /// What the shell's journal gave: openings on screen in each of `opens`
 /// ms and usable in each of `usable`, read whole unless `unread` says why.
 fn opened(opens: &[f64], usable: &[f64], unread: Option<&str>) -> Opened {
-    let timed =
-        |took: &[f64]| -> Vec<(f64, f64)> { took.iter().map(|ms| (1_000.0, *ms)).collect() };
     Opened {
-        opens: timed(opens),
-        usable: timed(usable),
+        opens: opens.iter().map(|ms| (1_000.0, *ms)).collect(),
+        usable: usable.to_vec(),
         unread: unread.map(str::to_string),
+        ..Opened::default()
     }
 }
 
@@ -278,9 +277,9 @@ fn the_launcher_s_slowest_time_until_usable_is_a_figure_of_its_own() {
     let usable = named("launcher usable ms p99");
     assert_eq!(
         (usable.now, usable.target, usable.owner),
-        (Some(241.0), 100.0, "XY9H5C"),
+        (Some(241.0), 30.0, "XY9H5C"),
         "the slowest time until the launcher could be used isn't its own figure, held to \
-         100 ms and owed to the launcher's owner"
+         the 30 ms the chord has to its taking his keys and owed to the launcher's owner"
     );
     assert!(usable.lower_is_better, "a longer wait read as better");
     assert_eq!(
@@ -299,6 +298,80 @@ fn the_launcher_s_slowest_time_until_usable_is_a_figure_of_its_own() {
     );
 }
 
+/// The usable figure of an hour that `read` these openings.
+fn usable_of(read: &Opened) -> Measure {
+    measures(
+        &call(),
+        "a fake camera",
+        &Waits::default(),
+        &Waits::default(),
+        read,
+    )
+    .into_iter()
+    .find(|m| m.measure == "launcher usable ms p99")
+    .unwrap()
+}
+
+#[test]
+fn an_opening_that_never_could_be_used_is_the_hour_s_slowest_and_is_said() {
+    // Four on screen: one usable in 80 ms, one never in the 15 s the
+    // launcher watches, and two he shut first.
+    let usable = usable_of(&Opened {
+        gave_up: 1,
+        shut: 2,
+        ..opened(&[20.0, 22.0, 25.0, 31.0], &[80.0, 15_016.0], None)
+    });
+    assert_eq!(
+        usable.now,
+        Some(15_016.0),
+        "the opening that never could be used was left out of the hour's slowest"
+    );
+    assert_eq!(
+        usable.behind,
+        [
+            "2 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "1 of them never could be used while the launcher was up, each counted as the \
+             ms it waited",
+            "2 more were shut before they could be used, untimed, as a pick that quick \
+             shuts one too",
+        ],
+        "the note doesn't say which openings the figure counts as waits, or leaves out"
+    );
+}
+
+#[test]
+fn openings_that_said_nothing_of_when_usable_read_as_unread_and_say_so() {
+    // Three on screen and no line of when they could be used: the shell's
+    // words moved, or the hour's read of them did. Never a zero, which
+    // would be on target, nor the note of an hour he never opened it in.
+    let unsaid = usable_of(&opened(&[20.0, 25.0, 31.0], &[], None));
+    assert_eq!(
+        unsaid.now, None,
+        "an hour with no usable line read as a time"
+    );
+    assert_eq!(
+        unsaid.behind,
+        [
+            "0 openings in the last hour, chord or ask to its list drawn and its keys taken",
+            "3 openings were on screen, and only 0 said whether they could be used",
+        ],
+        "openings on screen that said nothing more read as an hour with none"
+    );
+    let idle = usable_of(&opened(&[], &[], None));
+    assert_eq!(
+        (idle.now, idle.behind.len()),
+        (None, 1),
+        "an hour he never opened it in read as a time, or as openings gone unsaid"
+    );
+    // One on screen as the hour is read may not have said yet.
+    let in_flight = usable_of(&opened(&[20.0, 31.0], &[90.0], None));
+    assert_eq!(
+        (in_flight.now, in_flight.behind.len()),
+        (Some(90.0), 1),
+        "one opening not yet said was read as openings gone unsaid"
+    );
+}
+
 #[test]
 fn a_journal_read_whole_adds_nothing_to_the_launcher_s_note() {
     let all = measures(
@@ -306,16 +379,16 @@ fn a_journal_read_whole_adds_nothing_to_the_launcher_s_note() {
         "a fake camera",
         &Waits::default(),
         &Waits::default(),
-        &opened(&[20.0, 31.0], &[], None),
+        &opened(&[20.0, 31.0], &[90.0], None),
     );
     let usable = all
         .iter()
         .find(|m| m.measure == "launcher usable ms p99")
         .unwrap();
     assert_eq!(
-        (usable.now, usable.behind.len()),
-        (None, 1),
-        "an hour with no usable line read as a time, or a journal read whole added a note"
+        usable.behind,
+        ["1 openings in the last hour, chord or ask to its list drawn and its keys taken"],
+        "a journal read whole added a note to the usable figure"
     );
     let launcher = all
         .iter()

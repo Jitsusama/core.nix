@@ -20,11 +20,11 @@ const LAUNCHER: &str = "XY9H5C";
 /// used: its list drawn and its keys taken, the time his hands feel.
 const ON_SCREEN: &str = "launcher open ms p99";
 const USABLE: &str = "launcher usable ms p99";
-/// The most an opening may take until it can be used, in ms: an opening
-/// not yet usable is his first key waiting, so it's held to the bar a
-/// key's result is (docs/design.md, Latency Budgets; Y2YBTS, 5 December
-/// 2026).
-const USABLE_WITHIN: f64 = 100.0;
+/// The most an opening may take until it can be used, in ms: from the
+/// chord to the launcher taking his keys, as docs/design.md's Latency
+/// Budgets hold it, and as cadence's axes and health hold the same line
+/// of the shell's, so the one time has one bar (Y2YBTS, 5 December 2026).
+const USABLE_WITHIN: f64 = 30.0;
 /// The one sound figure cadence always reads, higher being better.
 const HEARD: &str = "call sound heard and counted";
 /// Each app's wait figure: the p99 across the hour's 10 s windows of each
@@ -193,36 +193,65 @@ fn sound(call: &Call) -> Vec<Measure> {
 }
 
 /// The launcher's two figures from the openings `read` in the shell's
-/// journal, the slowest of the hour until on screen and until it could be
-/// used, each note saying when the journal wasn't read whole, and why.
+/// journal, the hour's p99 until on screen and until it could be used,
+/// which is its slowest in an hour of under a hundred openings; each
+/// note says when the journal wasn't read whole, and why.
 fn launcher(read: &Opened) -> [Measure; 2] {
-    let slowest = |took: &[(f64, f64)]| {
-        let took: Vec<f64> = took.iter().map(|(_, ms)| *ms).collect();
-        crate::figures::percentile(&took, 99)
-    };
-    let noted = |counted: String| {
-        let mut behind = vec![counted];
+    let p99 = |took: &[f64]| crate::figures::percentile(took, 99);
+    let noted = |mut behind: Vec<String>| {
         if let Some(why) = &read.unread {
             behind.push(format!("the shell's journal wasn't read whole: {why}"));
         }
         behind
     };
-    let on_screen = noted(format!(
+    let on_screen: Vec<f64> = read.opens.iter().map(|(_, ms)| *ms).collect();
+    let shown = noted(vec![format!(
         "{} openings in the last hour, chord or ask to on screen",
         read.opens.len()
-    ));
-    let usable = noted(format!(
-        "{} openings in the last hour, chord or ask to its list drawn and its keys taken",
-        read.usable.len()
-    ));
+    )]);
+    let usable = noted(usable_said(read));
     [
-        measure(ON_SCREEN, slowest(&read.opens), 50.0, true, on_screen),
-        measure(USABLE, slowest(&read.usable), USABLE_WITHIN, true, usable),
+        measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
+        measure(USABLE, p99(&read.usable), USABLE_WITHIN, true, usable),
     ]
     .map(|figure| Measure {
         owner: LAUNCHER,
         ..figure
     })
+}
+
+/// What the usable figure counts among the openings `read`, and what it
+/// leaves out, so an hour whose openings never could be used, or whose
+/// lines the hour no longer finds, doesn't read as one he never opened
+/// the launcher in.
+fn usable_said(read: &Opened) -> Vec<String> {
+    let mut said = vec![format!(
+        "{} openings in the last hour, chord or ask to its list drawn and its keys taken",
+        read.usable.len()
+    )];
+    if read.gave_up > 0 {
+        said.push(format!(
+            "{} of them never could be used while the launcher was up, each counted as the \
+             ms it waited",
+            read.gave_up
+        ));
+    }
+    if read.shut > 0 {
+        said.push(format!(
+            "{} more were shut before they could be used, untimed, as a pick that quick \
+             shuts one too",
+            read.shut
+        ));
+    }
+    // One opening may be on screen, and not yet said, as the hour is read.
+    let told = read.usable.len() + read.shut;
+    if read.opens.len() > told + 1 {
+        said.push(format!(
+            "{} openings were on screen, and only {told} said whether they could be used",
+            read.opens.len()
+        ));
+    }
+    said
 }
 
 /// The hour's figures: the call's, the apps' waits and the launcher's
