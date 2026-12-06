@@ -340,10 +340,11 @@ pub(crate) fn is_login(login: &str) -> bool {
             .all(|part| !part.is_empty() && part.bytes().all(|each| each.is_ascii_alphanumeric()))
 }
 
-/// Whether `source`'s receptor may say `by` wrote a change, as it's
-/// written and as it's read: GitHub's alone, which reads a change's
-/// author from GitHub's own answer, and only a login GitHub could
-/// give. Saying none is any receptor's to do.
+/// Whether an item of `source`'s file may hold `by` as who wrote its
+/// change, as the file is read: GitHub's alone, which reads a
+/// change's author from GitHub's own answer, and only a login GitHub
+/// could give. Holding none is any receptor's to do. What a say may
+/// hold is [`said_rightly`]'s to judge, in words.
 fn may_say_by(source: Source, by: Option<&str>) -> bool {
     by.is_none_or(|by| source == Source::Github && is_login(by))
 }
@@ -478,8 +479,9 @@ fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io
         }
         if let Some(login) = by.filter(|login| !is_login(login)) {
             return Err(missaid(format!(
-                "{login:?} is no GitHub login: letters and digits, single dashes between \
-                 them, at most {LONGEST_LOGIN}"
+                "{}: {login:?} is no GitHub login: letters and digits, single dashes \
+                 between them, at most {LONGEST_LOGIN}",
+                named.claim()
             )));
         }
         if said
