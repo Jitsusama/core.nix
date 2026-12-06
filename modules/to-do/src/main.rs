@@ -83,6 +83,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -111,13 +112,15 @@ const DEVICES_EVERY: i64 = 10;
 /// runs again; or a journal line, which is a signal when it says a
 /// switch. A file's folder can be as busy as the runtime folder, so its
 /// changes never hurry a check. A check's run, as it ends, is judged at
-/// once. A look or Joel's word changes only what the shell is told.
+/// once. A look or Joel's word changes only what the shell is told,
+/// unless a to-do waits toward its folder.
 enum Woken {
     Changed,
     Said,
-    /// A name heard in a folder kept for the shell, by that folder's
-    /// watch: judged only while a to-do waits toward it, which the
-    /// daemon knows as it wakes and the thread that hears doesn't.
+    /// A name heard in a folder kept for the shell, or the looks'
+    /// folder itself gone or changed, by that folder's watch: judged
+    /// only while a to-do waits toward it, which the daemon knows as
+    /// it wakes and the thread that hears doesn't.
     Beside(WatchDescriptor),
     Signal,
     Journal(String),
@@ -164,9 +167,10 @@ struct Daemon {
     /// at the last tick: a name heard in one kept for the shell wakes
     /// a judging only while its folder is here.
     waited: Vec<WatchDescriptor>,
-    /// Each of those by the name a to-do reached it by, kept for a
-    /// tick that can't ask for its watch afresh.
-    needed: HashMap<PathBuf, WatchDescriptor>,
+    /// The folders kept for the shell, each as the kernel knew it at
+    /// the start, for a tick toward one that can't ask for its watch:
+    /// whatever name reaches it, it is that folder while it is there.
+    shells: Vec<(Inode, WatchDescriptor)>,
     /// Its own folder and the file beside's, each as last named, kept
     /// for a tick that can't name one afresh.
     named: [Option<Unheard>; 2],
@@ -276,7 +280,6 @@ impl Daemon {
             }
         }
         self.folders.retain(|folder, _| wanted.contains(folder));
-        self.needed.retain(|folder, _| wanted.contains(folder));
         // A watch no name is kept by any more is let go; one that
         // another name still reaches its folder by stays.
         for watch in before {
@@ -340,7 +343,8 @@ impl Daemon {
     /// watch kept for the name gives way to the one on what is there
     /// now. The move is itself heard, and a removal by the watch the
     /// kernel lets go with it, so a tick comes to ask. A folder that
-    /// can't be watched now keeps the watch it had.
+    /// can't be watched now keeps the watch it had, and one kept for
+    /// the shell the watch put on it at the start.
     fn watch_toward(&mut self, path: &Path) -> Option<PathBuf> {
         let mask = WatchMask::CREATE
             | WatchMask::MOVED_TO
@@ -353,16 +357,18 @@ impl Daemon {
         let mut at = path.parent();
         while let Some(folder) = at {
             if folder.is_dir() {
-                let had = || self.folders.get(folder).or_else(|| self.needed.get(folder));
-                let watch = self
-                    .watches
-                    .add(folder, mask)
-                    .ok()
-                    .or_else(|| had().cloned());
+                let had = || {
+                    let kept = self.folders.get(folder).cloned();
+                    kept.or_else(|| {
+                        let at = inode(folder)?;
+                        let shell = self.shells.iter().find(|(shell, _)| *shell == at);
+                        shell.map(|(_, watch)| watch.clone())
+                    })
+                };
+                let watch = self.watches.add(folder, mask).ok().or_else(had);
                 match watch {
                     Some(watch) if self.fixed.contains(&watch) => {
                         self.folders.remove(folder);
-                        self.needed.insert(folder.to_owned(), watch.clone());
                         if !self.waited.contains(&watch) {
                             self.waited.push(watch);
                         }
@@ -703,9 +709,20 @@ fn follow_journal(journalctl: PathBuf, unit: String, woken: Sender<Woken>) {
     });
 }
 
+/// A folder as the kernel knows it, by its device and its number
+/// there, whatever name reaches it.
+type Inode = (u64, u64);
+
+fn inode(folder: &Path) -> Option<Inode> {
+    // One that can't be asked after is no folder known here.
+    let known = fs::metadata(folder).ok()?;
+    Some((known.dev(), known.ino()))
+}
+
 /// A folder whose changes only the shell is told of, all of them or only
 /// those to the file named.
 struct Told {
+    folder: PathBuf,
     watch: WatchDescriptor,
     only: Option<OsString>,
 }
@@ -774,15 +791,17 @@ fn hear(
                 // one waits toward it. Otherwise none does: others write
                 // there, at a rate this one doesn't set. His word's
                 // folder itself gone or changed has no name, and is
-                // heard as any change.
+                // heard as any change; the looks' is said as a name
+                // there is, so a tick watches what is there now while
+                // a to-do waits in it.
                 let for_the_shell = told.iter().find(|t| t.watch == event.wd);
                 if signals.contains(&event.wd) {
                     signal = true;
                 } else if let Some(told) = for_the_shell {
                     let only = told.only.as_deref();
                     said |= only.is_none_or(|only| event.name == Some(only));
-                    if event.name.is_none() {
-                        changed |= only.is_some();
+                    if event.name.is_none() && only.is_some() {
+                        changed = true;
                     } else if !beside.contains(&event.wd) {
                         beside.push(event.wd.clone());
                     }
@@ -841,6 +860,10 @@ fn run(
     fixed.push(waiting);
     let told = watch_for_the_shell(&paths, &mut watches, mask)?;
     fixed.extend(told.iter().map(|t| t.watch.clone()));
+    let shells = told
+        .iter()
+        .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
+    let shells = shells.collect();
     let shared = match socket {
         Some(socket) => {
             let acts = Acts::new(paths.settled.clone(), paths.looks.clone());
@@ -881,7 +904,7 @@ fn run(
         folders: HashMap::new(),
         quiet,
         waited: Vec::new(),
-        needed: HashMap::new(),
+        shells,
         named: [None, None],
         facts: Facts::default(),
         follower: sources::Follower::default(),
@@ -916,6 +939,7 @@ fn watch_for_the_shell(
     if let Some(looks) = &paths.looks {
         fs::create_dir_all(looks)?;
         told.push(Told {
+            folder: looks.clone(),
             watch: watches.add(looks, mask)?,
             only: None,
         });
@@ -925,6 +949,7 @@ fn watch_for_the_shell(
     {
         fs::create_dir_all(folder)?;
         told.push(Told {
+            folder: folder.to_owned(),
             watch: watches.add(folder, mask)?,
             only: Some(name.to_owned()),
         });
@@ -949,7 +974,10 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
                 return Err(io::Error::other("nothing is heard any more"));
             }
         };
-        let due = first.is_none();
+        // A deadline passed is due whatever was heard meanwhile, so
+        // names nothing waits on, however fast they come, hold off no
+        // check.
+        let due = first.is_none() || next.is_some_and(|at| at <= now());
         // Everything already said is taken in before judging once.
         let mut signalled = false;
         let mut judge = false;
@@ -981,11 +1009,13 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         if said {
             daemon.read_beside();
         }
-        // A look or Joel's word alone is told the shell, judging nothing;
-        // a check falling due wakes with nothing said, and is judged.
+        // A look or Joel's word alone is told the shell, judging nothing
+        // unless a to-do waits toward its folder; a check falling due
+        // wakes with nothing said, and is judged. Another name nothing
+        // waits on changes nothing the shell is told.
         if judge || due {
             next = daemon.tick();
-        } else {
+        } else if said {
             daemon.tell_shell();
             next = next.into_iter().chain(daemon.history.due()).min();
         }
