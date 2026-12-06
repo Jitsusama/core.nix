@@ -7300,9 +7300,18 @@ A start may carry `made_by`, who asked for its cell: `{"cell": ADDRESS}`
 or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
 --made-by-person` gives it; the command refuses a cell that is no
 address, and one start saying both, and `--made-by person` names a cell
-of that name. `mycelium sprout` and `mycelium fork` give a start none
-yet, and a start joined to an earlier one of its name, as `--once` joins
-it, keeps what that one said. It is apart from `started_by`, the hand
+of that name. `mycelium fork` gives a start none yet, and `mycelium
+sprout` none but where a worker's session sprouts onto a sibling room
+(`--on ROOM --in ZONE`): the node gives that start the asking session's
+address itself, as it found it. A line does not say which of the two
+gave its `made_by`, so a reader trusts neither further than a word. A
+start joined to an earlier one of its name, as `--once` joins it, keeps
+what that one said wherever the earlier one landed or is landing. Where
+the earlier ask went to another machine that answered nothing, and the
+name is asked again there, the node asked books the later ask's line
+with the later ask's word, or none, while the machine it landed on keeps
+the first's: the two may then name one session's maker differently, and
+no answer says so. It is apart from `started_by`, the hand
 the node found asking, since a cell that starts cells for others is the
 hand of each and the maker of none. It is the asker's word alone, so it
 proves nothing, and nothing weighs it: no start is taken, counted or

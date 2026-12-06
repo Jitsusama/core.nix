@@ -2049,7 +2049,8 @@ struct Starting {
     /// the starter, as your word alone, which nothing proves, for a map
     /// to draw. The person is `--made-by-person`: `person` here names a
     /// cell. A start joined to an earlier one by `--once` keeps what
-    /// that one said.
+    /// that one said; one asked again of a machine that never answered
+    /// is kept here as said this time.
     #[arg(
         long,
         value_name = "ADDRESS",
