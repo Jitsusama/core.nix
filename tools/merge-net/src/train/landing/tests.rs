@@ -1386,11 +1386,12 @@ fn a_landing_closes_its_run_to_a_change_beside_it_before_it_looks_at_main() {
         matches!(landing, Ok(Landing::Landed(_))),
         "a passed candidate on a main that stood still didn't land: {landing:?}"
     );
-    let looks = looks.borrow();
-    assert!(
-        !looks.is_empty() && looks.iter().all(|look| *look == (false, true)),
-        "at a look the landing took at main its run stood open to a change beside it, or \
-         stood no more, so that every change merges alone between its merges: {looks:?}"
+    assert_eq!(
+        *looks.borrow(),
+        [(false, true)],
+        "the landing didn't look once at a main that stood still, or at a look its run \
+         stood open to a change beside it, or stood no more, so that every change merges \
+         alone between its merges"
     );
     assert_eq!(
         right_of_way::runs(&root, now),

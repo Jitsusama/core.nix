@@ -446,14 +446,14 @@ fn a_run_that_cant_be_closed_to_a_change_beside_it_isnt_landed() {
     let landed = landing(&root, |_| looked = true);
     modes(0o644, 0o755);
     assert!(
-        matches!(&landed, Err(why) if why.contains("landed nothing")) && !looked,
-        "a train whose run stayed open to a change beside it looked at main to land, or \
-         didn't say why it landed nothing: {landed:?}"
-    );
-    assert!(
         runs_beside(&root, 160).is_some(),
         "the run didn't stay open: its folder's mode didn't keep the mark, so the case \
          showed nothing"
+    );
+    assert!(
+        matches!(&landed, Err(why) if why.contains("landed nothing")) && !looked,
+        "a train whose run stayed open to a change beside it looked at main to land, or \
+         didn't say why it landed nothing: {landed:?}"
     );
     right_of_way::run_ends(&root);
     fs::create_dir(&mark).unwrap();
