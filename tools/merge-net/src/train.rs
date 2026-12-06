@@ -109,7 +109,7 @@ mod splitting;
 mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
-use going::{goes_or_starts, going};
+use going::{Rides, going, rides};
 use hub::GitHub;
 pub use installed::install;
 use installed::{build, hand_over, handed, newer};
@@ -532,15 +532,10 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
             board(&root, &rider).ok()?;
         }
     }
-    if !goes_or_starts(&root) {
-        // One that boarded only now waited on no train, so only a rider
-        // already aboard keeps its wait.
-        if boarded {
-            leave(&root, head, Left::Off);
-        } else {
-            alight(&root, head);
-        }
-        return None;
+    match rides(&root, head, boarded, &manager::Manager::of_the_user()) {
+        Rides::Goes => {}
+        Rides::Stays(said) => return Some(said),
+        Rides::Off => return None,
     }
     let others = riders(&root).len().saturating_sub(1);
     Some(format!(
@@ -557,16 +552,18 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
 /// What `ready` says of the change at `head` while it rides, the train
 /// started again if it stopped; nothing when it doesn't ride. Judged as if
 /// it didn't, a rider behind a main that moved its files would be told to
-/// rebase, and the push would take it off the train and to its back.
+/// rebase, and the push would take it off the train and to its back. So
+/// a rider stays aboard where the user's manager gave no answer, which
+/// says nothing of its train.
 #[must_use]
 pub fn riding(head: &str) -> Option<String> {
     let root = crate::state::State::from_env().root;
     rider_at(&root, head)?;
-    if !goes_or_starts(&root) {
-        leave(&root, head, Left::Off);
-        return None;
+    match rides(&root, head, true, &manager::Manager::of_the_user()) {
+        Rides::Goes => Some(rides_said(&root)),
+        Rides::Stays(said) => Some(said),
+        Rides::Off => None,
     }
-    Some(rides_said(&root))
 }
 
 /// What `ready` says of a rider asked of again, among the riders under

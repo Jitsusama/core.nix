@@ -16,6 +16,9 @@
 //! systemd's source: the plain ask went to the manager's private socket
 //! and the machine's to the user's bus, which the fence left reachable.
 //! No check runs a real manager, so that door's working is held by hand.
+//! The machine's door is tried only from a shell that names a runtime
+//! folder holding the user's bus, the one case it was seen in
+//! (`by_its_own_bus`).
 //!
 //! A unit holds its manager's environment, not its asker's, and keeps
 //! it for as long as it goes. Its state folder is the one thing a unit
@@ -38,30 +41,51 @@
 //! door relies on a fence that keeps the user's number and those paths
 //! as the machine has them, as the one it was seen through did: there
 //! a unit started so ran in the folder it was given and wrote its log.
+//! It also takes a fenced asker to be as trusted as its user: the git
+//! configuration it names is read outside its fence by a unit that
+//! signs and pushes, which is no more than such an asker can do with
+//! `systemd-run` through that door itself.
 
+use std::ffi::OsString;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-/// What asks the manager of a unit, stopped after five seconds and
-/// killed two later, as a send's start is (`told.rs`): `ready` waits on
-/// each ask, and a manager that never answers would hold it and every
-/// gate behind it. None in a test, so no case reaches a manager and
-/// starts or stops a unit of the machine's.
-#[cfg(not(test))]
-const SYSTEMCTL: [&str; 5] = ["timeout", "-k", "2", "5", "systemctl"];
-#[cfg(test)]
-const SYSTEMCTL: [&str; 5] = ["timeout", "-k", "2", "5", "/nonexistent/systemctl"];
+/// What each ask and each start of the manager runs under: stopped
+/// after five seconds and killed two later, as a send's start is
+/// (`told.rs`). `ready` waits on each, and a manager that never answers
+/// would hold it and every gate behind it. One for a case and for the
+/// machine's own, so the words a case holds are the words that ship.
+const WITHIN: [&str; 4] = ["timeout", "-k", "2", "5"];
 
-/// What starts a unit, bounded likewise: none in a test, as above.
-#[cfg(not(test))]
-const SYSTEMD_RUN: [&str; 5] = ["timeout", "-k", "2", "5", "systemd-run"];
-#[cfg(test)]
-const SYSTEMD_RUN: [&str; 5] = ["timeout", "-k", "2", "5", "/nonexistent/systemd-run"];
+/// What a unit's stop runs under. A stop is the one ask that waits on
+/// the unit's own processes and not on the manager: a run again's gate
+/// leaves an ender that ignores the signal and gives its shell ten
+/// seconds before it kills it and removes its checkout, and the unit
+/// is there until that ends. Cut at an ask's five, the start after it
+/// met a unit still stopping and was refused.
+const STOPS_WITHIN: [&str; 4] = ["timeout", "-k", "2", "5"];
 
-/// How `timeout` ends when it stopped what it ran, and when it had to
-/// kill it.
-const STOPPED: [i32; 2] = [124, 137];
+/// What asks the manager of a unit. None in a test, so no case reaches
+/// a manager and starts or stops a unit of the machine's.
+#[cfg(not(test))]
+const SYSTEMCTL: [&str; 1] = ["systemctl"];
+#[cfg(test)]
+const SYSTEMCTL: [&str; 1] = ["/nonexistent/systemctl"];
+
+/// What starts a unit: none in a test, as above.
+#[cfg(not(test))]
+const SYSTEMD_RUN: [&str; 1] = ["systemd-run"];
+#[cfg(test)]
+const SYSTEMD_RUN: [&str; 1] = ["/nonexistent/systemd-run"];
+
+/// How `timeout` ends when it stopped what it ran. Where it had to
+/// kill it, it kills itself beside it, and ends by that signal with no
+/// code at all: GNU timeout 9 did on 6 December, asked to run a
+/// program that ignored its first signal.
+const STOPPED: i32 = 124;
+const KILLED: i32 = 9;
 
 /// How much of a refusal is said on.
 const SAID_AT_MOST: usize = 300;
@@ -72,7 +96,11 @@ const SAID_AT_MOST: usize = 300;
 /// out and sockets made, which the manager's own temporary folder may
 /// have no room for. The repository asked of and where the mesh keeps
 /// its state are left to the manager's own on purpose: no fenced shell
-/// seen names either, so what the train has always read stands.
+/// seen names either, so what the train has always read stands. An
+/// asker that names a repository of its own beside its state folder, as
+/// a shell proving the net may, gets a train that reads its folder's
+/// riders and asks the manager's repository of them: such a shell
+/// starts its train by hand, as `ready` can't start one for it.
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
 /// The programs the user's manager is reached by, whose manager it is
@@ -80,6 +108,11 @@ const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 /// case, and stand-ins in one, so what `ready` does with a door is run
 /// by its cases and not only what a door is.
 pub struct Manager<'a> {
+    /// What each ask and each start runs under, as a program and its
+    /// first words; nothing for no bound.
+    pub within: &'a [&'a str],
+    /// What a unit's stop runs under, likewise.
+    pub stops_within: &'a [&'a str],
     /// What asks the manager of a unit, as a program and its first words.
     pub systemctl: &'a [&'a str],
     /// What starts a unit, likewise.
@@ -94,9 +127,11 @@ impl Manager<'static> {
     /// The manager of the user merge-net runs as.
     pub fn of_the_user() -> Self {
         Self {
+            within: &WITHIN,
+            stops_within: &STOPS_WITHIN,
             systemctl: &SYSTEMCTL,
             systemd_run: &SYSTEMD_RUN,
-            user: user(),
+            user: by_its_own_bus(user(), std::env::var_os("XDG_RUNTIME_DIR")),
             named: |name| std::env::var(name).ok(),
         }
     }
@@ -119,7 +154,7 @@ impl Manager<'_> {
         // Any failure sends the ask on, not only the refusal seen, so
         // the wording of another systemd's keeps no asker off the train.
         for door in [Some(Door::Plain), machines].into_iter().flatten() {
-            match door.asked_with(self.systemctl, arguments) {
+            match door.asked_with(self.within, self.systemctl, arguments) {
                 Ok(said) => return Ok((door, said)),
                 Err(why) => refused = why,
             }
@@ -130,7 +165,21 @@ impl Manager<'_> {
     /// What `systemctl` says through `door`, asked `arguments`; nothing
     /// where the ask is refused or fails.
     pub fn asked(&self, door: &Door, arguments: &[&str]) -> Option<String> {
-        door.asked_with(self.systemctl, arguments).ok()
+        door.asked_with(self.within, self.systemctl, arguments).ok()
+    }
+
+    /// Stop `unit` through `door`, waited on for as long as a stop is
+    /// given, which is longer than an ask.
+    ///
+    /// # Errors
+    ///
+    /// Where the stop is refused, fails or isn't done in time, with
+    /// what it said.
+    pub fn stopped(&self, door: &Door, unit: &str) -> Result<(), String> {
+        // A stand-in for the red: a stop is cut off as an ask is.
+        let _ = self.stops_within;
+        door.asked_with(self.within, self.systemctl, &["stop", unit])
+            .map(|_| ())
     }
 
     /// Start a unit through `door`, `systemd-run` given `words`, its
@@ -139,7 +188,7 @@ impl Manager<'_> {
     /// What systemd says of a start it refuses goes to the asker's own
     /// standard error.
     pub fn started(&self, door: &Door, state: &Path, words: &[String]) -> bool {
-        let Some(mut start) = run_as(self.systemd_run) else {
+        let Some(mut start) = run_as(self.within, self.systemd_run) else {
             return false;
         };
         start
@@ -151,8 +200,10 @@ impl Manager<'_> {
     }
 }
 
-/// The program `words` name, to be run with the words after its name.
-fn run_as(words: &[&str]) -> Option<Command> {
+/// The program `words` name, to be run with the words after its name,
+/// under what `within` names before it.
+fn run_as(within: &[&str], words: &[&str]) -> Option<Command> {
+    let words: Vec<&str> = within.iter().chain(words).copied().collect();
     let (program, read_by) = words.split_first()?;
     let mut run = Command::new(program);
     run.args(read_by);
@@ -178,14 +229,19 @@ impl Door {
     }
 
     /// What the program `systemctl` names says through this door, asked
-    /// `arguments`.
+    /// `arguments` under what `within` names.
     ///
     /// # Errors
     ///
     /// Where the ask is refused or fails, with what it said.
-    fn asked_with(&self, systemctl: &[&str], arguments: &[&str]) -> Result<String, String> {
-        let asked = systemctl.join(" ");
-        let said = run_as(systemctl)
+    fn asked_with(
+        &self,
+        within: &[&str],
+        systemctl: &[&str],
+        arguments: &[&str],
+    ) -> Result<String, String> {
+        let asked = [within, systemctl].concat().join(" ");
+        let said = run_as(within, systemctl)
             .ok_or_else(|| "no program was named to ask it".to_owned())?
             .args(self.words())
             .args(arguments)
@@ -223,25 +279,40 @@ impl Door {
 /// standard error, without control characters and cut short, as words
 /// from another program are wherever a session told to act reads them.
 fn refusal(asked: &str, said: &Output) -> String {
-    if said
-        .status
-        .code()
-        .is_some_and(|code| STOPPED.contains(&code))
-    {
+    // A stand-in for the red: only a code is read.
+    let _ = (KILLED, said.status.signal());
+    if said.status.code() == Some(STOPPED) || said.status.code() == Some(137) {
         return format!("{asked} gave no answer in time and was stopped");
     }
     let stderr = String::from_utf8_lossy(&said.stderr);
     let last = stderr.lines().rev().find(|line| !line.trim().is_empty());
-    last.map_or_else(
-        || format!("{asked} ended badly and said nothing"),
-        |line| {
-            line.trim()
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(SAID_AT_MOST)
-                .collect()
-        },
-    )
+    last.map_or_else(|| format!("{asked} ended badly and said nothing"), said_on)
+}
+
+/// Words from another program as they are said on to the asker:
+/// without control characters and cut short.
+pub fn said_on(words: &str) -> String {
+    words
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(SAID_AT_MOST)
+        .collect()
+}
+
+/// The user the machine's door is asked for, `user`, only where the
+/// asker's shell names a runtime folder, `runtime`, that holds the
+/// user's own bus. Asked for its own user's manager from such a shell,
+/// systemd goes straight to that bus, as its debug lines showed on 6
+/// December, and the system's manager is never asked. From a shell
+/// that names none it was not seen, and may go by the system's
+/// manager, which on a machine whose policy puts an agent's start of a
+/// unit to its person would ask them at every `ready`: there the
+/// machine's door is left untried, and the asker runs alone as it did.
+fn by_its_own_bus(user: Option<String>, runtime: Option<OsString>) -> Option<String> {
+    // A stand-in for the red: the door is tried whatever is named.
+    let _ = runtime;
+    user
 }
 
 /// The user merge-net runs as, by number, which the machine's door takes

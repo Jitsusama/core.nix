@@ -41,11 +41,15 @@ impl StandIns {
         let systemctl = format!(
             "printf '%s\\n' \"$*\" | tee -a '{at}/order' >> '{at}/asked'\n\
              [ ! -e '{at}/slow' ] || exec sleep 5\n\
+             [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
              case \"{answering}:$*\" in\n\
              plain:* | machine:*--machine=*) ;;\n\
              *) echo '{REFUSED}' >&2; exit 1 ;;\n\
              esac\n\
-             case \" $* \" in *' stop '*) exit 0 ;; esac\n\
+             case \" $* \" in *' stop '*)\n\
+             [ ! -e '{at}/stops-slowly' ] || sleep 1\n\
+             exit 0 ;;\n\
+             esac\n\
              if [ -e '{at}/tried' ] && [ -e '{at}/shown-once-tried' ]; then\n\
              cat '{at}/shown-once-tried'\n\
              else\n\
@@ -57,6 +61,7 @@ impl StandIns {
              printf '%s\\n' \"$@\" > '{at}/heard-'\"$n\"\n\
              echo systemd-run >> '{at}/order'\n\
              : > '{at}/tried'\n\
+             if [ -e '{at}/refuses-once' ]; then rm '{at}/refuses-once'; exit 1; fi\n\
              [ ! -e '{at}/refuses' ]\n"
         );
         fs::write(folder.join("systemctl"), systemctl).unwrap();
@@ -71,29 +76,33 @@ impl StandIns {
         self.within(&[], named, run)
     }
 
-    /// As `with`, each stand-in run by the words of `bound` before it.
+    /// As `with`, each ask, start and stop run under the words of
+    /// `bound`.
     pub fn within<R>(
         &self,
         bound: &[&str],
         named: fn(&str) -> Option<String>,
         run: impl FnOnce(&Manager) -> R,
     ) -> R {
-        let systemctl = self.folder.join("systemctl");
-        let systemd_run = self.folder.join("systemd-run");
-        let read = |stand_in: &PathBuf| -> Vec<String> {
-            let read_by = ["/bin/sh".to_owned(), stand_in.display().to_string()];
-            bound
-                .iter()
-                .map(|&word| word.to_owned())
-                .chain(read_by)
-                .collect()
-        };
-        let (systemctl, systemd_run) = (read(&systemctl), read(&systemd_run));
-        let systemctl: Vec<&str> = systemctl.iter().map(String::as_str).collect();
-        let systemd_run: Vec<&str> = systemd_run.iter().map(String::as_str).collect();
+        self.bounded(bound, bound, named, run)
+    }
+
+    /// As `with`, each ask and start run under the words of `within`
+    /// and each stop under those of `stops_within`.
+    pub fn bounded<R>(
+        &self,
+        within: &[&str],
+        stops_within: &[&str],
+        named: fn(&str) -> Option<String>,
+        run: impl FnOnce(&Manager) -> R,
+    ) -> R {
+        let read = |stand_in: &str| self.folder.join(stand_in).display().to_string();
+        let (systemctl, systemd_run) = (read("systemctl"), read("systemd-run"));
         run(&Manager {
-            systemctl: &systemctl,
-            systemd_run: &systemd_run,
+            within,
+            stops_within,
+            systemctl: &["/bin/sh", &systemctl],
+            systemd_run: &["/bin/sh", &systemd_run],
             user: Some("1001".to_owned()),
             named,
         })
@@ -115,9 +124,25 @@ impl StandIns {
         fs::write(self.folder.join("refuses"), "").unwrap();
     }
 
+    /// Have the next start refused, and those after it taken.
+    pub fn refuses_one_start(&self) {
+        fs::write(self.folder.join("refuses-once"), "").unwrap();
+    }
+
     /// Have the manager take five seconds over each ask.
     pub fn answers_slowly(&self) {
         fs::write(self.folder.join("slow"), "").unwrap();
+    }
+
+    /// Have the manager take five seconds over each ask, heeding no
+    /// signal to stop that it can ignore.
+    pub fn answers_deaf(&self) {
+        fs::write(self.folder.join("deaf"), "").unwrap();
+    }
+
+    /// Have the manager take a second over each stop.
+    pub fn stops_slowly(&self) {
+        fs::write(self.folder.join("stops-slowly"), "").unwrap();
     }
 
     /// The asks made of the manager, each as its words on a line.

@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::ExitStatus;
 
 use super::stand_ins::{REFUSED, STOPPED, StandIns, fenced, nothing};
 use super::*;
@@ -66,6 +67,8 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
     let machines_alone = StandIns::new("unreached-no-user", "machine");
     let no_user = machines_alone.with(nothing, |manager| {
         let of_no_user = Manager {
+            within: manager.within,
+            stops_within: manager.stops_within,
             systemctl: manager.systemctl,
             systemd_run: manager.systemd_run,
             user: None,
@@ -79,6 +82,8 @@ fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
         "the machine's door was asked for no user's manager"
     );
     let absent = Manager {
+        within: &[],
+        stops_within: &[],
         systemctl: &["/nonexistent/systemctl"],
         systemd_run: &["/nonexistent/systemd-run"],
         user: Some("1001".to_owned()),
@@ -113,22 +118,163 @@ fn a_manager_that_gives_no_answer_in_time_is_stopped_and_said() {
         "the asks weren't stopped at their bound: {:?}",
         began.elapsed()
     );
+    assert_eq!(
+        stand_ins.asked().len(),
+        2,
+        "the next door wasn't asked once the first gave no answer: {:?}",
+        stand_ins.asked()
+    );
 }
 
-// The bound is on the programs the user's own manager is reached by,
-// which in a case are ones that aren't there, so no case asks or starts
-// a unit of the machine's.
+// A manager that heeds no signal it can ignore is killed, and `timeout`
+// with it, which then ends by that signal and with no code: that is no
+// answer in time too, and not an ask that ended badly saying nothing.
+#[test]
+fn a_manager_that_had_to_be_killed_gave_no_answer_in_time_either() {
+    let stand_ins = StandIns::new("deaf", "plain");
+    stand_ins.answers_deaf();
+    let said = stand_ins
+        .within(&["timeout", "-k", "0.3", "0.3"], nothing, |manager| {
+            manager.asked(&Door::Plain, &SHOW);
+            manager.reached(&SHOW)
+        })
+        .unwrap_err();
+    assert!(
+        said.contains("gave no answer in time"),
+        "an ask killed past its bound wasn't said to have given no answer: {said}"
+    );
+}
+
+// The bound is the one the machine's own manager is asked within, held
+// here in the words that ship: only the programs differ in a case,
+// where they are ones that aren't there, so no case asks, starts or
+// stops a unit of the machine's. A stop is given longer than an ask,
+// past the ten seconds a run again's ender gives its shell.
 #[test]
 fn the_users_own_manager_is_asked_and_started_within_a_bound_and_by_no_case() {
     let manager = Manager::of_the_user();
     assert_eq!(
+        (manager.within, manager.stops_within),
+        (
+            &["timeout", "-k", "2", "5"][..],
+            &["timeout", "-k", "2", "30"][..]
+        ),
+        "an ask or a start of the user's manager has no bound, or a stop no longer one"
+    );
+    assert_eq!(
         (manager.systemctl, manager.systemd_run),
         (
-            &["timeout", "-k", "2", "5", "/nonexistent/systemctl"][..],
-            &["timeout", "-k", "2", "5", "/nonexistent/systemd-run"][..]
+            &["/nonexistent/systemctl"][..],
+            &["/nonexistent/systemd-run"][..]
         ),
-        "an ask or a start of the user's manager has no bound, or a case can reach one"
+        "a case can reach the machine's own manager"
     );
+}
+
+// A stop waits on the unit's own processes, so it is given its own
+// bound: one that takes longer than an ask may is waited out, and one
+// that outlasts even that is said.
+#[test]
+fn a_stop_is_waited_on_longer_than_an_ask() {
+    let stand_ins = StandIns::new("stops", "plain");
+    stand_ins.stops_slowly();
+    let ask = ["timeout", "-k", "1", "0.3"];
+    let stopped = |stop: &[&str]| {
+        stand_ins.bounded(&ask, stop, nothing, |manager| {
+            manager.stopped(&Door::Plain, "u.service")
+        })
+    };
+    assert_eq!(
+        stopped(&["timeout", "-k", "1", "4"]),
+        Ok(()),
+        "a stop that took longer than an ask may was cut off"
+    );
+    let said = stopped(&ask).unwrap_err();
+    assert!(
+        said.contains("gave no answer in time"),
+        "a stop that outlasted its own bound wasn't said to: {said}"
+    );
+    assert_eq!(
+        stand_ins.asked(),
+        ["--user stop u.service", "--user stop u.service"],
+        "the unit wasn't stopped through the door given"
+    );
+}
+
+/// What an ask that ended `code` said on its standard error.
+fn ended(code: i32, stderr: &str) -> Output {
+    Output {
+        status: ExitStatus::from_raw(code << 8),
+        stdout: Vec::new(),
+        stderr: stderr.as_bytes().to_vec(),
+    }
+}
+
+// A refusal is another program's words, read by a session told to act:
+// its last line that says anything, without control characters, cut
+// short, and in fixed words where it said nothing.
+#[test]
+fn a_refusal_is_its_last_line_cleaned_and_cut_short() {
+    let said = |stderr: &str| refusal("systemctl", &ended(1, stderr));
+    assert_eq!(
+        said("first\nthe last\n \n\n"),
+        "the last",
+        "a refusal wasn't its last line that says anything"
+    );
+    assert_eq!(
+        said("\u{1b}[31mred\u{7} words\r\n"),
+        "[31mred words",
+        "a refusal kept its control characters"
+    );
+    assert_eq!(
+        said(&"x".repeat(400)),
+        "x".repeat(300),
+        "a refusal wasn't cut at three hundred characters"
+    );
+    assert_eq!(
+        said(""),
+        "systemctl ended badly and said nothing",
+        "an ask that ended badly in silence wasn't said to"
+    );
+    assert_eq!(
+        refusal("systemctl", &ended(124, "cut off\n")),
+        "systemctl gave no answer in time and was stopped",
+        "an ask stopped at its bound was said as what it printed"
+    );
+}
+
+// The machine's door is asked only from a shell that names a runtime
+// folder holding the user's own bus, where systemd was seen to go
+// straight to that bus. From any other it may go by the system's
+// manager, which a machine's policy may put to its person at every
+// ask: there the door is left untried.
+#[test]
+fn the_machines_door_is_tried_only_where_the_users_own_bus_is_named() {
+    let runtime = std::env::temp_dir().join(format!("merge-net-runtime-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).unwrap();
+    let user = || Some("1001".to_owned());
+    let named = Some(runtime.clone().into_os_string());
+    assert_eq!(
+        (
+            by_its_own_bus(user(), None),
+            by_its_own_bus(user(), Some(OsString::new())),
+            by_its_own_bus(user(), named.clone()),
+        ),
+        (None, None, None),
+        "the machine's door was to be tried from a shell naming no bus of the user's"
+    );
+    std::fs::write(runtime.join("bus"), "").unwrap();
+    assert_eq!(
+        (
+            by_its_own_bus(user(), named.clone()),
+            by_its_own_bus(None, named)
+        ),
+        (user(), None),
+        "the machine's door wasn't to be tried where the user's own bus is named, or was \
+         for no user"
+    );
+    std::fs::remove_dir_all(&runtime).unwrap();
 }
 
 /// The words of a unit's start, after what it is told.

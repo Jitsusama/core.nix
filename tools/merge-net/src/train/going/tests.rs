@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::super::manager::stand_ins::{REFUSED, StandIns, fenced, nothing};
+use super::super::{Rider, board, fell, rider_at};
 use super::*;
 
 /// A state folder of a case's own, gone when this goes.
@@ -195,7 +196,7 @@ fn a_train_going_in_the_askers_folder_is_boarded_and_started_no_more() {
     });
     assert_eq!(
         went,
-        (Ok(()), true),
+        (Ok(()), Ok(true)),
         "a train going in the asker's folder wasn't said to go for it"
     );
     assert_eq!(
@@ -222,14 +223,17 @@ fn a_train_going_in_another_state_folder_boards_no_change_and_is_left_going() {
             going_with(&root.0, manager),
         )
     });
-    let said = went.expect_err("a train going in another state folder was boarded");
+    let Err(Kept::Off(said)) = went else {
+        panic!("a train going in another state folder was boarded, or unheard: {went:?}");
+    };
     assert!(
         said.contains("/another/net/train")
             && said.contains(&root.0.join("train").display().to_string()),
         "the asker wasn't told which folder the train rides and which is its own: {said}"
     );
-    assert!(
-        !going,
+    assert_eq!(
+        going,
+        Ok(false),
         "a train going in another state folder was given the right of way here"
     );
     assert_eq!(
@@ -279,7 +283,9 @@ fn a_start_the_manager_refuses_is_tried_once_and_said() {
     let stand_ins = StandIns::new("going-refused", "plain");
     stand_ins.refuses_starts();
     let went = stand_ins.with(nothing, |manager| goes_or_starts_with(&root.0, manager));
-    let said = went.expect_err("a train systemd refused to start was said to go");
+    let Err(Kept::Off(said)) = went else {
+        panic!("a train systemd refused to start was said to go, or unheard: {went:?}");
+    };
     assert!(
         said.contains("merge-net-train.service") && said.contains("couldn't be started"),
         "the asker wasn't told the train's unit couldn't be started: {said}"
@@ -299,11 +305,11 @@ fn a_start_the_manager_refuses_is_tried_once_and_said() {
     );
 }
 
-// Where no door answers there is no train: nothing is started, and the
-// asker, told only that its change runs again alone, reads why in what
-// the last door said.
+// Where no door answers nothing is known of the train: nothing is
+// started, the answer is kept apart from a train that is stopped, and
+// the asker reads why in what the last door said.
 #[test]
-fn a_manager_no_door_reaches_boards_no_train_and_says_what_it_refused_with() {
+fn a_manager_no_door_reaches_is_unheard_and_says_what_it_refused_with() {
     let root = Root::new("unreached");
     let stand_ins = StandIns::new("going-unreached", "neither");
     let (went, going) = stand_ins.with(nothing, |manager| {
@@ -312,15 +318,188 @@ fn a_manager_no_door_reaches_boards_no_train_and_says_what_it_refused_with() {
             going_with(&root.0, manager),
         )
     });
-    let said = went.expect_err("a manager no door reaches was said to have a train going");
+    let Err(Kept::Unheard(said)) = went else {
+        panic!("a manager no door reaches wasn't kept apart as unheard: {went:?}");
+    };
     assert!(
         said.contains("through no door") && said.contains(REFUSED),
         "the asker wasn't told no door answered, in the manager's own words: {said}"
     );
-    assert!(!going, "a train no door reaches was given the right of way");
+    assert_eq!(
+        going,
+        Err(REFUSED.to_owned()),
+        "a manager no door reaches was taken to say whether the train goes"
+    );
     assert_eq!(
         stand_ins.heard(),
         Vec::<Vec<String>>::new(),
         "a train was started through a door that didn't answer"
+    );
+}
+
+// Two readies in two state folders both find the unit stopped, and the
+// other's start wins: this one's is refused, the unit being there by
+// then, and asked of again it goes in the other's folder. It is
+// another's train, as it would have been found a moment later, and
+// boards nothing here; it is neither started over nor stopped.
+#[test]
+fn a_start_that_lost_the_race_to_another_folders_train_boards_nothing() {
+    let root = Root::new("raced-anothers");
+    let stand_ins = StandIns::new("going-raced-anothers", "machine");
+    stand_ins.refuses_starts();
+    stand_ins.shows_once_tried(&active_in(Path::new("/another/net/train")));
+    let went = stand_ins.with(nothing, |manager| goes_or_starts_with(&root.0, manager));
+    let Err(Kept::Off(said)) = went else {
+        panic!("a train another folder's start set going was boarded, or unheard: {went:?}");
+    };
+    assert!(
+        said.contains("/another/net/train")
+            && said.contains(&root.0.join("train").display().to_string()),
+        "the asker wasn't told which folder the train rides and which is its own: {said}"
+    );
+    assert_eq!(
+        stand_ins.heard().len(),
+        1,
+        "a start was tried again over another's train"
+    );
+    assert!(
+        stand_ins.asked().iter().all(|ask| !ask.contains("stop")),
+        "another's train was stopped: {:?}",
+        stand_ins.asked()
+    );
+}
+
+// The folder a train was started in is another unit's word, whoever
+// started it: it is said on to the asker as a refusal is, without
+// control characters and cut short.
+#[test]
+fn another_trains_folder_is_said_on_cleaned_and_cut_short() {
+    let root = Root::new("anothers-words");
+    let stand_ins = StandIns::new("going-anothers-words", "plain");
+    let named = format!("/a\u{1b}[31m/folder/{}", "x".repeat(400));
+    stand_ins.shows(&active_in(Path::new(&named)));
+    let went = stand_ins.with(nothing, |manager| goes_or_starts_with(&root.0, manager));
+    let Err(Kept::Off(said)) = went else {
+        panic!("a train going in another state folder was boarded, or unheard: {went:?}");
+    };
+    assert!(
+        said.contains("started in /a[31m/folder/xxx") && !said.contains(&"x".repeat(301)),
+        "another unit's folder was said on as it was written: {said}"
+    );
+}
+
+/// A rider at `head` put aboard the train under `root`.
+fn aboard(root: &Path, head: &str) {
+    let rider = Rider {
+        head: head.to_owned(),
+        branch: format!("jitsusama/{head}"),
+        at: 1,
+        shares: false,
+        tell: None,
+    };
+    board(root, &rider).unwrap();
+}
+
+// A manager that gave no answer said nothing of the train, so a rider
+// aboard stays aboard and is told why it waits: taken off, `ready`
+// would judge it as if it never rode, and a push it was then told to
+// make would send it to the back. Before each ask had a bound a slow
+// manager was waited out and read truly. A head that boarded only by
+// this ask waited on no train, and is put on none unheard.
+#[test]
+fn a_rider_stays_aboard_where_the_manager_gave_no_answer_and_none_is_put_on() {
+    let root = Root::new("stays");
+    let stand_ins = StandIns::new("going-stays", "plain");
+    stand_ins.answers_slowly();
+    let bound = ["timeout", "-k", "1", "0.3"];
+    aboard(&root.0, "aaaa");
+    aboard(&root.0, "bbbb");
+    let (stayed, new) = stand_ins.within(&bound, nothing, |manager| {
+        (
+            rides(&root.0, "aaaa", true, manager),
+            rides(&root.0, "bbbb", false, manager),
+        )
+    });
+    let Rides::Stays(said) = stayed else {
+        panic!("a rider whose manager gave no answer didn't stay aboard: {stayed:?}");
+    };
+    assert!(
+        said.contains("stays on the train") && said.contains("ask again"),
+        "a rider that stays wasn't told it does, and to ask again: {said}"
+    );
+    assert_eq!(
+        (
+            rider_at(&root.0, "aaaa").is_some(),
+            fell(&root.0, "aaaa"),
+            new,
+            rider_at(&root.0, "bbbb").is_some(),
+        ),
+        (true, None, Rides::Off, false),
+        "a rider was taken off by a manager that gave no answer, or a head put on by one"
+    );
+    assert_eq!(
+        stand_ins.heard(),
+        Vec::<Vec<String>>::new(),
+        "a train was started through a door that gave no answer"
+    );
+}
+
+// A manager that answers and has no train for the asker is another
+// matter: the rider is taken off, as it would wait on a ride that
+// never reads it, and `ready` judges it alone.
+#[test]
+fn a_rider_is_taken_off_where_the_manager_answers_and_no_train_of_its_own_goes() {
+    let root = Root::new("taken-off");
+    let stand_ins = StandIns::new("going-taken-off", "plain");
+    stand_ins.shows(&active_in(Path::new("/another/net/train")));
+    aboard(&root.0, "aaaa");
+    let off = stand_ins.with(nothing, |manager| rides(&root.0, "aaaa", true, manager));
+    assert_eq!(
+        (off, rider_at(&root.0, "aaaa").is_some()),
+        (Rides::Off, false),
+        "a rider no train of its own goes for was left aboard"
+    );
+    stand_ins.shows(&active_in(&root.0.join("train")));
+    aboard(&root.0, "cccc");
+    let goes = stand_ins.with(nothing, |manager| rides(&root.0, "cccc", true, manager));
+    assert_eq!(
+        (goes, rider_at(&root.0, "cccc").is_some()),
+        (Rides::Goes, true),
+        "a rider whose train goes wasn't left riding it"
+    );
+}
+
+// The right of way asks whether the train goes, and a manager that
+// gave no answer hasn't said it doesn't: the ask is kept apart as
+// unheard, in the last door's words, for the run's mark to stand on.
+#[test]
+fn a_manager_that_gives_no_answer_in_time_is_unheard_of_whether_the_train_goes() {
+    let root = Root::new("unheard");
+    let stand_ins = StandIns::new("going-unheard", "plain");
+    stand_ins.answers_slowly();
+    let going = stand_ins.within(&["timeout", "-k", "1", "0.3"], nothing, |manager| {
+        going_with(&root.0, manager)
+    });
+    let said = going.expect_err("a manager that gave no answer was taken to have answered");
+    assert!(
+        said.contains("gave no answer in time"),
+        "what kept the manager unheard wasn't given: {said}"
+    );
+}
+
+// A unit is started in its train's folder named from the root, as
+// systemd names a working directory, wherever the asker stands: a
+// state folder named from there would match no unit's, and its log
+// would be appended to a path systemd reads from elsewhere.
+#[test]
+fn a_train_folder_named_from_where_the_asker_stands_is_made_whole() {
+    let here = std::env::current_dir().unwrap();
+    assert_eq!(
+        (
+            whole(Path::new("net/train")),
+            whole(Path::new("/whole/net/train"))
+        ),
+        (here.join("net/train"), PathBuf::from("/whole/net/train")),
+        "a train's folder wasn't named from the root, or one that was got renamed"
     );
 }
