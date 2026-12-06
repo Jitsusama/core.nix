@@ -1899,17 +1899,17 @@ Three seams shape a link:
   build, so two rooms whose builds word it otherwise start none,
   its quest and its session each an id's letters, 64 at most. It
   names the room that asks as the
-  machine left, and the link's key proved that room. A key proves
-  only the machine that dialled, to the end that answers it, so
-  of two rooms the one that dialled can ask the other an arrival
-  and the other can ask it none yet: half of each pair, until a
-  later change takes a room's own dial of the line its maker told
-  it for proof too. It needs this
+  machine left, and a pinned key proved that room: the key its
+  link came in by or, where this room dialled it, the host key SSH
+  held the far end to over a line of this room's SSH file, as for
+  any other start of a sibling's (below), so either room of a
+  pair can ask the other an arrival. It needs this
   machine by name and nothing else, and says no more of its start
   than a carry does but the fence it declares, whether it starts
   strict and its mark as the person's carry, which go on as they
-  were said for this machine's node to judge as it does any start
-  relayed to it. Whether it may cost isn't held either: the
+  were said, whichever key proved the room, for this machine's
+  node to judge as it does any start relayed to it: the word that
+  lets it is its maker's. Whether it may cost isn't held either: the
   person's carry says so as it names a machine, and this end takes
   that back from each start it hands on. It is asked under a name,
   so one asked again under it joins its start. And the end that

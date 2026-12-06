@@ -7219,8 +7219,18 @@ impl<S: Store> End<S> {
     /// line of its SSH file, and the node takes either as an agent's
     /// start where no person works.
     fn answer(&self, ask: u64, mut start: Start) {
-        let sibling = self.hears_a_proven_sibling();
         start.carries &= self.proven;
+        self.hand_on(ask, start);
+    }
+
+    /// Hands `start` to this machine's node as it stands, its mark as
+    /// the person's carry with it ([`Self::answer`]). Beyond a link
+    /// its key proved, only a sibling room's arrival of a carry its
+    /// maker told of goes so ([`Self::answer_arrival`]): the word
+    /// that lets it is the machine's that made this one, not the
+    /// room's, whichever pinned key proved the room.
+    fn hand_on(&self, ask: u64, start: Start) {
+        let sibling = self.hears_a_proven_sibling();
         let answering = self.answering.clone();
         let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.here));
@@ -7270,8 +7280,10 @@ impl<S: Store> End<S> {
 
     /// Answers the arrival of a carried session a sibling room asks
     /// ([`Self::asks_an_arrival`]): handed to this machine's node as
-    /// any start the other end asks is ([`Self::answer`]), where the
-    /// link's key proved that room, the start is a carry's arrival
+    /// any start the other end asks is ([`Self::answer`]), where a
+    /// pinned key proved that room, the key its link came in by or
+    /// this node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]), the start is a carry's arrival
     /// from it and nothing more ([`crate::carry::sibling_arrival`]),
     /// and the end that made this machine told of that carry within
     /// the hour ([`crate::carry::told_by_its_maker`]): only what the
@@ -7293,7 +7305,7 @@ impl<S: Store> End<S> {
     /// goes to the room that asked.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
-        let let_by = if self.proven {
+        let let_by = if self.hears_a_proven_sibling() {
             crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -7324,12 +7336,15 @@ impl<S: Store> End<S> {
                 ))
             })
         } else {
-            Err(format!("this link's key didn't prove it is {room}"))
+            Err(format!(
+                "nothing proved it is {room}, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file"
+            ))
         };
         match let_by {
             Ok(arrival) => {
                 said!("carry: let {room}, a sibling room, ask {arrival}");
-                self.answer(ask, start);
+                self.hand_on(ask, start);
             }
             Err(why) => {
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
