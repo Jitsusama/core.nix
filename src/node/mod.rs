@@ -40750,6 +40750,195 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    /// `name`, a machine of eight cores whose room, said now, says its
+    /// runs in hand said two of them.
+    fn saying_two_of_eight(name: &str) -> facts::Machine {
+        let bare = placement::tests::machine(name, "linux", 32, &["basin"]);
+        let mut said = placement::tests::with_runs(bare, 2, None, None);
+        let now = jiff::Timestamp::now().to_string();
+        said.room.as_mut().expect("a room").said_at.clone_from(&now);
+        said.measured_at = now;
+        said
+    }
+
+    // KP0L6A 10ff695c: a run placed is counted against its machine while
+    // its room doesn't yet show it. Our council's round on the count: an
+    // ask of where, a start and a preference the machine didn't meet
+    // count nothing, and what is needed counts before what is preferred.
+    #[tokio::test]
+    async fn a_run_placed_is_counted_the_cores_it_was_read_to_have_and_nothing_else_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let wren = saying_two_of_eight("wren");
+        shared.store.put_machine(&wren).expect("kept");
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let cores = |asked| Need::Cores(std::num::NonZeroU32::new(asked).expect("more than none"));
+        let on_wren = |needs: &[u32], prefers: &[u32]| Work {
+            prefers: prefers.iter().copied().map(cores).collect(),
+            ..work(
+                std::iter::once(Need::Machine("wren".to_owned()))
+                    .chain(needs.iter().copied().map(cores))
+                    .collect(),
+            )
+        };
+        // Whether it was placed on wren, what wren carried as it was
+        // weighed and carries after, and when it was placed.
+        let asked = |counts: Counts, work: &Work| {
+            let (record, at) = shared.weigh(work, counts, (None, Screen::Ground, &person), &[]);
+            let placed = matches!(
+                record.decision.placement,
+                Placement::Placed { ref machine, .. } if machine == "wren"
+            );
+            let after = shared.lock().starts.loads(&shared.machines(), [], at)["wren"];
+            (placed, record.loads["wren"].cores, after.cores, at)
+        };
+        let (preferring, needing) = (on_wren(&[], &[4]), on_wren(&[6], &[]));
+        let told = |counts: Counts, work: &Work| {
+            let (placed, before, after, _) = asked(counts, work);
+            (placed, before, after)
+        };
+        assert_eq!(
+            told(Counts::Never, &preferring),
+            (true, 0, 0),
+            "an ask of where places nothing, so it counts nothing"
+        );
+        let (placed, before, after, first) = asked(Counts::Run, &preferring);
+        assert_eq!(
+            (placed, before, after),
+            (true, 0, 4),
+            "a run counts the cores it prefers, which wren was read to have"
+        );
+        assert_eq!(
+            told(Counts::Never, &preferring),
+            (true, 4, 4),
+            "an ask of where is weighed with them, and its record keeps them"
+        );
+        assert_eq!(
+            told(Counts::Run, &preferring),
+            (true, 4, 8),
+            "a second run fits beside the first, and counts its own"
+        );
+        assert_eq!(
+            told(Counts::Run, &preferring),
+            (true, 8, 8),
+            "a third goes there as named, but prefers cores wren hasn't, so counts none"
+        );
+        assert_eq!(
+            told(Counts::Run, &needing),
+            (false, 8, 8),
+            "one that needs more than are left isn't placed, and counts none"
+        );
+        assert_eq!(
+            told(Counts::Always, &preferring).2,
+            8,
+            "and a start, which takes no cores, counts none"
+        );
+        shared.lock().starts.ended("wren", first);
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[2], &[3])),
+            (true, 4, 6),
+            "once one ends, a run fits again, counted what it needs before what it prefers"
+        );
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[], &[])),
+            (true, 6, 6),
+            "and a run naming no cores counts none"
+        );
+    }
+
+    // Our council's round on the count: a run turned away or ended, or
+    // one that never began, was counted until its room was next said all
+    // the same. It is counted for as long as it runs and its asker
+    // waits, and no longer.
+    #[tokio::test]
+    async fn a_run_is_counted_while_it_runs_and_its_asker_waits_and_no_longer() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let queue = home.path().join("queue.json");
+        let room = json!({"vms": 0, "builds": 0, "running": {}, "waiting": 0,
+            "runningCores": {"said": 0, "unsaid": 0}});
+        let heartbeat = jiff::Timestamp::now().as_second();
+        fs::write(
+            &queue,
+            json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string(),
+        )
+        .expect("its door keeps the record");
+        let mut tern = on_a_calm_machine(home.path(), Some(queue));
+        tern.runs = Arc::new(runs_of(&home.path().join("node.sock")));
+        tern.vouched = Some(Arc::new(Vouched {
+            by: By::Person,
+            charged: None,
+            unfenced: None,
+            sprouted_from: None,
+        }));
+        tern.store
+            .put_machine(&saying_two_of_eight("osprey"))
+            .expect("kept");
+        let one = Need::Cores(std::num::NonZeroU32::new(1).expect("more than none"));
+        let needing_one = |machine: &str, script: &str| {
+            let mut run = run_of(machine, script);
+            run.work.needs.push(one.clone());
+            run
+        };
+        let counted = |machine: &str| {
+            let (machines, now) = (tern.machines(), jiff::Timestamp::now());
+            tern.lock().starts.loads(&machines, [], now)[machine].cores
+        };
+        // Its count is let go by the task that hands on what it says.
+        let uncounted = async |machine: &str| {
+            let gone = async {
+                while counted(machine) != 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            };
+            tokio::time::timeout(PATIENCE, gone).await.is_ok()
+        };
+        let begun = async |run: Run| {
+            tokio::time::timeout(PATIENCE, tern.run(run))
+                .await
+                .expect("the run is answered in time")
+        };
+
+        let (machine, said) = begun(needing_one("tern", "sleep 30"))
+            .await
+            .expect("it runs here");
+        assert_eq!(
+            (machine.as_str(), counted("tern")),
+            ("tern", 1),
+            "a run running is counted the cores it needs"
+        );
+        drop(said);
+        assert!(
+            uncounted("tern").await,
+            "and no longer once its asker lets go"
+        );
+
+        let (_, mut said) = begun(needing_one("tern", "true"))
+            .await
+            .expect("it runs here");
+        let ended = async {
+            loop {
+                match said.recv().await {
+                    Some(ran) if ran.ends() => break Some(ran),
+                    Some(_) => {}
+                    None => break None,
+                }
+            }
+        };
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, ended).await,
+            Ok(Some(Ran::Exited(0))),
+            "a run that ends says how, as before"
+        );
+        assert!(uncounted("tern").await, "and is counted no longer");
+
+        let unreached = begun(needing_one("osprey", "true")).await;
+        assert!(
+            unreached.as_ref().is_err_and(|why| why.contains("osprey")),
+            "a run placed on a room no link reaches isn't begun: {unreached:?}"
+        );
+        assert_eq!(counted("osprey"), 0, "so it is counted no longer either");
+    }
+
     // A machine holding all the sessions it says it holds still runs what
     // is asked of it, as a run through the node finds, so a filled room
     // still builds and tests. Followup 555: where work would go is asked
