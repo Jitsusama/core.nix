@@ -5516,9 +5516,11 @@ impl<S: Store> End<S> {
     }
 
     /// Whether what the other end asks is weighed as a sibling room's:
-    /// each end said its machine declares itself a worker, neither
-    /// made the other, and the other end is no worker of this machine
-    /// by its way in.
+    /// each end said its machine declares itself a worker, the other
+    /// end didn't say it made this one, and it is no worker of this
+    /// machine by its way in. A machine this one made for the person
+    /// is no worker by its way in, so where both declare themselves
+    /// workers it is weighed so too.
     const fn asks_as_a_sibling(&self) -> bool {
         !self.worker && self.homed.siblings()
     }
@@ -5571,7 +5573,9 @@ impl<S: Store> End<S> {
     /// The quest a sibling room's run is let for, or why it isn't. A
     /// pinned key proved that room, the key its link came in by or
     /// this node's dial of a line of its SSH file
-    /// ([`Self::hears_a_proven_sibling`]). The run is an agent's, or
+    /// ([`Self::hears_a_proven_sibling`]), which proves the place
+    /// reached and leaves the name its own first word. The run is an
+    /// agent's, or
     /// says nobody and so was taken as one ([`arrived`]): never the
     /// person's, nor one they asked. It needs nothing of a machine or
     /// this one by name, prefers and tolerates nothing, and names no

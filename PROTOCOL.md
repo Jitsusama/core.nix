@@ -1009,10 +1009,13 @@ The lines are:
     the link, which then ends the wait.
 15. `{"Run": {"ask", "run"}}`: run a command on the other end's machine,
     as a `"Run"` request says it. The other end takes it only if its
-    membership proved which machine asked, as for an update, and hands
-    it to its own node's socket pinned to its machine, its `from` the
-    asking machine and, where it says no `by`, as a strictly fenced
-    agent's; otherwise it refuses. Its `quest`, where it says one, is
+    membership proved which machine asked, as for an update, or, for
+    a run a room takes of a sibling room, once this node's own dial
+    of a line of its SSH file reached that room (see what a worker
+    is asked, below). It hands it to its own node's socket pinned to
+    its machine, its `from` the asking machine and, where it says no
+    `by`, as a strictly fenced agent's, a sibling room's so whatever
+    it says; otherwise it refuses. Its `quest`, where it says one, is
     the quest of the session the asking node proved asks, handed on as
     said; the node running it takes it only for a quest it shares with
     the asking machine. Its `proven` is dropped as it is heard:
@@ -1912,7 +1915,8 @@ Three seams shape a link:
   a worker by its way in alone. So no room steers, updates or
   ends anything on another room, follows its talks, holds its
   sessions, or speaks as a session it holds no presence for there.
-  A start and a run are all a room is asked by a sibling. Two
+  A start, a run and a quest it was given (frame 22) are all a
+  room is asked by a sibling. Two
   starts are taken. One, once each machine has said it declares itself a
   worker, is the arrival of a
   session carried from it, or of that quest's own trees, where all
@@ -1993,10 +1997,15 @@ Three seams shape a link:
   that opens as an arrival is weighed as an arrival alone. A run
   is weighed as a sibling's once each machine has said it declares
   itself a worker, and taken where all of this holds. A pinned key
-  proved the sibling, as for its start. The run is an agent's, or
+  proved the sibling, as for its start: the key its link came in
+  by proves its name, and this node's dial of a line of its SSH
+  file proves the place reached and no name, so there the name
+  the record below is read under is the far end's own first
+  word. The run is an agent's, or
   says nobody: never the person's, nor one they asked. It needs
   nothing of a machine, or this one by name, prefers and tolerates
-  nothing, and names no folder. And it names a quest that the
+  nothing, and names no folder; whether it `may_wait` and how long
+  it `lasts` go on as said. And it names a quest that the
   machine kept as having made this one said that sibling was
   given, the record `siblings/<machine>/<quest>/given` (see A
   Shared Quest): its maker's word, never the asking room's, and
@@ -2007,11 +2016,12 @@ Three seams shape a link:
   this machine, its `from` the sibling and its quest as said, and
   marked `proven`, by which a node can tell it from any other run
   asked from another machine; the log names the room, the quest
-  and how the command begins. One that misses any of these is
+  and how the command begins as the run is handed on, whatever
+  the node then answers. One that misses any of these is
   refused saying which, a record that can't be read said only as
   that with the fault in the log, and none is run narrower. No
-  node reads `proven` yet. Where no person works, as on every
-  room its maker made, a node runs nothing asked from another
+  node reads `proven` yet. Where no person works, as a node
+  started `--unattended` says, a node runs nothing asked from another
   machine, so there this rule lets nothing run until that node
   takes the mark; a machine that declares itself a worker where a
   person works runs it as any run a proven machine asks,
