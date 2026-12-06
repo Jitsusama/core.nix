@@ -93,9 +93,9 @@ onLinux {
 
   # What For You's rows of what the receptors caught work out of the
   # daemon's caught records, Caught.js's, run in Qt's own engine
-  # (tests/caught-rows.qml): each change once, newest first, a call and
-  # anything GitHub couldn't name left out, the page Return opens and what
-  # a row says.
+  # (tests/caught-rows.qml): each change once however it's spelt, the
+  # longest waiting first, a call and anything the receptors couldn't name
+  # left out, the page Return opens and what a row says.
   what-the-receptors-caught-shows-each-change-once =
     let
       qt = pkgs.qt6.qtdeclarative;

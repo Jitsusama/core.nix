@@ -28,13 +28,15 @@
 # from mission/settled.json, which it keeps as he says it, each look the
 # agents left him in the harness's looks folder, and all of it counted,
 # for the bar's For You mark. What the receptors caught and still keep it
-# serves as well, which For You shows (Caught.qml) wherever the shell is:
-# it reads the mycelium's receptors folder and never writes there.
+# serves as well (--caught), which For You shows (Caught.qml) wherever
+# the shell is: it reads the mycelium's receptors folder and never
+# writes there.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -55,8 +57,12 @@ in
       order = 47;
       source = ./Caught.qml;
     };
-    # What the rows work out apart from drawing them, beside them.
-    xdg.configFile."quickshell/launcher/Caught.js".source = ./Caught.js;
+    # What the rows work out apart from drawing them, beside them, only
+    # where the shell is to read it: the providers option is declared
+    # without it, but the shell's surfaces option is its own.
+    xdg.configFile = lib.mkIf (options ? jitsusama.quickshell.surfaces) {
+      "quickshell/launcher/Caught.js".source = ./Caught.js;
+    };
 
     home.packages = [ package ];
 

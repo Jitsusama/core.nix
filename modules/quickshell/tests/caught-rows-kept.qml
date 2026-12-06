@@ -3,8 +3,9 @@ pragma ComponentBehavior: Bound
 // (modules/to-do/Caught.qml) through Quickshell itself, over a stand-in for
 // the to-do daemon serving its `caught` records, with the launcher shut and
 // niri stood in. A review asked is one row, worded and drawn from its
-// repository, number and reason, and a call none; Return opens the change's
-// page through xdg-open. Shut, as the bar's For You count reads them, a line
+// repository, number and reason, and a call none; Return shuts the launcher
+// and opens the change's page through xdg-open. A change only linked in
+// Slack is named as linked, not as asked. Shut, as the bar's For You count reads them, a line
 // that changes no record makes no row, a change caught anew makes its own
 // row alone, and a change's cell named makes that row alone again. It exits
 // 0 once every case holds, and otherwise 1, saying which didn't.
@@ -152,6 +153,8 @@ ShellRoot {
             "asked of you \u00b7 no cell has this");
         Expect.same("it's For You's, a thing to do", [row.forYou, theCaught.forYou[0].thing.kind],
             [{ kind: "do", source: "caught" }, "todo"]);
+        Expect.same("it shuts the launcher before it opens",
+            [row.later, row.stays === true], [true, false]);
         const drawer = row.drawer();
         Expect.same("its drawer names it and its page",
             [drawer.title, drawer.facts.map(fact => fact.value).slice(0, 2)],
@@ -175,18 +178,20 @@ ShellRoot {
         root.waiting = "another change caught";
         Expect.same("no row made for a line that changes nothing", made(), 0);
         Expect.expect("its row kept", rows()[0] === root.before[0], "made anew");
-        root.tell({ changed: [root.caught("jsama/kiln", 3,
-            { since: "2026-12-06T21:00:00Z" })] });
+        root.tell({ changed: [root.caught("jsama/kiln", 3, { source: "slack",
+            item: "slack-link", reason: "waiting", since: "2026-12-06T19:00:00Z" })] });
     }
 
-    // A change caught anew is its own row, newest first, and the one before
-    // is kept.
+    // A change linked in Slack is its own row, named as linked, the
+    // longest waiting first, and the one before is kept.
     function another() {
         if (rows().length < 2)
             return;
         root.waiting = "a cell named";
-        Expect.same("newest first", rows().map(one => one.name),
-            ["Review jsama/kiln#3", "Review jsama/tern#12"]);
+        Expect.same("linked, and the longest waiting first",
+            rows().map(one => [one.name, one.side]),
+            [["Look at jsama/kiln#3", "linked in Slack \u00b7 no cell has this"],
+                ["Review jsama/tern#12", "asked of you \u00b7 no cell has this"]]);
         Expect.expect("the review before kept", rows()[1] === root.before[0], "made anew");
         Expect.same("one row made for one change caught", made(), 1);
         root.tell({ changed: [root.caught("jsama/tern", 12, { cell: "ABC123" })] });

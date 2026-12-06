@@ -2,10 +2,10 @@
 // review is asked of Joel on, or a Slack message waiting on him links to,
 // as the to-do daemon serves them from the receptors' folder, as its
 // `caught` records. Its rows are To Do's, one a change
-// however many sources caught it, newest first, each worded from its
-// repository, number and reason (Caught.js), saying at its side how it
-// was caught and that no cell has it until the node can say which cell
-// it fed. Return opens the change's page. Nothing here asks the daemon
+// however many sources caught it, each worded from its repository,
+// number and reason (Caught.js), saying at its side how it was caught
+// and that no cell has it until the node can say which cell it fed.
+// Return shuts the launcher and opens the change's page. Nothing here asks the daemon
 // anything back. Until the daemon serves the kind, it refuses the watch
 // and For You is given none of these.
 import qs
@@ -28,7 +28,7 @@ Provider {
         answersWhole: true
     }
 
-    // The changes caught, newest first, each once.
+    // The changes caught, each once.
     readonly property var changes: {
         void daemon.revision;
         return Caught.changes(Object.values(daemon.held));
@@ -59,15 +59,17 @@ Provider {
     function rowOf(change) {
         const said = Words.of(words).said ?? {};
         return thing({
-            key: `on:waiting:caught:${Caught.named(change)}`,
+            key: `on:waiting:caught:${change.key}`,
             what: "on",
             forYou: { kind: "do", source: "caught" },
-            name: ForYou.filled(said.name, { change: Caught.named(change) }),
+            name: Words.name(words, Caught.asked(change), { change: Caught.named(change) }),
             side: Caught.side(change, said),
             verb: Words.verb(words),
             glyph: Words.glyph(words),
             hue: "action",
-            stays: true,
+            // Its one act opens a page, which the launcher would stand
+            // over, so it's gone first, as Passwords' links are.
+            later: true,
             thing: true,
             drawer: () => provider.drawerOf(change),
             run: () => Niri.spawn(["xdg-open", Caught.link(change)])
@@ -84,8 +86,8 @@ Provider {
     readonly property var forYou: {
         provider.keepingBegun(provider.rowsKept);
         const given = changes.map(change => ({
-            row: provider.keptAlike(provider.rowsKept, Caught.named(change),
-                [change.reasons.join(" "), change.since, change.cell],
+            row: provider.keptAlike(provider.rowsKept, change.key,
+                [change.repo, change.reasons.join(" "), change.since, change.cell],
                 () => provider.rowOf(change)),
             thing: { kind: "todo", ready: true, takes: 15, since: change.since, blocks: 0 }
         }));

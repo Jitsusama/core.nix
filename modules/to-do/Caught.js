@@ -11,46 +11,94 @@
 // names nothing he could read, so it's none of these.
 const CHANGES = ["review", "slack-link"];
 
-// A repository as GitHub names one, owner and name, and nothing else, so
-// what's opened and drawn is only ever a change's own page.
-const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/u;
+// An owner or a repository's name as the receptors take one
+// (receptor-say's `named`): its letters, digits, dashes, underscores and
+// dots, at most 100, not opening with a dash and not dots alone, so
+// neither half can climb out of a change's own page.
+const NAME = /^[A-Za-z0-9._-]{1,100}$/u;
+const NOT_DOTS = /[^.]/u;
 
-// A time as the receptors write one, in milliseconds since the epoch, or
-// null for one that isn't.
+// A cell as the node names one, so what's drawn beside a row is a name
+// and never a line of its own or a part of the side.
+const CELL = /^[A-Za-z0-9_-]{1,64}$/u;
+
+// A time as the receptors write one, RFC 3339, read only in that shape,
+// since Qt's Date.parse tries forty other forms of any other string.
+const STAMPED = /^\d{4}-\d{2}-\d{2}T/u;
+
+function isName(word) {
+    return NAME.test(word) && !word.startsWith("-") && NOT_DOTS.test(word);
+}
+
+// A repository as owner and name, each named, and nothing else.
+function isRepository(repo) {
+    const halves = typeof repo === "string" ? repo.split("/") : [];
+    return halves.length === 2 && halves.every(isName);
+}
+
+// A time in milliseconds since the epoch, from a number or a time as the
+// receptors write one, as ForYou.js's `when` reads either, or null.
 function when(since) {
-    const at = typeof since === "string" ? Date.parse(since) : Number.NaN;
+    if (typeof since === "number") {
+        return Number.isFinite(since) ? since : null;
+    }
+    const at = typeof since === "string" && STAMPED.test(since) ? Date.parse(since) : Number.NaN;
     return Number.isFinite(at) ? at : null;
 }
 
 // Whether a record is a change a receptor caught: a kind it names, a
-// repository as GitHub names one, a whole number past nought and a time.
+// repository as the receptors name one, a whole number past nought that
+// prints as its digits, and a time.
 function isChange(one) {
     return one !== null && typeof one === "object" && CHANGES.includes(one.item)
-        && typeof one.repo === "string" && REPOSITORY.test(one.repo)
-        && Number.isInteger(one.number) && one.number > 0 && when(one.since) !== null;
+        && isRepository(one.repo) && Number.isSafeInteger(one.number) && one.number > 0
+        && when(one.since) !== null;
 }
 
-// The changes, newest first, each once: { repo, number, reasons, since,
-// cell }, `reasons` the items' kinds in the order CHANGES has them,
-// `since` the newest catch's and `cell` the first named, or null. A
-// record that isn't a change is left out.
+// A record's cell, or null where it names none a cell could be.
+function cellOf(one) {
+    return typeof one.cell === "string" && CELL.test(one.cell) ? one.cell : null;
+}
+
+// The changes, each once, the longest waiting first: { key, repo, number,
+// reasons, since, cell }. GitHub reads a repository whatever its case, so
+// `key` is its name folded, and `repo` is spelt as it was first caught.
+// `reasons` are the items' kinds in the order CHANGES has them, `since`
+// the first catch's, since For You weighs a thing by how long it has
+// waited, and `cell` the first named, or null. A record that isn't a
+// change is left out. Alike in time they go by key, so they keep their
+// places from one revision to the next.
 function changes(records) {
     const byChange = {};
     for (const one of (Array.isArray(records) ? records : []).filter(isChange)) {
-        const key = `${one.repo}#${one.number}`;
-        const had = byChange[key] ?? { repo: one.repo, number: one.number, reasons: [],
+        const key = `${one.repo.toLowerCase()}#${one.number}`;
+        const had = byChange[key] ?? { key, repo: one.repo, number: one.number, reasons: [],
             since: null, cell: null };
         const at = when(one.since);
         byChange[key] = {
+            key,
             repo: had.repo,
             number: had.number,
             reasons: CHANGES.filter(kind => had.reasons.includes(kind) || kind === one.item),
-            since: had.since === null || at > had.since ? at : had.since,
-            cell: had.cell ?? (typeof one.cell === "string" && one.cell !== "" ? one.cell : null)
+            since: had.since === null || at < had.since ? at : had.since,
+            cell: had.cell ?? cellOf(one)
         };
     }
-    return Object.keys(byChange).map(key => byChange[key])
-        .sort((one, other) => other.since - one.since);
+    return Object.keys(byChange).map(key => byChange[key]).sort(earlier);
+}
+
+function earlier(one, other) {
+    if (one.since !== other.since) {
+        return one.since - other.since;
+    }
+    return one.key < other.key ? -1 : 1;
+}
+
+// How a change's row is named, by its words' state: a review asked by its
+// own, and one only linked in Slack otherwise, since nothing asked him to
+// review it.
+function asked(change) {
+    return change.reasons.includes("review") ? "review" : "slack-link";
 }
 
 // A change's page, which Return opens.
