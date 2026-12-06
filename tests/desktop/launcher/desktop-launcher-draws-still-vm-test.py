@@ -573,8 +573,10 @@ def test_the_launcher_loses_no_letter_typed_straight_after_its_chord(desktop: De
         "niri msg action spawn -- kitty --title type-ahead "
         "sh -c 'stty -icanon -echo; cat > /tmp/type-ahead'"
     )
+    # Until its file is there too: the window was once focused before its shell
+    # had made the file, and the first read of it failed (2026-12-06).
     machine.wait_until_succeeds(
-        desktop.in_session("niri msg focused-window | grep -q type-ahead"),
+        desktop.in_session("ls /tmp/type-ahead && niri msg focused-window | grep -q type-ahead"),
         timeout=STARTING,
     )
     for gap in (dt.timedelta(milliseconds=ms) for ms in (10, 50, 100)):
