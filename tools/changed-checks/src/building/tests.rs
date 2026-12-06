@@ -93,8 +93,28 @@ fn a_nix_store_that_ended_badly_is_a_store_that_couldnt_be_asked_and_says_why() 
 // the place of could never wait on a daemon.
 #[test]
 fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
+    let folder = env::temp_dir().join(format!("changed-checks-within-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let said_in = |file: &str| {
+        std::fs::read_to_string(folder.join(file))
+            .expect("the child said which process")
+            .trim()
+            .to_owned()
+    };
+    // Whether a process is still there, running or ended and not reaped.
+    let there = |process: &str| {
+        Command::new("kill")
+            .args(["-0", process])
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|ended| ended.success())
+    };
+    // The child sleeps a minute where the wait is a fifth of a second,
+    // so a loaded machine has most of a minute to tell the two apart.
     let mut slow = Command::new("sh");
-    slow.args(["-c", "sleep 3; echo /nix/store/a-x.drv"]);
+    slow.args(["-c", "echo $$ > slow; exec sleep 60"])
+        .current_dir(&folder);
     let began = Instant::now();
     let unanswered = answered(within(slow, Duration::from_millis(200)));
     assert_eq!(
@@ -103,9 +123,27 @@ fn a_nix_store_that_doesnt_answer_in_time_is_ended_and_wasnt_asked() {
         "a nix-store that didn't answer in time was read otherwise"
     );
     assert!(
-        began.elapsed() < Duration::from_secs(2),
+        !there(&said_in("slow")),
+        "a nix-store that didn't answer in time was left running, or ended and not reaped"
+    );
+    // One that ended while a child of its own holds what it says open,
+    // as an ssh an ssh store starts would: it answered nothing that can
+    // be read to its end, and isn't said not to have ended.
+    let mut held = Command::new("sh");
+    held.args(["-c", "sleep 60 & echo $! > held; exit 0"])
+        .current_dir(&folder);
+    let unread = answered(within(held, Duration::from_millis(200)));
+    assert_eq!(
+        unread,
+        Err("nix-store ended, but what it started held what it said open past 0.2 s".to_owned()),
+        "a nix-store whose own child held its pipes was read otherwise"
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
         "a nix-store that didn't answer was waited on past its time"
     );
+    let _ = Command::new("kill").arg(said_in("held")).status();
+    std::fs::remove_dir_all(&folder).expect("removed");
     // One that answers in time is heard whole, however much it says.
     let mut wordy = Command::new("sh");
     wordy.args([
