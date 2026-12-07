@@ -262,13 +262,13 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         // A critically full disk can't wait on a listing for its owner's
         // help, which it was asked for after each such pass before.
         crate::pass::RELISTING if last.band == Band::CriticallyFull => format!(
-            "{cleared}. Nix's garbage is being listed again, and the guard takes what that \
-             names at its next look. Delete something you don't need meanwhile; disk-guard \
-             plan lists what's left."
+            "{cleared}. Nix's garbage is to be listed again, which may name more for the \
+             guard to take. Delete something you don't need meanwhile; disk-guard plan \
+             lists what's left."
         ),
         crate::pass::RELISTING => format!(
-            "{cleared}. Nix's garbage is being listed again, and the guard takes what that \
-             names at its next look; nothing is needed from you yet."
+            "{cleared}. Nix's garbage is to be listed again, which may name more for the \
+             guard to take; nothing is needed from you yet."
         ),
         "unfinished" => format!(
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \

@@ -490,9 +490,8 @@ fn a_pass_that_ran_out_while_the_store_is_listed_again_asks_nothing_short_of_cri
     );
     assert_eq!(
         shown(change(&before, &relisting)).body,
-        "Nothing cleared, and only 60.0 GiB is free. Nix's garbage is being listed again, \
-         and the guard takes what that names at its next look; nothing is needed from you \
-         yet."
+        "Nothing cleared, and only 60.0 GiB is free. Nix's garbage is to be listed again, \
+         which may name more for the guard to take; nothing is needed from you yet."
     );
     // Critically full, the owner's help can't wait on the listing.
     let critical = status(

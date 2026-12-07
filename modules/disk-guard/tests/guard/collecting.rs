@@ -1702,14 +1702,18 @@ fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
          store is listed again, or one after that listing still did: {:?}",
         store.log()
     );
-    // Its own journal says what it answered, where it said `exhausted`
-    // and left nothing to tell why the asker looked again.
+    // Its own journal keeps `exhausted` for each: no row ends that word
+    // for a collect, and its status would say it until another pass.
     let passes = store.passes();
-    let ends: Vec<_> = passes.iter().map(|pass| pass["end"].clone()).collect();
+    let ends: Vec<_> = passes
+        .iter()
+        .filter(|pass| pass["why"] == "collect")
+        .map(|pass| pass["end"].clone())
+        .collect();
     assert_eq!(
-        ends[ends.len() - 3..],
-        ["relisting", "relisting", "exhausted"],
-        "the system daemon journalled other than it answered: {passes:?}"
+        ends,
+        ["exhausted", "exhausted", "exhausted"],
+        "the system daemon journalled a collect as meeting a listing: {passes:?}"
     );
 }
 
@@ -1743,6 +1747,16 @@ fn a_store_left_with_nothing_while_it_is_listed_again_is_passed_uncounted_five_t
         "a store whose listing was still under way rested as one left with nothing twice, \
          or never rested once five passes had gone uncounted: {:?}",
         store.log()
+    );
+    // Each of the five says why the store is looked at again.
+    let passes = store.passes();
+    let ends: Vec<_> = passes.iter().map(|pass| pass["end"].clone()).collect();
+    let mut expected = vec!["relisting"; 5];
+    expected.extend(["exhausted"; 2]);
+    assert_eq!(
+        ends, expected,
+        "the guard's own reach, spared by its own listing, was journalled as leaving \
+         nothing, or a counted one wasn't: {passes:?}"
     );
 }
 
