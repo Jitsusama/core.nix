@@ -382,8 +382,10 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
 }
 
 // A time the seats' record gives at or before the epoch's start is no
-// time: a record so timed is as old as one can be, and an ask so
-// timed has no age, so neither is past counting nor read as fresh.
+// time: a record so timed names no time it was written, and an ask so
+// timed has no age, so neither is past counting nor read as fresh. A
+// record timed well ahead is no fresher: it would read so for as long
+// as its writer had stopped.
 #[test]
 fn a_seats_time_too_far_off_to_count_from_is_no_time() {
     let scene = Scene::new();
@@ -392,10 +394,17 @@ fn a_seats_time_too_far_off_to_count_from_is_no_time() {
     let mut record = seats_record(NOW);
     record["at"] = json!(i64::MIN);
     fs::write(&path, record.to_string()).expect("the record written");
-    let read = seats::record(&path, NOW);
-    assert!(
-        read.as_ref().is_err_and(|why| why.ends_with("min old")),
-        "a record timed past counting from was read as fresh: {read:?}"
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it names no time it was written".to_owned()),
+        "a record timed past counting from was read, or said to be an age no record is"
+    );
+    record["at"] = json!(NOW + 1200);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it says it was written 20 min from now".to_owned()),
+        "a record timed well ahead was read as fresh"
     );
     let far = json!({"asks": [
         {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
