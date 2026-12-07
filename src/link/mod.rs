@@ -63,6 +63,7 @@ mod held_once;
 mod hyphae;
 mod interest;
 mod late;
+mod left_out;
 mod line;
 pub mod membership;
 mod outbox;
@@ -1699,6 +1700,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
         untold: HashSet::new(),
@@ -4519,10 +4521,13 @@ struct End<S: Store> {
     /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
-    /// was told why, so it is said once for as long as the link stands;
+    /// is told of, so it is counted once for as long as the link stands;
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// How many of those the log has yet to say, and why each was
+    /// left out ([`left_out`]).
+    left_out: left_out::Gathered,
     /// The machines each end links itself, as it said with its machine.
     linked: stubs::Linked,
     /// When the first stub the other end holds of a session no link
@@ -5281,8 +5286,8 @@ enum Unseated {
 /// is every end but a node killed outright, whose line is lost.
 ///
 /// And it says what the link's log is still owed of the messages it
-/// kept late and of those its keeps set aside
-/// ([`End::say_what_is_left`]).
+/// kept late, of those its keeps set aside and of the sessions it
+/// left the other end untold of ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
@@ -5299,10 +5304,12 @@ impl<S: Store> Drop for End<S> {
 
 impl<S: Store> End<S> {
     /// Says what the link's log is owed, as the link goes, of the
-    /// messages it kept late since its last keep ([`late`]) and of
-    /// those its keeps set aside since the last line of them
-    /// ([`set_aside`]), which is said once in ten minutes. A link
-    /// that leaves has said both by then and nothing is left to say.
+    /// messages it kept late since its last keep ([`late`]), and of
+    /// those its keeps set aside and of the sessions living elsewhere
+    /// it left the other end untold of, each since the last line of
+    /// them ([`set_aside`], [`left_out`]), which is said once in ten
+    /// minutes. A link that leaves has said the first two by then,
+    /// and says the last here, dropped as it returns.
     /// One dropped where it stood, as each link a node serves is when
     /// a newer build is installed and as the node stops, took them
     /// with it: no line covered its last minutes, and the counts in
@@ -5312,6 +5319,9 @@ impl<S: Store> End<S> {
             said!("{line}");
         }
         if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
+        if let Some(line) = self.left_out.left(&self.other) {
             said!("{line}");
         }
     }
@@ -10621,6 +10631,11 @@ impl<S: Store> End<S> {
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
+        // Those left untold are said here and at no pass: a link made
+        // again meets its most a few sessions a pass.
+        if let Some(line) = (self.left_out).owed(&self.other, tokio::time::Instant::now()) {
+            said!("{line}");
+        }
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -11846,8 +11861,10 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in. Why one is left out is said
-    /// once for as long as the link stands.
+    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// Those left out are counted, each once for as long as the link
+    /// stands, for a keep to say in a line of all of them with why
+    /// ([`left_out`]).
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
         if self.unstubbed.is_none() {
             return HashSet::new();
@@ -11888,11 +11905,7 @@ impl<S: Store> End<S> {
                 .as_mut()
                 .is_some_and(|unstubbed| unstubbed.insert(session))
             {
-                said!(
-                    "{} isn't told of a session living elsewhere: {}",
-                    self.other,
-                    crate::declared::controls_escaped(&why)
-                );
+                self.left_out.add(&why);
             }
         }
         let stubbed = told.stubs.keys().cloned().collect();

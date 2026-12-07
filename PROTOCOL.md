@@ -3591,8 +3591,13 @@ Three seams shape a link:
   lease and has no
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
-  machine or 256 in all is left unsaid, said once in the node's log
-  with which cap. None is told of a machine the end told says it
+  machine or 256 in all is left unsaid, and counted once in the
+  node's log for as long as its link stands: one line says how many a
+  link left out and for which cap, at its first keep after any is,
+  then at a keep no sooner than ten minutes after the last line, and
+  as the link ends, since a line each was over a third of a home
+  node's log with fifty rooms linked. None is told of a machine the
+  end told says it
   links itself (`links`, Facts), which tells it of each session by
   its own word, the nearer of the two: two rooms that link each other
   heard of each other's sessions twice, from the room and from this
