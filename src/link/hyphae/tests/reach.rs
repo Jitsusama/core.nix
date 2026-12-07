@@ -4,6 +4,8 @@
 //! be a worker's word; nothing above a quest. A view is asked of none
 //! of them: it is answered of any quest, for a view's word whole.
 
+use serde_json::Value;
+
 use super::*;
 use crate::share::exchange::Begun;
 
@@ -354,6 +356,20 @@ fn viewing_node(socket: &Path) -> mpsc::UnboundedReceiver<Request> {
     })
 }
 
+/// A node serving `socket` that answers every ask with a record
+/// naming a document, and `document` beside it.
+fn saying_node(socket: &Path, document: Value) -> mpsc::UnboundedReceiver<Request> {
+    let (_opened, open) = watch::channel(true);
+    node(socket, open, move |asked| {
+        let Request::Hypha { quest, .. } = asked else {
+            panic!("a link asks its node for a quest alone: {asked:?}");
+        };
+        let record = json!({"id": quest, "documents": [{"name": "README.md", "size": 40}]});
+        let answer = json!({"Hypha": {"record": record, "document": document}});
+        Ok(serde_json::from_value(answer).expect("an answer the wire says"))
+    })
+}
+
 // Joel, 6 December: "we ultimately need to have a way for any cell to
 // be able to get information it needs". An end was answered only for
 // a quest it was given, or one under it, so a cell on a room read
@@ -438,4 +454,26 @@ async fn a_view_is_answered_of_a_quest_the_end_doesnt_reach_and_no_other_name_is
         Err("skiff's node gave no view of the quest; ask again".to_owned()),
         "a document's words cross for no view"
     );
+
+    // Nor does a record alone, or one beside why a document is kept:
+    // a node from before the view answers its word of a quest kept
+    // home so, its record naming every document (our council 000101).
+    for (at, document) in [json!({"Kept": "Home"}), json!(null)]
+        .into_iter()
+        .enumerate()
+    {
+        let older = dir.path().join(format!("older-{at}.sock"));
+        let _asks = saying_node(&older, document.clone());
+        ask(
+            &answering,
+            Ok((older.as_path(), &places)),
+            (STRANGER, Some("open"), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err("skiff's node gave no view of the quest; ask again".to_owned()),
+            "nothing but a view crosses for one: {document}"
+        );
+    }
 }
