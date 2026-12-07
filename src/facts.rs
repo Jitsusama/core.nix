@@ -2428,6 +2428,50 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_keeps_the_maker_its_node_said_and_a_word_that_is_no_name_says_none() {
+        let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
+        let mut heard = said(&measure("kestrel", &Sources::nowhere()));
+        assert_eq!(
+            heard.get("made_by"),
+            None,
+            "measuring says no maker: only a node reads which machine made it"
+        );
+        heard["made_by"] = serde_json::json!("osprey");
+        let kept: Machine = serde_json::from_value(heard.clone()).expect("a machine");
+        assert_eq!(
+            said(&kept)["made_by"],
+            serde_json::json!("osprey"),
+            "what its node said made it is kept and said on"
+        );
+        let long = "k".repeat(256);
+        for no_name in [
+            serde_json::json!(7),
+            serde_json::json!(null),
+            serde_json::json!(""),
+            serde_json::json!("-osprey"),
+            serde_json::json!("os/prey"),
+            serde_json::json!("os prey"),
+            serde_json::json!(["osprey"]),
+            serde_json::json!(long),
+        ] {
+            heard["made_by"] = no_name.clone();
+            let kept: Machine =
+                serde_json::from_value(heard.clone()).expect("it costs the record only the word");
+            assert_eq!(
+                said(&kept).get("made_by"),
+                None,
+                "{no_name}: a word that is no machine's name says none"
+            );
+        }
+        heard["made_by"] = serde_json::json!("k".repeat(255));
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        assert!(
+            said(&kept).get("made_by").is_some(),
+            "the longest name kept"
+        );
+    }
+
+    #[test]
     fn a_machine_heard_this_run_says_so_as_true_and_one_unheard_leaves_it_out() {
         let heard = Machine {
             heard: Heard::ThisRun,
