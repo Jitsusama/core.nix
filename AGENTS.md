@@ -173,6 +173,9 @@ How this repository keeps Joel's repository standard:
   says it pins (`test(scope): pin that ...`) and which touches tests
   alone: the script runs those on main's code too, where each must
   pass, and counts them apart, and the landing line says both counts. A
-  pin that fails there, or that a later commit rewrote, is no pin.
+  pin that fails there, or that a later commit rewrote, is no pin, and
+  none is where a `test` commit of the change touches more than
+  tests: code, or a file a build reads, as `Cargo.toml` is. A file
+  its parent declares under `#[cfg(test)]` is a test's whole.
   Nobody drops a pin to make the script end 0, and nobody words a pin
   as red first.
