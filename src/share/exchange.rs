@@ -274,6 +274,8 @@ impl Places {
     /// Whether quest `id` was given to worker `worker`.
     #[must_use]
     pub fn given(&self, worker: &str, id: &str) -> bool {
+        #[cfg(test)]
+        GIVEN_ASKED.with_borrow_mut(|asked| asked.push(id.to_owned()));
         is_quest(id) && self.given_to(worker).join(id).exists()
     }
 
@@ -1336,6 +1338,30 @@ impl Places {
     /// Where the quests given to `worker` are marked, one empty file each.
     fn given_to(&self, worker: &str) -> PathBuf {
         self.state.join("given").join(worker)
+    }
+
+    /// The quests marked as given to `worker`, by the names of its
+    /// marks, in order, and none where it has no folder of them. A
+    /// name is no word that its mark stands ([`Self::given`]).
+    ///
+    /// # Errors
+    ///
+    /// When the marks are there and can't be listed, each or all.
+    fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
+        let marks = match fs::read_dir(self.given_to(worker)) {
+            Ok(marks) => marks,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+            Err(error) => return Err(error),
+        };
+        let mut named = BTreeSet::new();
+        for mark in marks {
+            if let Ok(id) = mark?.file_name().into_string()
+                && is_quest(&id)
+            {
+                named.insert(id);
+            }
+        }
+        Ok(named)
     }
 
     /// The other machines given each of `quests`, `worker` aside, by
@@ -4675,6 +4701,36 @@ impl Exchange {
         !(self.worker || self.sibling()) || self.places.given(&self.other, id)
     }
 
+    /// The quests this machine shares that are said and served to the
+    /// other end ([`Self::serves`]), in the order of their ids, as a
+    /// look takes them. A worker's are found from its own marks, the
+    /// few quests it was given, each asked of the disk as before, and
+    /// never by asking of every quest shared here whether it was given
+    /// that one: on 7 December 2026 a node sharing 710 quests asked
+    /// that of each, at each look of each link to a worker, a second
+    /// apart. Marks that are there and can't be listed are asked so
+    /// still, one by one of every quest shared, so a fault of the
+    /// disk leaves served, and says, what it did.
+    fn served(&self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
+        let listed = if self.worker || self.sibling() {
+            self.places.given_named(&self.other).ok()
+        } else {
+            None
+        };
+        let Some(given) = listed else {
+            let mut quests = ledgers.quests()?;
+            quests.retain(|id| self.serves(id));
+            return Ok(quests);
+        };
+        let mut quests = Vec::new();
+        for id in given {
+            if ledgers.shares_surely(&id)? && self.serves(&id) {
+                quests.push(id);
+            }
+        }
+        Ok(quests)
+    }
+
     /// Whether quest `id` was given to the other end, a worker, to write
     /// ([`Places::give_to_write`]) or as a seat
     /// ([`Places::give_a_seat`]), so what it writes of the quest's
@@ -6818,8 +6874,7 @@ impl Exchange {
         let mut shares = BTreeMap::new();
         let mut holds = Vec::new();
         let mut whole = BTreeSet::new();
-        let mut quests = ledgers.quests()?;
-        quests.retain(|id| self.serves(id));
+        let quests = self.served(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
         let decide = std::mem::take(&mut self.above_again)
@@ -12426,6 +12481,24 @@ fn named_of(quest: &Quest, keys: &BTreeSet<String>) -> String {
         named.push(format!("and {} more", more + 1));
     }
     named.join(", ")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The quest of each mark this thread asked the disk for, to tell
+    /// whether a worker was given it, since last asked
+    /// ([`given_asked_here`]).
+    static GIVEN_ASKED: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each mark the thread that calls it asked the disk
+/// for, to tell whether a worker was given it ([`Places::given`]),
+/// since this was last asked: so a test can hold a look to asking of
+/// the quests it serves alone.
+#[cfg(test)]
+pub(crate) fn given_asked_here() -> Vec<String> {
+    GIVEN_ASKED.with_borrow_mut(std::mem::take)
 }
 
 #[cfg(test)]
@@ -25645,6 +25718,135 @@ mod tests {
         assert!(
             !near.gives(BEGAN),
             "though no gate or lend is started of it, here by a worker's word alone"
+        );
+    }
+
+    // A look of a link to a worker takes up each quest it was given
+    // that is shared here, in the order of their ids, and no other:
+    // not one shared here that it wasn't given, nor one given it that
+    // isn't shared here.
+    #[test]
+    fn a_workers_look_says_each_quest_it_was_given_in_order_and_no_other() {
+        const GIVEN: [&str; 3] = [
+            "QEST-20261015-TERNQS",
+            "QEST-20261017-TERNQU",
+            "QEST-20261019-TERNQW",
+        ];
+        const KEPT: [&str; 2] = ["QEST-20261014-TERNQR", "QEST-20261016-TERNQT"];
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        for id in GIVEN.iter().chain(&KEPT) {
+            shared(&skiff, id, "# Shared\n");
+        }
+        // Given in another order than a look takes them.
+        skiff.places.give("tern", GIVEN[1]).expect("given");
+        skiff.places.give("tern", GIVEN[2]).expect("given");
+        skiff.places.give("tern", GIVEN[0]).expect("given");
+        skiff
+            .places
+            .give("tern", "QEST-20261018-TERNQV")
+            .expect("one not shared here given");
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        let says = near.look().expect("skiff looks");
+        let held = says.iter().filter_map(|say| {
+            let Say::Holds { quest, .. } = say else {
+                return None;
+            };
+            Some(quest.as_str())
+        });
+        assert_eq!(
+            held.collect::<Vec<_>>(),
+            GIVEN,
+            "each quest given and shared here is said, in order, and no other"
+        );
+    }
+
+    // A mark that names a quest and doesn't stand, as a link to
+    // nothing doesn't, gives nothing: whatever names it, the disk is
+    // asked whether it is there.
+    #[test]
+    fn a_workers_mark_that_doesnt_stand_serves_it_nothing() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(
+            &skiff,
+            QUEST,
+            "# Shared
+",
+        );
+        let marks = skiff.places.state.join("given/tern");
+        fs::create_dir_all(&marks).expect("made");
+        std::os::unix::fs::symlink(marks.join("nothing"), marks.join(QUEST)).expect("linked");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "nothing of the quest is said: {said:?}");
+    }
+
+    // Marks that can be looked at one by one and not listed, as a
+    // folder that may be searched and not read leaves them, still
+    // give what they name.
+    #[test]
+    fn a_workers_marks_that_cant_be_listed_still_give_what_they_name() {
+        use std::os::unix::fs::PermissionsExt;
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(
+            &skiff,
+            QUEST,
+            "# Shared
+",
+        );
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let marks = skiff.places.state.join("given/tern");
+        let moded = |bits: u32| fs::set_permissions(&marks, fs::Permissions::from_mode(bits));
+        moded(0o300).expect("searched and not read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = holds_said(&mut near);
+        moded(0o700).expect("as it was");
+        assert!(
+            said.contains("record/README.md"),
+            "the quest given is said: {said:?}"
+        );
+    }
+
+    // 7 December 2026: a node sharing 710 quests asked its disk, at
+    // each look of each link to a worker, a second apart, whether that
+    // worker was given each of them, though a worker is given a few.
+    #[test]
+    fn a_workers_look_asks_the_disk_of_no_quest_it_wasnt_given() {
+        const KEPT: [&str; 3] = [
+            "QEST-20261014-TERNQR",
+            "QEST-20261016-TERNQT",
+            "QEST-20261017-TERNQU",
+        ];
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        for id in KEPT {
+            shared(&skiff, id, "# Kept\n");
+        }
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        given_asked_here();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains("record/README.md"),
+            "the quest given is said: {said:?}"
+        );
+        let asked: BTreeSet<String> = given_asked_here().into_iter().collect();
+        assert_eq!(
+            asked,
+            BTreeSet::from([QUEST.to_owned()]),
+            "and the disk is asked of that quest's mark alone"
+        );
+        // And so at a look that finds nothing new, which asks again.
+        near.look().expect("skiff looks again");
+        let asked: BTreeSet<String> = given_asked_here().into_iter().collect();
+        assert_eq!(
+            asked,
+            BTreeSet::from([QUEST.to_owned()]),
+            "and at a later look, which asks of that mark again"
         );
     }
 

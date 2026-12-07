@@ -1368,6 +1368,19 @@ impl Ledgers {
         self.folder.join(format!("{quest}.json")).exists()
     }
 
+    /// Whether this machine shares `quest`, as [`Self::shares`] says,
+    /// for one that must not take a ledger it can't look at for one
+    /// that isn't there, as listing them doesn't ([`Self::quests`]).
+    /// A ledger's name that is a link to nothing is listed, and is
+    /// not shared by this.
+    ///
+    /// # Errors
+    ///
+    /// When the disk can't say whether the ledger is there.
+    pub fn shares_surely(&self, quest: &str) -> io::Result<bool> {
+        self.folder.join(format!("{quest}.json")).try_exists()
+    }
+
     /// Stops sharing `quest` as a person asks, as [`Self::end`] stops
     /// it, and marks it stopped so ([`Self::unshared`]), so another
     /// machine still sharing it doesn't share it here again until it is
