@@ -7240,6 +7240,61 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_held_test_that_fails_with_the_rest_of_a_round_is_written_to_its_hold() {
+        // A round runs a held test first, and where no builder took
+        // that run it runs again with the rest. Failing there, it was
+        // written to no hold and owed to none, so nothing kept a pass
+        // at a head before it from clearing the hold.
+        let state = state("round-fails-with-the-rest");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let mut exits = vec![UNSENT; SENDS as usize];
+        exits.extend([1, 1]);
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &exits);
+        let round = round(&world, &state, "s");
+        assert_eq!(
+            (round, state.hold().map(|hold| hold["fails_at"].clone())),
+            (Ok(Round::Failed("k".into())), Some(json!("k"))),
+            "a held test's failure among a round's other tests wasn't written: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_held_test_failing_in_a_round_at_a_head_git_cant_place_is_owed() {
+        // The round's first run of a held test is left out where git
+        // can't place the head against the hold's mark, so its failure
+        // is heard only with the rest.
+        let state = state("round-fails-unplaced");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a"),
+            unplaced: names("m"),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &[1, 1]);
+        let round = round(&world, &state, "s");
+        assert_eq!(
+            (round, owed(&state)),
+            (
+                Ok(Round::Failed("k".into())),
+                vec![("vm-a".to_owned(), "k".to_owned())]
+            ),
+            "a held test's failure at a head git can't place wasn't owed: {}",
+            said(&state)
+        );
+    }
+
     /// A hold on vm-a whose test first failed at `m`, a main of `m k n`
     /// where it fails at `n` and passes at `k`, and a round at `n` that
     /// found the hold's write taken, so left that failure unwritten.
