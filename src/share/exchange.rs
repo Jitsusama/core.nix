@@ -31666,6 +31666,40 @@ mod tests {
         );
     }
 
+    // A worker that writes the same README without the mark again,
+    // having taken this end's back, sends bytes the copy beside
+    // already holds: nothing new is beside, so the quest's sessions
+    // are told of it once and not each time it comes.
+    #[test]
+    fn a_workers_readme_without_the_mark_sent_twice_is_told_of_once() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let dropped = readme_marked("", "more\n");
+        near.findings();
+        for (told_of, times) in [(true, "first"), (false, "second")] {
+            kestrel.write("README.md", &dropped);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(marked.clone()), Some(marked.clone())),
+                "this end's README stands the {times} time, and the worker takes it back"
+            );
+            let told: Vec<String> = (near.findings().into_iter())
+                .map(|draft| draft.text)
+                .collect();
+            assert_eq!(
+                told.iter()
+                    .any(|text| text.contains("without the mark that keeps")),
+                told_of,
+                "the {times} time: {told:?}"
+            );
+            assert!(
+                told_of || told.is_empty(),
+                "and of nothing else the second: {told:?}"
+            );
+        }
+    }
+
     // The line is a quest's, not the link's: a second quest whose
     // mark the same worker drops is said too.
     #[test]
