@@ -188,6 +188,14 @@ fn holds(watcher: &dyn Watcher, path: &Path) -> bool {
 /// what it holds, as notify's own watchers do, and may be made to refuse a
 /// path, as a system out of watches would, to fail to start its stream
 /// once a batch is applied, or to fail to list what it holds.
+///
+/// A stream that isn't running is started for any batch naming a path
+/// while the watcher holds one, though the batch alters nothing, as that
+/// version's macOS watcher starts one that failed to start: so a caller
+/// asking again and again of a stream that can't start is counted a start
+/// each time. It may be made to start its stream only while it holds no
+/// more paths than a number, as macOS's holds a twelfth of the process's
+/// limit on open files as paths and no more.
 #[cfg(test)]
 pub mod counting {
     use std::collections::BTreeMap;
@@ -209,11 +217,14 @@ pub mod counting {
         refused: Option<PathBuf>,
         /// Whether it takes the path it refuses before refusing it.
         partway: bool,
-        /// Whether its stream fails to start after a batch alters what it
-        /// holds.
-        stalled: bool,
         /// Whether it fails to list what it holds.
         unlisted: bool,
+        /// The most paths it may hold and still start its stream, if it
+        /// has such a most: none, once it is made to stall.
+        most: Option<usize>,
+        /// Whether its stream runs: it started last time it was to, and
+        /// the watcher holds a path.
+        running: bool,
     }
 
     impl Counting {
@@ -226,9 +237,21 @@ pub mod counting {
                 watched: BTreeMap::new(),
                 refused: None,
                 partway: false,
-                stalled: false,
                 unlisted: false,
+                most: None,
+                running: false,
             };
+            (watcher, starts)
+        }
+
+        /// A counting watcher whose stream starts only while it holds no
+        /// more than `most` paths, holding the paths past that still, as
+        /// macOS's does by the process's limit on open files, and its
+        /// count.
+        #[must_use]
+        pub fn holding_at_most(most: usize) -> (Self, Arc<AtomicUsize>) {
+            let (mut watcher, starts) = Self::made();
+            watcher.most = Some(most);
             (watcher, starts)
         }
 
@@ -255,11 +278,11 @@ pub mod counting {
             self.refused = Some(path);
         }
 
-        /// Fails from now on to start its stream after a batch alters what
-        /// it holds, holding the batch's paths still, as macOS's does when
-        /// its file-events stream won't start.
+        /// Fails from now on to start its stream while it holds a path,
+        /// holding a batch's paths still, as macOS's does when its
+        /// file-events stream won't start.
         pub fn stall(&mut self) {
-            self.stalled = true;
+            self.most = Some(0);
         }
 
         /// Fails from now on to list what it holds.
@@ -299,11 +322,18 @@ pub mod counting {
             Ok(was != Some(now))
         }
 
-        /// Starts the stream again if `altered`.
-        fn start(&self, altered: bool) {
-            if altered {
+        /// Starts the stream again if `tried`, counting the start whether
+        /// or not the stream then runs.
+        fn start(&mut self, tried: bool) {
+            if tried {
                 self.starts.fetch_add(1, Ordering::SeqCst);
+                self.running = !self.stops() && !self.watched.is_empty();
             }
+        }
+
+        /// Whether its stream fails to start as things are.
+        fn stops(&self) -> bool {
+            self.most.is_some_and(|most| self.watched.len() > most)
         }
     }
 
@@ -331,6 +361,7 @@ pub mod counting {
         }
 
         fn update_paths(&mut self, ops: Vec<PathOp>) -> Result<(), UpdatePathsError> {
+            let named = !ops.is_empty();
             let mut altered = false;
             let mut ops = ops.into_iter();
             while let Some(op) = ops.next() {
@@ -346,8 +377,11 @@ pub mod counting {
                     }
                 }
             }
-            self.start(altered);
-            if altered && self.stalled {
+            // A stream that isn't running is started for a batch that
+            // alters nothing too.
+            let tried = altered || (named && !self.running && !self.watched.is_empty());
+            self.start(tried);
+            if tried && self.stops() {
                 return Err(UpdatePathsError {
                     source: notify::Error::generic("the stream didn't start"),
                     origin: None,

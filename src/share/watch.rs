@@ -684,6 +684,218 @@ mod tests {
         );
     }
 
+    /// Another quest's id.
+    const OTHER: &str = "QEST-20261013-7KD2PA";
+
+    /// A scratch folder `notes` and a record for each of `quests`, in the
+    /// scratch and records folders made under `dir`, which it answers.
+    fn each_with_notes(dir: &Path, quests: &[&str]) -> (PathBuf, PathBuf) {
+        let (scratch, records) = (dir.join("scratch"), dir.join("records"));
+        for quest in quests {
+            fs::create_dir_all(scratch.join(quest).join("notes")).expect("made");
+            fs::create_dir_all(records.join(quest)).expect("made");
+        }
+        (scratch, records)
+    }
+
+    /// Whether a look of `watch` at quest `id`, sharing `folders`, has it
+    /// walked, which is whole or not at all.
+    fn walked(watch: &mut Watch, id: &str, folders: &BTreeSet<String>) -> bool {
+        let (walk, record) = watch.to_look_at(id, folders);
+        let whole = if record { folders.len() } else { 0 };
+        assert_eq!(walk.len(), whole, "{id} was walked in part: {walk:?}");
+        record
+    }
+
+    /// Which of `looks` looks of `watch` at quest `id`, sharing
+    /// `folders`, have it walked.
+    fn walked_at(
+        watch: &mut Watch,
+        id: &str,
+        folders: &BTreeSet<String>,
+        looks: std::ops::Range<usize>,
+    ) -> Vec<usize> {
+        looks.filter(|_| walked(watch, id, folders)).collect()
+    }
+
+    #[test]
+    fn a_quest_watched_before_the_stream_stopped_is_walked_once_it_has() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        // A quest is two paths, and this stream starts for no more.
+        let (counting, _) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        assert_eq!(watch.to_look_at(QUEST, &notes), (notes.clone(), true));
+        assert_eq!(
+            watch.to_look_at(QUEST, &notes),
+            (BTreeSet::new(), false),
+            "watched, so walked no more"
+        );
+        assert_eq!(watch.to_look_at(OTHER, &notes), (notes.clone(), true));
+        assert_eq!(
+            watch.to_look_at(QUEST, &notes),
+            (notes, true),
+            "the stream stopped for the other quest's paths, so nothing is heard of \
+             this one, and it was left unwalked as though it were"
+        );
+    }
+
+    #[test]
+    fn a_stream_that_starts_again_is_heard_again_and_both_are_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        let (counting, starts) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        let said_before = crate::lines::said().len();
+        watch.to_look_at(QUEST, &notes);
+        watch.to_look_at(OTHER, &notes);
+        // Walked once, asking again, and then on its pace.
+        assert_eq!(walked_at(&mut watch, QUEST, &notes, 0..15), [0]);
+        // With the other quest's paths given back the stream can start.
+        watch.forget(OTHER);
+        let before = starts.load(std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            walked_at(&mut watch, QUEST, &notes, 15..20),
+            [15],
+            "walked as it asked again and the stream started, and no more after"
+        );
+        assert_eq!(
+            starts.load(std::sync::atomic::Ordering::SeqCst),
+            before,
+            "the stream ran already, so asking again started none"
+        );
+        watch
+            .early
+            .push(Heard::At(scratch.join(QUEST).join("notes").join("a.md")));
+        assert_eq!(
+            watch.to_look_at(QUEST, &notes),
+            (notes, false),
+            "a change heard once the stream runs again has its folder walked"
+        );
+        let said: Vec<String> = crate::lines::said()
+            .into_iter()
+            .skip(said_before)
+            .filter(|line| line.contains("shared quests' watch"))
+            .collect();
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert!(
+            said[0].contains("didn't start") && said[0].contains("the stream didn't start"),
+            "that it stopped wasn't said with its reason: {said:?}"
+        );
+        assert!(said[1].contains("started again"), "{said:?}");
+    }
+
+    #[test]
+    fn a_stream_that_can_t_start_has_each_quest_walked_once_in_fifteen_looks() {
+        use std::sync::atomic::Ordering;
+
+        let quests: Vec<String> = (0..20)
+            .map(|quest| format!("QEST-20261013-0000{quest:02}"))
+            .collect();
+        let named: Vec<&str> = quests.iter().map(String::as_str).collect();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &named);
+        let (mut counting, starts) = Counting::made();
+        counting.stall();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        let mut looks = vec![Vec::new(); quests.len()];
+        for look in 0..31 {
+            for (quest, looks) in quests.iter().zip(&mut looks) {
+                if walked(&mut watch, quest, &notes) {
+                    looks.push(look);
+                }
+            }
+        }
+        assert_eq!(
+            looks[0],
+            [0, 1, 16],
+            "the quest whose watch found the stream stopped is walked at its next \
+             look, and then once in fifteen"
+        );
+        for (quest, looks) in quests.iter().zip(&looks).skip(1) {
+            assert_eq!(looks, &[0, 15, 30], "{quest}");
+        }
+        assert_eq!(
+            starts.load(Ordering::SeqCst),
+            4,
+            "one start as the stream stopped, then one each time the one quest that \
+             asks again is walked, not one a quest a look"
+        );
+
+        // A folder newly shared is walked at once, with the rest of its
+        // quest, and the quest then keeps its pace from there.
+        let both = shared(&["notes", "bench"]);
+        assert_eq!(walked_at(&mut watch, &quests[5], &both, 31..47), [31, 46]);
+        assert_eq!(starts.load(Ordering::SeqCst), 4, "and it asks for nothing");
+    }
+
+    #[test]
+    fn a_quest_forgotten_while_it_asks_again_leaves_the_asking_to_the_next_walked() {
+        use std::sync::atomic::Ordering;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        let (mut counting, starts) = Counting::made();
+        counting.stall();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        // The first finds the stream stopped; the other is the next
+        // walked, so it asks again.
+        watch.to_look_at(QUEST, &notes);
+        watch.to_look_at(OTHER, &notes);
+        assert_eq!(starts.load(Ordering::SeqCst), 2);
+        assert_eq!(walked_at(&mut watch, QUEST, &notes, 0..1), [0]);
+        assert_eq!(starts.load(Ordering::SeqCst), 2, "one that doesn't ask");
+
+        watch.forget(OTHER);
+        assert_eq!(starts.load(Ordering::SeqCst), 3, "its paths are given back");
+        assert_eq!(walked_at(&mut watch, QUEST, &notes, 1..16), [15]);
+        assert_eq!(
+            starts.load(Ordering::SeqCst),
+            4,
+            "with the quest that asked again forgotten, nothing asked in its place"
+        );
+        assert_eq!(
+            walked_at(&mut watch, OTHER, &notes, 0..2),
+            [0],
+            "a quest forgotten and shared again is walked at once, not on the pace \
+             it had"
+        );
+        assert_eq!(starts.load(Ordering::SeqCst), 4, "and asks for nothing");
+    }
+
+    #[test]
+    fn a_quest_with_nothing_to_watch_leaves_the_asking_to_the_next_walked() {
+        use std::sync::atomic::Ordering;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST]);
+        let (mut counting, starts) = Counting::made();
+        counting.stall();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_look_at(QUEST, &notes);
+        // Nothing of the other is there, so it has nothing to ask by.
+        let mut looks = (Vec::new(), Vec::new());
+        for look in 0..17 {
+            if walked(&mut watch, OTHER, &notes) {
+                looks.0.push(look);
+            }
+            if walked(&mut watch, QUEST, &notes) {
+                looks.1.push(look);
+            }
+        }
+        assert_eq!(looks, (vec![0, 15], vec![0, 15]));
+        assert_eq!(
+            starts.load(Ordering::SeqCst),
+            3,
+            "the quest with a folder to watch asked again each time it was walked"
+        );
+    }
+
     #[test]
     fn a_quest_forgotten_while_a_folder_and_its_record_are_stale_gives_all_back_at_once() {
         use std::sync::atomic::Ordering;
