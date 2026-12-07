@@ -3,10 +3,11 @@
 //! and the build taken ([`pointed::BEFORE`], [`pointed::TAKEN`]).
 //!
 //! Both are moved only once a build has passed every check, the build
-//! before first, so the build the node runs is never held by neither.
-//! A take that then isn't made puts both back as they were, the build
-//! taken first and the other only once that is back, for the same
-//! reason. Nix knows a root by the path it was asked to make it at, so
+//! before first, so the build the node runs, where a root held it, is
+//! never held by neither. A take that then isn't made puts both back
+//! as they were, the build taken first and the other only once that is
+//! back, for the same reason; where one can't be put back the log says
+//! which stands as the take left it. Nix knows a root by the path it was asked to make it at, so
 //! a root is never made under another name and moved into place: on a
 //! node's first take nix would know nothing at the name it was moved
 //! to.
@@ -40,24 +41,32 @@ impl Were {
     /// Puts both roots in `links` back as they were, for a take that
     /// isn't made after all: the root of the build taken last first,
     /// and the other only once that one is back. The take moved the
-    /// root of the build before onto the build the node runs, which
-    /// the other root held until the take moved it too, so in this
-    /// order one of the two holds that build at each step, and still
-    /// does where a root can't be put back.
+    /// root of the build before onto the build the node runs. Where
+    /// a root held that build before the take, one of the two holds
+    /// it at each step in this order, and still does where a root
+    /// can't be put back, which the log says of each in its own
+    /// words: the first leaves both as the take left them, the second
+    /// itself alone. A build no root held, as one a hand pointed the
+    /// link at, ends as it was found.
     pub(super) fn put_back(&self, links: &Path) {
-        let roots = [
-            (pointed::TAKEN, &self.taken),
-            (pointed::BEFORE, &self.before),
-        ];
-        for (name, was) in roots {
-            if let Err(error) = pointed::put_back(links, name, was.as_deref()) {
-                said!(
-                    "mycelium: {} isn't put back as it was before a take that wasn't made, \
-                     so what nix holds beside it is left as it stands: {error}",
-                    links.join(name).display()
-                );
-                return;
-            }
+        let (taken, before) = (links.join(pointed::TAKEN), links.join(pointed::BEFORE));
+        let unmade = "isn't put back as it was before a take that wasn't made";
+        if let Err(error) = pointed::put_back(links, pointed::TAKEN, self.taken.as_deref()) {
+            said!(
+                "mycelium: {} {unmade}, so it and {} stand as that take left them until one \
+                 that is made moves them: {error}",
+                taken.display(),
+                before.display()
+            );
+            return;
+        }
+        if let Err(error) = pointed::put_back(links, pointed::BEFORE, self.before.as_deref()) {
+            said!(
+                "mycelium: {} {unmade}, and stands as that take left it until one that is \
+                 made moves it; {} is back as it was: {error}",
+                before.display(),
+                taken.display()
+            );
         }
     }
 }

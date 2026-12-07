@@ -168,8 +168,9 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
 /// What a node's log says as it restarts on the build `take` names,
 /// and of the room's mark where a room beside it passed the build on
 /// and `stays` says the mark holds all the same
-/// ([`super::passed::stays`]). There is a last read of the mark, and
-/// whoever laid it after that read reads here that it came too late,
+/// ([`super::passed::stays`]). The mark is read last just before the
+/// link is pointed, the read this names as each refusal names its
+/// own, and whoever laid it after that reads here that it came too late,
 /// where the line alone would read as a mark passed over. It says
 /// what that read found, and not when the mark came: one that can't
 /// be looked at now holds too, and may be no mark laid at all.
@@ -177,8 +178,8 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
 pub fn restarts(take: &Take, stays: Option<String>) -> String {
     let late = stays.map_or_else(String::new, |stays| {
         format!(
-            ", though {stays}; the last read of the mark found none, so that holds the \
-             next build passed on and not this one"
+            ", though {stays}; the read before the link was pointed found none, so that \
+             holds the next build passed on and not this one"
         )
     });
     format!(
