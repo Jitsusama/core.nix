@@ -509,12 +509,12 @@ async fn a_node_slow_to_answer_is_waited_on_no_longer_and_keeps_its_turn_until_i
         Err(TWO_AT_A_TIME.to_owned()),
         "the node holds both asks still, so a node that hangs is asked no third"
     );
-    // Once the node lets go of them, their turns are there again.
+    // Once the node lets go of them, their turns are there again: asked as each refusal says.
     opened.send_replace(true);
     let answer = loop {
         ask(&answering, hands, (DEEPER, None, "three"), &replies);
         match next(&mut answers).await {
-            Err(why) if why == TWO_AT_A_TIME => tokio::task::yield_now().await,
+            Err(why) if why.ends_with("; ask again") => tokio::task::yield_now().await,
             answer => break answer,
         }
     };
