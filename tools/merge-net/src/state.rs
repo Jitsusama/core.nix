@@ -400,11 +400,20 @@ impl State {
                 unread.len(),
                 unread.join("; ")
             ));
-            if let Err(why) = self.set_unwritten(&read) {
-                self.say(&format!(
-                    "the entries that don't read stay in what was owed the holds: {why}"
-                ));
-            }
+        }
+        // A time filled in, or brought back to now, is kept as it was
+        // read: in memory alone, each build read it anew and counted
+        // its day again, so a net replaced within the day never gave
+        // the failure up.
+        let refilled = kept
+            .iter()
+            .any(|entry| entry["at"].as_u64().is_none_or(|at| at > now()));
+        if (!unread.is_empty() || refilled)
+            && let Err(why) = self.set_unwritten(&read)
+        {
+            self.say(&format!(
+                "what was owed the holds stays on disk as it was, not as it was read: {why}"
+            ));
         }
         read
     }

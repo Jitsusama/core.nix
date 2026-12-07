@@ -264,6 +264,18 @@ fn path_at(line: &Value, key: &str) -> Option<PathBuf> {
     bytes.map(|bytes| PathBuf::from(OsString::from_vec(bytes)))
 }
 
+/// The lines of a journal's bytes that are text. A byte that isn't UTF-8
+/// costs its own line at most: a line a power cut tore can end inside a
+/// character, and read as UTF-8 or not at all, one such byte cost the
+/// whole journal. A line holding such a byte says nothing, whole or
+/// not: the guard writes none, and read with a replacement character
+/// there it named another folder.
+pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &str> {
+    bytes
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| std::str::from_utf8(line).ok())
+}
+
 /// How much of the end of each journal file is read for what was last
 /// cleared: thousands of lines, so a guard starting reads a little rather
 /// than the whole of its journal.
@@ -421,22 +433,14 @@ impl Journal {
     pub fn unfinished(&self) -> io::Result<Vec<(PathBuf, PathBuf)>> {
         let mut begun: Vec<(PathBuf, PathBuf)> = Vec::new();
         for path in [self.earlier(), self.path.clone()] {
-            // A byte that isn't UTF-8 costs its own line at most: a line a
-            // power cut tore can end inside a character, and read as UTF-8
-            // or not at all, one such byte left everything moved aside
-            // where it stood.
+            // Read as text or not at all, one byte that isn't UTF-8 left
+            // everything moved aside where it stood.
             let bytes = match fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error),
             };
-            for line in bytes.split(|byte| *byte == b'\n') {
-                // A line holding such a byte says nothing, whole or not:
-                // the guard writes none, and read with a replacement
-                // character there it began or ended another folder's.
-                let Ok(line) = std::str::from_utf8(line) else {
-                    continue;
-                };
+            for line in lines(&bytes) {
                 // A line cut short by the crash says nothing.
                 let Ok(line) = serde_json::from_str::<Value>(line) else {
                     continue;
