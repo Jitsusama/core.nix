@@ -72,6 +72,13 @@ How this repository keeps Joel's repository standard:
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. The
   tests a change can break are its writer's to run before it merges,
   and its pull's Validation says which it ran.
+  A change under `src/share` is held to that by the gate: those tests
+  must be kept as passed at the pull's own head before it merges,
+  built once as `nix-offload there github:Jitsusama/mycelium/HEAD
+  checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
+  sha, about 16 minutes on a shared room. A head never changes, so
+  that pass stands however main moves; a folder joins `src/share`
+  there once a red at main is traced to it.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,

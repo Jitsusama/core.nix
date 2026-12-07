@@ -7,7 +7,10 @@ Programs run beside the repository rather than built into the command:
   waits for as passed at that very commit: every Linux check but the
   tests in a debug build and the release builds with theirs. Those are
   left for main, a change's writer running the tests it can break
-  before it merges, and `merge-gate.sh --after SHA` says
+  before it merges. A tip that changes `src/share` is held to that:
+  it merges only once the tests in a debug build are kept as passed
+  at the head that brings the change, or at the tip. And
+  `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a
@@ -115,6 +118,6 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
   whatever asked reads the end as its answer, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
-  waits for before it merges, run beside them
+  under `src/share` waits for before it merges, run beside them
 - `gate-test-kit.sh`: what the five share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`
