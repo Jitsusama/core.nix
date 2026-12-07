@@ -32285,6 +32285,31 @@ mod tests {
         );
     }
 
+    // That no worker's word reaches the taking up of a quest rests on
+    // what answers its Holds first, lines away from where a record is
+    // set to wait. A quest taken up on a worker's link all the same,
+    // its record here and not yet shared, waits to move no record
+    // aside: the worker's files are weighed against this machine's,
+    // each as it comes, the README for its mark among them.
+    #[test]
+    fn a_quest_taken_up_on_a_workers_link_sets_no_record_to_move_aside() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", &readme_marked("documents: home\n", ""));
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let taken = near.take_up(QUEST, &BTreeMap::new()).expect("taken up");
+        assert!(taken, "the quest is taken up, and shared");
+        let ledger = skiff.places.ledgers().look(QUEST).expect("its ledger");
+        assert!(
+            !ledger.aside && ledger.waits_for.is_none(),
+            "and its record waits to move aside for no worker's copy"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
