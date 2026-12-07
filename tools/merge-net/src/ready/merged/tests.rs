@@ -331,8 +331,9 @@ fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
     // A check that fails echoes its log, which the tree's text
     // writes: nix's sentence in it read the check as missing, and
     // the head it failed at passed.
-    // However little it is indented: a reading that trimmed the line
-    // first would take a log nix echoes flush with a mark before it.
+    // However little it is indented: the lone space holds off a
+    // reading that trims the line first, and the mark with no indent
+    // one that looks for nix's sentence anywhere in the line.
     for before in ["       > ", " ", "> "] {
         let script = format!(
             "echo \"error: Cannot build '/nix/store/abc-one.drv'.\" >&2; \
@@ -417,6 +418,91 @@ fn a_build_stopped_at_its_limit_isnt_built_again_at_main() {
          fail too: {asked:?}, {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
+}
+
+/// What `weighed_by` answers a head whose own build runs `at_merge`
+/// in nix's place and main's `at_main`, with how many builds it asked.
+fn weighed_running(name: &str, at_merge: &str, at_main: &str) -> (String, usize, String) {
+    let (repo, main, head) = apart(name, ("m", "main's\n"), ("h", "the head's\n"));
+    let asked = RefCell::new(0);
+    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+        *asked.borrow_mut() += 1;
+        let script = if lands == main { at_main } else { at_merge };
+        built(&|| stand_in(script), "/a", lands, &["one"])
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    let said = weighed.expect_err("a merge whose checks weren't built passed");
+    (said, asked.into_inner(), short(&main).to_owned())
+}
+
+#[test]
+fn a_main_whose_build_is_stopped_isnt_said_to_fail_the_checks() {
+    // The head's own build failed by itself, so main was built, and
+    // stopped at its limit there: the last line said main fails them
+    // and every head behind it waits, for what was a slow machine.
+    let (said, asked, main) = weighed_running("main-stopped", "exit 1", "exit 124");
+    let last = said.lines().last().unwrap_or_default();
+    assert!(
+        asked == 2
+            && last.ends_with(&format!(
+                "Whether origin's main, {main}, builds them isn't known: its build there \
+                 didn't end by itself"
+            ))
+            && !last.contains("not for a fault of its own alone"),
+        "a main whose build was stopped is said to fail the checks: {said}"
+    );
+}
+
+#[test]
+fn a_build_stopped_at_its_limit_says_so_on_the_last_line() {
+    // The last line is all some readers keep, and it offered a failed
+    // check or a failed nix, neither of which a build cut short is.
+    let (said, _, _) = weighed_running("stopped-last", "exit 124", "exit 0");
+    let last = said.lines().last().unwrap_or_default();
+    assert!(
+        last.ends_with(
+            "can't merge as it stands: the build was stopped at its limit, so nothing is \
+             known of the checks; ask again once the machine has room for it"
+        ),
+        "the last line doesn't say the build was stopped: {said}"
+    );
+}
+
+#[test]
+fn a_nix_that_doesnt_run_isnt_asked_for_again_at_main() {
+    // What didn't run for the merge doesn't run for main, and the
+    // refusal then said main fails the checks.
+    let (repo, main, head) = apart("unrun", ("m", "main's\n"), ("h", "the head's\n"));
+    let asked = RefCell::new(0);
+    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+        *asked.borrow_mut() += 1;
+        built(&|| Command::new("/nonexistent/nix"), "/a", lands, &["one"])
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    let said = weighed.expect_err("a merge nothing built passed");
+    let last = said.lines().last().unwrap_or_default();
+    assert!(
+        asked.into_inner() == 1
+            && last.ends_with(
+                "can't merge as it stands: nix didn't run here, so nothing is known of the \
+                 checks; ask again once it does"
+            ),
+        "a nix that didn't run was asked for again at main, or isn't said: {said}"
+    );
+}
+
+#[test]
+fn what_a_build_said_is_quoted_with_no_mark_a_terminal_obeys() {
+    // A check's log is written by the tree's text, and quoted as it
+    // came it reached the terminal of whoever asked.
+    let script = "printf 'one\\033[2Jtwo\\rthree\\tfour\\n' >&2; exit 1";
+    let said = built(&|| stand_in(script), "/a", "abc", &["one"])
+        .expect_err("a build that failed passed")
+        .said;
+    assert_eq!(
+        said, "exit status: 1, saying:\none [2Jtwo three four",
+        "what the build said is quoted with marks a terminal obeys"
+    );
 }
 
 #[test]
