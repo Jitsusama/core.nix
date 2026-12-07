@@ -102,7 +102,7 @@ group = "cells"
 
 [[key]]
 chord = "Escape"
-does = "Cancel a waiting key, a cell being opened, the finder, a command or a search"
+does = "Cancel a waiting key, a cell being opened, a command or a search; stop typing in the finder"
 act = "back"
 group = "cells"
 
@@ -283,6 +283,10 @@ group = "searching"
 
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.
+# Escape stops the typing as it does in his editor, and the list is then
+# moved through by the keys he moves a cursor by, each after a count
+# where one is typed: a count before G or g g names a row. Every row
+# answers what was typed, so n and N go from one to the next.
 
 [[key]]
 chord = "Return"
@@ -332,6 +336,111 @@ when = "in the finder"
 group = "finder"
 
 [[key]]
+chord = "j"
+does = "Choose the next cell"
+when = "in the finder's list"
+act = "next-row"
+group = "finder"
+
+[[key]]
+chord = "k"
+does = "Choose the cell before"
+when = "in the finder's list"
+act = "previous-row"
+group = "finder"
+
+[[key]]
+chord = "g g"
+does = "Choose the first cell"
+when = "in the finder's list"
+act = "first"
+group = "finder"
+
+[[key]]
+chord = "G"
+does = "Choose the last cell"
+when = "in the finder's list"
+act = "last"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+D"
+does = "Choose the cell half a page down"
+when = "in the finder's list"
+act = "half-down"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+U"
+does = "Choose the cell half a page up"
+when = "in the finder's list"
+act = "half-up"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+F"
+does = "Choose the cell a page down"
+when = "in the finder's list"
+act = "screen-down"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+B"
+does = "Choose the cell a page up"
+when = "in the finder's list"
+act = "screen-up"
+group = "finder"
+
+[[key]]
+chord = "n"
+does = "Choose the next cell, round to the first"
+when = "in the finder's list"
+act = "next"
+group = "finder"
+
+[[key]]
+chord = "N"
+does = "Choose the cell before, round to the last"
+when = "in the finder's list"
+act = "previous"
+group = "finder"
+
+[[key]]
+chord = "i"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "insert"
+group = "finder"
+
+[[key]]
+chord = "a"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "append"
+group = "finder"
+
+[[key]]
+chord = "/"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "search-forward"
+group = "finder"
+
+[[key]]
+chord = "Escape"
+does = "Leave the finder"
+when = "in the finder's list"
+act = "leave"
+group = "finder"
+
+[[key]]
+chord = "Ctrl+C"
+does = "Leave the finder"
+when = "in the finder's list"
+act = "leave"
+group = "finder"
+
+[[key]]
 chord = ":"
 does = "Name a command: q closes the window, noh puts out what a search lit"
 act = "command-line"
@@ -347,34 +456,34 @@ group = "commands"
 [[key]]
 chord = "Backspace"
 does = "Delete a letter, or leave an empty command or search line"
-when = "in the finder, or on the command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+H"
 does = "Delete a letter, or leave an empty command or search line"
-when = "in the finder, or on the command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+W"
 does = "Delete the word before"
-when = "in the finder, or on the command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-word"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+U"
 does = "Delete everything typed"
-when = "in the finder, or on the command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-to-start"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+C"
 does = "Cancel the line"
-when = "in the finder, or on the command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "leave"
 group = "commands"

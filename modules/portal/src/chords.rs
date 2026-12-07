@@ -128,7 +128,8 @@ mod tests {
     const FINDER: &str = "in the finder";
     const COMMAND: &str = "on the command line";
     const SEARCH: &str = "on the search line";
-    const LINES: &str = "in the finder, or on the command or search line";
+    const LIST: &str = "in the finder's list";
+    const LINES: &str = "typing in the finder, or on the command or search line";
 
     /// What's typed where a key is tried on a line: two words in the
     /// finder and on the search line, and on the command line its one command as Vim takes it
@@ -239,6 +240,14 @@ mod tests {
         on_a_line("Space f", SOUGHT)
     }
 
+    /// The finder's list, once Escape has stopped the typing there.
+    fn finder_list() -> Modes {
+        let mut modes = finder();
+        pressed(&mut modes, &[one("Escape")]);
+        assert_eq!(modes.mode, Mode::Listed(SOUGHT.to_owned()));
+        modes
+    }
+
     fn command_line() -> Modes {
         on_a_line(":", ASKED)
     }
@@ -252,7 +261,8 @@ mod tests {
         match when {
             CELL => vec![Modes::default()],
             "" => vec![normal()],
-            FINDER => vec![finder()],
+            FINDER => vec![finder(), finder_list()],
+            LIST => vec![finder_list()],
             COMMAND => vec![command_line()],
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
@@ -305,7 +315,7 @@ mod tests {
                 ("", "Escape") => {
                     let mut modes = normal();
                     pressed(&mut modes, keys);
-                    let lines = [finder(), command_line(), search_line()];
+                    let lines = [finder(), finder_list(), command_line(), search_line()];
                     !refused(&modes) && lines.into_iter().all(|line| took(line, keys))
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
@@ -314,9 +324,36 @@ mod tests {
         }
     }
 
+    /// What an act of the key language comes to in the finder's list,
+    /// where the keys that move a cursor or a view move the choice and
+    /// the ones that begin typing go back to the prompt; nothing for
+    /// an act that means there what it means anywhere.
+    fn meant_in_the_list(act: &str, typed: &str) -> Option<Outcome> {
+        let step = match act {
+            "first" => Step::By(i32::MIN),
+            "last" => Step::By(i32::MAX),
+            "half-down" => Step::Pages(1),
+            "half-up" => Step::Pages(-1),
+            "screen-down" => Step::Pages(2),
+            "screen-up" => Step::Pages(-2),
+            "next" => Step::Round(1),
+            "previous" => Step::Round(-1),
+            "insert" | "append" | "search-forward" => {
+                return Some((vec![], Mode::Find(typed.to_owned())));
+            }
+            _ => return None,
+        };
+        Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))
+    }
+
     /// What an act of the key language comes to in the portal, done
     /// from a mode: the one outcome every key that names the act has.
     fn meant(act: &str, from: &Mode) -> Outcome {
+        if let Mode::Listed(typed) = from
+            && let Some(meant) = meant_in_the_list(act, typed)
+        {
+            return meant;
+        }
         let scrolled = |to: Move| (vec![Does::Scroll(to)], Mode::Normal);
         let went = |by: Motion| (vec![Does::Go(by, 1)], Mode::Normal);
         let chose = |by: i32| (vec![Does::Choose(Step::By(by))], from.clone());
@@ -543,12 +580,15 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn normal_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_that_starts_so() {
+    /// Presses every key in a place, and holds that the place says a
+    /// key isn't here exactly where the file lists none that starts so
+    /// there, and that such a key does nothing.
+    fn says_not_here_but_where_listed(place: fn() -> Modes, whens: &[&str]) {
         let chords = chords();
-        let starts = starts(&chords, &[""]);
+        let starts = starts(&chords, whens);
         for pressing in every_key() {
-            let mut modes = normal();
+            let mut modes = place();
+            let stood = modes.mode.clone();
             let did = pressed(&mut modes, from_ref(&pressing));
             // A figure but 0 begins a count, which is no key's own
             // work and so is listed by none: it does nothing yet, and
@@ -558,14 +598,24 @@ mod tests {
             assert_eq!(
                 refused(&modes),
                 !listed && !counts,
-                "{pressing:?}: listed {listed}, and Normal said {:?}",
+                "{pressing:?}: listed {listed} {whens:?}, and it said {:?}",
                 modes.note
             );
             assert!(
-                listed || (did.is_empty() && modes.mode == Mode::Normal),
-                "{pressing:?} is in no list and did {did:?}"
+                listed || (did.is_empty() && modes.mode == stood),
+                "{pressing:?} is in no list for {whens:?} and did {did:?}"
             );
         }
+    }
+
+    #[test]
+    fn normal_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_that_starts_so() {
+        says_not_here_but_where_listed(normal, &[""]);
+    }
+
+    #[test]
+    fn the_finder_s_list_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_for_it() {
+        says_not_here_but_where_listed(finder_list, &[FINDER, LIST]);
     }
 
     #[test]
@@ -638,7 +688,10 @@ mod tests {
     /// What's typed on a mode's line, which is nothing where it has none.
     fn typed(mode: &Mode) -> &str {
         match mode {
-            Mode::Find(typed) | Mode::Command(typed) | Mode::Search { typed, .. } => typed,
+            Mode::Find(typed)
+            | Mode::Listed(typed)
+            | Mode::Command(typed)
+            | Mode::Search { typed, .. } => typed,
             _ => "",
         }
     }

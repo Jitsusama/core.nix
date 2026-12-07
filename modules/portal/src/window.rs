@@ -581,6 +581,7 @@ impl<Out: Write> Window<Out> {
             // says where the keys go.
             Mode::Cell => line::Mode::Cell,
             Mode::Find(_) => line::Mode::Finder,
+            Mode::Listed(_) => line::Mode::List,
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
             Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
@@ -624,7 +625,7 @@ impl<Out: Write> Window<Out> {
                 shape: Shape::Bar,
                 blinks: false,
             }),
-            Mode::Find(_) => self.float(&mut frame),
+            Mode::Find(_) | Mode::Listed(_) => self.float(&mut frame),
         };
         frame
     }
@@ -1291,6 +1292,12 @@ mod tests {
         let rows = opened.rows();
         assert!(titled(&rows[2], "  1 of 2"), "{:?}", rows[2]);
         assert_eq!(rows[3].trim(), "> gate");
+        // Escape stops the typing and the list is his to move through;
+        // Escape again takes the float away.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let rows = opened.rows();
+        assert_eq!(rows[3].trim(), "> gate", "Escape took the float away");
+        assert!(rows[13].starts_with(" NOR "), "the list's mode isn't named");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let rows = opened.rows();
         assert_eq!(rows[2], "", "Escape left the float up");
@@ -1298,6 +1305,70 @@ mod tests {
             rows[13].starts_with(" NOR "),
             "Escape didn't go back to normal"
         );
+    }
+
+    #[test]
+    fn the_finder_s_list_is_moved_through_by_vim_s_keys_once_escape_stops_the_typing() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.finds();
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The caret is a block at the chosen row, no bar in the prompt.
+        let rows = opened.rows();
+        let chosen = rows
+            .iter()
+            .position(|row| row.contains("The Mirror Builds"));
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!(
+            (Some(usize::from(caret.row)), caret.shape),
+            (chosen, Shape::Block)
+        );
+        opened.type_in("j");
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        // Every row answers what was typed, so n goes on to the next
+        // and round the list's end, which is said as a search says it.
+        opened.type_in("n");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        let round = "search hit BOTTOM, continuing at TOP";
+        assert!(
+            opened.rows()[23].ends_with(round),
+            "{:?}",
+            opened.rows()[23]
+        );
+        opened.type_in("N");
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        let round = "search hit TOP, continuing at BOTTOM";
+        assert!(
+            opened.rows()[23].ends_with(round),
+            "{:?}",
+            opened.rows()[23]
+        );
+        // The list's ends, a row by its number, and half a page.
+        opened.type_in("gg");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        opened.type_in("G");
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        opened.type_in("1G");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        opened.type_in("2gg");
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        opened.press(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        opened.type_in("k");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        // i takes the typing up again, and Return opens from the list.
+        opened.type_in("imir");
+        assert!(
+            opened.rows().iter().any(|row| row.trim() == "> mir"),
+            "i didn't go back to the prompt"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.asked();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
     }
 
     #[test]
@@ -2090,7 +2161,7 @@ mod tests {
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
         let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
         opened.type_in(" f");
         assert_eq!(opened.asked(), ["look MIRROR"], "an old answer was kept");
         assert!(
