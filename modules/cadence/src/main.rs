@@ -398,6 +398,18 @@ fn run(args: &Args) -> io::Result<()> {
     write_whole(&path, &serde_json::to_string_pretty(&state)?)
 }
 
+/// The net's holds from the `hold.json` in its folder `net`, said on
+/// stderr where they went unread, so the journal dates each tick that
+/// couldn't say whether main was held.
+fn net_holds(net: &Path) -> records::NetHolds {
+    let path = net.join("hold.json");
+    let holds = records::NetHolds::read_from(&path, fs::read_to_string(&path));
+    if let Some(why) = holds.unread() {
+        eprintln!("cadence: the net's holds went unread: {why}");
+    }
+    holds
+}
+
 /// Who switches the machine: the owner of `cadence day`'s `switch.`
 /// findings, as `--owner` names it, is asked of the tick's alarms only a
 /// switch answers too.
@@ -761,7 +773,6 @@ fn gather(
     let net = state_home.join("net");
     let round = core.round(&fs::read_to_string(net.join("state.json")).unwrap_or_default());
     let held = fs::read_to_string(net.join("held.json")).unwrap_or_default();
-    let broken = records::net_holds_read(fs::read_to_string(net.join("hold.json")));
     let budgets = watch::budgets::gather(
         std::env::var_os("XDG_RUNTIME_DIR")
             .as_deref()
@@ -808,8 +819,7 @@ fn gather(
         last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
-        net_unread: broken.as_ref().err().cloned(),
-        net_holds: broken.unwrap_or_default(),
+        net_holds: net_holds(&net),
         net_held: records::net_held(&held),
         net_held_since: watch::held::read(&held),
         budgets_unwatched: budgets.as_ref().err().cloned(),
