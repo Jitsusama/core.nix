@@ -14,7 +14,10 @@
 #   record  the stop as it was said
 #   told    how many bytes of an answer are told
 #
-# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks.
+# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks. It
+# asks id for the login's name, to look in that login's profile, and
+# goes on without where id fails or isn't there, saying so only where
+# it then finds no mycelium.
 set -e
 echo "${begun:?}" >&2
 d="${XDG_STATE_HOME:-$HOME/.local/state}/pineapple/stops"
@@ -38,9 +41,12 @@ esac
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
 
+# The login's name only where id ends well: one that can't name the
+# login says its number in the name's place and fails.
+who=$(id -un 2>/dev/null) || who=
 m=
 for c in "$(command -v mycelium || true)" \
-	"/etc/profiles/per-user/$(id -un || true)/bin/mycelium" \
+	"${who:+/etc/profiles/per-user/$who/bin/mycelium}" \
 	"$HOME/.nix-profile/bin/mycelium"; do
 	if [ -n "$c" ] && [ -x "$c" ]; then
 		m=$c
@@ -57,7 +63,11 @@ fi
 # on, ends well.
 found() {
 	if [ -z "$m" ]; then
-		echo 'no mycelium here' >&2
+		if [ -n "$who" ]; then
+			echo 'no mycelium here' >&2
+		else
+			echo 'no mycelium here, and id named no login whose profile to look in' >&2
+		fi
 		exit 127
 	fi
 }

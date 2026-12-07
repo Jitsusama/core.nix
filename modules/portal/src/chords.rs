@@ -121,7 +121,7 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Mode, Modes, Motion, Move, Seek, Step};
+    use crate::modes::{Does, Mode, Modes, Motion, Move, Seek, Span, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
@@ -130,6 +130,7 @@ mod tests {
     const SEARCH: &str = "on the search line";
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
+    const SELECTING: &str = "while selecting";
 
     /// What's typed where a key is tried on a line: two words in the
     /// finder and on the search line, and on the command line its one command as Vim takes it
@@ -252,6 +253,14 @@ mod tests {
         on_a_line(":", ASKED)
     }
 
+    /// Normal with a selection standing, begun by letters.
+    fn selecting() -> Modes {
+        let mut modes = normal();
+        pressed(&mut modes, &[one("v")]);
+        assert_eq!(modes.selects(), Some(Span::Letters));
+        modes
+    }
+
     fn search_line() -> Modes {
         on_a_line("/", SOUGHT)
     }
@@ -266,6 +275,7 @@ mod tests {
             COMMAND => vec![command_line()],
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
+            SELECTING => vec![selecting()],
             other => panic!("a key works {other}, which is nowhere the tests know"),
         }
     }
@@ -324,6 +334,13 @@ mod tests {
                     let mut modes = finder_list();
                     let did = pressed(&mut modes, keys);
                     !refused(&modes) && did.is_empty()
+                }
+                // Over a selection its work is that none stands after,
+                // which no mode's name says.
+                (SELECTING, "Escape") => {
+                    let mut modes = selecting();
+                    let did = pressed(&mut modes, keys);
+                    !refused(&modes) && did.is_empty() && modes.selects().is_none()
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -431,6 +448,9 @@ mod tests {
             "first" => scrolled(Move::Top),
             "last" => scrolled(Move::Bottom),
             "command-line" => (vec![], Mode::Command(String::new())),
+            "select" => (vec![Does::Select(Span::Letters)], Mode::Normal),
+            "select-lines" => (vec![Does::Select(Span::Lines)], Mode::Normal),
+            "copy-selection" => (vec![Does::Yank], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
             "next-row" => chose(1),
             "previous-row" => chose(-1),
@@ -602,10 +622,12 @@ mod tests {
 
     /// Presses every key in a place, and holds that the place says a
     /// key isn't here exactly where the file lists none that starts so
-    /// there, and that such a key does nothing.
-    fn says_not_here_but_where_listed(place: fn() -> Modes, whens: &[&str]) {
+    /// there, and that such a key does nothing. `but` are keys the
+    /// file lists for those places that this one refuses all the same.
+    fn says_not_here_but_where_listed(place: fn() -> Modes, whens: &[&str], but: &[Event]) {
         let chords = chords();
-        let starts = starts(&chords, whens);
+        let mut starts = starts(&chords, whens);
+        starts.retain(|start| !but.contains(*start));
         for pressing in every_key() {
             let mut modes = place();
             let stood = modes.mode.clone();
@@ -630,12 +652,20 @@ mod tests {
 
     #[test]
     fn normal_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_that_starts_so() {
-        says_not_here_but_where_listed(normal, &[""]);
+        says_not_here_but_where_listed(normal, &[""], &[]);
+    }
+
+    #[test]
+    fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
+        // `viw` is in his hand: its i, taken as normal's, would hand
+        // the w to the cell, so the keys that type are refused there.
+        let types = [one("i"), one("a"), one("Return")];
+        says_not_here_but_where_listed(selecting, &["", SELECTING], &types);
     }
 
     #[test]
     fn the_finder_s_list_says_a_key_isn_t_here_exactly_where_the_key_map_lists_none_for_it() {
-        says_not_here_but_where_listed(finder_list, &[FINDER, LIST]);
+        says_not_here_but_where_listed(finder_list, &[FINDER, LIST], &[]);
     }
 
     #[test]

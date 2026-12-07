@@ -320,15 +320,10 @@ fn undo(
     if !frozen.is_empty() {
         failed.push(format!("couldn't thaw {}", frozen.join(", ")));
     }
-    let asked = units::user(&["start"], &timers);
-    let timers_left = !timers.is_empty()
-        && !step(
-            runs,
-            &plan.systemctl,
-            &asked,
-            "start agents' timers",
-            &mut failed,
-        );
+    let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt("start agents' timers", &why));
+        left
+    });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -367,7 +362,7 @@ fn undo(
         paused["retry_at"] = Value::Null;
     } else {
         paused["froze"] = json!(frozen);
-        paused["timers"] = json!(if timers_left { timers } else { Vec::new() });
+        paused["timers"] = json!(timers_left);
         paused["starts"] = json!(starts_left);
         paused["machines"] = json!(machines_left);
         paused["retry_at"] = json!(at + RETRY_MS);

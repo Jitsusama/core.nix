@@ -5470,6 +5470,118 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
         left_the_node("s-leaves")
 
 
+def to_do_now(shell: Shell) -> int:
+    """Open Now on For You's row and give how many it says are to do, none where it says none."""
+    shell.as_account(shell.ipc("collection", "on"))
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["held"] == ["now"] and "For You" in shown["rows"])
+    shell.down_to("For You")
+    side = str(shell.showing()["selected"]["side"])
+    return int(side.split(" to do", maxsplit=1)[0]) if " to do" in side else 0
+
+
+def asking_in_agents(shell: Shell, typed: str, name: str) -> tuple[str, str]:
+    """Find a session in Agents by typing, and give its row's note and hue."""
+    shell.as_account(shell.ipc("collection", "agents"))
+    shell.launcher_ready()
+    shell.type_in(typed, selecting=name)
+    found = cast("Json", shell.showing()["selected"])
+    shell.close_launcher()
+    return (str(found["note"]), str(found["hue"]))
+
+
+def heard_leave(shell: Shell, *addresses: str) -> None:
+    """Open Agents until the shell has heard these sessions leave, then shut it.
+
+    Shut, the shell hears Agents' rows only once a pace, so sessions that left a moment ago
+    stand at the next opening until it catches up, dimmed where they were, and one arriving
+    comes below every row listed, past the twenty rows a case reads. A case that laid several
+    ends here, so the next opens on the rows as they stand.
+    """
+    theirs = {f"agent:{address}" for address in addresses}
+    shell.as_account(shell.ipc("collection", "agents"))
+    shell.launcher_ready()
+    shell.launcher_until(
+        lambda shown: not any(one["is"] in theirs and not one["gone"] for one in shown["things"])
+    )
+    shell.close_launcher()
+
+
+def into_for_you(shell: Shell) -> None:
+    """Step into For You from its row in Now, as to_do_now leaves it selected."""
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+
+
+def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(shell: Shell) -> None:
+    """D on Agents in For You takes the row out, what it holds off the count, until a new ask.
+
+    Every row at For You's top goes on one key and stays gone (Joel, 2026-12-06), a row that
+    holds rows too: its foot says d clears it, dd takes it out with nothing it holds ended, and
+    For You's row counts what it held no longer, since a count he can't clear demands him as
+    the row did. u puts it back. Out, each session is still found in Agents, asking as it was.
+    A session asking anew brings the row back whole, and the count with it.
+    """
+    fold = "on:waitingOnYou:kind:agent"
+    since = datetime.now(UTC).isoformat()
+
+    def wanting(words: str) -> Json:
+        wants = {"kind": "question", "since": since, "said": words}
+        return {"state": "listening", "busy": False, "wants": wants}
+
+    def on_agents(side: str) -> Callable[[Json], bool]:
+        return lambda shown: (
+            (shown["selected"] or {}).get("side") == side and not gone_from(shown, fold)
+        )
+
+    lay("OUTONE", "Out One Quest", wanting("Which one?"))
+    lay("OUTTWO", "Out Two Quest", wanting("Which two?"))
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        shell.normal()
+        shell.down_to("Agents")
+        shell.launcher_until(on_agents("2"))
+        shell.close_launcher()
+        both = to_do_now(shell)
+        into_for_you(shell)
+        shell.normal()
+        shell.down_to("Agents")
+        shell.launcher_until(foot_tells("d clear"))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: gone_from(shown, fold))
+        shell.send_chars("u")
+        shell.launcher_until(on_agents("2"))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: gone_from(shown, fold))
+        shell.close_launcher()
+        out = to_do_now(shell)
+        assert out == both - 2, (both, out)
+        into_for_you(shell)
+        assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
+        shell.close_launcher()
+        # Nothing it held is ended: each is found in Agents by typing, asking as it was.
+        found = asking_in_agents(shell, "out one", "Out One Quest")
+        assert found == ("Which one?", "alert"), found
+        # A third asks, one that wasn't there: the row is back with all three, and counted.
+        in_for_you(shell)
+        lay("OUTMORE", "Out More Quest", wanting("Which more?"))
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        shell.normal()
+        shell.down_to("Agents")
+        shell.launcher_until(on_agents("3"))
+        shell.close_launcher()
+        back = to_do_now(shell)
+        assert back == both + 1, (both, back)
+    finally:
+        for laid in ("outone", "outtwo", "outmore"):
+            (PRESENCE / f"{laid}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for laid in ("outone", "outtwo", "outmore"):
+            left_the_node(f"s-{laid}")
+        heard_leave(shell, "OUTONE", "OUTTWO", "OUTMORE")
+
+
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:
     """Hold that the field stays empty once the Talk opened again has drawn what it held.
 

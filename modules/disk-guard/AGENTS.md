@@ -485,7 +485,13 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
   as a keep names its own folder: a pass refuses to open a link, so
-  such a command was offered and then failed at every pass. podman's
+  such a command was offered and then failed at every pass. What's
+  offered that is itself a link, as a store root a tool keeps in a
+  tree is, is judged where it lies as well as where it points:
+  judged resolved alone it lay in the store, where no keep on its
+  tree reaches, so a kept tree lost the roots of its shells. A
+  command's folder is never offered as a link, and a pass judges the
+  name its configuration gives it only where that points. podman's
   prunes take images and build cache and never a volume, so a keep
   inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
@@ -528,7 +534,10 @@ or launchd, and [`home.nix`][2] the account's.
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. A kept folder's name is said
+  pointed elsewhere stood past it. It keeps how long a hold that
+  couldn't be judged stood, so the try at its step, failing, stands
+  twice as long: each survey of other commands began the tries from
+  a minute again. A kept folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal

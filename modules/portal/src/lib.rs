@@ -18,6 +18,7 @@
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
+//! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `window`: the loop that hears the terminal, the cell and the node.
@@ -40,6 +41,7 @@ pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod seek;
+pub mod select;
 pub mod theme;
 pub mod verbs;
 pub mod window;

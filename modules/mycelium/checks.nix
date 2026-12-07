@@ -5048,6 +5048,58 @@ onLinux {
             "        Self {"
             "            source: Source::File(file, declarers),"
           ];
+          # The one place a lender is made of what it is handed, from its
+          # function's first line: it takes no lender, so none made of a
+          # file is made again as handed there.
+          handedMade = [
+            "    fn handed_keeping("
+            "        folder: PathBuf,"
+            "        cut_beside: PathBuf,"
+            "        runtime: Option<PathBuf>,"
+            "        keeps: bool,"
+            "    ) -> Self {"
+            "        let kept = runtime"
+            "            .as_deref()"
+            "            .filter(|_| keeps)"
+            "            .map(kept::Keeps::within);"
+            "        let held = kept"
+            "            .as_ref()"
+            "            .and_then(|kept| held_again(kept, runtime.as_deref()));"
+            "        Self {"
+            "            source: Source::Handed(Mutex::new(held)),"
+          ];
+          # The two that call it, each read whole: neither takes a
+          # lender, so none made of a file reaches it by them. Who calls
+          # those two is not read.
+          handedIn = [
+            "    pub fn handed_in(folder: PathBuf, cut_beside: PathBuf, runtime: Option<PathBuf>) -> Self {"
+            "        Self::handed_keeping(folder, cut_beside, runtime, true)"
+            "    }"
+          ];
+          handedHere = [
+            "    pub fn handed(unattended: bool, apart: bool) -> Self {"
+            "        let runtime = crate::place::login_runtime();"
+            "        let unkept = match (unattended, apart) {"
+            "            (true, true) => None,"
+            "            (false, _) => Some(\"a person works on this machine\"),"
+            "            (true, false) => Some(\"its sessions run as its own account\"),"
+            "        };"
+            "        if !cfg!(test)"
+            "            && let (Some(why), Some(runtime)) = (unkept, runtime.as_deref())"
+            "        {"
+            "            let before = kept::Keeps::within(runtime);"
+            "            if fs::symlink_metadata(before.file()).is_ok() {"
+            "                before.removed(why);"
+            "            }"
+            "        }"
+            "        Self::handed_keeping("
+            "            folder().join(\"handed\"),"
+            "            folder(),"
+            "            runtime,"
+            "            unkept.is_none() && !cfg!(test),"
+            "        )"
+            "    }"
+          ];
           # The look takes the function that reads a lend's file from
           # the main file, by name.
           borrows = [
@@ -5056,9 +5108,35 @@ onLinux {
             "    spend_watch_allows,"
             "};"
           ];
+          # The lender's type, from the struct above it to the field that
+          # holds its source: no attribute stands over it, so none derives
+          # a way to make one that names no source.
+          typed = [
+            "struct HandedBy {"
+            "    /// Its name, for the log."
+            "    machine: String,"
+            "    /// Whether a link reaches it now."
+            "    reached: Box<dyn Fn() -> bool + Send + Sync>,"
+            "}"
+            ""
+            "/// This machine's lend: what may be lent, and where it keeps its counts"
+            "/// and cuts."
+            "pub struct Lender {"
+            "    /// Where it reads what may be lent."
+            "    source: Source,"
+          ];
           parses =
             runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
             && runsIn "mod.rs" lines made
+            && runsIn "mod.rs" lines handedMade
+            && runsIn "mod.rs" lines handedIn
+            && runsIn "mod.rs" lines handedHere
+            && runsIn "mod.rs" lines typed
+            # The handed maker is named where it stands and in those two,
+            # and in no line of the look's file or the function's own.
+            && reading (countScan "mod.rs" lines "handed_keeping" 3)
+            && reading (countScan "looked.rs" looking "handed_keeping" 0)
+            && reading (countScan "named.rs" saying "handed_keeping" 0)
             && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
@@ -5073,7 +5151,8 @@ onLinux {
             # spelling, where it stands, in `read`, and in the look's run
             # and the line that takes it; the one that reads its text
             # where it stands, in a comment under it and in that
-            # function; each line but the comment in a run read here.
+            # function; each line in a run read here, the comment in the
+            # one over the function it tells of.
             && reading (countScan "mod.rs" lines "lend_of" 2)
             && reading (countScan "looked.rs" looking "lend_of" 2)
             && reading (countScan "named.rs" saying "lend_of" 0)
@@ -5155,8 +5234,13 @@ onLinux {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
           # A lend handed to the lender, with no file, is held as one read
-          # from a file is.
+          # from a file is. The comment over it is the one other line
+          # that names the function reading a lend's text, read as it
+          # stands.
           handedOf = [
+            "    /// What `raw` lends, where it is a lend and each of its lends says"
+            "    /// a prefix or a name; why otherwise, as [`Self::of_text`] says it"
+            "    /// with no place, JSON read already having none."
             "    pub(super) fn of(raw: &serde_json::Value) -> Result<Self, String> {"
             "        Said::deserialize(raw)"
             "            .map_err(|error| unparsed(&error))"
@@ -5234,6 +5318,18 @@ onLinux {
             "noted.rs" = 0;
             "plain_file.rs" = 0;
             "spend.rs" = 0;
+          };
+          # The lines of the seven that say a lender's source, each read
+          # as it stands: two comments and health.rs's one reading of it.
+          # None sets it.
+          besideSources = {
+            "feeds.rs" = [
+              "    /// names a source, the file read afresh: `refused` with why while the"
+            ];
+            "health.rs" = [
+              "    /// source: `refused` with why while its file isn't taken, a machine"
+              "        let file = match &self.source {"
+            ];
           };
           # Why a lend naming a budget its file doesn't keep is unhealthy:
           # health.rs's one reading of the lends, which chooses no
@@ -5366,6 +5462,17 @@ onLinux {
               # None reads a lend's file or its text.
               && reading (countScan label counted "lend_of" 0)
               && reading (countScan label counted "of_text" 0)
+              # None names the function that makes a handed lender.
+              && reading (countScan label counted "handed_keeping" 0)
+              # None says a lender's source but in the lines read here,
+              # found among the lines counted, so each counted is one.
+              && (
+                let
+                  said = besideSources.${file} or [ ];
+                in
+                reading (countScan label counted "source" (lib.length said))
+                && lib.all (line: runsIn label counted [ line ]) said
+              )
               && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);

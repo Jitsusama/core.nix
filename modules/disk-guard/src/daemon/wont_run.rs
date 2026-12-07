@@ -26,11 +26,13 @@ pub(super) struct Judged {
 
 /// When a judgement couldn't be made, in wall seconds: the step it was
 /// tried at, the first step after, once there is one, and how long it
-/// stands from then.
+/// stands from then. A survey drops it and keeps its span, so a try
+/// that fails after one stands twice as long and not a minute again.
 struct Unjudged {
     tried: f64,
     next: Option<f64>,
     span: f64,
+    dropped: bool,
 }
 
 /// How long a judgement that couldn't be made stands at first, in
@@ -51,6 +53,9 @@ impl Unjudged {
     /// a minute to fail was tried again at every step, each stalled as
     /// long, its own start being a minute gone by its end.
     fn stands(&mut self, now: f64) -> bool {
+        if self.dropped {
+            return false;
+        }
         if now.to_bits() == self.tried.to_bits() {
             return true;
         }
@@ -95,6 +100,7 @@ impl Guard {
             tried: now,
             next: None,
             span,
+            dropped: false,
         });
         *last = Some(Judged {
             stamp,
@@ -109,9 +115,16 @@ impl Guard {
     /// command is unoffered does: it has just judged the keeps against
     /// the folders as they resolve now, and one that finds a hold the
     /// memory has already changes neither the memory nor the keeps, so
-    /// what was told from folders as they resolved before stood.
+    /// what was told from folders as they resolved before stood. How
+    /// long a hold that couldn't be judged stood is kept: a survey of
+    /// other commands says nothing of the folder that wouldn't resolve,
+    /// and each one began its tries from a minute again.
     pub(super) fn forget_wont_run(&mut self) {
-        *self.told_wont_run.get_mut() = None;
+        let last = self.told_wont_run.get_mut();
+        match last.as_mut().and_then(|last| last.unjudged.as_mut()) {
+            Some(unjudged) => unjudged.dropped = true,
+            None => *last = None,
+        }
     }
 
     /// The same, read from the keeps as they are. Keeps that won't read

@@ -8687,11 +8687,15 @@ Scope {
     // Only in normal and visual, where the foot names d and y, and never a row whose
     // verbs are the things inside it (nested), since reading those asks
     // for them: Search Slack's asked Slack with each letter typed, which
-    // Slack allows only a few times a minute.
+    // Slack allows only a few times a minute. One that says its operands
+    // is read all the same, so the foot says d on a row of For You's that
+    // holds rows: a nested row's operands must stay plain fields, made
+    // with none of what it holds, or this reads its inside at every move
+    // onto it, the fault nested keeps out.
     property var selectedActions: ({ row: null, actions: [] })
     function readSelectedActions() {
         const reads = selected && prompt.modal && ["normal", "visual"].includes(prompt.mode)
-            && !selected.nested;
+            && (!selected.nested || typeof selected.operands === "function");
         selectedActions = { row: selected, actions: reads ? actionsOf(selected) : [] };
     }
     // d and y as they stand, worked out again as what they're read from
