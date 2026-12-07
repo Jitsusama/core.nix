@@ -10019,11 +10019,15 @@ impl<S: Store> Shared<S> {
         } else {
             crate::lend::lender::feeds::Hand::Feeds(&fed)
         };
-        self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
         // The lender says what the hand changed in the log itself, in
         // its turn, so two hands that come together are said in the
-        // order they were taken.
-        match self.handed.heard(hands) {
+        // order they were taken; the tokens fed with a hand are taken
+        // within that turn, so they are the ones that came with the
+        // lend that stands.
+        let feeds = || {
+            self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
+        };
+        match self.handed.heard_after(hands, feeds) {
             Heard::NoLend { why, .. } => Err(why),
             _ => Ok(Response::Handed),
         }

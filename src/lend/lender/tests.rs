@@ -609,13 +609,7 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
     );
     // What it is handed says its name as a prefix, as every hand does,
     // so a room on an older build, which knows no `name`, takes it.
-    let handing = lending
-        .lender
-        .looks_at("agents-b1")
-        .handing()
-        .await
-        .expect("the lend reads")
-        .expect("agents-b1 is handed its budget");
+    let handing = budget_of(&lending.lender, "agents-b1").await;
     assert_eq!(
         handing.lend["vms"],
         json!([{"prefix": "agents-b1", "budget": "models", "requests_a_day": 3,
@@ -1428,13 +1422,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     fs::write(lending.folder.path().join("lend.json"), lend.to_string()).expect("the lend");
     lending.spend_watch_says(&proxy(1.0));
 
-    let handing = lending
-        .lender
-        .looks_at("skiff-1")
-        .handing()
-        .await
-        .expect("the lend reads")
-        .expect("skiff-1 is handed its budget");
+    let handing = budget_of(&lending.lender, "skiff-1").await;
     assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
     assert_eq!(
         handing.lend,
@@ -1451,13 +1439,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
         Some(lending.folder.path().to_owned()),
     );
     taking.hand(handing).expect("what is handed is taken");
-    let uncapped = lending
-        .lender
-        .looks_at("wren-1")
-        .handing()
-        .await
-        .expect("the lend reads")
-        .expect("wren-1 is handed its budget");
+    let uncapped = budget_of(&lending.lender, "wren-1").await;
     assert_eq!(
         uncapped.lend["vms"][0]["usd_a_day"],
         serde_json::Value::Null,
@@ -1473,7 +1455,9 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     assert!(why.contains("caps no spend"), "and that stands: {why}");
     assert_eq!(
         lending.lender.looks_at("tern-1").handing().await,
-        Ok(None),
+        Ok(Handed::Nothing(Some(
+            "its lend here names no budget to hand it, so tern-1 borrows each here".to_owned()
+        ))),
         "a vm handed no budget is handed nothing"
     );
 }
@@ -1523,13 +1507,8 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
         "nor while spend-watch is silent: {silent:?}"
     );
     lending.spend_watch_says(&proxy(1.0));
-    let handing = lending
-        .lender
-        .looks_at("skiff-1")
-        .handing()
-        .await
-        .expect("the lend reads")
-        .expect("within its week again, it is handed again");
+    // Within its week again, it is handed again.
+    let handing = budget_of(&lending.lender, "skiff-1").await;
     assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
 }
 
@@ -1569,10 +1548,10 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
     let looked = lending.lender.looks_at("skiff-1");
     fs::write(&file, "{").expect("the lend broken");
     assert_eq!(
-        looked
-            .handing()
-            .await
-            .map(|hands| hands.map(|hands| hands.key)),
+        looked.handing().await.map(|handed| match handed {
+            Handed::Budget(hands) => Some(hands.key),
+            _ => None,
+        }),
         Ok(Some(Key("Bearer room-key".to_owned()))),
         "a hand is made of what its look found, the file not read again"
     );
@@ -1772,11 +1751,14 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
     .lasting(Duration::ZERO);
     handed.sees("osprey", || true);
     let lend = || hands(&relay, "Bearer handed-key");
-    let (anew, lapsed) = ("handed this machine a lend of its own", "had lapsed");
+    let (anew, lapsed) = (
+        "handed this machine a lend of its own",
+        "is past its time as",
+    );
     let until_now = || {
         said_of(
-            "had lapsed, with no word of it from osprey until now, so it held none and \
-             borrowed each from osprey",
+            "is past its time as osprey's next word comes, so it holds none and borrows each \
+             from osprey",
         )
         .len()
     };
@@ -1810,6 +1792,62 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
         order,
         [anew, lapsed, anew, lapsed],
         "each said before the word of what the hand changed"
+    );
+}
+
+// A hand that came as a link came back said the lend before it had
+// lapsed, and that this machine had held none and borrowed each: of a
+// lend that stood, and was lent of, until that hand.
+#[test]
+fn a_hand_as_a_link_comes_back_says_nothing_of_the_time_before_it() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(Duration::ZERO);
+    let linked = Arc::new(AtomicBool::new(false));
+    let seen = linked.clone();
+    handed.sees("osprey", move || seen.load(Relaxed));
+    let lend = || hands(&relay, "Bearer handed-key");
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    assert!(
+        handed.held().is_some(),
+        "with no link reaching osprey it stands on past its time"
+    );
+    assert!(handed.lent_past(Instant::now()).is_some(), "and is lent of");
+    linked.store(true, Relaxed);
+    assert_eq!(
+        handed.heard(lend()),
+        Heard::Lend,
+        "the hand that comes as the link does finds it past its time, and is a lend anew"
+    );
+    let (anew, past, again) = (
+        "osprey handed this machine a lend of its own",
+        "is past its time as osprey's next word comes, so it holds none and borrows each",
+        "this machine heard from osprey again",
+    );
+    let said = crate::lines::said();
+    let order: Vec<&str> = said
+        .iter()
+        .filter_map(|line| {
+            [anew, past, again]
+                .into_iter()
+                .find(|words| line.contains(words))
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [anew, past, again, anew],
+        "it says what it finds, then what was lent of it apart, then the lend: {said:?}"
+    );
+    assert!(
+        said_of("held none").is_empty() && said_of("borrowed each").is_empty(),
+        "and of the time before it nothing, when this machine held that lend: {said:?}"
     );
 }
 
@@ -1900,12 +1938,14 @@ fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
             Heard::Lend
         );
         let together = std::sync::Barrier::new(8);
-        let answers: Vec<Heard> = std::thread::scope(|scope| {
+        // Each hand with the lines its own thread said, which the log
+        // holds a thread apart: the lines are what a hand leaves.
+        let answers: Vec<(Heard, Vec<String>)> = std::thread::scope(|scope| {
             let taking: Vec<_> = (0..8)
                 .map(|_| {
                     scope.spawn(|| {
                         together.wait();
-                        handed.heard(Hands::taken_back())
+                        (handed.heard(Hands::taken_back()), crate::lines::said())
                     })
                 })
                 .collect();
@@ -1914,13 +1954,127 @@ fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
                 .map(|taken| taken.join().expect("a hand is taken"))
                 .collect()
         });
-        let count = |heard: &Heard| answers.iter().filter(|answer| *answer == heard).count();
+        let count = |heard: &Heard| answers.iter().filter(|(answer, _)| answer == heard).count();
         assert_eq!(
             (count(&Heard::TakenBack), count(&Heard::NoneAgain)),
             (1, 7),
             "round {round}: {answers:?}"
         );
+        for (answer, said) in &answers {
+            let took_back = said
+                .iter()
+                .filter(|line| line.contains("took back the lend it handed this machine"))
+                .count();
+            assert_eq!(
+                (said.len(), took_back),
+                if *answer == Heard::TakenBack {
+                    (1, 1)
+                } else {
+                    (0, 0)
+                },
+                "round {round}: the one that found it standing says so, once, and the rest say \
+                 nothing: {said:?}"
+            );
+        }
     }
+}
+
+// The tokens fed with a hand were written before its turn, so of two
+// hands that came together one's lend could stand beside the other's
+// feeds. What a hand does first is done within its turn, before its
+// lend is held.
+#[test]
+fn what_a_hand_does_first_is_done_within_its_turn() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
+    let mut first = None;
+    let heard = handed.heard_after(hands(&relay, "Bearer handed-key"), || {
+        first = Some((
+            handed.hearing.try_lock().is_err(),
+            handed.handed_at().is_none(),
+        ));
+    });
+    assert_eq!(heard, Heard::Lend);
+    assert_eq!(
+        first,
+        Some((true, true)),
+        "done once, the turn held and the lend not yet"
+    );
+    let reads_a_file = Lender::new(
+        folder.path().join("lend.json"),
+        Vec::new(),
+        folder.path().join("state"),
+        None,
+    );
+    let mut done = false;
+    assert!(matches!(
+        reads_a_file.heard_after(hands(&relay, "Bearer handed-key"), || done = true),
+        Heard::NoLend { stood: false, .. }
+    ));
+    assert!(
+        done,
+        "one that reads its own file takes no turn, and does it all the same"
+    );
+}
+
+// Pins of which looks take the hands' turn: one that finds a lend
+// standing, or over, takes none, so no lend asked waits on a hand; the
+// one that finds it past its time weighs it again within the turn, and
+// so ends no lend a hand replaced while it waited.
+#[test]
+fn a_look_takes_the_hands_turn_only_to_end_a_lend() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Arc::new(
+        Lender::handed_in(
+            folder.path().join("handed"),
+            folder.path().to_owned(),
+            Some(folder.path().to_owned()),
+        )
+        .lasting(HOUR),
+    );
+    // Whether the turn was held each time it was asked how osprey is
+    // seen, which each weighing asks once.
+    let in_turn = Arc::new(Mutex::new(Vec::new()));
+    let (asked, lender) = (in_turn.clone(), Arc::downgrade(&handed));
+    handed.sees("osprey", move || {
+        if let Some(lender) = lender.upgrade() {
+            asked
+                .lock()
+                .expect("the turns noted")
+                .push(lender.hearing.try_lock().is_err());
+        }
+        true
+    });
+    let turns = || std::mem::take(&mut *in_turn.lock().expect("the turns noted"));
+    let before = Instant::now();
+    assert_eq!(
+        handed.heard(hands(&relay, "Bearer handed-key")),
+        Heard::Lend
+    );
+    assert_eq!(turns(), [true], "a hand weighs what stood in its turn");
+    let at = handed.handed_at().expect("it holds the lend");
+    assert!(handed.held_at(at + nearly(HOUR)).is_some());
+    assert_eq!(turns(), [false], "a look that finds it standing takes none");
+    assert!(
+        handed.stands_in_turn(before, Finds::ALook).is_some(),
+        "a look from before it was handed, as one that waited its turn while a hand replaced \
+         what it found, weighs it again and leaves it standing"
+    );
+    assert_eq!(turns(), [false], "asked here with no turn held");
+    assert!(handed.held_at(at + HOUR).is_none(), "past its time it ends");
+    assert_eq!(
+        turns(),
+        [false, true],
+        "found past its time with no turn, and weighed again within one, where it ends"
+    );
+    assert!(handed.held_at(at + HOUR + MINUTE).is_none());
+    assert_eq!(turns(), [false], "one over takes none either");
 }
 
 // A pin: what is no lend, where none stood, says nothing, so it doesn't
@@ -2244,6 +2398,15 @@ impl Seen {
         self.lender
             .hand(Hands::taken_back())
             .expect("a take-back is taken");
+    }
+}
+
+/// The budget `lender` hands `machine` now, its key had: for a test of
+/// a machine that is handed one.
+async fn budget_of(lender: &Lender, machine: &str) -> Hands {
+    match lender.looks_at(machine).handing().await {
+        Ok(Handed::Budget(hands)) => hands,
+        other => panic!("{machine} is handed its budget, not {other:?}"),
     }
 }
 

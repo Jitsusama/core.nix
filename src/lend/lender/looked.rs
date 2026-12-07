@@ -23,6 +23,19 @@ pub enum Hand {
     Nothing(Option<String>),
 }
 
+/// What a look hands one machine, its key asked for
+/// ([`Looked::handing`]): one answer, so nobody asks whether it is
+/// handed a budget and then what that budget is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Handed {
+    /// Its budget: the lend and the key with it.
+    Budget(Hands),
+    /// Its budget, had its key been had, and why it wasn't.
+    Keyless(String),
+    /// Nothing, as [`Hand::Nothing`] says.
+    Nothing(Option<String>),
+}
+
 /// What a look finds to hand one machine.
 enum ToHand {
     /// The key command and the lend it is handed.
@@ -78,21 +91,26 @@ impl Looked {
     /// look found it: a lend naming the machine alone, with its budget's
     /// paths, prices and upstream as the file said them, the day's most
     /// it may make and spend, and the key that budget's command prints
-    /// here now. None where the look found it handed nothing.
+    /// here now. Where that key can't be had it says why, apart from
+    /// a machine the look found handed nothing, since a key not had
+    /// leaves what was handed standing.
     ///
     /// # Errors
     ///
-    /// As [`Self::hand`], or when the key can't be had.
-    pub async fn handing(self) -> Result<Option<Hands>, String> {
-        let ToHand::Budget(command, lend) = self.found.map_err(Unhanded::into_why)? else {
-            return Ok(None);
+    /// As [`Self::hand`].
+    pub async fn handing(self) -> Result<Handed, Unhanded> {
+        let (command, lend) = match self.found? {
+            ToHand::Budget(command, lend) => (command, lend),
+            ToHand::Nothing(why) => return Ok(Handed::Nothing(why)),
         };
-        let key = key(&command).await.map_err(|refusal| refusal.why)?;
-        Ok(Some(Hands {
-            lend,
-            key: Key(key),
-            feeds: Vec::new(),
-        }))
+        Ok(match key(&command).await {
+            Ok(key) => Handed::Budget(Hands {
+                lend,
+                key: Key(key),
+                feeds: Vec::new(),
+            }),
+            Err(refusal) => Handed::Keyless(refusal.why),
+        })
     }
 }
 

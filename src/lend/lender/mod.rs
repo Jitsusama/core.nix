@@ -28,6 +28,7 @@ mod health;
 mod kept;
 mod looked;
 mod named;
+mod noted;
 mod plain_file;
 mod spend;
 #[cfg(test)]
@@ -59,7 +60,7 @@ use named::{Named, Vm, Whom};
 use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
 
 pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
-pub use looked::{Hand, Looked};
+pub use looked::{Hand, Handed, Looked};
 
 /// How much of its day's most a machine lends the rooms beside it, of
 /// what it was handed: until its day, its own lends and theirs, has
@@ -572,7 +573,7 @@ pub struct Lender {
     hearing: Mutex<()>,
     /// Why each machine was last said to be handed nothing here
     /// ([`Self::notes_anew`]).
-    noted: Mutex<BTreeMap<String, String>>,
+    noted: Mutex<noted::Reasons>,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -779,9 +780,19 @@ impl Lender {
     /// runtime folder: it replaces what was handed with nothing, so it
     /// fails closed, said once as it goes rather than each time after.
     pub fn heard(&self, hands: Hands) -> Heard {
+        self.heard_after(hands, || ())
+    }
+
+    /// Takes `hands` as [`Self::heard`] does, doing `first` within the
+    /// same turn before it: what else a hand carries, as the tokens
+    /// fed with it, is taken so in the order the hands are, and no
+    /// hand's lend is kept beside another's feeds. A lender that reads
+    /// its own file takes no turn, and does `first` all the same.
+    pub fn heard_after(&self, hands: Hands, first: impl FnOnce()) -> Heard {
         use std::sync::atomic::Ordering::Relaxed;
 
         let Source::Handed(held) = &self.source else {
+            first();
             return Heard::NoLend {
                 why: "this machine lends as its own file says, and is handed nothing".to_owned(),
                 stood: false,
@@ -791,6 +802,7 @@ impl Lender {
             .hearing
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        first();
         let now = Instant::now();
         let stood = self.stands_in_turn(now, Finds::AHand).is_some();
         let (handed, refused) = if hands.is_taken_back() {
@@ -890,23 +902,17 @@ impl Lender {
     /// Whether `why` is another reason `machine` is handed nothing than
     /// the one last said of it here, which it notes: so the log says a
     /// reason once for this lender, whichever link asks, and not again
-    /// at each link-up. Past [`NOTED_MOST`] machines no other is noted
-    /// and none is forgotten, so the reasons kept never grow without
-    /// end, and a machine past them is said anew each time it is
-    /// asked: its link keeps what it said last itself, so that is once
-    /// a link-up and never once a look.
+    /// at each link-up. Past [`NOTED_MOST`] machines the one noted
+    /// longest ago is forgotten for another, so the reasons kept never
+    /// grow without end and a machine that never links again holds no
+    /// place among them. One forgotten is said anew when next asked:
+    /// its link keeps what it said last itself, so that is once a
+    /// link-up and never once a look.
     pub fn notes_anew(&self, machine: &str, why: &str) -> bool {
-        let mut noted = self
-            .noted
+        self.noted
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if noted.get(machine).is_some_and(|said| said == why) {
-            return false;
-        }
-        if noted.len() < NOTED_MOST || noted.contains_key(machine) {
-            noted.insert(machine.to_owned(), why.to_owned());
-        }
-        true
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .anew(machine, why)
     }
 
     /// Forgets why `machine` was last handed nothing, as it is handed a
@@ -916,7 +922,7 @@ impl Lender {
         self.noted
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(machine);
+            .none(machine);
     }
 
     /// Keeps `held` through its node's start in place of what was kept,
@@ -989,9 +995,11 @@ impl Lender {
     /// since a hand taken while a look waited its turn stands.
     ///
     /// One that ended with a link reaching the machine that handed it,
-    /// which sent no word, is said once, as lapsed: by a look as having
-    /// no word since, and by the hand that `finds` it as having had
-    /// none until now, since that hand is the word. One that ended a
+    /// which sent no word, is said once: by a look as lapsed with no
+    /// word since, and by the hand that `finds` it as past its time as
+    /// that hand, the next word, comes. A hand says no more of the time
+    /// before it than that, since a lend a link came back to stood, and
+    /// was lent of, until the hand found it. One that ended a
     /// day on with no link says what was lent of it past its time.
     /// Either leaves the log's last word that it holds none, so a
     /// take-back after adds no line.
@@ -1039,8 +1047,8 @@ impl Lender {
                 spelt(ago)
             ),
             (None, Finds::AHand) => said!(
-                "mycelium: what {from} handed this machine {} ago had lapsed, with no word \
-                 of it from {from} until now, so it held none and borrowed each from {from}",
+                "mycelium: what {from} handed this machine {} ago is past its time as \
+                 {from}'s next word comes, so it holds none and borrows each from {from}",
                 spelt(ago)
             ),
         }
