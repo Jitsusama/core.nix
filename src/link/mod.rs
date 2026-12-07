@@ -38514,6 +38514,119 @@ mod tests {
         }
     }
 
+    /// `hello` as an end from before a quest's view says it: with no
+    /// word of whether it reads one.
+    fn before_views(hello: Hello) -> Hello {
+        let mut said = serde_json::to_value(hello).expect("a hello is written");
+        let _ = said.as_object_mut().and_then(|said| said.remove("views"));
+        serde_json::from_value(said).expect("an older hello is read")
+    }
+
+    /// An ask for the open view of `quest`.
+    fn view_asked(ask: u64, quest: &str) -> Frame {
+        Frame::Hypha {
+            ask,
+            quest: quest.to_owned(),
+            document: Some("open".to_owned()),
+            by: "5e551011".to_owned(),
+        }
+    }
+
+    // Our council 000102: an end from before a quest's view can't read
+    // the answer to one and ends its link there, so a room whose node
+    // took a build while its end stayed the older one would have lost
+    // its link at every view. An end is answered a view only where it
+    // said it reads one, and is refused in words an older end reads.
+    #[tokio::test]
+    async fn a_view_is_answered_no_end_that_never_said_it_reads_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let given = "QEST-20261124-SKIFF1";
+        // What skiff answers tern, whose end says `hello`, for a view
+        // of the quest it was given, and what skiff's node heard.
+        let answered_to = |name: &str, hello: Hello| {
+            let kept = dir.path().join(name);
+            let here = quests_given_to_tern(&kept, &[given]);
+            let starting = steering(&kept);
+            let mut asks = quests_node(&starting.node);
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            tokio::spawn(async move {
+                let worker = Connection {
+                    worker: true,
+                    ..connection(reading, writing)
+                };
+                run(
+                    Memory::default(),
+                    &realm("skiff"),
+                    worker,
+                    Some(here),
+                    Some(starting),
+                )
+                .await
+            });
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut frames = tern_opens_taking(true);
+            frames[0] = Frame::Hello(hello);
+            frames.extend([view_asked(1, given), quest_asked(2, given)]);
+            async move {
+                says(&mut far_writing, &frames).await;
+                let mut lines = BufReader::new(far_reading).lines();
+                let mut answers = started_for(&mut lines, &[1, 2]).await;
+                let first = asks.recv().await.expect("skiff's node is asked");
+                (answers.remove(&1), first)
+            }
+        };
+
+        let (answer, heard) = answered_to("older", before_views(realm("tern").hello())).await;
+        assert_eq!(
+            answer,
+            Some(Err(
+                "tern's link is too old to read a quest's view".to_owned()
+            )),
+            "an end that never said it reads a view is refused one, in words"
+        );
+        assert!(
+            matches!(&heard, crate::wire::Request::Hypha { document: None, .. }),
+            "and skiff's node hears only the ask that followed it: {heard:?}"
+        );
+
+        let (answer, heard) = answered_to("newer", realm("tern").hello()).await;
+        assert!(
+            matches!(&heard, crate::wire::Request::Hypha { document: Some(name), .. } if name == "open"),
+            "an end that said so has its view asked of skiff's node: {heard:?}"
+        );
+        assert!(
+            matches!(&answer, Some(Err(why)) if why.contains("gave no view")),
+            "whose answer here, a record alone, crosses as no view: {answer:?}"
+        );
+    }
+
+    // And none is asked of such an end: its node may be newer than it,
+    // and a view that node answered is one its end can't hand back.
+    #[test]
+    fn a_view_is_asked_of_no_end_that_never_said_it_reads_one() {
+        let asked = |document: Option<&str>| Asked::Hypha {
+            quest: "QEST-20261124-SKIFF1".to_owned(),
+            document: document.map(str::to_owned),
+            by: "5e551011".to_owned(),
+        };
+        let newer = realm("kestrel").hello();
+        let older = before_views(realm("kestrel").hello());
+        assert_eq!(cannot_carry(&asked(Some("open")), &newer), None);
+        assert_eq!(
+            cannot_carry(&asked(Some("open")), &older),
+            Some("answer a quest's view"),
+            "an end that doesn't say it reads a view is asked none"
+        );
+        for document in [None, Some("README.md"), Some("open.md")] {
+            assert_eq!(
+                cannot_carry(&asked(document), &older),
+                None,
+                "it is still asked a quest's record and any document: {document:?}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_quest_is_answered_for_a_machine_made_and_for_no_peer_nor_an_end_yet_to_declare() {
         let dir = tempfile::tempdir().expect("a temporary folder");

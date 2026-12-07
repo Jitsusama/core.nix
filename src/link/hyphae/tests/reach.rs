@@ -370,6 +370,12 @@ fn saying_node(socket: &Path, document: Value) -> mpsc::UnboundedReceiver<Reques
     })
 }
 
+/// What skiff's link refuses its node's answer to a view's word with
+/// where that is no view: in words that send nobody to ask again, since
+/// no second ask mends a node's build (our council 000102).
+const NO_VIEW: &str = "skiff's node gave no view of the quest, as one of a build from before \
+                       the view gives none";
+
 // Joel, 6 December: "we ultimately need to have a way for any cell to
 // be able to get information it needs". An end was answered only for
 // a quest it was given, or one under it, so a cell on a room read
@@ -451,7 +457,7 @@ async fn a_view_is_answered_of_a_quest_the_end_doesnt_reach_and_no_other_name_is
     );
     assert_eq!(
         next(&mut answers).await,
-        Err("skiff's node gave no view of the quest; ask again".to_owned()),
+        Err(NO_VIEW.to_owned()),
         "a document's words cross for no view"
     );
 
@@ -472,7 +478,7 @@ async fn a_view_is_answered_of_a_quest_the_end_doesnt_reach_and_no_other_name_is
         );
         assert_eq!(
             next(&mut answers).await,
-            Err("skiff's node gave no view of the quest; ask again".to_owned()),
+            Err(NO_VIEW.to_owned()),
             "nothing but a view crosses for one: {document}"
         );
     }
