@@ -6044,15 +6044,27 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written
     /// on the other machine apart from what this one last held of it,
     /// where this machine holds no copy of the file, as of one it holds
-    /// no longer, and where the other's now is.
+    /// no longer, where the other's now is, and what would make it
+    /// the file, said as a choice and never as an order: copied into
+    /// place as the other machine holds it, it has that machine's
+    /// bytes, which makes the two one file, and being newer than
+    /// what this machine last held it is taken over that by every
+    /// machine that still keeps it; written otherwise, the two are
+    /// written apart as any two are, and no end is promised to keep
+    /// its own. Each later write there is told so too, naming its
+    /// own copy, so the one to copy is the last told of.
     fn came_beside(&mut self, id: &str, key: &str, beside: &str) {
         self.tell(
             id,
             &format!(
                 "{key} of {id} was written on {other} apart from what {here} last held of it, \
                  and {here} holds no copy of it now. {other}'s is on {here} as {beside}, \
-                 beside where the file would be: read it, and write the file again on {here} \
-                 if it should stand there.",
+                 beside where the file would be: read it. If it should be the file, copy it \
+                 into place on {here} as {other} holds it now: it is then the file on both \
+                 machines, over what {here} last held wherever another machine still keeps \
+                 that. If the file is written on {here} otherwise, the two settle as any two \
+                 written apart do. What {other} writes of it meanwhile goes beside in its \
+                 turn, and is told as this is.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -6382,12 +6394,24 @@ impl Exchange {
         (quest, shared): (&Quest, &Shared),
         theirs: &State,
     ) -> bool {
+        // The copy this link put it under, or found it held by, is
+        // asked for by its name alone. Only a link with no word of
+        // one reads each copy beside, whole, for its content.
         let put = self.beside_as.get(&(id.to_owned(), key.to_owned()));
+        let stands = |at: &String| {
+            let at = Shared {
+                place: shared.place,
+                path: at.clone(),
+            };
+            matches!(quest.seen_of(&at), Ok(Some(_)))
+        };
+        if put.is_some_and(|(hash, at)| *hash == theirs.hash && stands(at)) {
+            return true;
+        }
         let there = quest.copies_beside(shared, &self.other);
-        there.iter().any(|(name, held)| {
-            Some(&held.hash) == theirs.hash.as_ref()
-                || put.is_some_and(|(hash, at)| *hash == theirs.hash && at == name)
-        })
+        there
+            .iter()
+            .any(|(_, held)| Some(&held.hash) == theirs.hash.as_ref())
     }
 
     /// Whether file `key` of quest `id`, held here no longer, is passed
@@ -12241,8 +12265,8 @@ fn says_held_no_longer(id: &str, away: &[String]) {
     said!(
         "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
          was taken away whole from this machine, so none is said deleted, and each comes \
-         back as a machine that may write it here, which a worker may not, next says it \
-         holds it as it was held here, or newer",
+         back as a machine that may write it here, which a worker this machine gave the \
+         quest may not, next says it holds it as it was held here, or newer",
         away.len(),
         folders_of(away),
     );

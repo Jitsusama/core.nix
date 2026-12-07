@@ -6081,9 +6081,11 @@ each was last held at. An ask for one is answered under that hash
 with no body, as before. One there again is taken up from that
 state, so the same file is no change and one written anew is newer
 than the copies other machines kept. Each comes back from a machine
-that may write it here, which a worker never is of a scratch file,
-and that holds it as it was held here, or newer, as that machine
-next says so, as it does when a link to it is next made. A copy of
+that may write it here and that holds it as it was held here, or
+newer, as that machine next says so, as it does when a link to it
+is next made. A worker this machine gave the quest never may, of a
+scratch file; a worker beside this one may, of its own folder of a
+handover. A copy of
 the very content last held here is taken whatever its version, and
 whatever is entered of the file has seen what was last held. A
 copy older than that, or a deletion made apart from it, is not
@@ -6091,7 +6093,13 @@ taken, and the log says so once a quest a link. A copy written
 apart from it is asked for and put beside where the file would be,
 by the end that holds the file no longer, whichever end settles
 copies written apart: no entry is made of the file, and the copy
-isn't asked again while one beside holds it. The two don't settle
+isn't asked again while one beside holds it. The quest's sessions
+are told where it is, that this machine holds no copy of its own,
+and that if it is copied into place as the other machine holds
+it, it becomes the file on both, over what this machine last held
+wherever another still keeps that, where one written otherwise
+settles with the other machine's as any two written apart do. The
+two don't settle
 while the file is held here no longer: each later write of that
 copy is asked for and put beside in its turn, as copies beside
 are, and the quest's sessions are told of each. A worker beside
