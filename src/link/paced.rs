@@ -523,11 +523,7 @@ mod tests {
         let body = Arc::new(json!({"session": "16V6F4", "step": "b"}));
         let plain = pacing.read("16V6F4", &body, false);
         assert_ne!(plain, pacing.read("16V6F4", &body, true));
-        assert!(
-            Arc::ptr_eq(&plain, &pacing.read("16V6F4", &body, false)) || {
-                *plain == *pacing.read("16V6F4", &body, false)
-            }
-        );
+        assert_eq!(plain, pacing.read("16V6F4", &body, false));
     }
 
     #[test]
