@@ -542,9 +542,9 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "--rooms-owner",
             "R ",
             "--realm",
-            "work",
+            " work",
             "--no-room",
-            "main",
+            "main ",
             "--no-room",
             "laptop",
             "--seats",
@@ -599,6 +599,9 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
         ],
         &["--lead", "L", "--rooms-owner", "R", "--keeper", "=B"],
         &["--lead", "L", "--rooms-owner", "R", "--sideways", "x"],
+        // Only spaces is no session, as none given is.
+        &["--lead", "  ", "--rooms-owner", "R"],
+        &["--lead", "L", "--rooms-owner", " "],
     ] {
         assert!(
             asking(words(wrong).into_iter()).is_err(),
