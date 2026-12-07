@@ -1145,6 +1145,18 @@ impl Homed {
         matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker)
     }
 
+    /// Whether a word said on this end's machine may come back under
+    /// a worker's label ([`said_back`]): only an end that hears a
+    /// machine as a worker keeps its word so, and none hears a lasting
+    /// machine as one. A lasting machine marks nothing it hears
+    /// ([`Self::marks_heard`]), so it can't tell a word it heard from
+    /// one said on it, and the label read as said back would let
+    /// another machine's word, labelled as said here, be counted with
+    /// no id (round council-20261207T062327401-000067, F42, F51, F57).
+    const fn may_be_kept_as_a_workers(&self) -> bool {
+        !matches!(self.here, Here::Lasting)
+    }
+
     /// Whether this end tells the other of no more than
     /// [`stubs::MOST_FROM`] of its machine's sessions: it declares itself
     /// a worker, and the other end did too, or has yet to say its
@@ -5572,7 +5584,8 @@ impl<S: Store> End<S> {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
             // Read before the mark is struck: a word this machine heard
             // over a link is no word said here, whatever label it lacks.
-            let here = (!heard_over_a_link(&held)).then_some(self.here.as_str());
+            let here = (self.homed.may_be_kept_as_a_workers() && !heard_over_a_link(&held))
+                .then_some(self.here.as_str());
             let held = unmarked(held);
             if held == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
@@ -11827,9 +11840,10 @@ fn unmarked(mut body: Value) -> Value {
 /// is this machine's own over a word it heard over a link, which is
 /// given no `here`: that says another machine's word was said here
 /// (round council-20261207T053536400-000065, F22, F24, F32, F36). A
-/// machine that marks nothing it hears ([`Homed::marks_heard`]) can't
-/// tell such a word from one said on it, and takes the label for
-/// either.
+/// lasting machine marks nothing it hears and can't tell such a word
+/// from one said on it, and is given no `here` either, since no end
+/// keeps its word as a worker's
+/// ([`Homed::may_be_kept_as_a_workers`]).
 fn said_back(held: &Value, body: &Value, here: Option<&str>) -> bool {
     let plain = |said: &Value| {
         let mut said = unmarked(said.clone());

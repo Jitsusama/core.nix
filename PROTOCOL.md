@@ -3114,13 +3114,18 @@ Three seams shape a link:
   minutes. The count is said with the next such line; or by itself
   at the first keep of the link's, one each minute, once ten minutes
   are up with no such line, so a burst that stops is dated within
-  eleven minutes of its first line; or as the link ends. An end of a
+  eleven minutes of its first line where the link's keeps run on
+  time; or as the link ends. An end of a
   worker older than the rule that it passes on no word it heard says
   back each word it is told, and a line for each was 1,038 in six
   minutes on one home. Other words under an id held as another's
   word, said on another worker or by no worker, are a try at writing
   over that word: each is named in the log as it comes, with whose
-  word it is kept as, and none is counted. A worker a label names is
+  word it is kept as, and none is counted. So is a word that comes
+  back to a lasting machine labelled as said on it: no end keeps a
+  lasting machine's word as a worker's, and such a machine marks
+  nothing it hears, so it can't tell a word it heard from one said
+  on it. A worker a label names is
   shown there no longer than any word another end chose is. One
   still waiting here whose
   words this node came to hold is let go too once its sender's
