@@ -403,6 +403,28 @@ ran=$(start "")
 [[ $ran == "taken "* ]] || fail "with a count left over it ran: $ran"
 [ ! -e "$links/mycelium.started" ] || fail "a count left with no trial stayed"
 
+# A word left with no trial, by a node from before the word or a hand
+# going back: taken away, so a later take of the build it names isn't
+# read as asking a passing it never asked.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$taken" "$links/mycelium.onward"
+ran=$(start "")
+[[ $ran == "before "* ]] || fail "with a word left over it ran: $ran"
+[ ! -L "$links/mycelium.onward" ] || fail "a word left with no trial stayed"
+
+# One that can't be taken away, here a folder in its place: said, and
+# the node starts all the same.
+fresh
+ln -s "$before" "$links/mycelium"
+mkdir -p "$links/mycelium.onward/full"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word left with no trial that wouldn't go started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "before "* ]] || fail "with a word that wouldn't go it ran: $ran"
+[[ $said == *"couldn't take away a word left with no trial"* ]] ||
+	fail "a word left with no trial that wouldn't go went unsaid: $said"
+
 # A first start: no state folder at all, so its own build, told so.
 rm -rf "$work/state" "$work/ran"
 ran=$(start "")
@@ -429,6 +451,9 @@ code=0
 fresh
 help=$("$starts" --help)
 [[ $help == "starts-its-link "* ]] || fail "its help opened: ${help%%$'\n'*}"
+# Going back by hand takes the word away too, or it stands on.
+[[ $help == *"links/mycelium.onward"* ]] ||
+	fail "its help names no word to remove in going back by hand"
 [ ! -e "$work/ran" ] || fail "asking for its help started a node"
 
 echo "starts-its-link: every case held"
