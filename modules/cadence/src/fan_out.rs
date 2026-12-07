@@ -198,6 +198,10 @@ pub struct State {
     /// Since when rows unread alone have held that spell.
     #[serde(default)]
     runs_unproven: Option<Value>,
+    /// What this read's rows unread held or let go, for the run's own
+    /// line: never kept, and taken from here once the records are read.
+    #[serde(skip)]
+    noted: Vec<String>,
 }
 
 /// What `cadence fan-out` was asked.
@@ -276,10 +280,10 @@ fn seconds(at: &Value) -> Option<i64> {
     }
 }
 
-/// What rows unread did to a spell said to the lead, for the run to
-/// say on stderr: a spell that stays said with fewer than three known
-/// to cost, or one that ends with three still possible, would else
-/// read as the signal's own fault.
+/// What rows unread did to a spell said to the lead, for the run's
+/// own line: a spell that stays said with fewer than three known to
+/// cost, or one that ends with three still possible, would else read
+/// as the signal's own fault.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Unproven {
     /// They hold it, under a day since they first did alone.
@@ -289,13 +293,13 @@ enum Unproven {
 }
 
 impl Unproven {
-    /// Says it of the spell `what` names, on stderr.
-    fn say(self, what: &str) {
+    /// It, said of the spell `what` names.
+    fn note(self, what: &str) -> String {
         let did = match self {
             Self::Holds => "is held by rows with a part unread",
-            Self::Outlasted => "ended: rows with a part unread alone had held it a day",
+            Self::Outlasted => "ended, rows with a part unread alone having held it a day",
         };
-        eprintln!("cadence fan-out: the spell of {what} said to the lead {did}");
+        format!("the spell of {what} said to the lead {did}")
     }
 }
 
@@ -343,19 +347,35 @@ fn began(kept: Option<&Value>, now: i64) -> i64 {
 /// nameless after it. Words unfound for a day are forgotten, so a row
 /// that comes and goes keeps the day it began with, and what is kept
 /// is no more than a day's rows. Rows with the same words share a day.
+/// With it comes how many rows' days ran out at this read, which is
+/// when what they held may be said again.
 fn holds_all(
     found: &mut BTreeMap<String, Value>,
     unnamed: impl Iterator<Item = String>,
     now: i64,
-) -> bool {
-    let mut holds = false;
+) -> (bool, usize) {
+    let (mut holds, mut ran_out) = (false, 0);
     for words in unnamed {
-        let first = found.get(&words).map_or(now, |kept| met(kept, now).0);
-        holds |= now - first < UNPROVEN;
+        let (first, last) = found.get(&words).map_or((now, now), |kept| met(kept, now));
+        if now - first < UNPROVEN {
+            holds = true;
+        } else if last - first < UNPROVEN {
+            ran_out += 1;
+        }
         found.insert(words, Value::from(vec![first, now]));
     }
     found.retain(|_, kept| now - met(kept, now).1 < UNPROVEN);
-    holds
+    (holds, ran_out)
+}
+
+/// The run's own note of `rows` whose day of holding everything said
+/// of the `table` ran out at this read, or nothing where none did.
+fn let_go(rows: usize, table: &str) -> Option<String> {
+    (rows > 0).then(|| {
+        format!(
+            "a day on, {rows} of the rows naming nothing let go of what was said of the {table}"
+        )
+    })
 }
 
 /// When words kept by [`holds_all`] were first and last found: this
@@ -579,6 +599,7 @@ fn further(
             Err(why) => read_as.push(format!("the runs asked for went unread: {why}")),
         }
     }
+    read_as.append(&mut state.noted);
     (due, read_as)
 }
 

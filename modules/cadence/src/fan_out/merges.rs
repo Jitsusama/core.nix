@@ -35,7 +35,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::copies::{Row, cell, copied, worded};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, holds_all, lapse, stamped};
+use super::{COSTS_THE_LEAD_AT, Line, Look, State, holds_all, lapse, let_go, stamped};
 
 /// The first name of the table's header.
 const FIRST: &str = "change";
@@ -208,7 +208,8 @@ pub fn lines(
         .iter()
         .filter(|row| nameless(row))
         .map(|row| worded(row, &STAYS));
-    let unnamed = holds_all(&mut state.merges_unnamed, rows_unnamed, look.now);
+    let (unnamed, ran_out) = holds_all(&mut state.merges_unnamed, rows_unnamed, look.now);
+    state.noted.extend(let_go(ran_out, "merge requests"));
     state.merges.retain(|kept, _| {
         unnamed
             || held.contains(kept)
@@ -280,9 +281,10 @@ fn queue(look: &Look, waits: &[Wait], may_stand: usize, state: &mut State) -> Op
     if standing.len() < COSTS_THE_LEAD_AT {
         let counted = (standing.len(), may_stand);
         let (spell, unproven) = (&mut state.queue_stood, &mut state.queue_unproven);
-        if let Some(did) = lapse(spell, unproven, counted, look.now) {
-            did.say("three merge requests standing");
-        }
+        let did = lapse(spell, unproven, counted, look.now);
+        state
+            .noted
+            .extend(did.map(|did| did.note("three merge requests standing")));
         return None;
     }
     state.queue_unproven = None;

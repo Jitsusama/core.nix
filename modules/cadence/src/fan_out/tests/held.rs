@@ -29,6 +29,11 @@ fn a_run_whose_state_went_unread_holds_the_spell_of_three_waiting() {
         blind.is_empty() && state.runs_waited.is_some(),
         "an ask whose state went unread ended the spell of three: {blind:?}"
     );
+    assert_eq!(
+        state.noted,
+        ["the spell of three runs waiting said to the lead is held by rows with a part unread"],
+        "the hold wasn't noted for the run's own line"
+    );
     let seen = runs::lines(&scene.look(NOW + 1200), &three, &mut state);
     assert_eq!(
         seen,
@@ -139,6 +144,11 @@ fn a_run_row_naming_no_ask_holds_what_was_said_a_day_and_no_longer() {
         "a row naming no ask held what was said past a day: {:?}",
         state.runs
     );
+    assert_eq!(
+        state.noted,
+        ["a day on, 1 of the rows naming nothing let go of what was said of the runs asked for"],
+        "the day's running out wasn't noted once, when it did"
+    );
     let anew = runs::lines(&scene.look(from + 86_460), &road, &mut state);
     assert_eq!(
         told(&anew),
@@ -211,6 +221,9 @@ fn a_request_row_naming_no_change_holds_what_was_said_a_day_and_no_longer() {
         "a row naming no change held what was said past a day: {:?}",
         state.merges
     );
+    let ran_out = "a day on, 1 of the rows naming nothing let go of what was said of the merge \
+                   requests";
+    assert_eq!(state.noted, [ran_out], "the day's running out wasn't noted");
     let anew = merges::lines(&scene.look(from + 86_460), &queue, &hubs, &mut state);
     let later = merges::lines(&scene.look(from + 2 * 86_400), &queue, &hubs, &mut state);
     assert!(
@@ -269,9 +282,17 @@ fn the_runs_own_line_counts_the_asks_in_a_state_it_doesnt_know() {
         runs: Some(table_at),
         ..Asked::default()
     };
-    let mut state = State::default();
+    // What the rows' readers noted goes on the same line, and is taken.
+    let mut state = State {
+        noted: vec!["a spell is held".to_owned()],
+        ..State::default()
+    };
     let look = Scene::new();
     let (due, read_as) = further(&unit, &look.look(NOW), &mut state, Err("unasked"));
+    assert!(
+        read_as.last().is_some_and(|last| last == "a spell is held") && state.noted.is_empty(),
+        "what was noted didn't end the run's line, or was kept: {read_as:?}"
+    );
     let wanted = "3 runs asked for read, 1 of them with a part unread, 1 in a state it \
                   doesn't know";
     assert!(

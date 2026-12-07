@@ -43,7 +43,9 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::copies::{Row, cell, table, there, worded};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holds_all, lapse, stamped};
+use super::{
+    COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holds_all, lapse, let_go, stamped,
+};
 
 /// The first name of the table's header.
 const FIRST: &str = "set";
@@ -223,7 +225,8 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .copied()
         .filter(|row| said(row, "set").is_none())
         .map(|row| worded(row, &STAYS));
-    let all = holds_all(&mut state.runs_unnamed, unnamed, look.now);
+    let (all, ran_out) = holds_all(&mut state.runs_unnamed, unnamed, look.now);
+    state.noted.extend(let_go(ran_out, "runs asked for"));
     state.runs.retain(|kept, _| {
         let set = kept.strip_suffix(":refused").unwrap_or(kept);
         all || held.contains(&set) || asks.iter().any(|ask| ask.key == *kept)
@@ -278,9 +281,10 @@ fn many(look: &Look, waiting: &[&str], may_wait: usize, state: &mut State) -> Op
     if waiting.len() < COSTS_THE_LEAD_AT {
         let counted = (waiting.len(), may_wait);
         let (spell, unproven) = (&mut state.runs_waited, &mut state.runs_unproven);
-        if let Some(did) = lapse(spell, unproven, counted, look.now) {
-            did.say("three runs waiting");
-        }
+        let did = lapse(spell, unproven, counted, look.now);
+        state
+            .noted
+            .extend(did.map(|did| did.note("three runs waiting")));
         return None;
     }
     state.runs_unproven = None;
