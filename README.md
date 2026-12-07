@@ -100,7 +100,7 @@ Its own README has the keys and every run's time.
 ## portal-row-1
 
 Core's main at 06c0bc9fb5cb against its branch
-`jitsusama/portal-row-switches` at 2d98d3ab7695 (pull request 8703).
+`jitsusama/portal-row-switches` at 6d84e0cfb033 (pull request 8703).
 No pictures and no keys: the room has no desktop. The windows daemon
 itself, run over a stand-in for niri, says which program each window
 counts for as a portal comes and goes: kitty's at every step before,

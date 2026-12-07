@@ -55,7 +55,8 @@ sock = f"{folder}/daemons/windows.sock"
 command = [binary, sock] + (["--portal", mark] if mark else [])
 env = dict(os.environ, NIRI_SOCKET=f"{folder}/niri.sock", XDG_DATA_HOME=f"{folder}/near",
            XDG_DATA_DIRS=f"{folder}/far", XDG_STATE_HOME=f"{folder}/state")
-daemon = subprocess.Popen(command, env=env, stderr=subprocess.DEVNULL)
+said_to = open(f"{folder}/journal", "w")
+daemon = subprocess.Popen(command, env=env, stderr=said_to)
 print("$ windows SOCKET" + (f" --portal {mark}" if mark else ""))
 try:
     until = time.time() + 20
@@ -94,6 +95,9 @@ try:
                 held[key] = hit[0]
                 return
 
+    for line in open(f"{folder}/journal").read().splitlines():
+        if "ortal" in line:
+            print(f"the journal: {line}")
     said("0. A kitty with a shell (window 10) and a pi session's window (11).")
     hear(10, f"{GLYPH} Gate on a Room", "kitty", 1, 1000)
     said("1. `portal` is typed in window 10; the portal titles it with its mark and the cell.")

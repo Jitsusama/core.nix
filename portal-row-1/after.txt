@@ -1,4 +1,5 @@
 $ windows SOCKET --portal ◉
+the journal: <6>a terminal titled ◉ counts for Portal
 
 0. A kitty with a shell (window 10) and a pi session's window (11).
   window:10  kitty's own  title "~"                    owner kitty

@@ -3,11 +3,13 @@
 No pictures, and no keys pressed: the room has no desktop, so the
 launcher never ran here. This is the windows daemon itself, built from
 core's main at `06c0bc9fb5cb` (before) and from its branch
-`jitsusama/portal-row-switches` at `2d98d3ab7695` (after, pull request
+`jitsusama/portal-row-switches` at `6d84e0cfb033` (after, pull request
 8703), run over a stand-in for niri's socket that says the windows a
 desktop would have as a portal comes and goes. After, the daemon is
 started as its unit starts it, with the theme's mark for the portal
-(`--portal ◉`). `drive.py` is the whole run.
+(`--portal ◉`), and says in its journal as it starts which mark it was
+handed and whether Portal is listed: `a terminal titled ◉ counts for
+Portal`. `drive.py` is the whole run.
 
 Each step prints what the daemon tells a watch of the windows: each
 window, its title and the program it counts for (`owner`). The last
