@@ -13641,6 +13641,78 @@ mod tests {
         );
     }
 
+    // Round council-20261207T100645905-000075 (F21): nothing counted
+    // a hold, so the 128 it lasts stayed a guess, and a share kept
+    // waiting by it read as a quiet link. A hold that lasts its most
+    // is said, with those since the last said that ended sooner, as
+    // the one they waited for was heard; and no oftener than a minute
+    // apart, since where asks never leave the view every share ends so.
+    #[tokio::test(start_paused = true)]
+    async fn a_hold_that_lasts_its_most_is_said_with_those_that_ended_sooner() {
+        let before = crate::lines::said().len();
+        let said_since = || {
+            let said = crate::lines::said().into_iter().skip(before);
+            said.filter(|line| line.contains("waited out all 128 frames the hold lasts"))
+                .collect::<Vec<_>>()
+        };
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let mut queued = Waiting::default();
+        let mut hears = async |said: Vec<Frame>| {
+            let count = said.len();
+            for frame in said {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            for _ in 0..count {
+                let next = pull(&mut queued, &mut frames, false).await;
+                next.expect("a frame").expect("read");
+            }
+        };
+        // Two shares, each held for an answer twenty-one frames on:
+        // five past its turn.
+        for file in ["one", "two"] {
+            let ends = [wanting(file)].into_iter().chain((0..20).map(ended_at));
+            hears(ends.chain([Frame::Stood { ask: 7 }]).collect()).await;
+        }
+        assert_eq!(
+            said_since(),
+            [""; 0],
+            "a hold that ends sooner says nothing"
+        );
+        // And three with more asks behind them than a hold lasts,
+        // so one is still in view as each is heard.
+        let behind_asks = |file: &str| -> Vec<Frame> {
+            let asks = (0_u64..).map(|ask| Frame::Stood { ask });
+            [wanting(file)].into_iter().chain(asks.take(130)).collect()
+        };
+        hears(behind_asks("three")).await;
+        let said = said_since();
+        assert_eq!(
+            said.len(),
+            1,
+            "the first that lasts its most is said: {said:?}"
+        );
+        assert!(
+            said[0].contains(": 1 of its shares and facts waited out all 128 frames")
+                && said[0].contains(", and 2 were heard sooner, 10 frames past their turns in all"),
+            "it counts those held since it was last said, and how long: {said:?}"
+        );
+        hears(behind_asks("four")).await;
+        assert_eq!(
+            said_since().len(),
+            1,
+            "none is said again within the minute"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        hears(behind_asks("five")).await;
+        let said = said_since();
+        assert_eq!(said.len(), 2, "a minute on it is said again: {said:?}");
+        assert!(
+            said[1].contains(": 2 of its shares and facts waited out all 128 frames")
+                && said[1].contains(", and 0 were heard sooner, 0 frames past their turns in all"),
+            "with what was held since: {said:?}"
+        );
+    }
+
     // An answer passes a run kept behind a share, so hearing ahead
     // reaches it there too, and the share whose turn came waits for
     // it as for any other in view.
