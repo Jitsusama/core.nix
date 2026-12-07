@@ -41,12 +41,14 @@ pub(super) fn script_ends(
     (ran.asked, ran.ended)
 }
 
-/// What a run of the script asked of the fake mycelium, how it ended and
-/// what it said on its error output.
+/// What a run of the script asked of the fake mycelium, how it ended,
+/// what it said on its error output, and its sh's run as a timed step,
+/// begun once its turn among the cases came.
 pub(super) struct Ran {
     pub(super) asked: String,
     pub(super) ended: Option<i32>,
     pub(super) said: String,
+    pub(super) began: test_pace::Timed,
 }
 
 impl Ran {
@@ -170,6 +172,7 @@ pub(super) fn script_against(
     }
     let mycelium = bin.join("mycelium");
     crate::shell_written::program(&mycelium, FAKE);
+    let began = test_pace::Timed::start();
     let ran = std::process::Command::new(shell())
         .arg("-c")
         .arg(pause::script(said, act, realm))
@@ -191,6 +194,7 @@ pub(super) fn script_against(
         asked,
         ended: ran.status.code(),
         said: String::from_utf8_lossy(&ran.stderr).into_owned(),
+        began,
     }
 }
 
@@ -244,6 +248,7 @@ pub(super) fn script_bare_with(
     for (name, script) in id.iter().chain(made) {
         crate::shell_written::program(&bin.join(name), script);
     }
+    let began = test_pace::Timed::start();
     let ran = std::process::Command::new(bin.join("sh"))
         .arg("-c")
         .arg(pause::script(said, act, realm))
@@ -258,5 +263,6 @@ pub(super) fn script_bare_with(
         asked,
         ended: ran.status.code(),
         said: String::from_utf8_lossy(&ran.stderr).into_owned(),
+        began,
     }
 }

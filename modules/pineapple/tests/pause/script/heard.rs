@@ -2,7 +2,7 @@
 //! output beside its answer, and of an answer it can't read.
 
 use std::fs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use pineapple::pause;
 
@@ -18,6 +18,8 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
              list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
              *) for f in \"$HOME\"/.local/state/pineapple/stops/*; do\n\
              echo \"${{f##*/}}\" >>\"$HOME/there\"\ndone\n\
+             for fd in 3 4; do\n\
+             ( : >&\"$fd\" ) 2>/dev/null && echo \"holds $fd\" >>\"$HOME/there\"\ndone\n\
              echo 'mycelium: its node answered late' >&2\n\
              printf 'and was asked again' >&2\n\
              echo '{{\"Err\":\"read-only\"}}'\nexit {ends};;\nesac\n"
@@ -51,7 +53,9 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
             fs::read_to_string(home.join("there")).ok().as_deref(),
             Some("stop-all-1.json\nstop-all-1.realms-noted\nstop-all-1.stopped\n"),
             "and what it says is kept in no file while it is asked, so a run killed as \
-             it asks leaves none behind and no two runs share one"
+             it asks leaves none behind and no two runs share one; nor is mycelium left \
+             holding either pipe the script hears it through, which would keep the \
+             script waiting on whatever mycelium left running"
         );
         let _ = fs::remove_dir_all(home);
     }
@@ -73,11 +77,26 @@ fn stopping(says: &str, ends: u8) -> String {
 /// How a stop ends and what it says where `mycelium` is the one found,
 /// in a home of its own under `name`.
 fn stop(name: &str, mycelium: &str) -> (Option<i32>, String) {
+    let (ended, said, _) = timed(name, mycelium);
+    (ended, said)
+}
+
+/// What an idle host allows a stop that hears much: it takes a tenth of
+/// a second here. One that looked through what it heard once for each
+/// byte of it took dash 57 s, and bash and busybox's sh longer.
+const HEARD: Duration = Duration::from_secs(5);
+const LOOKED_THROUGH: Duration = Duration::from_secs(50);
+
+/// As [`stop`], with whether its sh ran no longer than [`HEARD`] allows
+/// on this host, and how that was judged.
+fn timed(name: &str, mycelium: &str) -> (Option<i32>, String, (bool, String)) {
     let home = scratch(name);
     let said = pause::record("stop-all-1", "here", 1);
     let stop = script_bare(&home, &said, "stop", Some(mycelium));
+    let began = stop.began.short_of(LOOKED_THROUGH);
+    let judged = (began.within(HEARD), began.said(HEARD));
     let _ = fs::remove_dir_all(&home);
-    (stop.ended, stop.said)
+    (stop.ended, stop.said, judged)
 }
 
 #[test]
@@ -90,9 +109,9 @@ fn nothing_mycelium_says_on_its_error_output_is_read_as_its_answer() {
             ends,
         )
     };
-    // As the script's own line between the two reads, should mycelium
-    // ever say it.
-    let parted = format!("mycelium: its node is gone\npineapple: mycelium ended 0\n{TOOK}\n");
+    // As the script itself writes a good end and then an answer that
+    // took, should mycelium ever say them.
+    let parted = format!("0\n{TOOK}\n");
     assert_eq!(
         stop("script-parted-badly", &fake(&parted, "", 3)),
         (Some(70), format!("pineapple: begun there\n{parted}")),
@@ -176,8 +195,7 @@ fn however_much_mycelium_says_is_heard_in_time() {
     const MUCH: usize = 10 << 14;
     let much = "much=xxxxxxxxx:\nnth=0\nwhile [ \"$nth\" -lt 14 ]; do\n\
                 much=$much$much\nnth=$((nth + 1))\ndone\n";
-    let begun = Instant::now();
-    let (ended, said) = stop(
+    let (ended, said, badly) = timed(
         "script-much-badly",
         &stopping(&format!("{much}printf %s \"$much\" >&2\necho '{TOOK}'"), 3),
     );
@@ -186,15 +204,16 @@ fn however_much_mycelium_says_is_heard_in_time() {
         (Some(70), "pineapple: begun there\n".len() + MUCH + 1, true),
         "what a mycelium that ends badly said is told whole, however much of it"
     );
+    let (ended, said, beside) = timed(
+        "script-much-beside",
+        &stopping(&format!("{much}printf %s \"$much\" >&2\necho '{TOOK}'"), 0),
+    );
     assert_eq!(
-        stop(
-            "script-much-beside",
-            &stopping(&format!("{much}printf %s \"$much\" >&2\necho '{TOOK}'"), 0)
-        ),
-        (Some(0), "pineapple: begun there\n".to_owned()),
+        (ended, said.as_str()),
+        (Some(0), "pineapple: begun there\n"),
         "and where it ends well its answer is read past as much said beside it"
     );
-    let (ended, said) = stop(
+    let (ended, said, answered) = timed(
         "script-much-answered",
         &stopping(&format!("{much}printf %s \"$much\""), 0),
     );
@@ -207,11 +226,13 @@ fn however_much_mycelium_says_is_heard_in_time() {
         (Some(70), true, true),
         "as an answer of as much is read and told by its start: {said:?}"
     );
-    assert!(
-        begun.elapsed() < Duration::from_secs(20),
-        "each within what its length costs, not its square: the three took {:?}",
-        begun.elapsed()
-    );
+    for (name, (within, judged)) in [("badly", badly), ("beside", beside), ("answered", answered)] {
+        assert!(
+            within,
+            "each is heard within what its length costs, not its square, once its turn \
+             among the cases came: the one that {name} {judged}"
+        );
+    }
 }
 
 #[test]
