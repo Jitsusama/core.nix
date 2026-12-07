@@ -542,6 +542,26 @@ pub(super) fn wake_of(held: &Path, pid: i32, processes: &Processes) -> Option<St
     crate::hold::wake(held, &id).to_str().map(str::to_owned)
 }
 
+impl<S: Store> super::Present<'_, S> {
+    /// Refuses an end of `held` unless this connection holds a presence
+    /// and its process runs in that hold's program here, so a worker's
+    /// session ends only the hold it runs in, never another's: what its
+    /// presence says proves nothing, since the session writes it. And
+    /// only while that process is the one that connected
+    /// ([`still_the_asker`]).
+    pub(super) fn own_hold(&self, held: &str) -> Result<(), String> {
+        let holding = self
+            .holdings
+            .of(self.id)
+            .ok_or_else(|| "no presence is held on this connection".to_owned())?;
+        let holds = crate::hold::held(&self.shared.held);
+        let processes = &self.shared.processes;
+        super::super::runs_in(&holds, held, self.pid, processes)
+            .and_then(|()| still_the_asker((self.pid, self.started), processes))
+            .map_err(|why| format!("{} can't end {held}: {why}", holding.session))
+    }
+}
+
 /// Ends the hold `held` in `folder` for the session running in it, as the
 /// person's own end does, saying on the node's log that it ended itself.
 pub(super) async fn end(folder: &Path, held: String) {

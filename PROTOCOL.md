@@ -6953,6 +6953,9 @@ asked of the node as the session was judged when it asked the carry,
 while it still ran: who asked, the session its start counts toward, and
 whether it was shown unfenced. Its start is judged as a client's would
 be on every other count. A node sharing no quest refuses the carry.
+A room's session has no node socket to steer through, so its seat
+asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
+Socket](#the-worker-socket)).
 
 ### A Machine Easing Itself
 
@@ -13876,6 +13879,47 @@ the room ran none, or the node hung up once it said the run began; of
 a node from before it took a run there, it says to restart it. Where
 the worker socket can't be reached, or hangs up with no answer, it
 fails as it does where no node's socket answers.
+
+A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
+carry a room's seat asks of itself ([A Session Carrying
+Itself](#a-session-carrying-itself)), to a room beside its own.
+`mycelium carry QUEST --to ROOM --itself --why REASON` asks it where
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked; any other carry
+asks the node's own socket as ever. Any other field refuses the ask,
+so it names no session, fence or folder: the seat carried is the one
+session the node lists in the hold the asking process runs in, as the
+kernel names that process. It is refused, in one line, with nothing
+kept, told or asked of any machine, where the reason is blank, longer
+than 1024 bytes or holds a control or format character; where the
+process runs in no hold here or in more than one or can't be told
+from one that took its number; where the hold is none this node
+itself says it started looser than strict, as a run beside is
+judged, and such a hold is told nothing of the machines beside this
+one; where this machine keeps none as having made it, so is no room;
+where the node lists no session or more than one in that hold, or
+that session doesn't stand here alone by its address; where `quest`
+isn't the quest the node holds that session in, which is only
+checked, never taken; where the machine that made this one didn't
+say `to` was given that quest, the word the room asked starts the
+seat by, so a carry that room would refuse is refused before the
+seat is told and ends; where the node still carries on a carry that
+hold's seat asked before, or told that seat to carry itself within
+the minute, so a hold has one such carry at a time and one told a
+minute; and wherever a session's carry of itself is refused on the
+node's own socket. Otherwise the node tells the seat to carry its
+work and end, as `ordered-carry` with `by` and `from` its own
+address, keeps it in `carries.jsonl` as carried by itself, and
+carries it on, asking its start on that room as an agent in the
+agent fence, counted toward that session. What binds is the room
+asked: its link's end starts the seat only where the machine that
+made that room said the asking room was given the quest and that
+room shares the quest itself. It answers
+`{"Ok": {"Carrying": {"quest", "to"}}}` once the seat is told, or
+`{"Err": "why"}`, one line; a carry that fails after is told to the
+seat's own address as a finding, as any carry the node carries on is.
+The node's log says who asked, in which hold, to which room and for
+which quest. A carry on a connection holding a presence is refused.
+Of a node from before it took one, the command says to restart it.
 
 ### A Worker's Gate
 

@@ -3749,6 +3749,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
         } => {
+            // A session on a room has no node socket and may open
+            // none of its node's state, so the carry it asks of
+            // itself goes to the worker socket its node named to it.
+            if let (true, Some(why), Some(worker)) = (itself, why.as_deref(), roomed) {
+                return carry_own(worker, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
+            }
             let timings = timings_kept(&here);
             let (_, membership, shares) = open(here, realm)?;
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
@@ -6278,11 +6284,16 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
-/// sense, a machine's cells, a sprout below its own hold, or a run on
-/// a room beside its own.
+/// sense, a machine's cells, a sprout below its own hold, a run on a
+/// room beside its own, or a session's carry of itself.
 fn asks_worker(action: &Action) -> bool {
     let begins = match action {
-        Action::Sprout(_) => true,
+        Action::Sprout(_)
+        | Action::Carry {
+            itself: true,
+            why: Some(_),
+            ..
+        } => true,
         Action::Run(asked) => seats_room(asked).is_some(),
         _ => false,
     };
@@ -8874,16 +8885,44 @@ fn park_own() -> io::Result<()> {
     )
 }
 
+/// Has the node carry the seat this command runs in to `to`, a room
+/// beside its own, for `quest` and the reason `why`, by asking the
+/// worker socket it named: the node tells the seat to carry its work
+/// and end, and carries it on. It prints what the node answered, and
+/// fails with the node's why where it carries nothing: a node started
+/// before it took one says so in words of its own, which this reads
+/// as that and says what to do.
+fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
+    let ask = serde_json::json!({"CarryOwn": {"quest": quest, "to": to, "why": why}});
+    asked_of_worker(worker, &ask).map_err(|error| {
+        let why = error.to_string();
+        if why.starts_with(NO_SUCH_ASK) {
+            io::Error::other(format!(
+                "the node here was started before it took a seat's carry of itself \
+                 through its worker socket: restart it on this build ({why})"
+            ))
+        } else {
+            error
+        }
+    })
+}
+
 /// Asks `ask` of the worker socket named to this process, about the
 /// hold it runs in, and prints the answer; where none is named it says
 /// so and `instead`. Only an answer that says it was done ends well:
 /// a refusal fails with the node's why, and a line that is neither
 /// fails too, so what runs this to park next never reads one as done.
 fn asked_of_own(ask: &serde_json::Value, instead: &str) -> io::Result<()> {
-    use std::io::BufRead as _;
     let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID)
         .ok_or_else(|| io::Error::other(format!("no worker socket is named here, so {instead}")))?;
-    let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
+    asked_of_worker(Path::new(&socket), ask)
+}
+
+/// Asks `ask` of the worker socket at `socket` and prints the answer,
+/// as [`asked_of_own`] says of the one named to this process.
+fn asked_of_worker(socket: &Path, ask: &serde_json::Value) -> io::Result<()> {
+    use std::io::BufRead as _;
+    let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
     stream.write_all(format!("{ask}\n").as_bytes())?;
     let mut answer = String::new();
     io::BufReader::new(&stream).read_line(&mut answer)?;
