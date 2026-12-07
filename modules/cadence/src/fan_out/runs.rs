@@ -28,7 +28,10 @@
 //! longer. One why that refused the asks of three or more sessions
 //! under the lead is one thing too, said once to the lead while an ask
 //! stands refused for it: one mend cures them all, which no asker's
-//! own line shows. A row that names no ask may be any of those said,
+//! own line shows; a why said is held through a read that leaves
+//! unjudged a row that may be a refused ask under the lead, for a day
+//! and no longer. A control character in the road's words is told as
+//! a space. A row that names no ask may be any of those said,
 //! and holds them all for a day of its own and no longer too, where
 //! they were said under a week ago. A state the signal
 //! doesn't know is said of to no one, and what was said of its ask
@@ -49,7 +52,7 @@ use serde_json::Value;
 use super::copies::{Row, cell, table, there, worded};
 use super::{
     COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holdable, holds_all, lapse, let_go,
-    stamped,
+    not_ahead, stamped,
 };
 
 /// The first name of the table's header.
@@ -180,9 +183,13 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     let (set, asker) = (part("set")?, part("asker")?);
     let age = now - timed(row)?;
     let given = part("why");
+    // The road's words are another's, and go into a line a session
+    // reads: a control character in them is told as a space.
+    let plain = |c: char| if c.is_control() { ' ' } else { c };
     let why: String = given
         .unwrap_or("the road gives no why")
         .chars()
+        .map(plain)
         .take(WHY_AT_MOST)
         .collect();
     let sized = format!(
@@ -207,7 +214,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     Some(Costs {
         key,
         asker: asker.to_owned(),
-        named,
+        named: named.chars().map(plain).collect(),
         waits,
         refused_for: (!waits && given.is_some()).then_some(why),
     })
@@ -237,10 +244,11 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .map(|row| worded(row, &STAYS));
     let (all, ran_out) = holds_all(&mut state.runs_unnamed, unnamed, look.now);
     state.noted.extend(let_go(ran_out, "runs asked for"));
-    state.runs.retain(|kept, said| {
+    state.runs.retain(|kept, at| {
+        not_ahead(at, look.now);
         let set = kept.strip_suffix(":refused").unwrap_or(kept);
-        let costs = asks.iter().any(|ask| ask.key == *kept);
-        (all && holdable(said, look.now)) || held.contains(&set) || costs
+        let costing = asks.iter().any(|ask| ask.key == *kept);
+        (all && holdable(at, look.now)) || held.contains(&set) || costing
     });
     let lead = look.who.lead.as_str();
     let hub = |asker: &str| {
@@ -285,7 +293,14 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .filter(|ask| hub(&ask.asker).is_some())
         .filter_map(|ask| Some((ask.refused_for.as_deref()?, ask.asker.as_str())))
         .collect();
-    due.extend(one_why(look, &refused, all || !blind.is_empty(), state));
+    // Of the rows unjudged, only one that may be a refused ask under
+    // the lead holds a why said: one that waits can't be, nor can one
+    // whose asker reads and is none of the lead's.
+    let may_refuse = blind.iter().any(|row| {
+        let maybe_theirs = said(row, "asker").is_none_or(|asker| hub(asker).is_some());
+        maybe_theirs && cell(row, "state") != "waiting"
+    });
+    due.extend(one_why(look, &refused, may_refuse, state));
     due
 }
 
@@ -294,8 +309,9 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
 /// each asker's own line names its ask, and only the lead can see that
 /// one mend cures them all. `refused` pairs each such ask's why with
 /// its asker. A why said is kept while an ask is refused for it, and,
-/// where a row went unjudged this read (`blind`), for under a day from
-/// the last read that found one: such a row may be one of its asks.
+/// where a row that may be such an ask went unjudged this read
+/// (`blind`), for under a day from the last read that found one. A
+/// kept time yet to come counts from this read ([`not_ahead`]).
 fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State) -> Vec<Line> {
     let mut sessions: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (why, asker) in refused {
@@ -303,6 +319,7 @@ fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State
     }
     let said_for = &mut state.runs_refused_for;
     said_for.retain(|why, last| {
+        not_ahead(last, look.now);
         let lately = last.as_i64().is_some_and(|last| look.now - last < UNPROVEN);
         sessions.contains_key(why.as_str()) || (blind && lately)
     });
