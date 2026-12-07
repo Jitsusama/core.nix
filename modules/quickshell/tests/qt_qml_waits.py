@@ -1,13 +1,13 @@
 """Hold Qt's build to compiling each QML file only once what the file imports is made.
 
-modules/quickshell/checks/shell.nix runs this over the build graph (build.ninja) of the shell's
+modules/quickshell/checks/qt.nix runs this over the build graph (build.ninja) of the shell's
 own qtdeclarative, configured and not built. Qt compiles each of its QML files ahead of time
 (qmlcachegen), and that step reads two things of every module the file imports: the module's type
 file (its .qmltypes, which says its C++ types) and its QML files as copied beside it. With either
 not made yet the step fails nothing and says nothing: it compiles fewer of the file's functions.
 Qt's graph made a module wait only for the modules it links, so a file importing any other saw it
 in one build and not in the next, and the libraries built differed from build to build
-(NixOS/nixpkgs#463706).
+(NixOS/nixpkgs issue 463706).
 
 For each step this follows the file's imports, and the module every file imports unasked,
 through each module's qmldir as qmlcachegen's

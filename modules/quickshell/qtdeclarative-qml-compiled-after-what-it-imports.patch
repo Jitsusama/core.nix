@@ -10,7 +10,7 @@ target links, so a file importing any other module saw that module's
 files in one build and not in the next: FileDialog.qml kept three
 fewer of its functions compiled without Qt.labs.folderlistmodel's
 type file, and two builds of the same source gave libraries that
-differed (NixOS/nixpkgs#463706).
+differed (NixOS/nixpkgs issue 463706).
 
 Each module whose files import a module it doesn't link now waits
 for that module's type registration and for its copied QML files,
