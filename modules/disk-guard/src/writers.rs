@@ -39,6 +39,7 @@ pub struct Frozen {
     pub pid: u32,
     pub start: u64,
     pub name: String,
+    #[serde(with = "crate::state::paths::one")]
     pub path: std::path::PathBuf,
     /// When, in wall seconds.
     pub at: f64,

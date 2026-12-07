@@ -1,0 +1,223 @@
+//! What the fake machine's mycelium answers, by the realm it is asked
+//! in: most as a node that takes each act, and a few named for how
+//! theirs doesn't, which the cases join to see what a stop makes of it.
+
+use super::Machine;
+
+/// What the realm `wordy` answers a stop of its starts and a list of its
+/// sessions: a refusal whose words run past what is told of an answer,
+/// as mycelium's node refuses an agent that asks from a unit long named.
+const WORDY: &str = concat!(
+    r#"{"Err":"this asks from app-pi-0123456789abcdef0123456789abcdef0.scope, "#,
+    r#"an agent's, so it can't stop, resume or list agents' starts: "#,
+    r#"only the person's own login does"}"#,
+);
+
+/// A stop of starts answered as mycelium's client prints it, read from
+/// its source at 8d837676 rather than captured: the node's answer as one
+/// compact line in the order its wire declares, `stopped` then `newest`,
+/// with a start the node refused listed in it.
+const AS_PRINTED: &str = concat!(
+    r#"{"Ok":{"Starts":{"stopped":true,"newest":[{"at":1796600000000,"#,
+    r#""by":{"Agent":"fence"},"started_by":"OX4WFV","folder":"/home/joel/src","#,
+    r#""program":"pi","refused":"the person stopped agents starting sessions"}]}}}"#,
+);
+
+/// How an answer to a stop of agents' starts is read: they stand refused,
+/// so the stop took; it doesn't say, so the hold is told as failed and
+/// kept to be let go; or the node refused, so there is none to let go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Read {
+    Stand,
+    Untold,
+    Refused,
+}
+
+/// Answers mycelium may print to a stop of agents' starts, each by name
+/// with how this machine reads it and how the script another machine
+/// runs does, so one answer is given to both readings and a row where
+/// they part says so. As a list of starts, each reads as already refused
+/// where it reads here or there as standing, and as open otherwise.
+pub(super) const READ: &[(&str, &str, Read, Read)] = &[
+    ("printed", AS_PRINTED, Read::Stand, Read::Stand),
+    (
+        "spaced",
+        r#"{"Ok": {"Starts": {"stopped": true, "newest": []}}}"#,
+        Read::Stand,
+        Read::Stand,
+    ),
+    (
+        "pretty",
+        "{\n\t\"Ok\": {\r\n\t\t\"Starts\": {\n\t\t\t\"stopped\": true,\n\
+         \t\t\t\"newest\": []\n\t\t}\n\t}\n}",
+        Read::Stand,
+        Read::Stand,
+    ),
+    (
+        "last",
+        r#"{"Ok":{"Starts":{"newest":[{"at":1,"stopped":false}],"stopped":true}}}"#,
+        Read::Stand,
+        Read::Stand,
+    ),
+    (
+        "alone",
+        r#"{"Ok":{"Starts":{"stopped":true}}}"#,
+        Read::Stand,
+        Read::Stand,
+    ),
+    // Between two other things `stopped` is read here and not there,
+    // where sh can't tell it from one of a start listed beside it.
+    (
+        "middle",
+        r#"{"Ok":{"Starts":{"at":1,"stopped":true,"newest":[]}}}"#,
+        Read::Stand,
+        Read::Untold,
+    ),
+    // So is one with anything beside `Ok`, or beside `Starts` in it,
+    // since the script wants `Starts` to end the answer.
+    (
+        "beside-ok",
+        r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}},"id":7}"#,
+        Read::Stand,
+        Read::Untold,
+    ),
+    (
+        "beside-starts",
+        r#"{"Ok":{"Starts":{"stopped":true,"newest":[]},"at":1}}"#,
+        Read::Stand,
+        Read::Untold,
+    ),
+    // And the one parting that reads a hold there where none is said:
+    // something after `Starts` in `Ok` that ends with a `stopped`, which
+    // sh can't tell from the end of `Starts`. mycelium prints `Starts`
+    // alone in its `Ok`, so it takes a wire that changed to meet it.
+    (
+        "after-starts",
+        r#"{"Ok":{"Starts":{},"Other":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
+    (
+        "open",
+        r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#,
+        Read::Untold,
+        Read::Untold,
+    ),
+    // A start listed with a `stopped` of its own says nothing of how the
+    // starts stand.
+    (
+        "nested",
+        r#"{"Ok":{"Starts":{"newest":[{"at":1,"stopped":true}]}}}"#,
+        Read::Untold,
+        Read::Untold,
+    ),
+    (
+        "nested-open",
+        r#"{"Ok":{"Starts":{"stopped":false,"newest":[{"at":1,"stopped":true}]}}}"#,
+        Read::Untold,
+        Read::Untold,
+    ),
+    (
+        "cut",
+        r#"{"Ok":{"Starts":{"stopped":true,"newest":["#,
+        Read::Untold,
+        Read::Untold,
+    ),
+    ("done", r#"{"Ok":"Done"}"#, Read::Untold, Read::Untold),
+    ("nothing", "", Read::Untold, Read::Untold),
+    (
+        "refused",
+        r#"{"Err":"the starts' stop couldn't be changed: Read-only file system (os error 30)"}"#,
+        Read::Refused,
+        Read::Refused,
+    ),
+    (
+        "refused-oddly",
+        r#"{"Err":{"why":"odd"}}"#,
+        Read::Refused,
+        Read::Refused,
+    ),
+    (
+        "refused-cut",
+        r#"{"Err":"the starts' stop couldn't"#,
+        Read::Untold,
+        Read::Untold,
+    ),
+];
+
+impl Machine {
+    /// What the realm `reads` answers the next ask of `act` on its
+    /// starts, where the case said: each answer in turn, the last to
+    /// every ask after.
+    fn said(&mut self, act: &str) -> Option<String> {
+        let answers = self.says.get_mut(act)?;
+        if answers.len() > 1 {
+            return Some(answers.remove(0));
+        }
+        answers.first().cloned()
+    }
+}
+
+/// As mycelium's node answers an act on starts: how they then stand.
+fn starts_stand(stopped: bool) -> String {
+    format!(r#"{{"Ok":{{"Starts":{{"stopped":{stopped},"newest":[]}}}}}}"#)
+}
+
+/// What `machine`'s mycelium prints when asked `words`, nothing for words
+/// it doesn't know.
+pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
+    if let ["starts", act, "--realm", "reads"] = words
+        && let Some(said) = machine.said(act)
+    {
+        return said;
+    }
+    match words {
+        // mycelium's client prints the node's refusal and still ends 0.
+        ["sessions", "--realm", "refuses"] => {
+            r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
+        }
+        ["starts", "stop" | "resume", "--realm", "refuses"]
+        | ["starts", "resume", "--realm", "stuck"] => {
+            r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
+        }
+        ["starts", "stop", "--realm", "odd"] => r#"{"Err":{"why":"odd"}}"#.to_owned(),
+        ["starts", "stop", "--realm", "mute"] => String::new(),
+        ["starts", "stop", "--realm", "wordy"] | ["sessions", "--realm", "wordy"] => {
+            WORDY.to_owned()
+        }
+        // A node that takes the act and says the starts stand otherwise
+        // than asked, or answers without what was asked for.
+        ["starts", "stop", "--realm", "open"] => starts_stand(false),
+        ["starts", "resume", "--realm", "held"] => starts_stand(true),
+        ["sessions", "--realm", "bare"] | ["starts", "stop" | "resume", "--realm", "done"] => {
+            r#"{"Ok":"Done"}"#.to_owned()
+        }
+        // A node whose hold lands before it fails to answer with it.
+        ["starts", "stop", "--realm", "lands"] => {
+            machine.landed = true;
+            r#"{"Err":"the newest starts couldn't be read"}"#.to_owned()
+        }
+        ["starts", "resume", "--realm", "lands"] => {
+            machine.landed = false;
+            starts_stand(false)
+        }
+        ["starts", "list", "--realm", "lands"] => starts_stand(machine.landed),
+        ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
+                {"id":"p1","machine":"builder","state":"idle"},
+                {"id":"p2","machine":"here","state":"ended"}]}}"#
+            .to_owned(),
+        ["sessions", ..] => r#"{"Ok":{"Sessions":[
+                {"id":"a","machine":"here","state":"busy"},
+                {"id":"b","machine":"here","state":"idle"},
+                {"id":"c","machine":"here","state":"ended"},
+                {"id":"d","machine":"mac","state":"idle"}]}}"#
+            .to_owned(),
+        // The node answers each act with how the starts now stand.
+        ["starts", act @ ("list" | "stop" | "resume"), ..] => starts_stand(if *act == "list" {
+            machine.starts_stopped
+        } else {
+            *act == "stop"
+        }),
+        _ => String::new(),
+    }
+}
