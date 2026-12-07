@@ -438,7 +438,7 @@ pub fn tell_idle(
     };
     let presences = listed.presences;
     let mut unkept = Vec::new();
-    let each: Vec<Quiet> = presences
+    let read: Vec<(Quiet, &Presence)> = presences
         .iter()
         .filter_map(|p| {
             let (jobs, left) = jobs(&mesh.root, p);
@@ -456,7 +456,15 @@ pub fn tell_idle(
                 (mesh.is_parked(&p.session), jobs),
                 |p| p.runs(start::is_pi, start::is_host),
             )
-            .map(|q| placed(q, &alone, &told, now, &zone))
+            .map(|q| (q, p))
+        })
+        .collect();
+    let there = running(&read);
+    let each: Vec<Quiet> = read
+        .into_iter()
+        .map(|(q, p)| {
+            let lead = p.helps().filter(|lead| there.contains(lead));
+            placed(q.helping(lead), &alone, &told, now, &zone)
         })
         .collect();
     let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
@@ -483,6 +491,17 @@ pub fn tell_idle(
     });
     write_whole(&path, &serde_json::to_string_pretty(&told)?)?;
     outcome
+}
+
+/// Every address a session that runs goes by, in capitals, among `read`,
+/// each session with its presence: a helper on its lead's quest is told
+/// from the quest's successor by whether one of the quest's name still
+/// runs (see `Presence::helps`).
+fn running(read: &[(Quiet, &Presence)]) -> BTreeSet<String> {
+    read.iter()
+        .filter(|(q, _)| q.running)
+        .flat_map(|(_, p)| p.addresses.iter().map(|a| a.to_ascii_uppercase()))
+        .collect()
 }
 
 /// Sends each of `tells` in turn by `send`, and says the first that
