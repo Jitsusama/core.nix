@@ -18,8 +18,9 @@
 //! whose change has a new head since, which its writer is on, nor one
 //! that ended a day ago or more, which its writer has left. A part
 //! the reader couldn't read, a dash, says nothing either way: a
-//! refusal with either head unread is left unsaid, and a standing
-//! request whose blockers went unread once stays said as it was.
+//! request with such a part is left unsaid where it wasn't said and
+//! stays said where it was, and one that may have stood long keeps
+//! the queue's spell from ending.
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -85,12 +86,23 @@ fn keyed(row: &Row) -> Option<(String, String, i64)> {
     (!change.is_empty()).then(|| (format!("{change}:{asked}"), change, asked_at))
 }
 
-/// The key of a request that still stands and whose blockers went
-/// unread this time, so what was said of it is neither said again nor
-/// let go.
-fn unjudged(row: &Row) -> Option<String> {
-    let stands = matches!(cell(row, "ended"), "" | "-") && cell(row, "blockers") == "-";
-    keyed(row).filter(|_| stands).map(|(key, ..)| key)
+/// Whether a part of `row` went unread: empty or a dash.
+fn unread(row: &Row, name: &str) -> bool {
+    matches!(cell(row, name), "" | "-")
+}
+
+/// A request a part of which went unread this time, so what was said
+/// of it is neither said again nor let go: its key, and whether it may
+/// be one that has stood long in the queue. One that stands is so
+/// with its blockers unread; one that ended, with either head unread
+/// or an end that is no time.
+fn unjudged(row: &Row, now: i64) -> Option<(String, bool)> {
+    let (key, _, asked_at) = keyed(row)?;
+    if unread(row, "ended") {
+        return unread(row, "blockers").then(|| (key, now - asked_at >= STOOD));
+    }
+    let heads = unread(row, "head") || unread(row, "asked_head");
+    (heads || stamped(cell(row, "ended")).is_none()).then_some((key, false))
 }
 
 /// What a row costs its writer at `now`, or nothing where it costs
@@ -112,8 +124,8 @@ fn wait(row: &Row, now: i64) -> Option<Wait> {
             let head = cell(row, "head");
             let code = cell(row, "code");
             let waited_on = (LEFT..LONG_LEFT).contains(&age);
-            let unread = matches!(head, "" | "-");
-            if !waited_on || code == TAKEN_OUT || unread || head != cell(row, "asked_head") {
+            let blind = unread(row, "head") || unread(row, "asked_head");
+            if !waited_on || code == TAKEN_OUT || blind || head != cell(row, "asked_head") {
                 return None;
             }
             let why = match code {
@@ -145,10 +157,13 @@ pub fn lines(
     state: &mut State,
 ) -> Vec<Line> {
     let waits: Vec<Wait> = rows.iter().filter_map(|row| wait(row, look.now)).collect();
-    let held: Vec<String> = rows.iter().filter_map(unjudged).collect();
-    state
-        .merges
-        .retain(|kept, _| held.contains(kept) || waits.iter().any(|wait| wait.key == *kept));
+    let held: Vec<(String, bool)> = rows
+        .iter()
+        .filter_map(|row| unjudged(row, look.now))
+        .collect();
+    state.merges.retain(|kept, _| {
+        held.iter().any(|(key, _)| key == kept) || waits.iter().any(|wait| wait.key == *kept)
+    });
     let keeper = look.who.keepers.get("merges").map(String::as_str);
     let mut by_hub: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut hubless: Vec<&str> = Vec::new();
@@ -194,20 +209,25 @@ pub fn lines(
         );
         due.push(Line::new(keeper, text));
     }
-    due.extend(queue(look, &waits, state));
+    let may_stand = held.iter().filter(|(_, long)| *long).count();
+    due.extend(queue(look, &waits, may_stand, state));
     due
 }
 
 /// The lead's line while three or more requests stand in the queue at
-/// once, said once for the spell.
-fn queue(look: &Look, waits: &[Wait], state: &mut State) -> Option<Line> {
+/// once, said once for the spell. `may_stand` more are old enough and
+/// went unjudged: the spell ends only once fewer than three could
+/// stand with them.
+fn queue(look: &Look, waits: &[Wait], may_stand: usize, state: &mut State) -> Option<Line> {
     let standing: Vec<&str> = waits
         .iter()
         .filter(|wait| wait.stands)
         .map(|wait| wait.named.as_str())
         .collect();
     if standing.len() < COSTS_THE_LEAD_AT {
-        state.queue_stood = None;
+        if standing.len() + may_stand < COSTS_THE_LEAD_AT {
+            state.queue_stood = None;
+        }
         return None;
     }
     if state.queue_stood.is_some() {
