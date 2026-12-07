@@ -52,6 +52,7 @@ use serde_json::{Value, json};
 
 use journal::{Lines, names, sought};
 
+mod holds;
 mod journal;
 
 /// The net's state folder and what it holds.
@@ -516,13 +517,19 @@ impl State {
     pub fn find(&self, finding: &Value) -> Result<PathBuf, String> {
         let commit = finding["commit"].as_str().unwrap_or_default();
         let check = finding["test"].as_str().unwrap_or("net");
-        if let Some(kept) = self.kept(finding["kind"].as_str().unwrap_or_default(), check, commit) {
+        let kind = finding["kind"].as_str().unwrap_or_default();
+        if let Some(kept) = self.kept(kind, check, commit) {
             return Ok(kept);
         }
-        let path =
-            self.root
-                .join("findings")
-                .join(format!("{}-{}-{check}.json", now(), short(commit)));
+        let findings = self.root.join("findings");
+        let named = format!("{}-{}-{check}", now(), short(commit));
+        let mut path = findings.join(format!("{named}.json"));
+        // Two kinds for one test at one commit in one second, as a hold
+        // cleared for a test that then fails in quarantine, would write
+        // over each other, so the second is named for its kind too.
+        if path.exists() {
+            path = findings.join(format!("{named}-{kind}.json"));
+        }
         write_json(&path, finding)?;
         Ok(path)
     }

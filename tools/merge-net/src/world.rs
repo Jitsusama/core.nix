@@ -789,8 +789,8 @@ const FAILED_BUILDS: [&str; 4] = [
 ];
 
 /// How a landing's changed-checks run that ended `code`, saying `said` in
-/// its own part of `log`, failed without checking everything, so that
-/// it's tried again: no builder took it, or the store here shut one of
+/// its own part of `log`, failed without checking everything, which its
+/// words then say: no builder took it, or the store here shut one of
 /// its builds out. Unlike one check's run, a failure beside a refusal
 /// doesn't outrank it: changed-checks builds several at once, and the
 /// change lands when every failure it names was failing before, which a
@@ -1931,13 +1931,13 @@ mod tests {
     }
 
     #[test]
-    fn a_landings_checks_the_store_shut_out_are_tried_again() {
+    fn a_landings_checks_the_store_shut_out_are_said_as_unchecked() {
         let log = Path::new("land.log");
         let tried = |code, said: &str| unchecked(code, said.lines(), log);
         let shut = tried(Some(1), SHUT).expect("a refused store left the landing's checks as run");
         assert!(
             shut.starts_with(UNCHECKED) && shut.contains("nix store") && shut.contains("land.log"),
-            "a refusal isn't tried again, or doesn't say it was the store's: {shut}"
+            "a refusal isn't said as unchecked, or doesn't say it was the store's: {shut}"
         );
         let beside = format!("error: Cannot build '/nix/store/aaa-a-check.drv'.\n{SHUT}\n");
         assert!(
