@@ -35396,7 +35396,7 @@ mod tests {
             assert_eq!(
                 handed_among(&said),
                 Some(Hands::taken_back()),
-                "{how} is handed no key and fed nothing, what an older link handed taken back"
+                "{how} is handed no key, what an older link handed taken back"
             );
         }
     }

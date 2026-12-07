@@ -12813,17 +12813,20 @@ this machine's booked it for the way its link came by`, and nothing
 is handed or fed, so a hand an older link gave is taken back at the
 next look. A key a link came in by proves no name for such a lend,
 since no link a lend file lends over is keyed; a room lending the
-rooms beside it goes by a key still. A name booked for a way that
-pins none is only said too. The first name said over a way in is
-held to that way after
+rooms beside it goes by a key or a line of its SSH file still. A
+way that books a name is pinned to it before any hello, and one
+whose pin holds another name books nothing. The first name said
+over a way in is held to that way after
 and is only said all the same, as any machine the way let in first
 could have said it. No `prefix` that starts the name stands in for
 that entry, which may hold less than the prefix's does; the machine
 is lent again once a make books its name, or the entry is written
 as a `prefix`, which then lends to every name it starts. A room a
-make booked that a line of the links file names too is refused
-while that line's way carries it, as that way booked nothing: the
-line is taken out of the file, or the entry written as a `prefix`.
+make booked that a line of the links file or a `--via` reaches too
+is refused while that other way carries it, as that way booked
+nothing. The entry written as a `prefix` lends to it with no gap;
+taking the line out of the file ends its link, and the room leaves
+the realm until the make's way links it again.
 The take-back only asks a machine to drop a key and each token it
 was fed, and one that kept either holds it until the key itself is
 changed or the token runs out. And a `name` caps only

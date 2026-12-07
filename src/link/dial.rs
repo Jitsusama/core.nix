@@ -299,6 +299,9 @@ pub struct Program {
     /// was made with one, rather than left for the machine's first
     /// hello to fill. A lend that names one machine whole follows such
     /// a name, and none a hello alone said ([`Connection::booked`]).
+    /// The way is pinned to it as it is dialled, where its pin holds
+    /// none yet, so no hello fills the pin of a way that books; one
+    /// whose pin holds another name books nothing.
     pub booked: Option<String>,
     /// Whether the machine it reaches is a worker ([`Connection::worker`]),
     /// as every one is but a machine the node made for the person, which
@@ -367,22 +370,23 @@ impl Dial for Program {
         // the machine and put the far end there, which takes minutes, and
         // it ends when it can't. A machine named is bounded all the same.
         let from = format!("link to {}", self.place);
+        // A way that books a name is pinned to it before any hello: a
+        // pin left for a hello to fill would hold whatever the far end
+        // said, and the next dial would take that for booked. A pin
+        // that holds another name books nothing.
+        let booked = self
+            .booked
+            .clone()
+            .filter(|booked| self.named.get_or_init(|| booked.clone()) == booked);
         let hello_within = program_hello_within(&self.named);
-        std::future::ready(carried(program, from).map(|connection| {
-            Connection {
-                releases: true,
-                worker: self.worker,
-                named: Some(self.named.clone()),
-                // A way said to book a name its pin doesn't hold books
-                // nothing: the pin is what holds the far end to the name.
-                booked: self
-                    .booked
-                    .clone()
-                    .filter(|booked| self.named.get() == Some(booked)),
-                way: self.lasting(),
-                hello_within,
-                ..connection
-            }
+        std::future::ready(carried(program, from).map(|connection| Connection {
+            releases: true,
+            worker: self.worker,
+            named: Some(self.named.clone()),
+            booked,
+            way: self.lasting(),
+            hello_within,
+            ..connection
         }))
     }
 
@@ -993,7 +997,9 @@ mod tests {
 
     // A way says the name a make booked only where one did, however
     // often it is dialled: a name its first hello filled in is held
-    // to the way after, and was only said.
+    // to the way after, and was only said. A way that books is pinned
+    // as it dials, so no hello fills its pin and has it read as booked
+    // from the second dial on.
     #[tokio::test]
     async fn a_way_is_booked_only_where_a_make_booked_the_name_it_holds() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1017,11 +1023,35 @@ mod tests {
             named: Arc::default(),
             ..way(Some("skiff"))
         };
-        let dialled = unpinned.dial("work").await.expect("the program starts");
-        assert_eq!(
-            dialled.booked, None,
-            "a way said to book a name its pin doesn't hold books nothing"
-        );
+        for dial in ["first", "second"] {
+            let dialled = unpinned.dial("work").await.expect("the program starts");
+            assert_eq!(
+                (
+                    dialled.booked.as_deref(),
+                    unpinned.named.get().map(String::as_str)
+                ),
+                (Some("skiff"), Some("skiff")),
+                "a way that books a name is pinned to it before any hello, at its {dial} dial"
+            );
+        }
+        let pinned_elsewhere = Program {
+            named: Arc::new(OnceLock::from("tern".to_owned())),
+            ..way(Some("skiff"))
+        };
+        for dial in ["first", "second"] {
+            let dialled = pinned_elsewhere
+                .dial("work")
+                .await
+                .expect("the program starts");
+            assert_eq!(
+                (
+                    dialled.booked.as_deref(),
+                    pinned_elsewhere.named.get().map(String::as_str)
+                ),
+                (None, Some("tern")),
+                "a way whose pin holds another name books nothing, at its {dial} dial"
+            );
+        }
         let heard = way(None);
         let first = heard.dial("work").await.expect("the program starts");
         assert_eq!(first.booked, None, "a way that holds no name yet");
