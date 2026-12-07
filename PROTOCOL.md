@@ -16579,10 +16579,12 @@ which.
 The way to ROOM is the one this node says: the words it says join a
 session held on ROOM end in that join, and what stands before it,
 SSH to ROOM, is run from this terminal asking ROOM `mycelium
---realm REALM attach --on MACHINE ID` in its place. A ROOM its
-node reaches by a provider's program is refused for now, naming
-the program: it would take the ask as a plain command (below),
-under no pinned key. Where the node says no such words, as while no
+--realm REALM attach --on MACHINE ID` in its place. Where what
+stands before it is a provider's program, `PROGRAM run PLACE --`,
+that is run from this terminal the same way, and asks ROOM
+`mycelium --realm REALM attach --on MACHINE ID --through-here`:
+ROOM takes it as a plain command (below), under no pinned key.
+Where the node says no such words, as while no
 link of its own reaches ROOM or nothing is held there, it is
 refused as no way to ROOM, saying whether it reads any session on
 ROOM at all. It is joined again each time the way to ROOM drops, as
@@ -16635,6 +16637,20 @@ where one isn't found. The same
 words asked of ROOM as a plain command, under a key that isn't
 pinned or through a provider's program, are `attach --on` as ever:
 ROOM dials MACHINE by its name, and nothing here holds of it.
+
+Asked as a plain command with `--through-here` after them, ROOM
+becomes those same words of its node's, made ready the same way,
+its terminal held raw for the join as it is for a key's: so a ROOM
+its maker reaches by a provider's program, which runs a command
+there as ROOM's own login, opens a session as one SSH reaches
+does. No maker is looked for and nothing is kept as refused, since
+no key asked: whoever runs a command on ROOM is its login already,
+and may read those words of its node and run them without this.
+What it lacks it says as it does to its maker's key, the second
+and third of the three below. `--through-here` is said with `--on`
+and a hold's id, and with no words after `--`, no `--host` and no
+`--first-wait`; any other use is a usage error, 64, as it is on a
+ROOM of a build from before the word, which runs nothing.
 
 ROOM opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
