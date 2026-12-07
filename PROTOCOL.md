@@ -1402,7 +1402,9 @@ The lines are:
    message. What keeps set aside so is said in the node's log, in
    one line of all set aside since the last and never one a message:
    by the first keep of a link to set any aside, then once ten
-   minutes have passed, and as the link ends. It says how many, when
+   minutes have passed, and as the link ends, left or dropped where
+   it stood by its node, as each is when a newer build is installed
+   there. It says how many, when
    they were sent, the three peers the most of them name, and the
    newest by its id. A keep of a link that holds presences the other
    end said unkept, each refused by the store here or not yet
@@ -1853,7 +1855,8 @@ The lines are:
    and the act runs on apart from it. An end that keeps a message new
    to it over a minute after its id says it was sent, and within a
    week of that, counts it, and says with its next keep, and as the
-   link ends, how many came so, the soonest and the latest of them,
+   link ends, left or dropped where it stood by its node, how many
+   came so, the soonest and the latest of them,
    and the most frames the other end said that waited there unheard
    at once since its last keep. The line says a message came late
    and never why: one the other end held back comes so by design, as

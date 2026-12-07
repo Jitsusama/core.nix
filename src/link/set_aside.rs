@@ -16,7 +16,8 @@
 //! sets some aside, and a line a minute a link told of nothing
 //! wrong. The first keep of a link to set any aside says so, a keep
 //! says them again once [`SAID_EVERY`] has passed since the last
-//! line, and the link's end says what is left.
+//! line, and the link's end says what is left, however it ends: one
+//! that leaves and one dropped where it stood both do.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -69,25 +70,33 @@ impl Gathered {
         self.aside.add(id, aim);
     }
 
-    /// What the log says at `at` of those gathered, set aside from
-    /// `other` once sent over `past` before `now`, and then none is
-    /// gathered: nothing where none was, or where a line was said
-    /// within [`SAID_EVERY`] and the link isn't `ending`.
+    /// What the log says at `at`, at a keep, of those gathered, set
+    /// aside from `other` once sent over `past` before `now`, and
+    /// then none is gathered: nothing where none was, or where a line
+    /// was said within [`SAID_EVERY`].
     pub(super) fn owed(
         &mut self,
         other: &str,
         past: Duration,
         now: i64,
         at: Instant,
-        ending: bool,
     ) -> Option<String> {
         let lately = |said: Instant| at.saturating_duration_since(said) < SAID_EVERY;
-        if !ending && self.said.is_some_and(lately) {
+        if self.said.is_some_and(lately) {
             return None;
         }
+        let line = self.left(other, past, now)?;
+        self.said = Some(at);
+        Some(line)
+    }
+
+    /// What the log says of those gathered as the link ends, however
+    /// lately a line was said, and then none is gathered: nothing
+    /// where none was. It reads no clock of the link's, so a link
+    /// dropped off its runtime says it too.
+    pub(super) fn left(&mut self, other: &str, past: Duration, now: i64) -> Option<String> {
         let line = self.aside.said(other, past, now)?;
         self.aside = SetAside::default();
-        self.said = Some(at);
         Some(line)
     }
 }

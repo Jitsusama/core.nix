@@ -4804,8 +4804,11 @@ impl HeldBack {
     }
 
     /// Sets aside each held back that wasn't sent since `held_since`,
-    /// to be judged no more, and forgets each let go that wasn't sent
-    /// since `since`. Counts each it set aside in `aside`, for the log.
+    /// to be judged no more until the link judges all it held again
+    /// ([`Self::judge_aged_again`]), and forgets each let go that
+    /// wasn't sent since `since`. Counts each it set aside in `aside`,
+    /// for the log: one judged again and set aside again is counted
+    /// again.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
@@ -5270,11 +5273,16 @@ enum Unseated {
 /// no word by then, so no later link finds one dropped, and it is said
 /// here or never. A link that leaves is dropped as it returns, so this
 /// is every end but a node killed outright, whose line is lost.
+///
+/// And it says what the link's log is still owed of the messages it
+/// kept late and of those its keeps set aside
+/// ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
+        self.say_what_is_left();
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -5284,6 +5292,24 @@ impl<S: Store> Drop for End<S> {
 }
 
 impl<S: Store> End<S> {
+    /// Says what the link's log is owed, as the link goes, of the
+    /// messages it kept late since its last keep ([`late`]) and of
+    /// those its keeps set aside since the last line of them
+    /// ([`set_aside`]), which is said once in ten minutes. A link
+    /// that leaves has said both by then and nothing is left to say.
+    /// One dropped where it stood, as each link a node serves is when
+    /// a newer build is installed and as the node stops, took them
+    /// with it: no line covered its last minutes, and the counts in
+    /// a log added up to less than was set aside.
+    fn say_what_is_left(&mut self) {
+        if let Some(line) = self.late.owed(&self.other) {
+            said!("{line}");
+        }
+        if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
+    }
+
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended.
     fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
@@ -12205,8 +12231,13 @@ impl<S: Store> End<S> {
     fn keep_held_back(&mut self, ending: bool) {
         let since = now() - millis(REACH);
         (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
-        let at = tokio::time::Instant::now();
-        if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at, ending) {
+        let line = if ending {
+            (self.aside).left(&self.other, HELD_FOR, now())
+        } else {
+            let at = tokio::time::Instant::now();
+            (self.aside).owed(&self.other, HELD_FOR, now(), at)
+        };
+        if let Some(line) = line {
             said!("{line}");
         }
         let Some(ids) = self.held_back.to_keep() else {
