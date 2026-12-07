@@ -251,6 +251,7 @@ mod tests {
             [
                 "· open work no live session carries: 390, unjudged",
                 "· Joel's asks no live session carries, last checked 2026-12-06: 0, unjudged",
+                "✓ open-work counts the hour couldn't read: 0, at most 0",
             ],
             "counts read, none among them, didn't show their figures"
         );
