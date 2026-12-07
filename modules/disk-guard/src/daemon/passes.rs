@@ -3,7 +3,7 @@
 
 use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
-use super::relist::{UNCOUNTED_IN_A_ROW, uncounted_after};
+use super::relist::{UNCOUNTED_IN_A_ROW, row_after};
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim, ending};
 use crate::band::{Band, Thresholds};
@@ -335,7 +335,7 @@ impl Guard {
             unvouched: false,
             exhausted: true,
             emptied: true,
-            relisted: 0,
+            row: 0,
         })
     }
 
@@ -547,7 +547,7 @@ impl Guard {
                 // only, though: a failed listing rests hours with its ask
                 // standing, any account can keep one asked for, and a
                 // nearly full disk surveys at every pass.
-                let told = watched.rest.map_or(0, |rest| rest.relisted);
+                let told = watched.rest.map_or(0, |rest| rest.row);
                 let ran_out = matches!(end, End::Exhausted) && !unheard;
                 let uncounted = ran_out && relisting && told < UNCOUNTED_IN_A_ROW;
                 let exhausted = ran_out && !uncounted;
@@ -579,7 +579,7 @@ impl Guard {
                         unvouched,
                         exhausted,
                         emptied,
-                        relisted: uncounted_after(watched.rest, uncounted, emptied && !relisting),
+                        row: row_after(watched.rest, ran_out, relisting, emptied),
                     }
                 });
                 keep_emptied(

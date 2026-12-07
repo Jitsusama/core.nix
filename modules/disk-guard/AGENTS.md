@@ -301,9 +301,12 @@ or launchd, and [`home.nix`][2] the account's.
   disk emptied while told of a listing, or by the pass that ends a row,
   gets one pass a rest until then: a row begun again at every emptied
   rest would give an ask that stands, or one let go as its row ends,
-  seven surveys a rest, where the most an account's asks now buy is
-  eight in two rests. A pass that fell short otherwise neither adds to
-  the row nor begins it again. Its status
+  seven surveys a rest, where asks an account times now buy a row at
+  every other rest. Once a listing has spared a pass, one that runs out
+  told of none adds to the row too, as answers that alternate would
+  else buy a survey between each two spared passes, eleven in a row. A
+  pass that fell short otherwise neither adds to the row nor begins it
+  again. Its status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the

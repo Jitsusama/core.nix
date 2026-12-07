@@ -1588,22 +1588,27 @@ fn a_disk_emptied_while_its_store_is_listed_again_gets_five_more_once_emptied_wi
     // stands seven surveys a rest where it had one, for as long as any
     // account kept a listing asked for: on 3 December ten in six hours
     // read 104 GB. So a disk emptied while told of a listing gets one
-    // pass a rest, and its five again only once a rest's first pass,
-    // told of none, has emptied it again.
+    // pass a rest, at each rest the ask stands through, and its five
+    // again only once a rest's first pass, told of none, has emptied
+    // it again.
     let home = Home::new();
     // Each 200 s past the six hours before it.
-    let after = [(29_800.0, RELISTING), (51_600.0, "exhausted")];
+    let after = [
+        (29_800.0, RELISTING),
+        (51_600.0, RELISTING),
+        (73_400.0, "exhausted"),
+    ];
     // And each a hundred seconds past the 15 minutes' rest before it.
-    let again = (0_u8..7).map(|step| (73_400.0 + 1000.0 * f64::from(step), RELISTING));
+    let again = (0_u8..7).map(|step| (95_200.0 + 1000.0 * f64::from(step), RELISTING));
     let row = ROW.map(|at| (at, RELISTING));
     let steps = row.into_iter().chain(after).chain(again);
     let seen = told_at(&home, &steps.collect::<Vec<_>>());
-    let rested = [(7, 1), (8, 2), (9, 3)].into_iter();
+    let rested = [(7, 1), (8, 2), (9, 3), (10, 4)].into_iter();
     assert_eq!(
         seen[6..],
         rested
-            .chain(stepped(10..=15, 3))
-            .chain([(16, 4)])
+            .chain(stepped(11..=16, 4))
+            .chain([(17, 5)])
             .collect::<Vec<_>>(),
         "a disk emptied while told its store was listed again got more than a pass a \
          rest while the ask stood, or not its five once a pass told of none emptied it"
@@ -1628,6 +1633,30 @@ fn an_ask_let_go_as_the_row_ends_buys_no_five_at_the_next_rest() {
         [(7, 1), (8, 2)],
         "a disk emptied by a pass told of no listing, five having gone uncounted since \
          its last emptied rest, got them again at its next"
+    );
+}
+
+#[test]
+fn a_pass_that_waited_out_of_an_emptied_rest_begins_no_row_again() {
+    // Only a pass that empties the disk again shows a rest no listing
+    // was met in. Were one that waited, told of none, to begin the row
+    // again, a disk on one pass a rest would get seven whenever the
+    // system daemon's deletes rested at its rest's end.
+    let home = Home::new();
+    let row = ROW.map(|at| (at, RELISTING));
+    // The first 200 s past the six hours, each of the others a hundred
+    // past the 15 minutes' rest before it.
+    let after = [
+        (29_800.0, "waiting"),
+        (30_800.0, RELISTING),
+        (31_800.0, RELISTING),
+    ];
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        (&seen[7..], ends(&home)[7].as_str()),
+        (&[(8, 1), (9, 1), (10, 2)][..], "waiting"),
+        "a pass that waited out of an emptied rest began the five again, so the two \
+         after it went uncounted, or the pass meant to wait ended otherwise"
     );
 }
 
@@ -1682,35 +1711,43 @@ fn a_disk_whose_passes_waited_gets_its_five_passes_while_the_store_is_listed_aga
 }
 
 #[test]
-fn a_pass_that_fell_short_otherwise_neither_spends_nor_renews_the_passes_a_listing_spares() {
+fn a_pass_between_those_a_listing_spares_buys_no_survey_and_begins_no_row_again() {
     // Were a pass that fell short with no listing told to begin the
-    // row again, answers that alternate, as a listing that ends between
-    // two passes or an ask let go and given again makes them, would
-    // keep a disk surveyed every quarter hour without end; were one
-    // that waited counted in the row, a disk waiting on the system
-    // daemon's deletes would spend its five.
+    // row again, answers that alternate would keep a disk surveyed
+    // every quarter hour without end; were one that waited counted in
+    // the row, a disk waiting on the system daemon's deletes would
+    // spend its five. One that ran out told of none does spend one,
+    // though: it rests the disk as a spared pass does, the pass before
+    // it having been spared, so a listing that ends between each two
+    // passes, or an ask let go and given again, got eleven surveys in
+    // a row where an ask that stands gets seven.
     let waited = [
         "waiting", RELISTING, "waiting", RELISTING, "waiting", RELISTING, RELISTING, "waiting",
         RELISTING, RELISTING, RELISTING,
     ];
-    let mut ran_out = [RELISTING; 11];
+    let mut ran_out = [RELISTING; 7];
     for word in ran_out.iter_mut().skip(1).step_by(2) {
         *word = "exhausted";
     }
-    for words in [waited, ran_out] {
+    for words in [&waited[..], &ran_out[..]] {
         let home = Home::new();
         // Each a hundred seconds or more past the rest before it.
         let times = (0_u8..).map(|step| 3600.0 + 1000.0 * f64::from(step));
-        let seen = told_at(&home, &times.zip(words).collect::<Vec<_>>());
+        let steps = times.zip(words.iter().copied()).collect::<Vec<_>>();
+        let seen = told_at(&home, &steps);
         let waits = |ends: &[&str]| ends.iter().filter(|end| **end == "waiting").count();
         let journalled = ends(&home);
         let journalled = journalled.iter().map(String::as_str).collect::<Vec<_>>();
+        let last = words.len();
         assert_eq!(
             (seen, waits(&journalled)),
-            (stepped(1..=10, 0).chain([(11, 1)]).collect(), waits(&words)),
-            "told {words:?}, a pass that fell short with no listing told was counted \
-             among the five a listing spares, so the disk rested early, or began them \
-             again, so it never rested, or one meant to wait ended otherwise"
+            (
+                stepped(1..=last - 1, 0).chain([(last, 1)]).collect(),
+                waits(words)
+            ),
+            "told {words:?}, a pass that waited was counted among the five a listing \
+             spares, one that ran out told of none wasn't, or either began them again, \
+             so the disk never rested, or one meant to wait ended otherwise"
         );
     }
 }

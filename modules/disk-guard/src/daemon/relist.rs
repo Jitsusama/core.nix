@@ -35,8 +35,8 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 
 /// How many passes on a disk may run out uncounted, as leaving nothing,
 /// while the store's garbage is listed again, before the row begins
-/// again: as many as a filling disk's rests double, half an hour's
-/// worth from no rest. Counted rather than read off the last rest's
+/// again (`row_after`): as many as a filling disk's rests double, half
+/// an hour's worth from no rest. Counted, not read off the last rest's
 /// length, which a disk just out of a six-hour rest, or one whose
 /// passes waited a quarter hour, had already spent. Whatever drops a
 /// disk's rest begins the row again: a pass that reaches, is stopped
@@ -44,24 +44,34 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 /// count too, though it keeps an emptied rest.
 pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
 
-/// How many passes have run out uncounted in a row after one that
-/// followed the rest `before` and went `uncounted` or not. The row
-/// begins again at a pass that, told of no listing, emptied a disk
-/// just out of an emptied rest, `emptied_untold`: a rest's one pass,
-/// which no listing spared. One that emptied the disk while told of a
-/// listing does not, nor one that ends a row, though told of none: a
-/// row begun again at every emptied rest gave an ask that stands, or
-/// one let go as its row ends, which any account can time, seven
-/// surveys a rest where it had one, and on 3 December ten in six hours
-/// read 104 GB. So the most an account's asks buy is eight surveys in
-/// two rests. A pass that fell short otherwise neither adds to the
-/// row nor begins it again, or answers that alternate would keep a
-/// disk surveyed without end.
-pub(super) fn uncounted_after(before: Option<Rest>, uncounted: bool, emptied_untold: bool) -> u8 {
-    if emptied_untold && before.is_some_and(|rest| rest.emptied) {
+/// How many passes stand in a disk's row after one that followed the
+/// rest `before`: whether it `ran_out`, the system daemon heard, was
+/// told of a listing, `relisting`, and `emptied` the disk.
+///
+/// The row begins again at a pass that, told of no listing, emptied a
+/// disk just out of an emptied rest: a rest's one pass, which no
+/// listing spared. One that emptied the disk while told of a listing
+/// does not, nor one that ends a row, though told of none: a row begun
+/// again at every emptied rest gave an ask that stands, or one let go
+/// as its row ends, which any account can time, seven surveys a rest
+/// where it had one, and on 3 December ten in six hours read 104 GB.
+///
+/// A pass that ran out without emptying the disk adds to the row once
+/// a listing has spared one, told of a listing itself or not: one told
+/// of none rests the disk as a spared one does when the pass before
+/// it was spared, so answers that alternate got eleven surveys in a
+/// row. One that fell short otherwise neither adds to the row nor
+/// begins it again, or a disk whose passes wait would spend its five,
+/// or never rest. So a row is seven passes at most from an emptied
+/// rest, and asks an account times buy one at every other rest.
+pub(super) fn row_after(before: Option<Rest>, ran_out: bool, relisting: bool, emptied: bool) -> u8 {
+    let row = before.map_or(0, |rest| rest.row);
+    if emptied && !relisting && before.is_some_and(|rest| rest.emptied) {
         0
+    } else if ran_out && !emptied && (relisting || row > 0) {
+        (row + 1).min(UNCOUNTED_IN_A_ROW)
     } else {
-        before.map_or(0, |rest| rest.relisted) + u8::from(uncounted)
+        row
     }
 }
 
