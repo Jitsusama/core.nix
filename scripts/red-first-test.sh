@@ -476,8 +476,10 @@ expect 1 main pin-and-mode "says it pins, but touches src/unit.rs" \
   "a pin in a commit that changes a file of code in no line is judged"
 
 # A commit that says it pins and adds no Rust test, as one pinning a
-# script's cases, has no test to judge or leave out, so nothing is said
-# of what it touches.
+# script's cases or tightening a test already there, has no test to
+# run: nothing is said of what it touches, and it is said that nothing
+# of it is counted, where until the change after 7 December 2026 a
+# writer read "0 pins" with no word of the commit.
 git checkout -q -b script-pin main
 echo ': more cases' >> scripts/cases-test.sh
 commit 'test(scripts): pin that the cases say so'
@@ -487,7 +489,9 @@ echo 'plain weak holds' > src/lib.rs
 commit 'fix(src): make it hold'
 expect 0 main script-pin "1 red first, 0 pins that passed before." \
   "a pin of a script's cases changes no count"
-silent main script-pin "says it pins" "and nothing is said of the file it touches"
+silent main script-pin "but touches" "and nothing is said of the file it touches"
+expect 0 main script-pin "says it pins and adds no test this can name, so nothing of it is counted" \
+  "but the commit is said, so its pins aren't taken as run"
 
 # A name a pin and a judged test share is judged: results are read by a
 # test's last part alone.
@@ -601,5 +605,65 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 main script-cases "0 red first, 1 pin that passed before." \
   "a script's cases in a test commit of their own leave a pin a pin"
+
+# Where a tests module closes, read from src/node/mod.rs as it stood on
+# 7 December 2026: its tests hold a script in a raw string with a `}`
+# at the margin, 14,000 lines above the module's own, so a pin put
+# after it was read as outside the module and refused.
+git checkout -q -b raw-pin main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const SCRIPT: &str = r#"say() {' '  echo held' '}' 'say"#;' '    #[test]' \
+  '    fn plain() {}' '}' > src/raw.rs
+commit 'test(raw): pin that the raw one is plain'
+expect 0 main raw-pin "0 red first, 1 pin that passed before." \
+  "a pin after a raw string that holds a brace at the margin is a pin"
+# And the other way: a module that closes sooner than the first bare
+# `}` at the margin let a pin's commit carry the code below it.
+git checkout -q -b closed-and-after main
+add_test plain '#[test]'
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '} // tests' \
+  'struct Closed;' 'impl Closed {' '    fn sneaked() {}' '}' > src/closed.rs
+commit 'test(src): pin that it is plain'
+expect 1 main closed-and-after "says it pins, but touches src/closed.rs" \
+  "a pin commit that adds code after a module closed by a brace with words is judged"
+git checkout -q -b empty-and-after main
+add_test plain '#[test]'
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {}' 'struct Empty;' 'impl Empty {' \
+  '    fn sneaked() {}' '}' > src/empty.rs
+commit 'test(src): pin that it is plain'
+expect 1 main empty-and-after "says it pins, but touches src/empty.rs" \
+  "as is one that adds code after a module opened and closed on one line"
+
+# Main's code here is HEAD less every commit that is no `test` commit,
+# so a `test` commit that touches code leaves it in: a pin would pass
+# on a fix carried there. Where one does, no pin is taken on its
+# commit's word.
+git checkout -q -b carried main
+echo 'fn helper() {}' > src/other.rs
+commit 'test(src): a helper'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main carried "prove nothing of HEAD's change: plain" \
+  "a pin beside a test commit that touches code is judged as any test"
+expect 1 main carried "touches src/other.rs, which isn't a test's alone, so every pin is judged" \
+  "and the check says which commit and file kept it in"
+git checkout -q -b carried-by-pin main
+echo 'fn helper() {}' > src/other.rs
+commit 'test(src): pin that the helper is there'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main carried-by-pin "prove nothing of HEAD's change: plain" \
+  "as is one beside a commit that says it pins, adds no test and touches code"
+
+# A pin's words are its attributes too: one put above its `#[test]`
+# by a later commit, as `#[should_panic]` is, changes what passing
+# means.
+git checkout -q -b pin-panics main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic]' '#[test]' 'fn plain() {}' > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics "isn't as that commit left it" \
+  "a pin a later commit put an attribute above is seen rewritten"
 
 exit "${failed}"
