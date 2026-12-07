@@ -4864,16 +4864,21 @@ stands on the disk, and in the worker's or the merge as it would land
 there, the home folder it crosses marked with written back, since a
 line may read as the mark while it crosses and as none once it
 lands. One said another way is a mark kept. Only a mark said counts,
-on either side: a README here that holds nothing, isn't there or is
-cut short before any mark says none, so a worker's whole one mends
-it as ever, though an answer keeps such a quest home; one cut short
-after its mark says it; and a worker's that can't be read to say the
-mark keeps none, or one cut short would take the mark off in two
-steps. A store that can't be read now is taken to say the mark. The
-quest's other files cross as ever, the node's log says it once a
-link a quest, and the quest's sessions are told why the copy is
-beside, one written apart from this machine's too, and to keep the
-mark, which is the person's alone to take off. A worker may lay
+on either side, and the two are read apart where a README is cut
+short. This machine's says the mark wherever a whole line read after
+its front matter opens says it, as one cut short after its mark
+does; one that holds nothing, is no text, isn't there or is cut
+short before any mark says none, so a worker's whole one mends it as
+ever, though an answer keeps such a quest home. What would land
+keeps the mark only in a front matter that closes with the mark
+inside it: one cut short would take the mark off in two steps, and
+one left open would lose it to whoever closes it. While this
+machine's store can't be read the README isn't taken, and is asked
+for again. The quest's other files cross as ever, the node's log
+says it once a link a quest, and the quest's sessions are told why
+the copy is beside, one written apart from this machine's too, and
+to keep the mark, which is the person's alone to take off. A worker
+may lay
 the mark, and a worker beside this one is held to nothing here: the
 mark that counts is a lasting machine's.
 Where a file isn't merged and

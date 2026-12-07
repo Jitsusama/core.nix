@@ -10767,7 +10767,7 @@ impl Exchange {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
-        Ok(self.keeping_mark(id, (quest, shared), whole, body))
+        self.keeping_mark(id, (quest, shared), whole, body)
     }
 
     /// `whole`, how the file `shared` of quest `id` settles with `body`
@@ -10779,19 +10779,21 @@ impl Exchange {
     /// mark is a line of it, so a README taken as any is would let a
     /// worker open to every room a quest the person kept home.
     ///
-    /// The mark is read where an answer reads it and by its reading
-    /// ([`text_says_home`]): in this end's README as it stands on the
-    /// disk ([`readme_says_home`]), and in what would be written
-    /// there as it would land, the worker's copy or a merge of the
-    /// two with this account's home folder written back
+    /// The mark is read where an answer reads it and by its reading:
+    /// in this end's README as it stands on the disk, read first
+    /// ([`readme_says_home`]), and in what would be written there as
+    /// it would land ([`text_says_home`]), the worker's copy or a
+    /// merge of the two with this account's home folder written back
     /// ([`local`]), since a line may read as the mark while it
     /// crosses and as none once it lands. Only a mark said counts on
-    /// either side. A README here that holds nothing, isn't there or
-    /// is cut short before any mark says none, so the worker's whole
-    /// one mends it as ever, though an answer keeps such a quest
-    /// home; and a worker's that can't be read to say the mark
-    /// doesn't keep one this end's says, or a README cut short would
-    /// take it off in two steps.
+    /// either side, and the two are read apart where a README is cut
+    /// short. This end's says the mark wherever a whole line read
+    /// says it; one that holds nothing, isn't there or is cut short
+    /// before any mark says none, so the worker's whole one mends it
+    /// as ever, though an answer keeps such a quest home. What would
+    /// land keeps the mark only in a front matter that closes, or a
+    /// README cut short would take it off in two steps, and one left
+    /// open would lose it to whoever closes it.
     ///
     /// The file alone is refused, the quest's other files crossing as
     /// ever; the log says so once a link a quest, and the quest's
@@ -10799,13 +10801,18 @@ impl Exchange {
     /// from this end's goes beside as any is, and is weighed here
     /// only for what is said of it. A worker beside this one is held
     /// to nothing here: the mark that counts is a lasting machine's.
+    ///
+    /// # Errors
+    ///
+    /// This end's README in a store that can't be read now, so the
+    /// file is taken once it can.
     fn keeping_mark(
         &mut self,
         id: &str,
         (quest, shared): (&Quest, &Shared),
         whole: Whole,
         body: Option<&[u8]>,
-    ) -> Whole {
+    ) -> io::Result<Whole> {
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let written = match &whole {
             Whole::As(Settled::Take | Settled::Beside | Settled::Merge(_)) => body,
@@ -10813,11 +10820,14 @@ impl Exchange {
             Whole::As(Settled::Keep) | Whole::Stands => None,
         };
         let (true, true, Some(written)) = (self.worker, readme, written) else {
-            return whole;
+            return Ok(whole);
         };
-        let kept = text_says_home(&local(written, &quest.home));
-        if kept || !readme_says_home(&self.places.quests, id) {
-            return whole;
+        // This end's first: most quests keep nothing home, and of
+        // those nothing a worker sent is weighed.
+        let kept = !readme_says_home(&self.places.quests, id)?
+            || text_says_home(&local(written, &quest.home));
+        if kept {
+            return Ok(whole);
         }
         if self.mark_kept.said.insert(id.to_owned()) {
             said!(
@@ -10828,7 +10838,7 @@ impl Exchange {
             );
         }
         self.mark_kept.beside = Some(id.to_owned());
-        Whole::As(Settled::Beside)
+        Ok(Whole::As(Settled::Beside))
     }
 
     /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,
@@ -11046,7 +11056,6 @@ impl Exchange {
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
         let unmarked = (self.mark_kept.beside.take()).is_some_and(|quest| quest == id);
-        let unmarked = unmarked && key == README;
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
