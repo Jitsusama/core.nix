@@ -102,10 +102,7 @@ where
     Tallied: Fn(&str) -> Option<Tally>,
 {
     let mut summed = Tally::default();
-    let mut links: Vec<Value> = read
-        .machines
-        .iter()
-        .filter(|machine| machine.name != read.here)
+    let links: Vec<Value> = others(read)
         .map(|machine| {
             let ended = (kept.ended)(&machine.name);
             match machine.state {
@@ -121,11 +118,7 @@ where
                 // Stopped on purpose, it is said so, since when and why,
                 // rather than as a link down that wants a look.
                 Readiness::Stopped => {
-                    let (since, by) = machine
-                        .stopped
-                        .as_ref()
-                        .map(|stopped| (stopped.since, stopped.by.as_str()))
-                        .unzip();
+                    let (since, by) = stopped(machine);
                     return json!({
                         "machine": machine.name, "state": "stopped",
                         "since": since, "by": by, "ended24h": ended,
@@ -151,6 +144,28 @@ where
             }
         })
         .collect();
+    whole(read, links, &summed)
+}
+
+/// The machines of `read` a link reaches or would: each but its own.
+fn others<'a>(read: &'a Read<'_>) -> impl Iterator<Item = &'a Machine> {
+    read.machines
+        .iter()
+        .filter(|machine| machine.name != read.here)
+}
+
+/// Since when `machine` is stopped and on whose word, where it says.
+fn stopped(machine: &Machine) -> (Option<i64>, Option<&str>) {
+    machine
+        .stopped
+        .as_ref()
+        .map(|stopped| (stopped.since, stopped.by.as_str()))
+        .unzip()
+}
+
+/// The line of `read` whose links are `links`, by their machines' names,
+/// which sent `summed` between them.
+fn whole(read: &Read<'_>, mut links: Vec<Value>, summed: &Tally) -> Value {
     links.sort_by(|a, b| a["machine"].as_str().cmp(&b["machine"].as_str()));
     let mut sessions: BTreeMap<&str, BTreeMap<&str, u64>> = BTreeMap::new();
     for session in read.sessions {
@@ -179,7 +194,7 @@ where
         "slowestAsk": u64::try_from(slowest).unwrap_or(u64::MAX),
     });
     if !summed.kinds.is_empty() {
-        line["sent"] = sent(&summed, None);
+        line["sent"] = sent(summed, None);
     }
     // A kit this machine's node refused stays off every path until the
     // node starts again, so the read says why while it lasts, escaped as
@@ -193,6 +208,34 @@ where
     {
         line["kitRefused"] = json!(crate::declared::controls_escaped(why));
     }
+    line
+}
+
+/// The line `read` makes of what its node alone answered, where the
+/// store that keeps each link's history is not the reader's to read,
+/// as it isn't a session's on a room, whose account is another than
+/// its node's. It says `"kept": false` and each link only as the node
+/// holds its machine: `up`, `stopped` with since when and on whose
+/// word, or `down`, which is one out of reach or one refused, since
+/// the store alone tells those apart. No `ended24h`, `downFor` or
+/// `sent` is said, of a link or of them all: a store that kept
+/// nothing would say a link never dropped and never stood.
+#[must_use]
+pub fn line_unkept(read: &Read<'_>) -> Value {
+    let links = others(read)
+        .map(|machine| match machine.state {
+            Readiness::Ready => json!({"machine": machine.name, "state": "up"}),
+            Readiness::Stopped => {
+                let (since, by) = stopped(machine);
+                json!({
+                    "machine": machine.name, "state": "stopped", "since": since, "by": by,
+                })
+            }
+            Readiness::Unreachable => json!({"machine": machine.name, "state": "down"}),
+        })
+        .collect();
+    let mut line = whole(read, links, &Tally::default());
+    line["kept"] = json!(false);
     line
 }
 
@@ -883,6 +926,72 @@ mod tests {
                 ("wren", &json!(0)),
             ],
             "down all night reads apart from never linked, and a mark ahead reads as no time"
+        );
+    }
+
+    // A session on a room asks its node's worker socket, and its own
+    // account keeps nothing of a link. Read as a store that kept
+    // nothing, a link that dropped all day said it never dropped, one
+    // refused read as only out of reach, and one down as never having
+    // stood (council 000039, F1). A read with no store says it kept
+    // none and each link only as the node holds its machine.
+    #[test]
+    fn a_read_with_no_store_says_so_and_each_link_only_as_its_node_holds_it() {
+        let mut wren = machine("wren", Readiness::Stopped);
+        wren.stopped = Some(crate::facts::Stopped {
+            since: 1_794_470_000,
+            said: 1_794_470_000,
+            by: "TERMINATED".to_owned(),
+        });
+        let mut skiff = machine("skiff", Readiness::Ready);
+        skiff.kit = Some(crate::facts::Kit {
+            path: "/home/someone/kit".to_owned(),
+            tools: Vec::new(),
+            refused: Some("its bin may be written by others".to_owned()),
+        });
+        let machines = [
+            skiff,
+            machine("tern", Readiness::Ready),
+            machine("osprey", Readiness::Unreachable),
+            wren,
+        ];
+        let busy = json!({"state": "busy", "busy": true});
+        let sessions = [
+            session("a", "skiff", "busy", &busy),
+            session("e", "tern", "ended", &busy),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &sessions,
+            slowest: Duration::from_millis(7_900),
+        };
+        assert_eq!(
+            line_unkept(&read),
+            json!({
+                "realm": "work",
+                "at": 1_794_470_400,
+                "kept": false,
+                "links": [
+                    {"machine": "osprey", "state": "down"},
+                    {"machine": "tern", "state": "up"},
+                    {
+                        "machine": "wren", "state": "stopped", "since": 1_794_470_000,
+                        "by": "TERMINATED",
+                    },
+                ],
+                "sessions": {
+                    "skiff": {"busy": 1, "idle": 0, "parked": 0, "ended": 0, "unreachable": 0},
+                    "tern": {"busy": 0, "idle": 0, "parked": 0, "ended": 1, "unreachable": 0},
+                },
+                "deadPresences": 1,
+                "slowestAsk": 8,
+                "kitRefused": "its bin may be written by others",
+            }),
+            "no drops, time down or bytes sent, which a store alone keeps; what the node \
+             said of its machines and sessions, whole"
         );
     }
 

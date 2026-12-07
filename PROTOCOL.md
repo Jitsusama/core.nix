@@ -754,7 +754,35 @@ own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, is
 dialled as ever, so such a way and any other to one machine still
-take each other's link over. The
+take each other's link over. Two rooms beside each other, each told
+of the other, are a third case: each dials the other, and each dial
+would take the other's link over, about once a minute for as long as
+both stood. So of two such rooms the one whose name sorts first
+dials, and the other, before each dial, looks whether that room's
+claim here is held: by that room's own dial, served here, or by a way
+of this node's that never keeps its machine's name. While it is held
+it doesn't dial; it looks again each second and dials once the claim
+is free, said in its log as it starts to rest and as it dials again.
+Such a pair holds one link, dialled by its lesser name. What a room
+asks of the other is let by what proves the other's name at the end
+that hears it: the key the link came in by, at the end serving it,
+and the dial of a line of its SSH file, at the end that dialled. A
+take alone goes by which end dialled: only where a machine dialled,
+so between such a pair from the lesser name to the greater and never
+back. A room beside is a machine this node was given and didn't make,
+no worker of it by its way in, that said it declares itself a worker
+as this machine does, where the record of which machine made this
+one names another than it and wasn't kept on the first word of an end
+that said it made this machine: a maker always dials its room, and
+nothing rests a room's dial of its maker. That is read once before
+each dial, not at each look. A way whose machine no link has yet said
+rests on nothing, as none has when its node starts, so its first
+dial after each start may take the other room's link over once, as
+that room's takes this one's when it comes again after a drop: the
+room that rested dials within a second of the claim going free, and
+the other dials again two seconds after its drop or later, so a drop
+of a pair's link may cost one more link made and taken over. A claim
+that can't be looked at rests nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,
 it keeps what it carried but marks each `unreachableSince` the drop, in
@@ -2419,8 +2447,10 @@ steers, updates, carries, ends, lends, quests and runs, and takes
 from the dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
-connection to its node's socket (see The Socket), asked again every
-five seconds while the node can't be reached. SSH starts it in a
+connection to its node's socket (see The Socket), asked again half a
+second after it ends or while the node can't be reached, and, each
+time its node refuses to let it carry, after twice the wait before,
+from a second up to thirty. SSH starts it in a
 plain login, whose environment needn't be the one its node's unit
 named, so before it says hello it asks that socket where its node
 keeps its folders (`Keeps`, The Socket) and keeps those: its steers,
@@ -4258,8 +4288,9 @@ The end that made a worker, the one whose hello says its way in
 `Shares` the other machines it gave each of those quests, in `given`,
 by the quest's id: at most 32 a quest, since a quest's lanes sit on a
 few rooms and each name is a folder the hearer keeps. Where more were
-given it, the machines a link of its node reaches now are named
-first, and then the first by name. A mark stands for every machine
+given it, the machines a link of its node reaches now or did lately
+are named first, and then the first by name. A mark stands for every
+machine
 ever given a quest and a room made later is named later, so the first
 by name alone were the oldest, stopped or gone as they may be, and
 the rooms that answer today went unnamed. Only an end its node keeps
@@ -4275,21 +4306,21 @@ cuts anew at once, as it last found it and with no mark read: a room
 that links later is named on the next look to the rooms that had
 their names, not ten on, since a node that starts again dials its
 rooms one after another and may go before the first of them is told
-the rest. A machine whose link went counts as linked for 150 looks
-more, two minutes and a half where each look takes its second: past
-two of the waits a node leaves between its dials of a machine, with
-28 seconds over for the dials between them. A room's node that
-starts again, or a link dialled anew within them, so moves nothing
-on the links that stood meanwhile, and a node that stops tells no
-room the fewer links it had left; after them the machine gives its
-place back. The looks are each link's own count and start with the
-link, so a link made or dialled anew while another machine's link
-is gone names that machine by name alone until it links again, as
-a node that starts again does. A set that names the same
+the rest. A machine whose link went counts as linked for two minutes
+and a half more: past two of the waits a node leaves between its
+dials of a machine, with 28 seconds over for the dials between them.
+A room's node that starts again, or a link dialled anew within them,
+so moves nothing, and a node that stops tells no room the fewer
+links it had left; after them the machine gives its place back. The
+node counts the time from when the last link it kept to the machine
+went, so a link made or dialled anew meanwhile counts the machine
+as linked for as long as any other does; a node that starts again
+knows of none that went before. A set that names the same
 machines is not said again, so where 32 or fewer were given a quest
 a link that comes or goes says nothing. What a room is told so says
-which of the machines beside it its maker's node keeps a link to,
-and by when it is said, when one linked. The machine made keeps them
+which of the machines beside it its maker's node keeps a link to or
+did lately, and by when it is said, when one linked. The machine made
+keeps them
 under its shares' state, an empty file
 `siblings/<machine>/<quest>/given` a pair, so the record stands while
 its maker can't be reached: whole as last said, a name left out taken
@@ -9906,7 +9937,9 @@ half of each pair itself, saying that the room dialled this machine and
 a take goes only where this machine dialled, and logs that once for the
 room and the build. A build first proved on a room that every other room
 dialled reaches no room by the rooms, and one first proved on the room
-that dialled them all reaches each.
+that dialled them all reaches each. Of two rooms each told of the other
+only the name that sorts first dials, so there a room passes a build to
+the rooms whose names sort after its own alone.
 
 A node told that its own health proved a build it took, so that its
 take ended `took`, asks the rooms beside it to take the same build, as
@@ -9950,8 +9983,9 @@ the five minutes are over, whatever came back as they ended; asked one
 at a time, with each answer minutes on, they reach one to three rooms,
 which is the reach meant: each room that took the build passes it on by
 itself. While a take crosses only from the end that dialled, though, a
-room that took it can ask only rooms older than itself, which where
-names sort as ages do have it already; a room whose turn never came then
+room that took it can ask only the rooms it dialled, which between rooms
+each told of the other are those whose names sort after its own and
+none before it; a room whose turn never came then
 waits for the machine that made it, or for the next build a room proves.
 A room whose ask never left this node, as where its link
 dropped again between the look that found it and the ask, heard nothing,
@@ -12030,8 +12064,9 @@ that a session said strict, each at most once a minute, never what it
 held; where the fence's file isn't the node's word alone the log says
 which path and how, and the hold is told only that it isn't.
 
-`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`
-and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET` names where
+`mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`,
+`health` and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET`
+names where
 no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,
@@ -12046,8 +12081,20 @@ four seconds on each read of the socket, not on the whole. The others
 name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
-`sessions`, `machines`, `balance` and `place` each fail saying to
-restart it.
+`sessions`, `machines`, `balance`, `place` and `health` each fail
+saying to restart it.
+
+Asked there, `health` says only what the node answered. What a node
+keeps of each link, how often it dropped in a day, until when it
+last stood, why it was refused and what it sent, lies in the node's
+own account, which a session on a room is not. So the line says
+`"kept": false` and each link as `up`, as `stopped` with since when
+and on whose word, or as `down`, one out of reach or one refused,
+and says no `ended24h`, `downFor` or `sent`. The asker's own store
+is neither read nor made, and this machine is the one `--machine`
+names, else the one that account recorded, else the one its system
+names. A worker socket named with `--socket` is asked as a node's
+own is, with the asker's store read for what it keeps.
 
 A socket standing where the node's own would is no node's where the
 asker's own account owns it and the worker socket it is told is
