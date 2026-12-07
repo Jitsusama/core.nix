@@ -1,12 +1,15 @@
 //! What a producer's news sets off: which are heard, which the survey
 //! offers nothing, and what the guard keeps of one it rested.
 
-use crate::daemon::{CALM, Home, echo_ran, heard_config, producer_heard, six_hourly, tick, wall};
+use crate::daemon::{
+    CALM, Home, echo_ran, heard_config, nearly_full, producer_heard, six_hourly, tick, wall,
+};
+use crate::surveying::after;
 use disk_guard::band::Band;
 use disk_guard::clock::Tick;
-use disk_guard::config::{Config, Source};
+use disk_guard::config::Source;
 use disk_guard::keeps::{keep, unkeep};
-use disk_guard::units::{Size, Span};
+use disk_guard::units::Span;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
@@ -19,23 +22,6 @@ fn runs(marker: &Path) -> usize {
 /// Why a command a keep on `kept` holds off is said not to have run.
 fn held_by(kept: &Path) -> String {
     format!("held by the keep on {}", kept.display())
-}
-
-/// A configuration whose disk is nearly full, so each step's whole
-/// survey runs what its band lets it.
-fn nearly_full(home: &Home) -> Config {
-    let mut config = home.config("100%", "100%");
-    config.bands.nearly_full = Size::Percent(100.0);
-    config
-}
-
-/// A tick `seconds` after `start`.
-fn after(start: f64, seconds: f64) -> Tick {
-    Tick {
-        wall: start + seconds,
-        monotonic: 3600.0 + seconds,
-        ..tick()
-    }
 }
 
 /// A producer whose command leaves its folder's files alone, as thinning

@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// A tick `seconds` after `start`, in a boot an hour old then.
-fn after(start: f64, seconds: f64) -> Tick {
+pub(crate) fn after(start: f64, seconds: f64) -> Tick {
     Tick {
         wall: start + seconds,
         monotonic: 3600.0 + seconds,

@@ -1865,7 +1865,7 @@ fn filling(home: &Home) -> Config {
 }
 
 /// A config whose disk reads nearly full.
-fn nearly_full(home: &Home) -> Config {
+pub(crate) fn nearly_full(home: &Home) -> Config {
     let mut config = home.config("100%", "100%");
     config.bands.nearly_full = Size::Percent(100.0);
     config
