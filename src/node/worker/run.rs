@@ -219,7 +219,7 @@ fn asking<S: Store>(
             session.address
         ));
     }
-    if let Some((lacks, could_be)) = sprout::lacking(shared, &room, "a run")? {
+    if let Some((lacks, could_be)) = sprout::lacking(shared, &room, sprout::Asks::Run)? {
         return Err(format!(
             "{room:?} is no room beside {} that a run here may name, since {lacks}, so \
              {hold} runs nothing there: {could_be}",

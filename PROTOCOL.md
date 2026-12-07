@@ -14801,7 +14801,8 @@ machine no person works on, whose sessions run as an account of
 their own through a launcher it declares for that fence, and whose
 agent fence opens no forge and no secret. On every other machine it
 is strict, but for a lane begun beside on a machine its maker's
-word names, as below. It is the agent fence only from a hold the
+word names, or its own word of which machine made it, as below. It
+is the agent fence only from a hold the
 node itself
 said it started looser than strict, taken as a read of the realm
 takes a hold's fence: where sessions run as an account of their own,
@@ -14903,10 +14904,16 @@ the lane may open is what that machine's agent fence opens, which
 the record kept of it here said was no forge and no secret when it
 was named; whether its launcher is sealed and its sessions run as an
 account of their own only its node can tell, and this one doesn't
-ask. Naming follows the quests the maker told this machine of: a
-machine given only quests this one has no part in is not named, and
-one lent where a person works that was given such a quest and
-declares such a fence is. Where
+ask. A machine named by its own node's word of which machine made
+it says that word only as it reads its maker's record for itself,
+so it keeps which machine made it and is the judge, as above. By
+the maker's record, naming follows the quests the maker told this
+machine of: a machine given only quests this one has no part in is
+not named by it, and one lent where a person works that was given
+such a quest and declares such a fence is. By a machine's own word
+of its maker naming follows no quest: every room the same machine
+made is named for a lane, whatever quests either was given, and for
+no run ([The Worker Socket](#the-worker-socket)). Where
 that room's cut fails, the lane's
 command isn't run and it ends with the cut's line its last words, as
 any start whose `strict` is set does at home for want of a folder;
@@ -15031,10 +15038,16 @@ is no room; where the node lists no session or more than one in that
 hold; where that session's presence names no quest, or what is no
 quest's id; where `on` names this machine, the machine kept as having
 made it, or any other that is no room beside this one as a sprout may
-name one, above; or where that hold has four runs going on rooms
+name one, above, by the first two of its three words; or where that
+hold has four runs going on rooms
 beside this one, the most a hold has at once, which the refusal names.
 A run counts toward the four until it ends or its asker lets go, and
-nothing bounds how often a hold asks one. Otherwise the node asks
+nothing bounds how often a hold asks one. A machine that only its own
+node's word of which machine made it tells of is named for a lane and
+for no run: the room named lets a run only where its maker said the
+asking room was given the quest, as below, so a run asked on that word
+was counted and answered as running, then refused a hop away. Otherwise
+the node asks
 itself the run, as `"Run"` on its own socket asks one: needing that
 machine and nothing else, in no folder, for the quest that session's
 presence names, as an agent in the agent fence. So it is placed,

@@ -35,8 +35,8 @@ use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
+pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
-pub(super) use beside::{EndStarted, Ended, ended, lacking, said_looser};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.

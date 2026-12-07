@@ -20,7 +20,7 @@ type Change<'a> = &'a dyn Fn(&mut Fences);
 const QUEST: &str = "QEST-20261204-3FF1KI";
 
 /// Keeps `name`'s record on `room` as its node saying `attended`.
-fn says(room: &Shared<Memory>, name: &str, attended: Attended) {
+pub(in crate::node::worker) fn says(room: &Shared<Memory>, name: &str, attended: Attended) {
     let mut record = (room.store.machines().into_iter())
         .find(|one| one.name == name)
         .expect("its record");
@@ -30,7 +30,7 @@ fn says(room: &Shared<Memory>, name: &str, attended: Attended) {
 
 /// Keeps for the room in `dir`, as the machine that made it said so,
 /// the mark `word` of `sibling` and [`QUEST`].
-fn maker_said(dir: &Path, sibling: &str, word: &str) {
+pub(in crate::node::worker) fn maker_said(dir: &Path, sibling: &str, word: &str) {
     let pair = dir.join("state").join("siblings").join(sibling).join(QUEST);
     fs::create_dir_all(&pair).expect("the mark's folder");
     fs::write(pair.join(word), "").expect("the mark");
@@ -400,7 +400,7 @@ async fn a_makers_record_that_cant_be_read_is_said_in_the_log_and_not_to_its_ask
 
 /// Keeps `name`'s record on `room` as its node saying `maker` made
 /// it, read as a link's end reads what crosses.
-fn says_made_by(room: &Shared<Memory>, name: &str, maker: &Value) {
+pub(in crate::node::worker) fn says_made_by(room: &Shared<Memory>, name: &str, maker: &Value) {
     let record = (room.store.machines().into_iter())
         .find(|one| one.name == name)
         .expect("its record");
@@ -412,7 +412,7 @@ fn says_made_by(room: &Shared<Memory>, name: &str, maker: &Value) {
 
 /// Has `room` declare itself a worker, as a room's image does, so it
 /// reads its own record of which machine made it.
-fn declares_a_worker(room: &Shared<Memory>) {
+pub(in crate::node::worker) fn declares_a_worker(room: &Shared<Memory>) {
     let said = fs::read(&room.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
     said["reach"] = json!(["remote", "aquifer"]);
