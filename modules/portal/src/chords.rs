@@ -310,13 +310,20 @@ mod tests {
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
                 // Escape's work in Normal is that nothing more happens,
-                // which the modes' own tests hold; here it cancels each
+                // which the modes' own tests hold; here it leaves each
                 // line, and Normal doesn't say it isn't its key.
                 ("", "Escape") => {
                     let mut modes = normal();
                     pressed(&mut modes, keys);
-                    let lines = [finder(), finder_list(), command_line(), search_line()];
+                    let lines = [finder(), command_line(), search_line()];
                     !refused(&modes) && lines.into_iter().all(|line| took(line, keys))
+                }
+                // In the finder's list too its work is that nothing
+                // more happens, and that the list doesn't refuse it.
+                (LIST, "Escape") => {
+                    let mut modes = finder_list();
+                    let did = pressed(&mut modes, keys);
+                    !refused(&modes) && did.is_empty()
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -325,11 +332,14 @@ mod tests {
     }
 
     /// What an act of the key language comes to in the finder's list,
-    /// where the keys that move a cursor or a view move the choice and
-    /// the ones that begin typing go back to the prompt; nothing for
-    /// an act that means there what it means anywhere.
+    /// where the keys that move a cursor or a view move the choice,
+    /// the ones that begin typing go back to the prompt, and closing
+    /// closes the finder alone; nothing for an act that means there
+    /// what it means anywhere.
     fn meant_in_the_list(act: &str, typed: &str) -> Option<Outcome> {
         let step = match act {
+            "down" => Step::By(1),
+            "up" => Step::By(-1),
             "first" => Step::By(i32::MIN),
             "last" => Step::By(i32::MAX),
             "half-down" => Step::Pages(1),
@@ -338,9 +348,14 @@ mod tests {
             "screen-up" => Step::Pages(-2),
             "next" => Step::Round(1),
             "previous" => Step::Round(-1),
-            "insert" | "append" | "search-forward" => {
+            "insert" | "append" | "insert-at-start" | "append-at-end" => {
                 return Some((vec![], Mode::Find(typed.to_owned())));
             }
+            "search-forward" | "search-backward" => {
+                return Some((vec![Does::Choose(Step::First)], Mode::Find(String::new())));
+            }
+            "close" => return Some((vec![], Mode::Normal)),
+            "back" => return Some((vec![], Mode::Listed(typed.to_owned()))),
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))
@@ -388,7 +403,12 @@ mod tests {
             "leave" if matches!(from, Mode::Search { .. }) => {
                 (vec![Does::Seek(Seek::Drops)], Mode::Normal)
             }
-            "back" | "leave" => (vec![], Mode::Normal),
+            // Leaving the finder's prompt stops the typing there, and
+            // what was typed stays with its list.
+            "back" | "leave" => match from {
+                Mode::Find(typed) => (vec![], Mode::Listed(typed.clone())),
+                _ => (vec![], Mode::Normal),
+            },
             "search-forward" => seeks(false),
             "search-backward" => seeks(true),
             "next" => again(false),
@@ -645,30 +665,39 @@ mod tests {
 
     #[test]
     fn a_key_after_a_pair_s_first_is_spent_with_it_but_where_the_key_map_lists_the_pair() {
+        spends_a_key_that_makes_no_listed_pair(normal, "");
+        spends_a_key_that_makes_no_listed_pair(finder_list, LIST);
+    }
+
+    /// Presses each pair's first key the file lists for a place and
+    /// then every key, and holds that a second key the file lists no
+    /// pair for is spent with the first and does nothing.
+    fn spends_a_key_that_makes_no_listed_pair(place: fn() -> Modes, when: &str) {
         let chords = chords();
         let pairs: Vec<&Vec<Event>> = chords
             .iter()
-            .filter(|listed| listed.when.is_empty() && listed.verb.is_none())
+            .filter(|listed| listed.when == when && listed.verb.is_none())
             .map(|listed| &listed.keys)
             .filter(|keys| keys.len() == 2)
             .collect();
-        assert!(!pairs.is_empty(), "the file lists no pair of keys");
+        assert!(!pairs.is_empty(), "the file lists no pair of keys {when:?}");
         for pair in &pairs {
             for second in every_key() {
                 let both = vec![pair[0].clone(), second.clone()];
                 if pairs.contains(&&both) {
                     continue;
                 }
-                let mut modes = normal();
+                let mut modes = place();
+                let stood = modes.mode.clone();
                 let did = pressed(&mut modes, &both);
                 // The chord to the next cell that needs him goes there
-                // from wherever the keys are, a pair half pressed too.
-                if second == one("Alt+n") {
+                // from Normal, a pair half pressed too.
+                if second == one("Alt+n") && stood == Mode::Normal {
                     assert_eq!(did, [Does::Next], "Alt+n after {:?}", pair[0]);
                     continue;
                 }
                 assert!(
-                    did.is_empty() && modes.mode == Mode::Normal,
+                    did.is_empty() && modes.mode == stood,
                     "{second:?} after {:?} is a pair the file doesn't list, and did {did:?}",
                     pair[0]
                 );

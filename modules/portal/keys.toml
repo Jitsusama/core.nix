@@ -286,7 +286,10 @@ group = "searching"
 # Escape stops the typing as it does in his editor, and the list is then
 # moved through by the keys he moves a cursor by, each after a count
 # where one is typed: a count before G or g g names a row. Every row
-# answers what was typed, so n and N go from one to the next.
+# answers what was typed, so n and N go from one to the next. Escape
+# closes nothing there, as it closes nothing of his (the key language:
+# Escape only steps back): Z Z and :q close the finder, as they close a
+# window of his editor's, and leave the portal's window on its cell.
 
 [[key]]
 chord = "Return"
@@ -339,106 +342,148 @@ group = "finder"
 chord = "j"
 does = "Choose the next cell"
 when = "in the finder's list"
-act = "next-row"
-group = "finder"
+act = "down"
+group = "finder/list"
 
 [[key]]
 chord = "k"
 does = "Choose the cell before"
 when = "in the finder's list"
-act = "previous-row"
-group = "finder"
+act = "up"
+group = "finder/list"
 
 [[key]]
 chord = "g g"
 does = "Choose the first cell"
 when = "in the finder's list"
 act = "first"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "G"
 does = "Choose the last cell"
 when = "in the finder's list"
 act = "last"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "Ctrl+D"
 does = "Choose the cell half a page down"
 when = "in the finder's list"
 act = "half-down"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "Ctrl+U"
 does = "Choose the cell half a page up"
 when = "in the finder's list"
 act = "half-up"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "Ctrl+F"
 does = "Choose the cell a page down"
 when = "in the finder's list"
 act = "screen-down"
-group = "finder"
+group = "finder/list"
+
+[[key]]
+chord = "Page_Down"
+does = "Choose the cell a page down"
+when = "in the finder's list"
+act = "screen-down"
+group = "finder/list"
 
 [[key]]
 chord = "Ctrl+B"
 does = "Choose the cell a page up"
 when = "in the finder's list"
 act = "screen-up"
-group = "finder"
+group = "finder/list"
+
+[[key]]
+chord = "Page_Up"
+does = "Choose the cell a page up"
+when = "in the finder's list"
+act = "screen-up"
+group = "finder/list"
 
 [[key]]
 chord = "n"
 does = "Choose the next cell, round to the first"
 when = "in the finder's list"
 act = "next"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "N"
 does = "Choose the cell before, round to the last"
 when = "in the finder's list"
 act = "previous"
-group = "finder"
+group = "finder/list"
 
 [[key]]
 chord = "i"
 does = "Type into the finder again"
 when = "in the finder's list"
 act = "insert"
-group = "finder"
+group = "finder/leaving"
 
 [[key]]
 chord = "a"
 does = "Type into the finder again"
 when = "in the finder's list"
 act = "append"
-group = "finder"
+group = "finder/leaving"
+
+[[key]]
+chord = "I"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "insert-at-start"
+group = "finder/leaving"
+
+[[key]]
+chord = "A"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "append-at-end"
+group = "finder/leaving"
 
 [[key]]
 chord = "/"
-does = "Type into the finder again"
+does = "Find afresh, with nothing typed"
 when = "in the finder's list"
 act = "search-forward"
-group = "finder"
+group = "finder/leaving"
+
+[[key]]
+chord = "?"
+does = "Find afresh, with nothing typed"
+when = "in the finder's list"
+act = "search-backward"
+group = "finder/leaving"
+
+[[key]]
+chord = ":"
+does = "Name a command over the list: q closes the finder"
+when = "in the finder's list"
+act = "command-line"
+group = "finder/leaving"
+
+[[key]]
+chord = "Z Z"
+does = "Close the finder, leaving the window on its cell"
+when = "in the finder's list"
+act = "close"
+group = "finder/leaving"
 
 [[key]]
 chord = "Escape"
-does = "Leave the finder"
+does = "Cancel a waiting key or a count"
 when = "in the finder's list"
-act = "leave"
-group = "finder"
-
-[[key]]
-chord = "Ctrl+C"
-does = "Leave the finder"
-when = "in the finder's list"
-act = "leave"
-group = "finder"
+act = "back"
+group = "finder/list"
 
 [[key]]
 chord = ":"
@@ -483,7 +528,7 @@ group = "commands"
 
 [[key]]
 chord = "Ctrl+C"
-does = "Cancel the line"
+does = "Leave the line, as Escape does"
 when = "typing in the finder, or on the command or search line"
 act = "leave"
 group = "commands"

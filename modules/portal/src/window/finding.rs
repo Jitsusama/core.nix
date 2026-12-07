@@ -57,11 +57,12 @@ const AWAITED: usize = 30;
 const SHORT: usize = 40;
 
 impl<Out: Write> Window<Out> {
-    /// What's typed in the finder, while one floats.
-    fn sought(&self) -> Option<&str> {
+    /// What's typed in the finder, while one floats: under a command
+    /// line opened from its list it floats still.
+    pub(super) fn sought(&self) -> Option<&str> {
         match &self.modes.mode {
             Mode::Find(typed) | Mode::Listed(typed) => Some(typed),
-            _ => None,
+            _ => self.modes.under(),
         }
     }
 

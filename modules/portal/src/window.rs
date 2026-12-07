@@ -619,12 +619,20 @@ impl<Out: Write> Window<Out> {
             // window's own, which the screen draws in its place, once
             // they're the window's.
             Mode::Cell | Mode::Normal => cursor,
-            Mode::Command(_) | Mode::Search { .. } => typing.map(|column| Caret {
-                column,
-                row,
-                shape: Shape::Bar,
-                blinks: false,
-            }),
+            Mode::Command(_) | Mode::Search { .. } => {
+                // A command line opened from the finder's list has
+                // the list beneath it still, and the caret is the
+                // line's all the same.
+                if self.sought().is_some() {
+                    self.float(&mut frame);
+                }
+                typing.map(|column| Caret {
+                    column,
+                    row,
+                    shape: Shape::Bar,
+                    blinks: false,
+                })
+            }
             Mode::Find(_) | Mode::Listed(_) => self.float(&mut frame),
         };
         frame
@@ -1210,6 +1218,13 @@ mod tests {
             (0..frame.rows).map(|row| frame.row_text(row)).collect()
         }
 
+        /// Stops the typing in a finder and closes it, as his editor
+        /// closes a window.
+        fn closes_the_finder(&mut self) {
+            self.press(KeyCode::Esc, KeyModifiers::NONE);
+            self.type_in("ZZ");
+        }
+
         /// Stops the typing and floats the finder by the leader.
         fn finds(&mut self) {
             self.leads('f');
@@ -1293,18 +1308,68 @@ mod tests {
         assert!(titled(&rows[2], "  1 of 2"), "{:?}", rows[2]);
         assert_eq!(rows[3].trim(), "> gate");
         // Escape stops the typing and the list is his to move through;
-        // Escape again takes the float away.
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Escape again does nothing, as it closes nothing of his.
+        for _ in 0..2 {
+            opened.press(KeyCode::Esc, KeyModifiers::NONE);
+            let rows = opened.rows();
+            assert_eq!(rows[3].trim(), "> gate", "Escape took the float away");
+            assert!(rows[13].starts_with(" NOR "), "the list's mode isn't named");
+        }
+        // The command line stands over the list, and its :q closes
+        // the finder and leaves the window on its cell.
+        opened.type_in(":q");
         let rows = opened.rows();
-        assert_eq!(rows[3].trim(), "> gate", "Escape took the float away");
-        assert!(rows[13].starts_with(" NOR "), "the list's mode isn't named");
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(rows[3].trim(), "> gate", "the line took the float away");
+        assert!(rows[13].starts_with(" CMD :q"), "{:?}", rows[13]);
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!((caret.row, caret.shape), (13, Shape::Bar));
+        let ended = opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(ended.is_none(), ":q over the list closed the window");
         let rows = opened.rows();
-        assert_eq!(rows[2], "", "Escape left the float up");
+        assert_eq!(rows[2], "", ":q left the float up");
+        assert!(rows[13].starts_with(" NOR "), ":q didn't go to normal");
+    }
+
+    #[test]
+    fn the_keys_that_page_his_editor_move_the_finder_s_choice_by_the_float_s_page() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        // Forty quiet cells more, listed after the two by their names.
+        let more: Vec<serde_json::Value> = (10..50)
+            .map(|nth| {
+                json!({"key": format!("cell:ROW0{nth}"), "kind": "cell", "type": "session",
+                    "name": format!("ROW0{nth}"), "title": format!("π - Row {nth} - world"),
+                    "id": format!("r{nth}"), "standing": "quiet"})
+            })
+            .collect();
+        let heard = Told::Node(Heard::Answer(json!({ "changed": more })));
+        opened.window.hear(heard).expect("it hears");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.asked();
+        let page = usize::from(finder::page(60, 23));
         assert!(
-            rows[13].starts_with(" NOR "),
-            "Escape didn't go back to normal"
+            (6..19).contains(&page),
+            "a page of {page} rows tells no distance from another here"
         );
+        // The row a place in the list holds, past the mirror and the gate.
+        let at = |place: usize| vec![format!("look ROW0{}", place + 8)];
+        opened.press(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), at(page / 2), "half a page down");
+        opened.press(KeyCode::Char('f'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), at(page / 2 + page), "a page down");
+        opened.press(KeyCode::PageUp, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), at(page / 2), "a page up");
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), ["look MIRROR"], "half a page up");
+        // A count before half a page is that many rows, and before a
+        // page that many pages.
+        opened.type_in("3");
+        opened.press(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        assert_eq!(opened.asked(), at(3), "three rows down");
+        opened.type_in("2");
+        opened.press(KeyCode::PageDown, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), at(3 + 2 * page), "two pages down");
     }
 
     #[test]
@@ -1359,11 +1424,19 @@ mod tests {
         assert_eq!(opened.asked(), ["look GATE01"]);
         opened.type_in("k");
         assert_eq!(opened.asked(), ["look MIRROR"]);
-        // i takes the typing up again, and Return opens from the list.
-        opened.type_in("imir");
+        // / finds afresh, and i takes the typing up where it stopped.
+        opened.type_in("/ga");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("ite");
+        assert!(
+            opened.rows().iter().any(|row| row.trim() == "> gate"),
+            "i didn't go on with what was typed"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("/mir");
         assert!(
             opened.rows().iter().any(|row| row.trim() == "> mir"),
-            "i didn't go back to the prompt"
+            "/ kept what was typed"
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.asked();
@@ -2161,7 +2234,7 @@ mod tests {
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
         let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
-        opened.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        opened.closes_the_finder();
         opened.type_in(" f");
         assert_eq!(opened.asked(), ["look MIRROR"], "an old answer was kept");
         assert!(
@@ -2314,7 +2387,7 @@ mod tests {
         opened.press(KeyCode::Char('o'), KeyModifiers::NONE);
         assert_eq!(listed(&opened), ["The M", "Gate ", "Rooms"]);
         // And a list floated again is laid as the cells now stand.
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.closes_the_finder();
         let again = json!([turned("ROOMS1", "Rooms Link to Rooms", "moving", 40)]);
         hears(&mut opened, again);
         opened.finds();
