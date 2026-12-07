@@ -3761,8 +3761,8 @@ fn weighed(
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
          mended by writing its maker's name to `made-by` in {here}'s state and then \
-         removing the mark `said-made-by` beside it, with its node stopped, for this \
-         link's next opening to be weighed by",
+         removing the mark `said-made-by` beside it, with its node stopped: this link \
+         ends at its next keep once the record reads so, for the next to be weighed by it",
         other.machine
     );
     let other = Hello {
@@ -10592,8 +10592,10 @@ impl<S: Store> End<S> {
     /// speaks against no end at the opening, and the failure names
     /// no machine the record does. And the other way: a link that
     /// opened against the record ends once the record reads as the
-    /// other end's ([`Self::mended_since`]), so a mend is read
-    /// inside a minute and waits on nothing dropping the link.
+    /// other end's ([`Self::mended_since`]), so a mend waits on
+    /// nothing dropping the link: it is read at the link's next
+    /// keep, a minute at most but where an act of the share runs
+    /// longer, behind which a link keeps nothing.
     fn weigh_again(&self) -> io::Result<()> {
         if (self.exchange.as_ref()).is_some_and(Exchange::made_by_another) {
             return self.mended_since();
@@ -56202,7 +56204,8 @@ mod tests {
                           where it isn't the name there, and then removes the mark \
                           `said-made-by` beside it, with its node stopped; a record that named \
                           another as this link opened is read anew once the link opens again, \
-                          and the link ends for that inside a minute of the mend";
+                          and the link ends for that at its next keep after the mend, a minute \
+                          at most where no act of its share runs longer";
 
     // HBZALA aed9de5a, 7 December 2026: a take of the machine that
     // made this one is told to its node as a plain one, which no
@@ -56642,7 +56645,8 @@ mod tests {
                  machine's name to `made-by` in skiff's state where it isn't the name there, \
                  and then removes the mark `said-made-by` beside it, with its node stopped; a \
                  record that named another as this link opened is read anew once the link \
-                 opens again, and the link ends for that inside a minute of the mend"
+                 opens again, and the link ends for that at its next keep after the mend, a \
+                 minute at most where no act of its share runs longer"
             ),
             "after why it was refused: {said}"
         );

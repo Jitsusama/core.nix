@@ -93,8 +93,11 @@ pub(super) struct Unread {
 /// said first must never stand unmarked (F3); and a record that
 /// named another as the link opened is read anew only once the
 /// link opens again ([`End::unread_at_a_take`]; F1, F23), which a
-/// mend brings: the link ends inside a minute of the record reading
-/// as `other`'s ([`End::mended_since`]; council 000201, F25).
+/// mend brings: the link ends at its next keep after the record
+/// reads as `other`'s ([`End::mended_since`]; council 000201, F25),
+/// a minute at most where no act of its share runs longer, since a
+/// link behind such an act keeps nothing until it ends (council
+/// 20261207T221151961-000004, F17).
 pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
     format!(
         "{why}. {other} says its way in releases {here}, which {here} doesn't read for \
@@ -103,7 +106,8 @@ pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
          that machine's name to `made-by` in {here}'s state where it isn't the name \
          there, and then removes the mark `said-made-by` beside it, with its node \
          stopped; a record that named another as this link opened is read anew once the \
-         link opens again, and the link ends for that inside a minute of the mend"
+         link opens again, and the link ends for that at its next keep after the mend, a \
+         minute at most where no act of its share runs longer"
     )
 }
 
