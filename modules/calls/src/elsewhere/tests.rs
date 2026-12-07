@@ -52,6 +52,10 @@ fn mycelium_times_are_read_as_seconds_since_the_epoch() {
         "2026-11-17T14:16:00+01:00",
         "2026-13-17T14:16:00Z",
         "2026-11-17T24:16:00Z",
+        "2026-11-17 14:16:00Z",
+        "1969-12-31T23:59:59Z",
+        "10000-01-01T00:00:00Z",
+        "9223372036854775807-01-01T00:00:00Z",
         "",
     ] {
         assert_eq!(seconds_of(unread), None, "{unread:?} was read as a time");
