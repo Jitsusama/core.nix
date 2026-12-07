@@ -118,10 +118,14 @@ Programs run beside the repository rather than built into the command:
   git's own, whatever a writer's settings, the shell or an attribute
   would do to them, a file paired with one it was renamed from and
   never with one it copies, and a git that can't list or show what
-  the change or a commit touched ends the run 2. What a shell holds
-  of where a repository, its index, its folder or its objects lie is
-  set aside, so the check reads the repository it is run in and
-  works in a clone of its own. Not covered: a
+  the change or a commit touched, or say whether a commit holds a
+  file, ends the run 2. Every name git lists as one repository's
+  own that a shell holds is set aside: where the repository, its
+  index, its folder or its objects lie, its grafts, shallow file
+  and replaced objects, and settings handed on as to a hook's
+  child. So the check reads the repository it is run in and works
+  in a clone of its own, and a shell that named one is told which
+  was read. Not covered: a
   merge driver or a `merge` attribute, which decides what a revert
   leaves, and a link under `src` to a file under `tests`.
   A Rust file built for tests alone, as a stand-in
@@ -152,4 +156,6 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
 - `gate-test-kit.sh`: what the six share, sourced by each: their folder,
-  git's settings, the checks kept as passed, and `expect`
+  git's settings, the checks kept as passed, and `expect`; it sets
+  aside what a shell holds of a repository, as `red-first-test.sh`
+  does, so neither commits in a repository a hook named

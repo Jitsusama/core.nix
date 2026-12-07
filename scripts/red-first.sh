@@ -65,13 +65,13 @@
 # where a `test` commit touches a file whose name git quotes whatever
 # it is told (one that holds a quote, a backslash or a control
 # character), wherever it lies, since it can't be asked by name. A
-# git that can't list or show what the change or a commit touched
-# has said nothing, so nothing is judged (exit 2). What the shell
-# holds for git that bends a path asked for, or the lines a patch
-# keeps, is set aside, and so is what it holds of where a
-# repository, its index, its folder or its objects lie: the check
-# reads the repository it is asked in and works in a clone of its
-# own. Not covered: a merge driver or a `merge`
+# git that can't list or show what the change or a commit touched,
+# or say whether a commit holds a file, has said nothing, so
+# nothing is judged (exit 2). What the shell holds for git that
+# bends a path asked for, or the lines a patch keeps, is set
+# aside, and so is every name git lists as one repository's own:
+# the check reads the repository it is asked in and works in a
+# clone of its own. Not covered: a merge driver or a `merge`
 # attribute, which decides what a revert here leaves, and a link
 # under `src` to a file under `tests`. A commit that
 # says it pins and adds no test this can name, as one pinning a
@@ -107,8 +107,19 @@ unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
 # with a repository named by the shell the clone's checkout moved
 # the writer's own HEAD and index instead, or wrote its index where
 # the shell said, or was refused; with other objects or a common
-# folder named, nothing the writer asked of could be read.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+# folder named, nothing the writer asked of could be read. Every
+# name git itself lists as one repository's own is set aside, so a
+# name git learns later is as well: with five set aside by name,
+# as they were earlier on 7 December 2026, a shell's grafts, its
+# shallow file, its replaced objects, or settings handed git as to
+# a hook's child still bent what was read here or ended the run.
+# A shell that named a repository is told that this reads the one
+# it is asked in.
+named=${GIT_DIR:-}
+locals=$(git rev-parse --local-env-vars)
+while IFS= read -r name; do
+  [[ -z ${name} ]] || unset "${name}"
+done <<< "${locals}"
 
 usage="red-first.sh BASE HEAD"
 base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
@@ -116,6 +127,10 @@ head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
 cargo=${RED_FIRST_CARGO:-cargo}
 top=$(git rev-parse --show-toplevel)
 cd "${top}"
+if [[ -n ${named} ]]; then
+  echo "red-first: the shell names a repository, ${named}, which is set aside:" \
+    "this reads the one it is asked in, ${top}." >&2
+fi
 
 if ! git merge-base --is-ancestor "${base}" "${head}"; then
   echo "Can't judge: BASE isn't an ancestor of HEAD, so the diff and the commits to revert disagree; rebase HEAD onto BASE."
@@ -163,6 +178,19 @@ own_patch=(--no-color --no-ext-diff --no-textconv --text --find-renames --unifie
 unlisted() {
   echo "Can't judge: git couldn't list what changed from $1 to $2, failing as it says above." >&2
   exit 2
+}
+# Whether commit `$1` holds a file at path `$2`, left in `held` as
+# the path or as nothing. A git that fails listing it has said
+# neither, and nothing is judged: until 7 December 2026 a git
+# that failed was read as the commit holding no such file, of the
+# head or of main's code alike, so the question went unasked or
+# was asked of a file nothing had moved.
+held=""
+held_in() {
+  if ! held=$(git ls-tree --name-only "$1" -- ":(literal)$2"); then
+    echo "Can't judge: git couldn't say whether ${1:0:12} holds $2, failing as it says above." >&2
+    exit 2
+  fi
 }
 shown=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs') ||
   unlisted "${base}" "${head}"
@@ -450,7 +478,7 @@ words_of() {
 # tests alone.
 not_tests_alone() {
   local from=$1 to=$2 only=${3:-} file before after hunks outside
-  local touched by_code moved
+  local touched by_code moved here
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}") ||
     unlisted "${from}" "${to}"
   while IFS= read -r file; do
@@ -461,8 +489,10 @@ not_tests_alone() {
     fi
     by_code=""
     if [[ ${only} == rust ]]; then
-      if git cat-file -e "${to}:${file}" 2> /dev/null &&
-        ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
+      held_in "${to}" "${file}"
+      here=${held}
+      held_in "${main_code}" "${file}"
+      if [[ -n ${here} && -z ${held} ]]; then
         moved=$(git -c log.follow=false log --no-show-signature --no-renames \
           --diff-filter=AD --format=%s "${base}..${head}" -- ":(literal)${file}") ||
           unlisted "${base}" "${head}"
