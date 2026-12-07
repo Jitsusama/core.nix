@@ -1,0 +1,85 @@
+$ the launcher, Programs, on Portal, Tab, then Return on Shortcuts
+(read from KeyMap.qml's layerOf("portal") in the launcher's own test,
+ over the account's real keys, with Neovim's window focused and no portal open;
+ a group says how many keys it holds, a key says where it works when
+ that is narrower than "in the portal")
+
+Portal  67
+  Cells  10
+    Going  5
+      Space B    Open the cell shown before
+      Space F    Find any cell by name
+      Space N    Open the next cell that needs you
+      ] B        Open the next cell by name, as :bn does
+      [ B        Open the cell before by name, as :bp does
+    ⇧+Esc      Take the keys from the cell  (in the portal, while the cell has the keys)
+    Alt+N      Take the keys and open the next cell that needs you  (in the portal, while the cell has the keys)
+    I          Give the keys to the cell
+    Space W    Close the window, leaving the cell running
+    Esc        Cancel a waiting key, a cell being opened, a command or a search; stop typing in the finder
+  Moving  12
+    H          Left a square
+    J          Down a line
+    K          Up a line
+    L          Right a square
+    W          To the next word's start
+    B          Back to a word's start
+    E          To a word's end
+    ⇧+W        To the next start after a blank
+    ⇧+B        Back to a start after a blank
+    ⇧+E        To an end before a blank
+    0          To the line's start
+    $          To the line's end
+  Scrolling  8
+    Ctrl+E     The view down a line
+    Ctrl+Y     The view up a line
+    Ctrl+D     Down half a screen
+    Ctrl+U     Up half a screen
+    Ctrl+F     Down a screen
+    Ctrl+B     Up a screen
+    G G        To the top of what the cell has scrolled off
+    ⇧+G        To the bottom, where the cell is now
+  Searching  5
+    /          Search on from the cursor
+    ?          Search back from the cursor
+    ↵          Go to the match shown and keep the pattern  (in the portal, on the search line)
+    N          To the next match, the way it was searched
+    ⇧+N        To the next match, the other way
+  Selecting  4
+    V          Select from the cursor, by letters
+    ⇧+V        Select whole lines, from the cursor's
+    Y          Copy what's selected  (in the portal, while selecting)
+    Esc        End the selection  (in the portal, while selecting)
+  Finder  18
+    List  11
+      J          Choose the next cell  (in the portal, in the finder's list)
+      K          Choose the cell before  (in the portal, in the finder's list)
+      G G        Choose the first cell  (in the portal, in the finder's list)
+      ⇧+G        Choose the last cell  (in the portal, in the finder's list)
+      Ctrl+D     Choose the cell half a page down  (in the portal, in the finder's list)
+      Ctrl+U     Choose the cell half a page up  (in the portal, in the finder's list)
+      Ctrl+F     Choose the cell a page down  (in the portal, in the finder's list)
+      Ctrl+B     Choose the cell a page up  (in the portal, in the finder's list)
+      N          Choose the next cell, round to the first  (in the portal, in the finder's list)
+      ⇧+N        Choose the cell before, round to the last  (in the portal, in the finder's list)
+      Esc        Cancel a waiting key or a count  (in the portal, in the finder's list)
+    Leaving  4
+      I          Type into the finder again  (in the portal, in the finder's list)
+      /          Find afresh, with nothing typed  (in the portal, in the finder's list)
+      :          Name a command over the list: q closes the finder, b, bn and bp leave it for a cell  (in the portal, in the finder's list)
+      ⇧+Z ⇧+Z    Close the finder, leaving the window on its cell  (in the portal, in the finder's list)
+    ↵          Open the cell chosen  (in the portal, in the finder)
+    ↓          Choose the next cell  (in the portal, in the finder)
+    ↑          Choose the cell before  (in the portal, in the finder)
+  Command Line  10
+    Menu  4
+      Tab        Write the next thing that could finish the line  (in the portal, in the command line's menu)
+      ⇧+Tab      Write the thing before that could finish the line  (in the portal, in the command line's menu)
+      Ctrl+Y     Keep what the menu wrote, or its first where it wrote nothing yet  (in the portal, in the command line's menu)
+      Ctrl+E     Put the line back as typed before the menu wrote on it  (in the portal, in the command line's menu)
+    :          Name a command: q closes, ls lists the cells, b, bn and bp open one, noh unlights
+    ↵          Run the command typed  (in the portal, on the command line)
+    Backspace  Delete a letter, or leave an empty command or search line  (in the portal, typing in the finder, or on the command or search line)
+    Ctrl+W     Delete the word before  (in the portal, typing in the finder, or on the command or search line)
+    Ctrl+U     Delete everything typed  (in the portal, typing in the finder, or on the command or search line)
+    Ctrl+C     Leave the line, as Escape does  (in the portal, typing in the finder, or on the command or search line)

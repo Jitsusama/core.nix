@@ -106,3 +106,12 @@ itself, run over a stand-in for niri, says which program each window
 counts for as a portal comes and goes: kitty's at every step before,
 Portal's while the title opens with the portal's mark after, so
 Return on Portal's row has an open portal to go to.
+
+## portal-row-2
+
+Core's main at 59ed2b34419d against its branch
+`jitsusama/portal-row-tab` at 74adee8745ed (pull request 8711). No
+pictures and no keys: the room has no desktop. The launcher's own key
+map, asked what Portal's row asks it with no portal open, gives
+nothing before and the portal's 67 keys in seven groups after, so Tab
+on Portal's row has a step to open and Shortcuts in it.

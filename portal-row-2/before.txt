@@ -1,0 +1,7 @@
+$ the same read on main (59ed2b34419d), the entry not yet in the list
+
+FAIL portal's own layer: desktop
+
+The portal's entry answered for the desktop's layer, which is no
+program's own, so layerOf("portal") was null: Portal's row held no
+Shortcuts, and with no portal open Tab on it had no step to open.
