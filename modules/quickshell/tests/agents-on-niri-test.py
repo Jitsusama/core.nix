@@ -3449,6 +3449,145 @@ def made_settled(shell: Shell) -> None:
     shell.made_settled("agents")
 
 
+# Agents' own rows after its sessions', in the order it lists them.
+OWN_ROWS = ["Sessions to Reopen", "Landed", "Recent", "Start a Session", "Start New Work"]
+
+
+def into_agents(shell: Shell) -> list[str]:
+    """Open Agents as its chord does and give the rows it lists, its own among them."""
+    shell.as_account(shell.ipc("collection", "agents"))
+    shell.launcher_ready()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents"] and OWN_ROWS[-1] in shown["rows"]
+    )
+    return cast("list[str]", shell.showing()["rows"])
+
+
+def own_of(rows: list[str]) -> list[str]:
+    """Give the rows a list names where Agents' own stand: after its sessions', as many."""
+    first = rows.index(OWN_ROWS[0]) if OWN_ROWS[0] in rows[1:] else len(rows)
+    return rows[first : first + len(OWN_ROWS)]
+
+
+def side_moved(shell: Shell, name: str, before: str) -> None:
+    """Go down to a row by its name and wait until its side says other than `before`."""
+    shell.down_to(name)
+    shell.launcher_until(
+        lambda shown: (
+            (shown["selected"] or {}).get("name") == name
+            and (shown["selected"] or {}).get("side") != before
+        )
+    )
+
+
+def test_agents_lists_the_same_rows_opened_into_stepped_into_and_walked_shut(
+    shell: Shell,
+) -> None:
+    """Opened into, stepped into from home or walked while shut, Agents lists the same rows.
+
+    Its rows follow the launcher's open once Agents has followed it there (Agents.qml's
+    openedHere), so a slow opening names Agents for them, where bound to the launcher's own
+    open they were laid out after Agents' turn had ended, in nobody's. Whichever way it's
+    reached its sessions come first and its own rows after them in their order, and a walk
+    from outside, which never opens the launcher, lists them all the same. Only its own are
+    compared: a session an earlier case let go leaves the list in its own time.
+    """
+    shell.launcher_closed()
+    into = into_agents(shell)
+    assert own_of(into) == OWN_ROWS, f"opened into, Agents lists its own rows as {into}"
+    shell.close_launcher()
+    walked = list(drawers_in(shell, "\u203aagents"))
+    assert own_of(walked) == OWN_ROWS, f"walked while shut, Agents lists its own as {walked}"
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.down_to("Agents")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents"] and OWN_ROWS[-1] in shown["rows"]
+    )
+    stepped = shell.showing()["rows"]
+    shell.close_launcher()
+    assert own_of(stepped) == OWN_ROWS, f"stepped into, Agents lists its own as {stepped}"
+
+
+def test_agents_own_rows_changed_while_shut_say_what_is_so_at_the_next_opening(
+    shell: Shell,
+) -> None:
+    """What's to reopen and what landed, changed while shut, show changed as Agents next opens.
+
+    Agents reads its own rows only while something shows them (Agents.qml's readable), which
+    follows the launcher's open as Agents does. Shut, it makes none of them, so each stands as
+    it was last made; opened into, Sessions to Reopen and Landed say what's so now, and For
+    You's Sessions to Reopen, which Now reads, says the same.
+    """
+    shell.launcher_closed()
+    into_agents(shell)
+    shell.down_to("Sessions to Reopen")
+    reopen = shell.showing()["selected"]["side"]
+    shell.down_to("Landed")
+    landed = shell.showing()["selected"]["side"]
+    shell.close_launcher()
+    kept = RESTORE.read_text()
+    said = json.loads(kept)
+    said["sessions"].append(
+        {
+            "id": "01b5-ebb",
+            "address": "EBBRTN",
+            "title": "Ebb Return",
+            "cwd": str(KEPT),
+            "lostAt": 1,
+        }
+    )
+    landing = {"at": datetime.now(UTC).isoformat(), "ref": "core.nix#8425", "what": "Shut"}
+    try:
+        RESTORE.write_text(json.dumps(said))
+        arrived_shut(
+            shell,
+            lambda: lay(
+                "SHUTLD", "Landed While Shut", {"state": "listening", "landings": [landing]}
+            ),
+        )
+        into_agents(shell)
+        side_moved(shell, "Sessions to Reopen", reopen)
+        side_moved(shell, "Landed", landed)
+        shell.close_launcher()
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
+        side_moved(shell, "Sessions to Reopen", reopen)
+    finally:
+        RESTORE.write_text(kept)
+        shell.close_launcher()
+        (PRESENCE / "shutld.json").unlink(missing_ok=True)
+
+
+def test_a_session_named_anew_while_agents_is_held_is_listed_by_its_new_name(
+    shell: Shell,
+) -> None:
+    """Held in Agents, a session whose quest is named anew is listed there by its new name.
+
+    Agents tells the launcher every row it holds as any changes (Agents.qml's everyRow), its
+    sessions' only while the launcher is open and Agents has followed it there, so what's
+    held is drawn again from what's so now rather than from what it listed as it was stepped
+    into.
+    """
+    shell.launcher_closed()
+    try:
+        arrived_shut(shell, lambda: lay("NAMED", "First Named Quest", {"state": "listening"}))
+        into_agents(shell)
+        shell.launcher_until(lambda shown: "First Named Quest" in shown["rows"])
+        lay("NAMED", "Named Anew Quest", {"state": "listening"})
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == ["agents"]
+                and "Named Anew Quest" in shown["rows"]
+                and "First Named Quest" not in shown["rows"]
+            )
+        )
+    finally:
+        shell.close_launcher()
+        (PRESENCE / "named.json").unlink(missing_ok=True)
+
+
 @pytest.fixture
 def shoot() -> Callable[[str], None]:
     """Give what pictures niri's screen as it stands, by name, into the folder SHOTS names.

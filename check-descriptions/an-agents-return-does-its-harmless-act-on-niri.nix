@@ -22,5 +22,8 @@
   session come while shut and gives no turn away, where one after an arrow the launcher
   timed, shut by no key, says it gave a turn to a key, makes no row of another come while
   shut, and only once the quiet is set back wraps all it owed and ends, saying it gave turns
-  to keys
+  to keys; and Agents lists the same rows, its own after its sessions' in their order, opened
+  into, stepped into from home and walked while shut; what's to reopen and what landed,
+  changed while shut, say what's so as it next opens, in For You too; and a session named
+  anew while Agents is held is listed there by its new name
 ''

@@ -85,13 +85,18 @@ Provider {
     // are held by key as the daemon tells each change (rowsKind), each
     // wrapped with its acts and drawer only as it changes, and laid out
     // only while they're wanted (Provider.qml's wanted).
-    readonly property var all: opened() && provider.wanted ? (topServed ? top.rows() : laidOut())
-        : []
+    readonly property var all: openedHere() && provider.wanted
+        ? (topServed ? top.rows() : laidOut()) : []
 
     // The tree's rows as they were before the daemon served the top level:
     // laid out only while wanted and open, so a shut launcher makes none.
+    // `open` is the caller's: a binding's is openedHere(), and what runs
+    // when called reads the launcher's own (opened).
     function treeRows() {
-        return opened() && provider.wanted ? laidOut() : [];
+        return treeRowsWhile(opened());
+    }
+    function treeRowsWhile(open) {
+        return open && provider.wanted ? laidOut() : [];
     }
 
     // Agents' top level as the agents daemon serves it, ready: one row per
@@ -114,7 +119,7 @@ Provider {
         // (topDrawer), not watched again here: each one told here remade
         // its row, so arrows that only moved made 45 to 509 rows (keeps-up,
         // 2026-11-13).
-        watching: provider.opened() ? ({}) : ({ every: provider.shutPace })
+        watching: provider.openedHere() ? ({}) : ({ every: provider.shutPace })
         // Unpaced as the launcher opens, it's watched again once the
         // opening's frame is drawn, as the tree's rows are.
         paced: provider.launcher
@@ -415,9 +420,20 @@ Provider {
         };
     }
 
+    // Whether the launcher is open, or walked from outside, by its own
+    // word, for what runs when called: a search, a key's act or a
+    // handler reads it as it stands.
     function opened() {
         const launcher = provider.launcher;
         return !!launcher && (launcher.open || launcher.cataloguing);
+    }
+    // The same once Agents has followed it there (Provider.qml's
+    // openHere), for a binding: bound to the launcher's own open, its
+    // rows were laid out after Agents' turn had ended, in nobody's, so a
+    // slow opening named no source for them.
+    function openedHere() {
+        const launcher = provider.launcher;
+        return !!launcher && (provider.openHere() || launcher.cataloguing);
     }
 
     // Whether its own rows after its sessions' are read now: at home, which
@@ -428,8 +444,8 @@ Provider {
     function readable(others) {
         const launcher = provider.launcher;
         if (!launcher || typeof launcher.wants !== "function")
-            return opened();
-        return Wanted.readAt({ cataloguing: launcher.cataloguing, open: launcher.open,
+            return openedHere();
+        return Wanted.readAt({ cataloguing: launcher.cataloguing, open: provider.openHere(),
             held: launcher.held, becoming: Object.values(launcher.becoming ?? {}),
             typing: launcher.typing, entering: launcher.entering ?? null,
             viewing: launcher.viewing ?? false },
@@ -503,7 +519,7 @@ Provider {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
             kind: ["row", "summary", "recent", "landed", "landed-days", "try", "closed",
                 "want", "talks", "start"]
-            watching: provider.opened() ? ({ place: "agents" })
+            watching: provider.openedHere() ? ({ place: "agents" })
                 : ({ place: "agents", every: provider.shutPace })
             paced: provider.launcher
             ahead: provider.drawersWatched.concat(provider.landingDrawersAhead)
@@ -993,7 +1009,8 @@ Provider {
     // it makes itself, Budgets and Spec, are said too, though listed as
     // parts, so a new head or axes from their daemons shows where it's held.
     readonly property var everyRow: provider.wanted
-        ? everything().concat([budgets, spec].filter(row => row !== null)) : null
+        ? everythingWhile(openedHere()).concat([budgets, spec].filter(row => row !== null))
+        : null
     onEveryRowChanged: {
         if (everyRow !== null)
             changedTo(everyRow);
@@ -3887,10 +3904,15 @@ Provider {
     // them, as a category Agents is in, shows them made again once held.
     readsAfreshUnwanted: readNow
     function everything() {
+        return everythingWhile(opened());
+    }
+    // With `open` the caller's, as treeRowsWhile takes it: everyRow's
+    // binding gives openedHere(), so its rows are told in Agents' turn.
+    function everythingWhile(open) {
         // Its search looks through the tree's rows, so their texts are
         // made ready from those (Provider.qml's looksThrough).
-        const tree = provider.wanted || !opened() ? treeRows() : laidOut();
-        const sessions = topServed && opened() && !provider.lookingThrough.now ? top.rows() : tree;
+        const tree = provider.wanted || !open ? treeRowsWhile(open) : laidOut();
+        const sessions = topServed && open && !provider.lookingThrough.now ? top.rows() : tree;
         return sessions.concat([toReopen, landed, recent, start, startNewWork]
             .filter(row => row !== null));
     }
