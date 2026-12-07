@@ -1,6 +1,7 @@
-//! What the fake machine's systemctl says of the names it is given, as
-//! the real one would: which timers a list was asked of, and the name it
-//! doesn't know that fails a stop, a freeze or a thaw.
+//! What the fake machine's systemctl does with the names it is given and
+//! says of them, as the real one read and tried, systemd 262's, would:
+//! which timers a list was asked of, how it shows units, and what a
+//! stop, a freeze or a thaw makes of a name it doesn't know.
 
 use super::Machine;
 
@@ -19,18 +20,75 @@ pub(super) fn asked_of(words: &[&str], timer: &str) -> bool {
         })
 }
 
-/// What systemctl says, having done the rest, of the first name it
-/// doesn't know among those `words` ask it to stop, freeze or thaw: a
-/// timer the machine says is gone, as one a switch took away, or a unit
-/// that no longer runs, as a scope that ended. The whole call fails
-/// with it, as systemctl's does once it has gone on past the name.
-pub(super) fn lost(here: &Machine, words: &[&str]) -> Option<String> {
-    let name = match words {
-        ["--user", "stop", "--", names @ ..] => names.iter().find(|name| here.gone.contains(name)),
-        ["--user", "freeze" | "thaw", "--", names @ ..] => names
-            .iter()
-            .find(|name| !here.units.iter().any(|unit| unit.id == **name)),
-        _ => None,
+/// Each unit as `systemctl show` says it, its keys in an order other
+/// than the one asked, which nothing promises. A timer the machine says
+/// is gone isn't active though a list just named it, and a unit is
+/// frozen as systemd says, whatever its cgroup is.
+pub(super) fn show(here: &Machine, names: &[&str]) -> String {
+    names
+        .iter()
+        .map(|name| {
+            let unit = here.units.iter().find(|unit| unit.id == *name);
+            let timed = here.timers.iter().any(|timer| timer == name) && !here.gone.contains(name);
+            format!(
+                "Slice={}\nId={name}\nActiveState={}\nFreezerState={}\n",
+                unit.map_or("", |unit| unit.slice),
+                if unit.is_some() || timed {
+                    "active"
+                } else {
+                    "inactive"
+                },
+                if unit.is_some_and(|unit| unit.says_frozen) {
+                    "frozen"
+                } else {
+                    "running"
+                },
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Stops the timers named in `words`, after the word that ends its
+/// options, as one job, as systemd does several: one the machine says
+/// is gone, as one a switch took away, fails the stop of them all, and
+/// none is stopped. A stop that names none fails, as systemctl's does.
+pub(super) fn stop(here: &mut Machine, words: &[&str]) -> Result<String, String> {
+    let [_, names @ ..] = words else {
+        return Err("Too few arguments. (exit status: 1)".to_owned());
     };
-    name.map(|name| format!("Unit {name} not loaded. (exit status: 5)"))
+    if let Some(name) = names.iter().find(|name| here.gone.contains(name)) {
+        return Err(format!(
+            "Failed to enqueue jobs: Unit {name} not loaded. (exit status: 5)"
+        ));
+    }
+    here.timers.retain(|timer| !names.contains(&timer.as_str()));
+    Ok(String::new())
+}
+
+/// Freezes or thaws the units `names` one by one, `verb` as systemd
+/// says it, going on past each it can't and saying it by name, as
+/// systemctl does: a unit that no longer runs, as a scope that ended,
+/// and one the machine says is stuck. The call fails where any did.
+pub(super) fn settle(here: &mut Machine, verb: &str, names: &[&str]) -> Result<String, String> {
+    let mut said = Vec::new();
+    for name in names {
+        if here.stuck.contains(name) {
+            said.push(format!(
+                "Failed to {verb} unit {name}: Device or resource busy"
+            ));
+        } else if let Some(unit) = here.unit(name) {
+            unit.frozen = verb == "freeze";
+            unit.says_frozen = unit.frozen;
+        } else {
+            said.push(format!(
+                "Failed to add reference to unit {name}: Unit {name} not found."
+            ));
+        }
+    }
+    if said.is_empty() {
+        Ok(String::new())
+    } else {
+        Err(format!("{} (exit status: 1)", said.join("\n")))
+    }
 }

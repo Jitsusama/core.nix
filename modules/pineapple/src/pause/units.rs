@@ -101,53 +101,78 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
     runs.run(&plan.systemctl, &args).map(|text| shown(&text))
 }
 
-/// Freezes or thaws `units`, `verb` as systemd says it, and answers why
-/// for each that is still running and still not as asked: one that ended
+/// Freezes or thaws `units`, `verb` as systemd says it, and answers each
+/// that is still running and may not be as asked: one that ended
 /// meanwhile is as good as frozen or thawed, so it isn't a failure.
+///
+/// After a freeze, systemd saying a unit is frozen isn't enough: it goes
+/// on saying so of work the jobs sorter thawed, whose freeze it may just
+/// have refused. The systemctl read and tried here, 262, freezes and
+/// thaws name by name, goes on past each it couldn't and says it by
+/// name, so such a unit is passed over only where what systemctl said
+/// names another and not it; where it names none, nothing says which
+/// froze. Where systemd gave no answer, or won't show the units, it
+/// isn't known which are left, so every one is; one that gave no answer
+/// isn't asked to show them, as it would answer that no sooner.
 pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) -> Vec<String> {
     if units.is_empty() {
         return Vec::new();
     }
-    if runs.run(&plan.systemctl, &user(&[verb], units)).is_ok() {
+    let Err(why) = runs.run(&plan.systemctl, &user(&[verb], units)) else {
         return Vec::new();
-    }
-    let wanted = if verb == "freeze" {
-        "frozen"
-    } else {
-        "running"
     };
-    match show(plan, runs, units) {
-        Ok(now) => now
-            .into_iter()
-            .filter(|unit| unit.active == "active" && unit.freezer != wanted)
-            .map(|unit| unit.id)
-            .collect(),
-        // Not knowing which are left, every one is.
-        Err(_) => units.to_vec(),
+    if unanswered(&why) {
+        return units.to_vec();
     }
+    let Ok(now) = show(plan, runs, units) else {
+        return units.to_vec();
+    };
+    let freezes = verb == "freeze";
+    let unnamed = !units.iter().any(|unit| why.contains(unit.as_str()));
+    let left = |unit: &Shown| {
+        if freezes {
+            unit.freezer != "frozen" || unnamed || why.contains(&unit.id)
+        } else {
+            unit.freezer != "running"
+        }
+    };
+    now.into_iter()
+        .filter(|unit| unit.active == "active" && left(unit))
+        .map(|unit| unit.id)
+        .collect()
 }
 
 /// Stops `timers`, and answers those still running with why where
 /// systemd refused. One that is no longer running, as one whose unit a
-/// switch took away, fails the stop of them all and is as good as
-/// stopped, so it isn't a failure; where systemd won't say which run,
-/// or gave the stop no answer and so isn't asked, every one is.
+/// switch took away, is as good as stopped, so it isn't a failure; but
+/// the systemd read here, 262, stops several as one job, which a name
+/// it no longer knows fails for them all, so those still running are
+/// asked stopped once more without it, and why is what that came to.
+/// Where systemd won't say which run, or gave the stop no answer and so
+/// isn't asked, every one is.
 pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
-    let shown = if unanswered(&why) {
-        None
-    } else {
-        show(plan, runs, timers).ok()
+    if unanswered(&why) {
+        return Some((timers.to_vec(), why));
+    }
+    let Ok(now) = show(plan, runs, timers) else {
+        return Some((timers.to_vec(), why));
     };
-    let running: Vec<String> = match shown {
-        Some(now) => now
-            .into_iter()
-            .filter(|unit| unit.active == "active")
-            .map(|unit| unit.id)
-            .collect(),
-        None => timers.to_vec(),
-    };
-    (!running.is_empty()).then_some((running, why))
+    let running: Vec<String> = now
+        .into_iter()
+        .filter(|unit| unit.active == "active")
+        .map(|unit| unit.id)
+        .collect();
+    if running.is_empty() {
+        return None;
+    }
+    if running.len() == timers.len() {
+        return Some((running, why));
+    }
+    let why = runs
+        .run(&plan.systemctl, &user(&["stop"], &running))
+        .err()?;
+    Some((running, why))
 }
 
 /// Whether `name` is `pattern`, where each `*` stands for any run of

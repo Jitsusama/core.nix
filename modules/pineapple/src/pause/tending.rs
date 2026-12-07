@@ -644,17 +644,33 @@ mod tests {
             told, 1,
             "a record that can't be written, found so at every look, is told once an hour"
         );
-        let mut tending = Tending::default();
-        let told: Vec<String> = [&unwritable, &waiting("stop-all-1"), &unwritable]
-            .into_iter()
-            .zip(0..)
-            .flat_map(|(tended, look)| tending.lines(tended, look * 2_000))
-            .collect();
-        assert!(
-            told.len() == 2 && told[1].ends_with("line 2 of at most 4 in the last hour"),
-            "a look that held the work ends it, though no starts were listed, as none \
-             are on a machine without mycelium: it is told when it comes back: {told:?}"
-        );
+        for what in [
+            "work",
+            "work's list",
+            "timers' list",
+            "timers",
+            "work's freeze",
+        ] {
+            let unheld = Tended {
+                unheld: vec![Unheld {
+                    what: what.to_owned(),
+                    why: "couldn't hold agents' work or timers: refused".to_owned(),
+                }],
+                ..waiting("stop-all-1")
+            };
+            let mut tending = Tending::default();
+            let told: Vec<String> = [&unheld, &waiting("stop-all-1"), &unheld]
+                .into_iter()
+                .zip(0..)
+                .flat_map(|(tended, look)| tending.lines(tended, look * 2_000))
+                .collect();
+            assert!(
+                told.len() == 2 && told[1].ends_with("line 2 of at most 4 in the last hour"),
+                "a look that held the {what} ends it, though no starts were listed, as none \
+                 are on a machine without mycelium: it is told when it comes back, as each \
+                 way agents' work and timers couldn't be held is: {told:?}"
+            );
+        }
     }
 
     #[test]

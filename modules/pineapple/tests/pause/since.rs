@@ -243,11 +243,17 @@ fn timers_systemd_cant_list_are_told_and_those_the_record_names_are_stopped_agai
     assert_eq!(
         (asked_with(&here, "systemctl --user stop"), &here.timers),
         (
-            vec!["systemctl --user stop -- cadence.timer cadence-day.timer".to_owned()],
+            [
+                "systemctl --user stop -- cadence.timer cadence-day.timer",
+                "systemctl --user stop -- cadence.timer"
+            ]
+            .map(str::to_owned)
+            .to_vec(),
             &vec!["pain-hear.timer".to_owned()]
         ),
         "the timers the stop wrote down are stopped again though systemd lists none, \
-         and one started since runs on"
+         and one started since runs on; the one it no longer knows fails the stop of \
+         them all, so the one still running is asked stopped once more without it"
     );
     assert_eq!(
         (
@@ -257,8 +263,7 @@ fn timers_systemd_cant_list_are_told_and_those_the_record_names_are_stopped_agai
         ),
         (vec!["timers' list"], vec![TIMERS_UNLISTED], 0),
         "which is told, and none is written down that wasn't listed; a timer the record \
-         names that systemd no longer knows fails the stop of them all, and is as good as \
-         stopped and no failure"
+         names that systemd no longer knows is as good as stopped and no failure"
     );
     assert!(
         unlisted.froze == ["work-9-9.scope"]
@@ -395,7 +400,6 @@ fn work_that_wont_freeze_under_new_names_never_spends_the_lines_of_a_list_that_f
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let mut tending = pause::Tending::default();
-    here.refusing = Some("--user freeze");
     let started = [
         "a-1.scope",
         "b-1.scope",
@@ -408,6 +412,7 @@ fn work_that_wont_freeze_under_new_names_never_spends_the_lines_of_a_list_that_f
         .zip(2..)
         .map(|(unit, at)| {
             here.units.push(running(unit, "jobs.slice"));
+            here.stuck.push(unit);
             tending.lines(&tended(&plan(), &state, at, &mut here), at)
         })
         .collect();
@@ -439,30 +444,32 @@ fn work_that_wont_freeze_again_after_it_did_is_told_again_though_no_starts_were_
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let mut tending = pause::Tending::default();
-    let mut told = |here: &mut super::Machine, at: u64| {
-        tending.lines(&tended(&plan(), &state, at, here), at).len()
-    };
+    let mut told =
+        |here: &mut super::Machine, at: u64| tending.lines(&tended(&plan(), &state, at, here), at);
     here.units.push(running("work-9-9.scope", "jobs.slice"));
-    here.refusing = Some("--user freeze");
+    here.stuck.push("work-9-9.scope");
     assert_eq!(
-        (told(&mut here, 2), told(&mut here, 3)),
+        (told(&mut here, 2).len(), told(&mut here, 3).len()),
         (1, 0),
         "work that won't freeze is told once while it fails the same way"
     );
-    here.refusing = None;
+    here.stuck.clear();
     told(&mut here, 4);
     assert!(
         here.unit("work-9-9.scope").is_some_and(|unit| unit.frozen),
         "then it freezes"
     );
-    // The jobs sorter thaws it, and systemd refuses the freeze again.
+    // The jobs sorter thaws it by its cgroup, systemd going on saying
+    // it is frozen, and systemd refuses the freeze again.
     here.unit("work-9-9.scope").expect("still running").frozen = false;
-    here.refusing = Some("--user freeze");
-    assert_eq!(
-        told(&mut here, 5),
-        1,
+    here.stuck.push("work-9-9.scope");
+    let again = told(&mut here, 5);
+    assert!(
+        again.len() == 1 && again[0].starts_with("<4>couldn't freeze work-9-9.scope; "),
         "a failure that ended at a look is told when it comes back in the same words, \
-         as the work is looked at in every look and not only as starts are asked"
+         as the work is looked at in every look and not only as starts are asked; and \
+         it is told of the unit systemd names though systemd still says it is frozen, \
+         and of none of those it froze beside it: {again:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -472,22 +479,29 @@ fn a_timer_systemd_wont_stop_or_work_it_wont_freeze_is_told_and_not_as_paused() 
     let stop = "couldn't stop agents' timers pain-hear.timer: refused here; they are stopped \
                 again at each look";
     let freeze = "couldn't freeze work-9-9.scope; it is frozen again at each look";
-    for (name, refusing, paused, told) in [
-        ("timer-unstopped", "--user stop", "work-9-9.scope", stop),
-        ("work-unfrozen", "--user freeze", "pain-hear.timer", freeze),
+    let unstopped: fn(&mut super::Machine) = |here| here.refusing = Some("--user stop");
+    let unfrozen: fn(&mut super::Machine) = |here| here.stuck.push("work-9-9.scope");
+    for (name, fails, paused, told) in [
+        ("timer-unstopped", unstopped, "work-9-9.scope", stop),
+        ("work-unfrozen", unfrozen, "pain-hear.timer", freeze),
     ] {
         let state = scratch(name);
         let mut here = machine();
         pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
         here.units.push(running("work-9-9.scope", "jobs.slice"));
         here.timers.push("pain-hear.timer".to_owned());
-        here.refusing = Some(refusing);
+        fails(&mut here);
         let look = tended(&plan(), &state, 2, &mut here);
         assert_eq!(
             (look.froze.as_slice(), whys(&look)),
             (&[paused.to_owned()][..], vec![told]),
             "what systemd refused to hold is told as running on, the units it names \
              among them, and only what it held is said paused"
+        );
+        assert_eq!(
+            asked_with(&here, "systemctl --user stop"),
+            ["systemctl --user stop -- pain-hear.timer"],
+            "a stop is asked once, refused or not, where every timer it named still runs"
         );
         let record = json(&state.join("paused/stop-all-1.json"));
         let names = |key: &str, name: &str| {
@@ -501,6 +515,7 @@ fn a_timer_systemd_wont_stop_or_work_it_wont_freeze_is_told_and_not_as_paused() 
              a later look holds: {record}"
         );
         here.refusing = None;
+        here.stuck.clear();
         let held = tended(&plan(), &state, 3, &mut here);
         assert!(
             held.unheld.is_empty()
@@ -511,4 +526,89 @@ fn a_timer_systemd_wont_stop_or_work_it_wont_freeze_is_told_and_not_as_paused() 
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn a_timer_that_ends_as_the_stop_of_the_rest_is_refused_isnt_told_as_running() {
+    let state = scratch("timer-ended");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // A switch starts the timers the stop stopped and one it never saw,
+    // and takes one away again once the look has listed them.
+    here.timers
+        .extend(["cadence.timer", "cadence-day.timer", "pain-hear.timer"].map(str::to_owned));
+    here.gone.push("cadence-day.timer");
+    here.refusing = Some("stop -- cadence.timer pain-hear.timer");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        asked_with(&here, "systemctl --user stop"),
+        [
+            "systemctl --user stop -- cadence.timer cadence-day.timer pain-hear.timer",
+            "systemctl --user stop -- cadence.timer pain-hear.timer"
+        ],
+        "the timer systemd no longer knows fails the stop of them all, so the two still \
+         running are asked stopped once more without it"
+    );
+    assert_eq!(
+        (whys(&look), &look.froze),
+        (
+            vec![
+                "couldn't stop agents' timers cadence.timer, pain-hear.timer: refused here; \
+                 they are stopped again at each look"
+            ],
+            &vec!["cadence-day.timer".to_owned()]
+        ),
+        "and where that is refused, only those two are told as running, with why they \
+         were refused and not what was said of the other, which is as good as stopped"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_freeze_that_names_no_unit_or_gets_no_answer_has_every_unit_told() {
+    let which =
+        format!("systemctl --user show --property=Id,Slice,FreezerState,ActiveState -- {FROZEN}");
+    let unfrozen = format!(
+        "couldn't freeze {}; it is frozen again at each look",
+        FROZEN.replace(' ', ", ")
+    );
+    for (name, refusal, shown) in [
+        ("freeze-unnamed", "refused here", 1),
+        ("freeze-unanswered", "no answer in 6 s", 0),
+    ] {
+        let state = scratch(name);
+        let mut here = machine();
+        pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+        here.refusal = Some(refusal);
+        here.refusing = Some("--user freeze");
+        let look = tended(&plan(), &state, 2, &mut here);
+        assert_eq!(
+            (whys(&look), asked_with(&here, &which).len()),
+            (vec![unfrozen.as_str()], shown),
+            "systemd says each unit is frozen, as it does of one the jobs sorter thawed, \
+             so where the freeze failed and named none, nothing says which froze and \
+             every one is told; one given no answer isn't followed by asking which did \
+             ({refusal})"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn work_a_failed_freeze_doesnt_name_is_told_where_systemd_says_it_runs() {
+    let state = scratch("freeze-cut-short");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    // As a systemctl that stopped at the first unit it couldn't freeze.
+    here.refusal = Some("Failed to freeze unit jobs.service: Device or resource busy");
+    here.refusing = Some("--user freeze");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        whys(&look),
+        ["couldn't freeze jobs.service, work-9-9.scope; it is frozen again at each look"],
+        "the unit the freeze names is told, and so is one it doesn't name that systemd \
+         says still runs, while those it says are frozen and doesn't name are passed over"
+    );
+    let _ = fs::remove_dir_all(&state);
 }

@@ -415,9 +415,9 @@ pub fn tend(
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop.
-            let held = standing::hold(plan, state, &mut paused, runs);
-            tended.froze.extend(held.paused);
-            tended.unheld.extend(held.unheld);
+            let again = standing::hold(plan, state, &mut paused, runs);
+            tended.froze.extend(again.paused);
+            tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
                 tended.refused.extend(asked.refused);
                 tended.unheld.extend(asked.failed);
