@@ -2040,15 +2040,49 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in(" n");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_refused("MIRROR");
+        // He is still on the gate, the first by name, so the one
+        // before it is the last: the mirror, refused or not. Gone on
+        // from the mirror, it would be the lanes.
+        runs(&mut opened, "bp");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+    }
+
+    #[test]
+    fn a_silent_node_is_said_where_b_finds_no_cell_so_called() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        runs(&mut opened, "b zebra");
+        said_in_normal(&opened, "no word of the cells");
+        assert_eq!(opened.asked(), [""; 0], "a name no cell has asked");
+    }
+
+    #[test]
     fn b_opens_the_cell_at_an_address_or_the_one_cell_a_name_fits() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
         let more = [
             says("NEARBY", "lanes Are Woven", "quiet"),
             says("LANES2", "Lanes", "quiet"),
+            says("ROOM07", "Room 7 Holds", "quiet"),
         ];
         node_says(&mut opened, &more);
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // A figure is a buffer's number to his hands, and no cell has
+        // one: it opens no cell for having it in its name.
+        runs(&mut opened, "b7");
+        said_in_normal(&opened, "no cell is numbered 7");
+        assert_eq!(opened.asked(), [""; 0], "a figure asked for a cell");
         // An address, whatever its case.
         runs(&mut opened, "b nearby");
         asked_for_and_shown(&mut opened, "NEARBY");
@@ -2095,6 +2129,15 @@ mod tests {
         // The mirror needs him and so is listed first; the choice is
         // on the gate, the cell shown, a row below it. The list has
         // the keys: k goes up to the mirror and Return opens it.
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        // Return there, the key that gets him past his editor's list,
+        // puts the list away and leaves the keys the window's: what he
+        // types next is a command, and the cell is sent none of it.
+        let read = Instant::now() + Duration::from_secs(2);
+        opened.returns(read);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        assert_eq!(opened.asked(), [""; 0], "Return past the list asked");
+        runs(&mut opened, "ls");
         assert_eq!(opened.asked(), ["look GATE01"]);
         opened.type_in("k");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);

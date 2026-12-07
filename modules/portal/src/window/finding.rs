@@ -227,12 +227,23 @@ impl<Out: Write> Window<Out> {
 
     /// Opens the cell the choice rests on: the one already here by
     /// giving its keys back, and another by asking the node how it's
-    /// joined, which the window hears as it's answered.
+    /// joined, which the window hears as it's answered. From the list,
+    /// where the keys are the list's own, Return on the cell already
+    /// here puts the list away and no more: it's the key his hands
+    /// press to get past the list `:ls` writes in his editor, and what
+    /// he types next from habit is a command, which a cell given the
+    /// keys would be sent.
     pub(super) fn open_chosen(&mut self) {
         let Some(cell) = self.finding.choice.cell(&self.finding.found).cloned() else {
             return;
         };
+        let listed = matches!(self.modes.mode, Mode::Listed(_));
         self.finding = Finding::default();
+        if listed && cell.address == self.cell.address {
+            self.modes.stand(&[]);
+            self.modes.note = None;
+            return;
+        }
         if cell.address == self.cell.address {
             // Back at its newest, as every way back to the cell is.
             self.joined.scroll(Move::Bottom);
@@ -290,6 +301,11 @@ impl<Out: Write> Window<Out> {
     /// where it can't know. The keys stay the window's, so nothing
     /// typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
+        // What `:bn` couldn't open is no place of this key's to go on
+        // from, nor a cell it was refused.
+        if self.by != By::Next {
+            self.passed.clear();
+        }
         let listed = finder::needing(&self.held);
         let needing: Vec<&Cell> = listed
             .iter()
@@ -334,6 +350,11 @@ impl<Out: Write> Window<Out> {
     /// The keys stay the window's, as his editor's mode is kept from
     /// one buffer to the next.
     pub(super) fn along(&mut self, back: bool) {
+        // What the leader's n couldn't open is no place of this
+        // command's to go on from: he is still on the cell shown.
+        if self.by != By::Along {
+            self.passed.clear();
+        }
         let mut all = cells::sessions(&self.held);
         all.sort_by(|one, other| finder::by_name(one).cmp(&finder::by_name(other)));
         let others: Vec<&Cell> = all
@@ -379,10 +400,16 @@ impl<Out: Write> Window<Out> {
     pub(super) fn named(&mut self, said: &str) {
         let all = cells::sessions(&self.held);
         let sought = said.to_lowercase();
+        // A figure is a buffer's number in his editor and never a part
+        // of its name, and the cells have no numbers: one typed from
+        // habit opens no cell that happens to have it in its name.
+        let figure = said.bytes().all(|byte| byte.is_ascii_digit());
         let rank = |cell: &Cell| {
             let name = cell.name.to_lowercase();
             if cell.address.eq_ignore_ascii_case(said) {
                 Some(0)
+            } else if figure {
+                None
             } else if name == sought {
                 Some(1)
             } else if name.contains(&sought) {
@@ -403,6 +430,16 @@ impl<Out: Write> Window<Out> {
             .collect();
         let said = cut(said, NAMED);
         match matching.as_slice() {
+            // What a silent node last said is no word on what cells
+            // there are now.
+            [] if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            [] if figure => {
+                let numbered = format!("no cell is numbered {said}");
+                self.modes.stand(&[&numbered, ":ls lists them"]);
+            }
             [] => self.modes.stand(&[&format!("no cell matches {said}")]),
             // The cell he's in already, as `:b` of the buffer he's in.
             [cell] if cell.address == self.cell.address => {}
