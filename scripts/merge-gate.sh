@@ -28,7 +28,8 @@
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
 # for main among them. Nothing takes a main
-# before that, and a check red there reverts the change it names. The yes
+# before that, and a check red there is mended by the next change or
+# reverts the change it names. The yes
 # is for SHA and all it held, so it covers every landing before it, and
 # SHA must be on main's own line, its first parents: a rider's own head,
 # which a train's merge puts under main, isn't and gets none. That line
@@ -52,8 +53,15 @@
 # NEWER` names it. `git merge-base --is-ancestor OLDER NEWER` ending 0
 # is needed and isn't enough, being as true of a rider's own head. A
 # set red at a main holding several landings names none of them green:
+# the merges on main's line since the main that last passed, in order,
+# are whose it may be, and whoever landed second of two that broke
+# together mends it in its next change. Where that doesn't say which,
 # build the set at each main between, oldest first, to find the landing
-# that broke, and revert the change it names.
+# that broke; a change that can't be mended at once is reverted. A set
+# red on one test alone, which then passes run alone many times at that
+# main, is built once more there before it is laid to any change: the
+# tests in a debug build race under load, and here they build beside
+# the release builds.
 #
 # --asks names each check a merge waits for by its whole name, a line
 # each, and --asks --after each one left for main, reading no checkout,

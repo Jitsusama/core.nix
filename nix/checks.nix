@@ -72,7 +72,7 @@ let
         fi
         left=$(printf '%s\n' "$leaves" | sed 's/^checks\.x86_64-linux\.//' | tr '\n' ' ')
         if [[ "$left" != "mycelium mycelium-as-shipped mycelium-needs-no-libraries mycelium-tests-pass-in-dev " ]]; then
-          echo "the merge gate leaves these for main, where only the tests are: $left"
+          echo "the merge gate leaves these for main, where only the release builds and the tests in a debug build are: $left"
           exit 1
         fi
       ''}

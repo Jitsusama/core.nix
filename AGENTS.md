@@ -70,23 +70,34 @@ How this repository keeps Joel's repository standard:
   commit: every Linux check but the release builds and their tests
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. The
-  tests a change can break are its writer's to run before it merges.
+  tests a change can break are its writer's to run before it merges,
+  and its merge says which it ran.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
-  SHA` says they passed there; one red there reverts the change it
-  names. Its yes is for SHA, on main's own line, and all it held. A
-  debug build shows the tests that race under load more than a release
-  one does. A check red on one test alone, where that test then passes
-  run alone many times at main and at the head, is built once more
-  before the red is laid to a rider, and the merge names the test in
-  its Validation; any other red is the head's. So rebase
-  onto main and build the checks there just before merging. Where
-  several reviewed changes are ready at once, they ride the merge train
-  instead, named by their reviewed heads' full shas. Run main's own
-  copy, `git show origin/main:scripts/merge-train.sh | bash -s -- make
-  SHA...`, after `git fetch -q origin main`: it lays them onto main as
-  one tip, the checks build there once, and `land TIP` moves main to
-  it through main's gate, each change then reading merged.
+  SHA` says they passed there. Its yes is for SHA, on main's own line,
+  and all it held. A debug build shows the tests that race under load
+  more than a release one does, and at main it builds beside the
+  release builds. So a check red on one test alone, at a head or at
+  main, where that test then passes run alone many times there, is
+  built once more before the red is laid to any change, and whoever
+  says the red names the test. Any other red at a head is the head's.
+  Any other red at main names each merge on main's own line since the
+  main that last passed, in order: where two changes each passed alone
+  and broke together, whoever landed second mends it in its next
+  change, and a change that can't be mended at once is reverted.
+  Each writer merges its own change the moment its checks pass. No
+  train waits to fill, nobody's go is asked, and no review round runs
+  before a merge: one runs after, and what it finds is the next
+  change. Only a change to a word on the wire, or to who may do what,
+  waits before it merges, for a reading of those words alone. What is
+  guarded is the take, not the merge. So rebase onto main and build
+  the checks there just before merging. Run main's own copy, `git show
+  origin/main:scripts/merge-train.sh | bash -s -- make SHA`, after
+  `git fetch -q origin main`, with the head's full sha: it lays the
+  head onto main as a tip, the checks a merge waits for build there,
+  and `land TIP` moves main to it through main's gate, the change then
+  reading merged. Heads ready in the same minute may ride one tip,
+  each named by its full sha; none waits for another.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
