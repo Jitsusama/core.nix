@@ -207,7 +207,9 @@ tests_of() {
 # alone: `yes` where the file that declares it, or one that declares a
 # module it sits under, does so at the margin straight under
 # `#[cfg(test)]`, as a stand-in a file's tests share is; nothing where
-# none does, or the declaring file can't be found.
+# none does, or the declaring file can't be found. The file is read
+# to its end, as git ends in a broken pipe where its reader stops
+# sooner, and the word found would be lost with it.
 for_tests_alone() {
   local sha=$1 file=$2 dir name parent said
   while [[ ${file} == */* ]]; do
@@ -222,9 +224,10 @@ for_tests_alone() {
     said=""
     for parent in "${dir}/mod.rs" "${dir}.rs" "${dir}/lib.rs" "${dir}/main.rs"; do
       said=$(git show "${sha}:${parent}" 2> /dev/null | awk -v name="${name}" "${reads_rust}"'
+        said { next }
         { was = open; open = left_open($0, open) }
         was != "" { next }
-        $0 ~ "^(pub(\\([a-z]+\\))? )?mod " name ";" { print under ? "tests" : "code"; exit }
+        $0 ~ "^(pub(\\([a-z]+\\))? )?mod " name ";" { print under ? "tests" : "code"; said = 1 }
         { under = /^#\[cfg\(test\)\]$/ }
       ') || said=""
       if [[ -n ${said} ]]; then
