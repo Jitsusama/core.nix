@@ -9,7 +9,9 @@
   `launcherOpen` is felt as the source's, whether or not the launcher notes spans, and as
   shutting when it shuts, and a source made as the launcher makes its own follows its open
   where its own binding on the launcher's open turns, before its rows are wanted or after,
-  and a binding that needs more than the open to hold says shut as the launcher does, while
+  and a binding that needs more than the open to hold says shut as the launcher does, one
+  asking the steps held below its source hearing them in its source's turn and reading none
+  while the launcher is shut, while
   work a source feels through its span runs from before it to after it, is named
   shutting while the launcher is shut, and gives what the work gives and throws what it throws
 ''

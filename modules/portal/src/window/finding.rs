@@ -7,10 +7,8 @@ use std::time::Instant;
 
 use alacritty_terminal::grid::Scroll;
 use crossterm::event::{Event, KeyCode, KeyEventKind};
-use crossterm::queue;
-use crossterm::terminal::SetTitle;
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::layout::{cut, width};
 
 use super::{By, Told, Window};
 use crate::cell::Joined;
@@ -76,6 +74,10 @@ impl<Out: Write> Window<Out> {
         match step {
             Step::First => self.finding.choice.first(&self.finding.found),
             Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
+            Step::Shown => {
+                let found = &self.finding.found;
+                self.finding.choice.rest_on(&self.cell.address, found);
+            }
         }
         self.look();
     }
@@ -125,7 +127,18 @@ impl<Out: Write> Window<Out> {
     /// yet read, so it reaches neither, and asks nothing new.
     /// Otherwise it's the key that gave a cell the keys or asked for
     /// one, still held, or what's typed on from before the answer.
+    /// And each is nobody's that is typed at a cell he didn't name
+    /// before it has drawn anything, however long that takes: the
+    /// typing is counted as begun again at each, so it is nobody's to
+    /// its end. Once he takes the keys from that cell they are his.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
+        if self.unread && matches!(event, Event::Key(_) | Event::Paste(_)) {
+            if self.modes.mode == Mode::Cell {
+                self.modes.opened_unnamed(at);
+            } else {
+                self.unread = false;
+            }
+        }
         if self.opening.is_none() {
             return self.modes.still_held(event, at);
         }
@@ -351,7 +364,7 @@ impl<Out: Write> Window<Out> {
                 } else {
                     self.modes.keep();
                 }
-                queue!(self.out, SetTitle(one_line(&self.cell.name)))?;
+                self.title_by_the_cell()?;
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.

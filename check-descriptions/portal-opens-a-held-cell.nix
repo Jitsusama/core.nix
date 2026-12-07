@@ -1,8 +1,14 @@
 ''
   the portal, run on a pseudo-terminal against a node standing in, opens the one cell a name
-  means the full width of the window over its one line, sends what's typed to the cell in the
-  keyboard modes the cell asked for, says on its line each cell that comes to need Joel as the
-  node says it, keeps Escape the cell's and stops the typing by Shift+Escape, closes by :q
+  means the full width of the window over its one line, and with no name the first cell that
+  needs Joel or, where none does, the first listed under the finder with the finder's choice
+  on it, passing over a cell with nothing to join or one the node won't say and typing into
+  neither what was typed as the window started or before the cell drew, holds an end he
+  didn't ask for on the screen until Return where asked to, a session's own end among them,
+  lets go at once a window he closed or a signal stopped, and on a signal sent while it
+  holds gives the terminal back, sends what's typed to the cell in the keyboard
+  modes the cell asked for, says on its line each cell that comes to need Joel as the node
+  says it, keeps Escape the cell's and stops the typing by Shift+Escape, closes by :q
   leaving the cell running and without waiting on a join that ignores the hang-up, gives its
   terminal back on closing, on a join's end and on a signal, says a join that failed with the
   join's own last words and every other end by its code, runs a record's words only on the
@@ -11,7 +17,10 @@
   chosen one's own lines and opens the one chosen in the window's place, names the leader's
   verbs in a float once the leader has waited, goes on by the leader's n to the next cell that
   needs Joel and back by its b to the cell shown before with the keys kept, types no key still
-  held from asking into the cell it opens, gives its line way in one order as the window
-  narrows with the mode never drawn over, and refuses a name no cell or several answer to, a
-  node that isn't answering or says nothing, and a line with no terminal
+  held from asking into the cell it opens, titles its terminal by the theme's mark for the
+  portal and then the cell and puts the terminal's own title back however it ends, works
+  every key its key file lists where the file says it does, as the act or verb the file
+  names, and no other key a mode could take, gives its line way in one order as the window
+  narrows with the mode never drawn over, and refuses a name no cell or several answer to,
+  a node that isn't answering or says nothing, and a line with no terminal
 ''

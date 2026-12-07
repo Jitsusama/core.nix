@@ -104,8 +104,10 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::{Plan, Runs, quoted};
 
+mod look;
 mod waits;
 
+pub use look::Looking;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -393,9 +395,12 @@ impl Carrier {
     /// that took anything is in reach, so it waits on nothing, and one
     /// that couldn't start here holds back only this stop from it, for
     /// the minute. `at` is never earlier than the look began, and
-    /// [`Carrier::read_as_now`] leaves no stamp later, so a failure never
-    /// moves a stamp back; the later of the two is kept all the same, so
-    /// that holds should a stamp ever come from elsewhere.
+    /// [`Carrier::read_as_now`] leaves no stamp from an earlier look later
+    /// than that, while a machine that failed earlier in this look waits
+    /// out the minute from then, so it isn't tried again before the next
+    /// look reads its stamp as now: a failure never moves a stamp back.
+    /// The later of the two is kept all the same, so that holds should a
+    /// stamp ever come from elsewhere.
     fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
         let Some(failed) = failed else {
             self.again.remove(machine);

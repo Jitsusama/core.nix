@@ -687,12 +687,18 @@ impl Guard {
             .sources
             .iter()
             .filter(|(name, source)| match source {
-                Source::Producer { watch, .. } => crate::survey::news(
-                    watch,
-                    self.memory.ran.get(*name).copied(),
-                    self.memory.said.get(*name).copied(),
-                    tick.wall,
-                ),
+                // One its news didn't run within the hour keeps what it
+                // heard, and is not walked for it again until the hour is up.
+                Source::Producer { watch, .. } => {
+                    let unrun = self.memory.unrun.get(*name).copied();
+                    crate::survey::rested(unrun, tick.wall)
+                        && crate::survey::news(
+                            watch,
+                            self.memory.ran.get(*name).copied(),
+                            self.memory.said.get(*name).copied(),
+                            tick.wall,
+                        )
+                }
                 _ => false,
             })
             .map(|(name, _)| name.clone())

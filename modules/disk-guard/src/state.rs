@@ -48,6 +48,14 @@ pub struct Memory {
     /// so only something new makes it due again.
     #[serde(default)]
     pub said: std::collections::BTreeMap<String, u64>,
+    /// When each producer's news last set off a pass that didn't run it,
+    /// by name, in wall seconds: its folder gone, no folder or kept, or a
+    /// run its pass can't take. What it heard is kept, so it runs once it
+    /// can, but heard again only an hour on, as after a run, rather than
+    /// surveyed for nothing each minute. Kept, so a guard started
+    /// meanwhile waits too.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub unrun: std::collections::BTreeMap<String, f64>,
     /// The last run linking the store's identical files that finished.
     #[serde(default)]
     pub deduped: Option<crate::dedupe::Deduped>,
@@ -155,6 +163,7 @@ impl Default for Memory {
             pass_seconds: None,
             ran: std::collections::BTreeMap::new(),
             said: std::collections::BTreeMap::new(),
+            unrun: std::collections::BTreeMap::new(),
             deduped: None,
             frozen: Vec::new(),
             spared: Vec::new(),

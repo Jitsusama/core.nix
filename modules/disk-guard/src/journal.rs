@@ -8,8 +8,10 @@ use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
+use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
@@ -71,20 +73,28 @@ pub enum Line {
         read: Option<u64>,
         survey_read: Option<u64>,
     },
-    /// A pass at work, written as its first step begins, its survey or its
-    /// judging, on the disk mounted at `path`, in `band`, for `why`. Its
-    /// own line comes only as it ends, and one on 6 December surveyed and
-    /// judged for 18 minutes with nothing to say it was at work. One with
-    /// no pass line after it was cut short, or its disk needed no pass
-    /// once surveyed.
+    /// A pass at work, written once as its survey begins, or its judging
+    /// when another's survey served it, on the disk mounted at `path`, in
+    /// `band`, for `why`. Its own line comes only as it ends, and one on 6
+    /// December surveyed and judged for 18 minutes with nothing to say it
+    /// was at work. One with no pass line after it was cut short, its
+    /// survey failed (the keeps, `/proc/stat` or the processes unread), or
+    /// its disk needed no pass once surveyed. `at` is its step's, as its pass
+    /// line's is, so the journal sorted by time keeps it first, and
+    /// `began` when it truly began: a step's second disk waits out the
+    /// first one's pass.
     Start {
         at: f64,
+        began: f64,
         band: Band,
         path: PathBuf,
         why: &'static str,
     },
-    /// A walk no pass took, `step` naming it (what holds the disks, or the
-    /// builds' marks), how long it took and what it read from disk.
+    /// A walk no pass took, `step` naming it (what holds the disks, the
+    /// builds' marks, or a survey for a clear, producers or ended trees whose
+    /// start no pass followed), how long it took and what it read from disk.
+    /// A survey's may stand beside a pass on another disk, whose `surveyed`
+    /// and `survey_read` are this same walk's again.
     Walk {
         at: f64,
         step: &'static str,
@@ -123,14 +133,14 @@ pub enum Line {
 
 impl Line {
     fn json(&self) -> Value {
-        match self {
+        let mut line = match self {
             Line::Action {
                 at,
                 band,
-                path,
                 kind,
                 size,
                 outcome,
+                ..
             } => {
                 let (outcome, reason) = match outcome {
                     Outcome::Reclaimed => ("reclaimed", None),
@@ -138,8 +148,8 @@ impl Line {
                     Outcome::Failed(reason) => ("failed", Some(reason)),
                 };
                 json!({
-                    "event": "action", "at": at, "band": band, "path": path,
-                    "kind": kind, "size": size, "outcome": outcome, "reason": reason,
+                    "event": "action", "at": at, "band": band, "kind": kind, "size": size,
+                    "outcome": outcome, "reason": reason,
                 })
             }
             Line::Pass {
@@ -176,37 +186,82 @@ impl Line {
             }
             Line::Start {
                 at,
+                began,
                 band,
-                path,
                 why,
+                ..
             } => json!({
-                "event": "start", "at": at, "band": band, "path": path, "why": why,
+                "event": "start", "at": at, "began": began, "band": band, "why": why,
             }),
-            Line::Begin { at, path, root } => {
-                json!({ "event": "begin", "at": at, "path": path, "root": root })
-            }
+            Line::Begin { at, .. } => json!({ "event": "begin", "at": at }),
             Line::Rest {
                 at,
                 band,
-                path,
                 seconds,
                 ripens,
+                ..
             } => json!({
-                "event": "rest", "at": at, "band": band, "path": path, "seconds": seconds,
+                "event": "rest", "at": at, "band": band, "seconds": seconds,
                 "ripens": ripens,
             }),
             Line::Replaced {
                 at,
                 band,
-                target,
                 count,
                 bytes,
+                ..
             } => json!({
-                "event": "replaced", "at": at, "band": band, "target": target,
-                "count": count, "bytes": bytes,
+                "event": "replaced", "at": at, "band": band, "count": count, "bytes": bytes,
             }),
+        };
+        for (key, path) in self.paths() {
+            put_path(&mut line, key, path);
+        }
+        line
+    }
+
+    /// Each path the line names, with the key it goes under.
+    fn paths(&self) -> Vec<(&'static str, &Path)> {
+        match self {
+            Line::Action { path, .. } | Line::Start { path, .. } | Line::Rest { path, .. } => {
+                vec![("path", path.as_path())]
+            }
+            Line::Begin { path, root, .. } => {
+                vec![("path", path.as_path()), ("root", root.as_path())]
+            }
+            Line::Replaced { target, .. } => vec![("target", target.as_path())],
+            Line::Pass { .. } | Line::Walk { .. } => Vec::new(),
         }
     }
+}
+
+/// Puts `path` in a journal line under `key` as text every reader shows,
+/// with U+FFFD where it isn't UTF-8, and then, only there, its bytes
+/// exactly under `key` and `_raw`, so the guard reading its journal
+/// again finds the very folder it named; `_bytes` would read as a size,
+/// as every other key ending so does. Serde refuses a path that isn't
+/// UTF-8, and `json!` panics on the refusal, so a trashed folder named in
+/// another encoding stopped the guard at each pass that came to it.
+fn put_path(line: &mut Value, key: &str, path: &Path) {
+    line[key] = Value::from(path.to_string_lossy().into_owned());
+    if path.to_str().is_none() {
+        line[format!("{key}_raw")] = Value::from(path.as_os_str().as_bytes().to_vec());
+    }
+}
+
+/// The path a journal line holds under `key`, as [`put_path`] put it: its
+/// bytes where they stand beside it, else its text, which is the path
+/// itself wherever it is UTF-8, and in every line written before bytes
+/// were kept.
+fn path_at(line: &Value, key: &str) -> Option<PathBuf> {
+    let Some(bytes) = line[format!("{key}_raw")].as_array() else {
+        return line[key].as_str().map(PathBuf::from);
+    };
+    let bytes: Option<Vec<u8>> = bytes
+        .iter()
+        .map(|byte| byte.as_u64().and_then(|byte| u8::try_from(byte).ok()))
+        .collect();
+    bytes.map(|bytes| PathBuf::from(OsString::from_vec(bytes)))
 }
 
 /// How much of the end of each journal file is read for what was last
@@ -239,7 +294,7 @@ fn cleared(line: &Value) -> Option<Cleared> {
     Some(Cleared {
         at: line["at"].as_f64()?,
         kind: line["kind"].as_str()?.to_owned(),
-        path: PathBuf::from(line["path"].as_str()?),
+        path: path_at(line, "path")?,
         bytes,
     })
 }
@@ -376,14 +431,14 @@ impl Journal {
                 let Ok(line) = serde_json::from_str::<Value>(line) else {
                     continue;
                 };
-                let Some(path) = line["path"].as_str().map(PathBuf::from) else {
+                let Some(path) = path_at(&line, "path") else {
                     continue;
                 };
                 begun.retain(|(seen, _)| *seen != path);
                 if line["event"] == "begin"
-                    && let Some(root) = line["root"].as_str()
+                    && let Some(root) = path_at(&line, "root")
                 {
-                    begun.push((path, PathBuf::from(root)));
+                    begun.push((path, root));
                 }
             }
         }

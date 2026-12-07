@@ -1,7 +1,8 @@
 //! What is kept of a session no presence is read of: when it is
 //! dropped whole, and what a tick that couldn't list the presence
 //! folder, or couldn't read one session's presence, leaves as it
-//! found it.
+//! found it. What the journal is told of presences that can't be
+//! read is in `torn`.
 
 use super::super::told::{ANSWERS_WITHIN, MISSED_AT_MOST, ONE_STRETCH};
 use super::since::hearing;
@@ -13,7 +14,7 @@ const BARRED: &str = "Permission denied (os error 13)";
 /// What the ticks at each of `at` keep when none of them can list the
 /// presence folder, so each reads no session, having read back what
 /// the last kept.
-fn unlisted(told: &mut Told, at: &[i64]) {
+pub(super) fn unlisted(told: &mut Told, at: &[i64]) {
     for now in at {
         reread(told);
         told.blind.folder = Some(BARRED.to_owned());
@@ -23,12 +24,12 @@ fn unlisted(told: &mut Told, at: &[i64]) {
 
 /// What a tick at `now` keeps of `sessions` when the presence file of
 /// `torn` is there and can't be read.
-fn seen_but(told: &mut Told, sessions: &[Quiet], torn: &str, now: i64) {
+pub(super) fn seen_but(told: &mut Told, sessions: &[Quiet], torn: &str, now: i64) {
     seen_but_each(told, sessions, &[torn], now);
 }
 
 /// The same, the presence file of each of `torn` there and unreadable.
-fn seen_but_each(told: &mut Told, sessions: &[Quiet], torn: &[&str], now: i64) {
+pub(super) fn seen_but_each(told: &mut Told, sessions: &[Quiet], torn: &[&str], now: i64) {
     reread(told);
     told.blind
         .sessions
@@ -37,7 +38,7 @@ fn seen_but_each(told: &mut Told, sessions: &[Quiet], torn: &[&str], now: i64) {
 }
 
 /// A wake, for a session a case keeps beside the one it hears of.
-fn woken() -> Woken {
+pub(super) fn woken() -> Woken {
     Woken {
         since: NOW,
         at: NOW,
@@ -346,151 +347,6 @@ fn a_session_whose_own_presence_cant_be_read_is_left_as_it_was_found() {
         emptied(&told),
         "a second look missed it while another's presence couldn't be read, and it is \
          kept still: {told:?}"
-    );
-}
-
-/// What the journal is told as a stretch of ticks that can't read a
-/// kept session's presence begins, one session being kept.
-const CANT_READ: &str = "cadence: a presence that is there can't be read for 1 kept in \
-     idle.json (s-1), so what is kept of each is left as found while its file stays \
-     unreadable.";
-
-#[test]
-fn each_stretch_a_kept_presence_cant_be_read_is_said_as_it_begins_and_once_a_day() {
-    // The folder lists and no presence in it reads: held and never
-    // said, such a mesh went quiet, where a tick that read none once
-    // told the journal so, and a file unreadable for good was never
-    // named.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let from = NOW + 3600;
-    let said = told.notes.len();
-    let day = from + MISSED_AT_MOST;
-    for now in [from, from + 300, day - 1, day, day + 300] {
-        seen_but(&mut told, &[], "s-1", now);
-    }
-    assert_eq!(
-        (
-            told.woken.len(),
-            told.unread.len(),
-            told.missed.len(),
-            told.unreadable
-        ),
-        (1, 0, 0, Some((from, day))),
-        "a day of ticks that couldn't read its presence dropped a session, counted it \
-         unread, or kept no stretch"
-    );
-    // A look that finds no file of it ends the stretch, and the next
-    // is said as it begins.
-    seen(&mut told, &[other()], day + 600);
-    let ended = told.unreadable;
-    seen_but(&mut told, &[other()], "s-1", day + 900);
-    let since: Vec<&str> = told.notes.iter().skip(said).map(String::as_str).collect();
-    assert_eq!(
-        (ended, since),
-        (
-            None,
-            vec![
-                CANT_READ,
-                "cadence: a presence still can't be read for 1 kept in idle.json (s-1), 24 h \
-                 after the first tick that couldn't read one, so what is kept of each is \
-                 still left as found.",
-                CANT_READ
-            ]
-        ),
-        "the journal isn't told of each stretch a kept presence can't be read as it \
-         begins and once each day it lasts"
-    );
-}
-
-#[test]
-fn a_presence_gone_unreadable_inside_a_stretch_already_said_is_said_then_and_once() {
-    // One file unreadable for good kept the stretch open, and every
-    // presence that stopped reading inside it was said at its next
-    // day, dated to the first file's tick.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let from = NOW + 3600;
-    let said = told.notes.len();
-    seen_but(&mut told, &[], "s-1", from);
-    told.woken.insert("s-2".into(), woken());
-    seen_but_each(&mut told, &[], &["s-1", "s-2"], from + 300);
-    // The second is kept no longer, a third is, and then the second
-    // is kept again: said once in this stretch, it waits for the day.
-    let second = told.woken.remove("s-2").expect("the second's wake");
-    told.woken.insert("s-3".into(), woken());
-    seen_but_each(&mut told, &[], &["s-1", "s-3"], from + 600);
-    told.woken.insert("s-2".into(), second);
-    seen_but_each(&mut told, &[], &["s-1", "s-2", "s-3"], from + 900);
-    let since: Vec<&str> = told.notes.iter().skip(said).map(String::as_str).collect();
-    assert_eq!(
-        (told.woken.len(), told.unreadable, since),
-        (
-            3,
-            Some((from, from + 600)),
-            vec![
-                CANT_READ,
-                "cadence: a presence still can't be read for 2 kept in idle.json (s-2, s-1; \
-                 the first 1 not said before), 0 h after the first tick that couldn't read \
-                 one, so what is kept of each is still left as found.",
-                "cadence: a presence still can't be read for 2 kept in idle.json (s-3, s-1; \
-                 the first 1 not said before), 0 h after the first tick that couldn't read \
-                 one, so what is kept of each is still left as found."
-            ]
-        ),
-        "a presence that went unreadable beside one already said wasn't said at that \
-         tick, the new one first, or was said twice in one day of the stretch"
-    );
-}
-
-#[test]
-fn a_tick_that_cant_list_the_folder_leaves_an_unreadable_stretch_as_found() {
-    // Ended by a tick that couldn't look, the stretch was said as
-    // begun again at each tick after one, as often as a folder came
-    // and went.
-    let mut told = Told::default();
-    hearing(&mut told, &stepped_from(NOW - IDLE_FOR));
-    let from = NOW + 3600;
-    let said = told.notes.len();
-    seen_but(&mut told, &[other()], "s-1", from);
-    unlisted(&mut told, &[from + 300]);
-    let through = told.unreadable;
-    seen_but(&mut told, &[other()], "s-1", from + 600);
-    let read = told
-        .notes
-        .iter()
-        .skip(said)
-        .filter(|note| note.contains("can't be read"))
-        .count();
-    assert_eq!(
-        (through, told.unreadable, read),
-        (Some((from, from)), Some((from, from)), 1),
-        "a tick that couldn't list the folder ended the stretch of a presence that \
-         can't be read, or the tick after said it anew"
-    );
-}
-
-#[test]
-fn an_unreadable_note_names_eight_plainly_and_counts_the_rest() {
-    // The names are another's words: a session id a presence gave,
-    // matched by a file's name.
-    let mut told = Told::default();
-    let mut torn: Vec<String> = (0..9).map(|n| format!("g-{n}")).collect();
-    torn.push("g\n9".to_owned());
-    for session in &torn {
-        told.woken.insert(session.clone(), woken());
-    }
-    let each: Vec<&str> = torn.iter().map(String::as_str).collect();
-    seen_but_each(&mut told, &[], &each, NOW + 300);
-    assert_eq!(
-        told.notes,
-        [
-            "cadence: a presence that is there can't be read for 10 kept in idle.json (one \
-             named oddly, g-0, g-1, g-2, g-3, g-4, g-5, g-6 and 2 more), so what is kept \
-             of each is left as found while its file stays unreadable."
-        ],
-        "a note of ten unreadable presences didn't count ten, name eight plainly and \
-         count two more"
     );
 }
 

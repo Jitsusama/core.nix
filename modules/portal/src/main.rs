@@ -1,8 +1,11 @@
-//! portal [--realm REALM] [--socket PATH] CELL...
+//! portal [--hold] [--realm REALM] [--socket PATH] [CELL...]
 //!
 //! Opens one cell of the mycelium in this terminal: the cell's own
 //! terminal the full width, and one line under it (lib.rs says what the
 //! window is). CELL is a cell's address, or words only its name holds.
+//! With no cell named it opens the first that needs Joel, and where
+//! none does the first the finder lists, with the finder over it, so
+//! the launcher's row for it (home.nix) opens on something to do.
 //! The node is asked which cell that is and what joins it, over its
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
@@ -11,34 +14,60 @@
 //! stopped the typing into the cell, or when the join ends by itself, as
 //! it does when the cell's session ends. Closing it leaves the cell
 //! running: its holder keeps it.
+//!
+//! Run by the launcher's row it is the only thing in its terminal's
+//! window, which goes when it does, so there it's asked to `--hold`: an
+//! end Joel didn't ask for, a failure or a join that ended by itself,
+//! stays on the screen until Return, or Ctrl+C or Ctrl+D as end any
+//! program there. An end he asked for isn't held: closing the window,
+//! or a signal sent to the portal, which asks it to go.
 
+use std::cell::RefCell;
 use std::ffi::OsString;
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::{Duration, Instant};
 
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::terminal;
 use portal::cells;
+use portal::finder;
 use portal::node::{self, Named};
 use portal::reach::Reach;
 use portal::theme::Theme;
-use portal::window::{self, Ended, Opens, Told};
+use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// The options it takes, beside the ones every command does.
-const OPTIONS: [&str; 2] = ["--realm", "--socket"];
+const OPTIONS: [&str; 3] = ["--hold", "--realm", "--socket"];
+
+/// How long a pause in what's typed ends what was typed before Joel
+/// could have read an end said: the half second the window gives a
+/// cell it has just opened (modes.rs says why that long).
+const UNREAD: Duration = Duration::from_millis(500);
 
 /// What `portal --help` says.
 fn help() -> Help {
     Help::new("portal", "opens one cell of the mycelium in this terminal")
+        .example(
+            "portal",
+            "the first cell that needs you, or the finder where none does",
+        )
         .example("portal U30BT9", "the cell of that address")
         .example(
             "portal gate room",
             "the one cell whose name holds both words",
         )
         .argument(
-            "<cell>...",
+            "[<cell>...]",
             "a cell's address, or words only its name holds",
+        )
+        .option(
+            "--hold",
+            "keep an end you didn't ask for on the screen until Return",
         )
         .option(
             "--realm REALM",
@@ -61,25 +90,30 @@ fn help() -> Help {
             "the node, or the cell's machine, isn't answering",
         )
         .exit(Exit::Bug, "portal itself broke, and said where")
+        .exit(Exit::Refused, "the node wouldn't say the cell's session")
         .exit(Exit::Config, "nothing says which realm's node to ask")
         .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
 }
 
 /// What the line asks for.
 struct Asked {
-    cell: String,
+    /// The cell it names, or none where it leaves the choice to what
+    /// needs Joel.
+    cell: Option<String>,
     named: Named,
+    /// Whether an end he didn't ask for is held on the screen.
+    holds: bool,
 }
 
 /// The cell and the node the line names.
 ///
 /// # Errors
 ///
-/// Asked wrongly, 64, for an option it doesn't take, one with no value,
-/// or no cell at all.
+/// Asked wrongly, 64, for an option it doesn't take or one with no
+/// value.
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut words = Vec::new();
-    let (mut realm, mut socket) = (None, None);
+    let (mut realm, mut socket, mut holds) = (None, None, false);
     let mut args = args.iter();
     let valued = |option: &str, value: Option<&String>| {
         value.cloned().ok_or_else(|| {
@@ -88,6 +122,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     };
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--hold" => holds = true,
             "--realm" => realm = Some(valued(arg, args.next())?),
             "--socket" => socket = Some(valued(arg, args.next())?),
             "--" => words.extend(args.by_ref().cloned()),
@@ -97,14 +132,10 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             _ => words.push(arg.clone()),
         }
     }
-    if words.is_empty() {
-        return Err(Failure::new(Exit::Usage, "portal takes a cell to open")
-            .because("it opens one cell, named by its address or by words of its name")
-            .try_this("mycelium cells"));
-    }
     let folder = |name: &str| named(std::env::var_os(name));
     Ok(Asked {
-        cell: words.join(" "),
+        holds,
+        cell: (!words.is_empty()).then(|| words.join(" ")),
         named: Named {
             socket,
             realm: realm.or_else(|| std::env::var("MYCELIUM_REALM").ok()),
@@ -153,9 +184,45 @@ fn cache_folder(mut getconf: Command) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// What a window hears, and the way to say more to it.
+type Heard = (Sender<Told>, Receiver<Told>);
+
+/// Runs the line, and gives with how it ended what an end held on the
+/// screen waits on: everything the window heard, where the line asked
+/// for an end to be held and this one said something.
+fn ran(context: &Context) -> (Result<(), Failure>, Option<Heard>) {
+    let asked = match asked(&context.args) {
+        Ok(asked) => asked,
+        // A line asked wrongly is said where it was typed, and no row
+        // of the launcher's types one.
+        Err(wrongly) => return (Err(wrongly), None),
+    };
+    let holds = asked.holds;
+    let (tell, told) = mpsc::channel();
+    let ended = open(context, asked, &tell, &told);
+    let held = (holds && stays(&ended)).then_some((tell, told));
+    (ended.map(|_| ()), held)
+}
+
+/// Whether an end is one Joel didn't ask for, so what it said is worth
+/// holding on the screen. Closing the window says nothing; a signal
+/// asked the portal to go, and whoever sent it isn't waiting to press
+/// Return. Every other end said something he hasn't read.
+fn stays(ended: &Result<bool, Failure>) -> bool {
+    match ended {
+        Ok(said) => *said,
+        Err(why) => why.exit != Exit::Interrupted,
+    }
+}
+
 /// Opens the window on the cell asked for, and holds it until it ends.
-fn open(context: &Context) -> Result<(), Failure> {
-    let asked = asked(&context.args)?;
+/// It gives whether it said anything of an end that was no failure.
+fn open(
+    context: &Context,
+    asked: Asked,
+    tell: &Sender<Told>,
+    told: &Receiver<Told>,
+) -> Result<bool, Failure> {
     if !(context.environment.stdin && context.environment.stdout) {
         return Err(Failure::new(Exit::Usage, "portal draws on a terminal")
             .because("its window is the terminal it's typed in, and this isn't one")
@@ -163,24 +230,32 @@ fn open(context: &Context) -> Result<(), Failure> {
     }
     let socket = asked.named.socket.clone();
     let node = asked.named.node()?;
-    let (tell, told) = mpsc::channel();
     let watch = tell.clone();
     let held = node::cells(&node, move |heard| {
         // A window that has closed hears nothing more.
         let _ = watch.send(Told::Node(heard));
     })?;
-    let cell = cells::found(&held, &asked.cell)?;
     let reach = Reach { node, socket };
-    let words = reach.words(&cell)?;
+    let (cell, words, came) = if let Some(named) = &asked.cell {
+        let cell = cells::found(&held, named)?;
+        let words = reach.words(&cell)?;
+        (cell, words, Came::Named)
+    } else {
+        let all = cells::sessions(&held);
+        let (cell, words, chooses) = finder::opening(&all, |cell| reach.joins(cell))?;
+        let came = if chooses { Came::Listed } else { Came::Needing };
+        (cell, words, came)
+    };
     let opens = Opens {
         cell,
         words,
         held,
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
         reach,
+        came,
     };
     // The cell the window showed last is the one its end is said of.
-    let (address, ended) = window::run(opens, &tell, &told);
+    let (address, ended) = window::run(opens, tell, told);
     let ended = ended.map_err(|why| {
         Failure::new(
             Exit::Failed,
@@ -193,8 +268,91 @@ fn open(context: &Context) -> Result<(), Failure> {
         // reach the terminal; a note that can't be written is left
         // unsaid, since the window has already gone as it should.
         let _ = context.tell("stopped", "muted", &note);
+        return Ok(true);
     }
-    Ok(())
+    Ok(false)
+}
+
+/// Whether a key closes a window held on its end: Return, and the two
+/// that end a program in a terminal, which reach it as keys here.
+fn closes(key: &KeyEvent) -> bool {
+    let ends =
+        key.modifiers == KeyModifiers::CONTROL && matches!(key.code, KeyCode::Char('c' | 'd'));
+    key.kind != KeyEventKind::Release && (key.code == KeyCode::Enter || ends)
+}
+
+/// A window held on its end, and when something was last typed at it
+/// that Joel typed before he could have read the end: from when the
+/// end was said, until half a second passes with nothing typed.
+struct Held(Option<Instant>);
+
+impl Held {
+    /// Whether something heard lets the window go. A key or a paste
+    /// read in the half second after the words were written, or
+    /// before, was typed before he could have read them, the Return
+    /// that picked the launcher's row among them, and so was all he
+    /// typed on from it without a pause of that long: none of it lets
+    /// go. A terminal that can't be read, or a signal, leaves nobody
+    /// to hold it for.
+    fn lets_go(&mut self, heard: &Told) -> bool {
+        let (key, at) = match heard {
+            Told::Terminal(Event::Key(key), at) if key.kind != KeyEventKind::Release => {
+                (Some(key), *at)
+            }
+            Told::Terminal(Event::Paste(_), at) => (None, *at),
+            Told::Deaf | Told::Stop => return true,
+            _ => return false,
+        };
+        if let Some(last) = self.0 {
+            if at.saturating_duration_since(last) <= UNREAD {
+                self.0 = Some(last.max(at));
+                return false;
+            }
+            self.0 = None;
+        }
+        key.is_some_and(closes)
+    }
+}
+
+/// Waits out a window held on its end, said at `shown`, hearing from
+/// `told` until something lets it go or nobody is left to say anything.
+fn held_for(told: impl IntoIterator<Item = Told>, shown: Instant) {
+    let mut held = Held(Some(shown));
+    let _ = told.into_iter().find(|heard| held.lets_go(heard));
+}
+
+/// Keeps what the end said on the screen until Return, where there's a
+/// terminal to read one from.
+///
+/// The keys come by what the window heard. A thread that reads the
+/// terminal is always started here: where a window ran, the thread
+/// that read its keys is still waiting on the terminal's next, and the
+/// two read through the one reader crossterm keeps under its lock, so
+/// each key is heard once whichever takes it, which two readers of the
+/// terminal itself couldn't promise. The signals are asked for here
+/// too, since with no window run nothing has yet: one that came with
+/// the terminal raw and nothing listening would end the portal with it
+/// left so. Where a window did ask, each signal is said twice, and
+/// the first lets go. They are asked for before the line is said, so
+/// the line is a true sign that the hold is listening: a signal sent
+/// on seeing it is never one nothing had asked for yet.
+fn held_until_return((tell, told): Heard) {
+    if !(io::stdin().is_terminal() && io::stderr().is_terminal()) {
+        return;
+    }
+    if window::stops(tell.clone()).is_err() {
+        return;
+    }
+    if writeln!(io::stderr().lock(), "\nReturn closes this window.").is_err() {
+        return;
+    }
+    if terminal::enable_raw_mode().is_err() {
+        return;
+    }
+    let shown = Instant::now();
+    window::reads(tell, shown);
+    held_for(told.iter(), shown);
+    let _ = terminal::disable_raw_mode();
 }
 
 /// How the window's end is the command's: closing it is no failure, nor
@@ -206,7 +364,10 @@ fn open(context: &Context) -> Result<(), Failure> {
 fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
     let cell = shell_word(address);
     match ended {
-        Ended::Left | Ended::Went { code: Some(0), .. } => Ok(None),
+        Ended::Left => Ok(None),
+        Ended::Went { code: Some(0), .. } => Ok(Some(format!(
+            "{address}'s join ended, as a session that ended ends one"
+        ))),
         // What holds a session ends its joins with 3 as it lets the
         // session go, as a pi host does when its conversation goes back
         // to plain pi, which is no failure of anyone's.
@@ -253,7 +414,18 @@ fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
 }
 
 fn main() -> ExitCode {
-    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), open)
+    // Only the body reads the line, so it says what a held end waits
+    // on; the wait comes once the kit has said the end.
+    let held = RefCell::new(None);
+    let code = terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+        let (ended, waits) = ran(context);
+        *held.borrow_mut() = waits;
+        ended
+    });
+    if let Some(heard) = held.take() {
+        held_until_return(heard);
+    }
+    code
 }
 
 #[cfg(test)]
@@ -286,9 +458,142 @@ mod tests {
                 .is_some_and(|note| note.contains("GATE01") && note.contains("ended with 3")),
             "a window that went by itself went without a word: {note:?}"
         );
-        for ended in [Ended::Left, went(Some(0), "")] {
-            assert_eq!(ended_as(ended, "GATE01").expect("no failure"), None);
+        let note = ended_as(went(Some(0), ""), "GATE01").expect("a session's end is no failure");
+        assert!(
+            note.as_deref()
+                .is_some_and(|note| note.contains("GATE01's join ended, as a session")),
+            "a window whose session ended went without a word: {note:?}"
+        );
+        assert_eq!(ended_as(Ended::Left, "GATE01").expect("no failure"), None);
+    }
+
+    #[test]
+    fn an_end_is_held_that_said_something_and_that_no_signal_asked_for() {
+        let failed = |exit| Err(Failure::new(exit, "it ended"));
+        for (ended, held, what) in [
+            (Ok(false), false, "a window he closed"),
+            (Ok(true), true, "a join that ended by itself"),
+            (failed(Exit::Failed), true, "a join that failed"),
+            (failed(Exit::NotFound), true, "no cell to open"),
+            (failed(Exit::Unavailable), true, "a node not answering"),
+            (failed(Exit::Bug), true, "the portal's own breaking"),
+            (failed(Exit::Interrupted), false, "a signal's end"),
+        ] {
+            assert_eq!(stays(&ended), held, "{what} was held, or wasn't");
         }
+    }
+
+    #[test]
+    fn a_held_end_is_closed_by_return_and_by_the_keys_that_end_a_program() {
+        let pressed = |code, modifiers| KeyEvent::new(code, modifiers);
+        let (none, control) = (KeyModifiers::NONE, KeyModifiers::CONTROL);
+        for key in [
+            pressed(KeyCode::Enter, none),
+            pressed(KeyCode::Char('c'), control),
+            pressed(KeyCode::Char('d'), control),
+        ] {
+            assert!(closes(&key), "{key:?} left the window held");
+        }
+        let let_go = KeyEvent::new_with_kind(KeyCode::Enter, none, KeyEventKind::Release);
+        for key in [
+            pressed(KeyCode::Char('c'), none),
+            pressed(KeyCode::Char(' '), none),
+            pressed(KeyCode::Esc, none),
+            let_go,
+        ] {
+            assert!(!closes(&key), "{key:?} closed a window held for Return");
+        }
+    }
+
+    /// Return, as a terminal that read it `after` the end was said
+    /// says it.
+    fn returned(shown: Instant, after: Duration) -> Told {
+        let key = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        Told::Terminal(Event::Key(key), shown + after)
+    }
+
+    #[test]
+    fn a_held_end_is_let_go_by_no_key_read_before_it_could_have_been_read() {
+        let shown = Instant::now();
+        let before = shown.checked_sub(Duration::from_secs(1)).unwrap_or(shown);
+        let early = Told::Terminal(
+            Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            before,
+        );
+        for early in [
+            early,
+            returned(shown, Duration::ZERO),
+            returned(shown, UNREAD),
+        ] {
+            assert!(
+                !Held(Some(shown)).lets_go(&early),
+                "a Return read before the end could be let it go"
+            );
+        }
+        let read = UNREAD + Duration::from_millis(1);
+        assert!(
+            Held(Some(shown)).lets_go(&returned(shown, read)),
+            "a Return read once the end could be read kept it held"
+        );
+        // A signal and a terminal gone each let it go whenever they come.
+        for (gone, what) in [(Told::Stop, "a signal"), (Told::Deaf, "a terminal gone")] {
+            assert!(Held(Some(shown)).lets_go(&gone), "{what} kept the end held");
+        }
+        assert!(
+            !Held(Some(shown)).lets_go(&Told::Woke(shown + UNREAD * 2)),
+            "a clock's waking let the end go"
+        );
+    }
+
+    #[test]
+    fn a_held_end_is_let_go_by_nothing_typed_on_from_before_it_could_be_read() {
+        let shown = Instant::now();
+        let step = UNREAD * 4 / 5;
+        let letter = |after| {
+            let key = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+            Told::Terminal(Event::Key(key), shown + after)
+        };
+        // Return held down, or typed again and again, from before the
+        // end was said: each comes sooner than half a second after the
+        // last, a paste and a letter among them, and long after the
+        // end was said. Then a pause, a letter that closes nothing,
+        // and the Return that does, with one more that nobody hears.
+        let pasted = Told::Terminal(Event::Paste("y\n".to_owned()), shown + step * 3);
+        let heard = [
+            returned(shown, step),
+            returned(shown, step * 2),
+            pasted,
+            letter(step * 4),
+            returned(shown, step * 5),
+            letter(step * 7),
+            returned(shown, step * 7),
+            returned(shown, step * 8),
+        ];
+        let mut heard = heard.into_iter();
+        held_for(&mut heard, shown);
+        assert_eq!(
+            heard.count(),
+            1,
+            "the window wasn't let go by the first Return after a pause, and by that alone"
+        );
+        // With nobody left to say anything it waits on nothing.
+        held_for([returned(shown, Duration::ZERO)], shown);
+    }
+
+    #[test]
+    fn the_line_asks_for_an_end_to_be_held_only_by_its_option() {
+        let words = |line: &[&str]| {
+            line.iter()
+                .map(|word| (*word).to_owned())
+                .collect::<Vec<_>>()
+        };
+        let held = asked(&words(&["--hold"])).expect("an option it takes");
+        assert_eq!((held.holds, held.cell), (true, None));
+        let named = asked(&words(&["gate", "room"])).expect("a cell named");
+        assert_eq!(
+            (named.holds, named.cell.as_deref()),
+            (false, Some("gate room"))
+        );
     }
 
     #[test]

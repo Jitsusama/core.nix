@@ -128,6 +128,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::cited::unread(""),
         measures::ruled::unsourced(&[], NOW),
         measures::cited::answered::answered(&[], &[], "OWNER"),
+        measures::to_see::in_a_row(&[], "OWNER"),
         super::super::falling::falling(&[], falling_hour(NOW, 0)),
         super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),
         super::super::stuck::a_week(
@@ -185,6 +186,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         "balance",
         measures::spent::KEY,
         measures::wifi::KEY,
+        measures::BY_CLASS,
     ];
     shown.extend(unjudged.map(|key| held(key, None)));
     let undefined = undefined(&shown);

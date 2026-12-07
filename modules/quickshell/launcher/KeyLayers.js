@@ -13,6 +13,17 @@
 // btop by its name alone (modules/btop/names-its-window.patch).
 const TITLED = [["pi", /^(\u03C0|pi)( |$)/u], ["neovim", /^(\u{1F4DD}|n?vim\b)/iu], ["btop", /^btop$/u]];
 
+// Whether a terminal's title says the portal runs in it: the portal opens
+// the title with the theme's mark for it (modules/theme/glyphs.nix's
+// `portal`), then a space and the cell it shows, or what that cell's own
+// program titled it (modules/portal/src/window.rs). The mark is the
+// theme's, so whoever asks gives it, read from the theme, and it's never
+// spelt here; with none given no title is the portal's. Only the title's start counts,
+// since a cell's name may hold the mark further on.
+function portalTitled(title, mark) {
+    return (mark ?? "") !== "" && (title === mark || title.startsWith(`${mark} `));
+}
+
 // The program whose keys are each layer's, by its window's app id.
 const TERMINAL_APP = "kitty";
 
@@ -78,11 +89,15 @@ function site(app, title) {
 
 // The layers whose keys work in a window, its own first: a terminal's, or
 // pi's, Neovim's or btop's and then the terminal's when its title says so,
-// and then the desktop's, which work over any window. A window of a program
+// and then the desktop's, which work over any window. A terminal the
+// portal runs in, as its title says by the theme's mark for the portal
+// (`portal`), has the portal's first, whatever the cell it shows runs:
+// the portal hears a key before the cell, and the title after the mark is
+// the cell's own, pi's letter among them. A window of a program
 // with a layer of its own has that first, and any other, or none, has only
 // the desktop's. Chrome's over one of Google's programs, or GitHub, has the
 // site's first, then Chrome's.
-function over(app, title) {
+function over(app, title, portal) {
     if (app !== TERMINAL_APP) {
         const own = WINDOW_APPS.get(app) ?? (CHROME_SITE.test(app) ? "chrome" : undefined);
         // Only Chrome's own windows are read by their titles, since another
@@ -93,6 +108,9 @@ function over(app, title) {
             return [shown, "chrome", "desktop"];
         }
         return own === undefined ? ["desktop"] : [own, "desktop"];
+    }
+    if (portalTitled(title, portal)) {
+        return ["portal", "terminal", "desktop"];
     }
     const titled = TITLED.find(([, pattern]) => pattern.test(title));
     return titled === undefined ? ["terminal", "desktop"] : [titled[0], "terminal", "desktop"];

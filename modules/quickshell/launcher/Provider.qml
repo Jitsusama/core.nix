@@ -203,8 +203,7 @@ Scope {
     // one, so the launcher's calls say how that search stands.
     property var searchedThrough: null
     // How its search of a daemon stands (ReadyRows.qml's searchState), for
-    // the launcher's searching and showing calls, or null where it searches
-    // none.
+    // the launcher's searching call, or null where it searches none.
     function searchState() {
         return searchedThrough?.searchState() ?? null;
     }

@@ -284,6 +284,7 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
+    landings_to_see(&mut measures, &state_home, now);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -525,6 +526,20 @@ impl Outcomes {
             at,
         }
     }
+}
+
+/// Counts the landings that gave Joel nothing to see into `measures`, from
+/// this machine's mesh under `state_home`. None of it is a realm's, so it
+/// is counted though no realm is named, as the heavy runs are.
+fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64) {
+    let mesh = Mesh {
+        root: state_home.join("pi/agentic-harness.pi"),
+    };
+    measures.push(measures::to_see::measure(
+        &mesh,
+        now,
+        measures::ORCHESTRATOR,
+    ));
 }
 
 /// Counts the heavy runs started on this machine into `measures`, from

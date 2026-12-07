@@ -4,6 +4,7 @@
 use super::{Aim, GARBAGE, Guard, Why, ending, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
+use crate::config::Source;
 use crate::disk_reads::Walked;
 use crate::host::{FRESH, Scan};
 use crate::pass::{End, Goal};
@@ -14,6 +15,19 @@ use crate::survey::{Action, Offer, named};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
+
+/// Why a producer's survey offered it nothing, read from its folder as it
+/// stands now: gone, unreadable, not a folder, or a folder the survey
+/// kept or whose disk it didn't know. Read through a link, as the survey
+/// reads it, so a link to a kept folder isn't said to be no folder.
+fn offered_nothing(path: &Path) -> String {
+    match fs::metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => "its folder gone".to_owned(),
+        Err(error) => format!("its folder unreadable: {error}"),
+        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
+        Ok(_) => "its folder kept, or its disk unknown".to_owned(),
+    }
+}
 
 impl Guard {
     /// What a user daemon offers of the system daemon's garbage: on each
@@ -65,15 +79,10 @@ impl Guard {
         // Told as at work from before its survey, which walks for minutes:
         // under a writers' hold the disk otherwise says it waits, as if
         // the clear Joel asked for never started.
-        // Disks are known by their pool, as a Btrfs subvolume's own device
-        // number names none of them.
-        let first = asks.iter().find_map(|(_, ask)| {
-            let watched = self.watched.get(&pool(&ask.path).ok()?)?;
-            Some((watched.path.clone(), watched.band))
-        });
-        if let Some((path, band)) = first {
-            self.tell_passing(tick, &path, band, Why::Clear);
-        } else if let Err(error) = self.write_status(tick.wall) {
+        let asked = asks.iter().map(|(_, ask)| ask.path.as_path());
+        if !self.tell_before_survey(tick, asked, (None, Why::Clear))
+            && let Err(error) = self.write_status(tick.wall)
+        {
             // Joel asks most as the disk fills, when the status may not
             // fit: the clear goes on, and so does every pass after it.
             say!("disk-guard: writing the status before a clear: {error}");
@@ -106,7 +115,7 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
-        self.stop_telling(tick);
+        self.end_survey(tick, "clear", surveyed);
         ended?;
         self.remeasure = true;
         Ok(true)
@@ -124,27 +133,129 @@ impl Guard {
         let mut producers = self.config.clone();
         let names = std::mem::take(&mut self.produced);
         producers.sources.retain(|name, _| names.contains(name));
-        // Its news is already taken, so a failed write would lose it.
-        if let Err(error) = self.write_status(tick.wall) {
+        // Told as at work from before its survey, as a clear is, so the
+        // journal says a pass began however long its walk. Its news is
+        // already taken, so a failed write would lose it.
+        let paths: Vec<PathBuf> = producers
+            .sources
+            .values()
+            .filter_map(|source| match source {
+                Source::Producer { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect();
+        let aimed = (Some(Band::Healthy), Why::Producers);
+        if !self.tell_before_survey(tick, paths.iter().map(PathBuf::as_path), aimed)
+            && let Err(error) = self.write_status(tick.wall)
+        {
             say!("disk-guard: writing the status before a producer: {error}");
         }
-        let (mut scan, offers, surveyed) = self.offers(tick, Some(&producers))?;
-        self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan)?;
-        Ok(true)
+        let (mut scan, offers, surveyed) = self
+            .offers(tick, Some(&producers))
+            .inspect_err(|_| self.stop_telling(tick))?;
+        let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
+        // One a pass stopped, gave way or failed before is heard again a
+        // minute on, as before, since it may well run then.
+        if matches!(produced, Ok(true)) {
+            self.rest_unrun(tick, &names, &offers);
+        }
+        // One that offered nothing ran no pass to end the telling.
+        self.end_survey(tick, "producers", surveyed);
+        produced.map(|_whole| true)
+    }
+
+    /// Notes each of `names` the producers' pass didn't run, so the owners'
+    /// look hears it again only an hour on: news is spent only by a run,
+    /// and the look a minute on would otherwise survey for nothing each
+    /// minute. Its survey offered it nothing, its folder gone, no folder
+    /// or kept, or offered a run its pass can't take, as one with no
+    /// schedule, run from a filling band, is on a pass planned as healthy
+    /// upkeep. What it heard is kept rather than spent, so it's heard
+    /// again an hour on and runs then if its pass can take it, or else on
+    /// a whole survey's pass once its disk fills. Each survey that still
+    /// doesn't run it rests it an hour more, and only the first says so in
+    /// the log. A pass that may have left it untried rests none.
+    fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
+        for name in names {
+            // Each command a pass tried is stamped with its step, failed or
+            // not, spent its news and ended its rest.
+            if self.memory.ran.get(name).copied() == Some(tick.wall) {
+                continue;
+            }
+            // One no longer in the config has nothing to rest.
+            let Some(Source::Producer { path, .. }) = self.config.sources.get(name) else {
+                continue;
+            };
+            if self.memory.unrun.insert(name.clone(), tick.wall).is_some() {
+                continue;
+            }
+            let offered = offers
+                .iter()
+                .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
+            let why = if offered {
+                "its pass not taking it".to_owned()
+            } else {
+                offered_nothing(path)
+            };
+            let path = path.display();
+            say!("disk-guard: producer {name} on {path} didn't run, {why}; heard again an hour on");
+        }
+    }
+
+    /// Ends the telling of a survey's passes, journalling its walk when a
+    /// start it told has no pass line after it, its disk offering nothing
+    /// or no pass running there: a start with neither was cut short.
+    fn end_survey(&mut self, tick: &Tick, step: &'static str, surveyed: Walked) {
+        if !self.started.is_empty() {
+            // Stamped with the step, as its start and any pass are, so the
+            // journal's stable sort keeps it after its start and before
+            // the next step's lines.
+            self.journal_walk(tick.wall, step, surveyed, None);
+        }
+        self.stop_telling(tick);
+    }
+
+    /// Tells a pass for `why` at work on the first watched disk any of
+    /// `paths` lies on, before the survey of them walks, saying whether
+    /// one was; in `band`, or else the disk's own. Disks are known by
+    /// their pool, as a Btrfs subvolume's own device number names none of
+    /// them.
+    fn tell_before_survey<'a>(
+        &mut self,
+        tick: &Tick,
+        paths: impl IntoIterator<Item = &'a Path>,
+        (band, why): (Option<Band>, Why),
+    ) -> bool {
+        let first = paths.into_iter().find_map(|path| {
+            let watched = self.watched.get(&pool(path).ok()?)?;
+            Some((watched.path.clone(), band.unwrap_or(watched.band)))
+        });
+        let told = first.is_some();
+        if let Some((path, band)) = first {
+            self.tell_passing(tick, &path, band, why);
+        }
+        told
     }
 
     /// A pass over `offers` on each filesystem they span, planned as
-    /// upkeep would, for `why`, from the survey `surveyed`.
+    /// upkeep would, for `why`, from the survey `surveyed`, saying whether
+    /// each ran out of what it could take. One that stopped, gave way to a
+    /// disk shorter of room or failed may have left an offer it could take
+    /// untried, as has a disk not yet watched, which runs no pass at all.
     fn produce_on(
         &mut self,
         tick: &Tick,
         offers: &[Offer],
         (why, surveyed): (Why, Walked),
         scan: &mut Scan,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
+        let mut whole = true;
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
+            // A folder that came onto a disk of its own since the step's
+            // start is watched from the next, which runs it.
             let Some(watched) = self.watched.get(&device) else {
+                whole = false;
                 continue;
             };
             let space = crate::sys::space(&watched.path)?;
@@ -160,9 +271,9 @@ impl Guard {
                 why,
                 surveyed: Some(surveyed),
             };
-            self.pass_on(tick, device, &here, aim, thresholds, scan);
+            whole &= self.pass_on(tick, device, &here, aim, thresholds, scan) == End::Exhausted;
         }
-        Ok(())
+        Ok(whole)
     }
 
     /// Takes what the trees whose owners ended since the last look left,
@@ -183,9 +294,6 @@ impl Guard {
             .collect();
         if trees.is_empty() {
             return Ok(false);
-        }
-        if let Err(error) = self.write_status(tick.wall) {
-            say!("disk-guard: writing the status before an ended tree's pass: {error}");
         }
         let cleared = self.clear_inside(tick, &trees);
         // A pass a stop cut short leaves them noted for the next guard,
@@ -214,8 +322,17 @@ impl Guard {
 
     /// The pass over what the survey of `trees` alone offers inside them.
     fn clear_inside(&mut self, tick: &Tick, trees: &[PathBuf]) -> io::Result<()> {
+        // Told as at work from before its survey, as a clear is.
+        let aimed = (Some(Band::Healthy), Why::Ended);
+        if !self.tell_before_survey(tick, trees.iter().map(PathBuf::as_path), aimed)
+            && let Err(error) = self.write_status(tick.wall)
+        {
+            say!("disk-guard: writing the status before an ended tree's pass: {error}");
+        }
         let part = crate::survey::inside(&self.config, trees);
-        let (mut scan, offers, surveyed) = self.offers_within(tick, Some(&part), Some(trees))?;
+        let (mut scan, offers, surveyed) = self
+            .offers_within(tick, Some(&part), Some(trees))
+            .inspect_err(|_| self.stop_telling(tick))?;
         let inside: Vec<Offer> = offers
             .into_iter()
             .filter(|offer| {
@@ -224,7 +341,12 @@ impl Guard {
                     .any(|tree| lies_in(&offer.candidate.path, tree))
             })
             .collect();
-        self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan)
+        let cleared = self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan);
+        // A tree with no builds left is common, and runs no pass to end
+        // the telling.
+        self.end_survey(tick, "ended", surveyed);
+        // An ended tree's pass runs no producer, so has none to rest.
+        cleared.map(|_whole| ())
     }
 
     /// A clear's passes over `inside`, one on each filesystem it spans,

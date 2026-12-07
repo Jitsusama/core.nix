@@ -7,6 +7,7 @@ use super::*;
 
 mod gone;
 mod since;
+mod torn;
 
 const NOW: i64 = 100_000;
 
@@ -80,6 +81,7 @@ fn quiet(idle: i64) -> Quiet {
         session: "s-1".into(),
         quest: Some("QEST-1".into()),
         orchestrated_by: Some("VP50PC".into()),
+        orchestrates: false,
         listening: true,
         running: true,
         turned: Some(NOW - idle),
@@ -160,7 +162,8 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
              note saying on whom or on what, which rests the quest for every session on it; \
              if its work is done, `quest conclude` it, or `quest park` with a note if closing \
              it is another's; if its work moved to another session, `quest session-detach` \
-             this one. {READ_BY}"
+             this one. {}",
+            read_by(true)
         )),
         "it isn't told the acts cadence reads, so it parks in words alone: {}",
         tells[0].text
@@ -287,6 +290,153 @@ fn with_next(idle: i64) -> Quiet {
 
 fn clock(at: i64) -> String {
     format!("t{at}")
+}
+
+/// One no orchestrator leads, as a session started by hand is, its last
+/// turn ended at `at`.
+fn unled(at: i64) -> Quiet {
+    Quiet {
+        orchestrated_by: None,
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    }
+}
+
+#[test]
+fn one_no_orchestrator_leads_is_asked_itself_a_day_on_and_no_one_is_told() {
+    let stepped = |at| Quiet {
+        next: Some("Merge #12".into()),
+        ..unled(at)
+    };
+    let mut told = Told::default();
+    let inside = due(&[stepped(NOW - UNLED_AFTER + 1)], &mut told, NOW, clock);
+    assert!(
+        inside.is_empty(),
+        "one no orchestrator leads was asked or told of inside a day: {inside:?}"
+    );
+    let tells = due(&[stepped(NOW - UNLED_AFTER)], &mut told, NOW, clock);
+    assert!(
+        tells.len() == 1
+            && tells[0].wakes
+            && tells[0].to == "8C7D8C31"
+            && tells[0].text.ends_with(UNLED_HEARS),
+        "a day idle with a step, it wasn't asked itself, or was promised a line no one \
+         sends: {tells:?}"
+    );
+    let later = due(
+        &[stepped(NOW - UNLED_AFTER)],
+        &mut told,
+        NOW + IDLE_FOR + WAKE_AFTER,
+        clock,
+    );
+    assert!(
+        later.is_empty(),
+        "it was asked of its step twice, or someone was told of it: {later:?}"
+    );
+    // Naming no step, it is woken to its quest, and again only a day
+    // after the turn that answered.
+    let stepless = |at| Quiet {
+        stepless: true,
+        ..unled(at)
+    };
+    let mut told = Told::default();
+    let first = due(&[stepless(NOW - UNLED_AFTER)], &mut told, NOW, clock);
+    assert!(
+        first.len() == 1 && first[0].wakes && first[0].text.contains("naming no next step"),
+        "a day idle naming no step, it wasn't woken to its quest: {first:?}"
+    );
+    let answered = NOW + 300;
+    let before = answered + UNLED_AFTER - 1;
+    let early = due(&[stepless(answered)], &mut told, before, clock);
+    assert!(
+        early.is_empty(),
+        "its answer's spell was asked of, or told to someone, inside a day: {early:?}"
+    );
+    let again = due(&[stepless(answered)], &mut told, before + 1, clock);
+    assert!(
+        again.len() == 1 && again[0].wakes,
+        "a day after its answer, still naming no step, it wasn't asked again: {again:?}"
+    );
+}
+
+/// What a case changes of the session it starts from.
+type Change = fn(&mut Quiet);
+
+#[test]
+fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
+    let day = |change: Change| {
+        let mut s = Quiet {
+            next: Some("Merge #12".into()),
+            ..unled(NOW - UNLED_AFTER)
+        };
+        change(&mut s);
+        due(&[s], &mut Told::default(), NOW, clock)
+    };
+    assert_eq!(day(|_| ()).len(), 1, "the session these cases change");
+    // An orchestrator names itself, or names none and hears its own
+    // orchestration, as R2QYXJ, 8VBQXO and LWKYKQ did on 6 December.
+    let cases: [(&str, Change); 5] = [
+        ("an orchestrator naming itself", |s| {
+            s.orchestrated_by = Some("8c7d8c31".into());
+        }),
+        ("an orchestrator naming none", |s| s.orchestrates = true),
+        ("one whose quest routes or rests", |s| s.alone = true),
+        ("one not listening", |s| s.listening = false),
+        ("one whose pi doesn't run", |s| s.running = false),
+    ];
+    for (which, change) in cases {
+        let none = day(change);
+        assert!(none.is_empty(), "{which} was asked or told of: {none:?}");
+    }
+}
+
+#[test]
+fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
+    let stepped = Quiet {
+        next: Some("Merge #12".into()),
+        ..unled(NOW - UNLED_AFTER)
+    };
+    let tells = due(&[stepped], &mut Told::default(), NOW, clock);
+    assert_eq!(tells.len(), 1, "{tells:?}");
+    assert_eq!(
+        tells[0].text,
+        "8C7D8C31: this session has sat idle 24 h 00 min with a next step of its own, \
+         \"Merge #12\": its last turn ended at t13600. No orchestrator is named for this \
+         session, so cadence asks it itself, a day idle: what does its work wait on? If on \
+         nothing, take it up; if on the person who drives this session, say so and leave \
+         it to them. If it waits on someone, ask them with a question, or run `quest park` \
+         with a note saying on whom, which rests the quest for every session on it; if it \
+         waits on work it runs in the background, say when it ends and leave the quest \
+         moving; if it is another's, hand it to them by name. Cadence rests a session by \
+         its quest's priority or by the session's own park, which the harness makes once it \
+         is idle. A question it asked holds its wake while unanswered, and one its session \
+         listing marks detached, or whose quest a live session on another machine carries \
+         on a sidequest beneath it, is spared a wake. An answer's words change none of \
+         these, so a park said only in words rests nothing. Answer this with re, saying \
+         which. Send it to CGFUHT, cadence's keeper, with re set: cadence reads it by its \
+         re, whoever it goes to. No one else hears of this session idle: what it does with \
+         this is all that moves it."
+    );
+    let stepless = Quiet {
+        stepless: true,
+        ..unled(NOW - UNLED_AFTER)
+    };
+    let tells = due(&[stepless], &mut Told::default(), NOW, clock);
+    assert_eq!(tells.len(), 1, "{tells:?}");
+    let text = &tells[0].text;
+    assert!(
+        text.contains(&format!(
+            "naming no next step: its last turn ended at t13600. {UNLED_ASKS} Where it has \
+             a next piece, focus a plan whose next item says it, so it can be woken to it. \
+             If it waits on someone"
+        )) && text.ends_with(UNLED_HEARS),
+        "naming no step, it wasn't asked what its work waits on: {text}"
+    );
+    assert!(
+        !text.contains("Take up its next piece now") && !text.contains("its orchestrator"),
+        "it was told to take its work up, or of an orchestrator it hasn't: {text}"
+    );
 }
 
 fn told_to_orchestrator(tells: &[Tell]) -> Vec<&Tell> {
@@ -1600,6 +1750,62 @@ fn one_naming_no_step_is_stepless_only_on_a_quest() {
     joel.doing = serde_json::json!({"next": "Drill with Joel at his work MacBook"});
     let q = Quiet::from(&joel, None, Some("b"), AT_REST, |_| true).expect("one");
     assert!(!q.stepless, "a step only Joel can move isn't no step");
+}
+
+#[test]
+fn one_hearing_an_orchestration_and_naming_no_orchestrator_is_that_ones() {
+    let mut heard = presence(Some("1970-01-12T13:46:40Z"), 900_000_000);
+    heard.orchestrated_by = None;
+    heard.groups = vec!["#repo/core-nix".into(), "#orchestration/ikq63g".into()];
+    let q = Quiet::from(&heard, None, Some("b"), AT_REST, |_| true).expect("one");
+    assert_eq!(
+        q.orchestrated_by.as_deref(),
+        Some("IKQ63G"),
+        "one hearing an orchestrator's group wasn't read as that orchestrator's"
+    );
+    assert!(!q.orchestrates, "hearing another's group, it reads as one");
+    heard.groups = vec!["#orchestration/8c7d8c31".into()];
+    let q = Quiet::from(&heard, None, Some("b"), AT_REST, |_| true).expect("one");
+    assert_eq!(
+        q.orchestrated_by, None,
+        "an orchestrator hearing its own group was read as led by itself"
+    );
+    assert!(
+        q.orchestrates,
+        "hearing its own group, it reads as no orchestrator"
+    );
+}
+
+#[test]
+fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_asked() {
+    // As R2QYXJ on 6 December: it names no orchestrator and hears only
+    // its own orchestration, so by its name alone it is no one's.
+    let mut p = presence(Some("1970-01-01T03:45:40Z"), 900_000);
+    p.orchestrated_by = None;
+    let asked = |p: &Presence| {
+        let q = Quiet::from(p, None, Some("b"), AT_REST, |_| true).expect("one");
+        assert_eq!(q.since, Some(NOW - UNLED_AFTER), "idle a day to the second");
+        due(&[q], &mut Told::default(), NOW, clock)
+    };
+    let alone = asked(&p);
+    assert!(
+        alone.len() == 1 && alone[0].wakes && alone[0].to == "8C7D8C31",
+        "hearing no orchestration, a day idle with a step, it wasn't asked: {alone:?}"
+    );
+    p.groups = vec!["#repo/core-nix".into(), "#orchestration/8c7d8c31".into()];
+    let own = asked(&p);
+    assert!(own.is_empty(), "an orchestrator was asked: {own:?}");
+    // Its quest's short id names its orchestration though it goes by
+    // another address.
+    p.quest = Some("QEST-20261128-CGFUHT".into());
+    p.groups = vec!["#orchestration/CGFUHT".into()];
+    let quests = asked(&p);
+    assert!(
+        quests.is_empty(),
+        "one hearing its quest's orchestration was asked: {quests:?}"
+    );
+    p.groups = vec!["#orchestration/".into()];
+    assert_eq!(asked(&p).len(), 1, "a group naming no one made it one");
 }
 
 #[test]

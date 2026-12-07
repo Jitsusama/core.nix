@@ -15,9 +15,10 @@
 use crossterm::style::Color;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::{Exit, Failure};
 
 use crate::cells::{Cell, Standing};
-use crate::frame::{Caret, Frame, Looks, Shape, Style};
+use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::theme::Theme;
 
@@ -94,6 +95,62 @@ pub fn place(cell: &Cell) -> (String, &str) {
     (cell.name.to_lowercase(), &cell.address)
 }
 
+/// The cell a window opens on where none was asked for, with what
+/// `joins` gave to join it, and whether the finder floats over it. That
+/// is the first cell that needs Joel, in the order the list shows, and
+/// where none does the first of any standing with the finder over it,
+/// since nothing says that one is the cell he came for. A cell `joins`
+/// says can't be joined is passed over for the next, so a machine the
+/// node says is out of reach keeps him from none of the cells listed
+/// after its own. That is as far as it looks: a join the node gave
+/// words for that fails once run ends the window as it would any, and
+/// is picked again the next time.
+///
+/// # Errors
+///
+/// What `joins` itself failed with, as it does once the node isn't
+/// answering, which ends the search there: every cell after would wait
+/// as long to say the same. Not found, 66, where the node holds no
+/// cell. Where it holds some and none can be joined, the code the first
+/// was refused with, saying what was said of it.
+pub fn opening<Joins>(
+    all: &[Cell],
+    joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
+) -> Result<(Cell, Joins, bool), Failure> {
+    let listed = matching(all, "");
+    let mut refused = None;
+    for cell in &listed {
+        match joins(cell)? {
+            Ok(joined) => {
+                let chooses = cell.standing != Standing::NeedsYou;
+                return Ok((cell.clone(), joined, chooses));
+            }
+            Err(why) => refused = refused.or(Some(why)),
+        }
+    }
+    let Some(first) = refused else {
+        return Err(
+            Failure::new(Exit::NotFound, "the node holds no cell to open")
+                .because("with no cell named, portal opens the first that needs you")
+                .try_this("mycelium cells"),
+        );
+    };
+    if listed.len() == 1 {
+        // Its own failure names the one cell there is.
+        return Err(first);
+    }
+    let said = first.why.map_or_else(
+        || first.what.clone(),
+        |why| format!("{}: {why}", first.what),
+    );
+    Err(Failure::new(
+        first.exit,
+        format!("none of the node's {} cells can be joined", listed.len()),
+    )
+    .because(format!("the first listed says why: {said}"))
+    .try_this("mycelium cells"))
+}
+
 /// Which of the cells found is chosen. It follows its cell as the node's
 /// changes move the list, so nothing moves from under Joel's hand.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -122,6 +179,15 @@ impl Choice {
         };
         self.at = moved.min(last);
         self.address = found.get(self.at).map(|cell| cell.address.clone());
+    }
+
+    /// Rests the choice on the cell of an address, as a finder floated
+    /// over a cell starts on that cell, and on the first found where the
+    /// list holds no such cell.
+    pub fn rest_on(&mut self, address: &str, found: &[Cell]) {
+        self.at = 0;
+        self.address = Some(address.to_owned());
+        self.settle(found);
     }
 
     /// Keeps the choice on its cell where the list changed under it, and
@@ -161,11 +227,7 @@ pub struct Shows<'a> {
 /// Where the float lies, and what it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Laid {
-    /// The float's first square and row, and its size.
-    left: u16,
-    top: u16,
-    across: u16,
-    down: u16,
+    float: Float,
     /// The squares across the list, and its rows.
     list: (u16, u16),
     /// Where the preview starts and how wide it is, where there's one.
@@ -194,8 +256,8 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
         .clamp(LEAST.1, room.1);
     let across = within + 2 * STEP.0;
     let down = inside + 2 * STEP.1 + HEAD;
-    let left = (columns - across) / 2;
-    let top = (rows - down) / 2;
+    let float = Float::centred(columns, rows, across, down);
+    let Float { left, top, .. } = float;
     let first = left + STEP.0;
     // Beside the list a preview starts at the title's row, so it has
     // the head's rows and the list's to be said in.
@@ -216,10 +278,7 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
         ((within, inside), None)
     };
     Some(Laid {
-        left,
-        top,
-        across,
-        down,
+        float,
         list,
         preview,
     })
@@ -294,11 +353,9 @@ impl Inks {
 pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Option<Caret> {
     let laid = laid(frame.columns, rows)?;
     let inks = Inks::of(theme);
-    for row in laid.top..laid.top + laid.down {
-        frame.fill(laid.left, row, laid.across, inks.shade);
-    }
-    let first = laid.left + STEP.0;
-    let title = laid.top + STEP.1;
+    frame.shade(laid.float, inks.shade);
+    let first = laid.float.left + STEP.0;
+    let title = laid.float.top + STEP.1;
     let (across, listed) = laid.list;
     frame.write(first, title, "Cells", inks.strong, across);
     let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));
@@ -493,6 +550,111 @@ mod tests {
 
     fn addresses(found: &[Cell]) -> Vec<&str> {
         found.iter().map(|cell| cell.address.as_str()).collect()
+    }
+
+    /// What a window with no cell asked for opens on, as its address
+    /// and whether the finder floats, where `joins` says which cells
+    /// can be joined.
+    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
+        opening(all, |cell| {
+            Ok(if joins(&cell.address) {
+                Ok(())
+            } else {
+                let what = format!("{} has nothing to join", cell.address);
+                Err(Failure::new(Exit::NotFound, what).because("it ended"))
+            })
+        })
+        .map(|(cell, (), chooses)| (cell.address, chooses))
+        .map_err(|why| why.json(false).to_string())
+    }
+
+    #[test]
+    fn no_cell_asked_for_opens_the_first_that_needs_him_and_floats_no_finder() {
+        // By name, Keys for Rooms comes before The Mirror Builds.
+        assert_eq!(opens(&some(), |_| true), Ok(("ROOMS2".to_owned(), false)));
+    }
+
+    #[test]
+    fn a_cell_that_can_t_be_joined_is_passed_over_for_the_next_listed() {
+        let opened = opens(&some(), |address| address != "ROOMS2");
+        assert_eq!(opened, Ok(("MIRROR".to_owned(), false)));
+        // Past the last that needs him, the next listed is one he
+        // chooses from, the stuck before the moving.
+        let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
+        assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+    }
+
+    #[test]
+    fn where_no_cell_needs_him_the_first_listed_opens_under_the_finder() {
+        let quiet: Vec<Cell> = some()
+            .into_iter()
+            .filter(|cell| cell.standing != Standing::NeedsYou)
+            .collect();
+        assert_eq!(opens(&quiet, |_| true), Ok(("ROOMS1".to_owned(), true)));
+    }
+
+    #[test]
+    fn no_cell_to_open_says_so_and_none_that_joins_says_why_of_the_first() {
+        let none = opens(&[], |_| true).expect_err("nothing was there to open");
+        assert!(none.contains("the node holds no cell to open"), "{none}");
+        let unjoined = opens(&some(), |_| false).expect_err("nothing joined");
+        for part in [
+            "none of the node's 5 cells can be joined",
+            "the first listed says why: ROOMS2 has nothing to join: it ended",
+            "mycelium cells",
+        ] {
+            assert!(unjoined.contains(part), "{part:?} wasn't said: {unjoined}");
+        }
+        // One cell alone is said by its own failure, which names it.
+        let only = opens(&some()[..1], |_| false).expect_err("nothing joined");
+        assert!(
+            only.contains("GATE01 has nothing to join") && !only.contains("none of"),
+            "{only}"
+        );
+    }
+
+    #[test]
+    fn none_that_joins_ends_with_the_code_the_first_was_refused_with() {
+        let out_of_reach = opening(&some(), |_| {
+            Ok(Err::<(), _>(Failure::new(
+                Exit::Unavailable,
+                "out of reach",
+            )))
+        });
+        assert_eq!(
+            out_of_reach.map(|_| ()).map_err(|why| why.exit),
+            Err(Exit::Unavailable)
+        );
+    }
+
+    #[test]
+    fn a_node_that_stops_answering_ends_the_search_at_the_cell_it_was_asked_of() {
+        let asked = std::cell::Cell::new(0);
+        let opened = opening(&some(), |_| {
+            asked.set(asked.get() + 1);
+            Err::<Result<(), _>, _>(Failure::new(Exit::Unavailable, "the node isn't answering"))
+        });
+        let said = opened.map(|_| ()).map_err(|why| why.what);
+        assert_eq!(said, Err("the node isn't answering".to_owned()));
+        assert_eq!(asked.get(), 1, "a silent node was asked of every cell");
+    }
+
+    #[test]
+    fn a_choice_rests_on_the_cell_of_an_address_and_on_the_first_where_it_isn_t_found() {
+        let found = matching(&some(), "");
+        let mut choice = Choice::default();
+        choice.rest_on("ROOMS1", &found);
+        assert_eq!(
+            choice.cell(&found).map(|cell| cell.address.as_str()),
+            Some("ROOMS1")
+        );
+        assert_eq!(choice.at(), 2);
+        choice.rest_on("NOSUCH", &found);
+        assert_eq!(
+            choice.at(),
+            0,
+            "a cell not listed left the choice off the first"
+        );
     }
 
     fn theme() -> Theme {

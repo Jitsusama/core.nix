@@ -145,6 +145,8 @@ Provider {
             sender: held.app ?? "",
             at: held.at ?? 0,
             unread: held.read !== true,
+            // The word the foot weighs one row of each shape by.
+            keysAlike: Notice.alike(row, held, ready === past),
             operands: () => provider.operands(ready, row, key, held)
         });
         if (one === null)
@@ -253,8 +255,14 @@ Provider {
         }
     }
 
-    // The rows past the page go, kept only while they're listed.
+    // The rows past the page go, kept only while they're listed, and
+    // Desktop's copies with them, so a copy outlives its row by no more
+    // than an opening. Keeping them past the shut was tried and bought
+    // nothing: the next opening's step into Desktop took as long in the
+    // lab over 668 unread, the launcher laying only the rows it shows
+    // (2026-12-06).
     function pastPageLetGo() {
+        desktopKept.copies = Object.create(null);
         for (const state of [whole, pastWhole]) {
             state.kept = null;
             state.of = null;
@@ -462,10 +470,15 @@ Provider {
         return `row:${desktop.place}:${id}` in desktop.held;
     }
 
+    // Each is its one copy while its row is the same (Notice.js's
+    // linedOnce), so Desktop listed again, as it is at each step into it
+    // and each time a notice moves, holds the rows it held.
+    readonly property var desktopKept: ({ copies: Object.create(null) })
     function desktopRows(ids) {
-        return lined(ids.map(id => desktop.rowAt(`row:${desktop.place}:${id}`)
-            ?? [mixed.rowAt(`row:${mixed.place}:${id}`)].find(row => row?.unread === true))
-            .filter(row => !!row), []);
+        const rows = ids.map(id => desktop.rowAt(`row:${desktop.place}:${id}`)
+            ?? [mixed.rowAt(`row:${mixed.place}:${id}`)].find(row => row?.unread === true));
+        return Notice.linedOnce(desktopKept.copies, rows.filter(row => !!row), provider.holds,
+            !launcherShut());
     }
 
     // Whether a text holds a word typed, as the daemon's search finds it,

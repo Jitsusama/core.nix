@@ -179,6 +179,17 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: nothing judged. It shows how much reached the three mains in the hour.
 
+## Landings With Nothing to See
+
+- Measures: `landings-nothing-to-see`
+- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
+  landing gave him something where its line says what after `For the person:`, and words there
+  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing.
+- Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
+  work with."
+- Over costs him: work landing change after change that he can't see, try or steer, with
+  nothing to tell him it is the work he wants.
+
 ## Council Rounds per Merge
 
 - Measures: `rounds-per-merge`
@@ -464,6 +475,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 23 Oct: "i need for them to all run autonomously ... make as much progress as possible
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.
+
+## Sessions by How They Stand
+
+- Measures: `cells-by-class`
+- Target: none, shown and never judged.
+- Joel, 6 Dec 18:43: "why do we have so many idle cells? it worries me that we have a lot of
+  work that got auto-paused and is slowing down progress."
+- Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
+  between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
 
 ## Cells the Map Draws Wrongly
 
