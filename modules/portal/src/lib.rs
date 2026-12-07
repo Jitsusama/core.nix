@@ -1,7 +1,7 @@
 //! The portal: one terminal window into the mycelium. It shows one cell's
 //! own terminal the full width and height, with one line under it saying
 //! how many cells need Joel anywhere and, once he takes the keys from the
-//! cell, which cell this is and how it stands, and nothing ever beside
+//! cell, the mode they're in, and nothing ever beside
 //! the cell (Joel, 2026-12-05: "one
 //! window, one TUI"; "terminals cannot have left bars").
 //!
