@@ -21,6 +21,7 @@ mod kept;
 mod raced;
 mod rouse;
 mod roused;
+mod stopped;
 
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of

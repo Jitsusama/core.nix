@@ -10,6 +10,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::super::own_uid;
@@ -191,49 +192,105 @@ async fn a_nodes_first_minutes_run_from_when_it_has_read_its_store() {
     }
 }
 
-// Round council-20261207T022604503-000080 (F16, F21): what was let
-// go over the 256 kept was whatever this node held first, not what
-// was sent first. A line that landed for a seat yet to present went
-// once 256 more had followed it, each sent before it, as those a
-// slow read of the store brings in behind it are.
-#[tokio::test(start_paused = true)]
-async fn the_lines_let_go_over_the_most_kept_are_the_first_sent_not_the_first_held() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+/// A node made again on the room of session 05f6 after its node
+/// ended, the seat having run across that, with its hold's record:
+/// the node before woke the seat for a line and settled it, so it
+/// left a floor beside its holds. The node made again has neither
+/// judged its sessions nor read its store.
+async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathBuf) {
+    let (shared, holdings) = parked_room(room).await;
     let (hold, wake, _) = hold_of(&shared);
-    let first = lands(&shared, &sent(600_000, &["@3WRKR5"])).await;
+    let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
     let seat = connects(&shared, &holdings, Some(500));
     said_as(&seat, "listening").expect("it is present, idle");
     shared.read_sessions();
+    (made_again(apart, &shared), hold)
+}
 
-    // Its node ends, and the one started after holds a line for the
-    // seat before 256 others, each sent before that one.
-    let apart = tempfile::tempdir().expect("a temporary folder");
-    let again = made_again(apart.path(), &shared);
-    again.read_sessions();
-    again.read_messages();
-    looked(&again).await;
-    let missed = lands(&again, &sent(1_000, &["@3WRKR5"])).await;
-    for earlier in 1..=256 {
-        lands(&again, &sent(1_000 + earlier * 1_000, &["@9WRKR9"])).await;
-    }
-
+/// The line session 05f6 is woken for where it presents to `again`
+/// and parks at once, before it can have taken any, the look that
+/// asks ended.
+async fn woken_as_it_parks(again: &Shared<Memory>, hold: &Path) -> Option<String> {
     let holdings = Holdings::default();
-    let seat = connects(&again, &holdings, Some(500));
+    let seat = connects(again, &holdings, Some(500));
     said_as(&seat, "listening").expect("it is present again, idle");
     again.read_sessions();
     said_as(&seat, "parked").expect("it is present, parked");
-    rests(&hold, true);
+    rests(hold, true);
     seat.leave();
+    looked(again).await;
+    woken_for(&hold.with_extension("wake"))
+}
+
+/// Whether session 05f6, which ran across its node's start, is
+/// woken for a line that lands on the node started after, its id
+/// saying it was sent `stamped` milliseconds before now, behind 256
+/// lines for a seat that isn't here. The first of those says it was
+/// sent `others` milliseconds before now and each after it `step`
+/// more; they are read from the store as that node starts where
+/// `stored`, and land one by one after it started where not.
+async fn woken_for_the_last_to_land(
+    stamped: i64,
+    (others, step): (i64, i64),
+    stored: bool,
+) -> bool {
+    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    again.read_sessions();
+    let full = (0..256).map(|n| sent(others + n * step, &["@9WRKR9"]));
+    let full: Vec<_> = full.collect();
+    if stored {
+        for line in &full {
+            kept(&again, line);
+        }
+    }
+    again.read_messages();
     looked(&again).await;
-    assert_eq!(
-        woken_for(&wake),
-        Some(missed),
-        "the last sent of those it held was let go for landing first"
+    if !stored {
+        for line in &full {
+            lands(&again, line).await;
+        }
+    }
+    let missed = lands(&again, &sent(stamped, &["@3WRKR5"])).await;
+    let woken = woken_as_it_parks(&again, &hold).await;
+    assert!(
+        woken.as_ref().is_none_or(|line| *line == missed),
+        "it is woken for the line that landed last and no other: {woken:?}"
     );
+    woken.is_some()
+}
+
+// Round council-20261207T030013611-000084 (F1, F5, F9, F12): what
+// was let go over the 256 kept was chosen by when each line's id
+// says it was sent, a stamp its sender chose. So a line long on its
+// way, or from a sender whose clock runs slow, went in the very
+// look it landed in where 256 others waited, and 256 lines stamped
+// ahead of the node's clock held their places against every line
+// that landed after them. The node goes by when each reached its
+// room, by its own clock: the moment a line landed, and for one its
+// store held as it started the time its id says, where that is
+// before the read.
+#[tokio::test(start_paused = true)]
+async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_room() {
+    for (stamped, others, stored, what) in [
+        (300_000, (1_000, 1_000), false, "stamped before all it held"),
+        (1_000, (-1_000, -1_000), false, "behind 256 stamped ahead"),
+        (
+            1_000,
+            (-30_000, -100),
+            true,
+            "behind 256 its store held, stamped ahead",
+        ),
+    ] {
+        assert!(
+            woken_for_the_last_to_land(stamped, others, stored).await,
+            "the last line to land, {what}, was let go"
+        );
+    }
 }
 
 // Round council-20261207T004705505-000074 (F1): only a line the
@@ -241,7 +298,7 @@ async fn the_lines_let_go_over_the_most_kept_are_the_first_sent_not_the_first_he
 // that landed after, while the seat that ran across the start still
 // read as ended, was let go at the next judgement of the sessions
 // as any line is, and the seat slept on it all the same. Every line
-// that lands within five minutes of a node's first look stays to
+// that lands within five minutes of a node reading its store stays to
 // the end of those five minutes, and no longer: one that lands as
 // they end is a line as any other.
 #[tokio::test(start_paused = true)]
