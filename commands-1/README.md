@@ -1,7 +1,7 @@
 # Cells by the Command Line: :ls, :b, :bn and :bp
 
 Thirteen screens from one real run of the portal built from core's
-branch `jitsusama/portal-commands` at `dd5c7ec500c4` (pull request
+branch `jitsusama/portal-commands` at `99f6007f87b6` (pull request
 8618), in kitty under niri at scale 1.5 with the account's own kitty
 configuration, each taken after the keys named beside it. The node is
 a stand-in fed the realm's cells, 190 of them sessions; each cell
@@ -19,7 +19,7 @@ C80DF8AD…").
 | -------------------------- | ------------------- | ---------------------------------------------------------------------------- |
 | `01-shift-escape-colon`    | Shift+Escape `:`    | CMD; the menu at the right: q, noh, ls, b, bn and bp, each with what it does.  |
 | `02-ls-return`             | `ls` Return         | The finder's list, 190 of 190, the keys its own, the choice on `LA40W9`.     |
-| `03-colon-q-return`        | `:q` Return         | The finder gone; the window still on `LA40W9`, in Normal.                    |
+| `03-return`                | Return              | The list gone, as past his editor's; still on `LA40W9`, in Normal.           |
 | `04-colon-bn-return`       | `:bn` Return        | Joined as `IXKF2I`, the next cell by name; NOR, the keys still the window's. |
 | `05-colon-bn-return`       | `:bn` Return        | Joined as `XP8NAU`, the one after that.                                      |
 | `06-colon-bp-return`       | `:bp` Return        | Joined as `IXKF2I` again: one back.                                          |
@@ -38,6 +38,7 @@ The run ends with Shift+Escape, `:q`, Return, which closes the window.
 - The portal against the live node in Joel's own kitty: the room can't
   reach it, so the names of his real cells are untried.
 - `:bn` going on past a cell that can't be opened, `:bN`, `:ls` typed
-  over the finder's list, and the menu in a narrow window: tests only.
+  over the finder's list, a figure after `:b`, a silent node, and the
+  menu in a narrow window: tests only.
 - Tab on the command line. It completes nothing yet; that is the next
   change.

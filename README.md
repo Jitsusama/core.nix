@@ -36,6 +36,6 @@ table.
 
 ## commands-1
 
-The portal's branch `jitsusama/portal-commands` at dd5c7ec500c4 (pull
+The portal's branch `jitsusama/portal-commands` at 99f6007f87b6 (pull
 request 8618): `:ls`, `:b`, `:b#`, `:bn` and `:bp` on the command
 line. Thirteen screens; its own README has the key-by-key table.
