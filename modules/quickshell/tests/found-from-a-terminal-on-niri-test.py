@@ -30,6 +30,7 @@ import launcher_on_niri
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    import pytest
     from launcher_on_niri import Json, Shell
 
 # The changes GitHub's receptor keeps and each one's row. The daemon serves the longest waiting
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
 CHANGES = [("jsama/godwit", 7, timedelta(hours=3)), ("jsama/tern", 12, timedelta(hours=1))]
 TERN = "Review jsama/tern#12"
 GODWIT = "Review jsama/godwit#7"
+# A review whose repository holds a hyphen, so a word opening with one finds it and no other.
+PLOVER = "Review jsama/sea-plover#3"
 # What a review's row says at its side, until the node says which cell it fed.
 SIDE = "asked of you \u00b7 no cell has this"
 # A notice by a word nothing else here is named by, which only the notices daemon's search
@@ -56,6 +59,9 @@ TRY_AGAIN = 75
 # How often an ask of a launcher still opening is tried: a busy builder can answer it only
 # after the opening filled by itself, which proves nothing of an opening.
 OPENINGS_TRIED = 4
+# How many milliseconds an opening waits for niri to present its frame before it fills by
+# itself (Launcher.qml's fillUnpresented).
+FILLS_ITSELF = 500
 # Longer than a daemon takes to answer a search, so an answer that would search an open list
 # again has come, and longer than the moment after a find in which its searches are let go
 # (Launcher.qml's foundResting), so a find that armed it over an open list has let them go.
@@ -340,7 +346,9 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
     shell.close_launcher()
 
 
-def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
+def test_a_launcher_still_opening_is_asked_nothing(
+    shell: Shell, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Asked between the chord and its fill, the launcher says it's open and searches none.
 
     Its card takes Joel's keys before it says it's open, so a find let through then would
@@ -349,33 +357,52 @@ def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
     the opening fills as its wait for niri gives up, half a second on (Launcher.qml's
     fillUnpresented), so an ask whose answer came after that proves nothing of an opening
     and is tried again, up to OPENINGS_TRIED times, as the share's case of a kept opening is
-    (council 000010 over #8548).
+    (council 000010 over #8548). A try is late only by the clock: one found open sooner than
+    that wait, timed from before its chord, was filled by the ask or the product and fails
+    as that; every try's answer is held to the rule, an open launcher's being the same; and
+    a late try says so past pytest's capture, so the build's log holds a race a later try
+    won (council 000011).
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
     shell.unshared()
-    late: list[Json] = []
-    told, still = asked_while_opening(shell)
-    while still["open"] or not still["opening"]:
-        late.append(still)
-        assert len(late) < OPENINGS_TRIED, (
-            f"the opening had filled by the time the ask was answered, on every try: {late}"
+    late: list[str] = []
+    while True:
+        told, still, took = asked_while_opening(shell)
+        assert told["open"] is True, f"a launcher begun opening didn't say it's open: {told}"
+        assert told["rows"] == [], f"a launcher begun opening was searched: {told}"
+        if still["opening"] and not still["open"]:
+            break
+        assert still["open"], (
+            f"the launcher was neither opening nor open {took} ms after its chord: {told}"
         )
-        told, still = asked_while_opening(shell)
-    assert told["open"] is True, f"a launcher still opening didn't say it's open: {told}"
-    assert told["rows"] == [], f"a launcher still opening was searched: {told}"
+        assert took >= FILLS_ITSELF, (
+            f"the opening had filled {took} ms after its chord, sooner than its wait for niri "
+            f"gives up, with niri held, so the ask or the launcher filled it: {told}"
+        )
+        late.append(f"answered and read {took} ms after its chord")
+        with capsys.disabled():
+            tried = f"try {len(late)} of {OPENINGS_TRIED}"
+            print(f"find's ask of an opening was {late[-1]}, the opening filled, on {tried}")
+        assert len(late) < OPENINGS_TRIED, (
+            f"the opening had filled by the time the ask was answered, on every try, as a "
+            f"builder too busy for the case gives: {late}"
+        )
 
 
-def asked_while_opening(shell: Shell) -> tuple[Json, Json]:
+def asked_while_opening(shell: Shell) -> tuple[Json, Json, int]:
     """Ask what words find of a launcher begun opening under a held niri.
 
-    Gives what it told and what the launcher showed just after, by which the caller knows
-    whether the opening still stood once the ask was answered, and leaves the launcher shut.
+    Gives what it told, what the launcher showed just after, by which the caller knows
+    whether the opening still stood once the ask was answered, and how many milliseconds
+    after its chord that was read, timed from before the chord, so never less than the
+    opening's age; and leaves the launcher shut.
     """
     # Only a launcher that has kept home begins an opening; one still warming opens whole in
     # the turn it's asked, which would read here as the product's fault and be this case's.
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     with launcher_on_niri.niri_held():
+        chord = time.monotonic()
         shell.as_account(shell.ipc("toggle"))
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         shown = shell.showing()
@@ -385,9 +412,10 @@ def asked_while_opening(shell: Shell) -> tuple[Json, Json]:
             shown = shell.showing()
         told = found(shell, "reviews")
         still = shell.showing()
+        took = round((time.monotonic() - chord) * 1000)
     shell.launcher_ready()
     shell.close_launcher()
-    return told, still
+    return told, still, took
 
 
 def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
@@ -411,6 +439,19 @@ def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
     # a word: the real qs takes it as the function's argument, not an option of its own.
     status, printed = launcher(shell, "find", "--", "-qzxvkjw")
     assert status == NOT_FOUND, f"a word opening with a hyphen exited {status}: {printed}"
+    # And it's the word the search is given, hyphen and all, which a miss alone wouldn't
+    # say: a review whose name holds it is found by it, and the shell says back the word it
+    # searched for (council 000011 over #8548).
+    kept(shell, [*CHANGES, ("jsama/sea-plover", 3, timedelta(hours=2))])
+    served(shell, "plover", lambda rows: PLOVER in rows)
+    status, printed = launcher(shell, "find", "--json", "--", "-plover")
+    assert status == 0, f"launcher find --json -- -plover exited {status}: {printed}"
+    hyphened = cast("Json", json.loads(printed))
+    assert hyphened["found"] == "-plover", f"the shell searched for another word: {printed}"
+    assert names(hyphened) == [PLOVER], f"it printed: {printed}"
+    # Gone again before the next case, which counts the reviews it keeps.
+    kept(shell, CHANGES)
+    served(shell, "plover", lambda rows: PLOVER not in rows)
 
 
 def test_a_review_no_longer_kept_is_no_longer_found(shell: Shell) -> None:

@@ -1036,6 +1036,10 @@ ShellRoot {
             const held = theQuests.searchedThrough.searchState();
             expect("the answer found is held until it's let go",
                 held.foundWords === "retune banner", JSON.stringify(held));
+            // Its answer come, none is coming: how every find that found ends,
+            // well before anything tells the collection to rest.
+            expect("a find is told none is coming once its answer came",
+                theQuests.findingStill("") === false, JSON.stringify(held));
             root.pending = null;
             theQuests.search("banner");
             expect("words asked afresh are still asked",
