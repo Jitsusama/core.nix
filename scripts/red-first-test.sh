@@ -2307,4 +2307,65 @@ if [[ ${told} == *"names a repository"* ]]; then
   failed=1
 fi
 
+# And the shell is told which repository was read.
+asked_in=$(git rev-parse --show-toplevel)
+GIT_DIR="${work}/elsewhere/.git" expect 0 main red \
+  "the shell names a repository, ${work}/elsewhere/.git, which is set aside: this reads the one it is asked in, ${asked_in}." \
+  "and is told which repository was read"
+told=$(GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1 > /dev/null) || true
+if [[ ${told} != *"which is set aside"* ]]; then
+  echo "FAIL and is told apart from the verdict, where what reads that takes it whole" >&2
+  failed=1
+fi
+
+# Nor do the other names git lists as a repository's own bend what
+# is read: a file of grafts or of shallow commits that cuts the
+# head off its base, replaced objects that read the head as main,
+# or settings handed on as git hands them to a hook's child, here
+# a folder of hooks whose one hook fails every checkout.
+cut_at=$(git rev-parse red~1)
+echo "${cut_at}" > "${work}/cuts"
+GIT_GRAFT_FILE="${work}/cuts" expect 0 main red "red: holds" \
+  "a shell that names a file of grafts changes no verdict"
+GIT_SHALLOW_FILE="${work}/cuts" expect 0 main red "red: holds" \
+  "nor one that names a file of shallow commits"
+red_at=$(git rev-parse red)
+git update-ref "refs/elsewhere/${red_at}" main
+GIT_REPLACE_REF_BASE=refs/elsewhere/ expect 0 main red "red: holds" \
+  "nor one that names where replaced objects are kept"
+git update-ref -d "refs/elsewhere/${red_at}"
+mkdir "${work}/hooks"
+printf '%s\n' "#!${BASH}" 'exit 1' > "${work}/hooks/post-checkout"
+chmod +x "${work}/hooks/post-checkout"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath \
+  GIT_CONFIG_VALUE_0="${work}/hooks" expect 0 main red "red: holds" \
+  "nor one that hands git a setting by count"
+GIT_CONFIG_PARAMETERS="'core.hooksPath=${work}/hooks'" \
+  expect 0 main red "red: holds" \
+  "nor one that hands git a setting as git hands its own on"
+
+# A git that fails saying whether a commit holds a file has said
+# neither, of the head or of main's code, and nothing is judged.
+mkdir "${work}/bin-held"
+cat > "${work}/bin-held/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" ls-tree --name-only "* ]]; then
+  echo asked >> "${work}/asked-held"
+  asked=\$(wc -l < "${work}/asked-held")
+  if ((asked == FAIL_AT)); then
+    echo "fatal: the objects can't be read" >&2
+    exit 128
+  fi
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-held/git"
+FAIL_AT=1 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+  "git couldn't say whether" \
+  "a git that fails saying whether the head holds a file judges nothing"
+rm -f "${work}/asked-held"
+FAIL_AT=2 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+  "git couldn't say whether" \
+  "nor one that fails saying whether main's code does"
+
 exit "${failed}"
