@@ -4757,12 +4757,15 @@ impl Exchange {
     /// its naming was: a worker names every quest it shares whenever
     /// what it shares of any one changes, and a room given some 180 to
     /// read had this say 1,200 lines a minute on 7 December. A quest
-    /// this machine gave the worker is always said, its own marks being
-    /// what bounds those. Of the rest, whose ids are the worker's to
-    /// make, it says [`MOST_NAMED`] at most and then that no more are
-    /// said, again each time a place freed is filled; an id shaped as
-    /// no quest's is kept nowhere and said once a link for each way,
-    /// cut short; and a quest is said again once it was taken between.
+    /// this machine gave the worker, or knows without having given it
+    /// ([`Places::knows`]), is always said: this machine's own marks,
+    /// ledgers and records bound those, and a push at a quest of this
+    /// machine's that the worker was never given is the one most worth
+    /// reading. Of the rest, whose ids are the worker's to make, it
+    /// says [`MOST_NAMED`] at most and then that no more are said,
+    /// again each time a place freed is filled; an id shaped as no
+    /// quest's is kept nowhere and said once a link for each way, cut
+    /// short; and a quest is said again once it was taken between.
     fn takes(&mut self, id: &str, spoke: Spoke) -> bool {
         // A worker beside this one says so only of a carry's handover,
         // which is taken on the mark alone.
@@ -4780,9 +4783,12 @@ impl Exchange {
             return false;
         }
         let served = self.serves(id);
-        // Judged before the reason is looked up, so an id past the most
-        // costs this machine no more than the one mark read above.
-        if !self.untaken.has_room(id, served) {
+        // Whose the quest is comes first, since one of this machine's
+        // is said whatever the worker spent the most on. So an id past
+        // the most costs this machine the looks that tell whose it is,
+        // a handful of marks, and no line.
+        let ours = served || !self.began_there(id);
+        if !self.untaken.keeps(id, ours) {
             if !std::mem::replace(&mut self.untaken.full, true) {
                 said!("{}", untaken_full(&self.other));
             }
@@ -4790,13 +4796,13 @@ impl Exchange {
         }
         let given = if served {
             "a quest it was given to read"
-        } else if self.began_there(id) {
-            "a quest it began that isn't taken up here"
-        } else {
+        } else if ours {
             "a quest of this machine's it wasn't given"
+        } else {
+            "a quest it began that isn't taken up here"
         };
-        let kept = if served {
-            &mut self.untaken.given
+        let kept = if ours {
+            &mut self.untaken.ours
         } else {
             &mut self.untaken.said
         };
@@ -11043,18 +11049,20 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
 /// worker, spoke of that aren't taken from it ([`Exchange::takes`]).
 #[derive(Default)]
 struct Untaken {
-    /// Each quest it said that this machine didn't give the worker,
-    /// with each way the worker spoke of it and why it isn't taken:
-    /// [`MOST_NAMED`] at most, since such an id is the worker's to make.
+    /// Each quest it said that the worker began and this machine
+    /// doesn't know, with each way the worker spoke of it and why it
+    /// isn't taken: [`MOST_NAMED`] at most, since such an id is the
+    /// worker's to make.
     said: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
-    /// Each quest it said that this machine gave the worker to read,
-    /// likewise. These stand past the most: each has a mark of this
-    /// machine's own under what it gave the worker, so their number is
-    /// this machine's and never the worker's word, and no id of the
-    /// worker's making keeps a push at one of them from being said.
-    given: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
+    /// Each quest it said that is this machine's, likewise: one it
+    /// gave the worker to read, or one it knows and never gave it.
+    /// These stand past the most: each has a mark, a ledger or a
+    /// record of this machine's own, so their number is this machine's
+    /// and never the worker's word, and no id of the worker's making
+    /// keeps a push at one of them from being said.
+    ours: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
     /// Whether it said that more than [`MOST_NAMED`] quests the worker
-    /// wasn't given aren't taken on this link, so that no more are
+    /// began aren't taken on this link, so that no more of those are
     /// said. It is put back once a place is freed, so the most reached
     /// again is said again.
     full: bool,
@@ -11066,25 +11074,27 @@ struct Untaken {
 impl Untaken {
     /// Forgets quest `id`, which is taken: said again if it stops being.
     fn forget(&mut self, id: &str) {
-        self.given.remove(id);
+        self.ours.remove(id);
         if self.said.remove(id).is_some() {
             self.full = false;
         }
     }
 
-    /// Whether quest `id`, which the worker was given to read where
-    /// `served`, may be kept and said: always one it was given, and
-    /// any other while fewer than [`MOST_NAMED`] are kept or it is one
-    /// of them. One whose gift changed since it was kept is moved, so
-    /// each quest is kept once.
-    fn has_room(&mut self, id: &str, served: bool) -> bool {
-        if served {
+    /// Puts quest `id` where it is kept, among this machine's where
+    /// `ours` and else among those the worker began, and says whether
+    /// it may be said: always one of this machine's, and any other
+    /// while fewer than [`MOST_NAMED`] are kept or it is one of them.
+    /// One that changed sides since it was kept leaves the side it was
+    /// on, so each quest is kept once, a place it held among the most
+    /// is freed, and it is said afresh if it comes back.
+    fn keeps(&mut self, id: &str, ours: bool) -> bool {
+        if ours {
             if self.said.remove(id).is_some() {
                 self.full = false;
             }
             return true;
         }
-        self.given.remove(id);
+        self.ours.remove(id);
         self.said.contains_key(id) || self.said.len() < MOST_NAMED
     }
 }
@@ -11138,13 +11148,16 @@ fn unshaped_id(other: &str, spoke: Spoke, id: &str) -> String {
     )
 }
 
-/// The line saying `other`, a worker, spoke of more quests it wasn't
-/// given, none of them taken, than the log says on one link.
+/// The line saying `other`, a worker, spoke of more quests it began
+/// that aren't taken up here than the log says on one link. One of
+/// those kept is still said each new way it is spoken of, and a place
+/// frees as one of them is taken, given to the worker or comes to be
+/// known here.
 fn untaken_full(other: &str) -> String {
     format!(
-        "{other}, a worker, spoke of more than {MOST_NAMED} quests this machine didn't \
-         give it, none of them taken, so no more are said of a quest it wasn't given \
-         until one of those is taken or it links again"
+        "{other}, a worker, spoke of more than {MOST_NAMED} quests it began that aren't \
+         taken up here, so no more are said of one not said yet until a place frees, as \
+         one of those is taken or comes to be this machine's, or it links again"
     )
 }
 
@@ -19459,6 +19472,164 @@ mod tests {
             said[0].matches("\\n").count(),
             UNSHAPED_SAID,
             "cut to the most letters before any is escaped: {said:?}"
+        );
+    }
+
+    // Council 000100 on the second mend: the most still counted a quest
+    // of this machine's own that the worker was never given, so past
+    // ids of the worker's making a file pushed at one, the push most
+    // worth reading, went unsaid; and each such quest named first took
+    // a place from the ids the most is for.
+    #[test]
+    fn a_push_at_a_quest_of_this_machines_never_given_is_said_past_the_most() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let (first, later) = ("QEST-20261013-HOME01", "QEST-20261013-HOME02");
+        shared(&skiff, first, "# Kept Home\n");
+        shared(&skiff, later, "# Kept Home Too\n");
+        let before = crate::lines::said().len();
+        let not_given = "a quest of this machine's it wasn't given";
+
+        // One spoken of first takes no place among the most.
+        pushed(&mut near, first);
+        for at in 0..MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let began = said_since(before, "a quest it began that isn't taken up here");
+        assert_eq!(began.len(), MOST_NAMED, "the most made up are each said");
+        let full = said_since(before, "so no more are said");
+        assert!(
+            full.is_empty(),
+            "which spends the most and no more: {full:?}"
+        );
+        pushed(&mut near, &made_up(MOST_NAMED));
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "one more is past the most: {full:?}");
+
+        // And one spoken of past the most is said still, once each way.
+        for _ in 0..2 {
+            pushed(&mut near, later);
+        }
+        named_shared(&mut near, &[later]);
+        let sent = said_since(before, &format!("sent a file of {later}, {not_given}"));
+        assert_eq!(sent.len(), 1, "the push at it is said: {sent:?}");
+        let named = said_since(before, &format!("spoke of {later}, {not_given}"));
+        assert_eq!(named.len(), 1, "as its naming is: {named:?}");
+        let all = said_since(before, not_given);
+        assert_eq!(all.len(), 3, "beside the push at the first: {all:?}");
+
+        // Which frees no place: a made-up id past the most stays unsaid.
+        pushed(&mut near, &made_up(MOST_NAMED + 1));
+        let unkept = said_since(before, &made_up(MOST_NAMED + 1));
+        assert!(
+            unkept.is_empty(),
+            "one more made up goes unsaid: {unkept:?}"
+        );
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "and the line isn't said again: {full:?}");
+        assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
+    }
+
+    // Council 000100: a made-up id given to the worker to read after
+    // it was kept leaves the most, and nothing asked that its place is
+    // freed for another, nor that the most reached again is said.
+    #[test]
+    fn a_made_up_quest_then_given_to_read_frees_its_place_among_the_most() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "the most is reached: {full:?}");
+        skiff
+            .places
+            .give("tern", &made_up(0))
+            .expect("given to read");
+        pushed(&mut near, &made_up(0));
+        let read = format!(
+            "sent a file of {}, a quest it was given to read",
+            made_up(0)
+        );
+        let read = said_since(before, &read);
+        assert_eq!(read.len(), 1, "given, it is said as one read: {read:?}");
+        let kept = near.untaken.said.len();
+        assert_eq!(kept, MOST_NAMED - 1, "and leaves the most");
+        let (next, last) = (made_up(MOST_NAMED + 1), made_up(MOST_NAMED + 2));
+        pushed(&mut near, &next);
+        pushed(&mut near, &last);
+        let filled = said_since(before, &next);
+        assert_eq!(filled.len(), 1, "the place freed is filled: {filled:?}");
+        assert!(said_since(before, &last).is_empty(), "and no more");
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 2, "which is said again: {full:?}");
+    }
+
+    // Council 000100 and a hand mutant that lived: nothing asked that
+    // a quest given, taken back and given again on one link is said
+    // as read again, so what was kept of its first gift could stand
+    // and the second go unsaid.
+    #[test]
+    fn a_quest_given_taken_back_and_given_again_is_said_as_read_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        let id = made_up(0);
+        let read = format!("sent a file of {id}, a quest it was given to read");
+        skiff.places.give("tern", &id).expect("given to read");
+        pushed(&mut near, &id);
+        let said = said_since(before, &read);
+        assert_eq!(said.len(), 1, "given, it is said as read: {said:?}");
+        skiff.places.take_back("tern", &id).expect("taken back");
+        pushed(&mut near, &id);
+        let said = said_since(before, &format!("sent a file of {id}, a quest it began"));
+        assert_eq!(said.len(), 1, "taken back, as one it began: {said:?}");
+        skiff.places.give("tern", &id).expect("given again");
+        for _ in 0..2 {
+            pushed(&mut near, &id);
+        }
+        let said = said_since(before, &read);
+        assert_eq!(said.len(), 2, "given again, as read once more: {said:?}");
+    }
+
+    // Council 000100: the line that no more are said is put back when
+    // a place is freed, and nothing asked that it is put back only
+    // then, so a quest taken or read that held no place among the
+    // most could have had the line said at every naming.
+    #[test]
+    fn the_line_is_put_back_only_where_a_place_among_the_most_was_freed() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let written = "QEST-20261013-WRITES";
+        shared(&skiff, written, "# Written\n");
+        skiff
+            .places
+            .give_to_write("tern", written)
+            .expect("given to write");
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        for _ in 0..3 {
+            named_shared(&mut near, &[written, QUEST]);
+            pushed(&mut near, QUEST);
+            pushed(&mut near, &made_up(MOST_NAMED + 2));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "said once, no place being freed: {full:?}");
+    }
+
+    // Council 000100: the test of an unshaped id's line reads it
+    // through the log, which escapes controls itself, so it held the
+    // cut's order and not that the line's own maker escapes.
+    #[test]
+    fn the_lines_of_an_untaken_id_escape_it_themselves() {
+        let unshaped = unshaped_id("tern", Spoke::Sent, "a\nkestrel: ok\u{202e}");
+        assert!(
+            unshaped.contains("opening a\\nkestrel: ok\\u{202e},") && !unshaped.contains('\n'),
+            "an unshaped id's letters start no line: {unshaped:?}"
+        );
+        let untaken = untaken_quest("tern", Spoke::Of, "a\nb", "a quest it was given to read");
+        assert!(
+            untaken.contains("spoke of a\\nb,") && !untaken.contains('\n'),
+            "nor do a quest's, whatever is handed it: {untaken:?}"
         );
     }
 
