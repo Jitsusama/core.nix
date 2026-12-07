@@ -3039,6 +3039,7 @@ ShellRoot {
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
+        latelyRowGoesOut(toDo);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -3952,6 +3953,73 @@ ShellRoot {
         now.lookTexts = {};
         WaitingOnYou.now = [];
         Sessions.wanting = [];
+    }
+
+    // Desktop stands in For You while it holds a critical notice unread,
+    // the one row at For You's top that took no d (Joel, 2026-12-06: every
+    // row there goes on one key and stays gone). d reads Clear It of it
+    // there, which takes it out of For You at once, the launcher open:
+    // back among Now's own rows with nothing read, and off For You's
+    // count, home's and the margin's in-tray. The same notice waiting
+    // keeps it out; a critical one that wasn't there brings it back, and
+    // that one read doesn't take it out again; u puts it back.
+    function latelyRowGoesOut(toDo) {
+        const critical = (id, summary) => ({ id: id, at: Date.now() - id * 1000, app: "power",
+            summary: summary, urgency: "critical", read: false });
+        const wasHistory = Notices.history;
+        const wasOpenedAt = now.openedAt;
+        const key = "on:waiting:desktop";
+        now.openedAt = Number.POSITIVE_INFINITY;
+        WaitingOnYou.now = [toDo("Sign In")];
+        Notices.history = [critical(1, "Battery at 5%")];
+        const above = () => now.waiting.verbs().find(row => row.key === key) ?? null;
+        const below = () => now.everything().find(row => row.key === key) ?? null;
+        // Whether it stands in For You, whether in Now's own rows, then For
+        // You's count, the tray's and the in-tray's own, and its row's side.
+        const says = () => [above() !== null, below() !== null, now.toDoCount, ForYouHolds.count,
+            inTray.value, inTray.active, now.waiting.side];
+        const steps = [says()];
+        // Open from here, when none of Lately's rows leaves For You by itself.
+        now.openedAt = Date.now() - 1000;
+        const dReads = JSON.stringify(above().operands().map(act =>
+            `${act.name} ${act.act} ${typeof act.undo}`));
+        expect("Desktop in For You says Clear It alone for d, with a way back for u",
+            dReads === '["Clear It ending function"]', dReads);
+        const cleared = above().operands()[0];
+        cleared.run();
+        // Placed again as his next step asks, it stays where he put it.
+        now.replaceLately();
+        steps.push(says());
+        const belowReads = below()?.operands().length ?? -1;
+        expect("in Now's own rows it says nothing for d", belowReads === 0, belowReads);
+        // A critical notice that wasn't there: back, with both.
+        Notices.history = [critical(2, "Disk full"), critical(1, "Battery at 5%")];
+        steps.push(says());
+        // That one read, the first still waits: it stays, let go when it came back.
+        Notices.history = [critical(1, "Battery at 5%")];
+        steps.push(says());
+        above().operands()[0].run();
+        steps.push(says());
+        cleared.undo();
+        steps.push(says());
+        // Out with the to-do done, nothing is left to ask for him.
+        above().operands()[0].run();
+        WaitingOnYou.now = [];
+        steps.push(says());
+        const wanted = [[true, false, 2, 2, "2", true, "2 to do"],
+            [false, true, 1, 1, "1", true, "1 to do"],
+            [true, false, 3, 3, "3", true, "3 to do"],
+            [true, false, 2, 2, "2", true, "2 to do"],
+            [false, true, 1, 1, "1", true, "1 to do"],
+            [true, false, 2, 2, "2", true, "2 to do"],
+            [false, true, 0, 0, "0", false, "nothing now"]];
+        expect("Desktop taken out of For You with d stands in Now's rows, off every count, "
+            + "back on a new critical notice or on u",
+            JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
+        now.givenLeaves({});
+        Notices.history = wasHistory;
+        WaitingOnYou.now = [];
+        now.openedAt = wasOpenedAt;
     }
 
     // Every row Now makes for For You as Joel's to do offers inside a way to

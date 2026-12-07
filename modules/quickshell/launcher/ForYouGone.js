@@ -120,6 +120,23 @@ function endsItself(row, actions) {
 // itself, so a new ask from the same session is one that wasn't there.
 const HELD = "on:waitingOnYou:kind:";
 
+// One of Lately's rows, Desktop's, Mail's or Slack's, stands in For You
+// while its source holds a critical notice unread, and is taken out the
+// same way, by the critical notices it held then: out, it stands among
+// Now's own rows again, nothing read, and is back in For You once a
+// critical notice comes that wasn't there.
+const LATELY = "on:waitingOnYou:lately:";
+
+// The key one of Lately's rows is kept out of For You by, for its source.
+function latelyKey(source) {
+    return `${LATELY}${source}`;
+}
+
+// Whether he took any of Lately's rows out of For You.
+function anyLately(gone) {
+    return Object.keys(gone ?? {}).some(key => key.startsWith(LATELY));
+}
+
 // The names a row held when Joel took it out, or null where he didn't.
 function heldThen(gone, key) {
     let names = null;
@@ -151,7 +168,8 @@ function heldStanding(gone, held) {
     const next = {};
     for (const key of Object.keys(gone ?? {})) {
         const names = held?.[key] ?? [];
-        if (!key.startsWith(HELD) || names.length === 0 || holdsOnly(gone, key, names)) {
+        const holdsRows = key.startsWith(HELD) || key.startsWith(LATELY);
+        if (!holdsRows || names.length === 0 || holdsOnly(gone, key, names)) {
             next[key] = gone[key];
         }
     }
