@@ -46,6 +46,8 @@ use crate::facts::Machine;
 use crate::link::tally::Tally;
 
 mod laid;
+#[cfg(test)]
+mod rows;
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
 ///
