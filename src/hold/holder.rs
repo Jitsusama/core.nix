@@ -621,8 +621,8 @@ fn on_end(
 /// [`UNASKED_SIGNAL`], until it has quit so too often. One exiting with
 /// [`GONE`] having written its gone file, its pi host away, is kept as a
 /// parked one is and also starts
-/// again by itself after [`gone_pause`]. How each run ended, parked or
-/// not, is said to the holding's journal.
+/// again by itself after [`gone_pause`]. How each run ended, parked,
+/// restarting or neither, is said to the holding's journal.
 #[expect(
     clippy::too_many_lines,
     reason = "a holder's one life, its first start to its end, reads best whole"
@@ -773,7 +773,6 @@ pub async fn hold(
                 Some(status) => (status?, false),
                 None => (ends(&mut child, pid).await?, true),
             };
-            ended(holding, pid, &command, status);
             terminal.runs(0);
             // Taken whatever the code, so none is left to a later run; a
             // program exiting so with none written ends, as any other, and
@@ -813,6 +812,7 @@ pub async fn hold(
             let telling = marked || telling;
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
+                ended(holding, pid, &command, How::of(status));
                 break (status, marked);
             }
             // One quitting as it starts is parked, saying why, rather than
@@ -824,6 +824,14 @@ pub async fn hold(
             // later park as a restart; but one left beside a quit too often
             // doesn't start it, or a program writing its own would spin.
             let wakes_itself = !gone && restarting(&files.waking);
+            // Said only now, since a park and a start made again at once
+            // end with the one code, told apart by that wake alone.
+            let end = if wakes_itself && status.code() == Some(PARKED) {
+                How::Again
+            } else {
+                How::of(status)
+            };
+            ended(holding, pid, &command, end);
             let mut restarting = !gone && !too_often && (wakes_itself || quit_unasked);
             // Parked before any window is told so, so a key typed the
             // moment it is told wakes it rather than going to no program.
@@ -1179,14 +1187,14 @@ async fn woken_within(
 }
 
 /// Says to the holding's journal that the run of `command` as `pid` ended
-/// as `status`.
-fn ended(holding: &Holding<'_>, pid: u32, command: &[String], status: ExitStatus) {
+/// as `how` says.
+fn ended(holding: &Holding<'_>, pid: u32, command: &[String], how: How) {
     holding.journal.ended(&Ended {
         id: holding.id.to_owned(),
         realm: holding.realm.to_owned(),
         pid,
         program: command.join(" "),
-        how: How::of(status),
+        how,
     });
 }
 
