@@ -4,6 +4,16 @@
 //! Which cells claim what is the quests' record's word, read from their
 //! READMEs, never a session's own presence, so no session can draw the
 //! person's review notices to itself.
+//!
+//! A change no live cell here claims goes to a desk where the person's
+//! sealed table names one for its author: to the desk's live cells
+//! here, at most once in ten minutes, everything held for a cell said
+//! together: each but the last as an fyi from the receptor's cell, and
+//! the last as a question from the node itself, which starts the
+//! cell's turn. Nothing is started or woken for a desk, and while
+//! any running cell's quest is still unread no desk is fed, since what
+//! that quest claims isn't known; the wait ends once the quest was
+//! read for, whatever was found.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -12,7 +22,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 
 use super::Shared;
-use crate::feed::{self, Claimant, Item};
+use crate::feed::{self, Claimant, Desked, Item};
 use crate::mesh;
 use crate::receptor::{self, Source};
 use crate::record::{Intent, State as SessionState};
@@ -84,7 +94,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     pub(super) async fn feed_at(&self, folder: &Path, table: &Table, now: Timestamp) {
         let sources = feeding_sources(|source| table.says(source));
         let items = read_items(folder.to_owned(), sources, self.realm.clone(), now).await;
-        let claimants = self.claimants();
+        // Only a desk is fed by what cells elsewhere claim, so a
+        // table naming none has no quest of theirs read.
+        let (claimants, whole) = self.claimants(!table.desks().is_empty());
         let mut moved = false;
         let mut feeders = self
             .feeders
@@ -122,6 +134,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         .is_ok()
                 });
             moved |= feeding.moved;
+            // A desk is fed what no live cell here claims, which is
+            // known only once every cell's quest is read.
+            if whole {
+                let desks = table.desks();
+                let desked =
+                    feeder.feed_desks(&items, desks, &claimants, &self.realm, now, |each| {
+                        self.say_desked(source, each)
+                    });
+                moved |= desked.moved;
+            }
         }
         // A source left out above, its receptor off or its file unsound,
         // still lets its feedings go once they're ten minutes old.
@@ -134,17 +156,50 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
     }
 
-    /// This machine's cells that work on a quest, each with what its
-    /// quest's README claims, asking for each quest not yet read to be
-    /// read. A cell whose quest isn't read yet claims nothing until it is.
-    fn claimants(&self) -> Vec<Claimant> {
-        let sessions: Vec<_> = self
-            .lock()
-            .state
-            .sessions()
-            .into_iter()
-            .filter(|session| session.machine == self.machine)
-            .collect();
+    /// Says a desk's feeding: as a question from the node itself where
+    /// it starts the cell's turn, and as an fyi from the receptor's
+    /// cell where it rides between. Whether it was said.
+    fn say_desked(&self, source: Source, each: &Desked) -> bool {
+        let Some(mut draft) = fed_draft(source, &self.machine, &each.fed.cell, &each.fed.item)
+        else {
+            return false;
+        };
+        draft.text = each.words(source);
+        let told = if each.starts {
+            draft.from = self.speaker();
+            draft.intent = Some(Intent::Question);
+            self.send(&draft).map(drop)
+        } else {
+            self.speak(&draft).map_err(|why| why.to_string())
+        };
+        told.map_err(|why| {
+            // The cell and the change are named, each held to its
+            // shape, so a store that refuses reads as what it held up.
+            said!(
+                "mycelium: {} couldn't feed desk cell {} {}: {why}",
+                draft.from,
+                each.fed.cell,
+                each.fed.item.named().claim()
+            );
+        })
+        .is_ok()
+    }
+
+    /// The running cells that work on a quest, here and, where `far`,
+    /// elsewhere, each with what its quest's README claims, asking for
+    /// each quest not yet read to be read, and whether every one was
+    /// read. Only this machine's are live, so only they are fed; one
+    /// running elsewhere is held for what its quest claims, which says
+    /// whether a change is a desk's and which quest the desk is told
+    /// of, so it is held only where a desk is named. A cell ended or
+    /// out of reach claims nothing, so its quest isn't read for it. A
+    /// cell whose quest isn't read yet claims nothing until it is,
+    /// which it is once the quests' reader read for it,
+    /// a quest with no README here reading as one that claims nothing;
+    /// and one saying what names no quest's folder claims nothing and
+    /// is never waited on, since nothing reads such a name.
+    fn claimants(&self, far: bool) -> (Vec<Claimant>, bool) {
+        let sessions = self.lock().state.sessions();
         let mut unread = Vec::new();
         let claimants = {
             let mut read_quests = self
@@ -153,17 +208,24 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             sessions
                 .into_iter()
+                .filter(|session| {
+                    (far || session.machine == self.machine)
+                        && matches!(session.state, SessionState::Busy | SessionState::Idle)
+                })
                 .filter_map(|session| {
-                    let quest = session.quest?;
+                    let quest = session
+                        .quest
+                        .filter(|quest| crate::forage::is_quest_id(quest))?;
                     let Some(read) = read_quests.quest(&quest) else {
                         unread.push(quest);
                         return None;
                     };
                     let claims = read.claims.clone();
                     Some(Claimant {
+                        quest,
                         address: session.address,
                         session: session.id,
-                        live: matches!(session.state, SessionState::Busy | SessionState::Idle),
+                        live: session.machine == self.machine,
                         realm: claims.realm,
                         changes: claims.changes,
                         events: claims.events,
@@ -172,13 +234,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 })
                 .collect()
         };
+        let whole = unread.is_empty();
         if let Some(to_read) = &self.to_read {
             for quest in unread {
                 // Nothing reads quests once the node has stopped.
                 let _ = to_read.send(quest);
             }
         }
-        claimants
+        (claimants, whole)
     }
 
     /// What each receptor fed lately, as the daemon interface holds it.

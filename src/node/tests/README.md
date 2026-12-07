@@ -14,6 +14,15 @@ module of its `tests` that shares its helpers:
   machine it names only where no other heard with room fits, work
   only that machine fits is placed there with none made, and the
   node's own machine is never cordoned by it.
+- `desked.rs`: a desk fed what is asked of the person and no cell here
+  claims. Only the sealed table names one, by the change's author and
+  repository; only a live cell here that the desk's quest lists is
+  fed, once while the change stands; its turn is started by a question
+  from the node at most once in ten minutes, the rest riding as fyis;
+  it is told which running cell's quest claims the change where one
+  does with no live cell here; and it is fed nothing while such a
+  quest is still unread, a wait that ends once the quest was read for.
+  Only a table naming a desk has the quests of cells elsewhere read.
 - `from_demand.rs`: machines made from demand. A room is kept while
   cells run there and let go once it stands empty a while, makes are held
   to a budget, starts pack onto a room before any make, and a machine's

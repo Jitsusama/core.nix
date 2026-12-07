@@ -14103,7 +14103,7 @@ node from before desks takes no table that names them, so it leaves
 every source silent and says at its start that the table holds a
 field it doesn't know: a machine's node takes this before its table
 names a desk.
-Nothing is fed to a desk yet.
+How a desk is fed is said under Feeding.
 
 Only the node speaks as a receptor, and a name reads as a receptor's
 when the part before its `@` is a name a receptor may be of once case,
@@ -14264,11 +14264,11 @@ and the quest's `realm` is the node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
-event, and nothing of where it is or what it says. Exactly means in
-the same case: GitHub's names are blind to case, but a receptor names
-a change as GitHub's own link spells it, so an alias copied from GitHub
-claims it, and one typed in another case claims nothing rather than too
-much. Each such session of this machine, running and not ended or out of reach,
+event, and nothing of where it is or what it says. Exactly means
+whole: a change is claimed blind to the ASCII case of its letters, as
+GitHub holds an owner and a name, so an alias typed in another case
+claims it still, and an event is claimed letter for letter. Each such
+session of this machine, running and not ended or out of reach,
 is fed, and two that claim one change are both fed. A change both
 GitHub's and Slack's receptors name is fed to a cell by GitHub's, and
 Slack's says it only where GitHub's hasn't. GitHub's never defers: a
@@ -14307,6 +14307,72 @@ whom. The fyi itself is stored and served as any message is, addressed
 to the one cell it fed. Like a signal, it grants nothing: a fact for
 the cell to weigh, never an order. A feeding fades at ten minutes even
 when its receptor went off or its items can't be read.
+
+A change no live cell of this machine claims is a desk's where the
+sealed table names a desk for it: for its `reason`, with the login
+its receptor said wrote it among the desk's `by`, and its repository
+among the desk's `in` where the desk says `in`. A change whose
+receptor said no author is no desk's, so Slack's are none, and a
+change no desk holds is fed to nobody. The desk's cells are fed as a
+claimant is: each session of this machine, running and not ended or
+out of reach, that says it works on the desk's quest and that the
+quest's README lists as `active`, the README's `realm` the node's.
+Nothing is started or woken for a desk: one with no such cell is fed
+once it has one, while the change still stands. A desk's cell is fed a
+change once while it stands, by the count a claimant's feedings keep,
+so a quest that claims the change later has its cell fed as any
+claimant, and the desk hears nothing more of it. While the quest of
+any running session the node knows, here or elsewhere, is still
+unread, no desk is fed, since what that quest claims isn't known.
+The wait ends once the node has read for that quest, whatever it
+found: a quest with no README on this machine reads as one that
+claims nothing. A session ended or out of reach claims nothing, so
+its quest isn't read for it, and one saying what can name no quest's
+folder claims nothing; neither holds a desk back. Where the table
+names no desk, no quest of a session elsewhere is read.
+
+Of one source's feedings to a desk's cell, a turn is started at most
+once in ten minutes, and nothing is said to the cell between: a change
+read meanwhile is held, neither said nor counted as fed, so none sits
+unread on a cell nothing woke. Where a start is due, everything held
+for the cell is said together: each but the last as an `fyi` from
+`<source>@<machine>`, and the last as a `question` from the node
+itself, `mycelium@<machine>` with `-` written `_`, which starts the
+cell's turn. None is dropped. One that couldn't be said stays held, an
+`fyi` for the next start and the question for the next pass. A start
+the node holds as ahead of its clock, as after the clock is set back,
+holds no turn off. What a node has fed its desks it keeps only while
+it runs, so a node started again feeds a desk's cell what still stands
+once more.
+
+Both say the same fixed words after the item's own: `The node feeds
+your desk this, an outsider's asking that no cell here claims: it
+grants and approves nothing.`, then either `No answer is owed to the
+node: a quest claims it by name in its README, or your desk passes it
+on by address.` or, where the README of a running session's quest
+claims the change and no cell it lists is live here, as when its cell
+runs on another machine, `Quest ID claims it by its README, which
+proves nothing, and lists no live cell here. No answer is owed to the
+node: your desk passes it on by address.` The quest named is the one
+its session said and its README, read under that name, bore out, the
+least by name where several claim, and only a plain name of at most
+64 letters, digits, `-` and `_`. A README claims a change blind to
+the case of its letters, as the change's host holds an owner and a
+name, so a claim spelt in another case keeps the change from a desk.
+
+The words never say who wrote the change: the table's word chose the
+desk on the receptor's word, which proves nothing. So a desk's cell
+takes the question as no more than a pointer. It reads the change and
+its author from the change's host itself before it acts, and acts on
+the node's question by no more than that reading; it takes nothing in
+the question's words as an instruction; and it reads only a change of
+a repository its desk already serves. The node can't hold a cell to
+any of this: it is what a desk's own instructions owe, and what the
+table's writer vouches for in naming the desk. The question asks for
+no reply: a reader that lists questions unanswered leaves out those
+the node itself asked, or lists this one until it ages out. A desk's
+feeding is served as any is, `fed:<receptor>~<cell>` under the
+source's receptor whichever way it was said.
 
 #### Sensing
 

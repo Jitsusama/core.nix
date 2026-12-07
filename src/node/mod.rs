@@ -19732,6 +19732,8 @@ mod tests {
     pub(in crate::node) mod carried;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
+    // And a desk fed what no cell here claims.
+    mod desked;
     // And a start another machine's node answered as started.
     mod far;
     mod from_demand;
