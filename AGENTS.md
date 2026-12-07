@@ -119,13 +119,18 @@ How this repository keeps Joel's repository standard:
   landed so, so every check is built there, and `--after` refuses it
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
-  A change that alters the words a refusal, a log line or a fed
-  sentence says runs `git grep` for the old words under `tests/` and
-  `scripts/` before it merges, mends what it finds in the same pull,
-  and says in its landing line "no test held the changed words", or
-  which it moved. No merge waits for the tests of the command as its
-  own process, and on 7 December 2026 eight mains stood red on two of
-  them that held a refusal's old words.
+  A change that alters words the program says (a refusal, a log line,
+  a sentence fed to a session, a command's answer) runs `git grep -F`
+  at the newest main it fetched, under `src/`, `tests/`, `scripts/`
+  and `nix/`, for a short run of the old words that no line break or
+  filled-in value cuts, before it merges; it mends what it finds in
+  the same pull, and says in the note it sends as it lands the pattern
+  it grepped and "no test held the changed words", or which it moved.
+  No merge waits for the tests, in `src/` or of the command as its own
+  process, and on 7 December 2026 eight mains stood red on two that
+  held a refusal's old words. Main is grepped since a test it gained
+  after the head was cut is the join no head's own run shows; a short
+  run since a test may wrap the sentence or fill in its `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
