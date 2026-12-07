@@ -1033,6 +1033,11 @@ mod tests {
                 (Some("skiff"), Some("skiff")),
                 "a way that books a name is pinned to it before any hello, at its {dial} dial"
             );
+            assert_eq!(
+                dialled.hello_within,
+                Some(NAMED_HELLO_WITHIN),
+                "so its hello is bounded as a named machine's is, at its {dial} dial"
+            );
         }
         let pinned_elsewhere = Program {
             named: Arc::new(OnceLock::from("tern".to_owned())),

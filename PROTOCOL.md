@@ -12820,13 +12820,17 @@ over a way in is held to that way after
 and is only said all the same, as any machine the way let in first
 could have said it. No `prefix` that starts the name stands in for
 that entry, which may hold less than the prefix's does; the machine
-is lent again once a make books its name, or the entry is written
-as a `prefix`, which then lends to every name it starts. A room a
-make booked that a line of the links file or a `--via` reaches too
-is refused while that other way carries it, as that way booked
-nothing. The entry written as a `prefix` lends to it with no gap;
-taking the line out of the file ends its link, and the room leaves
-the realm until the make's way links it again.
+is lent again once its link comes by the way of a make that booked
+its name, or the entry is written as a `prefix`, which then lends
+to every name it starts. A room a make booked that a line of the
+links file or a `--via` reaches too is refused while that other way
+carries it, as that way booked nothing. It comes to carry the room
+when a dial of the make's way fails or goes unanswered, and carries
+it until its own dial fails or a hand takes the way away. The entry
+written as a `prefix` lends to it with no gap; taking the line out
+of the file ends its link, and the room leaves the realm until the
+make's way links it again; a `--via` goes only as the node is
+started without it.
 The take-back only asks a machine to drop a key and each token it
 was fed, and one that kept either holds it until the key itself is
 changed or the token runs out. And a `name` caps only

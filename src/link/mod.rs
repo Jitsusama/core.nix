@@ -1544,6 +1544,9 @@ async fn run_paced(
     let (mut frames, _reader) =
         read_frames(reading, Arc::clone(&arrived), Arc::clone(&skipped_shares));
 
+    // The name the way's pin held before the other end said one: a
+    // pin this hello fills holds only what it said.
+    let pinned_ahead = named.as_deref().and_then(|pin| pin.get().cloned());
     let other = greet(
         &mut writing,
         &mut frames,
@@ -1566,10 +1569,11 @@ async fn run_paced(
     // it before the machine linked. The first name said over a way
     // is held to that way after, and was only said all the same; and
     // no link that comes in by a key is one a lend file lends over,
-    // so a key proves no name here. A name booked for a way that
-    // pins none is no more than said either: the pin is what holds
-    // the far end to it.
-    let name_booked = named.is_some() && booked.as_deref() == Some(other.machine.as_str());
+    // so a key proves no name here. Nor is a name booked where the
+    // way's pin didn't hold it before this hello: a pin the hello
+    // fills, or none, held the far end to nothing ahead. A pin that
+    // did has held this hello to the name, or turned it away above.
+    let name_booked = booked.is_some() && pinned_ahead == booked;
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -35362,9 +35366,11 @@ mod tests {
         let tern = || OnceLock::from("tern".to_owned());
         // A name no way pins, the first said over a way that pins it
         // from then, one a way held before that no make booked, and
-        // one said over a way a make booked another name for, its
-        // pin left for the hello to fill, and one said to be booked
-        // over a way that pins none.
+        // one said where a make booked another name, be the pin left
+        // to the hello or held ahead, and one said to be booked over
+        // a way that pins none or whose pin this very hello filled.
+        // No dial builds the last four, as a way that books is pinned
+        // as it dials; the link compares all the same.
         for (named, booked, how) in [
             (None, None, "a name only said"),
             (
@@ -35379,9 +35385,19 @@ mod tests {
                 "a name said where a make booked another",
             ),
             (
+                Some(tern()),
+                Some("osprey"),
+                "a name a way held where a make booked another",
+            ),
+            (
                 None,
                 Some("tern"),
                 "a name said to be booked over a way that pins none",
+            ),
+            (
+                Some(OnceLock::new()),
+                Some("tern"),
+                "a name said to be booked over a way whose pin its hello filled",
             ),
         ] {
             let said = said_to_tern_alone(named, booked).await;
@@ -35411,24 +35427,32 @@ mod tests {
             by: realm("skiff"),
             far: "tern".to_owned(),
         };
-        let working = |connection| Connection {
-            worker: true,
-            ..connection
-        };
-        let said = said_to_tern_let_in_by(proven, handing_tern_alone, working).await;
-        assert_eq!(
-            lent_among(&said),
-            Some(Lent::Refused {
-                status: 403,
-                why: ONLY_SAID.to_owned(),
-            }),
-            "a name a key alone proved is lent nothing by the lend that names it whole"
-        );
-        assert_eq!(
-            handed_among(&said),
-            Some(Hands::taken_back()),
-            "and is handed none of it, the key the entry guards least of all"
-        );
+        // The second: a key stands in for no pin either, where a
+        // booking came with none.
+        for (booked, how) in [
+            (None, "a name a key alone proved"),
+            (Some("tern"), "a name a key proved and no pin held ahead"),
+        ] {
+            let working = move |connection| Connection {
+                worker: true,
+                booked: booked.map(str::to_owned),
+                ..connection
+            };
+            let said = said_to_tern_let_in_by(proven.clone(), handing_tern_alone, working).await;
+            assert_eq!(
+                lent_among(&said),
+                Some(Lent::Refused {
+                    status: 403,
+                    why: ONLY_SAID.to_owned(),
+                }),
+                "{how} is lent nothing by the lend that names it whole"
+            );
+            assert_eq!(
+                handed_among(&said),
+                Some(Hands::taken_back()),
+                "{how} is handed none of it, the key the entry guards least of all"
+            );
+        }
     }
 
     // Where a make of this node's booked the name before the machine
