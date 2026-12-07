@@ -34,9 +34,11 @@
   told neither taking the name as proved, and a lend by prefix, the one kind core writes,
   being its machine's whether its name was proved or only said, each asking whether it was
   proved in one line, every line of theirs that says the word, in letters small or
-  capital, saying it once and in exactly one way read here, a comment in a comment's and
-  code in code's with no comment after it, each way in as many lines as counted and neither
-  file opening a block comment, and the lender's files beside them, tests aside, not saying it,
+  capital, being read, a line of code as one of the lines held here whole, each as many
+  times as counted, and a comment as saying it once in one way of a comment's, each way in
+  as many lines as counted, neither file opening a block comment, the two lines of the main
+  file that hold one's opening read whole, and the lender's files beside them, tests aside,
+  not saying it,
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
@@ -73,7 +75,8 @@
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
   look do otherwise with the one lend chosen, where their callers have the name they ask by and
-  how they know it proved, which
+  how they know it proved, what a line does with whether it proved once it holds that under
+  another name, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,
   how
@@ -82,8 +85,9 @@
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
   by that name, not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, how
-  many it found where a count is off, the first line that says a word other than once in
-  one of its ways and how that line was read, and the first line that takes a file by a path or
+  many it found where a count is off, the first line that says a word and is neither a
+  comment saying it once in one of its ways nor a line of code held whole, with how that
+  line was read, and the first line that takes a file by a path or
   includes one, in four spellings; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
