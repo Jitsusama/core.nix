@@ -317,6 +317,56 @@ mod tests {
         assert_eq!(far().asked, 131_072, "so the next piece reads as further");
     }
 
+    // Our round on #1444 (2026-12-07, F19): an end may ask a file from
+    // its start as often as it likes, and each such ask began it again,
+    // so two asks in turn read as movement without end.
+    #[test]
+    fn a_file_begins_again_only_so_often_at_one_length() {
+        let mut kept = Kept::default();
+        let began = Instant::now();
+        let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
+        let of = |kept: &Kept| {
+            let one = kept.crossing("tern", QUEST)[file.2];
+            (one.asked, one.at)
+        };
+        let mut now = began;
+        let mut pieces = |kept: &mut Kept, len: u64| {
+            for at in [0, 65_536] {
+                now += Duration::from_secs(1);
+                kept.asked(file, (at, at + 65_536, len), now);
+            }
+            now
+        };
+        let first = pieces(&mut kept, 1_000_000);
+        // Its first piece twice, with nothing between, is no crossing
+        // again: it ends where the file had got.
+        let mut alone = Kept::default();
+        alone.asked(file, (0, 65_536, 1_000_000), began);
+        alone.asked(file, (0, 65_536, 1_000_000), first);
+        assert_eq!(of(&alone), (65_536, began), "asked twice, it moved once");
+
+        let mut last = first;
+        // A link that dropped asks it from its start, and may drop again.
+        for again in 1..=2 {
+            last = pieces(&mut kept, 1_000_000);
+            assert_eq!(of(&kept), (131_072, last), "begun again, time {again}");
+        }
+        pieces(&mut kept, 1_000_000);
+        assert_eq!(
+            of(&kept),
+            (131_072, last),
+            "asked from its start once more, it moves nothing: a file going nowhere is still"
+        );
+        // Changed here, it is another file's worth to cross.
+        pieces(&mut kept, 1_200_000);
+        let once_more = pieces(&mut kept, 1_200_000);
+        assert_eq!(
+            of(&kept),
+            (131_072, once_more),
+            "and begins again as before"
+        );
+    }
+
     fn put(at: &Path, text: &str) {
         fs::create_dir_all(at.parent().expect("a file has a folder")).expect("made");
         fs::write(at, text).expect("written");

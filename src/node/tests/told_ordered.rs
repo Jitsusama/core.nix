@@ -1,0 +1,171 @@
+//! Whom a node tells how a carry it carried on ended: the address its
+//! orchestration was claimed by, and the one the session that asked
+//! goes by as it is told, where the node may speak there.
+
+use super::*;
+
+/// A steward's presence, as its harness writes it, going by `address`.
+fn steward_as(store: &Memory, address: &str) {
+    let presence = json!({
+        "session": "s-steward", "addresses": [address],
+        "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
+        "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
+        "orchestratedBy": "WCJQSG", "fence": "strict",
+        "owner": {"pid": P7001, "startTicks": started_at(P7001)},
+    });
+    store.start_here("s-steward", presence, true);
+}
+
+/// Orders HARBOR's carry to tern as the steward's process, with `more`
+/// said beside it, and answers once this node carries it on.
+async fn orders(socket: &Path, more: Value) {
+    asks_below(socket, P7001);
+    let mut ordered = json!({"act": "ordered-carry", "to": "tern",
+                             "why": "skiff is short of memory"});
+    for (field, said) in more.as_object().into_iter().flatten() {
+        ordered[field] = said.clone();
+    }
+    let carried = ask(
+        socket.to_path_buf(),
+        Request::Steer {
+            address: "harbor".to_owned(),
+            steer: ordered,
+            proven: false,
+        },
+    )
+    .await;
+    assert_eq!(
+        carried,
+        Ok(Response::Steered {
+            machine: "skiff".to_owned(),
+            by: Some("WCJQSG".to_owned()),
+            carries_on: true,
+            carries_with: false,
+        }),
+        "ordered as the claim's address, and carried on by this node"
+    );
+}
+
+/// HARBOR's session refuses its carry, as the harness writes it: whole,
+/// beside its name, and renamed into place.
+fn refuses(places: &Path) {
+    let host = rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+    fs::create_dir_all(&handover).expect("its handover");
+    let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                         "at": jiff::Timestamp::now().to_string()});
+    let written = handover.join("s-harbour.refused.json.new");
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+}
+
+/// The groups `store`'s findings of the refused carry went to, in
+/// order, once `most` are there or, where fewer come, a moment after
+/// the first: each address is told in the one pass.
+async fn told_at(store: &Memory, most: usize) -> Vec<String> {
+    let told = || -> Vec<_> {
+        store
+            .message_ids(0)
+            .iter()
+            .filter_map(|id| store.message(id))
+            .filter_map(|body| mesh::message(&body))
+            .filter(|told| told.text.contains("HARBOR refused its carry"))
+            .collect()
+    };
+    tokio::time::timeout(PATIENCE, async {
+        while told().is_empty() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("it is told in time");
+    let settled = tokio::time::timeout(Duration::from_millis(500), async {
+        while told().len() < most {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    });
+    let _ = settled.await;
+    let mut groups: Vec<String> = told()
+        .iter()
+        .flat_map(|one| one.groups.iter().map(ToString::to_string))
+        .collect();
+    groups.sort();
+    groups
+}
+
+/// What holds a node up for a test's length.
+type Held = (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+    Speaking,
+);
+
+/// Skiff's node sharing HARBOR's quest from `dir`, the steward having
+/// claimed its orchestration as WCJQSG; what it answers on, where its
+/// quests lie, and what holds it up.
+async fn claimed(dir: &Path, store: &Memory) -> (PathBuf, PathBuf, Held) {
+    let socket = dir.join("skiff").join("work.sock");
+    let places = dir.join("places");
+    let sharing = Places {
+        quests: places.join("quests"),
+        scratch: places.join("scratch"),
+        home: places.join("home"),
+        state: places.join("state"),
+    };
+    let held = harbour_sharing(
+        store,
+        &socket,
+        (&orchestrations(), &[]),
+        ("strict", STRICT),
+        Some(sharing),
+    )
+    .await;
+    steward_claims(&socket).await;
+    (socket, places, held)
+}
+
+// The same round (F11, F16, F20): the address was read as the carry was
+// ordered, and it ends up to five hours on.
+#[tokio::test]
+async fn an_orderer_renamed_while_its_carry_is_carried_on_is_told_where_it_listens_then() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = claimed(dir.path(), &store).await;
+    orders(&socket, json!({})).await;
+    // Its session goes by another address since it ordered.
+    steward_as(&store, "STWRD9");
+    listed_as(socket.clone(), "s-steward", |one| one.address == "STWRD9").await;
+    refuses(&places);
+    assert_eq!(
+        told_at(&store, 2).await,
+        ["peer.stwrd9", "peer.wcjqsg"],
+        "the address it claimed by, and the one it goes by as the carry ends"
+    );
+}
+
+// The same round (F1, F12, F14, F21): the second address is the first
+// its own presence lists, which the session writes, and the node told
+// it whoever else went by it.
+#[tokio::test]
+async fn an_orderer_listing_an_address_another_goes_by_is_told_at_its_claims_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = claimed(dir.path(), &store).await;
+    let gull = json!({"session": "s-gull", "addresses": ["GULL01"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string()});
+    store.start_here("s-gull", gull, true);
+    listed_as(socket.clone(), "s-gull", |one| one.address == "GULL01").await;
+    steward_as(&store, "GULL01");
+    listed_as(socket.clone(), "s-steward", |one| one.address == "GULL01").await;
+    orders(&socket, json!({})).await;
+    refuses(&places);
+    assert_eq!(
+        told_at(&store, 2).await,
+        ["peer.wcjqsg"],
+        "the node speaks at no address its orderer only says is its own"
+    );
+}

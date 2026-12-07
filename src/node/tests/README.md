@@ -101,6 +101,10 @@ module of its `tests` that shares its helpers:
   quest's open view asked on the node's own socket names who works
   on the quest, and how a machine's cells stand is said there beside
   no record, the log naming the view and never of what.
+- `told_ordered.rs`: whom a node tells how a carry it carried on
+  ended. The address its orchestration was claimed by, once; the one
+  its orderer goes by as the carry ends, where no other session goes
+  by it; and nobody an order or a presence only names.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept
