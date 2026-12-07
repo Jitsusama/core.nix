@@ -317,23 +317,29 @@ laid_more=0
 # than it was laid where the tip named held main when it was read.
 made_again=0
 
-# A train's branch, named `$1`, is deleted by its whole name, so a tag
-# of that short name neither goes in its stead nor has git refuse the
-# delete as unclear. Every lander sweeps, and deletes its own train
-# once landed, so two race to delete one branch: a delete git refuses
-# where the branch is gone after it lost nothing, and nothing is said
-# of it. Until the change after 7 December 2026 the one git refused
-# said so of a branch another had deleted. What git says of a delete
-# that went through is said, as the words of a hook at origin are.
-# Where the branch still stands, git's words are said and `$2` under
-# them. Where origin can't be read after, git's words of the delete
-# are said, then its words of the read, then `$2`, then that whether
-# the branch stands isn't known. The making or landing goes on in
-# each. Only the branch itself, read back, stands: git lists every
-# ref whose name ends as the one asked does.
+# A train's branch, named `$1` and seen at the tip `$2`, is deleted by
+# its whole name, so a tag of that short name neither goes in its
+# stead nor has git refuse the delete as unclear, and only while it
+# stands at `$2`: git itself refuses the delete of one gone or moved
+# since, where asked by the whole name alone it deletes what isn't
+# there and warns of it, and deletes in its stead a tag whose name
+# ends as the branch's does. Such a tag at `$2` itself still goes so.
+# Every lander sweeps, and deletes its own train once landed, so two
+# race to delete one branch: a delete git refuses where the branch
+# is gone after it lost nothing, and nothing is said of it. Until
+# the change after 7 December 2026 the one git refused said so of a
+# branch another had deleted. What git says of a delete that went
+# through is said, as the words of a hook at origin are. Where the
+# branch still stands, git's words are said and `$3` under them.
+# Where origin can't be read after, git's words of the delete are
+# said, then its words of the read, then `$3`, then that whether the
+# branch stands isn't known. The making or landing goes on in each.
+# Only the branch itself, read back, stands: git lists every ref
+# whose name ends as the one asked does.
 drop() {
   local heard listed sha ref stands=""
-  if heard=$(git push -q origin --delete "refs/heads/$1" 2>&1); then
+  if heard=$(git push -q origin --force-with-lease="refs/heads/$1:$2" \
+    --delete "refs/heads/$1" 2>&1); then
     [[ -z ${heard} ]] || echo "${heard}" >&2
     return 0
   fi
@@ -343,12 +349,12 @@ drop() {
     done <<< "${listed}"
     [[ -n ${stands} ]] || return 0
     [[ -z ${heard} ]] || echo "${heard}" >&2
-    echo "$2" >&2
+    echo "$3" >&2
     return 0
   fi
   [[ -z ${heard} ]] || echo "${heard}" >&2
   [[ -z ${listed} ]] || echo "${listed}" >&2
-  echo "$2" >&2
+  echo "$3" >&2
   echo "merge-train: whether $1 still stands isn't known: origin couldn't" \
     "be read after, as git says above." >&2
 }
@@ -367,7 +373,7 @@ sweep() {
     [[ -n ${sha} && ${ref} == refs/heads/train/* ]] || continue
     git cat-file -e "${sha}^{commit}" 2> /dev/null || git fetch -q origin "${sha}"
     if ! git merge-base --is-ancestor "$1" "${sha}"; then
-      drop "${ref#refs/heads/}" \
+      drop "${ref#refs/heads/}" "${sha}" \
         "merge-train: couldn't delete the spent ${ref#refs/heads/}."
     fi
   done <<< "${trains}"
@@ -671,7 +677,7 @@ land_train() {
     echo "merge-train: the push of ${tip:0:12} said it failed, and main is" \
       "${tip:0:12} all the same, so it landed." >&2
   fi
-  drop "train/${tip:0:12}" \
+  drop "train/${tip:0:12}" "${tip}" \
     "merge-train: couldn't delete train/${tip:0:12}; it's spent."
   local carried=""
   if [[ -n ${passed_at} ]]; then
