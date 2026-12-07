@@ -1,5 +1,9 @@
 //! The realm's balance drawn for a person, at each width it keeps to.
+//!
+//! Long because each sentence under the table is said in cases of its
+//! own, and they share the readings and the widths its helpers make.
 
+use super::super::Pack;
 use super::*;
 
 #[test]
@@ -661,5 +665,206 @@ fn a_machine_over_by_its_lively_ceiling_alone_says_so_and_why() {
         load(&shown, "kestrel"),
         load(&unready, "kestrel"),
         "the column is as wide as its longest word, though none stands so:\n{shown}\n{unready}"
+    );
+}
+
+/// A reading of one machine whose machines that cost money and take
+/// work are weighed as `pack` says, each sentence drawn on one line.
+fn packing(pack: Pack) -> String {
+    let mut read = reading(vec![machine("kestrel", 0.3, 2, 0.25)], Some(0.03), vec![]);
+    read.pack = Some(Box::new(pack));
+    said(&read, "work", crate::swarm::WHOLE, false)
+}
+
+/// Three machines weighed whose work fits on one fewer, tern the one
+/// to go first.
+fn three_packing() -> Pack {
+    use super::super::{Emptiest, Pack, Verdict};
+    Pack {
+        machines: 3,
+        weighed: ["kestrel", "osprey", "tern"].map(str::to_owned).to_vec(),
+        roomy: 2,
+        overhead_cores: Some(96),
+        cores: Some(288),
+        cores_taken: Some(41.4),
+        emptiest: Some(Emptiest {
+            machine: "tern".to_owned(),
+            sessions: 2,
+            cores: 96,
+            cores_taken: 4.2,
+        }),
+        verdict: Some(Verdict::OneFewer),
+        ..Pack::default()
+    }
+}
+
+/// Those three, as a sentence names them.
+const THOSE: &str = "the 3 machines that cost money and take work";
+
+// Joel, 5 December 2026: "We need to get way better at bin-packing
+// these machines ... keeping only minimal overhead." Each reading
+// weighs whether the machines that cost money would carry their work
+// on one fewer or want one more, and only its JSON line said so. The
+// reading a person looks at says it under the table, with the figures
+// it stands on, so he sees how tightly his rooms are packed without
+// reading a line of JSON.
+#[test]
+fn the_machines_that_cost_money_say_whether_they_pack() {
+    use super::super::{Emptiest, Pack, Verdict};
+    let three = three_packing();
+    let shown = packing(three.clone());
+    let fewer = format!(
+        "pack: this minute {THOSE} fit on one fewer, tern going first with its 2 sessions; \
+         41 of their 288 cores are taken, with 96 kept free"
+    );
+    assert!(
+        shown.trim_end().ends_with(&fewer),
+        "said last, of this minute alone where no watch looked:\n{shown}"
+    );
+    // One session is one, and a machine's name is its own to say.
+    let mut one_held = three.clone();
+    one_held.emptiest = Some(Emptiest {
+        machine: "te\x1b[31mrn".to_owned(),
+        sessions: 1,
+        cores: 96,
+        cores_taken: 4.2,
+    });
+    let shown = packing(one_held);
+    assert!(
+        shown.contains("going first with its 1 session;") && !shown.contains('\x1b'),
+        "{shown}"
+    );
+    // One more is wanted where less than the overhead is free, which
+    // is said first, or where none of them has room.
+    let mut tight = three.clone();
+    tight.verdict = Some(Verdict::OneMore);
+    tight.cores_taken = Some(250.4);
+    let shown = packing(tight.clone());
+    let wanted = format!(
+        "pack: this minute {THOSE} want one more, since 38 of their 288 cores are free, \
+         fewer than the 96 kept free"
+    );
+    assert!(shown.trim_end().ends_with(&wanted), "{shown}");
+    tight.cores_taken = Some(41.4);
+    tight.roomy = 0;
+    let shown = packing(tight);
+    let roomless = format!(
+        "pack: this minute {THOSE} want one more, since none of them has room; \
+         41 of their 288 cores are taken, with 96 kept free"
+    );
+    assert!(shown.trim_end().ends_with(&roomless), "{shown}");
+    let mut steady = three;
+    steady.verdict = Some(Verdict::AsIs);
+    steady.cores_taken = Some(150.0);
+    let shown = packing(steady);
+    let stays = format!(
+        "pack: this minute {THOSE} stay as they are; \
+         150 of their 288 cores are taken, with 96 kept free"
+    );
+    assert!(shown.trim_end().ends_with(&stays), "{shown}");
+    // One machine alone is said as one.
+    let alone = Pack {
+        machines: 1,
+        weighed: vec!["kestrel".to_owned()],
+        roomy: 1,
+        overhead_cores: Some(96),
+        cores: Some(96),
+        cores_taken: Some(6.0),
+        verdict: Some(Verdict::OneMore),
+        ..Pack::default()
+    };
+    let shown = packing(alone);
+    assert!(
+        shown.trim_end().ends_with(
+            "pack: this minute the 1 machine that costs money and takes work wants one more, \
+             since 90 of its 96 cores are free, fewer than the 96 kept free"
+        ),
+        "{shown}"
+    );
+}
+
+// The same reading: a verdict is of its minute alone, so what a
+// follower's watch holds of it is said after it: held, not held, or
+// not yet, a watch new to its run naming no machine.
+#[test]
+fn what_a_watch_holds_of_the_pack_is_said_after_its_verdict() {
+    use super::super::{Verdict, VerdictHeld};
+    let held = |verdict, readings, taken| {
+        let mut followed = three_packing();
+        followed.held = Some(VerdictHeld {
+            verdict,
+            machine: None,
+            readings,
+            taken,
+        });
+        packing(followed)
+    };
+    for (shown, after) in [
+        (
+            held(Some(Verdict::OneFewer), 9, None),
+            "with 96 kept free; held, said so in 9 of the last 10 readings",
+        ),
+        (
+            held(None, 5, None),
+            "with 96 kept free; not held, said so in 5 of the last 10 readings",
+        ),
+        (
+            held(None, 4, Some(4)),
+            "with 96 kept free; not held yet, this watch having taken 4 of the 10 readings \
+             it holds one fewer on",
+        ),
+    ] {
+        assert!(
+            shown.contains("pack: this minute") && shown.trim_end().ends_with(after),
+            "{after}:\n{shown}"
+        );
+    }
+}
+
+// The same reading: never a guess. While a machine weighed doesn't
+// say its figures there is no verdict, and each is named with what it
+// lacks; and a reading that weighs none says nothing of it.
+#[test]
+fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
+    use super::super::{Lacks, Pack, Unsaid};
+    let unsaid = Pack {
+        machines: 3,
+        weighed: ["kestrel", "osprey", "tern"].map(str::to_owned).to_vec(),
+        roomy: 2,
+        overhead_cores: Some(96),
+        unsaid: vec![
+            Unsaid {
+                machine: "kestrel".to_owned(),
+                lacks: vec![Lacks::FreshFacts, Lacks::Room],
+            },
+            Unsaid {
+                machine: "tern".to_owned(),
+                lacks: vec![
+                    Lacks::BusyShare,
+                    Lacks::Cores,
+                    Lacks::RunsInHand,
+                    Lacks::Memory,
+                ],
+            },
+        ],
+        ..Pack::default()
+    };
+    let shown = packing(unsaid);
+    let lacking = format!(
+        "pack: no verdict this minute on {THOSE}, since kestrel doesn't say fresh facts, \
+         a room; tern doesn't say how busy its cores are, its cores, \
+         what its runs in hand take, its memory"
+    );
+    assert!(shown.trim_end().ends_with(&lacking), "{shown}");
+    let none = said(
+        &reading(vec![machine("kestrel", 0.3, 2, 0.25)], Some(0.03), vec![]),
+        "work",
+        crate::swarm::WHOLE,
+        false,
+    );
+    let empty = packing(Pack::default());
+    assert!(
+        !none.contains("pack:") && !empty.contains("pack:"),
+        "{none}\n{empty}"
     );
 }
