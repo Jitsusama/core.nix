@@ -248,33 +248,23 @@ class Turns:
             self.at += self.step
         return pressed
 
+    # With nothing changing a row is drawn afresh only as the list scrolls to it, so why one was
+    # is in where the selection stood against the band the keys keep to, and in how many rows
+    # stood whole in view. Agents at 1.5 drew 12 in a frozen turn with the list composed 0 times
+    # in 0 refreshes (net, c35db312, 2026-12-07), and the run said neither.
     def went(self, began: Json, afresh: int) -> str:
-        """Say where a turn's selection began and ended, and which rows the list then held.
-
-        With nothing changing a row is drawn afresh only as the list scrolls to it, so why one
-        was is in where the selection stood against the band the keys keep to, and in how many
-        rows stood whole in view. Agents at 1.5 drew 12 in a frozen turn with the list composed
-        0 times in 0 refreshes (net, c35db312, 2026-12-07), and the run said neither.
-        """
+        """Say where a turn's selection began and ended, and which rows the list then held."""
         ended = self.desktop.showing()
         laid = cast("Json", json.loads(self.desktop.as_account("qs ipc call launcher laidOut")))
-        top = laid["inside"]["y"]
-        foot = top + laid["inside"]["height"]
-        built = [row["at"] for row in laid["rows"]]
         # A pixel's leeway each end, the rounding of where Qt lays a row.
-        whole = [
-            row["at"]
-            for row in laid["rows"]
-            if row["band"] >= top - 1 and row["band"] + laid["rowTall"] <= foot + 1
-        ]
-
-        def span(rows: list[int]) -> str:
-            return f"{min(rows)} to {max(rows)}" if rows else "none"
-
+        top, foot = laid["inside"]["y"] - 1, laid["inside"]["y"] + laid["inside"]["height"] + 1
+        built = [row["at"] for row in laid["rows"]]
+        whole = [r["at"] for r in laid["rows"] if top <= r["band"] <= foot - laid["rowTall"]]
+        spans = [f"{min(rows)} to {max(rows)}" if rows else "none" for rows in (whole, built)]
         return (
             f"{'frozen' if self.frozen else 'changing'} from row {began['current']} of "
             f"{began['count']} to row {ended['current']} of {ended['count']}, {afresh} drawn "
-            f"afresh, leaving rows {span(whole)} whole in view of {span(built)} built"
+            f"afresh, leaving rows {spans[0]} whole in view of {spans[1]} built"
         )
 
     def turn(self) -> None:

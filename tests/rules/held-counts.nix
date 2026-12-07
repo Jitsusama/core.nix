@@ -62,7 +62,12 @@
 # then raised by 27 on 7 December for the disk guard's store test saying
 # why when its wait fails: it twice waited out five minutes on a loaded
 # machine with nothing in the log to tell a slow listing from a held path,
-# and what tells is read from the machine only then.
+# and what tells is read from the machine only then, then by 17 that day
+# for the held arrow's test saying how each turn went: where the
+# selection began and ended and which rows stood whole in view. Its
+# frozen turn drew rows afresh on the net with the list composed no
+# times, the run said neither, and only a VM's shell under niri lays the
+# list out to be asked; the lines come back out with that flake's mend.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -79,7 +84,7 @@
   held = {
     duplicated-lines = 10750;
     suppressions = 564;
-    vm-test-lines = 46020;
+    vm-test-lines = 46037;
   };
   setOn = {
     duplicated-lines = "2026-12-06";
