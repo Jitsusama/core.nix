@@ -773,9 +773,9 @@ expect merges "${poise_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a taking back of the head's own commit, short named, other code beside, is spared"
 # A branch or a tag named as a taking back names its commit is read
-# ahead of any sha, and neither spares nor counts by its name: the
-# taking back is held by what it undid, here a commit of its head's
-# own.
+# ahead of any sha, and spares nothing by its name: where it names
+# no commit main held, the taking back is held by what it undid,
+# here a commit of its head's own.
 git checkout -q -B head "${plinthed}"
 echo "a trip" >> src/share/ledger.rs
 git add src/share/ledger.rs
@@ -1051,6 +1051,24 @@ pass "${repare_tip}"
 expect refuses "${repare_tip}" \
   "${repare:0:12} says it takes back ${pared:0:12}, ${other} ${braced:0:12}" \
   "and one whose words name the merge in under seven, the folder left to another"
+# A tag that names a commit main held counts by its name as a sha
+# does, the folder left to another commit.
+git tag fade "${snagged}"
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q -m "Take one back" -m "This reverts commit fade."
+git checkout -q "${unsnag}" -- src/share
+tare=$(commit "the snag out by hand, its merge named by a tag")
+tests_kept "${tare}"
+tared=$(lands "${braced}" "${tare}")
+retare=$(taken_back "${tared}" "${tared}")
+retare_tip=$(laid "${tared}" "${retare}")
+pass "${retare_tip}"
+expect refuses "${retare_tip}" \
+  "${retare:0:12} says it takes back ${tared:0:12}, ${other} ${braced:0:12}" \
+  "and one whose words name the merge by a tag"
+git tag -d fade > /dev/null
 # Every commit a taking back names is asked, not the first alone:
 # one that names a commit main never held ahead of the break.
 git checkout -q -B back "${both}"
@@ -1167,8 +1185,8 @@ pass "${recurt_tip}"
 expect refuses "${recurt_tip}" \
   "${recurt:0:12} says it takes back ${curted:0:12}, ${other} ${both:0:12}" \
   "a taking back that names its commit in under seven counts"
-# A head cut before the last main that held the folder, which took
-# back a commit of its own there, counts too: the gate can't tell
+# A head cut before the main the folder came to stand so at, which
+# took back a commit of its own there, counts too: the gate can't tell
 # it from one that took back a twin of a change main holds, so the
 # way back from it pays the tests.
 git checkout -q -B head "${cracked}"
@@ -1376,6 +1394,80 @@ git push -q -f origin "${undo}:main"
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${forth_tip}" \
   "git couldn't read src/share at ${broke:0:12}" \
   "a git that fails reading a folder main held is no yes and no refusal"
+git push -q -f origin "${broke}:main"
+# A merge that leaves the folder as main held it is read all the
+# same: a head cut before the folder came to stand so, which took
+# back a commit of its own there, can't be told from one that took
+# back a twin of a change main holds, whatever its merge left.
+git checkout -q -B head "${hushed}"
+echo "a lapse" >> src/share/ledger.rs
+git add src/share/ledger.rs
+stroll=$(commit "a lapse, cut before")
+git revert --no-edit "${stroll}" > /dev/null
+unstroll=$(git rev-parse HEAD)
+echo "and other code" >> src/other.rs
+git add src/other.rs
+roam=$(commit "other code, beside a lapse taken back, cut before")
+roamed=$(lands "${chipped}" "${roam}")
+if ! git diff --quiet "${chipped}" "${roamed}" -- src/share; then
+  echo "FAIL the merge of the case below leaves src/share as main held it" >&2
+  failed=1
+fi
+unroam=$(taken_back "${roamed}" "${chipped}")
+unroam_tip=$(laid "${roamed}" "${unroam}")
+pass "${unroam_tip}"
+words="${unroam:0:12} says it takes back ${chipped:0:12}, ${other} ${plinthed:0:12},"
+words+=" by ${unstroll:0:12}, a taking back ${roamed:0:12} brought,"
+expect refuses "${unroam_tip}" "${words}" \
+  "a merge that left the folder be, from a head cut before it came, is read all the same"
+# A taking back that lands while main still holds the folder as it
+# came is held against the last main to hold it so, not the first:
+# a break taken back and laid again in one head, and the laying
+# taken back by the next, is main going back from the folder the
+# first head left as it was.
+tests_kept "${chip}"
+git push -q -f origin "${culled}:main"
+recull=$(taken_back "${culled}" "${culled}")
+recull_tip=$(laid "${culled}" "${recull}")
+pass "${recull_tip}"
+words="${recull:0:12} says it takes back ${culled:0:12}, ${other} ${chipped:0:12},"
+words+=" by ${cull:0:12}, a taking back ${culled:0:12} brought,"
+expect refuses "${recull_tip}" "${words}" \
+  "a laying taken back that the last main to hold the folder held counts by its name"
+# A slip taken back after the line beside it changed is held
+# against its commit with those lines beside both, so it isn't
+# found, and counts.
+git checkout -q -B head "${plinthed}"
+echo "a slip" >> src/share/ledger.rs
+git add src/share/ledger.rs
+slid=$(commit "a slip, beside a line about to change")
+printf '%s\n' "a ledger, said anew" "a slip" > src/share/ledger.rs
+git add src/share/ledger.rs
+commit "the ledger said anew" > /dev/null
+echo "a ledger, said anew" > src/share/ledger.rs
+git add src/share/ledger.rs
+git commit -q -m "Take a slip back" -m "This reverts commit ${slid}."
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+shuffle=$(commit "what was meant, after a slip beside a line that changed")
+tests_kept "${shuffle}"
+shuffled=$(lands "${plinthed}" "${shuffle}")
+settle=$(taken_back "${shuffled}" "${shuffled}")
+settle_tip=$(laid "${shuffled}" "${settle}")
+pass "${settle_tip}"
+expect refuses "${settle_tip}" \
+  "${settle:0:12} says it takes back ${shuffled:0:12}, ${other} ${plinthed:0:12}" \
+  "a slip taken back after the line beside it changed counts"
+# What the shell tells git of the lines a patch keeps, or of how a
+# path is matched, changes nothing of a slip spared.
+git push -q -f origin "${wobbled}:main"
+spared="${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}"
+GIT_DIFF_OPTS=--unified=0 expect merges "${steady_tip}" "${spared}" \
+  "a head's own slip taken back is spared whatever lines the shell has git keep"
+GIT_LITERAL_PATHSPECS=1 expect merges "${steady_tip}" "${spared}" \
+  "and where the shell has git match a path by its letters alone"
+GIT_NOGLOB_PATHSPECS=1 expect merges "${steady_tip}" "${spared}" \
+  "or read no pattern"
 git push -q -f origin "${broke}:main"
 # A git that fails reading green has said neither, so the gate judges
 # nothing.
