@@ -171,12 +171,6 @@ const MOVES: &str = "hjklwbeWBE0$";
 /// a line can say.
 const MOST: u32 = 99_999;
 
-/// The most squares of a cell's name, or of what he typed, that a note
-/// says. The line says a note's first part whole or not at all, so one
-/// said at its full length would be left unsaid on a narrow line, and
-/// the key that wrote it would seem not to have been taken.
-pub const NAMED: usize = 24;
-
 /// What a key did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {

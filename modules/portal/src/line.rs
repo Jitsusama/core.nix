@@ -26,10 +26,12 @@
 //! whole, and are never drawn over what's at their left. A note is
 //! what the line has to say for the moment and is gone at his next
 //! key, whichever key wrote it, so with no room for it beside where
-//! he is its fewest words are said without that. A note with no room
-//! even so leaves the line as it reads with none, where he is and
-//! all, and a note at rest has the line to itself: the one said there
-//! names the chord to Normal in its own words.
+//! he is its fewest words are said without that, and with no room
+//! even so they are cut at a whole word, since a note may hold what
+//! he typed and be longer than any line. A note with no room for a
+//! dozen squares of it leaves the line as it reads with none, where
+//! he is and all, and a note at rest has the line to itself: the one
+//! said there names the chord to Normal in its own words.
 //!
 //! Long because what gives way to what is tested here beside it, a
 //! width of window at a time.
@@ -103,6 +105,10 @@ pub struct Says<'a> {
     /// joins: what a key with no meaning here would do instead, or the
     /// commands that could finish the one being typed.
     pub note: Option<&'a [String]>,
+    /// Whether the note is said whole or not at all, as the leader's
+    /// verbs are: half of them would name a verb as though it were
+    /// the only one. Any other note with no room is cut short.
+    pub whole: bool,
 }
 
 /// The squares kept clear between the line's two sides.
@@ -151,8 +157,8 @@ struct Given {
 /// The steps taken before the stuck count gives way.
 const STEPS: u8 = 3;
 
-/// The fewest squares a command line's note is cut down to: in fewer
-/// it's left unsaid, a word or two of a name saying nothing.
+/// The fewest squares a note is cut down to: in fewer it's left
+/// unsaid, a word or two of it saying nothing.
 const LEAST: usize = 12;
 
 fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
@@ -401,16 +407,6 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     let taken = spans_width(&left) + if left.is_empty() { 0 } else { GAP };
     let free = room.saturating_sub(taken);
     let whole = held_to(right, free);
-    // A command line's note may be the name of the cell Tab wrote on
-    // it by its address: cut short it still says which cell that is,
-    // where nothing would leave the address alone to choose by.
-    if whole.is_empty()
-        && free >= LEAST
-        && let (Mode::Command(_), Some([said, ..])) = (says.mode, says.note)
-    {
-        let muted = Style::inked(theme.ink("muted"));
-        return (left, vec![(cut(said, free), muted)]);
-    }
     if whole.is_empty() && says.note.is_some() {
         // A note is gone at his next key and where he is can be read
         // again then: short of room for both, the note's fewest words
@@ -421,8 +417,20 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         if !alone.is_empty() {
             return (left, alone);
         }
-        // A note with no room to be said takes nothing's place: the
-        // line says what it would with none.
+        // Too long even so, as one that holds what he typed or a
+        // cell's name may be at any width, it's cut at a whole word:
+        // its first words still say what became of his key, and the
+        // name of the cell Tab wrote on a command line by its address
+        // still says which cell that is.
+        if free >= LEAST
+            && !says.whole
+            && let Some([said, ..]) = says.note
+        {
+            let muted = Style::inked(theme.ink("muted"));
+            return (left, vec![(cut(said, free), muted)]);
+        }
+        // A note with no room for that much takes nothing's place:
+        // the line says what it would with none.
         let unsaid = Says {
             note: None,
             ..*says
@@ -439,8 +447,9 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
 }
 
 /// The right side in the room the left leaves it: whole, or not at all,
-/// since half a count, a mark alone or a note's first word says less
-/// than nothing.
+/// since half a count or a mark alone says less than nothing. A note
+/// too long for the room is cut by the line itself, which knows its
+/// first part from the rest.
 fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
     if spans_width(&right) <= room {
         right
@@ -531,6 +540,7 @@ mod tests {
             place: None,
             onward: Some(("Alt+n", "next")),
             note: None,
+            whole: false,
         }
     }
 
@@ -659,8 +669,10 @@ mod tests {
                 "{columns} columns name the chord twice, or not at all"
             );
         }
-        // A note with no room at all leaves the line as with none.
-        assert_eq!(at(22, &waiting).trim_start(), "W 7 need you");
+        // Short of room for its first part it's cut at a whole word,
+        // and a note with no room at all leaves the line as with none.
+        assert_eq!(at(22, &waiting).trim_start(), "typing is dropped\u{2026}");
+        assert_eq!(at(12, &waiting).trim_start(), "W 7");
     }
 
     #[test]
@@ -1117,20 +1129,71 @@ mod tests {
         );
         // A search gone round an end says so in one part, written by
         // the key that moved him: it too is said without where he is,
-        // and with no room for it the line is the match's and the
-        // counts' again.
+        // then cut at a whole word, and with no room for a dozen
+        // squares of it the line is the match's again.
         let round = ["search hit BOTTOM, continuing at TOP".to_owned()];
         let wrapped = Says {
             note: Some(&round),
             ..says
         };
         assert_eq!(
-            [53, 52, 43, 42].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
+            [53, 52, 43, 42, 19, 18].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
             [
                 "2 of 17 \u{b7} search hit BOTTOM, continuing at TOP",
                 "search hit BOTTOM, continuing at TOP",
                 "search hit BOTTOM, continuing at TOP",
-                "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck",
+                "search hit BOTTOM, continuing at\u{2026}",
+                "search hit\u{2026}",
+                "2 of 17",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_note_too_long_for_the_line_is_cut_at_a_whole_word_unless_it_s_said_whole() {
+        // What he typed may be longer than any line: a search that
+        // found nothing, and a command the portal doesn't have.
+        let missed = ["Pattern not found: the gate that builds on a room".to_owned()];
+        let says = Says {
+            note: Some(&missed),
+            ..standing_on(Standing::Moving)
+        };
+        assert_eq!(
+            [56, 55, 30, 19, 18].map(|columns| parted(&at(columns, &says)).1.to_owned()),
+            [
+                "Pattern not found: the gate that builds on a room",
+                "Pattern not found: the gate that builds\u{2026}",
+                "Pattern not found:\u{2026}",
+                "Pattern not\u{2026}",
+                "W 7 \u{b7} ! 2",
+            ]
+        );
+        // Only its first part is cut: what could be done instead is
+        // gone before a word of what was done is.
+        let unknown = [
+            "no command write the whole of this down".to_owned(),
+            ":q closes".to_owned(),
+        ];
+        let says = Says {
+            note: Some(&unknown),
+            ..says
+        };
+        assert_eq!(
+            parted(&at(40, &says)).1,
+            "no command write the whole\u{2026}"
+        );
+        // The leader's verbs are said whole or not at all.
+        let verbs = ["b back \u{b7} f find \u{b7} n next \u{b7} x close".to_owned()];
+        let says = Says {
+            note: Some(&verbs),
+            whole: true,
+            ..says
+        };
+        assert_eq!(
+            [41, 40].map(|columns| parted(&at(columns, &says)).1.to_owned()),
+            [
+                "b back \u{b7} f find \u{b7} n next \u{b7} x close",
+                "W 7 need you \u{b7} ! 2 stuck"
             ]
         );
     }

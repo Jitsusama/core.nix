@@ -5,29 +5,23 @@
 use std::io::Write;
 
 use crossterm::style::Color;
-use terminal_kit::layout::cut;
 
 use super::Window;
 use crate::cell::Lit;
 use crate::frame::{Looks, Style};
-use crate::modes::{NAMED, Seek};
+use crate::modes::Seek;
 use crate::seek::{End, Found};
 
 impl<Out: Write> Window<Out> {
     /// Searches the cell's screen, and says on the line what his
     /// editor would say of the search: that nothing matches, or that
-    /// it went round an end, each in Vim's own words for it. A pattern
-    /// is said as far as a note says a name: the line says a note whole
-    /// or not at all, so a long one said whole would leave a search
-    /// that found nothing looking like a key that wasn't taken.
+    /// it went round an end, each in Vim's own words for it.
     pub(super) fn seeks(&mut self, seek: &Seek) {
         let says = match self.joined.seek(seek) {
             Some(Found::At(Some(End::Bottom))) => "search hit BOTTOM, continuing at TOP".to_owned(),
             Some(Found::At(Some(End::Top))) => "search hit TOP, continuing at BOTTOM".to_owned(),
-            Some(Found::Nowhere(said)) => {
-                format!("Pattern not found: {}", cut(&said, NAMED))
-            }
-            Some(Found::Unread(said)) => format!("Not a pattern: {}", cut(&said, NAMED)),
+            Some(Found::Nowhere(said)) => format!("Pattern not found: {said}"),
+            Some(Found::Unread(said)) => format!("Not a pattern: {said}"),
             Some(Found::Unsought) => "No previous regular expression".to_owned(),
             Some(Found::At(None)) | None => return,
         };

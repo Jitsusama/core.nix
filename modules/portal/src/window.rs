@@ -622,8 +622,9 @@ impl<Out: Write> Window<Out> {
         let row = self.rows - 1;
         // The leader's verbs are named in a float once it has waited,
         // and on the line where the window has no room for one.
-        // There they're one part, said whole or not at all: half of
-        // them would name a verb as though it were the only one.
+        // There they're one part, said whole or not at all as no other
+        // note is: half of them would name a verb as though it were
+        // the only one.
         let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
         let verbs = unfloated.then(|| [verbs::on_a_line().join(&line::separator(&self.theme))]);
         // A cell he didn't name that has yet to draw has the keys in
@@ -646,6 +647,7 @@ impl<Out: Write> Window<Out> {
                 .map(<[String; 1]>::as_slice)
                 .or(self.modes.note.as_deref())
                 .or(waits.as_deref()),
+            whole: verbs.is_some(),
         };
         let typing = line::draw(&mut frame, row, &says, &self.theme);
         frame.caret = match self.modes.mode {
@@ -4252,6 +4254,46 @@ mod tests {
     }
 
     #[test]
+    fn what_he_typed_too_long_to_say_back_is_cut_and_not_left_unsaid() {
+        let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // Each note is wider than the window's 60 columns: left unsaid,
+        // Return would seem a key the portal hadn't taken.
+        let cases = [
+            (
+                "/the gate that builds on a room was never here",
+                "Pattern not found: the gate that builds on a room\u{2026}",
+            ),
+            (
+                "/a(nd a pattern too long to be read as one",
+                "Not a pattern: a(nd a pattern too long to be read as\u{2026}",
+            ),
+            (
+                ":write the whole of this screen down to a file somewhere",
+                "no command write the whole of this screen down\u{2026}",
+            ),
+            (
+                ":q and then a good deal more than fits on so narrow a line",
+                "trailing characters: and then a good deal more than\u{2026}",
+            ),
+        ];
+        for (typed, said) in cases {
+            opened.type_in(typed);
+            opened.press(KeyCode::Enter, KeyModifiers::NONE);
+            assert_eq!(sides(&opened.rows()[7]), (" NOR", said), "{typed}");
+        }
+        // Where it has the room it's said whole, as his editor says it.
+        let mut wide = opened_in("echo ready; sleep 30", (100, 8));
+        wide.until("ready");
+        wide.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        wide.type_in(cases[0].0);
+        wide.press(KeyCode::Enter, KeyModifiers::NONE);
+        let whole = "Pattern not found: the gate that builds on a room was never here";
+        assert_eq!(at_right(&wide.rows()[7]), whole);
+    }
+
+    #[test]
     fn normal_searches_the_cell_as_vim_does_and_says_of_it_what_vim_would() {
         let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
         opened.until("end");
@@ -4303,15 +4345,6 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(stands(&opened), (0, 1));
         assert_eq!(at_right(&opened.rows()[7]), "Pattern not found: zz");
-        // A long one is said as far as a name is, not left unsaid.
-        opened.type_in("/the gate that builds on a room was never here");
-        opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        let cut = "Pattern not found: the gate that builds\u{2026}";
-        assert_eq!(at_right(&opened.rows()[7]), cut);
-        opened.type_in("/a(nd a pattern too long to be read as one");
-        opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        let cut = "Not a pattern: a(nd a pattern too long\u{2026}";
-        assert_eq!(at_right(&opened.rows()[7]), cut);
         // `:noh` puts the matches out until the pattern is sought again.
         opened.type_in("?tw");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
