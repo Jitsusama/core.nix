@@ -1184,6 +1184,35 @@ PATH="${work}/unshown:${PATH}" rode refuses \
   "a tip main's copy of the gate couldn't be shown for is said as not judged" \
   land "${unshown}"
 points refs/heads/main "${west}" "and nothing lands, no gate having run"
+# A git that ends 1 under the gate ends as the gate's refusal does,
+# and is none: the gate says it judged nothing and ends 4, so the train
+# says the tip wasn't judged. Until the change after 7 December 2026
+# the gate ended 1 there, and a tip made again was told no build would
+# change it.
+mkdir "${work}/listless"
+printf '#!%s\n' "${BASH}" > "${work}/listless/git"
+cat >> "${work}/listless/git" << LISTLESS
+if [[ \$1 == ls-tree ]]; then
+  echo "fatal: the tree can't be listed" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+LISTLESS
+chmod +x "${work}/listless/git"
+PATH="${work}/listless:${PATH}" rode refuses \
+  "the gate ended 4 without judging ${unshown:0:12}" \
+  "a tip git ended 1 under the gate for is said as not judged" land "${unshown}"
+points refs/heads/main "${west}" "and nothing lands"
+west=$(moves "${west}")
+PATH="${work}/listless:${PATH}" rode refuses "the gate ended 4 without judging" \
+  "nor is a tip made again that git ended 1 under the gate for" land "${unshown}"
+if [[ ${said} == *"no build of its checks would change that"* \
+  || ${said} != *"land ${unshown} again"* ]]; then
+  echo "FAIL and it is told to land the tip that passed again, not that no" \
+    "build would help: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
 
 # Main moves while the gate judges a tip that held it: the push that
 # would land refuses rather than force, main keeps what came first, and
