@@ -172,7 +172,7 @@ fn own_name(hostname: &[u8]) -> String {
 }
 
 /// What one node's answer says to the sorter.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Answered {
     /// A call is on on a machine but this one.
     call: bool,
