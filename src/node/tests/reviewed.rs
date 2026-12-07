@@ -34,10 +34,9 @@ fn stood(claims: &[&str]) -> (tempfile::TempDir, PathBuf, Shared<Memory>) {
         },
         to_dial,
     );
-    shared
-        .lock()
-        .state
-        .set_sessions(vec![on_quest("s-claims", "KESTRL1", "skiff", "idle", QUEST)]);
+    shared.lock().state.set_sessions(vec![on_quest(
+        "s-claims", "KESTRL1", "skiff", "idle", QUEST,
+    )]);
     assert!(
         shared
             .forages
@@ -104,8 +103,12 @@ async fn a_review_asked_elsewhere_is_fed_to_the_cell_claiming_it_where_the_table
 
     // Said, its claimed change is fed once, and one no quest claims
     // is fed to nobody.
-    shared.feed_once(&receptors, &[Github, Slack, Reviews]).await;
-    shared.feed_once(&receptors, &[Github, Slack, Reviews]).await;
+    shared
+        .feed_once(&receptors, &[Github, Slack, Reviews])
+        .await;
+    shared
+        .feed_once(&receptors, &[Github, Slack, Reviews])
+        .await;
     assert_eq!(lines(&shared), [asked("reviews", 12)]);
 }
 

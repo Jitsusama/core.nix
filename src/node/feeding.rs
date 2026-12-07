@@ -30,11 +30,17 @@ use crate::stimuli::{self, Table};
 use crate::store::Store;
 use crate::wire::Draft;
 
-/// The sources whose receptors keep items to feed: GitHub's and Slack's,
-/// the reviews asked of the person, and calls', the calls a summary is
-/// written of, in the order they're fed, a later one deferring to what an
-/// earlier one fed.
-const FED_BY: [Source; 3] = [Source::Github, Source::Slack, Source::Calls];
+/// The sources whose receptors keep items to feed: GitHub's, the
+/// reviews receptor's and Slack's, the reviews asked of the person, and
+/// calls', the calls a summary is written of, in the order they're fed,
+/// a later one deferring to what an earlier one fed, but for the first
+/// two, which are [`asks_itself`].
+const FED_BY: [Source; 4] = [
+    Source::Github,
+    Source::Reviews,
+    Source::Slack,
+    Source::Calls,
+];
 
 /// The sources fed from: those that keep items, of those the person's
 /// table `says`, so a source the table leaves out feeds no cell either.
@@ -42,11 +48,21 @@ fn feeding_sources(says: impl Fn(Source) -> bool) -> Vec<Source> {
     FED_BY.into_iter().filter(|source| says(*source)).collect()
 }
 
+/// Whether `source`'s receptor reads a host of changes for what that
+/// host itself asks of the person, as GitHub's and the reviews
+/// receptor's do, where Slack's reads a message that links to one.
+fn asks_itself(source: Source) -> bool {
+    matches!(source, Source::Github | Source::Reviews)
+}
+
 /// Whether `one` is fed before `other` in [`FED_BY`], so `other` defers
-/// to what `one` fed: a source not in it is fed before none.
+/// to what `one` fed: a source not in it is fed before none, and of
+/// two that each [`asks_itself`] neither defers, since an item names
+/// no host and one name in their two files is two changes.
 fn fed_before(one: Source, other: Source) -> bool {
     let at = |source| FED_BY.iter().position(|each| *each == source);
-    matches!((at(one), at(other)), (Some(one), Some(other)) if one < other)
+    !(asks_itself(one) && asks_itself(other))
+        && matches!((at(one), at(other)), (Some(one), Some(other)) if one < other)
 }
 
 /// How often the node looks again without being told: a new cell, or a
@@ -109,7 +125,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             // said to its cell once. Only a later source defers: GitHub's
             // own asking, a review asked again included, is never held back
             // by a Slack message still naming the change, which can stay
-            // unread long after the review it asked for is done. A source
+            // unread long after the review it asked for is done; and the
+            // reviews receptor's never by GitHub's, nor GitHub's by it,
+            // since theirs are changes of two hosts. A source
             // not read (its receptor off, its file unsound) holds nothing
             // back, since its feedings are never pruned until it's read
             // again; at worst its change is said once more meanwhile.
