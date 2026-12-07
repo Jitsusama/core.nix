@@ -149,7 +149,10 @@ pub(super) fn why(
 /// link sends it what its sessions can use, and nothing here notes
 /// what it sent. A worker that says it links none, as one too old
 /// to say, is judged as any machine's line is; so is a line due
-/// after the worker said it links that machine no longer.
+/// after the worker said it links that machine no longer, once its
+/// record says so, which is as it next says more of itself, as each
+/// keep does ([`link`]'s end writes a record gaining a link as it
+/// hears it, and one losing a link then).
 pub(super) fn past_its_worker(
     linked: &[String],
     address: &str,
