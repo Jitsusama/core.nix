@@ -427,6 +427,20 @@ fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() 
          {neither:?} {:?}",
         state.runs_refused_for
     );
+    // One row that may be refused for it holds it, whatever the rows
+    // beside it read as: here one whose why went unread, with another's.
+    let said_again = Value::from(NOW + 600);
+    state.runs_refused_for.insert(why.to_owned(), said_again);
+    let mixed = asked(&[
+        ask("r", "WORK02", "-", 120, "no room takes 64 cores"),
+        ask("q", "WORK01", "-", 120, "-"),
+    ]);
+    let one_holds = runs::lines(&scene.look(NOW + 900), &mixed, &mut state);
+    assert!(
+        one_holds.is_empty() && state.runs_refused_for.contains_key(why),
+        "a row whose why went unread, beside one with another why, let go of a why said: \
+         {one_holds:?}"
+    );
 }
 
 // A key kept as said at a time yet to come, as a clock set back leaves
