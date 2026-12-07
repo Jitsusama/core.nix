@@ -77,7 +77,7 @@ pub struct Through {
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
     /// When the carry began, before any session was told: a refusal
-    /// older than this is an earlier carry's.
+    /// saying a time before this is an earlier carry's.
     began: jiff::Timestamp,
     /// The hash of each done file as [`Hands::done`] last read it, by
     /// session: what a start's mark says the start was of, whatever
@@ -1004,9 +1004,10 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 }
 
 /// The refusals in `handover` written since `since`, by session: each
-/// file changed since, saying a time since, whose session is the one
-/// its name gives. One changed before is passed over unread, whatever
-/// it holds. One changed since that can't be read is passed over this
+/// file changed since ([`changed_since`]), saying a time since, whose
+/// session is the one its name gives. One changed before is passed
+/// over unread, whatever it holds. One changed since that can't be read
+/// is passed over this
 /// time and read again at the next look, so a refusal caught half
 /// written still gives its reason once whole, though the harness writes
 /// each whole, beside it and renamed into place. One that names another
@@ -1048,13 +1049,24 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
         .map(|one| one.why))
 }
 
-/// Whether the file at `path` is there and changed since `since`.
+/// How far behind the clock a file's change time may be stamped: the
+/// kernel stamps it from its tick, up to a tick behind the clock a
+/// carry's start is read from, and some filesystems keep whole seconds,
+/// or two.
+const STAMPED_BEHIND: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
+
+/// Whether the file at `path` is there and changed since `since`, or
+/// within [`STAMPED_BEHIND`] before it: a refusal written as its
+/// carry began may be stamped before that start, and read as changed
+/// before it would be passed over at every look. So the
+/// change time only spares reading what an earlier carry left, and the
+/// time a refusal says is what tells whose it is.
 fn changed_since(path: &Path, since: jiff::Timestamp) -> bool {
     fs::metadata(path)
         .and_then(|file| file.modified())
         .ok()
         .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| changed >= since)
+        .is_some_and(|changed| since.duration_since(changed) <= STAMPED_BEHIND)
 }
 
 /// The refusal at `path`, named for `session`: nothing while it can't be
@@ -3818,6 +3830,92 @@ mod tests {
                 why: "it holds a lease".to_owned(),
             }],
             "dated from when the session was told, they read it"
+        );
+    }
+
+    // A run of the 356th main (7 December): a file's change time is
+    // stamped from the kernel's tick, up to a tick behind the clock a
+    // carry's start is read from, so a refusal written within that tick
+    // was passed over at every look and its carry waited out its hour.
+    #[test]
+    fn a_refusal_stamped_a_tick_behind_the_clock_is_still_this_carrys() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let path = handover.join("s-quick.refused.json");
+        fs::write(
+            &path,
+            r#"{"session": "s-quick", "why": "a lease", "at": "2026-11-15T16:00:00.0002Z"}"#,
+        )
+        .expect("a refusal");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(began) - Duration::from_millis(1)))
+            .expect("stamped a tick behind the clock");
+        assert_eq!(
+            refusals(handover, began).expect("read"),
+            [Refused {
+                session: "s-quick".to_owned(),
+                why: "a lease".to_owned(),
+            }],
+            "it says a time since the carry began, so it is this carry's"
+        );
+        assert_eq!(
+            refused(
+                handover,
+                "s-quick",
+                began,
+                &Unreadable::default(),
+                |error| { panic!("its refusal reads: {error}") }
+            ),
+            Some("a lease".to_owned()),
+            "and whoever asks how the carry stands reads it so too"
+        );
+    }
+
+    #[test]
+    fn what_an_earlier_carry_left_is_not_this_carrys_however_lately_it_changed() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let stamped = |path: &Path, before: Duration| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .and_then(|file| file.set_modified(SystemTime::from(began) - before))
+                .expect("stamped before the carry");
+        };
+        let read = |session: &str| {
+            refused(handover, session, began, &Unreadable::default(), |error| {
+                panic!("{session}'s refusal was read: {error}")
+            })
+        };
+        // Changed a tick before, and saying a time before the carry.
+        let earlier = handover.join("s-earlier.refused.json");
+        fs::write(
+            &earlier,
+            r#"{"session": "s-earlier", "why": "a lease", "at": "2026-11-15T15:59:59.9995Z"}"#,
+        )
+        .expect("an earlier refusal");
+        stamped(&earlier, Duration::from_millis(1));
+        assert_eq!(
+            (refusals(handover, began).expect("read"), read("s-earlier")),
+            (Vec::new(), None),
+            "the time it says is before this carry, so it is an earlier one's"
+        );
+        // Changed three seconds before, and naming another session.
+        let odd = handover.join("s-odd.refused.json");
+        fs::write(
+            &odd,
+            r#"{"session": "s-other", "why": "a lease", "at": "2026-11-15T16:00:01Z"}"#,
+        )
+        .expect("another's name");
+        stamped(&odd, Duration::from_secs(3));
+        assert_eq!(
+            (refusals(handover, began).expect("read"), read("s-odd")),
+            (Vec::new(), None),
+            "one changed well before is passed over unread, so it stops no carry"
         );
     }
 
