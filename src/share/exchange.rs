@@ -467,7 +467,7 @@ impl Places {
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        self.take_as_judged(from, id, judged, false)
+        self.marking(from, id, judged, false).make()
     }
 
     /// Marks quest `id`'s handover as taken from `from` as
@@ -491,7 +491,7 @@ impl Places {
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        self.take_as_judged(from, id, judged, true)
+        self.marking(from, id, judged, true).make()
     }
 
     /// Marks quest `id`'s handover as taken from `from` for one
@@ -2177,14 +2177,6 @@ impl Drop for Gifts {
     fn drop(&mut self) {
         // One that can't be let go by name goes as the handle closes.
         let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
-    }
-}
-
-impl std::ops::Deref for Gifts {
-    type Target = fs::File;
-
-    fn deref(&self) -> &fs::File {
-        &self.0
     }
 }
 
@@ -23843,7 +23835,7 @@ mod tests {
             .expect("held, as a person's word holds them");
         // As a child started meanwhile keeps it until it runs its
         // own program.
-        let copy = held.try_clone().expect("a copy of its handle");
+        let copy = held.0.try_clone().expect("a copy of its handle");
         drop(held);
         places
             .take_for_a_carry_as_judged("tern", QUEST, None)
@@ -23887,6 +23879,36 @@ mod tests {
             .take_for_a_carry_as_judged("tern", QUEST, None)
             .expect("marked once they are free");
         assert!(marked(), "the mark is made holding them");
+    }
+
+    // Council 000050, 7 December 2026: no test failed where a mark
+    // waited a part of a person's wait again, as it did when it was
+    // made on the thread a node serves on.
+    #[test]
+    fn a_carrys_mark_is_refused_only_once_a_persons_whole_wait_is_spent() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let wait = Duration::from_secs(1);
+        gifts_wait_here(wait);
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        let began = Instant::now();
+        let refused = places
+            .marking("tern", QUEST, None, false)
+            .make()
+            .expect_err("the gifts are another's for as long as it waits");
+        let waited = began.elapsed();
+        assert!(
+            waited >= wait,
+            "it waits the whole of what a person's word waits: {waited:?}"
+        );
+        let said = refused.to_string();
+        assert!(
+            said.contains("still holds this machine's gifts after 1 seconds"),
+            "and says how long that was: {said}"
+        );
+        drop(held);
     }
 
     // Council 000086, 7 December 2026, on a taking back held against
@@ -23987,8 +24009,7 @@ mod tests {
     fn a_carrys_mark_rides_out_a_brief_hold_of_the_gifts() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
-        // An end waits a fiftieth of this: five seconds here, which no
-        // load outlasts.
+        // The mark waits this long at most, which no load outlasts.
         gifts_wait_here(Duration::from_secs(250));
         let (holds, held) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
