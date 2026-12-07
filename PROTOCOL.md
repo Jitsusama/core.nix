@@ -11242,7 +11242,8 @@ let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
 every ten minutes while it hands nothing. A link that comes up with
 nothing to hand sends one too. A cut is read before the file, so it
 takes back what was handed whatever the file says. A file that can't
-be read, or that names two lends for the machine, says nothing of
+be read, or that says the machine's longest `prefix` twice, says
+nothing of
 whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. Each says why in the
@@ -11420,9 +11421,13 @@ sealed as `declared.json` is, read again at every lend:
 answers each lend the other machine asks by it, and a node started
 without one refuses every lend 403. A machine is known by its link's
 name, which a worker reached by `--via` says itself in its first hello,
-so a `prefix` trusts the machines its provider makes. A lend is
-refused 403 for a
-machine cut off, one no `prefix` starts or more than one does, a
+so a `prefix` trusts the machines its provider makes. Of the `vms`
+whose `prefix` starts a machine's name the one with the longest is
+that machine's lend, and the rest say nothing of it, so an entry
+naming one machine whole stands beside the entry its provider's
+machines share. A lend is refused 403 for a
+machine cut off, one no `prefix` starts or whose longest is said by
+more than one entry, a
 budget asked that isn't the machine's, a method but `POST` or `GET`,
 or a path not one of `paths`, nor below one of them ending `/*`
 (a path names only itself, since below one a model serves can lie
