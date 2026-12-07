@@ -1713,6 +1713,17 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 kit-base kit-gone "0 red first, 1 pin that passed before." \
   "a test's file a test commit removed leaves a pin a pin"
+# A `test` commit that takes a file of code away touches code, though
+# an earlier one of the change touched that file's tests alone:
+git checkout -q -b code-gone main
+unit '    use super::*;' '    // more'
+commit 'test(unit): more in its tests'
+git rm -q src/unit.rs
+commit 'test(unit): and the file goes'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main code-gone "touches src/unit.rs, which isn't a test's alone" \
+  "a file of code a test commit removed sets every pin aside"
 # Twelve lines said of a failed pin are said whole, and thirteen
 # are cut by one:
 git checkout -q -b pin-red-twelve pin-red
