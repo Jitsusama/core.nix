@@ -1250,6 +1250,7 @@ ShellRoot {
     // tray alone would show. Read a turn later and never through For
     // You's rows, which let go themselves as they're asked.
     function latelyShut() {
+        waiting = "Desktop let go while shut";
         now.openedAt = Number.POSITIVE_INFINITY;
         Notices.history = [shutCritical(1)];
         const whole = [now.toDoCount, ForYouHolds.count];
@@ -1281,6 +1282,7 @@ ShellRoot {
             return;
         now.givenLeaves({});
         Notices.history = [];
+        waiting = "";
         Qt.exit(0);
     }
 
@@ -4025,6 +4027,7 @@ ShellRoot {
             readAt: new Date().toISOString() });
         const wasHistory = Notices.history;
         const wasLive = Notices.live;
+        const wasHeld = theLauncher.held;
         const wasOpenedAt = now.openedAt;
         const key = "on:waiting:desktop";
         now.openedAt = Number.POSITIVE_INFINITY;
@@ -4045,15 +4048,14 @@ ShellRoot {
         expect("Desktop in For You says Clear It alone for d, with a way back for u",
             dReads === '["Clear It ending function"]', dReads);
         const cleared = above().operands()[0];
-        const unreadWas = JSON.stringify(Notices.history);
+        const unreadWas = Notices.marked;
         cleared.run();
         // Placed again as his next step asks, it stays where he put it.
         now.replaceLately();
         steps.push(says());
-        const unreadIs = JSON.stringify(Notices.history);
-        expect("Clear It reads none of its notices",
-            unreadIs === unreadWas && below().side === "1 to read",
-            JSON.stringify([unreadWas, unreadIs, below().side]));
+        expect("Clear It asks for none of its notices to be read",
+            Notices.marked === unreadWas && below().side === "1 to read",
+            JSON.stringify([unreadWas, Notices.marked, below().side]));
         const belowReads = below()?.operands().length ?? -1;
         expect("in Now's own rows it says nothing for d", belowReads === 0, belowReads);
         // A critical notice that wasn't there: back, with both.
@@ -4067,9 +4069,14 @@ ShellRoot {
         const clearIt = () => above()?.operands()[0]?.run();
         clearIt();
         steps.push(says());
-        // The one it went out for, said again in place: the same id and
-        // time, new words, so it's one that wasn't there.
+        // The one it went out for, said again in place, new words under
+        // the same id and time, is the same notice: it stays out, as one
+        // counting its minutes down must. Raised again, as one that tells
+        // something new is, it's one that wasn't there.
         Notices.history = [readNow(critical(2, "Disk full")), critical(1, "Battery at 2%")];
+        steps.push(says());
+        Notices.history = [readNow(critical(2, "Disk full")),
+            Object.assign(critical(1, "Battery at 2%"), { raisedAt: cameAt })];
         steps.push(says());
         clearIt();
         steps.push(says());
@@ -4084,32 +4091,44 @@ ShellRoot {
             [true, false, 3, 3, "3", true, "3 to do", "Disk full \u00b7 2 more"],
             [true, false, 2, 2, "2", true, "2 to do", "Battery at 5% \u00b7 1 more"],
             [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
+            [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
             [true, false, 2, 2, "2", true, "2 to do", "Battery at 2% \u00b7 1 more"],
             [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
             [true, false, 2, 2, "2", true, "2 to do", "Battery at 2% \u00b7 1 more"],
             [false, true, 0, 0, "0", false, "nothing now", ""]];
         expect("Desktop taken out of For You with d stands in Now's rows, off every count "
-            + "and home's row, back on a critical notice new or said anew, or on u",
+            + "and home's row, out still as its notice is said again in place, back on a "
+            + "critical notice new or raised again, or on u",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
-        // Its notice read while the launcher is open, the row stays in For
-        // You until the next opening and still goes on d; u puts it back
-        // there, though nothing critical is left to place it.
-        now.givenLeaves({});
-        Notices.history = [critical(1, "Battery at 5%")];
-        now.openedAt = Number.POSITIVE_INFINITY;
-        now.openedAt = Date.now() - 1000;
-        Notices.history = [readNow(critical(1, "Battery at 5%"))];
-        const spent = above().operands()[0];
-        const stands = [above() !== null];
-        spent.run();
-        stands.push(above() !== null);
-        spent.undo();
-        stands.push(above() !== null);
-        expect("u puts Desktop back in For You though its notice was read since d",
-            JSON.stringify(stands) === "[true,false,true]", JSON.stringify(stands));
-        // Its card up, the row stays in For You and goes on d by that
-        // notice too, so the card put away doesn't bring back the row he
-        // cleared for it.
+        // Taken out, then its notice read while the launcher is open: u
+        // puts it back in For You, where it stood when he pressed d, though
+        // nothing critical is left to place it. Standing inside Desktop
+        // under Now's own rows, u leaves it where he is.
+        const stood = within => {
+            now.givenLeaves({});
+            Notices.history = [critical(1, "Battery at 5%")];
+            now.openedAt = Number.POSITIVE_INFINITY;
+            now.openedAt = Date.now() - 1000;
+            const spent = above().operands()[0];
+            const stands = [above() !== null];
+            spent.run();
+            Notices.history = [readNow(critical(1, "Battery at 5%"))];
+            stands.push(above() !== null);
+            theLauncher.held = within;
+            spent.undo();
+            stands.push(above() !== null);
+            theLauncher.held = wasHeld;
+            return JSON.stringify(stands);
+        };
+        const undone = [stood(wasHeld), stood([{ row: { from: now, key: "on" } },
+            { row: { key: key, forYou: { source: "desktop" } } }])];
+        expect("u puts Desktop back in For You though its notice was read since d, but not "
+            + "from under him while he stands inside it in Now's rows",
+            JSON.stringify(undone) === '["[true,false,true]","[true,false,false]"]',
+            JSON.stringify(undone));
+        // Its card up, a notice isn't among what the count holds, so the
+        // row cleared then is kept by none: the card put away unread
+        // brings it back, rather than leave out one he may not have seen.
         now.givenLeaves({});
         Notices.history = [critical(1, "Battery at 5%")];
         now.openedAt = Number.POSITIVE_INFINITY;
@@ -4118,8 +4137,8 @@ ShellRoot {
         above().operands()[0].run();
         Notices.live = {};
         const carded = [above() !== null, now.toDoCount, ForYouHolds.count];
-        expect("Desktop cleared while its notice's card was up stays out once the card rests",
-            JSON.stringify(carded) === "[false,0,0]", JSON.stringify(carded));
+        expect("Desktop cleared while its notice's card was up is back once the card rests",
+            JSON.stringify(carded) === "[true,1,1]", JSON.stringify(carded));
         now.givenLeaves({});
         Notices.live = wasLive;
         Notices.history = wasHistory;
@@ -4459,14 +4478,16 @@ ShellRoot {
         const slackActs = inForYou().find(row => row.key === "on:slack").operands();
         const slackClear = slackActs[slackActs.length - 1];
         const slackCounted = now.toDoCount;
-        const slackSays = [slackClear?.name, slackActs.filter(act => act.act === "ending").length];
+        const slackWanted = ["Open It, Mark It Read, Clear It", 1, false, true, -1, true, 0];
+        const slackSays = [slackActs.map(act => act.name).join(", "),
+            slackActs.filter(act => act.act === "ending").length];
         slackClear.run();
         slackSays.push(keysOf(inForYou()).includes("on:slack"),
             keysOf(now.everything()).includes("on:slack"), now.toDoCount - slackCounted);
         slackClear.undo();
         slackSays.push(keysOf(inForYou()).includes("on:slack"), now.toDoCount - slackCounted);
         expect("Slack's row in For You goes on d by Clear It, off the count, and u puts it back",
-            JSON.stringify(slackSays) === JSON.stringify(["Clear It", 1, false, true, -1, true, 0]),
+            JSON.stringify(slackSays) === JSON.stringify(slackWanted),
             JSON.stringify(slackSays));
         // Slack's daemon answering, its notices stand for nothing in its
         // row, but a critical one still counts, so its row comes too.

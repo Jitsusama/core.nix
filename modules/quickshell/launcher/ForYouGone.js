@@ -129,14 +129,17 @@ const HELD = "on:waitingOnYou:kind:";
 // about mail lifts Desktop.
 const LATELY = "on:waitingOnYou:lately:";
 
-// The name a critical notice is kept by: its id, when it came, and a
-// digest of what it says, never the words themselves. A sender may say
-// an open notice again in place, new words under the same id and time
-// (the notices daemon's arrive), and that is one that wasn't there, as
-// is one a store begun afresh gives an old id again.
+// The name a critical notice is kept by: its id, when it came and when
+// it was last raised, none of its words. A store begun afresh gives an
+// old id again at another time, and a notice that tells something new
+// while it's open is said again under its id and raised (Notices.qml's
+// raise), so each of those is one that wasn't there. One said again in
+// place and not raised is the same notice, as the notices daemon holds
+// it, its place and whether it's read staying: the shell's own count
+// their minutes down that way (Arrivals.qml's follow), and a row he
+// cleared mustn't come back at every tick.
 function noticeNamed(notice) {
-    const words = `${notice?.summary ?? ""}\n${notice?.body ?? ""}`;
-    return `${notice?.id} ${notice?.at ?? ""} ${Qt.md5(words)}`;
+    return `${notice?.id} ${notice?.at ?? ""} ${notice?.raisedAt ?? ""}`;
 }
 
 // The key one of Lately's rows is kept out of For You by, for its source.

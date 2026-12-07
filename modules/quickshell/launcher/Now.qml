@@ -2898,28 +2898,15 @@ Provider {
         if (!lately && !kinds)
             return;
         const held = kinds ? heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone) : {};
-        givenLeaves(ForYouGone.heldStanding(gone,
-            lately ? Object.assign(held, latelyHeld()) : held));
-    }
-    // What each of Lately's rows holds, by the key it's taken out by: its
-    // source's critical notices unread.
-    function latelyHeld() {
-        const held = {};
-        for (const source of Lately.SOURCES)
+        // One of Lately's rows holds its source's critical notices unread.
+        for (const source of lately ? Lately.SOURCES : [])
             held[ForYouGone.latelyKey(source)] = latelyNames(latelyCriticalWhole, source);
-        return held;
+        givenLeaves(ForYouGone.heldStanding(gone, held));
     }
-    // As a notice comes or goes only Lately's rows are asked, since the
-    // bands hold none of it: a kind's row is kept as it is (heldStanding
-    // keeps a key it isn't told of), so no line the notices daemon sends
-    // asks what Agents holds. This is the one let-go that runs with the
-    // launcher shut, where the tray alone says the count.
-    onLatelyCriticalWholeChanged: Qt.callLater(provider.latelyLetGo)
-    function latelyLetGo() {
-        const gone = givenGone;
-        if (ForYouGone.anyLately(gone))
-            givenLeaves(ForYouGone.heldStanding(gone, latelyHeld()));
-    }
+    // As a notice comes or goes too, since the bands hold none of it: the
+    // one let-go that runs with the launcher shut, where the tray alone
+    // says the count.
+    onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
     // How many things the tray counts sit inside rows he took out, which
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
@@ -3291,8 +3278,8 @@ Provider {
         return up;
     }
     // The names a source's critical notices unread are kept by, each
-    // saying what it says (ForYouGone.js's noticeNamed), so one said again
-    // in place with new words is one that wasn't there.
+    // saying when it came and was last raised (ForYouGone.js's
+    // noticeNamed), so one raised again is one that wasn't there.
     function latelyNames(whole, source) {
         return (whole?.[source] ?? []).map(ForYouGone.noticeNamed);
     }
@@ -3306,17 +3293,18 @@ Provider {
     // stands in For You saying no ending of its own, so the one row at
     // For You's top that took no d goes on it too (Joel, 2026-12-06).
     // Clear It takes it out of For You at once, back among Now's own rows
-    // with nothing read, and u puts it back. It's kept by every critical
-    // notice of its source unread as he presses, one whose card is up
-    // among them: the row stays in For You while its card is up, and the
-    // card put away mustn't bring back the row he cleared for it.
+    // with nothing read, and u puts it back. It's kept by the critical
+    // notices the count holds as he presses, none whose card is up: one
+    // live and off its rest may never have been drawn, the line showing
+    // one at a time, so its card put away brings the row back rather
+    // than leave a notice he never saw out of every count.
     function latelyOperands(source, row) {
         const own = row.nested === true || typeof row.verbs !== "function" ? [] : row.verbs() ?? [];
         if (latelyPlaced[source] !== true || ForYouGone.endsItself(row, own))
             return own;
         const key = ForYouGone.latelyKey(source);
         const taking = gone => ForYouGone.heldTaken(gone, key,
-            provider.latelyNames(provider.criticalUnread([]), source));
+            provider.latelyNames(provider.latelyCriticalWhole, source));
         return own.concat([clearIt(key, taking, out => provider.latelyMoved(source, out))]);
     }
     // Out, one of Lately's rows leaves For You now, not at the next opening
@@ -3334,12 +3322,8 @@ Provider {
     }
     // Each source's critical notices unread, whether or not he took its
     // row out of For You.
-    readonly property var latelyCriticalWhole: Hearing.reader("Now's critical held after",
-        () => provider.criticalUnread(
-            Object.keys(Notices.live).filter(id => !(id in Notices.resting))))
-    // Each source's critical notices unread whose card isn't up, `onScreen`
-    // the ids of those up.
-    function criticalUnread(onScreen) {
+    readonly property var latelyCriticalWhole: Hearing.reader("Now's critical held after", () => {
+        const onScreen = Object.keys(Notices.live).filter(id => !(id in Notices.resting));
         // Only the critical are weighed (Holding.js's held), a few of
         // the hundreds kept, so the rest are passed over first.
         const of = Lately.held(Notices.history.filter(
@@ -3349,7 +3333,7 @@ Provider {
             up[source] = Holding.held({ notices: of[source] ?? [], onScreen: onScreen })
                 .notices;
         return up;
-    }
+    })
     // Where Lately's rows stand. While the launcher is open a row comes
     // into For You when one of its notices turns critical, so what For
     // You counts it lists, but not while Joel stands inside that row or
