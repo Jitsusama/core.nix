@@ -456,7 +456,7 @@ fn work_that_wont_freeze_again_after_it_did_is_told_again_though_no_starts_were_
     here.stuck.clear();
     assert_eq!(
         told(&mut here, 4),
-        ["none of agents' work is left unfrozen"],
+        ["none of agents' work systemd lists as running is left unfrozen"],
         "the look that freezes it says so, as the journal's last word on it would \
          otherwise be that it couldn't be frozen"
     );

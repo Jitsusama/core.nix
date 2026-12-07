@@ -416,10 +416,10 @@ fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent(
         let refused = asked("stop-all-1", &[realm]);
         let mut told = |tended: &Tended, minute: u64| tending.lines(tended, minute * MINUTE);
         let first = "line 1 of at most 4 in the last hour";
-        let spent: usize = (0..5)
+        let lines: usize = (0..5)
             .map(|minute| told(&fails(minute), minute).len())
             .sum();
-        assert_eq!(spent, 4, "five ways of failing in an hour cost four lines");
+        assert_eq!(lines, 4, "five ways of failing in an hour cost four lines");
         let plain = told(&refused, 10);
         let after = told(&fails(11), 11);
         assert!(
@@ -431,10 +431,10 @@ fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent(
              fail after it are told, the hour's four starting over: the journal's last \
              word on them would otherwise be that they are refused: {plain:?} {after:?}"
         );
-        let spent: usize = (12..15)
+        let lines: usize = (12..15)
             .map(|minute| told(&fails(minute), minute).len())
             .sum();
-        assert_eq!(spent, 3, "which three more ways of failing spend again");
+        assert_eq!(lines, 3, "which three more ways of failing spend again");
         let warned = told(&refused, 15);
         let after = told(&fails(16), 16);
         assert!(
@@ -445,11 +445,11 @@ fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent(
             "as they are told after the warning that something keeps letting them \
              go, which says they are refused too: {warned:?} {after:?}"
         );
-        let spent: usize = (17..20)
+        let lines: usize = (17..20)
             .map(|minute| told(&fails(minute), minute).len())
             .sum();
         assert!(
-            spent == 3 && told(&refused, 20) == [stand] && told(&fails(21), 21).is_empty(),
+            lines == 3 && told(&refused, 20) == [stand] && told(&fails(21), 21).is_empty(),
             "a warning the hour holds back starts nothing over: the look says they \
              stand refused and that more of their failing goes untold, and the hour's \
              lines stay four"
@@ -482,7 +482,10 @@ fn work_that_couldnt_be_held_is_rationed_through_the_looks_between_asks() {
         ("work's list", "agents' work is listed again"),
         ("timers' list", "agents' timers are listed again"),
         ("timers", "none of agents' timers is left running"),
-        ("work's freeze", "none of agents' work is left unfrozen"),
+        (
+            "work's freeze",
+            "none of agents' work systemd lists as running is left unfrozen",
+        ),
     ] {
         let unheld = Tended {
             unheld: vec![Unheld {

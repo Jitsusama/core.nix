@@ -2,6 +2,7 @@
 //! again, and the looks that say nothing of it.
 
 use super::*;
+use crate::pause::standing::{Asked, gather};
 
 /// What a tend couldn't hold of `what`.
 fn fails(what: &str) -> Unheld {
@@ -55,26 +56,26 @@ fn a_look_where_what_it_rests_on_fails_says_nothing_of_what_couldnt_be_held() {
         (
             "work's freeze",
             "work's list",
-            "none of agents' work is left unfrozen",
+            "none of agents' work systemd lists as running is left unfrozen",
             "agents' work is listed again",
         ),
         (
             "work's freeze",
             "work",
-            "none of agents' work is left unfrozen",
+            "none of agents' work systemd lists as running is left unfrozen",
             "none of agents' work or timers started since the stop is left unnoted",
         ),
         (
             "starts in late",
             "record",
             "agents' starts in late stand refused",
-            "what a stop notes of agents' starts is written again",
+            "what a stop notes of agents' starts can be written again",
         ),
         (
             "starts",
             "record",
             "agents' starts stand refused",
-            "what a stop notes of agents' starts is written again",
+            "what a stop notes of agents' starts can be written again",
         ),
     ] {
         let mut tending = Tending::default();
@@ -112,12 +113,12 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
         (
             "work's freeze",
             "timers' list",
-            "none of agents' work is left unfrozen",
+            "none of agents' work systemd lists as running is left unfrozen",
         ),
         (
             "work's freeze",
             "timers",
-            "none of agents' work is left unfrozen",
+            "none of agents' work systemd lists as running is left unfrozen",
         ),
         (
             "timers",
@@ -150,12 +151,12 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
         (
             "record",
             "starts in late",
-            "what a stop notes of agents' starts is written again",
+            "what a stop notes of agents' starts can be written again",
         ),
         (
             "record",
             "work",
-            "what a stop notes of agents' starts is written again",
+            "what a stop notes of agents' starts can be written again",
         ),
         (
             "starts in late",
@@ -193,12 +194,39 @@ fn what_is_held_again_is_said_only_where_it_was_looked_at_and_told() {
         "a look between two asks says timers are held again, looked at as they are in \
          every look, and nothing of starts or the record, which it didn't ask"
     );
+    for after in [asked("stop-all-2", &[]), Tended::default()] {
+        let mut tending = Tending::default();
+        tending.lines(&failing(&["timers"]), 0);
+        assert_eq!(
+            tending.lines(&after, 2000),
+            Vec::<String>::new(),
+            "another stop standing in the first's place, or none, as after a resume \
+             that starts them, says nothing of what the first couldn't hold: {:?}",
+            after.stood
+        );
+    }
     let mut tending = Tending::default();
     tending.lines(&failing(&["timers"]), 0);
-    assert!(
-        tending.lines(&asked("stop-all-2", &[]), 2000).is_empty()
-            && tending.lines(&Tended::default(), 4000).is_empty(),
-        "another stop standing, or none, says nothing of what the first couldn't hold"
+    let beside = Tended {
+        stood: ["stop-all-1", "stop-all-2"].map(str::to_owned).to_vec(),
+        ..Tended::default()
+    };
+    assert_eq!(
+        tending.lines(&beside, 2000),
+        vec!["none of agents' timers is left running".to_owned()],
+        "a stop said beside the first, which still stands, leaves the end of what the \
+         first couldn't hold said: the journal's last word would otherwise be that it \
+         couldn't"
+    );
+    let mut tending = Tending::default();
+    tending.lines(&failing(&["a thing unknown"]), 0);
+    let ended = tending.lines(&asked("stop-all-1", &[]), MINUTE);
+    let back = tending.lines(&failing(&["a thing unknown"]), 2 * MINUTE);
+    assert_eq!(
+        (ended, back),
+        (Vec::new(), vec![told_of("a thing unknown", 1)]),
+        "the end of a thing no words are kept for goes unsaid, never said as a realm's \
+         starts standing refused, and it is told afresh if it comes back"
     );
     let mut tending = Tending::default();
     let ways: Vec<Tended> = (0..5)
@@ -235,38 +263,84 @@ fn what_is_held_again_is_said_only_where_it_was_looked_at_and_told() {
 }
 
 #[test]
-fn starts_refused_in_the_look_that_couldnt_refuse_them_end_on_refused() {
-    // Two stops asking in one look: the first's ask of a realm times
-    // out, and the second's is taken.
+fn two_stops_asking_in_one_look_leave_each_realm_its_last_word() {
     for realm in ["late", ""] {
         let what = starts_of(realm);
-        let both = Tended {
-            unheld: vec![fails(&what), fails("starts in work")],
-            ..asked("stop-all-1", &[realm])
+        let failed = || Asked {
+            listed: true,
+            failed: vec![fails(&what), fails("starts in work")],
+            ..Asked::default()
         };
-        let mut tending = Tending::default();
-        let told = tending.lines(&both, 0);
+        let refused = || Asked {
+            listed: true,
+            refused: vec![realm.to_owned()],
+            ..Asked::default()
+        };
+        // The first stop's ask of the realm times out, and the second's
+        // is taken.
+        let mut look = waiting("stop-all-1");
+        gather(&mut look, failed());
+        gather(&mut look, refused());
+        let told = Tending::default().lines(&look, 0);
         assert!(
-            told.len() == 2
+            look.asked_starts
+                && told.len() == 2
                 && told[0].starts_with("refused agents' starts again")
                 && told[1] == told_of("starts in work", 1),
-            "a realm refused in the look that also failed to refuse it is told as \
-             refused and not as open, which would be the journal's last word on it; \
-             another realm's failure is still told: {told:?}"
+            "a realm refused after the look failed to refuse it is told as refused and \
+             not as open, which would be the journal's last word on it; another realm's \
+             failure is still told: {told:?}"
         );
-        let told = tending.lines(&both, MINUTE);
-        assert!(
-            told.len() == 1 && told[0].starts_with("<4>refused agents' starts again"),
-            "as it is where the refusal is the warning that something keeps letting \
-             them go: {told:?}"
+        // The first's is taken, something lets the starts go, and the
+        // second's fails.
+        let mut look = waiting("stop-all-1");
+        gather(&mut look, refused());
+        gather(&mut look, failed());
+        let told = Tending::default().lines(&look, 0);
+        assert_eq!(
+            (look.refused.len(), told),
+            (0, vec![told_of(&what, 1), told_of("starts in work", 1)]),
+            "a realm whose ask fails after the look refused it is told as open, as it \
+             was left"
         );
+        // Both are taken, the starts let go in between.
+        let mut look = waiting("stop-all-1");
+        gather(&mut look, refused());
+        gather(&mut look, refused());
+        assert_eq!(
+            look.refused,
+            [realm],
+            "and one refused twice in a look is told refused once"
+        );
+    }
+}
+
+#[test]
+fn starts_refused_where_the_warning_is_held_back_still_end_what_was_told_of_them() {
+    for realm in ["late", ""] {
+        let what = starts_of(realm);
+        let refused = asked("stop-all-1", &[realm]);
+        let mut tending = Tending::default();
+        let plain = tending.lines(&refused, 0);
+        let warned = tending.lines(&refused, MINUTE);
+        let open = tending.lines(&failing(&[&what]), 2 * MINUTE);
         assert!(
-            tending.lines(&both, 2 * MINUTE).is_empty(),
-            "and where that warning is held back, since they are refused all the same"
+            plain.len() == 1
+                && warned.len() == 1
+                && warned[0].starts_with("<4>refused agents' starts again")
+                && open == [told_of(&what, 1)],
+            "starts refused, refused again as a warning and then failing are each \
+             told: {plain:?} {warned:?} {open:?}"
+        );
+        assert_eq!(
+            tending.lines(&refused, 3 * MINUTE),
+            vec![format!("agents' {what} stand refused")],
+            "refused again while the warning is held back, they are said to stand \
+             refused: the journal's last word would otherwise be that they are open"
         );
         let mut tending = Tending::default();
         tending.lines(&failing(&[&what]), 0);
-        let told = tending.lines(&asked("stop-all-1", &[realm]), MINUTE);
+        let told = tending.lines(&refused, MINUTE);
         assert!(
             told.len() == 1 && told[0].starts_with("refused agents' starts again"),
             "starts told as refused again aren't said to stand refused beside it: \

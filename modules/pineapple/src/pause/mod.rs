@@ -414,9 +414,7 @@ pub fn tend(
             tended.froze.extend(again.paused);
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
-                tended.refused.extend(asked.refused);
-                tended.unheld.extend(asked.failed);
-                tended.asked_starts |= asked.listed;
+                standing::gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {

@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::unanswered;
-use super::{Plan, RETRY_MS, Runs, Unheld, couldnt, names, reach, units, write_paused};
+use super::{Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, reach, units, write_paused};
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -282,6 +282,25 @@ pub(super) fn hold_starts(
     Some(asked)
 }
 
+/// Adds what one stop's ask of agents' starts came to, `asked`, to
+/// what the look `tended` so far, keeping each realm's last word where
+/// two stops ask in one look: starts refused after an ask of them
+/// failed are told as refused alone, since the failure told after
+/// would leave the journal's last word that they are open, and an ask
+/// of them that fails after they were refused, as where something let
+/// them go in between, is told as that alone.
+pub(super) fn gather(tended: &mut Tended, asked: Asked) {
+    let fails = |realm: &String| asked.failed.iter().any(|one| one.what == starts_of(realm));
+    tended
+        .refused
+        .retain(|realm| !fails(realm) && !asked.refused.contains(realm));
+    let refused = |what: &str| asked.refused.iter().any(|realm| starts_of(realm) == what);
+    tended.unheld.retain(|one| !refused(&one.what));
+    tended.refused.extend(asked.refused);
+    tended.unheld.extend(asked.failed);
+    tended.asked_starts |= asked.listed;
+}
+
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
 
@@ -318,19 +337,27 @@ pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
 }
 
 /// What is said once a look that looked at `what` that couldn't be
-/// held finds it held, in words that hold however that came about: a
-/// unit that wouldn't freeze may have ended, and starts that couldn't
-/// be refused may have been refused by another.
-pub(super) fn held_again(what: &str) -> String {
-    match what {
-        WORK => "none of agents' work or timers started since the stop is left unnoted".to_owned(),
-        WORK_LISTED => "agents' work is listed again".to_owned(),
-        TIMERS_LISTED => "agents' timers are listed again".to_owned(),
-        TIMERS => "none of agents' timers is left running".to_owned(),
-        FROZEN => "none of agents' work is left unfrozen".to_owned(),
-        RECORD => "what a stop notes of agents' starts is written again".to_owned(),
-        starts => format!("agents' {starts} stand refused"),
-    }
+/// held finds it held, in words that hold however that came about and
+/// claim no more than the look showed: a unit that wouldn't freeze may
+/// have ended, starts that couldn't be refused may have been refused by
+/// another, and a record written at this look is not each write that
+/// failed made again. None for a thing this doesn't know, which is
+/// neither of those nor a realm's starts as [`starts_of`] names them,
+/// so its end goes unsaid rather than said in words about another.
+pub(super) fn held_again(what: &str) -> Option<String> {
+    let held = match what {
+        WORK => "none of agents' work or timers started since the stop is left unnoted",
+        WORK_LISTED => "agents' work is listed again",
+        TIMERS_LISTED => "agents' timers are listed again",
+        TIMERS => "none of agents' timers is left running",
+        FROZEN => "none of agents' work systemd lists as running is left unfrozen",
+        RECORD => "what a stop notes of agents' starts can be written again",
+        starts if starts == "starts" || starts.starts_with("starts in ") => {
+            return Some(format!("agents' {starts} stand refused"));
+        }
+        _ => return None,
+    };
+    Some(held.to_owned())
 }
 
 /// What the starts of `realm`, mycelium's own as the empty name, are
