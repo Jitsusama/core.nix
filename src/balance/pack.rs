@@ -1391,6 +1391,53 @@ mod tests {
         );
     }
 
+    // Joel, 5 December 2026: "We need to get way better at
+    // bin-packing these machines". One room of thirty-one saying no
+    // runs in hand left home no verdict for any of them (7 December
+    // 2026: twenty were silent, each for a keeper a start had ended
+    // or a link's end from an old image). Those that say are weighed
+    // among themselves, a silent one counted as no room and no load
+    // and never the one to go.
+    #[test]
+    fn those_that_say_pack_on_one_fewer_though_another_is_silent() {
+        let machines = [
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            silent(machine("kestrel", 0, 0.0, 40, 0)),
+        ];
+        assert_eq!(
+            pack(&machines),
+            json!({
+                "machines": 3, "roomy": 3,
+                "weighed": ["kestrel", "osprey", "skiff"],
+                "overhead_cores": 96, "overhead_by": "largest",
+                "unsaid": [{"machine": "kestrel", "lacks": ["runs_in_hand"]}],
+                "cores": 192, "cores_taken": 0.0,
+                "memory": 2 * 384 * GIB, "memory_used": 80 * GIB,
+                "emptiest": {
+                    "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                },
+                "verdict": "one_fewer",
+            }),
+            "the sums and the one to go are of the two that say; kestrel, which holds \
+             the fewest, is named as silent and never as the one to go"
+        );
+    }
+
+    // The same day: a verdict is acted on only once a watch holds it,
+    // so one said of those that say is held as any other is.
+    #[test]
+    fn a_watch_holds_one_fewer_said_of_those_that_say() {
+        let [osprey, skiff, tern] = idle_pair_and_tern();
+        let part = [osprey, skiff, silent(tern)];
+        let mut followed = Followed::seasoned();
+        assert_eq!(
+            followed.held_after(HELD_FROM, &part),
+            goes("skiff", HELD_FROM),
+            "held of the one to go among those that say, in eight readings"
+        );
+    }
+
     #[test]
     fn the_emptiest_holds_the_fewest_sessions_then_has_the_fewest_cores_taken() {
         let emptiest = |machines: &[Machine]| pack(machines)["emptiest"]["machine"].clone();

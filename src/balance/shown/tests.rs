@@ -1541,6 +1541,43 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     );
 }
 
+// 7 December 2026: one fewer may be said of those that say their
+// figures while others are silent. The sentence says how many it is
+// of and still names each silent one with what it lacks, so nobody
+// reads a part's verdict as the whole's.
+#[test]
+fn one_fewer_said_of_a_part_says_how_many_it_is_of_and_who_is_silent() {
+    use super::super::Unsaid;
+    let mut part = three_packing();
+    part.cores = Some(192);
+    part.unsaid = vec![Unsaid {
+        machine: "kestrel".to_owned(),
+        lacks: vec![Lacks::RunsInHand],
+    }];
+    let shown = packing(part.clone());
+    let said = format!(
+        "pack: this minute the 2 that say their figures, of {THOSE}, fit on one fewer, \
+         tern going first with its 2 sessions; 41 of their 192 cores are taken, with 96 \
+         kept free; kestrel doesn't say what its runs in hand take{RUNS_SAID}"
+    );
+    assert!(shown.trim_end().ends_with(&said), "{shown}");
+    // What a watch holds of it stays beside the figures.
+    part.held = Some(VerdictHeld {
+        verdict: Some(Verdict::OneFewer),
+        machine: None,
+        readings: 9,
+        taken: None,
+    });
+    let shown = packing(part);
+    assert!(
+        shown.contains(
+            "kept free; held: the watch counts 9 of its last readings saying the same; \
+             kestrel doesn't say"
+        ),
+        "{shown}"
+    );
+}
+
 /// What ends a sentence where a machine doesn't say what its runs in
 /// hand take: each way they stay unsaid, as README says them. A
 /// council (2026-12-07) found the words before sent a reader to
