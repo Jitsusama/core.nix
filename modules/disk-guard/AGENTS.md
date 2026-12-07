@@ -377,7 +377,11 @@ or launchd, and [`home.nix`][2] the account's.
   another folder's. A line written after one a power cut or a full
   disk tore starts on a line of its own; joined to it the two said
   nothing, and a `begin` so lost left what it moved aside for no
-  guard to find. The
+  guard to find. `disk-guard journal` reads the lines the same way
+  (`journal::lines`), a whole line holding such a byte left out with
+  the torn: read as text, one such byte had it refuse the account's
+  whole journal. What the guard last cleared is still read from the
+  journal's end with U+FFFD for such a byte. The
   status file tells such a path as the text alone where nothing
   reads it back: a thing cleared, a disk, a frozen writer's disk. A
   holder is read back, by `disk-guard status` to mark what's kept
@@ -480,7 +484,14 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. podman's prunes take images and build cache and never a
   volume, so a keep inside its storage's `volumes` holds neither, and
-  one anywhere else in the storage, on it or around it holds both. The
+  one anywhere else in the storage, on it or around it holds both.
+  Which keeps hold a command is told by what its offer is, a
+  producer's or podman's, never by its name: podman's second prune
+  goes by its source's name with `:unused` after it, so a
+  configuration that names another source so is refused, the two
+  sharing when each last ran and what is said of each. A producer
+  or podman source named `garbage` is refused the same way, since
+  the store's collection is a command by that name. The
   guard's log says a rest, naming its path and why as the survey found
   it, the keep that held it or what its folder was, and again when
   why changes, and `unrun_why` in its memory keeps what it last said.
@@ -491,9 +502,23 @@ or launchd, and [`home.nix`][2] the account's.
   `held by the keep on` with the folder kept, the first by name of
   those that hold it and how many more, or what its folder was, and
   keeps it as `unrun_why` without resting the command; a plan's survey
-  says nothing. A kept folder's name is logged with its control
-  characters escaped, since a person names it and a newline in one
-  would forge a line. The next whole or producers' survey to offer a
+  says nothing. The status tells `unrun_why` as `wont_run`, and
+  `disk-guard status` says it under `won't run`, for as long as the
+  memory holds it: the log says it once, and a person asking why a
+  command never runs reads the status. A keep's hold is judged again
+  for the status whenever the keeps file or the memory's reasons
+  change, since a keep is let go between surveys hours apart: a
+  command no keep holds any more says so, and that it waits for its
+  next survey, which alone runs it, and one another holds names that
+  one. The keeps are read and resolved only then, a status being made
+  three times a step and a kept folder's mount able to hang, and not
+  at all while no keep is said to hold a command; keeps that won't
+  read, or a command's folder that won't resolve, leave the memory's
+  word. A kept folder's name is said
+  on one line that names it alone, since a person names it and the
+  log and a terminal show it: a backslash doubled, and escaped each
+  control, each mark that turns text about or breaks its line, and
+  each byte that isn't UTF-8, as `\xe9`. The next whole or producers' survey to offer a
   command drops what was said of it and its rest, whether or not a
   pass runs it, and a whole survey drops what it no longer finds so
   of any command: a keep let go and the folder gone since, it says
@@ -956,7 +981,13 @@ or launchd, and [`home.nix`][2] the account's.
   guard never to clear anything in a folder, or holding one, for Joel's
   reason, every word after `add` kept as typed, so a flag for the command
   goes before it, and only `-h` or `--help` as the first word after it
-  asks for help; `disk-guard keeps FOLDER remove` lets go. `disk-guard
+  asks for help; `disk-guard keeps FOLDER remove` lets go. A refused
+  `clear` says that command for the folder kept, one whose name isn't
+  UTF-8 by its bytes in `$'...'`, as bash and zsh read them: said by
+  its text it let go of nothing, or of the folder beside it. A quote,
+  a backslash and a `!` in such a name go as their `\xNN` too, so
+  pasted into a shell with no `$'...'` the line names a folder nobody
+  keeps and runs nothing of the name. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
@@ -1074,6 +1105,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
+| `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |

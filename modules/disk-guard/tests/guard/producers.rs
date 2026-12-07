@@ -24,6 +24,9 @@ fn held_by(kept: &Path) -> String {
     format!("held by the keep on {}", kept.display())
 }
 
+/// What the status says of a command a keep held and none holds now.
+const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its next survey";
+
 /// A producer whose command leaves its folder's files alone, as thinning
 /// a disk's snapshots does, runs whatever is kept there: held as any
 /// command is, the Mac's, whose folder is the whole disk, was stopped by
@@ -289,6 +292,107 @@ fn podmans_prunes_say_which_keep_holds_them_off() {
     );
 }
 
+/// A keep on podman's storage, around it, or on what its prunes take
+/// beside one on a volume holds both prunes, and names the keep that
+/// holds them: the volume's is passed over, and what lies after it is
+/// still found, `volumes-old` coming after `volumes/data` among the
+/// keeps and lying in no volume.
+#[test]
+fn a_keep_on_around_or_beside_a_volume_in_podmans_storage_holds_both_prunes() {
+    for (kept, also) in [
+        ("outer/storage", None),
+        ("outer", None),
+        (
+            "outer/storage/overlay/layer",
+            Some("outer/storage/volumes/data"),
+        ),
+        (
+            "outer/storage/volumes-old",
+            Some("outer/storage/volumes/data"),
+        ),
+    ] {
+        let home = Home::new();
+        let root = home.root.canonicalize().unwrap();
+        let storage = root.join("outer/storage");
+        fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+        fs::create_dir_all(storage.join("volumes/data")).unwrap();
+        fs::create_dir_all(storage.join("volumes-old")).unwrap();
+        let (marker, config) = podman_noting(&home, &storage);
+        let start = wall().floor();
+        for kept in std::iter::once(kept).chain(also) {
+            keep(&home.root.join("state"), &root.join(kept), "kept", start).unwrap();
+        }
+        let mut guard = home.guard(config);
+        guard.step(&after(start, 0.0), &CALM).unwrap();
+        let memory = home.memory();
+        let why = held_by(&root.join(kept));
+        assert_eq!(
+            (
+                runs(&marker),
+                memory["unrun_why"]["podman"].as_str(),
+                memory["unrun_why"]["podman:unused"].as_str()
+            ),
+            (0, Some(why.as_str()), Some(why.as_str())),
+            "podman pruned over a keep on {kept}, or didn't say that keep held it: {memory}"
+        );
+    }
+}
+
+/// A volume's keep frees podman's prunes alone, by what its offers are
+/// and not by a name: a producer whose folder holds a `volumes` takes
+/// what it likes there and is held by a keep in it, and a producer that
+/// leaves its folder's files alone, named as podman's second prune is,
+/// frees that prune from no keep. Named so, it ran `image prune --all`
+/// over a kept layer. With a keep on podman's own volume and nowhere
+/// else, both its prunes run whatever the producer is named.
+#[test]
+fn a_volumes_keep_frees_podmans_prunes_alone_and_no_name_frees_them() {
+    for layer_kept in [true, false] {
+        let home = Home::new();
+        let root = home.root.canonicalize().unwrap();
+        let (storage, cache) = (root.join("storage"), root.join("cache"));
+        fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+        fs::create_dir_all(storage.join("volumes/data")).unwrap();
+        fs::create_dir_all(cache.join("volumes/data")).unwrap();
+        let (marker, mut config) = podman_noting(&home, &storage);
+        let (cleared, thinned) = (root.join("cleared"), root.join("thinned"));
+        let gc = band_run(&cleared, &cache, false);
+        config.sources.insert("gc".to_owned(), gc);
+        let thin = band_run(&thinned, &root, true);
+        config.sources.insert("podman:unused".to_owned(), thin);
+        let state = home.root.join("state");
+        let start = wall().floor();
+        let (layer, volume) = (storage.join("overlay/layer"), cache.join("volumes/data"));
+        let kept = if layer_kept {
+            vec![layer.clone(), volume.clone()]
+        } else {
+            vec![storage.join("volumes/data")]
+        };
+        for kept in &kept {
+            keep(&state, kept, "kept", start).unwrap();
+        }
+        let mut guard = home.guard(config);
+        guard.step(&after(start, 0.0), &CALM).unwrap();
+        let memory = home.memory();
+        let why = |name: &str| memory["unrun_why"][name].as_str().map(str::to_owned);
+        let (ran, said) = if layer_kept {
+            ((0, 0, 1), (Some(held_by(&volume)), Some(held_by(&layer))))
+        } else {
+            ((2, 1, 1), (None, None))
+        };
+        assert_eq!(
+            (
+                (runs(&marker), runs(&cleared), runs(&thinned)),
+                (why("gc"), why("podman"))
+            ),
+            (ran, said),
+            "with keeps on {kept:?}, podman pruned over a kept layer for a producer's name, \
+             a producer ran over a keep in its folder's volumes, or a keep on podman's \
+             volume held a prune: {memory}"
+        );
+    }
+}
+
 /// A keep on a producer's folder, or on a folder inside it, holds its
 /// command off, since the command takes what it likes of the folder: the
 /// keeps were held against the name its offer goes by, the folder and
@@ -450,6 +554,12 @@ fn a_whole_survey_says_what_now_keeps_a_command_from_running() {
         [Some(held_by(&kept)), gone(), gone()],
         "a whole survey didn't say what kept each command from running: {memory}"
     );
+    // The status tells a reason that isn't a keep's as the memory has it.
+    assert_eq!(
+        home.status()["wont_run"],
+        memory["unrun_why"],
+        "the status didn't tell each command's reason as the memory has it"
+    );
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
     fs::remove_dir_all(&cache).unwrap();
     guard.step(&after(start, 70.0), &CALM).unwrap();
@@ -492,9 +602,155 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     let memory = home.memory();
+    let both = format!("held by the keep on {}/a\\nb and 1 more", cache.display());
     assert_eq!(
         memory["unrun_why"]["gc"].as_str(),
-        Some(format!("held by the keep on {}/a\\nb and 1 more", cache.display()).as_str()),
+        Some(both.as_str()),
         "a command two keeps hold didn't say so on one line: {memory}"
+    );
+    // With the first let go the other holds it still, and the status
+    // names that one before any survey judges the command again.
+    assert!(
+        unkeep(&state, &cache.join("a\nb")).unwrap(),
+        "the keep wasn't there"
+    );
+    guard.step(&after(start, 10.0), &CALM).unwrap();
+    assert_eq!(
+        (
+            home.status()["wont_run"]["gc"].as_str(),
+            home.memory()["unrun_why"]["gc"].as_str()
+        ),
+        (
+            Some(held_by(&cache.join("inner")).as_str()),
+            Some(both.as_str())
+        ),
+        "the status didn't name the keep still holding, or a survey judged the command"
+    );
+    // Keeps that won't read say nothing of a keep let go.
+    fs::write(state.join("keeps.json"), "not keeps").unwrap();
+    guard.step(&after(start, 20.0), &CALM).unwrap();
+    assert_eq!(
+        home.status()["wont_run"]["gc"].as_str(),
+        Some(both.as_str()),
+        "with keeps that won't read the status didn't say what the memory has"
+    );
+}
+
+/// The status judges a keep's hold again only when the keeps or the
+/// memory's reasons change: it is made three times a step, and reading
+/// the keeps and resolving their folders each time stalled every step
+/// on a kept folder whose mount had stopped answering. So a command's
+/// folder that comes to lie elsewhere, the keeps as they were, changes
+/// nothing told. A command whose folder won't resolve is told as the
+/// memory has it, since keeps name their folders resolved and one
+/// unresolved would seem held by none.
+#[test]
+fn the_status_judges_a_keeps_hold_again_only_as_the_keeps_change() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("other")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let marker = home.root.join("ran");
+    config
+        .sources
+        .insert("gc".to_owned(), band_run(&marker, &link, false));
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let held = held_by(&kept);
+    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
+    assert_eq!(
+        told(&home),
+        Some(held.clone()),
+        "the status didn't say which keep holds the command"
+    );
+    // The link turned to a folder no keep is in, the keeps untouched.
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(home.root.join("other"), &link).unwrap();
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    assert_eq!(
+        told(&home),
+        Some(held.clone()),
+        "the keeps were judged again though neither they nor the memory changed"
+    );
+    // The folder goes and the keep with it, as a person clears both.
+    fs::remove_file(&link).unwrap();
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    guard.step(&after(start, 10.0), &CALM).unwrap();
+    assert_eq!(
+        told(&home),
+        Some(held),
+        "a command whose folder won't resolve was judged against the keeps"
+    );
+}
+
+/// What holds a command off is told in the status for as long as it
+/// holds: the log said it once, at the minute it was first held, and
+/// the status nothing, so a person asking days on why a command never
+/// ran had no word to read. A keep let go is read at the status's next
+/// writing, the next step's, and not hours on at the survey that
+/// offers the command again: the status went on naming a keep its own
+/// holders said was gone, as if letting it go had done nothing. It
+/// says instead that no keep holds the command and it waits for its
+/// survey, and names the keep again once it is made again. A keep on a
+/// volume, which holds neither prune, is never the one named. The first
+/// steps come inside the minute's rest a pass that took nothing leaves,
+/// so no survey judges the prunes between them however long a step
+/// takes; the later ones leave five minutes for a pass.
+#[test]
+fn the_status_says_why_a_command_wont_run_for_as_long_as_it_wont() {
+    let home = Home::new();
+    let storage = home.root.join("storage");
+    fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+    fs::create_dir_all(storage.join("volumes/data")).unwrap();
+    let storage = storage.canonicalize().unwrap();
+    let (marker, config) = podman_noting(&home, &storage);
+    let state = home.root.join("state");
+    let kept = storage.join("overlay/layer");
+    let start = wall().floor();
+    keep(&state, &kept, "an image's layer", start).unwrap();
+    keep(&state, &storage.join("volumes/data"), "a database", start).unwrap();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let both = |why: &str| serde_json::json!({ "podman": why, "podman:unused": why });
+    let held = both(&held_by(&kept));
+    assert_eq!(
+        home.status()["wont_run"],
+        held,
+        "the status didn't say which keep holds podman's prunes"
+    );
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    guard.step(&after(start, 10.0), &CALM).unwrap();
+    assert_eq!(
+        (&home.status()["wont_run"], &home.memory()["unrun_why"]),
+        (&both(NO_KEEP_NOW), &held),
+        "the status still named a keep let go, or a survey judged the prunes"
+    );
+    keep(&state, &kept, "an image's layer", start).unwrap();
+    guard.step(&after(start, 20.0), &CALM).unwrap();
+    assert_eq!(
+        home.status()["wont_run"],
+        held,
+        "the status didn't name a keep made again"
+    );
+    guard.step(&after(start, 600.0), &CALM).unwrap();
+    assert_eq!(
+        home.status()["wont_run"],
+        held,
+        "the status stopped saying what holds podman's prunes while it held them"
+    );
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    guard.step(&after(start, 600.0 + 21_900.0), &CALM).unwrap();
+    assert_eq!(
+        (runs(&marker), &home.status()["wont_run"]),
+        (2, &Value::Null),
+        "the prunes didn't run with the keep let go, or the status still says they won't"
     );
 }

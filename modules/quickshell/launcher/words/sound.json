@@ -249,7 +249,9 @@
       "in": "sound:offer",
       "name": "No Thanks",
       "verb": "decline",
-      "glyph": "dismiss"
+      "glyph": "dismiss",
+      "act": "ending",
+      "ends": "decline"
     },
     {
       "id": "sound:by-ear:down",

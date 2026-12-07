@@ -5,6 +5,9 @@
 //! press every chord it lists and every key it doesn't, in each place
 //! a key can be pressed, so the list the launcher shows and the keys
 //! the modes take can't part.
+//!
+//! Long because those tests sit here beside the list they read, a
+//! place a key can be pressed at a time.
 
 use std::sync::OnceLock;
 
@@ -118,16 +121,17 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Mode, Modes, Motion, Move, Step};
+    use crate::modes::{Does, Mode, Modes, Motion, Move, Seek, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
     const FINDER: &str = "in the finder";
     const COMMAND: &str = "on the command line";
-    const LINES: &str = "in the finder or on the command line";
+    const SEARCH: &str = "on the search line";
+    const LINES: &str = "in the finder, or on the command or search line";
 
     /// What's typed where a key is tried on a line: two words in the
-    /// finder, and on the command line its one command as Vim takes it
+    /// finder and on the search line, and on the command line its one command as Vim takes it
     /// too, after a space and before a bang, so each key that deletes
     /// leaves another line behind it and Return still runs the command.
     const SOUGHT: &str = "gate room";
@@ -239,6 +243,10 @@ mod tests {
         on_a_line(":", ASKED)
     }
 
+    fn search_line() -> Modes {
+        on_a_line("/", SOUGHT)
+    }
+
     /// Each place the file says a key works in, with the keys there.
     fn places(when: &str) -> Vec<Modes> {
         match when {
@@ -246,7 +254,8 @@ mod tests {
             "" => vec![normal()],
             FINDER => vec![finder()],
             COMMAND => vec![command_line()],
-            LINES => vec![finder(), command_line()],
+            SEARCH => vec![search_line()],
+            LINES => vec![finder(), command_line(), search_line()],
             other => panic!("a key works {other}, which is nowhere the tests know"),
         }
     }
@@ -291,12 +300,13 @@ mod tests {
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
                 // Escape's work in Normal is that nothing more happens,
-                // which the modes' own tests hold; here it cancels both
-                // lines, and Normal doesn't say it isn't its key.
+                // which the modes' own tests hold; here it cancels each
+                // line, and Normal doesn't say it isn't its key.
                 ("", "Escape") => {
                     let mut modes = normal();
                     pressed(&mut modes, keys);
-                    !refused(&modes) && took(finder(), keys) && took(command_line(), keys)
+                    let lines = [finder(), command_line(), search_line()];
+                    !refused(&modes) && lines.into_iter().all(|line| took(line, keys))
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -317,12 +327,35 @@ mod tests {
                 (vec![Does::Choose(Step::First)], Mode::Find(kept))
             }
             Mode::Command(typed) => (vec![], Mode::Command(typed[..letters(typed)].to_owned())),
+            Mode::Search { typed, back } => {
+                let (typed, back) = (typed[..letters(typed)].to_owned(), *back);
+                let said = typed.clone();
+                let tries = Does::Seek(Seek::Tries { said, back });
+                (vec![tries], Mode::Search { typed, back })
+            }
             other => panic!("{act} is a line's, and was done from {other:?}"),
+        };
+        // A search begun, with nothing typed yet.
+        let seeks = |back: bool| {
+            let (said, typed) = (String::new(), String::new());
+            let tries = Does::Seek(Seek::Tries { said, back });
+            (vec![tries], Mode::Search { typed, back })
+        };
+        let again = |turned: bool| {
+            let again = Seek::Again { turned, times: 1 };
+            (vec![Does::Seek(again)], Mode::Normal)
         };
         match act {
             "insert" | "append" => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
             "close" | "run" => (vec![Does::Leave], Mode::Normal),
+            "leave" if matches!(from, Mode::Search { .. }) => {
+                (vec![Does::Seek(Seek::Drops)], Mode::Normal)
+            }
             "back" | "leave" => (vec![], Mode::Normal),
+            "search-forward" => seeks(false),
+            "search-backward" => seeks(true),
+            "next" => again(false),
+            "previous" => again(true),
             "left" => went(Motion::Left),
             "down" => went(Motion::Down),
             "up" => went(Motion::Up),
@@ -605,7 +638,7 @@ mod tests {
     /// What's typed on a mode's line, which is nothing where it has none.
     fn typed(mode: &Mode) -> &str {
         match mode {
-            Mode::Find(typed) | Mode::Command(typed) => typed,
+            Mode::Find(typed) | Mode::Command(typed) | Mode::Search { typed, .. } => typed,
             _ => "",
         }
     }
@@ -618,9 +651,10 @@ mod tests {
     fn a_line_takes_no_key_the_key_map_doesn_t_list_for_it_but_to_type_it() {
         let chords = chords();
         let cancels = one("Escape");
-        let lines: [Line; 2] = [
+        let lines: [Line; 3] = [
             (finder, SOUGHT, [FINDER, LINES]),
             (command_line, ASKED, [COMMAND, LINES]),
+            (search_line, SOUGHT, [SEARCH, LINES]),
         ];
         for (line, was, whens) in lines {
             let mut listed = starts(&chords, &whens);

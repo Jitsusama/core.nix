@@ -720,3 +720,35 @@ fn a_clear_surveys_only_the_sources_inside_its_folder_or_holding_it() {
         "but one lying inside it"
     );
 }
+
+/// A kept folder's name is said on one line that names it alone. A
+/// backslash was said bare, so a newline said escaped read as a name
+/// holding a backslash and an `n`; a mark that turns the text about or
+/// breaks its line was said whole, which a terminal obeys; and a byte
+/// that isn't UTF-8 was said as every other such byte is.
+#[test]
+fn a_kept_folder_is_said_on_one_line_that_names_it_alone() {
+    let said = |name: &[u8]| {
+        let kept = Path::new("/k").join(crate::odd(name));
+        disk_guard::survey::held_by(&kept, 0)
+    };
+    assert_eq!(
+        [
+            said(b"a\nb"),
+            said(b"a\\nb"),
+            said("a\u{202e}b\u{2028}c".as_bytes()),
+            said(b"caf\xe9"),
+            said(b"caf\xea"),
+            said("caf\u{e9} d'\u{e9}t\u{e9}".as_bytes()),
+        ],
+        [
+            r"held by the keep on /k/a\nb",
+            r"held by the keep on /k/a\\nb",
+            r"held by the keep on /k/a\u{202e}b\u{2028}c",
+            r"held by the keep on /k/caf\xe9",
+            r"held by the keep on /k/caf\xea",
+            "held by the keep on /k/caf\u{e9} d'\u{e9}t\u{e9}",
+        ],
+        "a kept folder's name wasn't said whole, or not on a line of its own"
+    );
+}

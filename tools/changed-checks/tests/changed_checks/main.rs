@@ -17,6 +17,7 @@ mod keeping;
 mod lending;
 mod obtaining;
 mod pinning;
+mod probing;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -50,7 +51,15 @@ fn starting() -> MutexGuard<'static, ()> {
 /// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
 /// clean tree is holds what the tree does: the change to it is `diff`
 /// too, a folder is in it where the tree has one, and its lock is the
-/// tree's. Each change asked for is kept in `diffs`, from and to.
+/// tree's. Each change asked for is kept in `diffs`, from and to. Asked
+/// with `ls-tree -d` whether a commit holds a folder, it names the
+/// folder or says nothing, and once a test writes `probe-fails` it
+/// fails to say, in git's words for a tree it can't read: of every
+/// commit where the file is empty, else of the commit it names. Asked
+/// with `ls-files -z` what the tree tracks under a folder, it names a
+/// file where the tree has the folder, and fails once that file names
+/// `tree`. A test writes `diff` a change a line, and it is given as
+/// git gives it with `-z`.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -60,6 +69,9 @@ case "$1" in
   branch) if [ -e "$STAND_IN/pushed" ]; then echo "  origin/topic"; fi ;;
   remote) echo https://github.com/someone/thing.git ;;
   -C)
+    if [ "$3" = --literal-pathspecs ]; then
+      root="$2"; shift 3; set -- -C "$root" "$@"
+    fi
     case "$3" in
       merge-base)
         case "$4 $5" in
@@ -70,9 +82,26 @@ case "$1" in
           "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
         esac ;;
-      ls-files) ;;
+      ls-files)
+        if [ "$4 $5" = "-z --" ]; then
+          if grep -qxF tree "$STAND_IN/probe-fails" 2>/dev/null; then
+            echo "fatal: index file corrupt" >&2; exit 128
+          elif [ -d "$STAND_IN/repo/$6" ]; then printf '%s/file\0' "$6"; fi
+        fi ;;
       ls-tree)
-        if [ -e "$STAND_IN/quarantine.json" ]; then
+        if [ "$4 $5" = "-d --full-tree" ]; then
+          if [ -e "$STAND_IN/probe-fails" ]; then
+            if [ ! -s "$STAND_IN/probe-fails" ] || grep -qxF "$6" "$STAND_IN/probe-fails"; then
+              echo "fatal: not a tree object" >&2; exit 128
+            fi
+          fi
+          held=no
+          case "$6" in
+            fedcba9876543210fedc) if [ -d "$STAND_IN/repo/$8" ]; then held=yes; fi ;;
+            *) if grep -qxF "$8" "$STAND_IN/based" 2>/dev/null; then held=yes; fi ;;
+          esac
+          if [ "$held" = yes ]; then printf '040000 tree 0000\t%s\n' "$8"; fi
+        elif [ -e "$STAND_IN/quarantine.json" ]; then
           printf 'tools/merge-net/quarantine.json\0'
         fi ;;
       rev-parse)
@@ -81,17 +110,10 @@ case "$1" in
           cat "$STAND_IN/tree.$commit" 2>/dev/null || echo "tree-of-$commit"
         else cat "$STAND_IN/tree" 2>/dev/null || echo basetree; fi ;;
       diff)
-        echo "$6 ${7:-the tree}" >> "$STAND_IN/diffs"
-        if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
+        echo "$7 ${8:-the tree}" >> "$STAND_IN/diffs"
+        if [ -n "$8" ] && [ "$8" != fedcba9876543210fedc ]; then
           cat "$STAND_IN/diff.between" 2>/dev/null
-        else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
-      cat-file)
-        case "$5" in
-          fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
-          *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-        esac || {
-          echo "fatal: path '${5#*:}' exists on disk, but not in '${5%%:*}'" >&2; exit 128
-        } ;;
+        else cat "$STAND_IN/diff" 2>/dev/null; fi | tr '\t\n' '\0\0' ;;
       show)
         case "$4" in
           fedcba9876543210fedc:flake.lock)
@@ -126,8 +148,7 @@ esac
 /// leaves `tree-began` and waits for the base to fail, the base's first
 /// is killed once a second is under way, leaving `base-failed`, and that
 /// second goes on a second and a half more. Each chunk begun is kept in
-/// `chunks`, a line naming its side. Its git says a folder a commit
-/// lacks on its standard error, as git does. Once a test
+/// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,

@@ -354,7 +354,7 @@ fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_o
         assert!(
             !asked_with(&here, "systemctl --user freeze").is_empty()
                 && asked_with(&here, "systemctl --user stop")
-                    == ["systemctl --user stop cadence.timer"],
+                    == ["systemctl --user stop -- cadence.timer"],
             "agents' work is frozen again and a timer the stop wrote down stopped again, \
              whatever becomes of the starts, as neither needs anything written: {:?}",
             here.asked

@@ -67,7 +67,9 @@
       "in": "agents:to-reopen",
       "name": "Not Now",
       "verb": "later",
-      "glyph": "queued"
+      "glyph": "queued",
+      "act": "ending",
+      "ends": "put off"
     },
     {
       "id": "agents:landed",

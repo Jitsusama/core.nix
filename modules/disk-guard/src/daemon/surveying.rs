@@ -175,6 +175,29 @@ pub(super) fn replaced_taken(
     taken
 }
 
+/// Why a clear of `path` is held off by `keeps`, when it is: the first
+/// by name of the keeps on, around or inside it, and how many more.
+/// One of podman's prunes leaves its storage's `volumes` alone, so no
+/// keep inside that holds it.
+fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
+    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &resolved, podman)
+}
+
+/// The same of the folder `resolved`, named with its links resolved, as
+/// keeps name theirs.
+pub(super) fn held_at(
+    keeps: &crate::keeps::Keeps,
+    resolved: &Path,
+    podman: bool,
+) -> Option<String> {
+    let volumes = podman.then(|| resolved.join("volumes"));
+    let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
+    let mut holding = crate::keeps::touching(keeps, resolved).filter(|kept| !left(kept));
+    let kept = holding.next()?;
+    Some(crate::survey::held_by(kept, holding.count()))
+}
+
 /// Whether a pass says how long reaching for room takes. One that ends
 /// waiting or at a stop ends in moments, not when its work is done, and so
 /// does one that reclaimed nothing, as on a disk with nothing to clear, a
@@ -415,7 +438,11 @@ impl Guard {
     /// Mac's snapshot thinning names the whole disk, which holds every
     /// keep. podman's prunes take images and build cache and never a
     /// volume, so a keep inside its storage's `volumes` holds neither: a
-    /// database's volume is the likeliest keep there.
+    /// database's volume is the likeliest keep there. Each is told by
+    /// what its offer is, a producer's or podman's, and not by its
+    /// name: podman's second prune goes by its source's name with
+    /// `:unused` after it, and a producer so named that leaves its
+    /// files alone freed that prune from every keep.
     ///
     /// The commands held join `unoffered`, by name with which keep, the
     /// first by name that holds each and how many more, for the
@@ -425,25 +452,23 @@ impl Guard {
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         let mut held = BTreeMap::new();
         offers.retain(|offer| {
+            let class = offer.candidate.class;
             let (path, command) = match &offer.action {
-                Action::Run { source, .. } if self.config.leaves_files(source) => return true,
+                Action::Run { source, .. }
+                    if matches!(class, Class::Producer { .. })
+                        && self.config.leaves_files(source) =>
+                {
+                    return true;
+                }
                 Action::Run { root, source, .. } => (root, Some(source)),
                 _ => (&offer.candidate.path, None),
             };
-            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            let volumes = command
-                .filter(|source| self.config.prunes_images(source))
-                .map(|_| resolved.join("volumes"));
-            let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
-            let mut holding = crate::keeps::touching(&keeps, &resolved).filter(|kept| !left(kept));
-            let Some(kept) = holding.next() else {
+            let podman = matches!(class, Class::Podman { .. });
+            let Some(why) = why_held(&keeps, path, podman) else {
                 return true;
             };
             if let Some(source) = command {
-                held.insert(
-                    source.clone(),
-                    crate::survey::held_by(kept, holding.count()),
-                );
+                held.insert(source.clone(), why);
             }
             false
         });

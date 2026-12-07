@@ -434,3 +434,66 @@ function sessionOf(item, known) {
     return parked ? { session: parked, wake: true } : null;
 }
 
+
+// How many asks Joel put off are remembered at most, the newest kept, so
+// the file they are kept in never grows without end as sessions come and go.
+const PUT_OFF_KEPT = 500;
+
+// Whether Joel put off the ask a session stands on: `left` holds, by each
+// address in capitals, the name of the ask he put off there, as the agents
+// daemon names one (who asks, what kind, since when: its `known`), so the
+// same ask said again stays put off and a new or unnamed one never is.
+function wantIsLeft(left, address, known) {
+    const name = String(known ?? "");
+    return name !== "" && left?.[String(address).toUpperCase()] === name;
+}
+
+// The asks put off with one more, the last put off kept last; one with no
+// name leaves them as they were.
+function wantLeft(left, address, known) {
+    const name = String(known ?? "");
+    const at = String(address).toUpperCase();
+    if (name === "") {
+        return left ?? {};
+    }
+    const next = {};
+    const others = Object.keys(left ?? {}).filter(each => each !== at);
+    for (const each of others.slice(-PUT_OFF_KEPT)) {
+        next[each] = left[each];
+    }
+    next[at] = name;
+    return next;
+}
+
+// Those that still stand, given the daemon's want records by address: one
+// whose session now asks something else is let go; one whose session says
+// no want now is kept, since one starting again says its ask as it was.
+function wantsStanding(left, records) {
+    const next = {};
+    for (const at of Object.keys(left ?? {})) {
+        const now = records?.[at]?.known;
+        if (now === undefined || String(now) === left[at]) {
+            next[at] = left[at];
+        }
+    }
+    return next;
+}
+
+// The asks put off as their file keeps them, a name for each address;
+// anything else there, or a file that isn't one, is none.
+function wantsRead(text) {
+    let read = null;
+    try {
+        read = JSON.parse(text);
+    } catch (_unread) {
+        read = null;
+    }
+    const next = {};
+    const held = read !== null && typeof read === "object" && !Array.isArray(read) ? read : {};
+    for (const at of Object.keys(held)) {
+        if (typeof held[at] === "string" && held[at] !== "" && at !== "__proto__") {
+            next[at] = held[at];
+        }
+    }
+    return next;
+}
