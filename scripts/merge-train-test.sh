@@ -652,6 +652,30 @@ if [[ ${said} != *"raises a list that only shrinks"* || ${said} == *"build the c
   failed=1
 fi
 points refs/heads/main "${west}" "and main stays where it was once more"
+# As is one whose head changes src/share and lacks the tests such a
+# change waits for, which are built at the head and not at a tip: the
+# gate names them, and the train sends nobody to build the checks at
+# the tip made again.
+git checkout -q -b sharer "${west}"
+mkdir -p src/share
+echo "a ledger" > src/share/ledger.rs
+git add src
+git commit -q -m sharer
+sharer=$(git rev-parse HEAD)
+rode goes "riding ${sharer:0:12}" "a train whose head changes src/share" make "${sharer}"
+shared=$(made)
+pass "${shared}"
+west=$(moves "${west}")
+rode refuses "and no build of its checks would change that" \
+  "a tip made again whose head owes the tests is refused outright" land "${shared}"
+owed="says checks.x86_64-linux.mycelium-tests-pass-in-dev passed at the head that"
+owed+=" brings it, ${sharer:0:12}"
+if [[ ${said} != *"${owed}"* || ${said} == *"build the checks there"* ]]; then
+  echo "FAIL the gate's own words name the tests and the head, and nothing" \
+    "sends it to build the checks at the tip made again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and main stays where it was for that too"
 
 # Main is the remote's branch, whatever else in the checkout shares its
 # name: a tag named origin/main outranks the branch when asked for so,

@@ -377,9 +377,11 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${other_tip}" \
 # Nor has a git that fails as the tip's line of merges is read said
 # that the tip is no such line: the gate judges nothing, where it
 # once refused the tip and named it as the commit to build at.
+# The git here fails where it is asked what FAIL_AT names, and, where
+# FAIL_ONTO is set, only of that commit.
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" merge-tree "* ]] &&
+if [[ " \$* " == *" \${FAIL_AT:-merge-tree} "* ]] &&
   [[ -z \${FAIL_ONTO:-} || " \$* " == *" \${FAIL_ONTO} "* ]]; then
   echo "fatal: the objects can't be written" >&2
   exit 128
@@ -391,6 +393,14 @@ pass "${share_tip}"
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
   "git couldn't read the line of merges ${share_tip:0:12} is" \
   "a git that fails reading a tip's line of merges is no yes and no refusal"
+# Wherever in the reading it fails: listing the merges, naming one's
+# parents, or naming the tree one holds.
+for asked in "rev-list --first-parent --reverse ${main}..${share_tip}" \
+  "rev-list --parents -n 1 ${share_tip}" "rev-parse ${share_tip}^{tree}"; do
+  FAIL_AT=${asked} PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
+    "git couldn't read the line of merges ${share_tip:0:12} is" \
+    "a git that fails asked ${asked%% "${main:0:1}"*} of a tip's line is no refusal"
+done
 git push -q origin "${onward}:main"
 pass "${other_tip}"
 other_again=$(laid "${onward}" "${other}")
