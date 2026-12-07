@@ -1748,6 +1748,7 @@ async fn run_paced(
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         stood: stood::Turns::default(),
+        unread: beside::Unread::default(),
         asks: HashMap::new(),
         runs,
         runless,
@@ -3750,8 +3751,9 @@ fn weighed(
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
-         mended by writing its maker's name to `made-by` in {here}'s state with its node \
-         stopped, for this link's next opening to be weighed by",
+         mended by writing its maker's name to `made-by` in {here}'s state and removing \
+         the mark `said-made-by` beside it, with its node stopped, for this link's next \
+         opening to be weighed by",
         other.machine
     );
     let other = Hello {
@@ -4333,6 +4335,10 @@ struct End<S: Store> {
     /// The asks of how this machine's take went it has with its node
     /// at once, and whether it said that it refused one.
     stood: stood::Turns,
+    /// Whether it doesn't read the other end as the machine that
+    /// made this one, while a take is judged, and the reason its
+    /// log last said of that ([`beside::Unread`]).
+    unread: beside::Unread,
     /// Starts asked of the other machine and not yet answered.
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
@@ -5735,14 +5741,47 @@ impl<S: Store> End<S> {
         self.catch_up(writing).await
     }
 
-    /// Takes `frame` as this end judges it: a worker's is refused where
-    /// it may not say it, and any other is taken as said.
+    /// Takes `frame` as this end judges it ([`Self::take_as_weighed`]),
+    /// a take with the other end weighed as where its hello never
+    /// said its way in releases this machine, wherever this end
+    /// doesn't read for itself that it made it
+    /// ([`Self::unread_at_a_take`]). Every judgement of a take goes
+    /// by that one word, what refuses a worker's ahead of its being
+    /// handed on among them, so it reads as unsaid for as long as
+    /// the take is judged, and stands again after for all else the
+    /// end says (council 000195, F1, F12, F21). Which frame is
+    /// judged next is settled before this, by the word as said
+    /// ([`Homed::unheard`]): so such a take may be judged ahead of
+    /// facts said just before it, which only has more refused.
     async fn take_as_judged(
         &mut self,
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let said = self.homed.made;
+        if matches!(frame, Frame::Take { .. }) {
+            self.unread.now = self.unread_at_a_take();
+            self.homed.made = said && !self.unread.now;
+        }
+        let taken = self.take_as_weighed(frame, writing).await;
+        // Put back by a statement: a link whose loop is dropped while
+        // a refusal is written ends with this end, and nothing reads
+        // either word of it after.
+        self.homed.made = said;
+        self.unread.now = false;
+        taken
+    }
+
+    /// Takes `frame` as this end weighs the other: a worker's is
+    /// refused where it may not say it, and any other is taken as
+    /// said.
+    async fn take_as_weighed(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
         if let Some(refused) = self.refused_as_a_worker(&frame).await {
+            let refused = self.told_unread(refused);
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
@@ -9908,7 +9947,9 @@ impl<S: Store> End<S> {
     /// to what proved the room and stands in for none of it: it lets
     /// in no end that wasn't let in without it, and of the machine
     /// that made this one it is heard as unsaid, so that machine
-    /// moves it as it always did. This machine's node is
+    /// moves it as it always did: the one this end reads as such by
+    /// the record of it at each take, whatever a hello says
+    /// ([`Self::take_as_judged`]). This machine's node is
     /// told of either that a room beside it asks, so its mark holds
     /// both ([`crate::take::passed::stays`]), and it is told the same
     /// of a take that says either from any other end but the machine
@@ -9963,7 +10004,7 @@ impl<S: Store> End<S> {
             Err((said, why)) => {
                 said!("{}", handed(between, &take, Some(said)));
                 // The link outlives this call, so its loop is there to send it.
-                let _ = answering.send((ask, Err(why)));
+                let _ = answering.send((ask, Err(self.refused_unread(why))));
                 return;
             }
         };
@@ -9993,8 +10034,19 @@ impl<S: Store> End<S> {
         // of its facts (council 000190, F2, F19).
         let passed = held.then(|| crate::take::Passed::heard(sibling, passed));
         let between = (self.here.clone(), self.other.clone());
+        // What the node refuses of a take told as one passed on is
+        // answered with that this end doesn't read the other as the
+        // machine that made this one, where it said it did: it is
+        // held, or held as a room beside's, for that alone.
+        let unread = self.unread.now && held;
+        let (here, other) = between.clone();
         tokio::spawn(async move {
             let reply = starts::take(node, between, take, passed).await;
+            let reply = if unread {
+                reply.map_err(|why| beside::unread_said(&here, &other, &why))
+            } else {
+                reply
+            };
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -54855,9 +54907,10 @@ mod tests {
         let handed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
             "from": "tern", "passed": true, "vouched": false,
             "to": ["skiff", "wren"]}});
-        let said_so = "take: tern asked it and named skiff, though tern has not said it is a \
-                       room beside skiff: skiff takes a build that names it as one passed on, \
-                       which its mark holds, from every machine but the one that made it";
+        let said_so = "take: tern asked it and named skiff, and skiff doesn't hold tern as a \
+                       room beside it: its node is told the take is one passed on, which a \
+                       stay mark laid on skiff holds, as of every end but the machine skiff \
+                       reads as having made it";
         let before = said_times(said_so);
         let take = a_take_tern_was_asked(&json!({"to": ["skiff", "wren"]}));
         // Tern says it declares itself no worker, as a room's end says
@@ -54883,10 +54936,10 @@ mod tests {
     // passed on as one, whatever the passer has said it is.
     #[tokio::test]
     async fn a_room_takes_a_build_said_to_be_passed_on_as_one_whatever_its_passer_says_it_is() {
-        let said_so = "take: tern asked it and said its node passes it on, though tern has not \
-                       said it is a room beside skiff: skiff takes a build said to be passed \
-                       on as one, which its mark holds, from every machine but the one that \
-                       made it";
+        let said_so = "take: tern asked it and said its node passes it on, and skiff doesn't \
+                       hold tern as a room beside it: its node is told the take is one passed \
+                       on, which a stay mark laid on skiff holds, as of every end but the \
+                       machine skiff reads as having made it";
         let words = [
             json!({"passed": true}),
             json!({"passed": true, "onward": true, "to_all": true}),
@@ -54989,33 +55042,39 @@ mod tests {
         let plain = || json!({});
         let passed = || json!({"passed": true});
         let named = || json!({"to": ["skiff", "wren"]});
-        // Skiff a room, tern a worker, tern made skiff; the take's
-        // word; and what skiff's node is told, or why it is refused.
+        // Skiff a room, tern a worker, tern says it made skiff; the
+        // take's word; and what skiff's node is told, or why it is
+        // refused. Skiff keeps no record of which machine made it
+        // until tern says so, and a record kept on an end's first
+        // word isn't read, so tern's take is weighed as where it
+        // never said it, and one refused is answered with that
+        // (`a_take_is_told_by_the_record_laid_of_which_machine_made_this_one`).
+        let unread = neither.to_owned() + UNREAD;
         let rows = [
             ((true, true, false), plain(), Err(neither)),
             ((true, true, false), passed(), Ok(true)),
             ((true, true, false), named(), Ok(true)),
-            ((true, true, true), plain(), Ok(false)),
-            ((true, true, true), passed(), Ok(false)),
-            ((true, true, true), named(), Ok(false)),
+            ((true, true, true), plain(), Err(unread.as_str())),
+            ((true, true, true), passed(), Ok(true)),
+            ((true, true, true), named(), Ok(true)),
             ((true, false, false), plain(), Ok(false)),
             ((true, false, false), passed(), Ok(true)),
             ((true, false, false), named(), Ok(true)),
             ((true, false, true), plain(), Ok(false)),
-            ((true, false, true), passed(), Ok(false)),
-            ((true, false, true), named(), Ok(false)),
+            ((true, false, true), passed(), Ok(true)),
+            ((true, false, true), named(), Ok(true)),
             ((false, true, false), plain(), Ok(false)),
             ((false, true, false), passed(), Ok(true)),
             ((false, true, false), named(), Ok(true)),
             ((false, true, true), plain(), Ok(false)),
-            ((false, true, true), passed(), Ok(false)),
-            ((false, true, true), named(), Ok(false)),
+            ((false, true, true), passed(), Ok(true)),
+            ((false, true, true), named(), Ok(true)),
             ((false, false, false), plain(), Ok(false)),
             ((false, false, false), passed(), Ok(true)),
             ((false, false, false), named(), Ok(true)),
             ((false, false, true), plain(), Ok(false)),
-            ((false, false, true), passed(), Ok(false)),
-            ((false, false, true), named(), Ok(false)),
+            ((false, false, true), passed(), Ok(true)),
+            ((false, false, true), named(), Ok(true)),
         ];
         for ((room, costs, made), word, told) in rows {
             let row = format!("room {room}, tern a worker {costs}, tern made it {made}, {word}");
