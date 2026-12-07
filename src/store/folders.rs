@@ -2839,22 +2839,31 @@ impl Owner {
     /// nothing of whether it runs by refusing, so it lives only where
     /// the machine tells the start it wrote ([`runs`]). A number below
     /// one is a group of processes to the machine, which may refuse a
-    /// signal too, and never a writer.
+    /// signal too, and never a writer. A writer gone between the two
+    /// asks ([`Self::asked`]) tells no start, so it lives to that ask
+    /// and not to the next.
     fn lives(&self, boot: Option<&str>) -> bool {
         if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
             && written != now
         {
             return false;
         }
+        self.asked()
+            .is_some_and(|(signal, now)| runs(signal, self.start_ticks, now.as_ref()))
+    }
+
+    /// What the machine answers of the process the presence names,
+    /// asked the one way for a life and for an end: a null signal's
+    /// answer, and what it tells of the process that has the number
+    /// where one does ([`asked_while_held`]). None of a number below
+    /// one, of which nothing is asked.
+    fn asked(&self) -> Option<(rustix::io::Result<()>, Option<Stat>)> {
         if self.pid <= 0 {
-            return false;
+            return None;
         }
-        let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
-            return false;
-        };
+        let pid = rustix::process::Pid::from_raw(self.pid)?;
         let signal = rustix::process::test_kill_process(pid);
-        let now = asked_while_held(signal, || stat(self.pid));
-        runs(signal, self.start_ticks, now.as_ref())
+        Some((signal, asked_while_held(signal, || stat(self.pid))))
     }
 
     /// Whether the process that wrote the presence is known to run no
@@ -2865,23 +2874,18 @@ impl Owner {
     /// so neither has ended; nor has one that names no process, of
     /// which nothing can be asked, a number below one being a group
     /// of processes to the machine and never a writer. A writer reaped
-    /// between the two asks tells no start, so it hasn't ended to that
-    /// ask and has to the next ([`runs_no_more`]).
+    /// between the two asks ([`Self::asked`]) tells no start, so it
+    /// hasn't ended to that ask; the next says it has where its number
+    /// is free by then, or taken by a process that tells another start
+    /// ([`runs_no_more`]).
     fn ended(&self, boot: Option<&str>) -> bool {
         if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
             && written != now
         {
             return true;
         }
-        if self.pid <= 0 {
-            return false;
-        }
-        let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
-            return false;
-        };
-        let signal = rustix::process::test_kill_process(pid);
-        let now = asked_while_held(signal, || stat(self.pid));
-        runs_no_more(signal, self.start_ticks, now.as_ref())
+        self.asked()
+            .is_some_and(|(signal, now)| runs_no_more(signal, self.start_ticks, now.as_ref()))
     }
 }
 
@@ -5040,20 +5044,54 @@ mod tests {
 
     /// What the machine tells of a process that runs and started at
     /// `start_ticks`.
-    const fn began(start_ticks: u64) -> Stat {
+    const fn running_since(start_ticks: u64) -> Stat {
         Stat {
             start_ticks,
             exited: false,
         }
     }
 
-    /// What the machine tells of a process that started at 7 and has
-    /// exited, though it isn't reaped yet.
-    const fn exited() -> Stat {
+    /// What the machine tells of a process that started at
+    /// `start_ticks` and has exited, though it isn't reaped yet.
+    const fn exited_since(start_ticks: u64) -> Stat {
         Stat {
-            start_ticks: 7,
+            start_ticks,
             exited: true,
         }
+    }
+
+    // The one asking a life and an end are judged by, of numbers the
+    // machine answers the same inside a build's sandbox as on a room:
+    // this process, which the signal reaches and whose start is told,
+    // a child reaped, whose number none has, and a group's number, of
+    // which nothing is asked.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_writer_is_asked_of_the_machine_by_signal_and_then_by_start() {
+        use rustix::io::Errno;
+        let named = |pid| Owner {
+            pid,
+            boot_id: None,
+            start_ticks: None,
+        };
+        let mine = Owner::mine();
+        let (signal, now) = mine.asked().expect("this process is asked of");
+        assert_eq!(signal, Ok(()), "the signal reaches this process");
+        assert_eq!(
+            now.map(|now| (Some(now.start_ticks), now.exited)),
+            Some((mine.start_ticks, false)),
+            "and the machine tells its start"
+        );
+        let mut child = std::process::Command::new("true")
+            .spawn()
+            .expect("a child starts");
+        let gone = named(child.id().cast_signed());
+        child.wait().expect("the child is reaped");
+        let (signal, now) = gone.asked().expect("a number is asked of");
+        assert_eq!(signal, Err(Errno::SRCH), "none has a reaped child's number");
+        assert!(now.is_none(), "so nothing is told of it");
+        assert!(named(0).asked().is_none(), "nothing is asked of a group");
+        assert!(named(-1).asked().is_none(), "nor of every process");
     }
 
     // The judgement apart from the asking, so every answer a machine
@@ -5063,7 +5101,8 @@ mod tests {
     #[test]
     fn a_refusal_is_believed_only_by_the_start_that_stands() {
         use rustix::io::Errno;
-        let (at, dead) = (|ticks| Some(began(ticks)), || Some(exited()));
+        let at = |ticks| Some(running_since(ticks));
+        let dead = || Some(exited_since(7));
         let (refused, none, wrote) = (Err(Errno::PERM), Err(Errno::SRCH), Some(7));
         let row = |signal, written, now: Option<Stat>, lives, why: &str| {
             assert_eq!(runs(signal, written, now.as_ref()), lives, "{why}");
@@ -5099,7 +5138,8 @@ mod tests {
     #[test]
     fn an_end_is_known_by_a_free_number_or_another_start() {
         use rustix::io::Errno;
-        let (at, dead) = (|ticks| Some(began(ticks)), || Some(exited()));
+        let at = |ticks| Some(running_since(ticks));
+        let dead = |ticks| Some(exited_since(ticks));
         let (refused, none, wrote) = (Err(Errno::PERM), Err(Errno::SRCH), Some(7));
         let row = |signal, written, now: Option<Stat>, ended, why: &str| {
             assert_eq!(runs_no_more(signal, written, now.as_ref()), ended, "{why}");
@@ -5107,19 +5147,44 @@ mod tests {
         // No process has the number, whatever was written.
         row(none, wrote, None, true, "none has it, a start written");
         row(none, None, None, true, "none has it, no start at all");
+        row(none, wrote, at(7), true, "none has it, a start told");
+        row(none, None, at(7), true, "none has it, none written");
         // Refused: another account's process has the number.
         row(refused, wrote, at(7), false, "refused, its start stands");
         row(refused, wrote, at(8), true, "refused by one that took it");
-        row(refused, wrote, dead(), false, "refused, exited, not reaped");
+        row(
+            refused,
+            wrote,
+            dead(7),
+            false,
+            "refused, exited, not reaped",
+        );
+        row(refused, wrote, dead(8), true, "refused, its taker exited");
         row(refused, wrote, None, false, "refused, nothing told of it");
         row(refused, None, at(7), false, "refused, no start written");
+        row(
+            refused,
+            None,
+            dead(7),
+            false,
+            "refused, none written, exited",
+        );
         row(refused, None, None, false, "refused, no start at all");
-        // The signal reached one.
+        // The signal reached one. No start is told on a Mac, nor of a
+        // writer reaped between the two asks.
         row(Ok(()), wrote, at(7), false, "reached, its start stands");
         row(Ok(()), wrote, at(8), true, "reached, begun another time");
-        row(Ok(()), wrote, dead(), false, "reached, exited, not reaped");
-        row(Ok(()), wrote, None, false, "reached, no start told: a Mac");
+        row(Ok(()), wrote, dead(7), false, "reached, exited, not reaped");
+        row(Ok(()), wrote, dead(8), true, "reached, its taker exited");
+        row(Ok(()), wrote, None, false, "reached, no start told");
         row(Ok(()), None, at(7), false, "reached, no start written");
+        row(
+            Ok(()),
+            None,
+            dead(7),
+            false,
+            "reached, none written, exited",
+        );
         row(Ok(()), None, None, false, "reached, no start at all");
     }
 
@@ -5129,10 +5194,27 @@ mod tests {
     #[test]
     fn the_machine_is_asked_of_a_number_while_any_process_has_it() {
         use rustix::io::Errno;
-        let told = |signal| asked_while_held(signal, || Some(began(7))).is_some();
-        assert!(told(Ok(())), "asked of one the signal reached");
-        assert!(told(Err(Errno::PERM)), "asked of one that refused it");
-        assert!(!told(Err(Errno::SRCH)), "nothing asked where none has it");
+        let asked = std::cell::Cell::new(false);
+        let told = |signal| {
+            asked.set(false);
+            let told = asked_while_held(signal, || {
+                asked.set(true);
+                Some(running_since(7))
+            });
+            (asked.get(), told.is_some())
+        };
+        let (reached, refused, none) = (Ok(()), Err(Errno::PERM), Err(Errno::SRCH));
+        assert_eq!(
+            told(reached),
+            (true, true),
+            "asked of one the signal reached"
+        );
+        assert_eq!(told(refused), (true, true), "asked of one that refused it");
+        assert_eq!(
+            told(none),
+            (false, false),
+            "nothing asked where none has it"
+        );
     }
 
     // The number is held under every answer but that none has it, so an
