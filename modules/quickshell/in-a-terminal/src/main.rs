@@ -210,32 +210,13 @@ fn awaited(shown: &Value, typed: &str, words: &Words) -> Option<String> {
 }
 
 /// What `--json` prints: the desktop's answer as serde writes it, with each
-/// character the kit keeps from a terminal, or turns to a space, written as
-/// its JSON escape, which a program reads as the same string. serde escapes
-/// only U+0000 to U+001F, so the one-character CSI (U+009B), DEL or a mark
-/// that turns a run of text about, in a name from outside as a notice's
-/// summary is, reached the terminal as it came (council 000010 over #8548).
-/// Only a string holds one: what lays the JSON out is spaces and line
-/// breaks, which are left.
+/// character the kit keeps from a terminal written as its JSON escape, as
+/// the kit writes its own JSON (`layout::json_escaped`): before that a
+/// name from outside, as a notice's summary is, reached the terminal as
+/// it came (council 000010 over #8548).
 fn json_printed(shown: &Value) -> String {
-    use std::fmt::Write as _;
     let written = serde_json::to_string_pretty(shown).unwrap_or_default();
-    let mut out = String::with_capacity(written.len() + 1);
-    let (mut bytes, mut units) = ([0u8; 4], [0u16; 2]);
-    for c in written.chars() {
-        let one: &str = c.encode_utf8(&mut bytes);
-        let kept = c == '\u{7f}' || (!c.is_ascii() && terminal_kit::layout::one_line(one) != one);
-        if kept {
-            for unit in c.encode_utf16(&mut units) {
-                // Writing to a String can't fail.
-                let _ = write!(out, "\\u{unit:04x}");
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out.push('\n');
-    out
+    format!("{}\n", terminal_kit::layout::json_escaped(&written))
 }
 
 /// Does what the steps name: asked once unsure, and where the desktop asks

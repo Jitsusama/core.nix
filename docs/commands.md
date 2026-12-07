@@ -777,7 +777,15 @@ without a rebuild:
   stays (the soft hyphen, the joiners, variation selectors and a flag's
   tags), so a command that finds things by name folds those away before
   comparing, as eero does; look-alike letters from other scripts, and
-  one letter spelled two ways, aren't folded. The kit's layout, its wait
+  one letter spelled two ways, aren't folded. A tag character
+  (U+E0020 to U+E007F) stays only where it spells one of the three
+  flags a font draws by them, England's, Scotland's and Wales's:
+  straight after the waving flag, the whole of its run. A run anywhere
+  else, or any other after a flag, draws nothing and spells words all
+  the same, which whatever reads the terminal's text would be handed,
+  so it goes, and in JSON it's written as its escape. A variation
+  selector still stays wherever it stands, and a run of those is not
+  yet held back. The kit's layout, its wait
   and a title hold the words they're given to one line besides, a line
   break drawn as a space: a table's cell, a list's row, a fact and its label, a
   paragraph, words hung after a mark, a failure's every part, a link and
@@ -788,9 +796,15 @@ without a rebuild:
   semicolon. `say` writes what it's given as it is, so a
   command saying words from outside through it draws them through the
   pen or `layout::one_line` first. The JSON forms keep the words as they
-  are, escaped as JSON escapes them, which leaves C1 controls, DEL and
-  direction marks as written: they're for programs, not for reading in a
-  terminal.
+  are for a program, and an agent asks for JSON at a terminal too, so
+  the kit writes an answer, a stream's line and a failure's object with
+  each character it keeps from a terminal as its JSON escape
+  (`layout::json_escaped`), into a pipe as into a terminal. A parser
+  reads the same string; what matches the bytes as text looks for the
+  escape. JSON's own escapes stop at U+001F and would leave C1 controls,
+  DEL and direction marks as written. A command that writes JSON by
+  another road than `answer` and `line` writes it through the same, as
+  `launcher` does.
 
 ## How It Reads
 

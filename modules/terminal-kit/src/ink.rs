@@ -500,10 +500,11 @@ impl Pen {
 /// each colour a pen inks them in, `ESC [`, the codes `inked` allows and
 /// `m`, which moves nothing and can't end a link.
 fn inked_on_one_line(words: &str) -> Cow<'_, str> {
-    if !words.chars().any(crate::layout::unseen) {
+    if !crate::layout::holds_unseen(words) {
         return Cow::Borrowed(words);
     }
-    let mut held = String::with_capacity(words.len());
+    let mut line = String::with_capacity(words.len());
+    let mut held = crate::layout::Held::default();
     let mut rest = words;
     while let Some(c) = rest.chars().next() {
         let colour = rest.strip_prefix("\u{1b}[").and_then(|after| {
@@ -514,18 +515,19 @@ fn inked_on_one_line(words: &str) -> Cow<'_, str> {
             (after[codes..].starts_with('m') && inked(&after[..codes])).then_some(2 + codes + 1)
         });
         if let Some(colour) = colour {
-            held.push_str(&rest[..colour]);
+            line.push_str(&rest[..colour]);
             rest = &rest[colour..];
             continue;
         }
-        if !crate::layout::unseen(c) {
-            held.push(c);
+        let after = &rest[c.len_utf8()..];
+        if !held.keeps(c, after) {
+            line.push(c);
         } else if matches!(c, '\n' | '\t' | '\u{2028}' | '\u{2029}') {
-            held.push(' ');
+            line.push(' ');
         }
-        rest = &rest[c.len_utf8()..];
+        rest = after;
     }
-    Cow::Owned(held)
+    Cow::Owned(line)
 }
 
 /// Whether a colour's codes are only those a pen inks with: the reset,

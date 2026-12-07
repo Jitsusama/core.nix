@@ -12,6 +12,7 @@
 //! with several lines to say sets each apart.
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
 
 use unicode_width::UnicodeWidthChar;
 
@@ -108,7 +109,7 @@ pub fn one_line(words: &str) -> Cow<'_, str> {
     kept(words, |c| (c == '\n' || parts(c)).then_some(' '))
 }
 
-/// Whether the kit keeps `c` from the terminal: a control character, a
+/// Whether the kit keeps `c` from the terminal wherever it stands: a control character, a
 /// Unicode line or paragraph separator, or a mark that sets, embeds,
 /// overrides or isolates a run of text's direction, the implicit ones
 /// (left-to-right, right-to-left and Arabic letter marks) among them, or
@@ -119,10 +120,11 @@ pub fn one_line(words: &str) -> Cow<'_, str> {
 /// alone, the interlinear marks, shorthand and music formatting, and the
 /// language tag with the unassigned rest of its block. Those would hide
 /// a difference between two names drawn alike. The soft hyphen, the
-/// joiners and fillers that shape a script, variation selectors and the
-/// tags that spell a flag stay, since an emoji or a word is drawn wrong
-/// without them; a command that compares names folds those away itself.
-pub(crate) fn unseen(c: char) -> bool {
+/// joiners and fillers that shape a script and variation selectors
+/// stay, since an emoji or a word is drawn wrong without them; a command
+/// that compares names folds those away itself. A tag character is kept
+/// or not by where it stands, which `Held` tells.
+fn unseen(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
@@ -149,18 +151,128 @@ pub(crate) fn unseen(c: char) -> bool {
         )
 }
 
-/// Words with each character `unseen` keeps given to `instead`, which
-/// draws it as another character or drops it.
+/// The waving flag, which the tag characters straight after it spell a
+/// region onto: the one place Unicode has them draw anything.
+const FLAG: char = '\u{1f3f4}';
+
+/// Whether `c` is a tag character, which draws nothing by itself.
+const fn tag(c: char) -> bool {
+    matches!(c, '\u{e0020}'..='\u{e007f}')
+}
+
+/// The runs of tags Unicode recommends a flag for (UTS 51's tag
+/// sequences for general interchange): England's, Scotland's and
+/// Wales's, each the tags that spell its code (gbeng, gbsct, gbwls)
+/// and the one that ends them.
+const REGIONS: [&str; 3] = [
+    "\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+    "\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}",
+    "\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}",
+];
+
+/// How many tag characters at the start of `after`, the words straight
+/// after a flag, spell it: the whole of one of the three runs a flag is
+/// drawn for. None for any other run, though it be a region's code as
+/// the standard writes one: no font draws it as more than the flag
+/// alone, and the letters of any code a writer chose, at each flag in
+/// a row of them, would hide a sentence behind flags.
+fn spelled(after: &str) -> usize {
+    REGIONS
+        .iter()
+        .find(|region| after.starts_with(**region))
+        .map_or(0, |region| region.chars().count())
+}
+
+/// What the kit keeps from the terminal as words are walked a character
+/// at a time: each one `unseen` names, and each tag character but those
+/// that spell a flag. Tags draw nothing and spell ASCII, so a run of
+/// them in a name hides words that whatever reads the terminal's text
+/// is still handed (HBZALA, 2026-12-07). In JSON the run is written as
+/// its escapes, which a parser reads back whole, as it must.
+#[derive(Default)]
+pub(crate) struct Held {
+    /// How many of the characters to come are a flag's own tags.
+    flag: usize,
+}
+
+impl Held {
+    /// Whether `c` is kept from the terminal, where `after` is what
+    /// follows it. Asked of each character in turn; a caller may pass
+    /// over what it writes itself, as a pen's colour, between two asks,
+    /// which parts a flag from its tags as it would on the terminal.
+    pub(crate) fn keeps(&mut self, c: char, after: &str) -> bool {
+        if self.flag > 0 && tag(c) {
+            self.flag -= 1;
+            return false;
+        }
+        // Anything else where a flag's tag was due is a caller's skip,
+        // and nothing more of that flag is let by.
+        self.flag = if c == FLAG { spelled(after) } else { 0 };
+        unseen(c) || tag(c)
+    }
+}
+
+/// Each character of `words`, and whether the kit keeps it from the
+/// terminal.
+fn walked(words: &str) -> impl Iterator<Item = (char, bool)> + '_ {
+    let mut held = Held::default();
+    words
+        .char_indices()
+        .map(move |(at, c)| (c, held.keeps(c, &words[at + c.len_utf8()..])))
+}
+
+/// Whether `words` hold anything the kit keeps from the terminal, so a
+/// layout copies only the rare table, list or row that has to be held
+/// to one line, and leaves every other as it was given.
+pub(crate) fn holds_unseen(words: &str) -> bool {
+    walked(words).any(|(_, held)| held)
+}
+
+/// Words with everything the kit keeps from the terminal dropped, for
+/// a line that isn't drawn, as one a shell's completion reads.
+pub(crate) fn seen(words: &str) -> Cow<'_, str> {
+    kept(words, |_| None)
+}
+
+/// Words with each character the kit keeps from the terminal given to
+/// `instead`, which draws it as another character or drops it.
 fn kept(words: &str, instead: impl Fn(char) -> Option<char>) -> Cow<'_, str> {
-    if !words.chars().any(unseen) {
+    if !holds_unseen(words) {
         return Cow::Borrowed(words);
     }
     Cow::Owned(
-        words
-            .chars()
-            .filter_map(|c| if unseen(c) { instead(c) } else { Some(c) })
+        walked(words)
+            .filter_map(|(c, held)| if held { instead(c) } else { Some(c) })
             .collect(),
     )
+}
+
+/// JSON as serde wrote it, with each character the kit keeps from a
+/// terminal written as its JSON escape, which a parser reads as the same
+/// string. JSON's own escapes stop at U+001F, so the one-character CSI
+/// (U+009B), DEL or a mark that turns a run of text about, in a name from
+/// outside, would reach a terminal as it came when JSON is asked for
+/// there, as an agent asks. Only a string holds one: what lays JSON out
+/// is spaces and line breaks, which are left, as is all of ASCII but
+/// DEL, so it's for JSON a writer has already escaped and nothing else.
+pub fn json_escaped(written: &str) -> Cow<'_, str> {
+    let escaped = |(c, held): (char, bool)| c == '\u{7f}' || (!c.is_ascii() && held);
+    if !walked(written).any(escaped) {
+        return Cow::Borrowed(written);
+    }
+    let mut out = String::with_capacity(written.len() + 16);
+    let mut units = [0u16; 2];
+    for (c, held) in walked(written) {
+        if escaped((c, held)) {
+            for unit in c.encode_utf16(&mut units) {
+                // Writing to a String can't fail.
+                let _ = write!(out, "\\u{unit:04x}");
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// A name cut to `room` cells at a whole word, ending in an ellipsis, and
@@ -257,7 +369,11 @@ pub fn shortened(word: &str, room: usize) -> String {
     }
     let head: String = letters[..head].iter().collect();
     let tail: String = letters[letters.len() - tail..].iter().collect();
-    format!("{head}{CUT}{tail}")
+    // A tag takes no cell, so either end can keep some of a flag's tags
+    // without the flag or the rest of them, and those spell nothing any
+    // more: the whole is read again, the cut parting whatever run it
+    // lands in.
+    seen(&format!("{head}{CUT}{tail}")).into_owned()
 }
 
 /// Words set as a paragraph `inset` cells in: wrapped at whole words to
