@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The merge gate's cases for a head that only takes back one merge of
 # main's, in a repository of its own made here: such a head owes no
-# tests where it leaves src/share as main held it before that merge,
-# which the gate proves by git's trees, and any other head that
-# changes the folder pays the tests as a change does.
+# tests where it leaves src/share as main held it before that merge
+# and as the remote's branch green holds it, which the gate proves by
+# git's trees, and any other head that changes the folder pays the
+# tests as a change does.
 #
 #   merge-gate-back-test.sh GATE COUNTS
 set -euo pipefail
@@ -86,7 +87,7 @@ words+=" leaves src/share as main held it before that, at ${first:0:12}"
 expect merges "${back_tip}" "${words}" \
   "and the gate says which merge it takes back and what main held before"
 expect merges "${back_tip}" "which is as green holds it, at ${first:0:12}" \
-  "and that green holds the same, where the tests passed"
+  "and that green holds the same"
 # The checks every merge waits for are owed at its tip as at any.
 rm -f "${MERGE_GATE_PASSED}/${back_tip}"
 expect refuses "${back_tip}" "says these passed at ${back_tip:0:12}" \
@@ -326,7 +327,46 @@ git push -q origin :refs/heads/green
 expect refuses "${back_tip}" \
   "${back:0:12} says it takes back ${broke:0:12}, yet origin names no branch green" \
   "a taking back where the remote names no green owes the tests"
-git push -q origin "${first}:refs/heads/green"
+# Green is seldom the main before the merge taken back: where other
+# code landed between, a taking back is plain as long as the folder
+# is as green holds it, green being found on main's own line.
+git push -q -f origin "${first}:main"
+calm=$(head_on "${first}" src/other.rs)
+passed_at=$(lands "${first}" "${calm}")
+calmer=$(head_on "${passed_at}" src/other.rs)
+ahead=$(lands "${passed_at}" "${calmer}")
+breaks=$(head_on "${ahead}" src/share/ledger.rs)
+red=$(lands "${ahead}" "${breaks}")
+mend=$(taken_back "${red}" "${red}")
+mend_tip=$(laid "${red}" "${mend}")
+pass "${mend_tip}"
+git push -q origin "${passed_at}:refs/heads/green"
+expect merges "${mend_tip}" "which is as green holds it, at ${passed_at:0:12}" \
+  "a taking back to what a green two mains before it holds owes no tests"
+# A branch whose name only ends in green's isn't green, though git
+# lists it for the asking: with green it isn't read, and alone it
+# stands in for none.
+git push -q origin "${red}:refs/heads/a/refs/heads/green"
+expect merges "${mend_tip}" "which is as green holds it, at ${passed_at:0:12}" \
+  "a branch whose name ends in green's isn't read for green"
+git push -q origin :refs/heads/green
+git push -q -f origin "${passed_at}:refs/heads/a/refs/heads/green"
+expect refuses "${mend_tip}" \
+  "${mend:0:12} says it takes back ${red:0:12}, yet origin names no branch green" \
+  "nor does it stand in where the remote names no green"
+git push -q origin :refs/heads/a/refs/heads/green
+# A green main holds only under a merge is off main's own line, though
+# the folder there is as the taking back leaves it.
+git push -q origin "${calmer}:refs/heads/green"
+if ! git diff --quiet "${calmer}" "${mend_tip}" -- src/share; then
+  echo "FAIL the green of the case below holds src/share as the tip does" >&2
+  failed=1
+fi
+expect refuses "${mend_tip}" \
+  "${mend:0:12} says it takes back ${red:0:12}, yet green, at ${calmer:0:12}, isn't on main's" \
+  "a green main holds only under a merge is off main's own line"
+git push -q -f origin "${broke}:main"
+git push -q -f origin "${first}:refs/heads/green"
 # A git that fails reading green has said neither, so the gate judges
 # nothing.
 cat > "${work}/failing-git/git" << EOF_GIT
