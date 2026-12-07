@@ -4984,8 +4984,33 @@ onLinux {
             "            .find_map(|folder| cut_off_in(folder, machine))"
             "    }"
           ];
+          # The file those functions read is the one the lender was made
+          # with: the one place a lender is made of a file holds it as it
+          # was given, and the main file sets a lender's source in no
+          # other line but where one is made of what it is handed. Which
+          # file its callers make it of is not read.
+          made = [
+            "    pub fn new("
+            "        file: PathBuf,"
+            "        declarers: Vec<u32>,"
+            "        folder: PathBuf,"
+            "        runtime: Option<PathBuf>,"
+            "    ) -> Self {"
+            "        Self {"
+            "            source: Source::File(file, declarers),"
+          ];
+          # The look takes the function that reads a lend's file from
+          # the main file, by name.
+          borrows = [
+            "use super::{"
+            "    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, lend_of,"
+            "    spend_watch_allows,"
+            "};"
+          ];
           parses =
             runsIn "mod.rs" lines sourced
+            && runsIn "mod.rs" lines made
+            && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
               "    crate::declared::sealed(file, declarers)"
@@ -4995,16 +5020,26 @@ onLinux {
             ]
             && runsIn "named.rs" saying unfolds
             && runsIn "named.rs" saying gathers
-            # The function that reads a lend's file is named where it
-            # stands, in `read` and in the look's run, and the one that
-            # reads its text where it stands and in that function, each
-            # line in a run read here.
-            && reading (countScan "mod.rs" lines "lend_of(" 2)
-            && reading (countScan "looked.rs" looking "lend_of(" 1)
-            && reading (countScan "named.rs" saying "lend_of(" 0)
-            && reading (countScan "mod.rs" lines "of_text(" 1)
-            && reading (countScan "looked.rs" looking "of_text(" 0)
-            && reading (countScan "named.rs" saying "of_text(" 1);
+            # The function that reads a lend's file is named, in any
+            # spelling, where it stands, in `read`, and in the look's run
+            # and the line that takes it; the one that reads its text
+            # where it stands, in a comment under it and in that
+            # function; each line but the comment in a run read here.
+            && reading (countScan "mod.rs" lines "lend_of" 2)
+            && reading (countScan "looked.rs" looking "lend_of" 2)
+            && reading (countScan "named.rs" saying "lend_of" 0)
+            && reading (countScan "mod.rs" lines "of_text" 1)
+            && reading (countScan "looked.rs" looking "of_text" 0)
+            && reading (countScan "named.rs" saying "of_text" 2)
+            # Each function read whole stands once in the main file, so
+            # the run read is the one called; a lender's source is set
+            # where the field stands and where one is made, of a file
+            # or of what it is handed.
+            && reading (countScan "mod.rs" lines "fn written(" 1)
+            && reading (countScan "mod.rs" lines "fn read(" 1)
+            && reading (countScan "mod.rs" lines "fn cut_off_why(" 1)
+            && reading (countScan "mod.rs" lines "source: " 3)
+            && reading (countScan "mod.rs" lines "source = " 0);
           # Whether FILE's LINES hold WANTED as one run from the first line
           # that is its first, no line between; and where they don't, the
           # first wanted line not in its place and what stands there, so
@@ -5254,8 +5289,8 @@ onLinux {
               && reading (countScan label counted "whom" (if above then 1 else 0))
               && reading (countScan label counted "Whom" (if above then 3 else 0))
               # None reads a lend's file or its text.
-              && reading (countScan label counted "lend_of(" 0)
-              && reading (countScan label counted "of_text(" 0)
+              && reading (countScan label counted "lend_of" 0)
+              && reading (countScan label counted "of_text" 0)
               && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);

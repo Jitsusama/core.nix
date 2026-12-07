@@ -30,10 +30,14 @@
   and the second handing the machine nothing or saying the file unread, where no one lend is
   the machine's, by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
-  and the first taking the lends it asks from the lender's own file, or from what it was handed
-  where it has none, by two functions read whole from first line to last, the function that
-  reads a lend's file named only where it stands, in those lines and in the look's, and the one
-  that reads its text only where it stands and in that function; the function's own file names it once and says the
+  and the first taking the lends it asks from the file the lender was made with, or from what
+  it was handed where it has none, by two functions read whole from first line to last, each
+  standing once in the main file, as does the one that asks the cuts, the one place a lender is
+  made of a file holding that file as given and the main file setting a lender's source in no
+  line else but where one is made of what it is handed, the function that
+  reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
+  look's lines and the line that takes it from the main file, and the one
+  that reads its text only where it stands, in a comment and in that function; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
@@ -47,7 +51,8 @@
   above its own tests, which run to its last line and are not counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by, how
+  look do otherwise with the one lend chosen, where their callers have the name they ask by, which
+  file its callers make the lender of, how
   a cut is read, what a lender with no file is handed and how it is checked, what any function
   these lines call does past the lines read here, what lies
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
