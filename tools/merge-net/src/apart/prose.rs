@@ -43,17 +43,6 @@ pub fn prose_apart(base: &str, branch: &str, main: &str, head: &str) -> bool {
             .any(|(first, then)| merged(&lines, first, then) == head)
 }
 
-/// Whether two changes from `base`, `one` and `other`, would meet as
-/// `prose_apart` asks once either is rebased onto the other.
-#[must_use]
-pub fn would_prose_be_apart(base: &str, one: &str, other: &str) -> bool {
-    let lines: Vec<&str> = base.lines().collect();
-    match (edits_in_place(&lines, one), edits_in_place(&lines, other)) {
-        (Some(one), Some(other)) => meet(&lines, &one, &other),
-        _ => false,
-    }
-}
-
 /// Whether two sides' `Edits` of `base` meet apart, as `prose_apart` says.
 fn meet(base: &[&str], one: &Edits, other: &Edits) -> bool {
     meet_apart(one, other)
