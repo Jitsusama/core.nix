@@ -11269,6 +11269,34 @@ mod tests {
             }
         }
 
+        // Round council-20261206T224446246-000069 (F16, F22): a room
+        // a program reaches takes the ask as a plain command, under no
+        // pinned key, so `attach --on` alone would dial tern by its
+        // bare name, with a wait of its own and none of what its node
+        // says: it is asked in a word of its own.
+        #[test]
+        fn a_room_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
+            let program = Program::parse("aquifer-link:sandbox-1").expect("a program and a place");
+
+            let opened = through(&stands(Some(joins_over(&program))), "s-tern");
+
+            assert_eq!(
+                opened.map(|opened| opened.words),
+                Ok(words(
+                    "aquifer-link run sandbox-1 -- mycelium --realm work attach --on tern \
+                     7bf12940 --through-here"
+                )),
+                "by the program its node reaches skiff by, run from this terminal"
+            );
+            let asked = Command::try_parse_from(words(
+                "mycelium --realm work attach --on tern 7bf12940 --through-here",
+            ));
+            assert!(
+                asked.is_ok(),
+                "which skiff's own command line reads as an ask"
+            );
+        }
+
         /// The words kestrel's node says join skiff's held session over
         /// `way`.
         fn joins_over(way: &impl mycelium::link::dial::Dial) -> Vec<String> {
