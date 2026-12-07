@@ -123,7 +123,7 @@ impl<S: Store> Shared<S> {
                  new line"
             );
         }
-        let Some(first) = kept.woke.front() else {
+        let Some((first, _)) = kept.woke.front() else {
             return;
         };
         let allowed = *first + COUNTED_FOR;

@@ -7019,6 +7019,9 @@ impl<S: Store> Shared<S> {
     /// is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
+        // This node's clock before it lists: a line the list holds
+        // reached this room no later, however long the read takes.
+        let listing = jiff::Timestamp::now().as_millisecond();
         let mut ids = self.store.message_ids(0);
         let listed = ids.len();
         // An id opens with when it was sent, in milliseconds, so the
@@ -7049,7 +7052,7 @@ impl<S: Store> Shared<S> {
             .collect();
         self.lock().state.add_messages(messages);
         // A room's parked seat is woken for one that gives it a turn.
-        self.rouse_read(landed);
+        self.rouse_read(landed, listing);
         self.wait_to_cross(waiting);
         self.said.messages_moved();
         said!(

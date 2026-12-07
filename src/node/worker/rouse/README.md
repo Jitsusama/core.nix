@@ -2,10 +2,15 @@
 
 What `../rouse.rs` keeps apart from itself for its length:
 
+- `read.rs`: how a node takes the lines it read among those its
+  store holds. Which it keeps to judge against its seats, and when
+  each is held to have reached its room.
 - `record.rs`: what a node settled for its seats, kept beside its
   holds for the node started after it. A floor and each seat's line
-  settled, read and written only in a folder that is the node's
-  account's alone.
+  settled, and when it woke each seat of the last minute, read and
+  written only in a folder that is the node's account's alone.
+- `seat.rs`: a session of this machine's as a line is judged
+  against it. What it goes by, and whether it runs or parked.
 - `wakes.rs`: how a look wakes the seats it found owed a line. The
   wake file of each one's parked hold, the one owed longest first,
   within the minute's count, and what is said of those left past it.

@@ -11,8 +11,9 @@ helpers:
   one started after it takes the presence up by that mark alone.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
-  held as it started meets a seat that ran across the start, and
-  where a look can't list the folder of holds.
+  held as it started meets a seat that ran across the start or a
+  line that landed as it was read, where its watch lost a line,
+  and where a look can't list the folder of holds.
 - `rouse.rs`: a room's parked seat woken by its node for a line
   that lands. Only a line that gives it a turn as a worker's link
   judges, only through the wake of the hold the node's own mark
@@ -24,3 +25,7 @@ helpers:
   it, with a floor no line holds back for good; what a seat is
   owed while a reading of the presences comes up short; and the
   most it keeps of each.
+- `stopped.rs`: what that node keeps across a stop longer than the
+  hour a floor is held back by, how the floor of its first minutes
+  stands and moves on, and the minute's count of wakes outlasting
+  a start.
