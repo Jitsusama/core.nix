@@ -4,7 +4,10 @@
 # doesn't keep. Mycelium writes a receptor's file itself, asking no node,
 # so a saying it takes ends 0 with the file holding the state said and
 # the counts the table gives every line: an hour of 1, a day of 2 and
-# none addressed. A value mycelium checks after reading its words, as a
+# none addressed. An item said as `owner/name#N@login` must be kept with
+# that login as who wrote it, in the receptor's file of items, so a
+# mycelium that takes the word and drops or misreads its author fails
+# too. A value mycelium checks after reading its words, as a
 # calendar event's id, which its help can't show, is refused here as a
 # run is. A source is any name to it, so receptor-say's spelling of each
 # is held to sources.nix where the check is evaluated. Each line's
@@ -45,6 +48,20 @@ while IFS=$'\t' read -r source state words; do
     cat "$work/err"
     failed=1
   fi
+  items=$work/state/mycelium/receptors/$source.items.json
+  for word in "${words[@]}"; do
+    case $word in
+      *'#'*@*)
+        if [ "$ended" = 0 ] && ! grep -q "\"by\":\"${word##*@}\"" "$items" 2>/dev/null; then
+          echo "the mycelium core locks took $word and didn't keep who wrote it:"
+          cat "$items" 2>/dev/null || echo "it kept no $items"
+          echo
+          failed=1
+        fi
+        ;;
+      *) ;;
+    esac
+  done
 done <"$table"
 
 if [ "$asked" -eq 0 ]; then
