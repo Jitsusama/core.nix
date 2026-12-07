@@ -8473,6 +8473,33 @@ is at the keyboard, and is unrelated to the `attended` host a session
 is moved to. A worker's is its own word, as all it says of itself
 is, and it is said to every end that takes facts, a worker's too.
 
+Its `made_by` names the machine that made it, as its node reads that
+for itself: from the record laid as the machine was made, on a
+machine that declares itself a worker. It is a machine's word of its
+machine, a name, and shares only its spelling with a start's
+`made_by`, which says who asked for a cell (see `"Start"`). It is
+absent where the node
+shares nothing, keeps no such record, can't read it or what the
+machine declares, or kept the record on the first word of an end
+that said it made the machine, so a machine that said that first
+word is told to no other as a maker; and from a machine only
+measured and a node too old to say. A word that is no machine's
+name, as a hostname is and at most 255 bytes, reads as absent and
+costs a record only the word. A record put back as ready when a new
+link is let in says none until its node says the machine again, as
+with `attended`, and a link's end that measures alone, as while its
+node restarts or is slow to answer, says the machine without it, so
+the record loses the word until the node next answers: a lane asked
+meanwhile is refused as of a node that says none, and asking again
+once the node has answered is the cure. A link's end older than the
+word says and keeps a machine without it, so between two machines it
+stands only where the end that says it and the end that keeps it
+both run a build that has it. It is the machine's own word and tells
+one thing
+alone: a worker that says the maker a node reads as its own is a
+room beside that node (see `"Sprout"`). It is no reason to believe
+anything else of the machine, and nothing of a person's goes by it.
+
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
 Mac's node does, since pi lifts its own fence on a Mac. It is absent
@@ -14635,7 +14662,7 @@ Where it names `on`, the lane begins on a room beside this one
 instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
 and a way to cut a tree, and neither this machine nor the one kept
-as having made it. One of two words must tell of it besides. Its own
+as having made it. One of three words must tell of it besides. Its own
 node's, that no person works there. Or the word of the machine that
 made this one: it is named among the machines that one said it gave
 a quest or that reach one ([A Shared Quest](#a-shared-quest)), under
@@ -14643,9 +14670,23 @@ any quest this machine is served or reaches, and the record this
 node keeps of it declares an agent fence with the words that launch
 it, opening no forge and no secret, there or on a machine it accepts
 more from. The maker's record names none while it was last kept with
-a fault. A worker neither word tells of is named by no sprout. Any
+a fault. Or its own node's word of which machine made it (`made_by`,
+in its record): the very machine this node reads for itself as the
+one that made this one, on the reading it says its own `made_by` by,
+so two rooms one machine made are rooms beside each other whatever
+that maker said of quests. Its record must then declare the same
+agent fence, opening no forge and no secret. That word is the far
+machine's own, so a machine that lies of its maker takes an agent's
+lane into its own agent fence and nothing of a person's; a node too
+old to say it is told of by the other two words alone. A worker none
+of the three tells of is named by no sprout. Any
 other name is refused, saying the first thing the machine named
-lacks and the names it could be. A fault reading the maker's record
+lacks and the names it could be: of a worker neither its node's
+word of who works there nor the maker's record tells of, what that
+record lacks and then which bar its word of its maker failed, that
+its node says none, that it says another machine than made this
+one, or that this node reads no maker for itself, whose reason is
+said in the node's log alone. A fault reading the maker's record
 is said in the node's log, and the asker is told only that it can't
 be read now and that asking again reads it again. A hold whose lane
 would be strict, as below, is told that alone before any name is

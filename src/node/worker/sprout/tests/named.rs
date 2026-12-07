@@ -1,6 +1,7 @@
 //! Which machine a sprout beside may name: a room by its own node's
-//! word that no person works there, or by the word of the machine that
-//! made this one, and what the refusal says of one that is neither.
+//! word that no person works there, by the word of the machine that
+//! made this one, or by its own node's word that the same machine
+//! made it, and what the refusal says of one that is none of them.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_rooms, sprouts};
@@ -390,6 +391,227 @@ async fn a_makers_record_that_cant_be_read_is_said_in_the_log_and_not_to_its_ask
             .any(|line| line.contains("which machine made skiff")),
         "the log says that fault too: {log:?}"
     );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+}
+
+/// Keeps `name`'s record on `room` as its node saying `maker` made
+/// it, read as a link's end reads what crosses.
+fn says_made_by(room: &Shared<Memory>, name: &str, maker: &Value) {
+    let record = (room.store.machines().into_iter())
+        .find(|one| one.name == name)
+        .expect("its record");
+    let mut said = serde_json::to_value(&record).expect("its record writes");
+    said["made_by"] = maker.clone();
+    let record = serde_json::from_value(said).expect("it costs the record only the word");
+    room.store.put_machine(&record).expect("its record is kept");
+}
+
+/// Has `room` declare itself a worker, as a room's image does, so it
+/// reads its own record of which machine made it.
+fn declares_a_worker(room: &Shared<Memory>) {
+    let said = fs::read(&room.declared).expect("it declares");
+    let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+    said["reach"] = json!(["remote", "aquifer"]);
+    let said = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&room.declared, said).expect("this machine's declaration is written");
+}
+
+// KP0L6A, 7 December 2026 (f47a9cdd): a room asked a run of the room
+// beside it and was refused, since the machine that made both had
+// said nothing of the one to the other under a quest, and no room's
+// node is started saying no person works there. Two rooms one machine
+// made are rooms beside each other whatever that maker said of quests:
+// a worker's node says which machine made it, as it reads that for
+// itself, and a room that reads the same machine as its own maker
+// names it a room beside, on the bars a room its maker names is held
+// to.
+#[tokio::test]
+async fn a_room_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_by_that_maker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    declares_a_worker(&room);
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let wren = room.asks.starting_as("wren", "3e3e3e3e");
+    says(&room, "tern", Attended::ByAPerson);
+    says(&room, "wren", Attended::Untold);
+    says_made_by(&room, "tern", &json!("kestrel"));
+    says_made_by(&room, "wren", &json!("kestrel"));
+    for (on, held, asked) in [("tern", "7e7e7e7e", &tern), ("wren", "3e3e3e3e", &wren)] {
+        let sprouted = sprouts(&room, beside(on))
+            .await
+            .expect("its node says the machine that made skiff made it");
+        assert_eq!(
+            (sprouted.machine.as_str(), sprouted.held.as_str()),
+            (on, held),
+            "where {on} says it began"
+        );
+        let asked = asked.lock().expect("what it was asked").clone();
+        let [start] = asked.as_slice() else {
+            panic!("{on} is asked one start: {asked:?}");
+        };
+        assert_eq!(
+            start.work.fence.as_ref().map(|fence| fence.kind),
+            Some(FenceKind::Fence),
+            "declaring the agent fence, a lane's level on a room: {start:?}"
+        );
+        assert!(
+            start.strict && start.folder.is_none() && start.zone.is_some(),
+            "strict, in a tree {on} cuts for the zone: {start:?}"
+        );
+    }
+    let refused = sprouts(&room, beside("gull")).await.expect_err("no record");
+    assert!(
+        refused.contains("it could be tern, wren"),
+        "each is among the rooms a refusal says it could be: {refused}"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// The word is the far machine's own, so it names a room only where it
+// is the very machine this node reads as its own maker: one that says
+// another made it, and one whose node says none, as a node too old to
+// say does, are told from a room by the other two words alone, and
+// the refusal says which bar the word failed beside what the maker's
+// record lacked.
+#[tokio::test]
+async fn a_worker_whose_node_says_another_maker_or_none_is_no_room_and_is_told_which() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    declares_a_worker(&room);
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    says(&room, "tern", Attended::ByAPerson);
+    says_made_by(&room, "tern", &json!("heron"));
+    let refused = sprouts(&room, beside("tern")).await.expect_err("another");
+    assert!(
+        refused.contains("its node says \"heron\" made it, where \"kestrel\" made this one")
+            && refused.contains("names it under no quest"),
+        "which machine it says, beside what the maker's record lacks: {refused}"
+    );
+    // A word that is no machine's name is no word.
+    for no_name in [json!(""), json!("kestrel/"), json!(7), json!(null)] {
+        says_made_by(&room, "tern", &no_name);
+        let refused = sprouts(&room, beside("tern")).await.expect_err("no word");
+        assert!(
+            refused.contains("nor does its node say which machine made it")
+                && refused.contains("names it under no quest"),
+            "{no_name}: that its node says none: {refused}"
+        );
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+}
+
+/// Asserts that a sprout on tern, whose node says kestrel made it, is
+/// refused on `room` as one this node reads no maker to hold that
+/// word against, for `why`, which the log alone says.
+async fn reads_no_maker(room: &Shared<Memory>, why: &str) {
+    let before = crate::lines::said().len();
+    let refused = sprouts(room, beside("tern")).await.expect_err(why);
+    assert!(
+        refused.contains("its node says \"kestrel\" made it")
+            && refused.contains("reads no machine for itself"),
+        "{why}: that this node reads none: {refused}"
+    );
+    for kept in ["said-made-by", "declares"] {
+        assert!(!refused.contains(kept), "nothing of {kept:?}: {refused}");
+    }
+    let log = crate::lines::said();
+    assert!(
+        (log[before..].iter()).any(|line| line.contains(why) && line.contains("tern")),
+        "{why}: the log says it: {:?}",
+        &log[before..]
+    );
+}
+
+// What a node holds the word against is its own maker as it reads it
+// for itself, on the reading it grants its maker's relay by: a record
+// kept on the first word of an end that said it made this machine, and
+// a machine that declares no worker, read no maker, so a machine that
+// said that first word to a room is not thereby a room beside every
+// room it names. Why goes to the log, as it names this node's files.
+#[tokio::test]
+async fn a_room_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    says(&room, "tern", Attended::ByAPerson);
+    says_made_by(&room, "tern", &json!("kestrel"));
+    // Skiff as its fixture stands declares no worker.
+    reads_no_maker(&room, "wasn't read as a worker's").await;
+    declares_a_worker(&room);
+    let said_first = dir.path().join("state").join("said-made-by");
+    fs::write(&said_first, "kestrel").expect("the mark of a first word");
+    reads_no_maker(&room, "kept on the first word of an end").await;
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+    fs::remove_file(&said_first).expect("the mark is taken away");
+    let sprouted = sprouts(&room, beside("tern"))
+        .await
+        .expect("a record laid as skiff was made, read by a worker");
+    assert_eq!(sprouted.held, "7e7e7e7e", "where tern says it began");
+}
+
+// The word buys what the maker's does and no more: the record this
+// node keeps of the machine must declare an agent fence it can launch
+// that opens no forge and no secret, a way to cut a tree, and a link
+// here must reach it now.
+#[tokio::test]
+async fn a_room_its_nodes_word_of_its_maker_names_is_held_to_every_bar_a_named_room_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    declares_a_worker(&room);
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    says(&room, "tern", Attended::Untold);
+    says(&room, "wren", Attended::Untold);
+    says_made_by(&room, "tern", &json!("kestrel"));
+    says_made_by(&room, "wren", &json!("kestrel"));
+    let whole = (room.store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern's record");
+    let (none, opens) = ("declares no agent fence it can launch", "opens a forge");
+    let each: [(&str, Change<'_>); 3] = [
+        (none, &|fences| {
+            fences.remove(&Kind::Fence);
+        }),
+        (opens, &|fences| {
+            agent(fences).forges.insert("forge".to_owned());
+        }),
+        (opens, &|fences| {
+            agent(fences).secrets.insert("key".to_owned());
+        }),
+    ];
+    for (lacks, change) in each {
+        let mut record = whole.clone();
+        let said = record.declared.as_mut().expect("it declares");
+        change(said.fence.as_mut().expect("its fences"));
+        room.store.put_machine(&record).expect("its record is kept");
+        let refused = sprouts(&room, beside("tern")).await.expect_err(lacks);
+        assert!(
+            refused.contains(lacks)
+                && refused.contains("it says the machine that made this one made it too"),
+            "its own word of its maker, and what its record's agent fence lacks: {refused}"
+        );
+    }
+    let mut record = whole.clone();
+    record.declared.as_mut().expect("it declares").trees = None;
+    room.store.put_machine(&record).expect("its record is kept");
+    let refused = sprouts(&room, beside("tern")).await.expect_err("no cut");
+    assert!(
+        refused.contains("declares no way to cut a tree"),
+        "{refused}"
+    );
+    let refused = sprouts(&room, beside("wren")).await.expect_err("no link");
+    assert!(refused.contains("no link here reaches it"), "{refused}");
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
         "tern is asked nothing"

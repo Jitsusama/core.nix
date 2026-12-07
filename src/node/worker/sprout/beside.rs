@@ -144,7 +144,7 @@ impl Known {
     }
 
     /// Why the worker `record` tells of isn't told from a machine a
-    /// person works at, or nothing where it is, by either of two
+    /// person works at, or nothing where it is, by any of three
     /// words. Its own node's, that no person works there
     /// ([`Attended::ByNone`]): such a room judges a start for itself,
     /// by what its link proved ([`crate::link`]). Or the word of the
@@ -162,14 +162,37 @@ impl Known {
     /// counts the lane toward no cell and books it as the person's,
     /// so the lane runs in that agent fence and every bound on it is
     /// this node's, which sends a strict start declaring the agent
-    /// fence from a hold no stricter and counts it here. A worker
-    /// neither word tells of is named by no sprout.
-    fn unproved<S>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
+    /// fence from a hold no stricter and counts it here. Or its own
+    /// node's word of which machine made it ([`Machine::made_by`]),
+    /// where that is the machine this node reads for itself as the
+    /// one that made this one ([`Self::made_unlike`]): two rooms one
+    /// machine made are rooms beside each other, whatever that maker
+    /// said of quests. It is the far machine's own say-so, so it
+    /// buys what the maker's word does and no more: the same agent
+    /// fence opening nothing, declared in the record kept here, and
+    /// a start the room asked judges as it judges any. A machine
+    /// that lies of its maker takes an agent's lane into its own
+    /// agent fence and nothing of a person's. A worker none of the
+    /// three tells of is named by no sprout, and the refusal says
+    /// what each of the last two lacked.
+    fn unproved<S: Store>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let says = match record.attended {
             Attended::ByNone => return None,
             Attended::ByAPerson => "its node says a person works there",
             Attended::Untold => "its node doesn't say whether a person works there",
         };
+        let Some(unmade) = Self::made_unlike(shared, record) else {
+            return Self::opens(record).map(|opens| {
+                Lacks::told(format!(
+                    "{says}, and though it says the machine that made this one made it \
+                     too, {opens}"
+                ))
+            });
+        };
+        let Lacks {
+            told: unmade,
+            logged: unread,
+        } = unmade;
         let Some(places) = shared.shares.as_deref() else {
             return Some(Lacks::told(format!(
                 "{says}, and this node shares nothing, so keeps no word of the machine \
@@ -182,23 +205,75 @@ impl Known {
                     "{says}, and though the machine that made this one names it, {opens}"
                 ))
             }),
-            Ok(false) => Some(Lacks::told(format!(
-                "{says}, and what the machine that made this one said of those beside it \
-                 names it under no quest this machine is served or reaches"
-            ))),
-            Err(error) => Some(Lacks {
+            Ok(false) => Some(Lacks {
                 told: format!(
                     "{says}, and what the machine that made this one said of those beside \
-                     it can't be read now, as this node's log says why: asking again \
-                     reads it again"
+                     it names it under no quest this machine is served or reaches, {unmade}"
                 ),
-                logged: Some(format!(
+                logged: unread.map(|why| self.unread_said(shared, record, &why)),
+            }),
+            Err(error) => {
+                let unkept = format!(
                     "what the machine that made {} said of those beside it can't be read, \
                      so {} names {:?} as no room: {error}",
                     shared.machine, self.asks, record.name
-                )),
+                );
+                let unread = unread.map(|why| self.unread_said(shared, record, &why));
+                Some(Lacks {
+                    told: format!(
+                        "{says}, and what the machine that made this one said of those \
+                         beside it can't be read now, as this node's log says why, \
+                         {unmade}: asking again reads it again"
+                    ),
+                    logged: Some(
+                        unread.map_or(unkept.clone(), |unread| format!("{unkept}; and {unread}")),
+                    ),
+                })
+            }
+        }
+    }
+
+    /// Why the word `record`'s own node says of which machine made it
+    /// ([`Machine::made_by`]) doesn't tell it a room beside this one,
+    /// or nothing where it does: it names the machine this node reads
+    /// for itself as the one that made this one
+    /// ([`Shared::reads_its_maker`]), on the reading this node grants
+    /// its maker's relay by and no looser one. A node too old to say
+    /// the word says none, so nothing but the other two words tells
+    /// of its machine, as before there was a third. Why this node
+    /// reads no maker for itself names its files, so it is for its
+    /// log alone.
+    fn made_unlike<S: Store>(shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
+        let Some(said) = record.made_by.as_deref() else {
+            return Some(Lacks::told("nor does its node say which machine made it"));
+        };
+        match shared.reads_its_maker() {
+            Ok(own) if own == said => None,
+            Ok(own) => Some(Lacks::told(format!(
+                "and its node says {said:?} made it, where {own:?} made this one"
+            ))),
+            Err(why) => Some(Lacks {
+                told: format!(
+                    "and though its node says {said:?} made it, this node reads no \
+                     machine for itself as the one that made this one, as its log says \
+                     why"
+                ),
+                logged: Some(why),
             }),
         }
+    }
+
+    /// The line this node's log is told where it reads no maker for
+    /// itself, `why`, so `record`'s word of its own names it no room.
+    fn unread_said<S>(&self, shared: &Shared<S>, record: &Machine, why: &str) -> String {
+        format!(
+            "{} reads no machine for itself as the one that made it, so {} names {:?} \
+             as no room on its node's word that {:?} made it: {why}",
+            shared.machine,
+            self.asks,
+            record.name,
+            record.made_by.as_deref().unwrap_or_default()
+        )
     }
 
     /// What the agent fence in `record` opens of a person's, or

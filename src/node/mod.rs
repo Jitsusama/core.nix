@@ -9082,6 +9082,9 @@ impl<S: Store> Shared<S> {
         // person works on can say where a build a door turned away
         // went.
         here.beside = self.lock().beside.said();
+        // Which machine made this one, so a room that one made too
+        // can tell this is a room beside it.
+        here.made_by = self.reads_its_maker().ok();
         here
     }
 
@@ -16087,6 +16090,38 @@ impl<S: Store> Shared<S> {
         unread.is_none()
     }
 
+    /// The machine this node reads for itself as the one that made
+    /// this one ([`Self::unread_as_its_maker`]). It is what the node
+    /// says of its machine ([`facts::Machine::made_by`]), and what it
+    /// holds another machine's word of its own maker against before
+    /// it names that one a room beside this one, so neither rests on
+    /// a record the node wouldn't grant its maker's relay on.
+    ///
+    /// # Errors
+    ///
+    /// Why it reads none so: it shares nothing, keeps no record of
+    /// it, can't read the one it keeps, kept it on the first word of
+    /// an end that said it did, or didn't read what this machine
+    /// declares as a worker's.
+    pub(in crate::node) fn reads_its_maker(&self) -> Result<String, String> {
+        let Some(places) = self.shares.as_deref() else {
+            return Err("it shares nothing, so it keeps no record of which made it".to_owned());
+        };
+        let named = match places.maker() {
+            Ok(Some(named)) => named,
+            Ok(None) => return Err("it keeps no record of which machine made it".to_owned()),
+            Err(error) => {
+                return Err(format!(
+                    "its record of which machine made it couldn't be read: {error}"
+                ));
+            }
+        };
+        match self.unread_as_its_maker(&named) {
+            None => Ok(named),
+            Some(why) => Err(why),
+        }
+    }
+
     /// Why this node doesn't read `from` for itself as the machine
     /// that made this one, and nothing where it does. Where no person
     /// works the word of its link's end grants the person's starts and
@@ -20704,6 +20739,8 @@ mod tests {
     mod treeless;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And which machine a node says made its own.
+    mod says_its_maker;
     // And a claim kept while its session is woken.
     mod woken_claims;
     // And a machine no way in names any more.
