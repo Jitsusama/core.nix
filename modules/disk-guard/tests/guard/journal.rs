@@ -615,6 +615,33 @@ fn a_journal_opened_again_remembers_what_was_cleared_across_its_earlier_file() {
     assert_eq!(paths, ["/t/3", "/t/2", "/t/1", "/t/0"].map(PathBuf::from));
 }
 
+// A journal opened again remembers nothing from a whole line holding a
+// byte that isn't UTF-8, which no guard writes: read with a replacement
+// character there, the status told of a folder cleared that never was,
+// while `journal` and what was left unfinished skipped the same line.
+#[test]
+fn a_journal_opened_again_remembers_nothing_from_a_line_that_isnt_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&reclaimed("/t/before")).unwrap();
+    journal.write(&reclaimed("/t/cafX")).unwrap();
+    journal.write(&reclaimed("/t/after")).unwrap();
+    let odd: Vec<u8> = fs::read(&path)
+        .unwrap()
+        .into_iter()
+        .map(|byte| if byte == b'X' { 0xe9 } else { byte })
+        .collect();
+    fs::write(&path, odd).unwrap();
+    let again = Journal::new(&path, 1 << 20);
+    let paths: Vec<_> = again.cleared().into_iter().map(|one| one.path).collect();
+    assert_eq!(
+        paths,
+        ["/t/after", "/t/before"].map(PathBuf::from),
+        "a line that isn't text was remembered as a folder cleared, or cost another line"
+    );
+}
+
 #[test]
 fn nothing_journalled_has_nothing_unfinished() {
     let dir = tempfile::tempdir().unwrap();
