@@ -2505,9 +2505,17 @@ The lines are:
     that was dialled, each line of which the end that dialled says
     on in its own log behind the link's name, and an end so weighed
     always dialled: so OTHER's own log holds why and HERE's log
-    holds no such line, and so WHY says that the record names
-    another machine and never which, since an end refused as the
-    maker and told the name is told what to say next. A
+    holds no such line. WHY says that the record names another
+    machine and never which, and neither does what HERE's share
+    says as such a link opens, so that neither reads as telling
+    an end what to say next. The name isn't kept from that end
+    by this: where HERE's node reads its maker for itself, from a
+    record laid as the machine was made, it says the name as
+    `made_by` of its machine to every end that takes facts, an
+    end weighed against the record too, so that a room the same
+    maker made can tell a room beside. Where the record was kept
+    on an end's first word the node says no `made_by`, and a hand
+    reads the name in `made-by` on the room. A
     sibling's `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
@@ -5404,7 +5412,8 @@ pinned key proved, one let in by a key pinned to that end's name as
 `ssh --from NAME` pins it ([A Link](#a-link)): by name, in `made-by`
 under the same state. It takes `given` by that machine's word alone
 after: an end that says it later is one that made no machine, and the
-log says whose word is kept as its link opens. An end that says it
+log says as its link opens that another machine's word is kept, and
+never whose. An end that says it
 first over a link no such key let in is not kept and made no machine
 either, and the log says so as its link opens: a provider's way in
 must let the maker in by a key pinned to its name for its word to be
