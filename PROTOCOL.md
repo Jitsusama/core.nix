@@ -2559,7 +2559,11 @@ The lines are:
     holds no such line. WHY says that the record names another
     machine and never which, and neither does what HERE's share
     says as such a link opens, so that neither reads as telling
-    an end what to say next. The name isn't kept from that end
+    an end what to say next. Nor does a way passed on under that
+    name, let go with no line of its own (`Ways`, below), nor
+    why a told carry lets no arrival or whose word let one, which
+    say `the end that made HERE` and no name. The name isn't kept
+    from that end
     by this wherever HERE's node says it: one that reads its maker
     for itself, from a record laid as the machine was made on a
     machine that declares itself a worker, says the name as
@@ -2840,10 +2844,15 @@ The lines are:
     says that first; and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
     said it. One naming the machine `made-by` keeps, in whatever
-    case its letters are said, is refused from
-    every end but that machine's: a maker that says no way of its own
+    case its letters are said, is kept from no
+    end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
-    would let in as the maker the key a room said under it. Where
+    would let in as the maker the key a room said under it. It is
+    let go with no line of its own, and only past each refusal
+    said of any name, the one for a way that differs from the way
+    held among them: an end's lines go to the log of the machine
+    that dialled it, and a line for that name alone told that
+    machine which the record holds, by the names it tried. Where
     `made-by` can't be read, or reads and names no machine, every way
     passed on is refused, as the log says; where no
     end has yet said it made this machine, or its node shares

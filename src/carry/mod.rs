@@ -2125,7 +2125,7 @@ pub(crate) fn told_by_its_maker<'a>(
         }
         None => said(line, "by") == Some("person"),
     };
-    let mut missed: Option<(jiff::Timestamp, &str, &str)> = None;
+    let mut missed: Option<(jiff::Timestamp, &str)> = None;
     let another = |teller: &str| teller != arrives.from && teller != here;
     for (teller, lines) in told.iter().filter(|(teller, _)| another(teller)) {
         for line in lines.iter().filter(of_it) {
@@ -2143,14 +2143,17 @@ pub(crate) fn told_by_its_maker<'a>(
                 return Ok(teller);
             };
             if missed.is_none_or(|(newest, ..)| at > newest) {
-                missed = Some((at, teller, how));
+                missed = Some((at, how));
             }
         }
     }
     let (quest, from) = (arrives.quest, arrives.from);
     Err(match missed {
-        Some((_, teller, how)) => {
-            format!("the carry of {quest} from {from} that {teller} told of {how}")
+        // The teller goes unnamed: the words go back to the room that
+        // asked, which is never the teller, and would tell it which
+        // machine this one's record names.
+        Some((_, how)) => {
+            format!("the carry of {quest} from {from} that the end that made {here} told of {how}")
         }
         None => format!(
             "nothing read here says the end that made {here} told of a carry of {quest} from \
@@ -3502,7 +3505,9 @@ mod tests {
     #[test]
     fn a_told_carry_lets_an_arrival_only_as_its_maker_told_it_within_the_hour() {
         let asked = arrival_as(None);
-        let of = |how: &str| format!("the carry of {QUEST} from tern that kestrel told of {how}");
+        let of = |how: &str| {
+            format!("the carry of {QUEST} from tern that the end that made skiff told of {how}")
+        };
         let untold = format!(
             "nothing read here says the end that made skiff told of a carry of {QUEST} from \
              tern to it"
@@ -3591,8 +3596,8 @@ mod tests {
             "one machine's old carry doesn't hide another's in the hour"
         );
         let ospreys = format!(
-            "the carry of {QUEST} from tern that osprey told of is dated more than five \
-             minutes ahead of this machine's clock"
+            "the carry of {QUEST} from tern that the end that made skiff told of is dated \
+             more than five minutes ahead of this machine's clock"
         );
         assert_eq!(
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
@@ -3645,7 +3650,7 @@ mod tests {
     #[test]
     fn a_told_carry_lets_an_arrival_only_as_it_was_ordered() {
         let otherwise = Err(format!(
-            "the carry of {QUEST} from tern that kestrel told of wasn't ordered as this \
+            "the carry of {QUEST} from tern that the end that made skiff told of wasn't ordered as this \
              arrival says it was, by whom or why"
         ));
         let persons = || vec![makers_line("2026-12-05T11:55:00Z")];

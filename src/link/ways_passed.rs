@@ -7,6 +7,9 @@
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
+//! A way under the maker's name is let go unsaid, after every refusal
+//! that is said whatever name a way bears: a line of its own would
+//! tell the end that said it which machine this one's record names.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -284,15 +287,6 @@ impl Passing {
             };
             return keep_one(&file, &heard).map_err(written);
         }
-        // The maker's way is its own word alone: what lets keys in by
-        // these ways would let in, as the maker, a key said under it.
-        if let Maker::Another(by) = maker
-            && by.eq_ignore_ascii_case(&name)
-        {
-            return Err(format!(
-                "it is a way to {name}, the machine that made this one, kept only as its own word"
-            ));
-        }
         if let Maker::Unread(why) = maker {
             return Err(format!(
                 "it is a way to {name}, passed on while the maker's record can't be read: {why}"
@@ -304,6 +298,14 @@ impl Passing {
                  made this one or from one that has said its own way over its own link"
             ));
         }
+        // The maker's way is its own word alone: what lets keys in by
+        // these ways would let in, as the maker, a key said under it.
+        // One passed on under its name is let go unsaid, and only past
+        // every refusal said of any name: this end's lines go to the
+        // log of the machine that dialled it, and one for this name
+        // alone told that machine which the record holds, by the names
+        // it tried.
+        let makers = matches!(maker, Maker::Another(by) if by.eq_ignore_ascii_case(&name));
         if matches!(maker, Maker::Unknown) {
             self.tell(format!(
                 "{} passes ways on while no machine is kept as the one that made this one",
@@ -332,6 +334,7 @@ impl Passing {
                 "its way to {name} differs from the one held, heard from {}",
                 held.from
             )),
+            _ if makers => Ok(()),
             Some(held) => {
                 self.told.insert(name.clone(), (way, at.max(held.at)));
                 if at > held.at {

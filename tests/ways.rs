@@ -671,8 +671,8 @@ fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
     );
     let log = far.ended();
     assert!(
-        log.contains("it is a way to skiff, the machine that made this one"),
-        "its log says nothing of the way let go: {log}"
+        !log.contains("skiff"),
+        "its log names the machine whose way it let go: {log}"
     );
 }
 
@@ -785,8 +785,8 @@ fn a_sibling_passes_on_no_way_to_its_maker_in_other_letters() {
     );
     let log = far.ended();
     assert!(
-        log.contains("it is a way to Skiff, the machine that made this one"),
-        "its log says nothing of the way let go: {log}"
+        !log.to_lowercase().contains("skiff"),
+        "its log names the machine whose way it let go: {log}"
     );
 }
 

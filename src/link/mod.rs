@@ -9671,11 +9671,10 @@ impl<S: Store> End<S> {
                     None => untold,
                 };
                 let (word, own) = match told_of.map_err(passed) {
-                    Ok(maker) => {
-                        let word = format!(
-                            "on the word of {maker}, which told of its carry as the end \
-                             that made this machine"
-                        );
+                    Ok(_) => {
+                        let word = "on the word of the end that made this machine, which told \
+                                    of its carry"
+                            .to_owned();
                         (word, false)
                     }
                     Err(untold) if self.said.seats => {
@@ -50347,8 +50346,7 @@ mod tests {
         let [Err(why)] = answers.as_slice() else {
             panic!("neither carry lets the arrival: {answers:?}");
         };
-        let missed = "; past it, the carry of QEST-20261124-SKIFF1 from tern that kestrel told \
-                      of wasn't ordered as this arrival says it was, by whom or why";
+        let missed = "; past it, the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of wasn't ordered as this arrival says it was, by whom or why";
         assert!(
             why.contains("is passed over: it was ordered at ") && why.ends_with(missed),
             "the one passed over, then what the newer one missed: {why}"
@@ -50557,8 +50555,7 @@ mod tests {
         let let_in = |line: &&String| {
             line.starts_with("carry: let tern, a sibling room, ask the arrival of ")
         };
-        let by_kestrel =
-            "on the word of kestrel, which told of its carry as the end that made this machine";
+        let by_kestrel = "on the word of the end that made this machine, which told of its carry";
         let let_in: Vec<&String> = said.iter().filter(let_in).collect();
         assert!(
             let_in.len() == 2 && let_in.iter().all(|line| line.ends_with(by_kestrel)),
@@ -50652,7 +50649,7 @@ mod tests {
         let mins = jiff::SignedDuration::from_mins;
         let untold = "nothing read here says the end that made skiff told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
-        let late = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+        let late = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                     ordered more than an hour before now";
         let mut unmarked = told_to_skiff(mins(5));
         unmarked.as_object_mut().expect("a line").remove("maker");
@@ -51030,7 +51027,7 @@ mod tests {
         stale["why"] = json!("its room is full");
         let told = [("kestrel", stale)];
         let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
-        let missed = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+        let missed = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                       ordered more than an hour before now";
         let (answers, handed, marked) =
             arrivals_asked_seated(made(), true, &told, keyed, (asked(), Seats::GIVEN)).await;
@@ -51112,8 +51109,7 @@ mod tests {
         assert_eq!(handed, vec![as_handed], "handed on whole, its mark with it");
         let logged = crate::lines::said();
         let let_in = "carry: let tern, a sibling room, ask the arrival of s1 in \
-                      QEST-20261124-SKIFF1, on the word of kestrel, which told of its carry as \
-                      the end that made this machine";
+                      QEST-20261124-SKIFF1, on the word of the end that made this machine, which told of its carry";
         assert!(
             logged.iter().any(|line| line == let_in),
             "the log names the end whose word let it: {logged:?}"
@@ -51126,7 +51122,7 @@ mod tests {
         )];
         let (answers, handed, marked) =
             arrivals_asked_seated(made(), true, &told, keyed, (asked, said)).await;
-        let stale = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+        let stale = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                      ordered more than an hour before now, and it names no cell that ordered \
                      it, as a seat's own arrival does";
         assert_eq!(answers, vec![nothing_started(stale)]);
@@ -51595,7 +51591,7 @@ mod tests {
         let mins = jiff::SignedDuration::from_mins;
         let untold = "nothing read here says the end that made skiff told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
-        let late = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+        let late = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                     ordered more than an hour before now";
         let gulls = |ago| ("gull", told_to_skiff(mins(ago)));
         let kestrels = |ago| ("kestrel", told_to_skiff(mins(ago)));
