@@ -180,7 +180,11 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// asked of. Nor does a drive worn past its target: the share used only
 /// rises, so it stays red on the card until the drive is replaced, months
 /// off, and leading each hour it would push out every line a writer can
-/// move. The day's writes, which a writer can, still lead.
+/// move. The day's writes, which a writer can, still lead. Nor does the
+/// line saying the open-work counts went unread: it is asked of the
+/// sweep's keeper apart each hour it is past, and a file gone stale,
+/// ranked with what works, would lead every hour over what Joel ships
+/// (its round, F7).
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
     worst(measures, 1).into_iter().next()
@@ -195,7 +199,7 @@ pub const FIRST_WORK: usize = 3;
 /// November: the card's top three reds are their owners' first work).
 #[must_use]
 pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
-    let apart = [rounds::FRUITLESS, ruled::KEY];
+    let apart = [rounds::FRUITLESS, ruled::KEY, uncarried::UNREAD];
     let mut past: Vec<(&Measure, f64)> = measures
         .iter()
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
@@ -704,6 +708,32 @@ mod tests {
             drag(&measures).map(|m| m.key.as_str()),
             Some("far"),
             "the loop's own count of red lines led the hour over a line it counts"
+        );
+    }
+
+    /// Ranked with what works, a counts file gone stale led every hour
+    /// over what Joel ships (its round, F7).
+    #[test]
+    fn open_work_counts_gone_unread_never_lead_and_their_keeper_is_still_asked() {
+        let stopped = Err("the sweep stopped".to_owned());
+        let mut measures = uncarried::lines(stopped, NOW, "KEEPER");
+        assert!(
+            measures.iter().any(|m| m.past().is_some()) && drag(&measures).is_none(),
+            "the counts gone unread, alone past their target, led the hour"
+        );
+        measures.push(measure("ship", Class::Ship, 90.0, Some(18.0)));
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("ship"),
+            "the counts gone unread led the hour over what ships"
+        );
+        let mut ledger = Vec::new();
+        let told = super::super::owing::file(&mut ledger, &measures, "2026-11-14", NOW);
+        assert!(
+            told.iter().any(|(owner, text)| owner == "KEEPER"
+                && text.contains("a measure past its target is yours")
+                && text.contains("(the sweep stopped)")),
+            "kept from the lead, the counts gone unread asked their keeper nothing: {told:?}"
         );
     }
 

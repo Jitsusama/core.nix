@@ -714,3 +714,85 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         "a line gone whose word named no fix wasn't closed uncounted"
     );
 }
+
+/// The keeper's counts as the hour reads them at `now`, dated `at`.
+fn open_work(at: &str, now: i64) -> Vec<Measure> {
+    let counts = serde_json::json!({
+        "at": at,
+        "open_work_no_live_owner": {"count": 4},
+        "asks_no_live_owner": {"count": 0, "as_of": "2027-01-14"},
+    })
+    .to_string();
+    uncarried::lines(Ok(&counts), now, "KEEPER")
+}
+
+/// Held to a fix shown, the ask of the open-work counts gone unread was
+/// only marked back once its sweep wrote again, and stayed open a week:
+/// a second stop inside it asked no one (its round, F1).
+#[test]
+fn the_open_work_counts_ask_closes_once_they_are_read_and_the_next_stop_asks_anew() {
+    // NOW is 15 January 2027 at 08:00 UTC; the counts three hours old.
+    let mut ledger = Vec::new();
+    let stopped = open_work("2027-01-15T05:00:00Z", NOW);
+    let asked = file_and_ask(&mut ledger, &stopped, "2027-01-15", NOW);
+    assert!(
+        asked.len() == 1
+            && asked[0].to == ["@KEEPER"]
+            && asked[0]
+                .text
+                .contains("It closes by itself once the counts are read again.")
+            && !asked[0].text.contains("cadence owe --done"),
+        "the keeper wasn't asked of the counts gone unread, or was told to name a fix: {asked:?}"
+    );
+    assert!(
+        ledger.len() == 1
+            && ledger[0].key == "hour:open-work-unread"
+            && ledger[0]
+                .names
+                .contains_key("last written 2027-01-15T05:00:00Z"),
+        "the ask didn't name the stop it tells of: {ledger:?}"
+    );
+    // The same stop an hour on, its counts an hour older, asks nothing more.
+    let still = open_work("2027-01-15T05:00:00Z", NOW + 3600);
+    assert!(
+        file_and_ask(&mut ledger, &still, "2027-01-15", NOW + 3600).is_empty(),
+        "a stop already asked of was asked of again as its counts aged"
+    );
+    // The sweep writes again: the ask closes that hour, no fix named.
+    let read = open_work("2027-01-15T09:59:00Z", NOW + 2 * 3600);
+    assert!(
+        file_and_ask(&mut ledger, &read, "2027-01-15", NOW + 2 * 3600).is_empty(),
+        "counts read again asked someone"
+    );
+    assert!(
+        ledger.iter().all(|e| !e.open),
+        "the ask stayed open once the counts were read again: {ledger:?}"
+    );
+    assert_eq!(
+        tally(&ledger, NOW + 2 * 3600),
+        None,
+        "the ask was counted among the lines held to a fix shown"
+    );
+    // The sweep stops again inside the first ask's day: another stop,
+    // named by when its counts were written, so asked of at once.
+    let again = open_work("2027-01-15T09:59:00Z", NOW + 5 * 3600);
+    let asked = file_and_ask(&mut ledger, &again, "2027-01-15", NOW + 5 * 3600);
+    assert!(
+        asked.len() == 1 && asked[0].text.contains("3 h 01 min old"),
+        "a second stop inside the day of the first asked no one: {asked:?}"
+    );
+    let open: Vec<&Entry> = ledger.iter().filter(|e| e.open).collect();
+    assert!(
+        open.len() == 1
+            && open[0]
+                .names
+                .contains_key("last written 2027-01-15T09:59:00Z"),
+        "the second stop's ask isn't open under its own name: {ledger:?}"
+    );
+    // A machine whose settings name no file now makes no such line.
+    file(&mut ledger, &[back("drift")], "2027-01-15", NOW + 6 * 3600);
+    assert!(
+        ledger.iter().all(|e| !e.open),
+        "an ask of counts no file is named for stayed open: {ledger:?}"
+    );
+}

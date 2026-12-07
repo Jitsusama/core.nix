@@ -385,7 +385,12 @@ in
         is missing, torn, more than two hours old or names no count of
         open work, the third is past its target and asks its owner, the
         orchestrator unless an owner line for `hour:open-work-unread`
-        names another. Left unset, the card shows none of them. Only
+        names another. That ask names the file and the stop it tells
+        of, closes the hour the counts are read again, and is asked
+        anew at the next stop. Left unset, the card shows none of
+        them, and an ask left open closes at the next hour; unset after
+        it was set, the card's count of red lines falling goes unjudged
+        for a week, one measure fewer being made than a week back. Only
         letters, digits and `._/+-` are taken, since the unit's line is
         read by systemd, which gives other marks a meaning.
       '';
