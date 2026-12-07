@@ -33,3 +33,9 @@ The portal's branch `jitsusama/portal-visual` at ae49458097fa (pull
 request 8608): v, V and y. Twelve screens and what the desktop's
 clipboard held after each copy; its own README has the key-by-key
 table.
+
+## commands-1
+
+The portal's branch `jitsusama/portal-commands` at dd5c7ec500c4 (pull
+request 8618): `:ls`, `:b`, `:b#`, `:bn` and `:bp` on the command
+line. Thirteen screens; its own README has the key-by-key table.
