@@ -32240,6 +32240,51 @@ mod tests {
         );
     }
 
+    // Machine security on the head before this (HBZALA 1882765c): the
+    // mark is read as a worker's README is weighed against this
+    // machine's, and a record that waits to move aside is moved
+    // before that, so a worker's README would land unweighed over a
+    // record so moved. A quest this machine holds and doesn't share,
+    // given to a worker that holds a copy of its own, is never taken
+    // up on the worker's word: what a worker says it holds of a quest
+    // given it is answered for its gates and what it wrote, and asks
+    // nothing of a quest this machine doesn't share. So the record
+    // stands where it was, its mark with it.
+    #[test]
+    fn a_workers_copy_of_a_quest_not_shared_here_moves_no_record_aside() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let marked = readme_marked("documents: home\n", "");
+        skiff.write("README.md", &marked);
+        skiff.write("plans/PLAN-20261204-APART1.md", "skiff's plan\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        shared(&kestrel, QUEST, &readme_marked("", "more\n"));
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "this machine's README stands, its mark with it"
+        );
+        assert_eq!(
+            skiff.read("plans/PLAN-20261204-APART1.md").as_deref(),
+            Some("skiff's plan\n"),
+            "and its plan, where the record was"
+        );
+        assert!(
+            !skiff.places.state.join("before-share").exists(),
+            "nothing of the record was moved aside"
+        );
+        assert!(
+            crate::node::document::kept_home(&skiff.places.quests, QUEST),
+            "and an answer keeps the quest's documents home still"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
