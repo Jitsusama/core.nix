@@ -538,8 +538,8 @@ fn a_change_held_as_a_hold_marks_it_asks_again_until_no_hold_is_marked() {
     );
 }
 
-/// A hold only asked after on the way, as the train's right of way asks
-/// the kit's, or said before the change went, never keeps a change that
+/// A hold only asked after on the way, or said before the change went,
+/// never keeps a change that
 /// may merge asking: `passed` clears the mark through `went` as it goes.
 #[test]
 fn a_change_that_goes_after_a_hold_was_marked_is_asked_once() {

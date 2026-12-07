@@ -680,6 +680,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
               orchestrator = "O";
               owners.crashes = "A";
               checkouts.mycelium = "/src/mycelium";
+              openWork = "/kept/open-work-counts.json";
               revive = {
                 restart = "pi";
                 orchestrators = [ "R" ];

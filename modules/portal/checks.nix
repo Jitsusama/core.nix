@@ -26,9 +26,10 @@ onLinux {
   # means the full width of the window over its one line, and with no
   # name the first that needs Joel or the finder where none does, sends
   # what's typed to the cell in the keyboard modes the cell asked for,
-  # says on the line each cell that comes to need Joel as the node says
-  # it, holds an end he didn't ask for until Return where asked to, keeps
-  # Escape the cell's and stops the typing by Shift+Escape, closes by :q
+  # says on the line how many cells need Joel, where this one stands
+  # among them and the chord to the next, as the node says each, holds
+  # an end he didn't ask for until Return where asked to, keeps Escape
+  # the cell's and stops the typing by Shift+Escape, closes by :q
   # leaving the cell running, and ends as the join does; the line gives
   # way in one order as the window narrows; and a name no cell or several
   # answer to, a node that isn't answering and a line with no terminal

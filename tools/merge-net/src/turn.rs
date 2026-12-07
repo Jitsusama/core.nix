@@ -476,8 +476,8 @@ pub fn waits_to_run(commit: &str) -> Option<String> {
 /// Why the change at `commit`, which must run again, would wait before
 /// that run starts: a change to the terminal kit waits for a reader owed
 /// its turn (`kit.rs`), whose pass its run would leave stale once it
-/// merges. It marks nothing, so a caller that only asks, as the train's
-/// right of way does, leaves a ready that goes unheld.
+/// merges. It marks nothing, so a caller that only asks leaves a ready
+/// that goes unheld.
 pub fn kit_hold(commit: &str) -> Option<String> {
     let base = git_in(
         Path::new("."),
@@ -618,9 +618,9 @@ pub fn passed(head: &str, passes: &[&str], files: &[String], ready: &str) -> Exi
     ExitCode::SUCCESS
 }
 
-/// What a head `ready` passes still needs, said beside its pass. Only a
-/// head that can't merge alone boards the train here; one that may is
-/// left to its merge. On 3 December #7999 and #8001 were each told they
+/// What a head `ready` passes still needs, said beside its pass: nothing
+/// queues a head, and one that may merge is left to its writer's merge.
+/// On 3 December #7999 and #8001 were each told they
 /// were ready and sat about three hours, since their owners read it as
 /// queued, until asked again.
 pub fn left_to_merge(head: &str) -> String {
