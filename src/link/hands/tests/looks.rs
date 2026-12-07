@@ -428,7 +428,8 @@ async fn a_link_that_found_a_key_not_had_unsaid_says_nothing_of_it_after() {
 // had once more at its next look, and the tests held only one such
 // link staying silent, which a look that asked no key would be too.
 // Here one whose last look found the lend not read, said already,
-// says the key not had at its very next look, whatever its pace.
+// says the key not had at its very next look: it holds no hand, so
+// its pace isn't read.
 #[tokio::test]
 async fn a_link_holding_no_hand_says_a_key_not_had_at_its_next_look() {
     use crate::link::tests::rewritten;
@@ -436,6 +437,8 @@ async fn a_link_holding_no_hand_says_a_key_not_had_at_its_next_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (lender, first, mut second, _) = another_reason_said_and_ended(dir.path()).await;
     let key_not_had = first.0.why.expect("the key not had, as the first holds it");
+    let none_back =
+        || said_starting("mycelium: tern is handed nothing, and nothing it may hold is taken back");
     let file = dir.path().join("lends.json");
     let lend = std::fs::read_to_string(&file).expect("the lend as written");
     rewritten(&file, "{");
@@ -450,7 +453,11 @@ async fn a_link_holding_no_hand_says_a_key_not_had_at_its_next_look() {
     );
     rewritten(&file, &lend);
     assert!(looks(&lender, &mut second, WITHIN).await.is_none());
-    assert_eq!(said_of_tern(), 3, "the second's look ends that reason");
+    assert_eq!(
+        (said_of_tern(), none_back()),
+        (3, 0),
+        "the second's look says nothing more, and each line so far said a hand stands"
+    );
     assert!(looks(&lender, &mut holds_none, WITHIN).await.is_none());
     assert_eq!(
         said_of_tern(),
@@ -458,6 +465,11 @@ async fn a_link_holding_no_hand_says_a_key_not_had_at_its_next_look() {
         "the link that holds no hand asks the key at its next look, and says it not had"
     );
     assert!(said_last_of_tern(&key_not_had), "in the key's own words");
+    assert_eq!(
+        none_back(),
+        1,
+        "and as one that holds no hand says it: nothing it may hold is taken back"
+    );
 }
 
 // PROTOCOL listed a link that holds a hand as saying the key not had
@@ -492,7 +504,15 @@ async fn a_link_past_its_pace_says_a_key_not_had_again_after_its_own_look_found_
         2,
         "then the lend not read, which asks no key"
     );
-    assert!(!said_last_of_tern(&key_not_had));
+    let unread = only
+        .0
+        .why
+        .clone()
+        .expect("the lend not read, as it holds it");
+    assert!(
+        said_last_of_tern(&unread),
+        "which is the log's last word of tern"
+    );
     rewritten(&file, &lend);
     assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
     assert_eq!(
@@ -503,4 +523,107 @@ async fn a_link_past_its_pace_says_a_key_not_had_again_after_its_own_look_found_
     assert!(said_last_of_tern(&key_not_had), "in the key's own words");
     assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
     assert_eq!(said_of_tern(), 3, "and no more while it stands");
+    assert_eq!(
+        said_starting("mycelium: tern is handed nothing, and nothing it may hold is taken back"),
+        0,
+        "each said as of a hand that stands, handed moments before"
+    );
+}
+
+// PROTOCOL says the link that said the key not had is one to say it
+// once more after a look of its own found another reason, and the one
+// test of that had the link say the other reason itself, which the
+// lender's one reason a machine explains alone. Here the other link
+// said it first, so the first finds it unsaid, and what it goes by is
+// only what its own look found.
+#[tokio::test]
+async fn a_link_that_said_a_key_not_had_says_it_again_after_finding_another_reason_unsaid() {
+    use crate::link::tests::rewritten;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (lender, mut first, mut second, unread) = another_reason_said_and_ended(dir.path()).await;
+    let key_not_had = first
+        .0
+        .why
+        .clone()
+        .expect("the key not had, as the first holds it");
+    let file = dir.path().join("lends.json");
+    let lend = std::fs::read_to_string(&file).expect("the lend as written");
+    rewritten(&file, "{");
+    assert!(looks(&lender, &mut second, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 3, "the second says the lend not read again");
+    assert!(looks(&lender, &mut first, Duration::ZERO).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        3,
+        "the first finds the lend not read, said already, and says nothing"
+    );
+    assert!(
+        said_last_of_tern(&unread),
+        "so the last word is the second's"
+    );
+    rewritten(&file, &lend);
+    assert!(looks(&lender, &mut second, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 3, "the second's look says nothing more");
+    assert!(looks(&lender, &mut first, Duration::ZERO).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        4,
+        "the first, whose own look found the other reason, says the key not had again"
+    );
+    assert!(said_last_of_tern(&key_not_had), "in the key's own words");
+}
+
+// PROTOCOL says a link holding no hand says the key not had at its
+// next look, and the tests held that only of a link that never said
+// anything, with a reason in the key's place that takes nothing back.
+// Here the link hands its budget and says the key not had of a hand
+// that stands. A cut then takes that hand back and its reason takes
+// the key's place: lifted, the link's next look says the key not had
+// again, now in the words that nothing it may hold is taken back,
+// and within a pace that a hand still held would have kept it quiet.
+#[tokio::test]
+async fn a_link_whose_hand_a_cut_took_back_says_a_key_not_had_again_once_the_cut_is_lifted() {
+    use crate::lend::lender::{Cut, cut, uncut};
+    use crate::link::tests::{handing_tern, rewritten};
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lender = Arc::new(handing_tern(dir.path()));
+    let (cuts, tern) = (dir.path().join("lend"), Cut::Machine("tern".to_owned()));
+    let none_back =
+        || said_starting("mycelium: tern is handed nothing, and nothing it may hold is taken back");
+    let no_lend = || said_starting("mycelium: tern is handed no lend:");
+    let mut only: Link = (Noted::of(lender.clone(), "tern"), None);
+    assert!(
+        looks(&lender, &mut only, Duration::ZERO)
+            .await
+            .is_some_and(|hands| !hands.is_taken_back()),
+        "the link hands its budget"
+    );
+    rewritten(&dir.path().join("key.sh"), "exit 1\n");
+    assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
+    let key_not_had = only.0.why.clone().expect("the key not had, as it holds it");
+    assert_eq!(
+        (none_back(), said_of_tern()),
+        (0, 1),
+        "its pace out, it says the key not had, as of a hand that stands"
+    );
+    cut(&cuts, &tern).expect("cut");
+    assert!(
+        looks(&lender, &mut only, WITHIN)
+            .await
+            .is_some_and(|hands| hands.is_taken_back()),
+        "cut off, its look takes the hand back"
+    );
+    assert_eq!(no_lend(), 1, "and says why once");
+    uncut(&cuts, &tern).expect("the cut lifted");
+    assert!(looks(&lender, &mut only, WITHIN).await.is_none());
+    assert_eq!(
+        (none_back(), said_of_tern()),
+        (1, 2),
+        "the cut lifted, the link, holding no hand now, says the key not had at its next look"
+    );
+    assert!(said_last_of_tern(&key_not_had), "in the key's own words");
+    assert!(looks(&lender, &mut only, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 2, "and no more while it stands");
 }
