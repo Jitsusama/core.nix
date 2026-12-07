@@ -4,7 +4,11 @@
 //!
 //! A record or folder that can't be watched, one newly named, and every one
 //! after the watch fails or overflows, is walked anyway, so a watch that
-//! misses something costs a walk, never a change.
+//! misses something costs a walk, never a change. A named folder that is
+//! not on the disk is the one not walked at every look for being
+//! unwatched: it is walked once as a look finds it gone, again at the
+//! look that finds it there, and whenever everything is walked, and each
+//! look asks the disk which it is, so nothing in it waits on a watch.
 //!
 //! A quest's record and folders are watched in one batch as it's looked
 //! at, and only those there to watch, so macOS's watcher, which starts its
@@ -53,7 +57,7 @@ pub struct Watch {
     /// The quests' records, one a quest, by its id.
     records: Root,
     /// The watcher, unless one couldn't be made, when every record and
-    /// folder is walked at every look.
+    /// every folder that is there is walked at every look.
     watcher: Option<Box<dyn Watcher + Send>>,
     /// The folders watched.
     watched: BTreeSet<Folder>,
@@ -68,6 +72,11 @@ pub struct Watch {
     stale: BTreeSet<Folder>,
     /// The records it may hold though they aren't watched, likewise.
     records_stale: BTreeSet<String>,
+    /// The folders not watched that a look found not on the disk, and
+    /// walked once for it: none is walked again for being unwatched
+    /// until it is there. Emptied whenever anything may have been
+    /// missed, so each is walked once more.
+    absent: BTreeSet<Folder>,
     /// What the watcher heard, not yet taken.
     heard: mpsc::Receiver<Heard>,
     /// What was taken from `heard` early, by a wait, to be taken again.
@@ -200,6 +209,7 @@ impl Watch {
             records_watched: BTreeSet::new(),
             stale: BTreeSet::new(),
             records_stale: BTreeSet::new(),
+            absent: BTreeSet::new(),
             heard,
             early: Vec::new(),
             changed: BTreeSet::new(),
@@ -210,7 +220,9 @@ impl Watch {
 
     /// What of quest `id` to walk at this look: the folders among
     /// `folders`, those it shares, that changed since the last or aren't
-    /// watched yet, and whether its record did or isn't. Those not watched
+    /// watched yet, and whether its record did or isn't. One not watched
+    /// that is not on the disk is walked at the one look that finds it
+    /// gone, and not again until a look finds it there. Those not watched
     /// yet are watched from now on, in one batch, where they can be. While
     /// the watcher's stream isn't running it is all of them and the
     /// record, once in fifteen looks of the quest, and at once for a
@@ -258,10 +270,25 @@ impl Watch {
             if self.changed.remove(&named) {
                 walk.insert(folder.clone());
             }
-            if !self.watched.contains(&named) {
-                new.push(named);
-                walk.insert(folder.clone());
+            if self.watched.contains(&named) {
+                continue;
             }
+            // One not on the disk holds no file to find, and each walk
+            // has the look hold the quest's ledger. It is walked once
+            // as a look finds it gone, since that walk is what forgets
+            // a clone kept under it and lets go what was passed over
+            // there, and again at the look that finds it there. One
+            // that can't be told to be there or not is walked as any
+            // not watched is.
+            if matches!(self.folder_path(&named).try_exists(), Ok(false)) {
+                if self.absent.insert(named) {
+                    walk.insert(folder.clone());
+                }
+                continue;
+            }
+            self.absent.remove(&named);
+            new.push(named);
+            walk.insert(folder.clone());
         }
         let unwatched = with_record && !self.records_watched.contains(id);
         let record = with_record && (self.records_changed.remove(id) || unwatched);
@@ -302,6 +329,9 @@ impl Watch {
     fn deafen(&mut self, why: &notify::Error) {
         self.stale.append(&mut self.watched);
         self.records_stale.append(&mut self.records_watched);
+        // What comes and goes while nothing is heard is walked while
+        // it is there, so its going is walked once the stream runs.
+        self.absent.clear();
         if self.deaf.is_none() {
             self.deaf = Some(Deaf::default());
             said!(
@@ -334,6 +364,7 @@ impl Watch {
         }
         self.watched.retain(|folder| !ours(folder));
         self.stale.retain(|folder| !ours(folder));
+        self.absent.retain(|folder| !ours(folder));
         self.changed.retain(|folder| !ours(folder));
         self.records_changed.remove(id);
         if let Some(deaf) = self.deaf.as_mut() {
@@ -408,7 +439,8 @@ impl Watch {
         // A folder that is a git clone crosses as its remote, and walking it
         // only finds its `.git`, where watching it whole could spend the
         // watches a machine has on a large clone's every folder. One not
-        // there yet is walked until it is, then watched.
+        // there is left out here: a look walks it once as it finds it
+        // gone, and walks and watches it at the look that finds it there.
         let folders: Vec<&Folder> = folders
             .iter()
             .filter(|folder| {
@@ -463,6 +495,8 @@ impl Watch {
         {
             match heard {
                 Heard::Anything => {
+                    // Every folder is walked, one not there too.
+                    self.absent.clear();
                     self.changed.extend(self.watched.iter().cloned());
                     self.records_changed
                         .extend(self.records_watched.iter().cloned());
@@ -497,8 +531,8 @@ impl Watch {
 /// stale by the watcher's `answer`. One refused that the watcher holds
 /// nothing of is neither, so a forget gives back only what it holds; one
 /// it holds still is answered held and goes stale, as one does whose
-/// stream didn't start. Either way it is walked, and watched again at
-/// its next look.
+/// stream didn't start. Either way it is walked while it is there, and
+/// watched again at its next look.
 fn keep<T: Ord>(answer: Answer, path: T, watched: &mut BTreeSet<T>, stale: &mut BTreeSet<T>) {
     match answer {
         Answer::Watched => {
@@ -633,6 +667,80 @@ mod tests {
         watch.to_walk(QUEST, folders);
     }
 
+    // A folder under a scratch this account may not search can't be
+    // told to be there or not, and is no folder gone: it is walked at
+    // every look, where the walk passes it over and says so.
+    #[test]
+    fn a_folder_that_cant_be_told_there_is_walked_at_every_look() {
+        use super::super::tree::shut::Shut;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let quest = scratch.join(QUEST);
+        fs::create_dir_all(quest.join("notes")).expect("made");
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        let Some(shut) = Shut::at(&quest) else {
+            return;
+        };
+        for look in 0..3 {
+            assert_eq!(
+                watch.to_walk(QUEST, &notes),
+                BTreeSet::from([named("notes")]),
+                "walked at look {look}, since nothing tells it gone"
+            );
+        }
+        shut.open();
+    }
+
+    #[test]
+    fn a_watch_that_overflows_has_a_folder_not_there_walked_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_walk(QUEST, &notes);
+        watch.to_walk(QUEST, &notes);
+        watch.hear_anything();
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "a watch that may have missed anything has every folder walked"
+        );
+    }
+
+    // A folder made and taken away while the stream was stopped was
+    // walked while it was there, and nothing is heard of its going.
+    #[test]
+    fn a_folder_gone_once_a_stopped_stream_runs_again_is_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        // A quest is two paths, and this stream starts for no more.
+        let (counting, _) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let (notes, both) = (shared(&["notes"]), shared(&["notes", "crash"]));
+        watch.to_look_at(QUEST, &both);
+        watch.to_look_at(OTHER, &notes);
+        // Made while the stream is stopped, as a clone, which is never
+        // watched, and walked with all the quest shares.
+        let crash = scratch.join(QUEST).join("crash");
+        fs::create_dir_all(crash.join(".git")).expect("made");
+        assert_eq!(watch.to_look_at(QUEST, &both), (both.clone(), true));
+        // With the other quest's paths given back the stream can start.
+        watch.forget(OTHER);
+        assert_eq!(walked_at(&mut watch, QUEST, &both, 1..16), [15]);
+        assert!(watch.deaf.is_none(), "the stream runs again");
+
+        fs::remove_dir_all(&crash).expect("removed");
+        assert_eq!(
+            watch.to_look_at(QUEST, &both),
+            (BTreeSet::from([named("crash")]), false),
+            "walked as it is found gone, of which nothing was heard"
+        );
+    }
+
     #[test]
     fn a_folder_is_walked_when_named_and_then_only_once_it_changes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -741,30 +849,6 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_not_there_yet_is_walked_until_it_can_be_watched() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut watch = Watch::new(dir.path().to_owned(), dir.path().join("records"));
-        let notes = shared(&["notes"]);
-        for look in 0..2 {
-            assert_eq!(
-                watch.to_walk(QUEST, &notes),
-                BTreeSet::from([named("notes")]),
-                "walked at look {look}, since there is nothing to watch"
-            );
-        }
-        fs::create_dir_all(dir.path().join(QUEST).join("notes")).expect("made");
-        assert_eq!(
-            watch.to_walk(QUEST, &notes),
-            BTreeSet::from([named("notes")]),
-            "walked once more as it comes"
-        );
-        assert!(
-            watch.to_walk(QUEST, &notes).is_empty(),
-            "and then watched instead"
-        );
-    }
-
-    #[test]
     fn a_quest_newly_looked_at_starts_the_stream_once_and_a_look_after_none() {
         use std::sync::atomic::Ordering;
 
@@ -787,14 +871,14 @@ mod tests {
         for look in 0..3 {
             assert_eq!(
                 watch.to_look_at(QUEST, &all),
-                (BTreeSet::from([named("not-yet")]), false),
+                (BTreeSet::new(), false),
                 "look {look}"
             );
         }
         assert_eq!(
             starts.load(Ordering::SeqCst),
             1,
-            "a folder not there yet is walked, never started again and again"
+            "a folder not there yet is walked once, and never started again and again"
         );
 
         // A folder made anew, as another file while the old one lingers,
@@ -806,7 +890,7 @@ mod tests {
         fs::remove_dir(&old).expect("removed");
         watch.early.push(Heard::At(notes));
         let (walk, _) = watch.to_look_at(QUEST, &all);
-        assert_eq!(walk, BTreeSet::from([named("not-yet"), named("notes")]));
+        assert_eq!(walk, BTreeSet::from([named("notes")]));
         assert_eq!(starts.load(Ordering::SeqCst), 2, "once, for the new notes");
         assert!(watch.stale.is_empty(), "{:?}", watch.stale);
 
@@ -820,6 +904,80 @@ mod tests {
             starts.load(Ordering::SeqCst),
             4,
             "a look after watches them anew"
+        );
+    }
+
+    // 7 December 2026: a machine given a quest only to read is told
+    // its scratch folders and sent none of their files, so a folder
+    // named is never made there. Each look walked it all the same,
+    // which has the look hold the quest's ledger, copy it and walk
+    // its record, once a second for as long as the link stood. One
+    // walk as it is found gone is all a folder not there is owed.
+    #[test]
+    fn a_folder_not_there_is_walked_once_and_again_only_once_it_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "walked once as it is found not there"
+        );
+        for look in 0..3 {
+            assert!(
+                watch.to_walk(QUEST, &notes).is_empty(),
+                "nothing is there to walk at look {look}"
+            );
+        }
+        fs::create_dir_all(scratch.join(QUEST).join("notes")).expect("made");
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "walked at the look that finds it there"
+        );
+        assert!(
+            watch.to_walk(QUEST, &notes).is_empty(),
+            "and then watched instead"
+        );
+    }
+
+    #[test]
+    fn a_watched_folder_heard_gone_is_walked_once_and_again_once_it_is_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let folder = scratch.join(QUEST).join("notes");
+        fs::create_dir_all(&folder).expect("made");
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_walk(QUEST, &notes);
+        assert!(watch.to_walk(QUEST, &notes).is_empty(), "watched");
+
+        fs::remove_dir(&folder).expect("removed");
+        watch.early.push(Heard::At(folder.clone()));
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "walked once as it is heard gone"
+        );
+        for look in 0..3 {
+            assert!(
+                watch.to_walk(QUEST, &notes).is_empty(),
+                "nothing is there to walk at look {look}"
+            );
+        }
+        fs::create_dir(&folder).expect("made again");
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "walked at the look that finds it back, of which nothing was heard"
+        );
+        assert!(
+            watch.to_walk(QUEST, &notes).is_empty() && watch.stale.is_empty(),
+            "and watched again: {:?}",
+            watch.stale
         );
     }
 
