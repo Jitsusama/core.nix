@@ -277,7 +277,12 @@ at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
-lines on 7 December. And it refuses a head until each VM test `needs` named for it
+lines on 7 December. They are built on the asking machine, in seconds
+and for at most fifteen minutes; a machine that isn't x86_64-linux
+weighs nothing and says so, and a check the merge no longer has is
+passed over. Two heads asked of at the same main still pass each
+other, and the net after the merge is what sees those. And it refuses
+a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test
 named to run whole is passed by

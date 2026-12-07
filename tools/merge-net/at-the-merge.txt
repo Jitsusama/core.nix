@@ -9,8 +9,11 @@
 #
 # A line is a check's name. Only checks that read the tree's text belong
 # here, since ready builds them on the machine it is asked on, each time
-# it is asked: one that builds a package or evaluates a machine waits for
-# the net, which runs after the merge.
+# it is asked: one that builds a package of the tree's or evaluates a
+# machine waits for the net, which runs after the merge. Those that run
+# code-health build it first where the store lacks it. A check a merge
+# no longer has is passed over there, so one is renamed or dropped in
+# the change that takes its line from here.
 no-change-raises-a-held-count
 every-long-file-says-why
 every-test-function-lives-once

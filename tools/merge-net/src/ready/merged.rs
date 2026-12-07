@@ -12,10 +12,21 @@
 //! own flake at that commit: a builder elsewhere couldn't fetch a commit
 //! nothing has pushed. The list holds only checks that read the tree's
 //! text, so each builds in seconds, and one already built at the same
-//! tree, as the head's own gate built it, builds nothing.
+//! tree on this machine builds nothing. On 7 December the five took
+//! under three seconds at a commit nix hadn't read, the evaluation
+//! holding 270 MB, from a clone and from a linked tree alike; where the
+//! store lacks code-health, which two of them run, it is built first.
+//!
+//! A machine that doesn't build for the checks' system weighs nothing
+//! and says so: a Mac asked `ready` would otherwise refuse every head
+//! for a builder it lacks. A check the merge doesn't have is said and
+//! passed over, so a change that renames or drops one can land with the
+//! program main builds. Every other way the build fails refuses the
+//! head, and the refusal's last line says what to do on its own, since
+//! lock-follows keeps only that line.
 
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
 use crate::state::short;
 use crate::{SYSTEM, git, git_at};
@@ -38,6 +49,14 @@ const MADE: [(&str, &str); 6] = [
 /// How many of a failed build's last lines are said.
 const SAID: usize = 15;
 
+/// How long the build may take, in seconds, before it is stopped: the
+/// checks take seconds, and code-health built first takes minutes, so
+/// one past fifteen waits on something that isn't coming.
+const WITHIN: &str = "900";
+
+/// How `timeout` ends when it stopped what it ran.
+const STOPPED: i32 = 124;
+
 /// The checks built at the merge.
 fn checks() -> Vec<&'static str> {
     named_in(AT_THE_MERGE)
@@ -54,9 +73,39 @@ fn named_in(list: &str) -> Vec<&str> {
 /// Refuses `commit` where a check judging the whole tree doesn't pass at
 /// what it lands on `main` as, saying what nix said.
 pub fn weighed(commit: &str, main: &str) -> Result<(), String> {
+    use std::env::consts::{ARCH, OS};
+    if let Some(unweighed) = built_elsewhere(OS, ARCH) {
+        eprintln!(
+            "merge-net: what {} lands as isn't weighed: {unweighed}",
+            short(commit)
+        );
+        return Ok(());
+    }
     let top = git(&["rev-parse", "--show-toplevel"])?;
+    let nix = || {
+        let mut nix = Command::new("timeout");
+        nix.args(["-k", "10", WITHIN, "nix"]);
+        nix
+    };
     weighed_by(Path::new("."), commit, main, &|lands, checks| {
-        built(&mut Command::new("nix"), &top, lands, checks)
+        eprintln!(
+            "merge-net: building the {} checks that judge the whole tree at {}, here",
+            checks.len(),
+            short(lands)
+        );
+        built(&nix, &top, lands, checks)
+    })
+}
+
+/// Why a machine of `os` and `arch` builds none of the checks, or none
+/// where it builds for their system.
+fn built_elsewhere(os: &str, arch: &str) -> Option<String> {
+    let here = format!("{arch}-{os}");
+    (here != SYSTEM).then(|| {
+        format!(
+            "the checks that judge the whole tree are built for {SYSTEM}, and this machine \
+             is {here}, so the net is the first to build them, after the merge"
+        )
     })
 }
 
@@ -80,8 +129,10 @@ fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(),
             )
         };
         format!(
-            "the checks that judge the whole tree didn't pass at what {what} lands as, so \
-             it can't merge as it stands: {mend} and ask again. nix said: {why}"
+            "the checks that judge the whole tree weren't built at what {what} lands as: \
+             {why}\n{} can't merge as it stands: where one of the checks failed, {mend} \
+             and ask again; where nix itself failed, ask again once it builds",
+            short(commit)
         )
     })
 }
@@ -162,25 +213,67 @@ fn build_args(top: &str, lands: &str, checks: &[&str]) -> Vec<String> {
     arguments
 }
 
+/// Makes the command that runs nix, before what nix is given.
+type Nix<'a> = &'a dyn Fn() -> Command;
+
 /// Build `checks` at `lands` with `nix`, giving the last lines of what
-/// it said where it fails.
-fn built(nix: &mut Command, top: &str, lands: &str, checks: &[&str]) -> Result<(), String> {
-    let ran = nix
-        .args(build_args(top, lands, checks))
-        .output()
-        .map_err(|error| {
-            format!(
-                "{} didn't run: {error}",
-                nix.get_program().to_string_lossy()
-            )
-        })?;
-    if ran.status.success() {
-        return Ok(());
+/// it said where it fails. A check the flake at `lands` doesn't have is
+/// said and left out, and the rest built again.
+fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), String> {
+    let mut checks = checks.to_vec();
+    while !checks.is_empty() {
+        let mut nix = nix();
+        let ran = nix
+            .args(build_args(top, lands, &checks))
+            .output()
+            .map_err(|error| {
+                format!(
+                    "{} didn't run: {error}",
+                    nix.get_program().to_string_lossy()
+                )
+            })?;
+        if ran.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let had = checks.len();
+        checks.retain(|check| {
+            let lacked = lacks(&said, check);
+            if lacked {
+                eprintln!(
+                    "merge-net: {} has no check named {check}, so it isn't built there",
+                    short(lands)
+                );
+            }
+            !lacked
+        });
+        if checks.len() == had {
+            return Err(failed(&ran, &said));
+        }
     }
-    let said = String::from_utf8_lossy(&ran.stderr);
+    Ok(())
+}
+
+/// Whether nix, saying `said`, found no `check` in the flake it was
+/// asked of. Read from its words, as it ends 1 for this as for a check
+/// that fails; words it changes read as a failure, which refuses.
+fn lacks(said: &str, check: &str) -> bool {
+    let named = format!("'checks.{SYSTEM}.{check}'");
+    said.lines()
+        .any(|line| line.contains("does not provide attribute") && line.contains(&named))
+}
+
+/// How a build that `ran` and said `said` failed: how it ended, and its
+/// last lines.
+fn failed(ran: &Output, said: &str) -> String {
     let lines: Vec<&str> = said.lines().collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
-    Err(format!("{}, saying:\n{last}", ran.status))
+    let ended = if ran.status.code() == Some(STOPPED) {
+        format!("stopped, not done within {WITHIN} seconds")
+    } else {
+        ran.status.to_string()
+    };
+    format!("{ended}, saying:\n{last}")
 }
 
 #[cfg(test)]
@@ -292,14 +385,21 @@ mod tests {
         let why = "duplicated-lines: 10753 now, held at 10750";
         let (weighed, _) = weighed_with(&repo, &head, &main, &Err(why.to_owned()));
         let said = weighed.expect_err("a merge whose checks fail passed");
+        let (first, last) = said.split_once('\n').unwrap_or((&said, ""));
         assert!(
-            said.contains(&format!(
-                "{} merged into origin's main, {}, lands as",
+            first.contains(&format!(
+                "{} merged into origin's main, {}, lands as: {why}",
                 short(&head),
                 short(&main)
-            )) && said.contains("take origin/main in, mend it there and ask again")
-                && said.ends_with(why),
-            "the refusal doesn't name the merge, the way out and what nix said: {said}"
+            )),
+            "the refusal doesn't name the merge and what nix said: {said}"
+        );
+        // lock-follows keeps only the last line of what ready said.
+        assert!(
+            last.starts_with(&format!("{} can't merge as it stands: ", short(&head)))
+                && last.contains("failed, take origin/main in, mend it there and ask again;")
+                && last.ends_with("where nix itself failed, ask again once it builds"),
+            "the refusal's last line doesn't say what to do on its own: {said}"
         );
         fs::remove_dir_all(&repo).unwrap();
     }
@@ -318,8 +418,8 @@ mod tests {
         );
         let said = weighed.expect_err("a head whose checks fail passed");
         assert!(
-            said.contains(&format!("at what {} lands as", short(&head)))
-                && said.contains(": mend it and ask again"),
+            said.contains(&format!("at what {} lands as: red\n", short(&head)))
+                && said.contains("failed, mend it and ask again;"),
             "a head on main was told to take main in, or wasn't named: {said}"
         );
         fs::remove_dir_all(&repo).unwrap();
@@ -407,10 +507,119 @@ mod tests {
     }
 
     #[test]
+    fn only_a_machine_that_builds_the_checks_system_weighs() {
+        // A Mac's nix has no builder for them unless one is lent, and
+        // every head asked of there would be refused for it.
+        assert_eq!(
+            built_elsewhere("linux", "x86_64"),
+            None,
+            "a machine that builds the checks' system weighs nothing"
+        );
+        for (os, arch) in [("macos", "aarch64"), ("linux", "aarch64")] {
+            let unweighed = built_elsewhere(os, arch).unwrap_or_default();
+            assert!(
+                unweighed.contains(&format!("this machine is {arch}-{os}, so the net")),
+                "a machine of {arch}-{os} builds checks it can't, or doesn't say: {unweighed}"
+            );
+        }
+    }
+
+    /// What nix says of a flake that lacks the check `named`.
+    fn lacking(named: &str) -> String {
+        format!(
+            "error: flake 'git+file:///a/checkout?rev=abc' does not provide attribute \
+             'packages.x86_64-linux.checks.x86_64-linux.{named}', \
+             'legacyPackages.x86_64-linux.checks.x86_64-linux.{named}' or \
+             'checks.x86_64-linux.{named}'"
+        )
+    }
+
+    #[test]
+    fn a_check_the_merge_doesnt_have_is_left_out_and_the_rest_built() {
+        // A change that renames or drops a listed check is asked of by
+        // the program main builds, whose list still names it.
+        let kept = std::env::temp_dir().join(format!("merge-net-lacks-{}", std::process::id()));
+        let script = format!(
+            "echo \"$*\" >> {}; case \"$*\" in *linux.two*) echo \"{}\" >&2; exit 1;; esac",
+            kept.display(),
+            lacking("two")
+        );
+        let _ = fs::remove_file(&kept);
+        let built = built(
+            &|| stand_in(&script),
+            "/a/checkout",
+            "abc",
+            &["one", "two", "three"],
+        );
+        let asked = fs::read_to_string(&kept).unwrap_or_default();
+        let _ = fs::remove_file(&kept);
+        assert_eq!(built, Ok(()), "a merge lacking one check was refused");
+        let asked: Vec<&str> = asked.lines().collect();
+        let [whole, rest] = asked.as_slice() else {
+            panic!("nix was asked other than twice: {asked:?}");
+        };
+        assert!(
+            whole.contains("linux.two") && whole.contains("linux.three"),
+            "the first ask left a check out: {whole}"
+        );
+        assert_eq!(
+            *rest,
+            "build --no-link git+file:///a/checkout?rev=abc#checks.x86_64-linux.one \
+             git+file:///a/checkout?rev=abc#checks.x86_64-linux.three",
+            "the second ask isn't for each check the merge has"
+        );
+    }
+
+    #[test]
+    fn a_merge_with_none_of_the_checks_passes_and_another_lack_refuses() {
+        // nix's words for it aren't always the last it says.
+        let lacks_it = format!(
+            "echo \"{}\" >&2; echo 'warning: the tree is dirty' >&2; exit 1",
+            lacking("one")
+        );
+        assert_eq!(
+            built(&|| stand_in(&lacks_it), "/a/checkout", "abc", &["one"]),
+            Ok(()),
+            "a merge that has none of the checks was refused"
+        );
+        // A name the list doesn't hold, or one a listed name begins,
+        // is some other fault of the flake's.
+        for other in ["one-more", "an-one"] {
+            let script = format!("echo \"{}\" >&2; exit 1", lacking(other));
+            let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
+                .expect_err("a flake lacking something else passed");
+            assert!(
+                said.starts_with("exit status: 1, saying:\nerror: flake "),
+                "a flake lacking {other} isn't refused with what nix said: {said}"
+            );
+        }
+        assert!(
+            !lacks("error: checks.x86_64-linux.one failed", "one")
+                && !lacks(&lacking("one").replace("does not provide", "lacks"), "one"),
+            "words that aren't nix's for a missing check were read as them"
+        );
+    }
+
+    #[test]
+    fn a_build_stopped_for_taking_too_long_says_so() {
+        let said = built(
+            &|| stand_in("echo waiting >&2; exit 124"),
+            "/a",
+            "abc",
+            &["one"],
+        )
+        .expect_err("a build that was stopped passed");
+        assert_eq!(
+            said, "stopped, not done within 900 seconds, saying:\nwaiting",
+            "a build stopped at its limit isn't said to be"
+        );
+    }
+
+    #[test]
     fn a_build_that_fails_says_how_it_ended_and_its_last_lines() {
         let script = "echo \"$@\" >&2; i=0; while [ $i -lt 40 ]; do echo \"line $i\" >&2; \
                       i=$((i+1)); done; exit 3";
-        let built = built(&mut stand_in(script), "/a/checkout", "abc", &["one"]);
+        let built = built(&|| stand_in(script), "/a/checkout", "abc", &["one"]);
         let said = built.expect_err("a build that failed passed");
         assert!(
             said.starts_with("exit status: 3, saying:\nline 25\n") && said.ends_with("\nline 39"),
@@ -423,12 +632,12 @@ mod tests {
         let script = "[ \"$*\" = 'build --no-link \
                       git+file:///a/checkout?rev=abc#checks.x86_64-linux.one' ]";
         assert_eq!(
-            built(&mut stand_in(script), "/a/checkout", "abc", &["one"]),
+            built(&|| stand_in(script), "/a/checkout", "abc", &["one"]),
             Ok(()),
             "a build that passed was refused, or was given other than the check"
         );
-        let nix = &mut Command::new("/nonexistent/nix");
-        let said = built(nix, "/a/checkout", "abc", &["one"])
+        let nix = || Command::new("/nonexistent/nix");
+        let said = built(&nix, "/a/checkout", "abc", &["one"])
             .expect_err("a program that isn't there passed");
         assert!(
             said.starts_with("/nonexistent/nix didn't run: "),
