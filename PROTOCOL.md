@@ -1651,7 +1651,14 @@ The lines are:
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
-   decides which shares are heard. What keeps its place behind both is
+   decides which shares are heard. Neither waits for ever: once
+   sixteen frames in a row were heard ahead of the `Share` or
+   `Machine` waiting first, that one is heard in its turn and the
+   count begins again. Until 7 December 2026 nothing bounded it, so
+   an end that said of its sessions as fast as a busy node got round
+   to its link was never heard to ask for a file, nor to say what it
+   holds, while its presence stayed fresh. What keeps its place
+   behind both is
    a `Start`, since a carried start must find the shares said before
    it; a `Carry`, which hands a quest on as the end that hears it then
    holds it; a `Run`, naming a quest or none, since it is judged by
@@ -5052,11 +5059,15 @@ Only a remote over the network crosses (`https://`, `ssh://` or
 a transport such as `ext::` runs a command. A clone with no such
 `origin` is refused when named and stays home within a named folder.
 
-Once a second, each end looks at its shared quests and says what changed,
-as `Share` frames. A look walks a quest's record, or a named scratch
-folder, only when a watch heard it change, when it is first looked at or
-newly named, or when it can't be watched; a watch that fails or
-overflows has every record and folder walked.
+Each end looks at its shared quests as its link opens, and again a
+second after each look ended, and says what changed, as `Share` frames.
+The second counts from a look's end so that a look which runs long
+still leaves the link that second to hear and to send in: until 7
+December 2026 it counted from a look's start, and an end whose looks
+ran past a second heard about one frame a look. A look walks a quest's
+record, or a named scratch folder, only when a watch heard it change,
+when it is first looked at or newly named, or when it can't be watched;
+a watch that fails or overflows has every record and folder walked.
 
 A watcher whose stream doesn't start hears nothing of anything it
 holds, what it watched before among it: macOS's starts only while it

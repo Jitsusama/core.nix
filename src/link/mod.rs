@@ -1747,7 +1747,7 @@ async fn run_paced(
     });
 
     let (mut keeping, mut looking) = paces();
-    let mut queued = VecDeque::new();
+    let mut queued = Waiting::default();
     let (store, other_machine) = (end.store.clone(), end.other.clone());
     let carrying = async {
         loop {
@@ -1768,7 +1768,7 @@ async fn run_paced(
                     end.fared_answered(answer);
                     Ok(())
                 }
-                _ = looking.tick() => end.look(&mut writing).await,
+                () = looking.tick() => end.look(&mut writing).await,
                 () = paced::until(end.pacing.due()) => end.send_presence(&mut writing).await,
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
@@ -1869,13 +1869,46 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
 
 /// When a link keeps what it said, a minute on since the start has just
 /// said all of it, and when it looks at what it carries.
-fn paces() -> (tokio::time::Interval, tokio::time::Interval) {
+fn paces() -> (tokio::time::Interval, Looking) {
     let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
-    // A look that ran long is followed a whole look later, never by the
-    // looks it missed back to back.
-    let mut looking = tokio::time::interval(LOOK_EVERY);
-    looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let looking = Looking {
+        due: Some(tokio::time::Instant::now()),
+    };
     (keeping, looking)
+}
+
+/// When a link next looks at what it carries: at once as it opens, and
+/// then [`LOOK_EVERY`] after each look ended.
+///
+/// Until 7 December 2026 this was an interval that delayed a missed
+/// look, and such a one counts from when a look began: a look that ran
+/// past [`LOOK_EVERY`] had the next due as it ended. The link's loop
+/// takes one of what is ready, by chance, so with a look always ready
+/// it heard about one frame a look and sent about one, however many
+/// waited. Counted from a look's end, every look leaves the rest of
+/// the loop a whole [`LOOK_EVERY`] to itself, whatever the look cost.
+struct Looking {
+    /// When the next look is due: none from the moment one is due
+    /// until the loop first comes back for the next, which is when the
+    /// look it then ran has ended.
+    due: Option<tokio::time::Instant>,
+}
+
+impl Looking {
+    /// Waits for the next look. Its time is set as this is called and
+    /// not as what it returns is first polled, since a `select!` polls
+    /// no further than the first branch it finds ready, and kept until
+    /// that time has come: so it is cancel safe, and a wait given up
+    /// for other work is due when it was.
+    fn tick(&mut self) -> impl Future<Output = ()> + '_ {
+        let due = *self
+            .due
+            .get_or_insert_with(|| tokio::time::Instant::now() + LOOK_EVERY);
+        async move {
+            tokio::time::sleep_until(due).await;
+            self.due = None;
+        }
+    }
 }
 
 /// The next of what `asked` holds, or never when there is none.
@@ -1891,19 +1924,45 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
 /// long queue still lets the link's other work in between.
 const FRAMES_LOOKED_THROUGH: usize = 1024;
 
-/// The other end's next frame, from `queued` and what waits in `frames`,
+/// How many frames in a row are heard ahead of a share or facts
+/// waiting first, before that one is heard in its turn ([`pull`]).
+const HEARD_AHEAD_MOST: usize = 16;
+
+/// The other end's frames taken off the link and yet to be heard, and
+/// how many in a row were heard ahead of the first of them.
+#[derive(Default)]
+struct Waiting {
+    frames: VecDeque<io::Result<Frame>>,
+    /// How many frames were heard ahead of the share or facts waiting
+    /// first since one of those was last heard, or none waited.
+    ahead: usize,
+}
+
+/// The other end's next frame, from `waiting` and what waits in `frames`,
 /// taken as [`next_waiting`] takes it, or as [`next_unheard`] does
 /// while that end is `unheard`: it has yet to say its machine, or
 /// what it declares while what it asks is refused
 /// ([`Homed::unheard`]), for the whole of a link whose other end
 /// never declares. It is cancel safe, as `select!`
 /// needs: nothing is taken from `frames` but in the wait for its next,
-/// and what is taken is kept in `queued` until it is pulled.
+/// and what is taken is kept in `waiting` until it is pulled.
+///
+/// Either takes a frame heard ahead before every share and fact
+/// waiting, one frame a turn, so a share was heard only at a turn
+/// where no such frame waited: an end that says of its sessions as
+/// fast as a busy node gets round to its link was never heard to ask
+/// for a file, nor to say what it holds, while its presence stayed
+/// fresh and the link read as up. So once [`HEARD_AHEAD_MOST`] in a
+/// row were heard ahead of the share or facts waiting first, that
+/// one is heard in its turn, and the count begins again. What is
+/// heard ahead then waits out one share for each sixteen of its
+/// kind, where it waited out none.
 async fn pull(
-    queued: &mut VecDeque<io::Result<Frame>>,
+    waiting: &mut Waiting,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
     unheard: bool,
 ) -> Option<io::Result<Frame>> {
+    let queued = &mut waiting.frames;
     if queued.is_empty() {
         queued.push_back(frames.recv().await?);
     }
@@ -1913,11 +1972,37 @@ async fn pull(
     {
         queued.push_back(frame);
     }
-    if unheard {
+    let passed = if unheard { shares } else { shares_and_facts };
+    let passed = |frame: &io::Result<Frame>| frame.as_ref().is_ok_and(passed);
+    let waits = queued.front().is_some_and(passed);
+    if waits && waiting.ahead >= HEARD_AHEAD_MOST {
+        waiting.ahead = 0;
+        return if unheard {
+            queued.pop_front()
+        } else {
+            taken_at(queued, 0)
+        };
+    }
+    let next = if unheard {
         next_unheard(queued)
     } else {
         next_waiting(queued)
-    }
+    };
+    // The first waiting is passed only by what isn't of its kind.
+    let ahead = waits && !next.as_ref().is_some_and(passed);
+    waiting.ahead = if ahead { waiting.ahead + 1 } else { 0 };
+    next
+}
+
+/// Whether `frame` is a share, which a frame heard ahead passes.
+const fn shares(frame: &Frame) -> bool {
+    matches!(frame, Frame::Share(_))
+}
+
+/// Whether `frame` is a share or facts, which a frame heard ahead
+/// passes once the other end has said its machine.
+const fn shares_and_facts(frame: &Frame) -> bool {
+    matches!(frame, Frame::Share(_) | Frame::Machine(_))
 }
 
 /// The next of the frames `queued` by an end that has yet to say its
@@ -1931,7 +2016,7 @@ async fn pull(
 /// never made was heard as a worker until they were taken: a session
 /// it relayed was dropped, and a steer was refused.
 fn next_unheard(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<Frame>> {
-    let at = taken_ahead(queued, |frame| matches!(frame, Frame::Share(_)));
+    let at = taken_ahead(queued, shares);
     queued.remove(at)
 }
 
@@ -1994,8 +2079,10 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
 /// too, since the other end says them every minute, so an answer would
 /// otherwise wait behind every share said before the latest. Shares and
 /// facts keep their order between them, and what is not heard ahead its
-/// place behind them; only the first frame that is neither is looked
-/// at, so those keep the order they were said in too, but that a
+/// place behind them, each waiting out no more than
+/// [`HEARD_AHEAD_MOST`] in a row ([`pull`]); only the first frame that
+/// is neither is looked at, so those keep the order they were said in
+/// too, but that a
 /// steer, what an end says of its sessions and its answers, and what
 /// its link says by itself pass a run kept there ([`taken_ahead`]).
 /// And where
@@ -2008,9 +2095,14 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
 /// heard, and the handover lets the machine go once the shares before
 /// it are.
 fn next_waiting(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<Frame>> {
-    let at = taken_ahead(queued, |frame| {
-        matches!(frame, Frame::Share(_) | Frame::Machine(_))
-    });
+    let at = taken_ahead(queued, shares_and_facts);
+    taken_at(queued, at)
+}
+
+/// The frame at `at` in `queued`, taken; where it is facts, the newest
+/// waiting before the next share or handover in its place, the older
+/// left out ([`next_waiting`]).
+fn taken_at(queued: &mut VecDeque<io::Result<Frame>>, at: usize) -> Option<io::Result<Frame>> {
     let next = queued.remove(at)?;
     if !matches!(next, Ok(Frame::Machine(_))) {
         return Some(next);
@@ -12994,7 +13086,7 @@ mod tests {
         for frame in [facts(1), ended("a"), facts(2), facts(3), ended("b")] {
             sender.send(frame).expect("sent");
         }
-        let mut queued = VecDeque::new();
+        let mut queued = Waiting::default();
         let mut heard = Vec::new();
         for _ in 0..3 {
             heard.push(
@@ -13072,7 +13164,7 @@ mod tests {
         for frame in said {
             sender.send(Ok(frame)).expect("sent");
         }
-        let mut queued = VecDeque::new();
+        let mut queued = Waiting::default();
         let mut heard = Vec::new();
         for _ in 0..9 {
             heard.push(
@@ -13122,6 +13214,169 @@ mod tests {
             heard,
             [presence, share("three"), share("four")],
             "a presence said later goes ahead of the shares still waiting"
+        );
+    }
+
+    /// Where each share or facts stood among `count` frames pulled
+    /// from `frames`, with all that was heard, the other end `unheard`
+    /// or not.
+    async fn turns_of_the_passed(
+        frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
+        count: usize,
+        unheard: bool,
+    ) -> (Vec<usize>, Vec<Frame>) {
+        let mut queued = Waiting::default();
+        let mut heard = Vec::new();
+        for _ in 0..count {
+            let next = pull(&mut queued, frames, unheard).await;
+            heard.push(next.expect("a frame").expect("read"));
+        }
+        let passed = |frame: &Frame| matches!(frame, Frame::Share(_) | Frame::Machine(_));
+        let turns = heard.iter().enumerate().filter(|(_, frame)| passed(frame));
+        (turns.map(|(at, _)| at).collect(), heard)
+    }
+
+    /// A session's end, as an end says it: a frame heard ahead of
+    /// shares and facts.
+    fn ended_at(at: usize) -> Frame {
+        Frame::Ended {
+            session: format!("s{at:03}"),
+        }
+    }
+
+    /// An ask for `file` of a quest, as an end's share says it.
+    fn wanting(file: &str) -> Frame {
+        Frame::Share(Say::Want {
+            quest: "QEST-20261207-SKIFF1".to_owned(),
+            file: file.to_owned(),
+            at: None,
+        })
+    }
+
+    // On 2026-12-07 nothing a Mac wrote was laid at home for twenty
+    // minutes while its link stood. Whatever held that, a share waited
+    // behind every frame heard ahead of it for as long as one more of
+    // those waited at each turn, so an end that says of its sessions
+    // as fast as a busy node gets round to its link was never heard to
+    // ask for a file, nor to say what it holds.
+    #[tokio::test]
+    async fn a_share_waits_out_no_more_than_sixteen_frames_heard_ahead_of_it() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let said = [wanting("one"), wanting("two")];
+        for frame in said.into_iter().chain((0..40).map(ended_at)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 42, false).await;
+        assert_eq!(
+            turns,
+            [16, 33],
+            "each share is heard once sixteen frames were heard ahead of it: {heard:?}"
+        );
+        assert_eq!(
+            (&heard[16], &heard[33]),
+            (&wanting("one"), &wanting("two")),
+            "the shares keep their order"
+        );
+        let ends = heard
+            .iter()
+            .filter(|frame| matches!(frame, Frame::Ended { .. }));
+        assert!(
+            ends.eq((0..40).map(ended_at).collect::<Vec<_>>().iter()),
+            "what is heard ahead keeps its order: {heard:?}"
+        );
+    }
+
+    // The look's timer counted from when a look began, so one that
+    // ran past a second had the next due as it ended, and the loop's
+    // other work got a turn only as chance gave it one against a look
+    // always ready: about one frame heard a look. Read on 2026-12-07
+    // as why a Mac's end of home's link, its every look long, served
+    // nothing home asked of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_that_ran_long_is_followed_a_whole_look_after_it_ended() {
+        let (_keeping, mut looking) = paces();
+        looking.tick().await;
+        // The look runs three seconds, and the loop comes back for
+        // the next.
+        tokio::time::advance(LOOK_EVERY * 3).await;
+        let ended = tokio::time::Instant::now();
+        looking.tick().await;
+        assert!(
+            ended.elapsed() >= LOOK_EVERY,
+            "the next look came {:?} after one that ran long ended, and left the link's \
+             other work no time of its own",
+            ended.elapsed()
+        );
+    }
+
+    // A link looks at once as it opens, and a look that takes no
+    // time is followed a look later, as it always was: also where the
+    // wait for it was given up for other work meanwhile, as the loop
+    // gives it up at each frame.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_look_comes_at_once_and_each_next_a_look_after() {
+        let within = |took: Duration, most: Duration| took >= most && took < most + LOOK_EVERY / 4;
+        let (_keeping, mut looking) = paces();
+        let opened = tokio::time::Instant::now();
+        looking.tick().await;
+        assert!(opened.elapsed() < LOOK_EVERY / 4, "the first look waited");
+        let given_up = tokio::time::timeout(LOOK_EVERY / 2, looking.tick()).await;
+        assert!(given_up.is_err(), "the second look came early");
+        looking.tick().await;
+        assert!(
+            within(opened.elapsed(), LOOK_EVERY),
+            "the second look came {:?} after the first",
+            opened.elapsed()
+        );
+        looking.tick().await;
+        assert!(
+            within(opened.elapsed(), LOOK_EVERY * 2),
+            "the third look came {:?} after the first",
+            opened.elapsed()
+        );
+    }
+
+    // An end that has yet to say its machine has its shares passed
+    // the same way, and is held to the same count.
+    #[tokio::test]
+    async fn a_share_of_an_end_unheard_waits_out_no_more_than_sixteen_either() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        for frame in [wanting("one")].into_iter().chain((0..20).map(ended_at)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 21, true).await;
+        assert_eq!(
+            turns,
+            [16],
+            "the share is heard once sixteen frames were heard ahead of it: {heard:?}"
+        );
+    }
+
+    // Facts are passed as shares are, so they wait out no more, and
+    // the newest waiting are still the ones taken.
+    #[tokio::test]
+    async fn facts_wait_out_no_more_than_sixteen_frames_heard_ahead_of_them() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let tern = facts::measure("tern", &facts::Sources::nowhere());
+        let facts = |cores: u32| {
+            let mut machine = tern.clone();
+            machine.cpu.cores = Some(cores);
+            Frame::Machine(Box::new(machine))
+        };
+        let said = [facts(1)].into_iter().chain((0..20).map(ended_at));
+        for frame in said.chain([facts(2)]) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 21, false).await;
+        assert_eq!(
+            turns,
+            [16],
+            "facts are heard once sixteen frames were heard ahead of them: {heard:?}"
+        );
+        assert_eq!(
+            heard[16],
+            facts(2),
+            "and of the facts waiting, the newest are taken"
         );
     }
 
@@ -13919,7 +14174,7 @@ mod tests {
                 session: "a".to_owned(),
             }))
             .expect("sent");
-        let mut queued = VecDeque::new();
+        let mut queued = Waiting::default();
         assert_eq!(
             pull(&mut queued, &mut frames, false)
                 .await
@@ -13929,7 +14184,7 @@ mod tests {
             "the share comes first"
         );
         assert_eq!(
-            queued.len(),
+            queued.frames.len(),
             1,
             "nothing said after where it broke is read, so nothing there goes ahead"
         );
