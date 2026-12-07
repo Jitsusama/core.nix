@@ -492,6 +492,10 @@ fn saturated(room: &Room) -> bool {
 /// carries, which takes no work: what it starts would fail to write.
 pub const DISK_FULL: &str = "disk-full";
 
+/// The key of the taint a machine carries whose room says it lacks what
+/// a session started there needs: set by the change that follows.
+pub const UNFED: &str = "unfed";
+
 /// The key of the refusal an agent's work meets on a machine whose ground
 /// is looser than where it asks, which would refuse to run it there.
 pub const LOOSER_GROUND: &str = "looser-ground";
@@ -2974,6 +2978,7 @@ pub(crate) mod tests {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
             }),
             declared: Some(Declared {
                 reach: reach.iter().map(|&one| one.to_owned()).collect(),
@@ -3293,6 +3298,68 @@ pub(crate) mod tests {
             Some("skiff"),
             "a disk no guard bands is no reason to pass a machine by"
         );
+    }
+
+    #[test]
+    fn a_machine_whose_room_lacks_what_a_session_needs_takes_no_work() {
+        let lacking = |names: &[&str]| {
+            let mut skiff = machine("skiff", "linux", 30, &[]);
+            skiff.room.as_mut().expect("a room").lacks =
+                Some(names.iter().map(|&name| name.to_owned()).collect());
+            skiff
+        };
+        let unfed = |machine: &Machine| {
+            taints(machine)
+                .into_iter()
+                .filter(|taint| taint.key == UNFED)
+                .collect::<Vec<_>>()
+        };
+        let skiff = lacking(&["tool-gateway", "delta"]);
+        assert_eq!(
+            unfed(&skiff),
+            vec![Taint {
+                key: "unfed".to_owned(),
+                effect: Effect::Never,
+                why: "its room says it lacks tool-gateway, delta, which a session there needs \
+                      in its first minute (work that feeds it may tolerate unfed)"
+                    .to_owned(),
+            }],
+            "it refuses, saying what it lacks as its room named it"
+        );
+        let lone = [skiff.clone()];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &lone)),
+            None,
+            "a session started there would fail in its first minute, so it waits instead"
+        );
+        let crowded = machine("tern", "linux", 2, &[]);
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &[skiff, crowded])),
+            Some("tern"),
+            "and goes to a machine that lacks nothing, however little room that has"
+        );
+        let mut feeding = needing(Vec::new());
+        feeding.tolerates = vec![UNFED.to_owned()];
+        assert_eq!(
+            placed(&place(&feeding, &lone)),
+            Some("skiff"),
+            "unless the work says it minds it not, as what feeds the room does"
+        );
+        let fed = lacking(&[]);
+        let mut silent = fed.clone();
+        silent.room.as_mut().expect("a room").lacks = None;
+        for (machine, said) in [(fed, "lacks nothing"), (silent, "says none of it")] {
+            assert_eq!(
+                unfed(&machine),
+                Vec::new(),
+                "a room that {said} refuses nothing"
+            );
+            assert_eq!(
+                placed(&place(&needing(Vec::new()), &[machine])),
+                Some("skiff"),
+                "so a room that {said} takes work"
+            );
+        }
     }
 
     #[test]

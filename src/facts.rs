@@ -1122,6 +1122,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
             in_hand: said.in_hand,
             lent: said.lent,
             store_main_age: said.store_main_age,
+            lacks: said.lacks,
             ..felt
         },
         None => Room {
@@ -4120,6 +4121,7 @@ mod tests {
             }),
             lent: None,
             store_main_age: None,
+            lacks: None,
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {
@@ -4134,6 +4136,7 @@ mod tests {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
                 ..hosts
             }),
             "its room is its host's, and the runs in hand stay the host's to say, \
@@ -4178,10 +4181,85 @@ mod tests {
             Some(Room {
                 lent: None,
                 store_main_age: None,
+                lacks: None,
                 ..hosts
             }),
             "its room is its host's, and who borrowed the host and how old the host's \
              store is stay the host's to say, as its runs in hand do"
+        );
+    }
+
+    #[test]
+    fn a_told_record_s_lacks_are_said_beside_its_kernel_s_room() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let record = |heartbeat: i64| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "room": {"vms": 0, "builds": 0,
+                    "running": {"run": 1}, "waiting": 0,
+                    "runningCores": {"said": 96, "unsaid": 0},
+                    "lacks": "tool-gateway github"}
+            })
+            .to_string()
+        };
+        std::fs::write(&told, record(now.as_second())).expect("kept");
+        assert_eq!(
+            measure("tern", &sources).room.and_then(|room| room.lacks),
+            Some(vec!["tool-gateway".to_owned(), "github".to_owned()]),
+            "what a session started there would lack, as its queue's record says"
+        );
+        std::fs::write(&told, record(now.as_second() - 3600)).expect("kept");
+        assert_eq!(
+            measure("tern", &sources).room.map(|room| room.lacks),
+            Some(None),
+            "and none of it from a record nobody keeps, which says what was"
+        );
+    }
+
+    #[test]
+    fn a_machine_within_another_says_nothing_of_what_its_host_lacks() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let hosts = Room {
+            lacks: Some(vec!["delta".to_owned()]),
+            ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
+        };
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(hosts.clone()),
+        };
+        within::tell(&host_says, &said).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                lacks: None,
+                ..hosts
+            }),
+            "its room is its host's, and what a session on the host would lack stays \
+             the host's to say: a session within is fed by the machine within"
         );
     }
 

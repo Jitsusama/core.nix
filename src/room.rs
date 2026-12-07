@@ -139,6 +139,10 @@ pub struct Room {
     /// [`Room::in_hand`] is. Said as written and judged by nothing here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_main_age: Option<u64>,
+    /// What a session started there would lack, by name, as its
+    /// harness's record says it: read by the change that follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lacks: Option<Vec<String>>,
 }
 
 /// Who holds a room whole, and until when: a run that must be alone
@@ -271,6 +275,8 @@ pub struct Told {
     pub lent: Option<Lent>,
     /// How old its store's newest main is, in seconds, where it says.
     pub store_main_age: Option<u64>,
+    /// What a session started there would lack, where it says.
+    pub lacks: Option<Vec<String>>,
 }
 
 /// A limit of the queue's that a machine can be past.
@@ -418,6 +424,7 @@ pub fn told(queue: &Path, now: i64) -> Result<Option<Told>, String> {
         in_hand: in_hand(&record),
         lent: lent(&record, now),
         store_main_age: store_main_age(&record),
+        lacks: lacks(&record),
     }))
 }
 
@@ -500,6 +507,13 @@ fn lent(record: &[u8], now: i64) -> Option<Lent> {
 /// where it says none or what it says is no whole count.
 fn store_main_age(record: &[u8]) -> Option<u64> {
     room_part!(record, "storeMainAge")
+}
+
+/// What a session started on the room would lack, as `record` says it:
+/// read by the change that follows.
+fn lacks(record: &[u8]) -> Option<Vec<String>> {
+    let _ = record;
+    None
 }
 
 /// The heavy runs in hand that `record`, a queue's, says in its `room`,
@@ -697,6 +711,7 @@ fn said(record: &[u8], now: i64) -> Option<Room> {
         in_hand: in_hand(record),
         lent: lent(record, now),
         store_main_age: store_main_age(record),
+        lacks: lacks(record),
     })
 }
 
@@ -829,6 +844,7 @@ fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Opti
         in_hand: None,
         lent: None,
         store_main_age: None,
+        lacks: None,
     })
 }
 
@@ -1039,6 +1055,7 @@ mod tests {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
             }),
             "its free memory in bytes, its pressure, what it would start, and \
              the limits it is past that this build knows"
@@ -1423,6 +1440,7 @@ mod tests {
                 in_hand: Some(COUNTED),
                 lent: None,
                 store_main_age: None,
+                lacks: None,
             })),
             "what its queue would start now, and the runs it has in hand"
         );
@@ -1439,6 +1457,7 @@ mod tests {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
             })),
             "and one whose runs are no counts still says what it would start"
         );
@@ -2014,6 +2033,7 @@ mod tests {
                     until: after(60),
                 }),
                 store_main_age: Some(5640),
+                lacks: None,
             })),
             "who holds its room whole and how old its store's main is, beside the rest"
         );
@@ -2024,8 +2044,168 @@ mod tests {
                 in_hand: Some(COUNTED),
                 lent: None,
                 store_main_age: Some(5640),
+                lacks: None,
             })),
             "and a borrowing past by the node's clock is said no longer, the record still kept"
+        );
+    }
+
+    /// [`counting`]'s record of a room that says what a session started
+    /// there would lack, as `written`.
+    fn lacking(written: &str) -> Vec<u8> {
+        let mut record = counting(KEPT_AT);
+        record["room"]["lacks"] = serde_json::json!(written);
+        record.to_string().into_bytes()
+    }
+
+    /// The names `named`, as a room says what it lacks.
+    fn names(named: &[&str]) -> Option<Vec<String>> {
+        Some(named.iter().map(|&name| name.to_owned()).collect())
+    }
+
+    #[test]
+    fn a_kept_queue_says_what_a_session_started_there_would_lack() {
+        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        assert_eq!(
+            room.lacks,
+            names(&["tool-gateway", "delta"]),
+            "each by its name, in the order written"
+        );
+        assert_eq!(
+            room.in_hand,
+            Some(COUNTED),
+            "beside the runs it has in hand"
+        );
+        let on_the_wire = serde_json::to_value(&room).expect("a room is json");
+        assert_eq!(
+            on_the_wire["lacks"],
+            serde_json::json!(["tool-gateway", "delta"]),
+            "said to another node as a list of names"
+        );
+        let fed = said(&lacking(""), KEPT_AT + 30).expect("a room");
+        assert_eq!(
+            fed.lacks,
+            names(&[]),
+            "a room that says it lacks nothing lacks nothing"
+        );
+        assert_eq!(
+            serde_json::to_value(&fed).expect("a room is json")["lacks"],
+            serde_json::json!([]),
+            "which it says, so it is told apart from one that says none"
+        );
+        let unread = counting(KEPT_AT).to_string().into_bytes();
+        let unread = said(&unread, KEPT_AT + 30).expect("a room");
+        assert_eq!(unread.lacks, None, "a harness too old to say it says none");
+        assert_eq!(
+            serde_json::to_value(&unread)
+                .expect("a room is json")
+                .get("lacks"),
+            None,
+            "and leaves it unwritten"
+        );
+    }
+
+    #[test]
+    fn what_a_room_lacks_is_read_only_as_plain_names() {
+        let long = format!(r#""lacks":"{}""#, "d".repeat(25));
+        let many = r#""lacks":"a b c d e f g h i""#;
+        for written in [
+            r#""lacks":["delta"]"#,
+            r#""lacks":7"#,
+            r#""lacks":null"#,
+            r#""lacks":{"delta":true}"#,
+            r#""lacks":"Delta""#,
+            r#""lacks":"-delta""#,
+            r#""lacks":" delta""#,
+            r#""lacks":"delta ""#,
+            r#""lacks":"delta  github""#,
+            r#""lacks":"delta\tgithub""#,
+            r#""lacks":"delta\u001b[31m""#,
+            r#""lacks":"d\u00e9lta""#,
+            r#""lacks":"delta delta""#,
+            r#""lacks":"delta","lacks":"delta""#,
+            long.as_str(),
+            many,
+        ] {
+            let room = room_with("lacks", written).expect("a room still");
+            assert_eq!(
+                (room.lacks, room.in_hand),
+                (None, Some(COUNTED)),
+                "{written} is no list of plain names, so none is said and the rest stands"
+            );
+        }
+        let most = format!(r#""lacks":"{} b c d e f g 8""#, "a".repeat(24));
+        assert_eq!(
+            room_with("lacks", &most).and_then(|room| room.lacks.map(|lacks| lacks.len())),
+            Some(8),
+            "eight names of twenty-four letters, digits and `-` at most are read"
+        );
+    }
+
+    #[test]
+    fn what_a_room_lacks_heard_from_another_node_is_held_to_plain_names() {
+        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        let heard = |lacks: serde_json::Value| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks"] = lacks;
+            let heard: Room = serde_json::from_value(told).expect("a room still");
+            assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+            heard.lacks
+        };
+        assert_eq!(
+            heard(serde_json::json!(["tool-gateway", "delta"])),
+            names(&["tool-gateway", "delta"]),
+            "plain names are heard as said"
+        );
+        assert_eq!(
+            heard(serde_json::json!([])),
+            names(&[]),
+            "and none of them as none"
+        );
+        assert_eq!(
+            heard(serde_json::Value::Null),
+            None,
+            "a room that says none is heard to say none"
+        );
+        let long = "d".repeat(25);
+        for name in [
+            "",
+            "-delta",
+            "Delta",
+            "del ta",
+            "delta\n",
+            "delta\u{1b}[31m",
+            long.as_str(),
+        ] {
+            assert_eq!(
+                heard(serde_json::json!(["github", name])),
+                None,
+                "{name:?} is no name of a thing lacked, whichever node said it"
+            );
+        }
+        assert_eq!(
+            heard(serde_json::json!(["delta", "delta"])),
+            None,
+            "nor is a name said twice"
+        );
+        assert_eq!(
+            heard(serde_json::json!([
+                "a", "b", "c", "d", "e", "f", "g", "h", "i"
+            ])),
+            None,
+            "nor are more than eight"
+        );
+    }
+
+    #[test]
+    fn a_record_another_account_keeps_says_what_a_session_there_would_lack_too() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let file = home.path().join("queue.json");
+        fs::write(&file, lacking("github")).expect("kept");
+        assert_eq!(
+            told(&file, KEPT_AT + 30).map(|told| told.and_then(|told| told.lacks)),
+            Ok(names(&["github"])),
+            "what a session there would lack, beside the rest"
         );
     }
 }
