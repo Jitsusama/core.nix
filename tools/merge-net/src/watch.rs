@@ -334,6 +334,9 @@ pub trait World: Sync {
     /// Whether `merge` merged a head whose gate skipped a Mac's comparison
     /// (`macs.rs`).
     fn mac_skipped(&self, merge: &str) -> bool;
+    /// The files main moved after `base` up to `head` that a Mac's
+    /// checks read, by their names (`macs::reads`).
+    fn mac_reads(&self, base: &str, head: &str) -> Result<Vec<String>, String>;
     /// Whether `commit` has the check at all.
     fn has_check(&self, commit: &str, check: &str) -> Result<bool, String>;
     /// The derivation a check builds at a commit, which names everything
@@ -2835,6 +2838,8 @@ mod tests {
         unbuilt: Vec<String>,
         /// Merges of heads whose gate skipped a Mac's comparison.
         mac_skipped: Vec<String>,
+        /// The files a round's merges moved that a Mac's checks read.
+        mac_reads: Vec<String>,
     }
 
     impl Stand {
@@ -2960,6 +2965,9 @@ mod tests {
         }
         fn mac_skipped(&self, merge: &str) -> bool {
             self.mac_skipped.iter().any(|skipped| skipped == merge)
+        }
+        fn mac_reads(&self, _: &str, _: &str) -> Result<Vec<String>, String> {
+            Ok(self.mac_reads.clone())
         }
         fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
             let at = (commit.to_owned(), check.to_owned());
@@ -3241,6 +3249,50 @@ mod tests {
             blamed(&state),
             names("m1"),
             "m1, whose Mac's comparison failed twice there, wasn't told"
+        );
+    }
+
+    /// What the net keeps of a Mac's checks standing unweighed, for
+    /// cadence's card: `since`, `head` and `files`.
+    fn macs_unweighed(state: &State) -> Option<(Value, Value, Value)> {
+        // None where the net kept nothing, which a case tells by.
+        let kept = fs::read_to_string(state.root.join("mac-unweighed.json")).ok()?;
+        let kept: Value = serde_json::from_str(&kept).unwrap();
+        Some((
+            kept["since"].clone(),
+            kept["head"].clone(),
+            kept["files"].clone(),
+        ))
+    }
+
+    #[test]
+    fn a_round_that_moved_what_a_macs_checks_read_says_no_mac_compared_it() {
+        // The net compares a Mac's checks only at a merge whose gate
+        // marked one skipped, in the net's own state. Since 7 December
+        // each writer gates on a room of its own, on Linux, so no mark
+        // reaches the net: it compared nothing on a Mac, and said
+        // nothing of it.
+        let state = state("mac-unweighed");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("m1 h"),
+            changed: changed("vm-a"),
+            mac_reads: names("flake.lock modules/zsh/home.nix"),
+            ..Stand::default()
+        };
+        round(&world, &state, "s").unwrap();
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches(
+                    "main moved flake.lock and 1 more from s to h, which a Mac's checks read"
+                )
+                .count(),
+                macs_unweighed(&state)
+            ),
+            (1, Some((json!("s"), json!("h"), json!(2)))),
+            "a round that moved files a Mac's checks read, with no Mac to compare them, \
+             said or kept nothing of it: {log}"
         );
     }
 
