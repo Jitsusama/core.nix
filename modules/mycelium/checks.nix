@@ -5293,8 +5293,11 @@ onLinux {
           # nothing of the rest. The text is read as it only where its
           # JSON was no lend, for where that key stands. What is lent is
           # read of the JSON alone, in the run named unfolds above,
-          # whose closure holds both lines that read the text as it: that
-          # run read whole is what holds the text to a refusal's words.
+          # whose closure holds both lines that name it: the one that
+          # reads the text as it and the one that, where no key is said
+          # twice, reads the text as Said for its fault's place alone.
+          # That run read whole is what holds the text to a refusal's
+          # words.
           onces = [
             "struct SaidOnce;"
             ""
@@ -5723,13 +5726,13 @@ onLinux {
           # lends in five lines, each in a run read here, and holds one
           # impl of each and one other thing serde reads, which holds
           # nothing and is read whole, each line that names it in a run
-          # read here or in unfolds; it says Visitor in two lines, where
-          # it takes the trait and where that struct's impl begins, each
-          # read, so it holds no visitor but that one. The lender's other
-          # files are counted, not read:
-          # none names the function and health.rs reads the lends in one
-          # line. The rule lend.nix's words and home.nix's assertion say
-          # is the one these lines hold. Each clause says what it missed.
+          # read here or in unfolds; the file says Visitor in two lines,
+          # where it takes the trait and where SaidOnce's impl of it
+          # begins, each read, so it holds no visitor but that one. The
+          # lender's other files are counted, not read: none names the
+          # function and health.rs reads the lends in one line. The rule
+          # lend.nix's words and home.nix's assertion say is the one
+          # these lines hold. Each clause says what it missed.
           says =
             runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
             && runsIn "mod.rs" lines [
@@ -7464,10 +7467,11 @@ onLinux {
         # judges a build good for every room reads each room's own word,
         # from a room beside it as readily as from its maker: so an end
         # asks its node wherever its link proved the other end's name, by
-        # the key it came in by or by this node's own dial of a line of
-        # its SSH file, whatever that machine is to this one. A dial that
-        # pins no name proves none, a program's among them, and an end
-        # not proved is refused. An asker sends the frame only to an end
+        # the key it came in by or by this node's own dial of a line of a
+        # file its `--ssh-file` names, a flag no module of core passes,
+        # whatever that machine is to this one. A dial that pins no name,
+        # as a program's does, proves none, and an end not proved is
+        # refused. An asker sends the frame only to an end
         # whose hello says `stood`, since one older would skip a frame it
         # can't read: that word is the link end's own and no condition on
         # who is answered, and an end whose node is older than the word
