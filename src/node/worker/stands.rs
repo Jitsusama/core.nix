@@ -483,6 +483,7 @@ impl<S: Store> Present<'_, S> {
         let mark = kept_for(wake);
         if crate::hold::read_small(&mark).is_none_or(|said| said.trim() != session) {
             let at = mark.display();
+            let marked = tokio::time::Instant::now();
             match mark_kept(&mark, &session) {
                 Err(error) => {
                     said!(
@@ -503,6 +504,8 @@ impl<S: Store> Present<'_, S> {
                 "a worker's presence of {session} is kept past its connection's close: the \
                  hold it ran in is parked, and wakes it"
             );
+            // A seat that parked with a line owed it is woken now.
+            self.shared.rouse_parked(&session, marked);
         }
         self.unlease(&session);
         self.stand();

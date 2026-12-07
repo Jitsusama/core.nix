@@ -6604,7 +6604,13 @@ impl<S: Store> Shared<S> {
             .filter_map(|id| mesh::message(&self.store.message(id)?))
             .filter(|message| self.takes(message))
             .partition(|message| message.for_realm.is_some());
+        let now = tokio::time::Instant::now();
+        let landed = (messages.iter())
+            .filter_map(|line| self.landed(line, now))
+            .collect();
         self.lock().state.add_messages(messages);
+        // A room's parked seat is woken for one that gives it a turn.
+        self.rouse_read(landed);
         self.wait_to_cross(waiting);
         self.said.messages_moved();
         said!(
@@ -6686,11 +6692,10 @@ impl<S: Store> Shared<S> {
     /// Judges every session again and sends what changed, with what is
     /// held on this machine, which the node also watches.
     fn read_sessions(&self) {
+        let began = tokio::time::Instant::now();
         let held = hold::held(&self.held);
-        let mut sessions: Vec<_> = self
-            .store
-            .presences()
-            .iter()
+        let reading = self.store.reading();
+        let mut sessions: Vec<_> = (reading.presences.iter())
             .filter_map(|presence| {
                 let mut session = session_held(presence, &self.machine, &held)?;
                 session.attach = self.attach(&session);
@@ -6720,6 +6725,11 @@ impl<S: Store> Shared<S> {
         for event in events {
             inner.send_all(&event);
         }
+        drop(inner);
+        // A room's seat that parked with a line owed it is woken, and
+        // one that ran on long enough to take its line is owed it no
+        // more.
+        self.rouse_judged(began, &reading);
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -8172,9 +8182,14 @@ impl<S: Store> Shared<S> {
         }
         let mut inner = self.lock();
         if let Some(message) = inner.state.add_message(message) {
+            let now = tokio::time::Instant::now();
+            let landed = self.landed(&message, now);
             inner.send_message(message);
             self.said.messages_moved();
             drop(inner);
+            // A room's parked seat is woken for one that gives it a
+            // turn, by a look made away from this thread.
+            self.rouse_landed(landed);
             // Its sender is told if it reaches nobody in a minute.
             self.watch_line(id, &body);
         }
