@@ -4874,7 +4874,10 @@ impl<S: Store> End<S> {
     /// is, unless this machine holds its id already: only that node
     /// says such a line, and it says it here, so one new to this
     /// machine is none it said, and kept it would lie where a seat
-    /// reads at its next turn. One held already wakes nobody.
+    /// reads at its next turn. One held already is answered as held
+    /// and never put: a put would lay it, and wake for it, were the
+    /// line let go, or moved to its day's folder, between the look
+    /// and the put.
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -4887,7 +4890,10 @@ impl<S: Store> End<S> {
             "only its own machine's node speaks as a receptor"
         } else if body.get("id").and_then(Value::as_str) != Some(id) {
             "its body names another id"
-        } else if as_this_node && self.store.message(id).is_none() {
+        } else if as_this_node {
+            if self.store.message(id).is_some() {
+                return false;
+            }
             "only this machine's node speaks under its name, and this machine holds no such line"
         } else {
             let kept = self.store.put_message(id, body);
@@ -29325,6 +29331,166 @@ mod tests {
             said["messageId"].as_str(),
             Some(theirs.as_str()),
             "only the name of the node this link reaches is held so"
+        );
+    }
+
+    // A line this machine holds already, carried in under this node's
+    // name, is left as it is held, whoever said it here and whatever
+    // the far end says of it: nothing of the far end's is put, none
+    // is said refused, as one new here is, and nobody is woken.
+    #[tokio::test]
+    async fn a_held_line_carried_as_this_nodes_is_left_as_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = steering(dir.path());
+        let parked = starting.parked.clone();
+        let wakes = dir.path().join("wakes");
+        std::fs::create_dir_all(&parked).expect("the parked folder");
+        std::fs::create_dir_all(&wakes).expect("the wakes' folder");
+        std::fs::write(
+            parked.join("s1.json"),
+            json!({"session": "s1", "addresses": ["SAK9FZ"], "wake": wakes.join("s1.wake")})
+                .to_string(),
+        )
+        .expect("a marker");
+        let line = |id: &str, from: &str, intent: &str, text: &str| json!({"id": id, "from": from, "to": ["@SAK9FZ"], "intent": intent, "text": text});
+        let skiff = Memory::default();
+        let (own, theirs) = (recent(0, "MYCELIUM", 0), recent(0, "WCJQSG", 1));
+        skiff
+            .put_message(
+                &own,
+                &line(&own, "mycelium@skiff", "question", "the node's"),
+            )
+            .expect("the line skiff's node said");
+        skiff
+            .put_message(&theirs, &line(&theirs, "WCJQSG", "question", "a session's"))
+            .expect("a line a session said");
+        let held = (skiff.message(&own), skiff.message(&theirs));
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, intent: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: line(id, from, intent, text),
+            path: Vec::new(),
+        };
+        let after = recent(0, "WCJQSG", 2);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&own, "mycelium@skiff", "question", "the node's"),
+                carried(&own, "mycelium@skiff", "question", "a far end's"),
+                carried(&theirs, "mycelium@skiff", "question", "a far end's"),
+                carried(&after, "WCJQSG", "fyi", "after"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it is answered.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            (skiff.message(&own), skiff.message(&theirs)),
+            held,
+            "each line stays as this machine held it, in its own sender's words"
+        );
+        for id in [&own, &theirs] {
+            assert_eq!(
+                said_times(&format!("refused {id} from tern")),
+                0,
+                "a line held already is no line refused: {:?}",
+                crate::lines::said()
+            );
+        }
+        assert!(
+            !wakes.join("s1.wake").exists(),
+            "and none of them wakes a parked session"
+        );
+    }
+
+    // The store's put of a line it holds keeps nothing, but its look
+    // and its write are apart: a line let go, or moved to its day's
+    // folder, between them would be laid in the far end's words. So a
+    // line under this node's name never reaches the put at all, held
+    // or not, and one refused is said so.
+    #[tokio::test]
+    async fn a_line_under_this_nodes_name_never_reaches_the_stores_put() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let line = |id: &str, from: &str, text: &str| json!({"id": id, "from": from, "to": ["@SAK9FZ"], "intent": "fyi", "text": text});
+        let skiff = Memory::default();
+        let (own, forged) = (recent(0, "MYCELIUM", 0), recent(0, "MYCELIUM", 1));
+        skiff
+            .put_message(&own, &line(&own, "mycelium@skiff", "the node's"))
+            .expect("the line skiff's node said");
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = steering(dir.path());
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: line(id, from, text),
+            path: Vec::new(),
+        };
+        let after = recent(0, "WCJQSG", 2);
+        let put = skiff.messages_put();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&own, "mycelium@skiff", "a far end's"),
+                carried(&forged, "mycelium@skiff", "a far end's"),
+                carried(&after, "WCJQSG", "after"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it is answered.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            skiff.messages_put() - put,
+            1,
+            "only the line after them, a session's, is put: one held and one new under \
+             this node's name never reach the store's put"
+        );
+        assert_eq!(
+            said_times(&format!("refused {forged} from tern")),
+            1,
+            "the new one is said refused, once: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            said_times(&format!("refused {own} from tern")),
+            0,
+            "and the held one isn't"
         );
     }
 

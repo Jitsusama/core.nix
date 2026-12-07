@@ -150,6 +150,8 @@ struct Held {
     given_up: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
+    /// How many times a message was asked to be put, kept or not.
+    messages_put: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
     /// the test lets it go on.
     gate: Option<Arc<Gate>>,
@@ -544,6 +546,14 @@ impl Memory {
         self.held().messages_read
     }
 
+    /// How many times a message was asked to be put, whether or not
+    /// it was kept: a put of one held is a look and a write apart
+    /// where the store is folders, so that it was never asked is the
+    /// only proof nothing could be laid.
+    pub fn messages_put(&self) -> usize {
+        self.held().messages_put
+    }
+
     /// Holds `body` as message `id` without telling anyone, as one a watch
     /// missed.
     pub fn miss(&self, id: &str, body: Value) {
@@ -809,6 +819,7 @@ impl Store for Memory {
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
         safe(id)?;
         let mut held = self.held();
+        held.messages_put += 1;
         if held.messages.contains_key(id) {
             return Ok(false);
         }
