@@ -773,17 +773,18 @@ green_at() {
 # train whose last head undid it, which landed owing no tests, and
 # a merge that broke main and was taken back. So it has where a
 # later commit of the line changed the folders to other than them
-# and brought a commit that says it takes back one they were made
-# of, where either changed them: a break taken back with another
-# change beside it left standing leaves folders main never held, and until
-# the change after 7 December 2026 that reads those words a head
-# that took such a taking back away was called plain on the other
-# change's tests, and laid the break again. A change laid after
-# main came to them, taken back, took nothing of them, and neither
-# did other code. None of these is laid again as a way
-# back; laid again with its tests, it counts from there. A going
-# back made by hand, with no such words, to folders main never held
-# isn't seen.
+# and brought a commit that says it takes one back, as
+# `takes_back` below reads it, left in `gone_by` beside the commit
+# of the line that brought it, in `gone_in`: a break taken back
+# with another change beside it left standing leaves folders main
+# never held, and until the change after 7 December 2026 that
+# reads those words a head that took such a taking back away was
+# called plain on the other change's tests, and laid the break
+# again. A change laid after main came to them, taken back, took
+# nothing of them, and neither did other code. None of these is
+# laid again as a way back; laid again with its tests, it counts
+# from there. A going back made by hand, with no such words, to
+# folders main never held isn't seen.
 #
 # A git that can't say what a commit holds there, or which commits
 # the line is, has said nothing, so the gate judges nothing.
@@ -791,6 +792,8 @@ stood=""
 unstood=""
 at_which=""
 ran_where=""
+gone_by=""
+gone_in=""
 folder=""
 folder_at() {
   if ! folder=$(git ls-tree "$1" -- "${suites_for[@]}"); then
@@ -815,26 +818,87 @@ touched() {
   fi
   touches=${code}
 }
+# Whether commit `$2` holds commit `$1`, left in `holds`. `$3` says
+# what the first is where git can't say.
+holds=0
+held_by() {
+  local code=0
+  git merge-base --is-ancestor "$1" "$2" || code=$?
+  if ((code > 1)); then
+    echo "merge-gate: git couldn't say whether ${2:0:12} holds ${1:0:12}, $3," \
+      "ending ${code} as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  holds=$((code == 0))
+}
+# What the tree of `$2` holds of the folders beyond the tree of `$1`,
+# as git's id of that patch, left in `patch`, and nothing where they
+# hold the same there. `$3` says what is asked where git can't say.
+patch=""
+patch_of() {
+  local diff
+  if ! diff=$(git diff-tree -p "$1" "$2" -- "${suites_for[@]}") ||
+    ! patch=$(git patch-id --stable <<< "${diff}"); then
+    echo "merge-gate: git couldn't say what $3 changed in ${suites_for[*]}," \
+      "failing as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  patch=${patch%% *}
+}
+# The first parent of commit `$1`, left in `parent`, and nothing
+# where it has none.
+parent=""
+parent_of() {
+  local code=0
+  parent=$(git rev-parse --verify --quiet "$1^1") || code=$?
+  if ((code > 1)); then
+    echo "merge-gate: git couldn't say what ${1:0:12} was made on, ending ${code}" \
+      "as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  ((code == 0)) || parent=""
+}
 # Whether a commit `$3` brought onto `$2`, main before it, took back
-# something the folders were made of, left in `took`: one of the
-# commits it brought says it takes back a commit that `$1` holds,
-# the last main that held the folders asked of, and either that
-# commit or the one that says so changed the folders against its
-# first parent. A commit named that
-# this checkout doesn't hold was never main's. Until the second
-# change after 7 December 2026 that reads those words any commit
-# `$2` held counted, so a change laid after main came to the
-# folders, taken back, read as main going back from them, and so
-# did other code taken back beside a change there. Until the third
-# only the commit named was asked what it changed, so a merge taken
-# back to its second parent, or commits taken back as one under the
-# oldest's name, took a break out unseen; and a name git cut short,
-# as a writer's settings can ask, was passed over.
+# something the folders were made of, left in `took`, with the
+# commit that says so in `took_by`. `$1` is the last main that held
+# the folders asked of.
+#
+# A commit it brought that says it takes one back and left the
+# folders be against its first parent took something where the
+# commit it names is one `$1` holds that changed them. One that
+# changed the folders took something, whatever it names, but where
+# its change there is exactly the undoing of one commit it names
+# that was made on `$1` and that `$3` holds: a change laid after
+# main came to the folders, taken back, took nothing of them. The
+# two changes are held against each other by git's id of a patch,
+# which is of its lines and not of where they lie.
+#
+# A name is read from four of a sha's letters on, as short as git
+# cuts one, and as git reads it: one this checkout holds no commit
+# for, or several, or a tree or a file, names nothing, and a branch
+# or a tag of that name, read ahead of a sha, may count and spares
+# nothing. Until the second change after 7 December 2026 that reads
+# those words any commit `$2` held counted, so a change laid after
+# main came to the folders, taken back, read as main going back
+# from them, and so did other code taken back beside a change
+# there. Until the third only the commit named was asked what it
+# changed, so a merge taken back to its second parent, or commits
+# taken back as one under the oldest's name, took a break out
+# unseen; and a name git cut short was passed over. Until the
+# fourth a taking back counted only where the commit it names was
+# one `$1` holds, so one that took a break out and names a commit
+# main never held, as the tip a writer built, a twin, the last of a
+# list or a later change taken back with it, was passed over, and
+# so was a name under seven letters. A head cut before `$1` that
+# takes back a commit of its own there can't be told from one that
+# takes back a twin of a change main holds, so it counts.
 took=0
+took_by=""
 takes_back() {
-  local revs rev said taken code undid
+  local revs rev said taken code undid spared undone full
   took=0
-  if ! revs=$(git rev-list "$2..$3"); then
+  took_by=""
+  if ! revs=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' "$2..$3"); then
     echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
@@ -842,19 +906,21 @@ takes_back() {
   while read -r rev; do
     [[ -n ${rev} ]] || continue
     if ! said=$(git log -1 --no-show-signature --format=%B "${rev}"); then
-      echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
-        "failing as it says above, so the gate judged nothing. Ask once more." >&2
+      echo "merge-gate: git couldn't read what ${rev:0:12} says, which ${3:0:12}" \
+        "brought onto ${2:0:12}, failing as it says above, so the gate judged" \
+        "nothing. Ask once more." >&2
       exit 4
     fi
-    [[ ${said} =~ This\ reverts\ commit\ [0-9a-f]{7} ]] || continue
+    [[ ${said} =~ This\ reverts\ commit\ [0-9a-f]{4} ]] || continue
     touched "${rev}" "a taking back ${3:0:12} brought"
     undid=${touches}
-    while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{7,40}) ]]; do
+    spared=0
+    undone=""
+    while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{4,40}) ]]; do
       taken=${BASH_REMATCH[1]}
       said=${said#*"This reverts commit ${taken}"}
       code=0
-      git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || code=$?
-      ((code != 0)) || git merge-base --is-ancestor "${taken}" "$1" || code=$?
+      full=$(git rev-parse --verify --quiet "${taken}^{commit}") || code=$?
       if ((code > 1)); then
         echo "merge-gate: git couldn't say whether ${1:0:12} holds ${taken:0:12}, which" \
           "${3:0:12} brought a taking back of, ending ${code} as it says above, so" \
@@ -862,11 +928,39 @@ takes_back() {
         exit 4
       fi
       ((code == 0)) || continue
-      if ((!undid)); then
-        touched "${taken}" "which ${3:0:12} brought a taking back of"
+      held_by "${full}" "$1" "which ${3:0:12} brought a taking back of"
+      if ((holds)); then
+        if ((!undid)); then
+          touched "${full}" "which ${3:0:12} brought a taking back of"
+        fi
+        if ((undid || touches)); then
+          took=1
+          took_by=${rev}
+        fi
+        continue
       fi
-      ((!undid && !touches)) || took=1
+      [[ ${full} == "${taken}"* ]] || continue
+      ((undid && !spared)) || continue
+      parent_of "${full}"
+      [[ -n ${parent} ]] || continue
+      held_by "$1" "${parent}" "the last main to hold ${suites_for[*]} so"
+      ((holds)) || continue
+      held_by "${full}" "$3" "which it brought a taking back of"
+      ((holds)) || continue
+      if [[ -z ${undone} ]]; then
+        parent_of "${rev}"
+        [[ -n ${parent} ]] || continue
+        patch_of "${rev}" "${parent}" "the taking back ${rev:0:12} undid"
+        undone=${patch}
+        parent_of "${full}"
+      fi
+      patch_of "${parent}" "${full}" "${full:0:12}, which ${rev:0:12} says it takes back,"
+      [[ ${patch} != "${undone}" ]] || spared=1
     done
+    if ((undid && !spared)); then
+      took=1
+      took_by=${rev}
+    fi
   done <<< "${revs}"
 }
 stood_at() {
@@ -876,6 +970,8 @@ stood_at() {
   unstood=""
   at_which=""
   ran_where=""
+  gone_by=""
+  gone_in=""
   folder_at "$1"
   want=${folder}
   if ! line=$(git rev-list --first-parent --reverse --parents "${green}..${main}"); then
@@ -933,6 +1029,8 @@ stood_at() {
       ran_where=""
     fi
     left_at=0
+    gone_by=""
+    gone_in=""
     if [[ -z ${ran_where} ]]; then
       unstood=unrun
       continue
@@ -943,7 +1041,11 @@ stood_at() {
       done
       if ((left_at == 0)) && [[ ${folders[j]} != "${folders[j - 1]}" ]]; then
         takes_back "${commits[to]}" "${commits[j - 1]}" "${commits[j]}"
-        ((!took)) || left_at=${j}
+        if ((took)); then
+          left_at=${j}
+          gone_by=${took_by}
+          gone_in=${commits[j]}
+        fi
       fi
     done
     if ((left_at)); then
@@ -1010,7 +1112,11 @@ way_back() {
     said+=" yet that leaves ${suites_for[*]}"
     if [[ ${unstood} == left ]]; then
       said+=" as main held it only where it has gone back from since, last"
-      said+=" at ${at_which:0:12}, and what main went back from isn't laid"
+      said+=" at ${at_which:0:12},"
+      if [[ -n ${gone_by} ]]; then
+        said+=" by ${gone_by:0:12}, a taking back ${gone_in:0:12} brought,"
+      fi
+      said+=" and what main went back from isn't laid"
       said+=" again without the tests"
     elif [[ ${unstood} == unrun ]]; then
       said+=" as main came to hold it at ${at_which:0:12}, and nothing kept"
