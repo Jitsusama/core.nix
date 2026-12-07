@@ -2388,6 +2388,176 @@ mod tests {
         assert_eq!(sensing.keep(judged(), 2_001), [""; 0], "each once");
     }
 
+    // A cell that waited on the machine's room and is gone waits on
+    // it no longer, so it holds no look's line back: the room's wait
+    // is over at a gathering that raises nothing, not only at one
+    // that takes the cell that waited.
+    #[test]
+    fn a_cell_gone_from_the_rooms_wait_holds_back_no_look_line() {
+        let said = [&format!("{SKIFF}/3")[..]];
+        let sessions = [
+            cell("AAAAAA", "skiff", "idle", &said),
+            cell("BBBBBB", "skiff", "idle", &said),
+        ];
+        let seen = BTreeMap::from([
+            ("aaaaaa".to_owned(), Kind::None),
+            ("bbbbbb".to_owned(), Kind::None),
+        ]);
+        let pace = Pace {
+            all: 5,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let three: Vec<String> = (1..=3).map(|change| format!("{TERN}/{change}")).collect();
+        let judged = |waiting: bool| {
+            let mut cells = gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+            cells.extend(one("cell01", &three));
+            if waiting {
+                cells.extend(one("cell00", &three));
+            }
+            cells
+        };
+
+        sensing.keep(one("cell01", &three), 0);
+        assert_eq!(
+            sensing.keep(judged(true), 1),
+            [machine_waits("3 senses of 1 cell")],
+            "a cell waits on the machine's room, so no look's line takes any"
+        );
+        let lines = sensing.keep(judged(false), 2);
+        assert!(
+            looks_untold(&lines, &["AAAAAA", "BBBBBB"]),
+            "the cell that waited is gone, so each look's line takes the room left: {lines:?}"
+        );
+        assert_eq!(sensing.keep(judged(false), 3), [""; 0], "each once");
+    }
+
+    // A look's line is counted against its own cell's bound as a
+    // sense's line is: held back while the cell has said all it may,
+    // then said, and counted, once the cell has room.
+    #[test]
+    fn a_look_line_waits_on_its_own_cells_bound_and_counts_against_it() {
+        let (twelve, thirteen) = (format!("{TERN}/12"), format!("{TERN}/13"));
+        let three = format!("{SKIFF}/3");
+        let seen = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let judged = |said: &[&str]| {
+            let sessions = [cell("AAAAAA", "skiff", "idle", said)];
+            gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen)
+        };
+        let pace = Pace {
+            most: 1,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        assert_eq!(
+            sensing.keep(judged(&[&twelve, &three]), 1),
+            [format!("mycelium: AAAAAA senses {twelve} (sense@0)")],
+            "the cell's one line is its sense's, so the look's has no room"
+        );
+        assert_eq!(
+            sensing.keep(judged(&[&twelve, &three]), 2),
+            [""; 0],
+            "nor while its cell has none"
+        );
+        let lines = sensing.keep(judged(&[&twelve, &three]), 1_001);
+        assert!(
+            looks_untold(&lines, &["AAAAAA"]),
+            "and is said once its cell has room: {lines:?}"
+        );
+        assert_eq!(
+            sensing.keep(judged(&[&twelve, &three, &thirteen]), 1_002),
+            [NO_MORE],
+            "which it takes, so a sense said next waits on the cell's bound"
+        );
+    }
+
+    // A look's line is counted under the key its cell's senses are,
+    // its session cut to the longest counted, so a session named
+    // past that gets no bound of its own for the line.
+    #[test]
+    fn a_look_line_is_counted_under_the_key_its_cells_senses_are() {
+        let twelve = format!("{TERN}/12");
+        let three = format!("{SKIFF}/3");
+        let address = "A".repeat(200);
+        let seen = BTreeMap::from([(address.to_ascii_lowercase(), Kind::None)]);
+        let sessions = [cell(&address, "skiff", "idle", &[&twelve, &three])];
+        let judged = || gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+        let said = format!("{}...", "A".repeat(16));
+        let pace = Pace {
+            most: 1,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        assert_eq!(
+            sensing.keep(judged(), 1),
+            [format!("mycelium: {said} senses {twelve} (sense@0)")],
+            "the cell's one line is its sense's, so the look's has no room"
+        );
+        let lines = sensing.keep(judged(), 1_001);
+        assert!(
+            looks_untold(&lines, &[&said]),
+            "and is said once the cell has room: {lines:?}"
+        );
+    }
+
+    // The half minute a sense waits on a look runs from the first
+    // gathering at which the look left its session out, not from the
+    // line that says so, which may come later.
+    #[test]
+    fn a_look_wait_runs_from_its_start_and_not_from_its_line() {
+        let twelve = format!("{TERN}/12");
+        let three = format!("{SKIFF}/3");
+        let seen = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let sessions = [cell("AAAAAA", "skiff", "idle", &[&twelve, &three])];
+        let judged = || gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+        let pace = Pace {
+            most: 1,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        sensing.keep(judged(), 1);
+        let lines = sensing.keep(judged(), 1_001);
+        assert!(
+            looks_untold(&lines, &["AAAAAA"]),
+            "the line is said a second into the wait, once its cell has room: {lines:?}"
+        );
+        assert_eq!(
+            sensing.keep(judged(), 30_000),
+            [""; 0],
+            "a moment short of half a minute from the wait's start, it waits"
+        );
+        assert_eq!(
+            sensing.keep(judged(), 30_001),
+            [format!(
+                "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open on \
+                 this machine to a cell whose fence can't be told: the look at this machine's \
+                 processes didn't tell it"
+            )],
+            "and half a minute from that start it is refused, whenever the line was said"
+        );
+    }
+
+    /// Whether `lines` are those said of looks that didn't tell the
+    /// fences of `addresses`, one each in that order, each with one
+    /// sense waiting, whatever a line says of the wait itself.
+    fn looks_untold(lines: &[String], addresses: &[&str]) -> bool {
+        let opens = |address: &&str| {
+            format!(
+                "mycelium: the look at this machine's processes didn't tell the fence of \
+                 {address}, with 1 sense waiting on it, "
+            )
+        };
+        lines.len() == addresses.len()
+            && lines
+                .iter()
+                .zip(addresses)
+                .all(|(line, address)| line.starts_with(&opens(address)))
+    }
+
     #[test]
     fn a_sense_said_anew_under_its_id_is_said_lowered_and_taken() {
         let sensing = Sensing::at(None);
