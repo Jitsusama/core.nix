@@ -8351,7 +8351,34 @@ mod tests {
         // later round handed for it, at the head that fixed it, was
         // dropped: the turn ran at the older head, and a round hands
         // a head once.
-        let state = state("forward-waiting-takes-newer");
+        assert_eq!(
+            handed_before_a_worker("forward-waiting-takes-newer", &["k", "n"]),
+            (names("n"), None),
+            "a run that waited its turn ran at the head first handed, not the one handed \
+             last, which fixed it"
+        );
+    }
+
+    #[test]
+    fn a_run_handed_at_an_older_head_takes_no_newer_runs_place() {
+        // A round, the quick look and a hold's write each read main's
+        // head themselves and hand on a thread of their own, so the
+        // run handed last can name the older head: it took the newer
+        // one's place, and the turn ran at a head from before the fix.
+        assert_eq!(
+            handed_before_a_worker("forward-in-place-older", &["n", "k"]),
+            (names("n"), None),
+            "a run handed late at an older head took the place of the one that waited at \
+             the head that fixed its test"
+        );
+    }
+
+    /// Hands vm-a's run at each of `heads` in turn, before any worker
+    /// starts, on a main of `m k n` where vm-a, held since `m`, fails
+    /// at `k` and passes at `n`. Gives the heads it was built at and
+    /// the hold left.
+    fn handed_before_a_worker(name: &str, heads: &[&str]) -> (Vec<String>, Option<Value>) {
+        let state = state(name);
         let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
         state.set_hold(&hold).unwrap();
         let world = Stand {
@@ -8362,27 +8389,20 @@ mod tests {
         .exits("k", "vm-a", &[1, 1])
         .exits("n", "vm-a", &[0]);
         let settler = Settler::new(&world, &state);
-        let run_at = |newest: &str| Job::Forward {
-            head: "m".into(),
-            newest: newest.into(),
-            test: "vm-a".into(),
-        };
-        // Neither is under way: a settler not yet started only queues.
-        settler.hand(run_at("k"));
-        settler.hand(run_at("n"));
+        // None is under way: a settler not yet started only queues.
+        for newest in heads {
+            settler.hand(Job::Forward {
+                head: "m".into(),
+                newest: (*newest).into(),
+                test: "vm-a".into(),
+            });
+        }
         std::thread::scope(|scope| {
             settler.start(scope);
             settler.close();
         });
-        let built = world.built();
-        let at: Vec<&str> = built.iter().map(|(commit, _)| commit.as_str()).collect();
-        assert_eq!(
-            (at, state.hold()),
-            (vec!["n"], None),
-            "a run that waited its turn ran at the head first handed, not the one handed \
-             last, which fixed it: {}",
-            said(&state)
-        );
+        let at = world.built().into_iter().map(|(commit, _)| commit);
+        (at.collect(), state.hold())
     }
 
     #[test]
