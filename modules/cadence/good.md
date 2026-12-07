@@ -493,7 +493,8 @@ holding a space, as one broken across two lines does, is counted too.
   torn, undated, more than two hours old, dated ahead, no plain file, far past its size, or
   naming no such count. Shown each hour a file is named, so the hour it is read again says so
   and closes its ask, with no fix to name: the sweep writing again is the fix. Each stop
-  after a read is asked of anew, up to three in a day. It never leads the hour's drag.
+  after a read is asked of anew, up to three in a day; a stop past those is owed, its line
+  open, and asked of once one of the day's asks is a day old. It never leads the hour's drag.
 - Joel, 6 Dec 19:00: "we have to not drop any balls"
 - Over costs him: the sweep that counts dropped work has itself stopped, and the two lines
   above say unread, which asks no one.

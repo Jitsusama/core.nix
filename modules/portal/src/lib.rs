@@ -1,7 +1,7 @@
 //! The portal: one terminal window into the mycelium. It shows one cell's
 //! own terminal the full width and height, with one line under it saying
 //! how many cells need Joel anywhere and, once he takes the keys from the
-//! cell, which cell this is and how it stands, and nothing ever beside
+//! cell, the mode they're in, and nothing ever beside
 //! the cell (Joel, 2026-12-05: "one
 //! window, one TUI"; "terminals cannot have left bars").
 //!
@@ -17,9 +17,11 @@
 //! - `line`: the one line under the cell.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
+//! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `window`: the loop that hears the terminal, the cell and the node.
+//! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
 pub mod cell;
 pub mod cells;
@@ -37,6 +39,10 @@ mod pty;
 pub mod reach;
 #[cfg(test)]
 mod read_back;
+pub mod seek;
 pub mod theme;
 pub mod verbs;
 pub mod window;
+mod words;
+#[cfg(test)]
+mod written;

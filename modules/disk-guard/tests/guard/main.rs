@@ -8,6 +8,8 @@ mod band;
 mod caches;
 #[cfg(target_os = "linux")]
 mod cli;
+#[cfg(target_os = "linux")]
+mod cli_odd;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;
@@ -90,8 +92,8 @@ mod state;
 mod steps;
 mod store_roots;
 mod survey;
+mod survey_commands;
 mod survey_trees;
-mod survey_unoffered;
 #[cfg(target_os = "linux")]
 mod surveying;
 mod telling;

@@ -187,7 +187,7 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     }
     // Each test held is a line: the net reverts nothing, so each stands
     // until its own break is mended.
-    for hold in &s.net_holds {
+    for hold in s.net_holds.known().unwrap_or_default() {
         let _ = writeln!(
             out,
             "  it holds switches since {} on {}, broken by {}, which nothing has mended.",
@@ -198,7 +198,7 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     }
     // Unread is neither held nor not: said, so a card with no hold on it
     // isn't read as main free to switch.
-    if let Some(why) = &s.net_unread {
+    if let Some(why) = s.net_holds.unread() {
         let _ = writeln!(
             out,
             "  whether it holds switches is unknown: its holds couldn't be read ({}).",
@@ -243,7 +243,7 @@ fn line(out: &mut String, what: &str, xs: &[f64]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::records::{Look, Merge, Run};
+    use crate::records::{Look, Merge, NetHolds, Run};
     use crate::watch::Landing;
 
     #[test]
@@ -334,7 +334,7 @@ mod tests {
             };
         let s = Snapshot {
             now: 100_000,
-            net_holds: vec![
+            net_holds: NetHolds::Read(vec![
                 hold("vm-a", 99_000, Some(85061), Some("c2100f3a9")),
                 hold(
                     "vm-b\nThe net is caught up",
@@ -343,7 +343,7 @@ mod tests {
                     Some("012345678"),
                 ),
                 hold("vm-c", 99_600, None, None),
-            ],
+            ]),
             ..Snapshot::default()
         };
         let text = card(&s, |t| format!("t{t}"));
@@ -375,7 +375,7 @@ mod tests {
         // Holds that couldn't be read are said so, with why, on one line.
         let unread = Snapshot {
             now: 100_000,
-            net_unread: Some("Permission denied\n(os error 13)".into()),
+            net_holds: NetHolds::Unread("Permission denied\n(os error 13)".into()),
             ..Snapshot::default()
         };
         let text = card(&unread, |t| format!("t{t}"));

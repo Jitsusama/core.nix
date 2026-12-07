@@ -351,7 +351,7 @@ fn a_machine_kept_before_stops_said_they_asked_is_kept_while_its_resume_may_have
 }
 
 /// A plan joining `realms` and naming no other machine.
-fn joining(realms: &[&str]) -> Plan {
+pub(super) fn joining(realms: &[&str]) -> Plan {
     Plan {
         machines: vec![],
         realms: realms.iter().map(|realm| (*realm).to_owned()).collect(),
@@ -446,12 +446,21 @@ fn a_resume_mycelium_refuses_in_words_is_tried_again_alone() {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    pause::tend(&realms, &state, "here", 2 + 60_000, &mut here).expect("tends");
+    let again = pause::tend(&realms, &state, "here", 2 + 60_000, &mut here).expect("tends");
     assert_eq!(
         asked_with(&here, "mycelium starts"),
         vec!["mycelium starts resume --realm stuck".to_owned()],
         "a minute on, only the refused realm is asked again: {:?}",
         here.asked
+    );
+    assert_eq!(
+        again
+            .took
+            .iter()
+            .map(|(stop, took)| (stop.as_str(), took.len()))
+            .collect::<Vec<_>>(),
+        [("stop-all-1", 1)],
+        "and the tend names the stop whose resume it tried, so each stop's is told apart"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -556,7 +565,7 @@ fn a_refusal_that_follows_a_hold_that_landed_keeps_its_realm_to_be_let_go() {
     resumed(&state, 2);
     pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
     assert!(
-        !here.landed && pause::left(&state).is_empty(),
+        here.held.is_empty() && pause::left(&state).is_empty(),
         "so its resume lets it go, and ends"
     );
     let _ = fs::remove_dir_all(&state);

@@ -298,8 +298,8 @@ mod tests {
         assert_eq!(
             shown(&untold),
             [
-                "· open-work counts the hour couldn't read (unread: this hour was told nothing \
-              of their file, which the timer's always is)"
+                "· open-work counts the hour couldn't read (unread: this hour was handed no \
+              --open-work naming their file, which the timer's always is)"
             ],
             "an hour told nothing of the counts' file showed a figure, or no line"
         );

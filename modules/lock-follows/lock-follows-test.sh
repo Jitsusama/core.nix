@@ -13,7 +13,7 @@
 # full alone. Long because every case runs on the state the cases before
 # it left, the pull requests, branches and locks one run leaves being
 # what the next is about, so split it would repeat that state in each
-# part. Fifty-four cases: up to date does
+# part. Eighty-two cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -49,9 +49,21 @@
 # pushing, naming the step, then opens once nix moves the rev alone.
 # Then, given --merge too: with no merge-net on its PATH it waits, saying
 # so; with its gate finding nowhere to run, or no builder answering it,
-# it waits unmarked and tries next run; with its gate failing it waits,
+# it waits unmarked and tries next run; with its gate's command not
+# found, or its gate ending another way that judged nothing, it counts
+# the try and marks the head as failed at the fourth, a signal's try
+# counted over a count that is no number; with a failed build's end it
+# marks the head as failed; with nowhere taking its gate it leaves
+# the tries counted before; with a count written 08 it reads eight;
+# with its lander ended with its gate it counts each run as it began
+# and begins no fifth; with its gate failing it waits,
 # saying so, and runs no gate again at that head, naming the mark to
-# remove; with needs naming subtests it waits for a hand, and with its
+# remove; with a VM test judging nothing it counts that test's tries
+# apart, its pass ending its count, leaves them as counted where
+# nowhere takes the test, and marks the head at its fourth;
+# with a VM test failing it marks the head with the test and runs
+# nothing there again; with a mark that has no words it gates again;
+# with needs naming subtests it waits for a hand, and with its
 # line naming no tests says so; with ready refusing a head whose gate
 # passed it runs the VM test needs names, merges nothing, and asks needs
 # and ready again each run with no gate run again; with ready passing
@@ -252,11 +264,13 @@ esac
 EOF
 # nix-offload runs the gate, which fails while its flag stands, finds
 # nowhere to run, ending 75, while that flag does, ends 69, no builder
-# answering, while that one does, and ends as the code in gate-ends says
-# while that stands; and a VM test by the name merge-net's ready holds a
-# pass of, reading its stdin through as a command that reaches a builder
-# does, and ending as the code in vm-ends says while that stands, each
-# at the head the clone is on.
+# answering, while that one does, ends the lander that asked with a
+# TERM, as the unit's stop ends both, while gate-killed stands, and ends
+# as the code in gate-ends says while that stands; and a VM test by the
+# name merge-net's ready holds a pass of, reading its stdin through as a
+# command that reaches a builder does, and ending as the code in vm-ends
+# says while that stands, or the code in vm-ends-NAME for the test NAME
+# alone, each at the head the clone is on.
 cat >"$bin/nix-offload" <<EOF
 #!$BASH
 set -euo pipefail
@@ -275,6 +289,11 @@ if [ "\$*" = "there --lent-only --changed" ]; then
     echo "nix-offload stand-in: a check the change touched failed" >&2
     exit 1
   fi
+  if [ -e $here/gate-killed ]; then
+    echo "nix-offload stand-in: the lander is ended with its gate" >&2
+    kill -TERM "\$PPID"
+    exit 1
+  fi
   if [ -e $here/gate-ends ]; then
     echo "nix-offload stand-in: the gate ended as its flag says" >&2
     exit "\$(<$here/gate-ends)"
@@ -288,6 +307,10 @@ if [ "\$#" = 3 ] && [ "\$1 \$2" = "there ." ] && [[ \$3 == checks.x86_64-linux.*
   if [ -e $here/vm-ends ]; then
     echo "nix-offload stand-in: the VM test ended as its flag says" >&2
     exit "\$(<$here/vm-ends)"
+  fi
+  if [ -e "$here/vm-ends-\${3##*.}" ]; then
+    echo "nix-offload stand-in: this VM test ended as its own flag says" >&2
+    exit "\$(<"$here/vm-ends-\${3##*.}")"
   fi
   mkdir -p $here/vm-ran
   : >"$here/vm-ran/\${3##*.}-\$head"
@@ -1215,6 +1238,110 @@ if [ "$count" != "14 5" ] || [ "$gates" != 7 ] || [ -e "$here/state/gated/$landi
 fi
 rm "$here/gate-ends"
 
+# The gates the cases from here to the one of a failing gate ask for
+# are counted apart, so the counts after them read as they did.
+cp "$here/offload-said" "$here/offload-said.before"
+rm -f "$here/state/gated/$landing".unjudged*
+
+# Each other code nix-offload ends with for a run that judged nothing is
+# counted as one: asked wrongly, 64, its configuration, 78, and a
+# command that can't be run, 126.
+for code in 64 78 126; do
+  echo "$code" >"$here/gate-ends"
+
+  run "merge, its gate ended $code" 0 open-already
+  counted
+  waits_on
+  if [ "$count" != "14 5" ] || [ -e "$here/state/gated/$landing" ] ||
+    [ "$said" != "$pull its gate ended $code at ${landing:0:8}, judging nothing (try 1 of 4), so it's tried next run" ]; then
+    fail "merge, its gate ended $code: it wasn't counted as a run that judged nothing: $count $line"
+  fi
+  rm -f "$here/state/gated/$landing".unjudged*
+done
+
+# Nix ends 100 where a build failed, which nix-offload passes on: a
+# verdict, marked as one.
+echo 100 >"$here/gate-ends"
+
+run "merge, its gate ended as a failed build does" 0 open-already
+counted
+waits_on
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$mark" != "failed its gate (ended 100)" ] ||
+  [ "$said" != "$pull its gate failed at ${landing:0:8}, ending 100" ]; then
+  fail "merge, its gate ended as a failed build does: it wasn't marked as failed: $count $mark $line"
+fi
+rm -f "$here/state/gated/$landing"
+
+# A run that found nowhere to run is counted no more, and leaves the
+# tries counted before it as they were.
+echo 127 >"$here/gate-ends"
+for try in 1 2; do
+  run "merge, its gate's command not found before nowhere takes it, try $try" 0 open-already
+done
+touch "$here/gate-away"
+
+run "merge, nowhere takes its gate after two tries" 0 open-already
+counted
+waits_on
+tried=$(cat "$here/state/gated/$landing.unjudged" || true)
+if [ "$count" != "14 5" ] || [ "$tried" != 2 ] ||
+  [ "$said" != "$pull its gate found nowhere to run at ${landing:0:8}, so it's tried next run" ]; then
+  fail "merge, nowhere takes its gate after two tries: the tries before it weren't left as counted: $count $tried $line"
+fi
+rm -f "$here/gate-away" "$here/state/gated/$landing".unjudged*
+
+# A count a hand or a crash left reading 08 is eight, past the bound.
+# Read as a number in base eight it broke the sum that counts the try,
+# and the run went on to the merge, ready having refused the head.
+echo 08 >"$here/state/gated/$landing.unjudged"
+echo 127 >"$here/gate-ends"
+: >"$here/offload-said"
+
+run "merge, a count written 08" 0 open-already
+counted
+waits_on
+gated_at "$landing"
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$gates" != 0 ] ||
+  [ "$mark" != "failed its gate (began 8 times, none judging it)" ] ||
+  [ "$said" != "$pull its gate began 8 times at ${landing:0:8}, none judging it, and runs again once $here/state/gated/$landing is removed" ]; then
+  fail "merge, a count written 08: it wasn't read as eight, past the bound, and its head marked as failed with no gate run: $count $gates $mark $line"
+fi
+rm -f "$here/state/gated/$landing" "$here/gate-ends"
+
+# The unit's stop, or its three hours running out, ends the lander with
+# its gate. Counted only once its gate had ended, such a run was counted
+# by nothing, and the head was gated again each run for good, a whole
+# gate each. A run is counted as it begins, so the fourth that ends so
+# is the last: the fifth run begins no gate.
+touch "$here/gate-killed"
+for try in 1 2 3 4; do
+  run "merge, its lander ended with its gate, try $try" 0 open-already
+  counted
+  waits_on
+  gated_at "$landing"
+  tried=$(cat "$here/state/gated/$landing.unjudged" || true)
+  if [ "$count" != "14 5" ] || [ "$gates" != "$try" ] || [ "$tried" != "$try" ] ||
+    [ -e "$here/state/gated/$landing" ] ||
+    [ "$said" != "$pull its landing ended 143, saying nothing" ]; then
+    fail "merge, its lander ended with its gate, try $try: the run wasn't counted as it began: $count $gates $tried $line"
+  fi
+done
+
+run "merge, its lander ended with its gate four times" 0 open-already
+counted
+waits_on
+gated_at "$landing"
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$gates" != 4 ] || [ -e "$here/state/gated/$landing.unjudged" ] ||
+  [ "$mark" != "failed its gate (began 4 times, none judging it)" ] ||
+  [ "$said" != "$pull its gate began 4 times at ${landing:0:8}, none judging it, and runs again once $here/state/gated/$landing is removed" ]; then
+  fail "merge, its lander ended with its gate four times: its head wasn't marked as failed with no fifth gate: $count $gates $mark $line"
+fi
+rm -f "$here/state/gated/$landing" "$here/state/gated/$landing".unjudged* "$here/gate-killed"
+mv "$here/offload-said.before" "$here/offload-said"
+
 # Its gate fails at #14's head, which is marked with what failed and how
 # it ended.
 touch "$here/gate-fails"
@@ -1331,10 +1458,10 @@ run "merge, a VM test fails" 0 open-already
 counted
 waits_on
 mark=$(cat "$here/state/gated/$landing" || true)
-if [ "$count" != "14 5" ] || [ "$mark" != "failed $named (ended 1)" ] ||
-  [ -e "$here/state/gated/$landing.unjudged" ] ||
+counts=$(find "$here/state/gated" -name "$landing.unjudged*" | wc -l)
+if [ "$count" != "14 5" ] || [ "$mark" != "failed $named (ended 1)" ] || [ "$counts" != 0 ] ||
   [ "$said" != "$pull $named failed at ${landing:0:8}, ending 1" ]; then
-  fail "merge, a VM test fails: it didn't mark #14's head with the test that failed and how: $count $mark $line"
+  fail "merge, a VM test fails: it didn't mark #14's head with the test that failed and how, its count gone: $count $mark $counts $line"
 fi
 vm_ran_at "$landing"
 before=$ran
@@ -1349,6 +1476,78 @@ if [ "$count" != "14 5" ] || [ "$gates" != 9 ] || [ "$ran" != "$before" ] ||
   fail "merge, a VM test failed before: it ran the gate or the test again, or didn't name the mark: $count $gates $ran $line"
 fi
 rm "$here/vm-ends"
+
+# Each VM test's runs that judged nothing are counted apart, and its
+# pass ends its count. Counted as one, a first test whose command wasn't
+# found three times and then passed left a second, a fault of
+# nix-offload's ending it once, marked as having judged nothing four
+# times. What these cases ask for is counted apart, as above.
+cp "$here/offload-said" "$here/offload-said.before"
+cp "$here/needs-names" "$here/needs-names.before"
+other=vm-desktop-looks-whole
+echo passed >"$here/state/gated/$landing"
+echo "{\"tests\": [\"$named\", \"$other\"], \"subtests\": []}" >"$here/needs-names"
+echo 127 >"$here/vm-ends-$named"
+for try in 1 2 3; do
+  run "merge, a first VM test judged nothing, try $try" 0 open-already
+  counted
+  waits_on
+  if [ "$count" != "14 5" ] ||
+    [ "$said" != "$pull $named ended 127 at ${landing:0:8}, judging nothing (try $try of 4), so it's tried next run" ]; then
+    fail "merge, a first VM test judged nothing, try $try: its try wasn't counted: $count $line"
+  fi
+done
+
+# One that found nowhere to run is counted no more, and leaves its
+# three tries as counted.
+echo 75 >"$here/vm-ends-$named"
+
+run "merge, nowhere takes a VM test after three tries" 0 open-already
+counted
+waits_on
+tried=$(cat "$here/state/gated/$landing.unjudged.$named" || true)
+if [ "$count" != "14 5" ] || [ "$tried" != 3 ] ||
+  [ "$said" != "$pull $named found nowhere to run at ${landing:0:8}, so it's tried next run" ]; then
+  fail "merge, nowhere takes a VM test after three tries: its tries before weren't left as counted: $count $tried $line"
+fi
+rm "$here/vm-ends-$named"
+echo 70 >"$here/vm-ends-$other"
+
+run "merge, a second VM test judged nothing once" 0 open-already
+counted
+waits_on
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$mark" != "passed" ] ||
+  [ -e "$here/state/gated/$landing.unjudged.$named" ] ||
+  [ "$said" != "$pull $other ended 70 at ${landing:0:8}, judging nothing (try 1 of 4), so it's tried next run" ]; then
+  fail "merge, a second VM test judged nothing once: the first's tries were counted as its own, or the first's pass left its count: $count $mark $line"
+fi
+
+# The fourth of its own marks the head with the test, over the gate's
+# pass, and leaves no count behind.
+for try in 2 3; do
+  run "merge, a second VM test judged nothing, try $try" 0 open-already
+  counted
+  waits_on
+  if [ "$count" != "14 5" ] ||
+    [ "$said" != "$pull $other ended 70 at ${landing:0:8}, judging nothing (try $try of 4), so it's tried next run" ]; then
+    fail "merge, a second VM test judged nothing, try $try: its try wasn't counted: $count $line"
+  fi
+done
+
+run "merge, a VM test judged nothing four times" 0 open-already
+counted
+waits_on
+mark=$(cat "$here/state/gated/$landing" || true)
+counts=$(find "$here/state/gated" -name "$landing.unjudged*" | wc -l)
+if [ "$count" != "14 5" ] || [ "$counts" != 0 ] ||
+  [ "$mark" != "failed $other (ended 70, judging nothing, 4 times)" ] ||
+  [ "$said" != "$pull $other ended 70 at ${landing:0:8}, judging nothing, 4 times, and runs again once $here/state/gated/$landing is removed" ]; then
+  fail "merge, a VM test judged nothing four times: its head wasn't marked with the test, its counts gone: $count $counts $mark $line"
+fi
+rm -r "$here/vm-ends-$other" "$here/vm-ran"
+mv "$here/offload-said.before" "$here/offload-said"
+mv "$here/needs-names.before" "$here/needs-names"
 
 # A mark with no words is one an older lock-follows wrote as its gate
 # began. It says nothing of how that gate ended, so the gate runs, and

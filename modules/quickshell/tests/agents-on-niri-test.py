@@ -5337,6 +5337,120 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         left_the_node("s-asking")
 
 
+def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
+    shell: Shell,
+) -> None:
+    """Ctrl+] into a landing in For You's To Try, its drawer out, leaves it unread.
+
+    A landing is read once its drawer leaves it, and the drawer goes in as a row is stepped
+    into, so the step read it: its row left To Try while Joel stood in its step, and To Try,
+    then holding nothing, was left for For You, as a row there whose last row goes is, so the
+    step went from under him. Its Open then walks to it in Landed, which reads it.
+    """
+    trying = "Step into what to try."
+    landing = {
+        "at": datetime.now(UTC).isoformat(),
+        "ref": "core.nix#6051",
+        "what": "A Step Keeps Its Landing",
+        "person": f"{trying} It stays.",
+    }
+    lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Try" in shown["rows"])
+        shell.down_to("To Try")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: (
+                shown["rows"] == [trying]
+                and (shown["drawer"] or {}).get("out") is True
+                and shown["drawer"]["title"] == trying
+            )
+        )
+        stood = [*shell.showing()["held"], trying]
+        shell.normal()
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: shown["held"] == stood and shown["rows"][:1] == ["Open"])
+        # A read is a round trip to the agents daemon and back, so it's waited past.
+        time.sleep(PAST_A_ROUND_TRIP)
+        held = shell.showing()
+        assert held["held"] == stood, f"the landing's step went from under him: {held}"
+        assert held["rows"][:1] == ["Open"], f"the step's acts changed: {held}"
+        # Its Open walks to it where it lives and reads it, so it's left To Try.
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", trying])
+        shell.close_launcher()
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    finally:
+        (PRESENCE / "trystp.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-trystp")
+
+
+def gone_from(shown: Json, thing: str) -> bool:
+    """Say whether the launcher shows this thing as gone: where it left, dimmed."""
+    return any(one["is"] == thing and one["gone"] for one in shown["things"])
+
+
+def foot_tells(act: str) -> Callable[[Json], bool]:
+    """Give the test that the selected row's foot tells this act, as "d put off"."""
+    return lambda shown: act in (shown["selected"] or {}).get("told", [])
+
+
+def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: Shell) -> None:
+    """D on what a session asks takes it out of For You, and only a new ask brings it back.
+
+    Every row asking for Joel in For You goes on one key and stays gone until the thing itself
+    changes (Joel, 2026-12-06: rows "that are not removable"). A session's ask stands inside
+    Agents there; its foot says d puts it off, dd does, and with its last row gone the launcher
+    steps back out to For You, Agents dimmed where it left, rather than keeping the step as it
+    was as though the key had done nothing. The same ask laid again stays out; one asked anew
+    is back. That it stays out past the agents daemon's hour is held where Sessions is
+    (tests/sessions.qml), since no case here waits an hour.
+    """
+    fold = "on:waitingOnYou:kind:agent"
+    wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship it?"}
+    lay("LEAVES", "Leaving Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        shell.normal()
+        shell.down_to("Agents")
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", "Agents"])
+        shell.down_to("Leaving Quest")
+        shell.launcher_until(foot_tells("d put off"))
+        shell.send_chars("dd")
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["now", "For You"] and gone_from(shown, fold)
+        )
+        shell.close_launcher()
+        # The same ask laid again, its quest only named anew, stays out: Agents lists the
+        # new name, so the shell has heard it, and For You holds no Agents.
+        lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "Leaving Still Quest" in shown["rows"])
+        # A put-off has no undo, so one put off by a slip is still found: typing finds its
+        # session in Agents, whose row still says what it asks, its Return going to it as
+        # an asking session's does, though it shouts for him no longer.
+        shell.type_in("leaving still", selecting="Leaving Still Quest")
+        slipped = cast("Json", shell.showing()["selected"])
+        assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
+        shell.close_launcher()
+        in_for_you(shell)
+        assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
+        # Asked anew, it needs him again, while For You is still open.
+        anew = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+        lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+    finally:
+        (PRESENCE / "leaves.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-leaves")
+
+
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:
     """Hold that the field stays empty once the Talk opened again has drawn what it held.
 
@@ -5691,3 +5805,26 @@ def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
         for nth in range(len(GROVES)):
             (PRESENCE / f"grove{nth}.json").unlink(missing_ok=True)
             left_the_node(f"s-grove{nth}")
+
+
+def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:
+    """D on Sessions to Reopen in For You takes it out, as its Not Now does, and it stays out.
+
+    Its foot says d puts it off, dd asks the agents daemon to put the last boot's off, the row
+    dims where it stood, and For You opened next holds none (Joel, 2026-12-06: every row asking
+    for him there is removable). Last in this file, since the last boot's stay put off for the
+    rest of the run and the cases above list them.
+    """
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
+        shell.normal()
+        shell.down_to("Sessions to Reopen")
+        shell.launcher_until(foot_tells("d put off"))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
+        shell.close_launcher()
+        in_for_you(shell)
+        assert "Sessions to Reopen" not in shell.showing()["rows"], shell.showing()["rows"]
+    finally:
+        shell.close_launcher()

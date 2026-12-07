@@ -306,6 +306,59 @@ fn a_journal_holding_bytes_that_arent_utf8_still_says_what_was_begun() {
     );
 }
 
+// A line a power cut or a full disk tore has no newline after it, and
+// the next line written joined it. The two read as one line that says
+// nothing, and that next line may be a guard's `begin`, on the disk
+// before its move: what it moved aside was then never found again.
+#[test]
+fn a_line_written_after_a_torn_one_stands_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written = br#"{"event":"begin","at":1.0,"path":"/u/first","root":"/u"}"#.to_vec();
+    written.extend(b"\n{\"event\":\"action\",\"at\":2.0,\"pa");
+    fs::write(&path, written).unwrap();
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&begin("/u/second", "/u")).unwrap();
+    journal.write(&begin("/u/third", "/u")).unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [
+            (PathBuf::from("/u/first"), PathBuf::from("/u")),
+            (PathBuf::from("/u/second"), PathBuf::from("/u")),
+            (PathBuf::from("/u/third"), PathBuf::from("/u")),
+        ],
+        "a line written after a torn one wasn't read"
+    );
+    let text = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        (text.lines().count(), text.contains("\n\n")),
+        (4, false),
+        "a line that ended whole was given a newline too: {text:?}"
+    );
+}
+
+// A whole line holding a byte that isn't UTF-8 is none the guard wrote:
+// it writes such a path as text with its bytes beside it. Read with a
+// replacement character where the byte was, its path is another
+// folder's name, and what a guard starting finds begun it empties.
+#[test]
+fn a_line_whose_own_bytes_arent_utf8_begins_and_ends_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written =
+        b"{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\xe9\",\"root\":\"/u\"}\n".to_vec();
+    written.extend(
+        "{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\u{fffd}\",\"root\":\"/u\"}\n".as_bytes(),
+    );
+    written.extend(b"{\"event\":\"action\",\"at\":2.0,\"path\":\"/u/caf\xe9\"}\n");
+    fs::write(&path, written).unwrap();
+    assert_eq!(
+        Journal::new(&path, 1 << 20).unfinished().unwrap(),
+        [(PathBuf::from("/u/caf\u{fffd}"), PathBuf::from("/u"))],
+        "a line holding a byte that isn't UTF-8 was read as another folder's"
+    );
+}
+
 // A line's bytes are read only as an array of bytes. One holding anything
 // else names no path, so it neither begins nor ends anything, rather than
 // naming the folder its text reads as, which may be a sibling's; where

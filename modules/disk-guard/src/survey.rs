@@ -32,6 +32,7 @@ use crate::sizes::Sizes;
 use crate::snapshots::Boot;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -264,6 +265,10 @@ pub struct World<'a> {
     /// them that isn't there lets what its node shares go by age, and
     /// neither shows otherwise.
     pub ledger_notes: RefCell<LedgerNotes>,
+    /// Why each command the survey offers nothing has none, as the
+    /// survey found its folder, by the name its offer goes by: gone,
+    /// unreadable, no folder, or on a disk that couldn't be named.
+    pub unoffered: RefCell<BTreeMap<String, String>>,
     /// What the survey's sizes have counted, so blocks several candidates
     /// share, as trees cloned with their builds inside do, count once:
     /// deleting them all frees those once.
@@ -587,27 +592,86 @@ fn since_ran(world: &World, source: &str) -> f64 {
 
 /// The filesystem a source's directory is on, as its space is shared.
 fn device(path: &Path) -> Option<u64> {
-    fs::metadata(path).ok().filter(fs::Metadata::is_dir)?;
-    crate::pool::pool(path).ok()
+    folder_device(path).ok()
 }
 
-/// Why a survey offers a producer on `path` nothing when no keep held
-/// it, read from its folder as it stands: gone, unreadable, no folder,
-/// or on a disk that couldn't be named. Read through a link, as the
-/// survey reads it, so a link to a folder isn't said to be no folder.
-pub fn unoffered(path: &Path) -> String {
+/// The filesystem the folder at `path` is on, or why a command there is
+/// offered nothing: its folder gone, unreadable, no folder, or on a
+/// disk that couldn't be named, with the error that said so. Read
+/// through a link, so a link to a folder isn't said to be no folder.
+fn folder_device(path: &Path) -> Result<u64, String> {
     match fs::metadata(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "its folder gone".to_owned(),
-        Err(error) => format!("its folder unreadable: {error}"),
-        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
-        Ok(_) => "its disk unknown".to_owned(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err("its folder gone".to_owned())
+        }
+        Err(error) => Err(format!("its folder unreadable: {error}")),
+        Ok(meta) if !meta.is_dir() => Err("its path not a folder".to_owned()),
+        Ok(_) => crate::pool::pool(path).map_err(|error| format!("its disk unknown: {error}")),
     }
 }
 
+/// The filesystem the commands `names` go by run on, in the folder at
+/// `path`, noting for each why the survey offers it nothing when it has
+/// none: the daemon says it, rather than guess it from the folder once
+/// the survey is done, which read one gone and back as something else.
+fn command_device(path: &Path, names: &[&str], world: &World) -> Option<u64> {
+    folder_device(path)
+        .map_err(|why| {
+            let mut unoffered = world.unoffered.borrow_mut();
+            for name in names {
+                unoffered.insert((*name).to_owned(), why.clone());
+            }
+        })
+        .ok()
+}
+
+/// How the reason of a command a keep holds off begins.
+const HELD_BY: &str = "held by the keep on ";
+
+/// What the status says of a command a keep held and none holds now,
+/// until the survey that offers it again.
+pub(crate) const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its next survey";
+
+/// Whether `why`, as a command's reason was last said, is that a keep
+/// holds it: the one reason that changes between surveys, as a person
+/// lets the keep go.
+pub(crate) fn says_a_keep(why: &str) -> bool {
+    why.starts_with(HELD_BY)
+}
+
 /// Why a command is held off by the keep on `kept`, a folder its own
-/// lies in or holds: the keep to let go for it to run.
-pub fn held_by(kept: &Path) -> String {
-    format!("held by the keep on {}", kept.display())
+/// lies in or holds, and by `more` keeps besides: the keep to let go
+/// first for it to run. A person names a kept folder, and the log and
+/// the status say this to a terminal, so the name is said on one line
+/// that names that folder alone: a backslash doubled, and escaped each
+/// control, each mark that turns text about or breaks its line, and
+/// each byte that isn't UTF-8.
+pub fn held_by(kept: &Path, more: usize) -> String {
+    let turns = |character| {
+        matches!(
+            character,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+    };
+    let mut name = String::new();
+    for chunk in kept.as_os_str().as_encoded_bytes().utf8_chunks() {
+        for character in chunk.valid().chars() {
+            if character == '\\' || character.is_control() || turns(character) {
+                name.extend(character.escape_default());
+            } else {
+                name.push(character);
+            }
+        }
+        for byte in chunk.invalid() {
+            // Writing to a String can't fail.
+            _ = write!(name, "\\x{byte:02x}");
+        }
+    }
+    if more == 0 {
+        format!("{HELD_BY}{name}")
+    } else {
+        format!("{HELD_BY}{name} and {more} more")
+    }
 }
 
 /// A root as the entries found beneath it are named: where it lives, so a

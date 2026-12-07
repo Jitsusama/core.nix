@@ -194,14 +194,13 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
         }
         // A node whose hold lands before it fails to answer with it.
         ["starts", "stop", "--realm", "lands"] => {
-            machine.landed = true;
+            machine.held.insert("lands".to_owned());
             r#"{"Err":"the newest starts couldn't be read"}"#.to_owned()
         }
-        ["starts", "resume", "--realm", "lands"] => {
-            machine.landed = false;
-            starts_stand(false)
+        // A node that refuses a hold until it takes one.
+        ["starts", "stop", "--realm", "late"] if !machine.late_takes => {
+            r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
         }
-        ["starts", "list", "--realm", "lands"] => starts_stand(machine.landed),
         ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
                 {"id":"p1","machine":"builder","state":"idle"},
                 {"id":"p2","machine":"here","state":"ended"}]}}"#
@@ -212,12 +211,17 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
                 {"id":"c","machine":"here","state":"ended"},
                 {"id":"d","machine":"mac","state":"idle"}]}}"#
             .to_owned(),
-        // The node answers each act with how the starts now stand.
-        ["starts", act @ ("list" | "stop" | "resume"), ..] => starts_stand(if *act == "list" {
-            machine.starts_stopped
-        } else {
-            *act == "stop"
-        }),
+        // The node answers each act with how the starts now stand, a hold
+        // Joel placed before the stop standing whatever is asked.
+        ["starts", act @ ("list" | "stop" | "resume"), realm @ ..] => {
+            let realm = realm.last().copied().unwrap_or_default().to_owned();
+            match *act {
+                "stop" => machine.held.insert(realm.clone()),
+                "resume" => machine.held.remove(&realm),
+                _ => false,
+            };
+            starts_stand(machine.starts_stopped || machine.held.contains(&realm))
+        }
         _ => String::new(),
     }
 }

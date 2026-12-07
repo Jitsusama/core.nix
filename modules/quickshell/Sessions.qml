@@ -137,8 +137,8 @@ Singleton {
     // address (Waiting.js's askedBefore). One parked still wants him:
     // its presence keeps its want while its process gives back its memory
     // (the harness's peer.ts), so it waits in For You until he answers.
-    // One Joel put off for an hour, as the agents daemon says it is
-    // (`putOff`), waits on him again once its hour is over. One he can't
+    // One Joel put off (`putOff`) waits on him again only once its
+    // session asks something else (putOffWant). One he can't
     // act on from here (reachable) waits on nobody here: For You, the
     // tray and the margin's pi read this list, and the bell (`stopped`)
     // asks the same.
@@ -874,13 +874,35 @@ Singleton {
         reopenKind.ask({ ask: "put-off" });
     }
 
-    // Joel says Not Now to what a session asks him, which the daemon puts
-    // off for an hour (wants.rs's PutOff), so it leaves For You, rings for
-    // nothing, and is back once the hour's over if it still stands.
-    // It names the ask he saw (`known`), so a newer one the session asks
-    // meanwhile is refused and still needs him.
+    // Joel puts off what a session asks him, until it asks anew. The
+    // daemon holds it an hour (wants.rs's PutOff), and the ask he saw, by
+    // its name (`known`), is kept here beside that (wantsLeft), so it
+    // stays out of For You, the tray and the bell while the same ask
+    // stands, however long, and a new one needs him at once: what he took
+    // out of what needs him came back each hour unchanged (Joel,
+    // 2026-12-06). A newer ask the session makes meanwhile is refused by
+    // the daemon and never held here, being named otherwise.
     function putOffWant(address, known) {
         reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? "") });
+        wantsLeave(Waiting.wantLeft(wantsLeft, address, known));
+    }
+    // The asks Joel put off, the name of each by its session's address in
+    // capitals (Waiting.js's wantIsLeft), kept through the shell's restarts
+    // and let go as a session asks something else.
+    property var wantsLeft: ({})
+    function wantsLeave(left) {
+        if (JSON.stringify(left) === JSON.stringify(wantsLeft))
+            return;
+        wantsLeft = left;
+        wantsLeftFile.setText(JSON.stringify(left));
+    }
+    onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    FileView {
+        id: wantsLeftFile
+        path: Quickshell.statePath("wants-put-off.json")
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
     }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {
@@ -896,11 +918,14 @@ Singleton {
         }
         return by;
     }
-    // The addresses whose wants the daemon says are put off, in capitals.
+    // The addresses whose wants are put off, in capitals: those the daemon
+    // says are, for their hour, and those Joel put off whose ask still
+    // stands as he saw it (wantsLeft).
     readonly property var putOff: {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
-            if (wantRecords[address].putOff === true)
+            const one = wantRecords[address];
+            if (one.putOff === true || Waiting.wantIsLeft(wantsLeft, address, one.known))
                 by[address] = true;
         }
         return by;
@@ -4820,7 +4845,10 @@ Singleton {
         void reopenKind.revision;
         const by = {};
         for (const one of Object.values(reopenKind.held)) {
-            if (one.kind === "want" && one.rings === true)
+            // One Joel put off rings for nothing while its ask stands,
+            // past the daemon's hour too (putOffWant).
+            if (one.kind === "want" && one.rings === true
+                && !Waiting.wantIsLeft(wantsLeft, one.address, one.known))
                 by[String(one.address).toUpperCase()] = one;
         }
         return by;

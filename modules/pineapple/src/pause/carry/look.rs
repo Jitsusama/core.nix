@@ -24,6 +24,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::{AGAIN_MOST_MS, Carried, Carrier, Gift};
+use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::{Plan, Runs, one_line};
 
 /// The carrier as the daemon holds it from one look to the next, with
@@ -116,18 +117,6 @@ impl Looking {
         line
     }
 }
-
-/// How long a failure that lasts goes untold once told, in milliseconds:
-/// an hour, so a machine gone that still lacks a standing stop, tried
-/// each minute, costs the journal a line an hour rather than sixty, as
-/// 38 gone cloud rooms cost it 38 lines a minute on 5 Dec.
-const TELL_AGAIN_MS: u64 = 3_600_000;
-
-/// How many ways of failing one machine and stop are told within an hour,
-/// so words that change at every try, a count or a time among them, or
-/// that flip between a hang and a refusal, cost a few lines an hour, not
-/// one a try.
-const TELLS_AN_HOUR: usize = 4;
 
 /// Each line told within the hour of why the machines couldn't all be
 /// listed, by what couldn't be listed: the words of the line before its

@@ -366,6 +366,68 @@ impl State {
         )
     }
 
+    /// Each failure of a held test not yet written to its hold
+    /// (`Settler::owe`). A list that doesn't read is said, since nothing
+    /// of it is then written. So is each entry that doesn't, by what it
+    /// holds, and the file is written again without them: left there,
+    /// they were said by every build that owed nothing else.
+    pub fn unwritten(&self) -> Vec<Owed> {
+        let unread = |why: &str| {
+            self.say(&format!(
+                "what was owed the holds doesn't read, so nothing of it is written: {why}"
+            ));
+            Vec::new()
+        };
+        let text = match fs::read_to_string(self.root.join("unwritten.json")) {
+            Ok(text) => text,
+            // No file is nothing owed.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+            Err(error) => return unread(&error.to_string()),
+        };
+        let Ok(Value::Array(kept)) = serde_json::from_str(&text) else {
+            return unread("it is no list");
+        };
+        let read: Vec<Owed> = kept.iter().filter_map(owed_in).collect();
+        let unread: Vec<String> = kept
+            .iter()
+            .filter(|entry| owed_in(entry).is_none())
+            .map(|entry| entry.to_string().chars().take(200).collect())
+            .collect();
+        if !unread.is_empty() {
+            self.say(&format!(
+                "entries of what was owed the holds don't read: {}, and nothing of them is \
+                 written: {}",
+                unread.len(),
+                unread.join("; ")
+            ));
+            if let Err(why) = self.set_unwritten(&read) {
+                self.say(&format!(
+                    "the entries that don't read stay in what was owed the holds: {why}"
+                ));
+            }
+        }
+        read
+    }
+
+    /// Keep the failures not yet written to their holds for the build
+    /// after this one, or no file once there are none.
+    pub fn set_unwritten(&self, owed: &[Owed]) -> Result<(), String> {
+        let path = self.root.join("unwritten.json");
+        if owed.is_empty() {
+            return match fs::remove_file(&path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("removing {}: {error}", path.display()))
+                }
+                _ => Ok(()),
+            };
+        }
+        let owed: Vec<Value> = owed
+            .iter()
+            .map(|owed| json!({ "test": owed.test, "head": owed.head, "at": owed.at }))
+            .collect();
+        write_json(&path, &json!(owed))
+    }
+
     /// Each run of `check` at `commit` so far, oldest first.
     pub fn runs(&self, commit: &str, check: &str) -> Vec<Ran> {
         let mut lines = self.results_naming(commit);
@@ -735,6 +797,27 @@ pub struct Aged {
 /// A commit's first twelve characters, as names and logs give it.
 pub fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
+}
+
+/// The failure owed that `entry` of the kept list says, where it reads
+/// as one. One kept with no time, as an earlier build's, or with a time
+/// still to come, is owed from now: the day it may stay owed is counted
+/// from it, and one in the future never came of age.
+fn owed_in(entry: &Value) -> Option<Owed> {
+    Some(Owed {
+        test: entry["test"].as_str()?.to_owned(),
+        head: entry["head"].as_str()?.to_owned(),
+        at: entry["at"].as_u64().map_or_else(now, |at| at.min(now())),
+    })
+}
+
+/// A failure of a held test owed to its hold: the `test`, the `head` it
+/// failed at, and when it was first owed, `at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Owed {
+    pub test: String,
+    pub head: String,
+    pub at: u64,
 }
 
 /// Remove a file the hold is kept in, which may not be there.

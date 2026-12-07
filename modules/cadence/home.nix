@@ -387,7 +387,8 @@ in
         orchestrator unless an owner line for `hour:open-work-unread`
         names another. That ask names the file, closes the hour the
         counts are read again, and is asked anew at the next stop, up
-        to three stops a day. Left unset, the hour is handed `none`,
+        to three stops a day; a stop past those stays owed on the card
+        and is asked once one of the day's asks is a day old. Left unset, the hour is handed `none`,
         the card shows none of them, and an ask left open closes at
         the next hour; unset after
         it was set, the card's count of red lines falling goes unjudged

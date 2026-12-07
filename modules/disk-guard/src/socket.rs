@@ -3,6 +3,21 @@
 //! kind of request once a second, and a request is cut off past 64 KiB or
 //! a second of silence, so no asker can hold the daemon up. A reply may
 //! come later, from elsewhere, while the server hears others.
+//!
+//! A path crosses as the guard's files keep one (`state::paths`): as it
+//! always did when it is UTF-8, so a daemon from before and one from
+//! after hear each other, and to the byte when it isn't. Serde refuses
+//! such a path, so one root, one disk's mount or one open file so named
+//! failed the whole request or reply. A daemon from before reads such a
+//! path as one naming nothing. Misread in what is asked of processes, a
+//! process sitting in such a folder would be vouched for as touching
+//! none of the asker's files, so for the moments of a switch that the
+//! two differ that ask sends neither one: an asker says it reads such a
+//! path (`raw`), a daemon from before refuses the word and is asked
+//! again without it and with no such root, and an asker from before,
+//! not saying it, is refused an answer that would hold one, as it
+//! always was. The other requests send one as it is: misread, it names
+//! a disk the daemon collects nothing on and a folder holding nothing.
 
 use crate::band::Band;
 use crate::vouch::Answer;
@@ -27,6 +42,15 @@ pub const TOO_SOON: &str = "too soon: ask at most twice a second";
 /// asker meets by asking again once that one has had time to end.
 pub const WALKING: &str = "another footprint is being walked: ask again soon";
 
+/// How the refusal of a request that won't parse opens, as a daemon from
+/// before answers a word it doesn't know.
+pub const WONT_READ: &str = "the request won't read";
+
+/// The refusal of an answer holding a path that isn't UTF-8, asked for
+/// by one that didn't say it reads such a path.
+pub const UNREAD_FORM: &str =
+    "a path in the answer isn't UTF-8, and the asker didn't say it reads one";
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Request {
@@ -34,20 +58,39 @@ pub enum Request {
     /// those `pids` names, or of every one when it names none, as an
     /// asker from before it did asks.
     Processes {
+        #[serde(with = "crate::state::paths::each")]
         roots: Vec<PathBuf>,
         #[serde(default)]
         pids: Vec<u32>,
+        /// Whether the asker reads a path that isn't UTF-8 in the raw
+        /// form the guard's files keep one. One from before says nothing, reads
+        /// such a path as naming nothing, and so would judge a process
+        /// sitting in such a folder as touching none of its files; its
+        /// answer is refused whole when it would hold one, as it always
+        /// was, and it keeps what it can't judge.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        raw: bool,
     },
     /// A user daemon's heartbeat: the filesystems it watches, by a path on
     /// each. Answered with those the system collects garbage on, whose
     /// passes the user daemon then drives.
-    Watching { paths: Vec<PathBuf> },
+    Watching {
+        #[serde(with = "crate::state::paths::each")]
+        paths: Vec<PathBuf>,
+    },
     /// The garbage on the filesystem holding `path`, taken as a pass in
     /// `band` would take it. Answered once that pass ends.
-    Collect { path: PathBuf, band: Band },
+    Collect {
+        #[serde(with = "crate::state::paths::one")]
+        path: PathBuf,
+        band: Band,
+    },
     /// What the asker's files under each of these paths take on the disk,
     /// which only root can read. Answered once every walk ends.
-    Footprint { paths: Vec<PathBuf> },
+    Footprint {
+        #[serde(with = "crate::state::paths::each")]
+        paths: Vec<PathBuf>,
+    },
 }
 
 impl Request {
@@ -66,7 +109,7 @@ impl Request {
 pub enum Reply {
     Answer(Answer),
     /// Of the paths watched, those on a filesystem the system collects on.
-    Collects(Vec<PathBuf>),
+    Collects(#[serde(with = "crate::state::paths::each")] Vec<PathBuf>),
     /// How the collecting pass ended.
     Collected(String),
     /// The bytes on the disk under each path asked about, in order: None
@@ -154,8 +197,8 @@ impl Server {
         if !line.ends_with(b"\n") {
             return Err("a request is one line of at most 64 KiB".to_owned());
         }
-        let request: Request = serde_json::from_slice(&line)
-            .map_err(|error| format!("the request won't read: {error}"))?;
+        let request: Request =
+            serde_json::from_slice(&line).map_err(|error| format!("{WONT_READ}: {error}"))?;
         let now = Instant::now();
         let turn = (uid, request.kind());
         if self

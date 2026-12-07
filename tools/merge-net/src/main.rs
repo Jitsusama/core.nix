@@ -351,9 +351,15 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once each
-/// step of its own is done (`own_steps`) and no round holds it.
+/// step of its own is done (`ready/own.rs`) and no round holds it.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
-    if !own_steps(commit, main, passes, files) {
+    let own = ready::own::At {
+        commit,
+        main,
+        passes,
+        files,
+    };
+    if !ready::own::done(&own) {
         return ExitCode::FAILURE;
     }
     if let Err(said) = round_beside(commit, main, files) {
@@ -361,58 +367,6 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
         return ExitCode::FAILURE;
     }
     ready::passes::merges(commit, files, said)
-}
-
-/// Whether each step of `commit`'s own before a merge is done, saying
-/// what stands of each: its pull request no draft, `needs` asked of the
-/// change, and each VM test it named passed at the head. No run of
-/// changed-checks ends any of them, so a head whose run starts again is
-/// told them beside it (`ready/stale.rs`).
-fn own_steps(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
-    // A draft is its owner's word that it isn't to land yet, and GitHub
-    // merges none, so it isn't told it may merge. It is said whatever
-    // else stands: said only once the VM tests had passed, it was found
-    // after them.
-    let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-    let drafted = (!branch.is_empty())
-        .then(|| pulls::drafted(&branch))
-        .flatten();
-    if let Some(said) = &drafted {
-        eprintln!("merge-net: {said}");
-    }
-    if let Some(heard) = needs_heard(commit, main, passes, files) {
-        let tested = ready::passes::each_passed(commit, main, &heard);
-        if tested {
-            mark_skipped_macs(commit, passes);
-        }
-        return tested && drafted.is_none();
-    }
-    eprintln!(
-        "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
-         change, with an answer that speaks for main's list as it is now (must-run.txt, as \
-         the merge-net asked was built with it and as the head's base holds it; for a lock \
-         change, lock-after.txt at its base), so no one has heard which VM tests run before \
-         it merges; run merge-net needs there, run what it names, and merge again; if needs \
-         was already asked there, main's list has named more for its files since, and \
-         asking again answers the same, so take main in first, push, and gate it again",
-        short(commit)
-    );
-    false
-}
-
-/// Mark `commit` for the net to compare a Mac's checks at its merge, when
-/// a record speaking for it, its own or one of `passes`', kept one skipped
-/// (`macs.rs`). A mark for a head that never merges is never read.
-fn mark_skipped_macs(commit: &str, passes: &[&str]) {
-    let records: Vec<String> = passes
-        .iter()
-        .chain([&commit])
-        .map(|at| ready::record(at))
-        .collect();
-    let root = state::State::from_env().root;
-    if let Err(error) = macs::keep(&root, commit, &records) {
-        eprintln!("merge-net: the Mac's skipped comparison at {commit} wasn't marked: {error}");
-    }
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
@@ -482,13 +436,13 @@ impl ready::stale::Asks for Stale<'_> {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
 
-    fn own_steps(&self) -> bool {
-        own_steps(
-            self.commit,
-            self.main,
-            &[self.commit, self.checked],
-            self.files,
-        )
+    fn own_steps(&self) -> ready::own::Stands {
+        ready::own::standing(&ready::own::At {
+            commit: self.commit,
+            main: self.main,
+            passes: &[self.commit, self.checked],
+            files: self.files,
+        })
     }
 
     fn run_again(&self) -> (bool, String) {
@@ -754,6 +708,11 @@ mod tests {
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
             .env("GIT_COMMITTER_EMAIL", "t@t")
+            // Run under a hook, git names its own repository in these,
+            // and the cases would make their commits there.
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
             .output()
             .unwrap();
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
