@@ -2558,6 +2558,88 @@ mod tests {
                 .all(|(line, address)| line.starts_with(&opens(address)))
     }
 
+    // The line says how long is left of the wait as it is said, in
+    // whole seconds counted up, so a reader needn't know when the
+    // wait began to know when it ends, and no wait is said shorter
+    // than it is. The wait ends sooner where a look tells first.
+    #[test]
+    fn a_look_line_says_what_is_left_of_its_wait() {
+        let twelve = format!("{TERN}/12");
+        let three = format!("{SKIFF}/3");
+        let seen = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let sessions = [cell("AAAAAA", "skiff", "idle", &[&twelve, &three])];
+        let judged = || gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+
+        let sensing = Sensing::at(None);
+        assert_eq!(
+            sensing.keep(judged(), 1_000)[1..],
+            [look_left("AAAAAA", "30 seconds")],
+            "said as the wait begins, the whole half minute is left"
+        );
+        // Held back for its cell's room, which its sense's line took as
+        // the wait began at 1, the line is said `within` after that.
+        let held_back = [
+            (1_000, "29 seconds"),
+            (1_899, "29 seconds"),
+            (29_000, "1 second"),
+            (29_699, "1 second"),
+        ];
+        for (within, seconds) in held_back {
+            let pace = Pace {
+                most: 1,
+                within,
+                ..Pace::default()
+            };
+            let sensing = Sensing::paced(None, pace);
+            sensing.keep(judged(), 1);
+            assert_eq!(
+                sensing.keep(judged(), within + 1),
+                [look_left("AAAAAA", seconds)],
+                "said {within} ms into the wait, what is left then, counted up to a second"
+            );
+        }
+    }
+
+    // A wait dated after now, as after a clock is set back, began
+    // now, so a line held back across the step says what is left of
+    // the wait from the step.
+    #[test]
+    fn a_look_line_held_back_across_a_clock_set_back_counts_from_the_step() {
+        let twelve = format!("{TERN}/12");
+        let three = format!("{SKIFF}/3");
+        let seen = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let sessions = [cell("AAAAAA", "skiff", "idle", &[&twelve, &three])];
+        let judged = || gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+        let pace = Pace {
+            most: 1,
+            within: 1_000,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        sensing.keep(judged(), 10_000);
+        assert_eq!(
+            sensing.keep(judged(), 5_000),
+            [""; 0],
+            "set back, the cell's one line counts as said now, so the look's has no room"
+        );
+        assert_eq!(
+            sensing.keep(judged(), 6_000),
+            [look_left("AAAAAA", "29 seconds")],
+            "and with room a second on, the wait is a second old"
+        );
+    }
+
+    /// The line said of a look that didn't tell the fence of
+    /// `address`, one of whose senses waits on it with `left` of its
+    /// wait to go, as the line says a time.
+    fn look_left(address: &str, left: &str) -> String {
+        format!(
+            "mycelium: the look at this machine's processes didn't tell the fence of \
+             {address}, with 1 sense waiting on it, refused in {left} unless a look tells \
+             it first"
+        )
+    }
+
     #[test]
     fn a_sense_said_anew_under_its_id_is_said_lowered_and_taken() {
         let sensing = Sensing::at(None);
