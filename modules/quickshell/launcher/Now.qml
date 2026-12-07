@@ -2341,7 +2341,7 @@ Provider {
         const ended = Kept.ended(givenKeeping);
         givenKeeping = ended.state;
         if (ended.again)
-            givenKeep();
+            Qt.callLater(() => provider.givenKeep());
     }
     FileView {
         id: givenGoneFile

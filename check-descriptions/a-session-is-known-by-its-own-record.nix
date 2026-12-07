@@ -7,5 +7,6 @@
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
   on that ask, though the daemon no longer says so, and a new ask there never is; and two
   asks put off a moment apart are written one at a time, the second following the first
-  with no wait on the disk, and the next shell starts with both, read before anything asks
+  with no wait on the disk and no write let go unheard, and the next shell starts with both,
+  read before anything asks
 ''

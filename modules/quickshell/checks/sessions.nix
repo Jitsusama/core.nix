@@ -211,6 +211,8 @@ in
   # modules/quickshell/tests/stand-ins/sessions-state.sh lays out. Then two
   # shells over the same state: one puts two asks off a moment apart, and
   # the next starts with both (modules/quickshell/tests/sessions-kept.qml).
+  # The first may let go of no write, which Quickshell says as a dropped
+  # operation: one let go ends unheard, and a later write could cross it.
   a-session-is-known-by-its-own-record =
     let
       # Three windows of the same title, one of kitty 500's and two of 600's,
@@ -286,7 +288,8 @@ in
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml
       cp -f ${../tests/sessions-kept.qml} shell.qml
-      KEPT=put timeout 30 ${qs} -p shell.qml
+      KEPT=put timeout 30 ${qs} -p shell.qml 2>&1 | tee put.log
+      [ "$(grep -c 'dropped operation' put.log)" = 0 ]
       KEPT=read timeout 30 ${qs} -p shell.qml
       touch $out
     '';

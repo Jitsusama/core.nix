@@ -919,7 +919,7 @@ Singleton {
         const ended = Kept.ended(wantsKeeping);
         wantsKeeping = ended.state;
         if (ended.again)
-            wantsKeep();
+            Qt.callLater(() => root.wantsKeep());
     }
     FileView {
         id: wantsLeftFile

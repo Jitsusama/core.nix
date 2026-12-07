@@ -40,14 +40,18 @@ ShellRoot {
         const second = Kept.asked(first.state, "b", "a");
         expect("one asked for while a write goes is owed", second, { state: owing, write: false });
         expect("and a third is owed the same", Kept.asked(second.state, "c", "a"), second);
-        expect("a write ended with one owed asks again", Kept.ended(owing),
-            { state: idle, again: true });
+        const owed = { writing: false, owed: true };
+        expect("a write ended with one owed asks again, still owing it", Kept.ended(owing),
+            { state: owed, again: true });
         expect("and with none owed asks nothing", Kept.ended(going),
             { state: idle, again: false });
-        expect("what the file holds already isn't written", Kept.asked(idle, "a", "a"),
-            { state: idle, write: false });
+        expect("the one owed is written when asked for", Kept.asked(owed, "b", "a"),
+            { state: going, write: true });
+        expect("what the file holds already isn't written, nor owed",
+            [idle, owed].map(state => Kept.asked(state, "a", "a")),
+            [{ state: idle, write: false }, { state: idle, write: false }]);
         expect("a shell stopping writes what's going or owed",
-            [idle, going, owing].map(Kept.owedAtStop), [false, true, true]);
+            [idle, going, owing, owed].map(Kept.owedAtStop), [false, true, true, true]);
         expect("a failed write says what won't outlast the shell",
             Kept.failedSaid("the asks put off", "no room"),
             "couldn't keep the asks put off, so they won't outlast this shell: no room");
