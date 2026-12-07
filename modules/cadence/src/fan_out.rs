@@ -8,8 +8,8 @@
 //! It reads records and asks no session anything: those sessions are
 //! busy, and a question to each would itself slow them. Each record is
 //! read apart, so one unread says so on stderr and leaves the rest
-//! standing, and one unread three runs running is told to cadence's
-//! keeper, once for as long as it stays so:
+//! standing, and one unread three reads running is asked of cadence's
+//! keeper, and again each time that many have doubled:
 //!
 //! - how each room carries its work and where each session sits, from
 //!   the node (rooms.rs, led.rs);
@@ -30,9 +30,10 @@
 //! lead's own word, since below three a hub cures it sooner than the
 //! lead reads of it. Each is said once for its spell, kept in
 //! `fan-out-signal.json` in cadence's folder. Nothing is said while
-//! nothing slows them. A read of the node failing three runs running is
-//! said to cadence's keeper, once it can be, so its silence isn't
-//! read as all being well. A read that names no session at all is such a failure:
+//! nothing slows them. A read of the node failing three reads running is
+//! asked of cadence's keeper, and again each time that many have
+//! doubled, so its silence isn't read as all being well. A read that
+//! names no session at all is such a failure:
 //! taken as good, it would let go of every spell said.
 //!
 //! A line is told only to the lead or a session under it, to the
@@ -89,9 +90,19 @@ use owed::{Owed, sends};
 /// How many of its sessions, seats, heads or changes one thing costs
 /// before the lead of them all hears of it, by that lead's own word.
 const COSTS_THE_LEAD_AT: usize = 3;
-/// How many reads of the node running may fail before the keeper is
-/// asked: one run is ten minutes, so half an hour of saying nothing.
+/// How many reads running may fail before the keeper is asked, of the
+/// node or of one record beyond it: one run is ten minutes, so half an
+/// hour of saying nothing.
 const FAILED_RUNNING: u32 = 3;
+
+/// Whether the keeper is asked at this many reads failed running: at
+/// the [`FAILED_RUNNING`]th, and again each time that many have
+/// doubled, at an hour, two, four and on, so a question that went and
+/// was let lie isn't the last of it, and an outage is asked of with
+/// how long it has then run.
+fn asks_at(running: u32) -> bool {
+    running.is_multiple_of(FAILED_RUNNING) && (running / FAILED_RUNNING).is_power_of_two()
+}
 /// How long a seat asked for, or an answer waited on, costs its asker
 /// nothing worth a line: one look of this signal, in seconds.
 const WAITED: i64 = 600;
@@ -102,11 +113,17 @@ const UNPROVEN: i64 = 86_400;
 /// it, so what that one said isn't said again by this.
 const KEPT: &str = "fan-out-signal.json";
 
-/// A line due: whom it goes to, and its words.
+/// A line due: whom it goes to, its words, and whether it asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub to: String,
     pub text: String,
+    /// Whether it goes as a question, which starts the turn of a
+    /// session doing nothing, and not as word one reads with its next
+    /// turn: only what the signal says of its own reads asks, since a
+    /// keeper told so with nothing else to do would never read it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks: bool,
 }
 
 impl Line {
@@ -120,6 +137,15 @@ impl Line {
             to: address.to_owned(),
             // Most lines hold nothing to clean, and go as they came.
             text: if cleaned == text { text } else { cleaned },
+            asks: false,
+        }
+    }
+
+    /// A line to `address` that asks, cleaned as every line is.
+    fn asking(address: &str, text: String) -> Self {
+        Self {
+            asks: true,
+            ..Self::new(address, text)
         }
     }
 }
@@ -596,23 +622,26 @@ impl Gathered {
     /// A record, `what` as the run's own line calls it, that went
     /// unread at this read for `why`: said on that line, and counted
     /// on from the reads running it had gone unread before. At the
-    /// [`FAILED_RUNNING`]th a line to cadence's keeper is due: the
-    /// signal says nothing that record would have it say, and its
-    /// silence would else read as all being well. A record that reads
-    /// is counted no more, so each spell of one unread is told once.
+    /// counts [`asks_at`] names cadence's keeper is asked: the signal
+    /// says nothing that record would have it say, and its silence
+    /// would else read as all being well. A record that reads is
+    /// counted no more, so a later spell of it unread is asked of
+    /// anew. The count is of reads the node answered at: a run whose
+    /// read of the node fails reaches no record, and neither adds to
+    /// it nor ends it.
     fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
         self.read_as.push(format!("{what} went unread: {why}"));
         let before = self.was_blind.get(what).copied().unwrap_or(0);
         let running = before.saturating_add(1);
         state.blind.insert(what.to_owned(), running);
-        if running == FAILED_RUNNING {
+        if asks_at(running) {
             let last = last_words(why);
             let text = format!(
-                "Cadence signal: its read of {what} has failed {FAILED_RUNNING} runs running, \
-                 so it says nothing that record would have it say until it reads again. The \
-                 last: {last}"
+                "Cadence signal: its read of {what} has failed {running} reads running, so it \
+                 says nothing that record would have it say until it reads again. That \
+                 read's last words: {last}"
             );
-            self.due.push(Line::new(KEEPER, text));
+            self.due.push(Line::asking(KEEPER, text));
         }
     }
 }
@@ -711,21 +740,22 @@ fn last_words(why: &str) -> String {
     last
 }
 
-/// What the keeper is asked once the node's read has failed
-/// [`FAILED_RUNNING`] runs running, with the node's [`last_words`].
-fn failing(why: &str) -> String {
+/// What the keeper is asked once the node's read has failed `running`
+/// reads running, with the node's [`last_words`].
+fn failing(running: u32, why: &str) -> String {
     let last = last_words(why);
     format!(
-        "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
-         it says nothing of any room until it reads again. The last: {last}"
+        "The fan-out signal's read of the node has failed {running} reads running, so it \
+         says nothing of any room until it reads again. That read's last words: {last}"
     )
 }
 
 /// A read of the node that failed: said on stderr, counted, and the
-/// keeper asked ([`failing`]) once it has failed that many running.
-/// A question that doesn't go leaves that failure uncounted, so the
-/// next read that fails asks again: counted, the keeper would never
-/// hear of an outage whose third read found the mesh's folder shut.
+/// keeper asked ([`failing`]) at the counts [`asks_at`] names. A
+/// question that doesn't go leaves that failure uncounted, so the
+/// next read that fails asks again: counted, the keeper would not
+/// hear of an outage whose third read found the mesh's folder shut
+/// until its sixth.
 fn unread(
     asked: &Asked,
     state: &mut State,
@@ -738,8 +768,8 @@ fn unread(
         return Err(failed(why));
     }
     state.failed = state.failed.saturating_add(1);
-    if state.failed == FAILED_RUNNING
-        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
+    if asks_at(state.failed)
+        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(state.failed, why)))
     {
         eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
         state.failed -= 1;

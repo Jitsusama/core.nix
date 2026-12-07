@@ -20,6 +20,7 @@ mod frozen;
 mod held;
 mod locked;
 mod look;
+mod named;
 mod reach;
 mod realms;
 mod script;
@@ -505,8 +506,8 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
     assert_eq!(
         pause::said("resuming", &took, None),
-        "resuming every session on here and mac; here couldn't start agents' timers: \
-         refused here, tried again each minute",
+        "resuming every session on here and mac; here couldn't start agents' timers \
+         cadence.timer, cadence-day.timer: refused here, tried again each minute",
         "Joel is told what's left and that it's tried again"
     );
     assert_eq!(

@@ -122,11 +122,13 @@ in
       tests = ../tests/opening-on-niri-test.py;
       inherit given;
       # The portal's ask what to open a file with, as the account's shell
-      # holds it (../../open-with/home.nix), asked by a case.
+      # holds it (../../open-with/home.nix), asked by a case, with what it
+      # imports beside it.
       shell.launcher.providers.openWith = {
         order = 5;
         source = ../../open-with/OpenWith.qml;
       };
+      beside."quickshell/launcher/Asked.js" = ../../open-with/Asked.js;
       parts = [
         "test_a_first_letter_after_a_restart_is_drawn_on_the_rows_it_lets_go"
         "test_home_kept_with_a_word_typed_fills_in_where_it_stood"

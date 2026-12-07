@@ -7,6 +7,7 @@
   "launcher/Explaining.js"
   "launcher/NowGroups.js"
   "launcher/ForYou.js"
+  "launcher/ForYouAsks.js"
   "launcher/ForYouCells.js"
   "launcher/ForYouDrawers.js"
   "launcher/ForYouFilter.js"
