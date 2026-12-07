@@ -361,6 +361,27 @@ async fn a_line_that_is_no_text_heard_as_an_ask_waits_costs_it_no_turn() {
     assert_eq!(next, Next::Ended, "and nothing more of its is heard");
 }
 
+// Our council 000144: a line that is no text was taken for its
+// reader being still there, unasked, so one that left such bytes and
+// hung up kept its place and had an answer made for nobody.
+#[tokio::test]
+async fn a_reader_gone_leaving_what_is_no_text_waits_no_more() {
+    let left: [&[u8]; 2] = [b"\xff", b"\xff\n"];
+    for left in left {
+        let turns = Semaphore::new(0);
+        let (mut lines, writing, mut reader) = connection();
+        let mut next = Next::Unheard;
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
+        reader.write_all(left).await.expect("its bytes are sent");
+        drop(reader);
+        assert!(
+            in_time(asked).await.is_none(),
+            "and takes no turn once it is gone, having left {left:?}"
+        );
+    }
+}
+
 // The turns are the node's, one set for every connection: with three
 // of the four out, the one left is out too as an answer's line begins.
 #[test]
