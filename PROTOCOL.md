@@ -5288,6 +5288,15 @@ walked once as a look finds it gone, which forgets a clone kept under
 it, and is then left out of what a look walks until a look finds it
 there; a walk of everything still takes it in. A folder that can't be
 told to be there or not is walked at every look.
+A named folder that is a git clone as a look comes to watch it is
+left unwatched, and holds no file that crosses: each look of a link
+that carries the quest's scratch reads the clone's remote and branch,
+and looks at no file and holds no ledger for it unless they are other
+than the ledger keeps, or the ledger still holds a file under the
+folder from before it was a clone, which the look then finds gone. A
+clone the ledger keeps under a named folder that is not on the disk
+has that folder walked, whichever link or look entered it, so it is
+forgotten.
 
 A watcher whose stream doesn't start hears nothing of anything it
 holds, what it watched before among it: macOS's starts only while it
