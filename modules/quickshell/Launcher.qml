@@ -4529,10 +4529,12 @@ Scope {
     // Suspend the machine), shown after its name, so a row is never named
     // by a word it doesn't say and Joel can see why it's there. Its
     // keywords hold its name too, so a search can say some words of each;
-    // only the others are shown (Fuzzy.js saidAs).
+    // only the others are shown (Fuzzy.js saidAs), read as the find made
+    // them ready rather than made ready again on each key.
     function saidAs(row) {
-        return Fuzzy.saidAs(typed, row ? row.name : "", row && row.keywords
-            ? row.keywords.text ?? "" : "");
+        const words = row?.keywords ?? null;
+        return Fuzzy.saidAs(typed, row ? row.name : "",
+            words && words.folded !== undefined ? words : words?.text ?? "");
     }
 
     // The fewest letters that reach a row from what's typed: the shortest

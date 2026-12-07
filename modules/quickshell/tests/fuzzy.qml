@@ -280,11 +280,14 @@ QtObject {
         const fenced = ["[Review] ~tern~ {(Wi-Fi)} `box`_",
             "[review] ~tern~ {(wi-fi)} `box`_ reviews terns wifi boxes changes"];
         const long = `a${"!".repeat(20000)}b Review`;
+        // Review ends inside what's read of a name and tern one letter past it.
+        const edged = `${"a ".repeat(95)}Review tern`;
         const echoes = [["sleep", suspend, "sleep"],
             ["sl", suspend, "sleep"], ["sus", suspend, ""], ["sus hib", suspend, "hibernate"],
             ["reviews", review, ""], ["review", review, ""], ["REVIEWS jsama", review, ""],
             ["pull req", review, "pull requests"], ["reviews ch", review, "changes"],
             ["asked", review, "asked"], ["wifi", wifi, ""], ["wire", wifi, "wireless"],
+            ["re", review, ""],
             ["boxes", box, ""], ["cr", box, "crate"], ["", suspend, ""],
             ["sleep", ["Suspend", ""], ""],
             // Not narrowed to less than the plural, nor widened past it.
@@ -301,6 +304,12 @@ QtObject {
             ["boxe", ["Box", "box boxed crate"], "boxed"],
             ["note", noted, "note"], ["notes", noted, "notes"], ["noteb", noted, "notebook"],
             ["note", ["Not now", "not now notebook"], "notebook"],
+            // Each hiss makes an -es plural the name's, and an h that
+            // isn't one of them makes none.
+            ["buses", ["Bus", "bus buses"], ""], ["buzzes", ["Buzz", "buzz buzzes"], ""],
+            ["watches", ["Watch", "watch watches"], ""],
+            ["brushes", ["Brush", "brush brushes"], ""],
+            ["bathes", ["Bath", "bath bathes"], "bathes"],
             // A name's word starts where the matcher starts one, so a
             // word typed from inside one is the name's and the others'
             // echo stands, whichever was typed first.
@@ -310,14 +319,37 @@ QtObject {
             ["offices", ["OfficeWriter", "OfficeWriter offices"], ""],
             ["reviews", ["Reviewer tern", "reviewer tern reviews"], "reviews"],
             ["libreo proc", writer, "processor"],
+            // At a digit and at a mark inside a word too, and in a name
+            // whose lower case isn't letter for letter.
+            ["10 songs", ["Top10", "top10 songs"], "songs"],
+            ["#12 ch", ["Review jsama/tern#12", "review jsama/tern#12 #12 changes"], "changes"],
+            ["reviews", ["\u0130stanbul Review", "review reviews changes"], ""],
+            ["reviews ch", ["\u0130stanbul Review", "review reviews changes"], "changes"],
+            // The row's other words are read the same way, so one found
+            // from inside is said whole, as the row writes it.
+            ["wifi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["fi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["mail", ["Thunderbird", "thunderbird e-mail"], "e-mail"],
+            ["gtk", ["Text Editor", "text editor (GTK) cross-platform"], "(gtk)"],
+            ["platform gtk", ["Text Editor", "text editor (GTK) cross-platform"], "cross-platform"],
+            ["office", ["Writer", "writer LibreOffice"], "libreoffice"],
+            ["proc", ["Writer", "\u0130stanbul writer processor"], "processor"],
+            // Letters from the middle of a word land on neither.
+            ["view", ["Review tern", "review tern viewer"], "viewer"], ["eep", suspend, ""],
             // Marks of every kind around a name's word, and a hyphen
             // behind one, leave it the name's.
             ["reviews", marked, ""], ["terns", marked, ""], ["review", marked, ""],
             ["reviews", fenced, ""], ["terns", fenced, ""], ["wifi", fenced, ""],
             ["boxes", fenced, ""], ["[review] ch", fenced, "changes"],
             // A name another program wrote is read no further than a row
-            // draws it, however long its run of marks.
-            ["reviews", [long, `${long} reviews`], "reviews"],
+            // draws it, however long its run of marks, and its other
+            // words no further than a bounded run: a word past either is
+            // not the name's, and past the second is not read at all.
+            ["reviews", [long, `reviews ${long}`], "reviews"],
+            ["review", [long, `reviews ${long}`], "reviews"],
+            ["reviews", [long, `${long} reviews`], ""],
+            ["reviews", [edged, "review tern reviews terns"], ""],
+            ["terns", [edged, "review tern reviews terns"], "terns"],
             // A word that starts none of its own is passed over; and where
             // no run of them says the rest in order, the first one's is
             // shown.

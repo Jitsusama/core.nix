@@ -360,65 +360,72 @@ function words(query) {
 // Suspend the machine), shown after its name so he can see why it's there:
 // the run of its other words that the words typed start, each of them one
 // its name doesn't say, or the first of those, and "" when there's none.
-// A name says a word that starts one of its own, which start where
-// the matcher above starts one (after a space or a mark, at a capital, at
-// a digit) and with its hyphens closed up too, or that is one of its own
-// in the plural: "reviews" over "Review tern#12" told him nothing the name
-// hadn't, on every row (WCJQSG, 2026-12-07). Only a name's word of three
-// letters or more has a plural here, or "a" would say "as" and "it" "its",
-// at the cost of "prs" shown over a PR; "-es" makes one only after a hiss
-// ("boxes", never "notes" from Not now); and a word of the row's own that
-// is its name's plural is the name's, so "boxe" on the way to "boxes"
-// shows nothing, unless another of the row's words starts so ("boxed"). A
-// plural that is another word ("news" over New window) is still taken as
-// the name's. Only what a row can draw of a name is read, so a title
-// another program wrote costs no more than a name of ours.
+// A name says a word that lands on it as the find lands one (align: at a
+// word's start, written as it is or with its hyphens closed), or that is
+// one of its own in the plural: "reviews" over "Review tern#12" told him
+// nothing the name hadn't, on every row (WCJQSG, 2026-12-07). Only a
+// name's word of three letters or more has a plural here, or "a" would
+// say "as" and "it" "its", at the cost of "prs" shown over a PR; "-es"
+// makes one only after a hiss ("boxes", never "notes" from Not now); and
+// a word of the row's own that is its name's plural is the name's, so
+// "boxe" on the way to "boxes" shows nothing, unless another of the row's
+// words starts so ("boxed"). A plural that is another word ("news" over
+// New window) is still taken as the name's. The row's other words are
+// read the same way, so one found from inside ("wifi" in wi-fi, "gtk" in
+// (GTK)) is said whole, as the row writes it. Only what a row can draw of
+// a name is read, and a bounded run of its other words, so a title or an
+// album another program wrote costs little more than ours; a word of a
+// name past what's drawn is one the row doesn't say, and is said.
 const NAME_READ = 200;
+const WORDS_READ = 2000;
 const HISS = /(?:[sxz]|[cs]h)$/;
 
+// Where a word typed lands on a prepared text as align lands it, each
+// place in the text; asked `whole`, only where it is a word to its end.
+function landings(item, word, whole) {
+    const found = [];
+    const read = (text, bonus, placed) => {
+        for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+            const end = at + word.length;
+            if (bonus[at] > 0 && (!whole || end >= bonus.length || bonus[end] > 0))
+                found.push(placed(at));
+        }
+    };
+    read(item.folded, item.bonus, at => at);
+    if (item.closed) read(item.closed, item.closedBonus, at => item.closedAt[at]);
+    return found;
+}
+
 function saidAs(typed, name, keywords) {
-    const written = String(name).slice(0, NAME_READ);
-    const forms = [written, written.replace(/-/g, "")].map(source => {
-        const starts = new Set();
-        let before = white;
-        for (let j = 0; j < source.length; j++) {
-            const kind = kindOf(source[j]);
-            if (kind !== white
-                && (before === white || (kind >= lower && bonusFor(before, kind) > 0)))
-                starts.add(j);
-            before = kind;
-        }
-        const folded = source.split("").map(c => {
-            const small = c.toLowerCase();
-            return small.length === 1 ? small : c;
-        }).join("");
-        return { source, folded, starts };
-    });
-    // Whether a word of the name starts with these letters, or, whole, is them.
-    const has = (stem, whole) => forms.some(({ source, folded, starts }) => {
-        for (const at of starts) {
-            const end = at + stem.length;
-            if (folded.startsWith(stem, at) && (!whole || end === source.length
-                || starts.has(end) || kindOf(source[end]) < lower))
-                return true;
-        }
-        return false;
+    const title = prepare(String(name).slice(0, NAME_READ));
+    // Its other words come ready from a row, which the find made so.
+    const all = typeof keywords === "string" ? prepare(keywords.slice(0, WORDS_READ)) : keywords;
+    const row = all.folded.length <= WORDS_READ ? all : Object.assign({}, all, {
+        folded: all.folded.slice(0, WORDS_READ),
+        closed: all.closed ? all.closed.slice(0, WORDS_READ) : null
     });
     const ends = (word, ending) => word.length >= 3 + ending.length && word.endsWith(ending)
-        && has(word.slice(0, -ending.length), true);
-    const plural = word => ends(word, "s")
+        && landings(title, word.slice(0, -ending.length), true).length > 0;
+    const named = word => landings(title, word, false).length > 0 || ends(word, "s")
         || (ends(word, "es") && HISS.test(word.slice(0, -2)));
-    const named = word => has(word, false) || plural(word);
-    const own = words(keywords).filter(word => !named(word));
-    const typedOwn = words(typed)
-        .filter(word => !named(word) && own.some(one => one.startsWith(word)));
-    if (typedOwn.length === 0)
+    // The row's other words, each with where it starts among them.
+    const own = [];
+    const spaced = /\S+/g;
+    for (let one = spaced.exec(row.folded); one; one = spaced.exec(row.folded))
+        if (!named(one[0])) own.push({ word: one[0], at: one.index });
+    // For each word typed that the name doesn't say, which of those it
+    // lands in; one landing in none is passed over.
+    const lands = words(typed).filter(word => !named(word)).map(word => {
+        const places = landings(row, word, false);
+        return own.map(one => places.some(at => at >= one.at && at < one.at + one.word.length));
+    }).filter(inOwn => inOwn.includes(true));
+    if (lands.length === 0)
         return "";
-    for (let at = 0; at + typedOwn.length <= own.length; at++) {
-        if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
-            return own.slice(at, at + typedOwn.length).join(" ");
+    for (let at = 0; at + lands.length <= own.length; at++) {
+        if (lands.every((inOwn, i) => inOwn[at + i]))
+            return own.slice(at, at + lands.length).map(one => one.word).join(" ");
     }
-    return own.find(one => one.startsWith(typedOwn[0]));
+    return own[lands[0].indexOf(true)].word;
 }
 
 // What match answers for an item that doesn't match, shared so a miss
