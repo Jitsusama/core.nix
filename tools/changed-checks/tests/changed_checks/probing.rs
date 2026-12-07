@@ -114,3 +114,26 @@ fn a_probe_git_fails_is_said_once_with_what_it_is_taken_as() {
         "the line doesn't say which commit git couldn't be asked of: {said}"
     );
 }
+
+#[test]
+fn gits_reason_is_said_in_the_one_line_and_nowhere_else() {
+    // The line gave the ask and how it ended, and git's own reason
+    // came apart from it, once for each asker.
+    let stand_in = kept_with_reads("probe-reason", "D\ttests/y.nix\n");
+    fs::write(stand_in.path("based"), "tests\n").expect("written");
+    fs::write(stand_in.path("probe-fails"), "").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        said.matches("fatal: not a tree object").count(),
+        1,
+        "git's reason came more than once, or not at all: {said}"
+    );
+    assert!(
+        said.contains("is evaluated: git ended with exit status: 128, saying: fatal: not a tree"),
+        "git's reason is no part of the line that says what its failure cost: {said}"
+    );
+}

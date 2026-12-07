@@ -102,6 +102,55 @@ fn git_is_asked_whether_a_commit_holds_a_folder_and_only_a_folder() {
 }
 
 #[test]
+fn a_path_git_would_quote_is_read_as_it_is_named() {
+    // Git quotes a path with a character outside ASCII in its list of
+    // changed files, by default, and one with a tab or a quote always.
+    // Read quoted, the file and each folder above it were asked of by
+    // names no commit holds: nothing came or went, and a check that
+    // read them kept its base's result.
+    let (repo, _, second) = repo("probe-quoted");
+    let root = repo.to_str().expect("text");
+    let named = "caf\u{e9}/a\tb";
+    fs::create_dir_all(repo.join("caf\u{e9}")).expect("made");
+    fs::write(repo.join(named), "").expect("written");
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "named oddly"]);
+    let third = git_in(&repo, &["rev-parse", "HEAD"]);
+
+    assert_eq!(
+        touched_since(root, &second, Some(&third)),
+        Some(vec![(named.to_owned(), Added)]),
+        "a path git quotes wasn't read as it is named"
+    );
+}
+
+#[test]
+fn a_tree_with_changes_holds_a_folder_by_the_files_git_tracks_there() {
+    // Nix reads a tree with changes in it by the files git tracks. The
+    // disk was asked instead, where a folder only untracked or ignored
+    // files keep is still a folder: one whose tracked files all went
+    // read as having stayed, and its check kept its base's result.
+    let (repo, _, second) = repo("probe-tracked");
+    let root = repo.to_str().expect("text");
+    git_in(&repo, &["rm", "-r", "-q", "held"]);
+    for untracked in ["held/left", "new/left"] {
+        let file = repo.join(untracked);
+        fs::create_dir_all(file.parent().expect("under the repo")).expect("made");
+        fs::write(file, "").expect("written");
+    }
+
+    assert_eq!(
+        (
+            came_or_went(root, &second, None, "held"),
+            came_or_went(root, &second, None, "new"),
+            came_or_went(root, &second, None, "came"),
+        ),
+        (true, false, false),
+        "a folder whose tracked files went, one only untracked files make, and one kept"
+    );
+}
+
+#[test]
 fn a_folder_is_asked_of_from_the_commits_root_wherever_git_is_run() {
     // `ls-tree` lists from the folder git is run in, and of a folder
     // not under it says nothing, ending 0, which reads as the commit
