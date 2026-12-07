@@ -2388,14 +2388,28 @@ const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// elsewhere, minutes after it is up, so its first word is that a
 /// session there would lack them, and a start judged on that word is
 /// refused with the room it paid to wake standing empty. A quarter
-/// of an hour covers a feed that comes each ten minutes.
-// In tests it is long enough to see a start wait and short enough to
-// see the wait end, inside their patience.
-const FED_WITHIN: Duration = if cfg!(test) {
-    Duration::from_secs(3)
-} else {
-    Duration::from_secs(15 * 60)
-};
+/// of an hour covers a feed that comes each ten minutes
+/// ([`FEED_COMES_EACH`]). A test that sees the wait run out says a
+/// shorter time for its own node ([`Inner::fed_within`]).
+const FED_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+/// How often what a room's sessions need is carried to it, at the
+/// slowest: the tokens of a room in the cloud come from the person's
+/// own machine by a timer of ten minutes.
+const FEED_COMES_EACH: Duration = Duration::from_secs(10 * 60);
+const _: () = assert!(
+    FED_WITHIN.as_secs() >= FEED_COMES_EACH.as_secs() + 5 * 60,
+    "a room is given a whole turn of its feed, and five minutes over, to be fed"
+);
+
+/// How long a room that was given [`FED_WITHIN`] and stayed unfed is
+/// not given it again while it lacks the same
+/// ([`Inner::unfed`]): a room whose account will never hold the thing
+/// says so at every link, and each start that woke it would else wait
+/// a quarter of an hour for the refusal it had at once before. Within
+/// the hour a feed that was late has come, so a room mended since is
+/// waited for again.
+const UNFED_STANDS: Duration = Duration::from_secs(60 * 60);
 
 /// What a start that waited for a machine to link says of it where it
 /// didn't start there: what was done to the machine, what it isn't where
@@ -5806,6 +5820,17 @@ struct Inner {
     /// it meanwhile share the one asking ([`Shared::started_again`]); kept
     /// only while the node runs.
     starting_again: HashMap<String, StartedAgain>,
+    /// Each machine a start waited [`FED_WITHIN`] for that stayed
+    /// unfed, by name, with what its room said a session there would
+    /// lack as the wait ran out and when it did, so a start that wakes
+    /// it within [`UNFED_STANDS`], its room lacking the same, is judged
+    /// at once ([`Shared::once_fed`]); kept only while the node runs.
+    unfed: HashMap<String, (Vec<String>, tokio::time::Instant)>,
+    /// How long a room is given to be fed where a test says other than
+    /// [`FED_WITHIN`], so one sees the wait run out inside its patience
+    /// and the rest never see it run out by a stall; none while the
+    /// node runs.
+    fed_within: Option<Duration>,
     /// When this node first heard each kit its machines carry, so work
     /// needing a cloud machine goes first to the newest.
     kits: placement::Kits,
@@ -17706,9 +17731,12 @@ impl<S: Store> Shared<S> {
     /// an agent in the fence `fence` asks. Where it doesn't, the refusal
     /// says of the machine what `awaited` does. Linked, it is given
     /// [`FED_WITHIN`] to be handed what its room says a session there
-    /// would lack and the work doesn't tolerate, and the refusal says
-    /// so where that ran out. Not waited for: a room whose node links
-    /// before its harness has said anything of what it lacks.
+    /// would lack and the work doesn't tolerate ([`Self::once_fed`]),
+    /// and the refusal says so where that ran out. Not waited for: a
+    /// room whose node links before its harness has said anything of
+    /// what it lacks. Only this start waits: one asked of the room
+    /// after it links, while it is unfed, is judged on what the room
+    /// says then, as any start is.
     async fn start_once_linked(
         &self,
         asked: Start,
@@ -17738,24 +17766,9 @@ impl<S: Store> Shared<S> {
                     awaited.then
                 )
             })?;
-        let unfed = |all: &[facts::Machine]| {
-            (all.iter().filter(|one| one.name == made.machine))
-                .any(|one| placement::kept_off_by_a_lack(&asked.work, one))
-        };
-        let fed = async {
-            while unfed(&self.machines()) {
-                let _ = changed.changed().await;
-            }
-        };
-        let given = match tokio::time::timeout(FED_WITHIN, fed).await {
-            Ok(()) => String::new(),
-            Err(_) => format!(
-                "; its room was given {}s to be handed what it lacks",
-                FED_WITHIN.as_secs()
-            ),
-        };
         let mut there = asked.work.clone();
         there.needs.push(Need::Machine(made.machine.clone()));
+        let given = self.once_fed(&there, made, fence, &mut changed).await;
         // Pinned to the machine made for it, which is booked for its asker.
         match self.place(
             &there,
@@ -17783,6 +17796,122 @@ impl<S: Store> Shared<S> {
                 ))
             }
         }
+    }
+
+    /// Waits for `made`, linked, to be handed what its room says a
+    /// session there would lack, where that alone keeps `there`, the
+    /// start's work pinned to it, off it
+    /// ([`placement::kept_off_by_its_lacks_alone`]): a start something
+    /// else refuses too waits for nothing, since no feed mends that. It
+    /// waits [`FED_WITHIN`] at most, through a link that drops, which
+    /// says nothing of whether the room was fed; and not at all for a
+    /// room given that time within [`UNFED_STANDS`] that lacks the
+    /// same still. The log is told as the wait begins and as it ends,
+    /// since the start's asker has left long before a quarter of an
+    /// hour is up. Answers what a refusal says of the wait: nothing
+    /// where there was none or the room was fed.
+    async fn once_fed(
+        &self,
+        there: &Work,
+        made: &Made,
+        fence: Option<crate::declared::Kind>,
+        changed: &mut watch::Receiver<u64>,
+    ) -> String {
+        let machine = &made.machine;
+        let Some(lacks) = self.lacks_alone_keep_off(there, machine, fence) else {
+            return String::new();
+        };
+        let within = self.lock().fed_within.unwrap_or(FED_WITHIN);
+        let stands = |(lacked, at): &(Vec<String>, tokio::time::Instant)| {
+            *lacked == lacks && at.elapsed() < UNFED_STANDS
+        };
+        if self.lock().unfed.get(machine).is_some_and(stands) {
+            said!(
+                "{machine} linked, its room saying a session there would lack {} still, \
+                 as when it was given {}s to be handed it, so the start it was woken for \
+                 waits for nothing",
+                lacks.join(" and "),
+                within.as_secs()
+            );
+            return format!(
+                "; its room was given {}s before to be handed what it lacks, and lacks \
+                 the same still",
+                within.as_secs()
+            );
+        }
+        said!(
+            "{machine} linked, its room saying a session there would lack {}, so the \
+             start it was woken for waits {}s at most for it to be handed that",
+            lacks.join(" and "),
+            within.as_secs()
+        );
+        let began = tokio::time::Instant::now();
+        // Read of the realm's other machines alone, which this one is
+        // never among: each wake would else measure this machine too.
+        let seen = || (self.others().into_iter()).find(|one| one.name == *machine);
+        // One away says nothing of whether its room was fed.
+        let unfed = |one: &Option<facts::Machine>| {
+            one.as_ref().is_none_or(|one| {
+                one.state != Readiness::Ready || placement::kept_off_by_a_lack(there, one)
+            })
+        };
+        let fed = async {
+            while unfed(&seen()) {
+                // The node holds the sender for as long as it answers.
+                let _ = changed.changed().await;
+            }
+        };
+        if tokio::time::timeout(within, fed).await.is_ok() {
+            self.lock().unfed.remove(machine);
+            said!(
+                "{machine} was handed what its room lacked after {:.0}s, so the start it \
+                 was woken for goes on",
+                began.elapsed().as_secs_f64()
+            );
+            return String::new();
+        }
+        // Kept only of a room seen to lack still: one away at the end
+        // may have been fed since.
+        let still = seen()
+            .filter(|one| one.state == Readiness::Ready)
+            .and_then(|one| one.room.and_then(|room| room.lacks));
+        if let Some(still) = still {
+            let at = tokio::time::Instant::now();
+            self.lock().unfed.insert(machine.clone(), (still, at));
+        }
+        said!(
+            "{machine} wasn't handed what its room lacks within {}s, so the start it was \
+             woken for is judged on what it says now",
+            within.as_secs()
+        );
+        format!(
+            "; its room was given {}s to be handed what it lacks",
+            within.as_secs()
+        )
+    }
+
+    /// What `machine`'s room says a session there would lack, where
+    /// that alone keeps `there` off it, in the fence `fence`: judged
+    /// once, as the start will be placed, and keeping nothing. None
+    /// where it would be placed, where anything else refuses it too,
+    /// or where the machine isn't among those judged.
+    fn lacks_alone_keep_off(
+        &self,
+        there: &Work,
+        machine: &str,
+        fence: Option<crate::declared::Kind>,
+    ) -> Option<Vec<String>> {
+        let ground = (fence, held_screen(fence), &Admits::All);
+        let (record, _) = self.weigh(there, Counts::Never, ground, &[]);
+        let (Placement::Pending { misses } | Placement::Refused { misses }) =
+            &record.decision.placement
+        else {
+            return None;
+        };
+        let one = record.machines.iter().find(|one| one.name == machine)?;
+        placement::kept_off_by_its_lacks_alone(there, one, misses)
+            .then(|| one.room.as_ref().and_then(|room| room.lacks.clone()))
+            .flatten()
     }
 
     /// Asks `machine`, another, to start `asked` through the link reaching
@@ -20260,12 +20389,16 @@ fn as_weighed(
     machines: Vec<facts::Machine>,
 ) -> (bool, Vec<facts::Machine>) {
     let run = counts == Counts::Run || (counts == Counts::Never && names_a_runs_need(work));
-    if run {
-        let met = placement::as_a_run_meets(&machines).into_owned();
-        (run, met)
-    } else {
-        (run, machines)
+    if !run {
+        return (run, machines);
     }
+    // Copied only where a room lacks a thing: the rest are handed back
+    // as they came.
+    let met = match placement::as_a_run_meets(&machines) {
+        std::borrow::Cow::Owned(met) => Some(met),
+        std::borrow::Cow::Borrowed(_) => None,
+    };
+    (run, met.unwrap_or(machines))
 }
 
 /// Whether `work` names cores or memory, needed or preferred: a run's

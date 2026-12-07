@@ -1952,6 +1952,28 @@ pub fn kept_off_by_a_lack(work: &Work, machine: &Machine) -> bool {
     lacked(machine).any(|taint| !work.tolerating(&taint.key))
 }
 
+/// Whether all that keeps `work` off `machine`, as `misses` say of
+/// it, is what its room says a session started there would lack:
+/// each reason one of the room's own taints ([`lacked`]), and as many
+/// reasons as the work doesn't tolerate of them. So a taint declared
+/// under a room's key says no, and so does ground, a need, a full
+/// room or a machine away beside them: handing the room what it lacks
+/// mends none of those, and a start that waited for it would wait for
+/// a refusal that was certain.
+#[must_use]
+pub fn kept_off_by_its_lacks_alone(work: &Work, machine: &Machine, misses: &[Miss]) -> bool {
+    let lacked: Vec<Taint> = lacked(machine)
+        .filter(|taint| !work.tolerating(&taint.key))
+        .collect();
+    let its: Vec<&Because> = (misses.iter())
+        .filter(|miss| miss.machine == machine.name)
+        .flat_map(|miss| &miss.because)
+        .collect();
+    let a_lack =
+        |because: &&Because| matches!(because, Because::Refuses(taint) if lacked.contains(taint));
+    !lacked.is_empty() && its.len() == lacked.len() && its.iter().all(a_lack)
+}
+
 /// The taints `machine` carries but for what its room lacks.
 fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
     let mut taints = machine
@@ -2062,7 +2084,10 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
 /// refusal of a machine shows the first. Each why is short enough to
 /// be shown whole ([`crate::balance::MOST_WHY_CHARS`]), with that no
 /// run is kept off, for eight names of the most letters a name has;
-/// one name alone is said twice, so it is whole to twenty letters.
+/// one name alone is said with its key, so it is whole to
+/// twenty-three letters. The key is named and nothing urged: a why
+/// is read by agents, and one told to tolerate the key would land a
+/// session that fails in its first minute.
 fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
     let lacks = machine
         .room
@@ -2074,8 +2099,8 @@ fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
     lacks.iter().map(move |name| {
         let why = if many == 1 {
             format!(
-                "its room says a session there would lack {name} (tolerate \
-                 {LACKS}{name}; no run is kept off)"
+                "its room says a session there would lack {name} (key {LACKS}{name}); \
+                 no run is kept off"
             )
         } else {
             format!(

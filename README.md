@@ -163,7 +163,8 @@ The harness mesh's messages and presence, carried between machines:
   though a flag in `-o json` still names it where it has room
   beside a machine that is over. Where all that refuses is what
   its room says a session there would lack, the sentences say it
-  takes runs, and of sessions only those that tolerate the key:
+  takes runs, and of sessions only those that tolerate the key,
+  apart from a machine that declares the same key and takes none:
   a run starts no session, so none is kept off; the pack still
   names it in `refusing`, since no session of a machine to go
   would land there.
@@ -174,7 +175,9 @@ The harness mesh's messages and presence, carried between machines:
   should go to, the least loaded of those not cordoned, or of the
   cordoned still where no machine that isn't cordoned is within
   its limits, since a cordoned machine goes before one that is
-  over. The sentence `imbalanced` leans new work
+  over. Where each with room refuses it says that, and that runs
+  still go to them, or to how many, where they do. The sentence
+  `imbalanced` leans new work
   to the least loaded machine that doesn't refuse, and says so
   where that one is cordoned. In `pack`, `cordoned` and `refuses`
   alone, a name that couldn't be a machine's, or

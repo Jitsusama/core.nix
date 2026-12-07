@@ -8919,8 +8919,9 @@ stands. A `lacks` said and not read lays no taint, so the room takes
 sessions as one that says none of it, and the node's log is told how
 it was unread, never the words: too many names, a name twice, one too
 long and one the node keeps are each told apart from names that
-aren't plain, each way once, of eight lines an hour that are kept
-apart from those a machine's unknown state is told by. A machine whose
+aren't plain, each way once an hour and each with a line of its
+own, sixteen ways in all, kept apart from the eight lines an hour a
+machine's unknown state is told by. A machine whose
 room lacks anything carries a taint for each, below. Each is left
 out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
@@ -9587,8 +9588,11 @@ the machine once it is back, so it is no reason beside its being
 away. Where a room lacks several things each taint's `why` says how
 many more, since what shows one refusal of a machine shows the first,
 and each `why` says that no run is kept off, within the 120
-characters a row keeps of it for eight names of 24 letters (one name
-alone is said twice, so it is whole to 20). The
+characters a row keeps of it for eight names of 24 letters. A lone
+lack's `why` names its key, as `(key lacks-delta)`, and urges
+nothing, since a start told to tolerate a thing it needs would fail
+in its first minute; the name is said twice there, so it is whole
+to 23 letters. The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't
@@ -10138,13 +10142,31 @@ and the start waits for its link as one waits for a machine just
 made, so a room that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its room says a session there would
-lack and the start doesn't tolerate, since a room's tokens come to it
-from elsewhere, minutes after it is up, and a start judged on its
-first word would be refused with the room standing empty; the start
-goes on the moment the room says it lacks none of it, and a refusal
-after says `its room was given 900s to be handed what it lacks`. A
-room whose node links before its harness has said anything of what
-it lacks is not waited for. One that costs is started only for a
+lack, where that alone keeps the start off it: a room's tokens come
+to it from elsewhere, by a timer of ten minutes where this was seen,
+so minutes after it is up, and a start judged on its first word
+would be refused with the room standing empty. A start that
+tolerates the lack waits for nothing, and neither does one that
+something else keeps off the machine too, whose refusal no feed
+would mend. The wait goes on through a link
+that drops, which says nothing of whether the room was fed, and the
+start goes on the moment the room says it lacks none of it. The
+node's log is told as the wait begins, with what the room lacks, and
+as it ends, `was handed what its room lacked after 70s` or `wasn't
+handed what its room lacks within 900s`: whoever asked is told
+nothing meanwhile and has most often stopped waiting for an answer
+by then. A refusal after says `its room was given 900s to be handed
+what it lacks`. A room given its time and left unfed is not waited
+for again within the hour while it lacks the same: the next start
+it is woken for is judged at once, and its refusal says `its room
+was given 900s before to be handed what it lacks, and lacks the same
+still`. Two things are not waited for. A room whose node links
+before its harness has said anything of what it lacks is taken at
+that word. And only the start a machine was made or woken for waits:
+one asked after the room linked is judged on the room's word as it
+stands, so while a room is unfed a start asked under another name is
+refused it, or has another machine made (one asked again under the
+same name joins the first). One that costs is started only for a
 start that says it `may_cost`. Where none is started the start goes
 on to a make, and a
 refusal then says too why the stopped machine wasn't started: what

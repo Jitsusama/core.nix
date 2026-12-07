@@ -771,6 +771,15 @@ const UNKNOWN_STATES_SAID: usize = 8;
 /// reads a row it keeps once, as the row changes.
 const UNKNOWN_STATES_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
 
+/// How many ways a thing is said that this build doesn't read are
+/// told in the log within [`UNKNOWN_STATES_SAID_FOR`] ([`unread`]):
+/// as many as the ways there are, ten of a queue's record and six
+/// heard from another node (`room`'s `lacks_unread`), so each has its
+/// line whatever others were told first. A way is this build's own
+/// word for a shape and never the words unread, so nothing a session
+/// writes makes a seventeenth.
+const UNREAD_WAYS_SAID: usize = 16;
+
 /// The states unknown to this build that it said of late.
 #[derive(Debug)]
 struct UnknownStates {
@@ -778,28 +787,30 @@ struct UnknownStates {
     said: Vec<String>,
     /// When the first of them was said.
     since: Option<std::time::Instant>,
+    /// How many are said before the rest wait for the hour to turn.
+    most: usize,
 }
 
 impl UnknownStates {
-    /// None said yet.
-    const fn new() -> Self {
+    /// None said yet, and `most` to be said in an hour.
+    const fn new(most: usize) -> Self {
         Self {
             said: Vec::new(),
             since: None,
+            most,
         }
     }
 
     /// Whether `shown` is to be said at `now`: it wasn't within
     /// [`UNKNOWN_STATES_SAID_FOR`] of the first said, and fewer than
-    /// [`UNKNOWN_STATES_SAID`] others were.
+    /// the list's most others were.
     fn says(&mut self, shown: &str, now: std::time::Instant) -> bool {
         let lapsed = |since| now.duration_since(since) >= UNKNOWN_STATES_SAID_FOR;
         if self.since.is_none_or(lapsed) {
             self.said.clear();
             self.since = Some(now);
         }
-        let says =
-            self.said.len() < UNKNOWN_STATES_SAID && !self.said.iter().any(|one| one == shown);
+        let says = self.said.len() < self.most && !self.said.iter().any(|one| one == shown);
         if says {
             self.said.push(shown.to_owned());
         }
@@ -831,16 +842,16 @@ fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
     list.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
 }
 
-/// A list of what was said of late, none yet: a process's one, or
-/// each test thread's own.
+/// A list of what was said of late, none yet and `$most` to be said
+/// in an hour: a process's one, or each test thread's own.
 macro_rules! said_of_late {
-    ($name:ident) => {
+    ($name:ident, $most:expr) => {
         #[cfg(not(test))]
-        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new());
+        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new($most));
         #[cfg(test)]
         thread_local! {
             static $name: std::cell::RefCell<UnknownStates> =
-                const { std::cell::RefCell::new(UnknownStates::new()) };
+                const { std::cell::RefCell::new(UnknownStates::new($most)) };
         }
     };
 }
@@ -848,18 +859,19 @@ macro_rules! said_of_late {
 /// Whether the log is to be told now of a state `shown` so, or of
 /// another word a machine says that this build doesn't know.
 fn says_unknown(shown: &str) -> bool {
-    said_of_late!(UNKNOWN);
+    said_of_late!(UNKNOWN, UNKNOWN_STATES_SAID);
     says_by(&UNKNOWN, shown)
 }
 
 /// Whether the log is to be told now of a thing said in a way this
 /// build doesn't read, `shown` so. It has a list of its own, and so
-/// its own eight lines an hour: what goes unread is a session's to
-/// write, as its queue's record is, and one that cycled its ways
-/// would otherwise spend the lines a machine's unknown state is told
-/// by ([`says_unknown`]), which is how a node behind a build is seen.
+/// its own lines an hour, [`UNREAD_WAYS_SAID`] of them: what goes
+/// unread is a session's to write, as its queue's record is, and one
+/// that cycled its ways would otherwise spend the lines a machine's
+/// unknown state is told by ([`says_unknown`]), which is how a node
+/// behind a build is seen.
 fn says_unread(shown: &str) -> bool {
-    said_of_late!(UNREAD);
+    said_of_late!(UNREAD, UNREAD_WAYS_SAID);
     says_by(&UNREAD, shown)
 }
 
@@ -918,7 +930,8 @@ where
 /// Tells the log that `what` was said in a way this build doesn't
 /// read, and so `reads` as it says: `how` names the way and never the
 /// words, which are a session's to write. Once for each way of each
-/// thing, of the eight an hour has ([`says_unread`]).
+/// thing in an hour, and each way there is has its line
+/// ([`says_unread`], [`UNREAD_WAYS_SAID`]).
 pub(crate) fn unread(what: &str, how: &str, reads: &str) {
     if says_unread(&format!("{what} {how}")) {
         said!("{what} {how}, which this build doesn't read, {reads}");
