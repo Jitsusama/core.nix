@@ -30383,6 +30383,26 @@ mod tests {
         );
     }
 
+    // The node judges a line that reached nobody by whether the worker
+    // it was said on links its reader's machine, a minute after the
+    // line was kept, and a keep is a minute too: a link gained after
+    // the last keep and before the line must be in the record by
+    // then, or the line's sender is told it went nowhere and says it
+    // again.
+    #[tokio::test]
+    async fn a_machine_said_again_linking_one_more_is_kept_as_it_is_heard() {
+        let tern = tern_undeclared();
+        let mut gained = tern.clone();
+        gained.links = vec!["wren".to_owned()];
+        let mut measured = gained.clone();
+        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        let (written, _) = written_of(&tern, &[gained, measured]).await;
+        assert_eq!(
+            written, 2,
+            "the word that links wren too is written, and the one measured anew"
+        );
+    }
+
     /// A leaving the node let go of as it made a machine of that name
     /// again is the old machine's, so the new one's word of itself stands.
     #[tokio::test]
