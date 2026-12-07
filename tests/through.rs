@@ -679,6 +679,71 @@ fn a_room_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
     );
 }
 
+// Round council-20261207T064420250-000068 (F2): a socket named with
+// no folder has none to look at, so nothing was judged and whatever
+// answered there was asked: it is in the folder the command stands
+// in, which any account may have made. And the refusal carried the
+// words of the other asker, a link's dialled end, of where a node
+// keeps its folders (F7).
+#[test]
+fn a_room_asked_plainly_at_a_socket_named_with_no_folder_judges_the_one_it_stands_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_, asked) = stood(dir.path(), SKIFF);
+    let run = dir.path().join("run");
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).expect("open to others");
+
+    let ran = mycelium(dir.path(), Path::new("node.sock"))
+        .current_dir(&run)
+        .args(["attach", "--on", "tern", "5e55aaaa", "--through-here"])
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+
+    assert_eq!(ran.status.code(), Some(1), "nothing is opened: {said}");
+    assert!(
+        said.ends_with(
+            ": . is open to others, so what answers there isn't asked, so no session on tern \
+             is opened through this machine now\n"
+        ),
+        "it says the folder it stands in, and only what that keeps back: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("what it was asked").len(),
+        0,
+        "what answers there is asked nothing"
+    );
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+}
+
+// Round council-20261207T064420250-000068 (F7, F22): a folder of
+// another account's was said to be open to others, which names no
+// cure a login can act on: its own runtime folder isn't the one
+// looked in. The filesystem's root is another account's wherever a
+// test runs as no administrator.
+#[test]
+fn a_room_asked_plainly_in_another_accounts_folder_says_whose_it_is() {
+    use std::os::unix::fs::MetadataExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (..) = stood(dir.path(), SKIFF);
+    let (owner, this) = (
+        fs::metadata("/").expect("the root").uid(),
+        rustix::process::geteuid().as_raw(),
+    );
+    if owner == this {
+        return;
+    }
+
+    let (code, said) = asked_plainly(dir.path(), Path::new("/none.sock"), "5e55aaaa");
+
+    assert_eq!(code, Some(1), "nothing is opened: {said}");
+    let whose = format!(
+        ": / is account {owner}'s and not this one's ({this}), so what answers there isn't \
+         asked, so no session on tern is opened through this machine now\n"
+    );
+    assert!(said.ends_with(&whose), "it says whose it is: {said}");
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+}
+
 // Round council-20261207T055706156-000066 (F21): a room of a build
 // from before `--through-here` ends 64 on its own usage error, for a
 // word the person never typed, and nothing here said it was the
