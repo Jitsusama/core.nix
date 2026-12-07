@@ -1240,6 +1240,49 @@ ShellRoot {
             return;
         waiting = "";
         now.lookAnswers = {};
+        latelyShut();
+    }
+
+    // Desktop out of For You and the launcher shut, so nothing asks For
+    // You's rows: a critical notice that wasn't there lets the row go by
+    // what the notices say alone (Now.qml's heldLetGo), so that one read
+    // at its card doesn't take the row and its count out again, which the
+    // tray alone would show. Read a turn later and never through For
+    // You's rows, which let go themselves as they're asked.
+    function latelyShut() {
+        waiting = "Desktop let go while shut";
+        now.openedAt = Number.POSITIVE_INFINITY;
+        Notices.history = [shutCritical(1)];
+        const whole = [now.toDoCount, ForYouHolds.count];
+        now.givenLeaves({ "on:waitingOnYou:lately:desktop":
+            JSON.stringify(now.latelyNames(now.latelyCriticalWhole, "desktop")) });
+        latelyShutCounts = whole.concat([now.toDoCount, ForYouHolds.count]);
+        Qt.callLater(root.latelyShutTold);
+    }
+    // A turn after the row went out, so what taking it out queued has run
+    // and the notice alone is what's heard.
+    function latelyShutTold() {
+        Notices.history = [shutCritical(2), shutCritical(1)];
+        Qt.callLater(root.latelyShutHeard);
+    }
+    property var latelyShutCounts: []
+    function shutCritical(id) {
+        return { id: id, at: 1000 * id, app: "power", summary: `Critical ${id}`,
+            urgency: "critical", read: false };
+    }
+    function latelyShutHeard() {
+        const kept = Object.keys(now.givenGone).length;
+        Notices.history = [shutCritical(1)];
+        const [toDo, tray, toDoOut, trayOut] = latelyShutCounts;
+        const heard = [toDoOut - toDo, trayOut - tray, kept, now.toDoCount - toDo,
+            ForYouHolds.count - tray];
+        if (!tried(() => expect("shut, Desktop out is let go by a new critical notice, so that "
+            + "one read leaves the first counted",
+            JSON.stringify(heard) === "[-1,-1,0,0,0]", JSON.stringify(heard))))
+            return;
+        now.givenLeaves({});
+        Notices.history = [];
+        waiting = "";
         Qt.exit(0);
     }
 
@@ -3973,11 +4016,18 @@ ShellRoot {
     // back among Now's own rows with nothing read, and off For You's
     // count, home's and the margin's in-tray. The same notice waiting
     // keeps it out; a critical one that wasn't there brings it back, and
-    // that one read doesn't take it out again; u puts it back.
+    // that one read doesn't take it out again; the one it went out for
+    // said again in place with new words stays out, and raised again is
+    // back; u puts it back, though its notice was read since.
     function latelyRowGoesOut(toDo) {
-        const critical = (id, summary) => ({ id: id, at: Date.now() - id * 1000, app: "power",
+        const cameAt = Date.now();
+        const critical = (id, summary) => ({ id: id, at: cameAt - id * 1000, app: "power",
             summary: summary, urgency: "critical", read: false });
+        const readNow = notice => Object.assign({}, notice, { read: true, readHow: "read",
+            readAt: new Date().toISOString() });
         const wasHistory = Notices.history;
+        const wasLive = Notices.live;
+        const wasHeld = theLauncher.held;
         const wasOpenedAt = now.openedAt;
         const key = "on:waiting:desktop";
         now.openedAt = Number.POSITIVE_INFINITY;
@@ -3986,9 +4036,10 @@ ShellRoot {
         const above = () => now.waiting.verbs().find(row => row.key === key) ?? null;
         const below = () => now.everything().find(row => row.key === key) ?? null;
         // Whether it stands in For You, whether in Now's own rows, then For
-        // You's count, the tray's and the in-tray's own, and its row's side.
+        // You's count, the tray's and the in-tray's own, its row's side, and
+        // what home's row says.
         const says = () => [above() !== null, below() !== null, now.toDoCount, ForYouHolds.count,
-            inTray.value, inTray.active, now.waiting.side];
+            inTray.value, inTray.active, now.waiting.side, now.homeSays()];
         const steps = [says()];
         // Open from here, when none of Lately's rows leaves For You by itself.
         now.openedAt = Date.now() - 1000;
@@ -3997,37 +4048,104 @@ ShellRoot {
         expect("Desktop in For You says Clear It alone for d, with a way back for u",
             dReads === '["Clear It ending function"]', dReads);
         const cleared = above().operands()[0];
+        const unreadWas = Notices.marked;
         cleared.run();
         // Placed again as his next step asks, it stays where he put it.
         now.replaceLately();
         steps.push(says());
+        expect("Clear It asks for none of its notices to be read",
+            Notices.marked === unreadWas && below().side === "1 to read",
+            JSON.stringify([unreadWas, Notices.marked, below().side]));
         const belowReads = below()?.operands().length ?? -1;
         expect("in Now's own rows it says nothing for d", belowReads === 0, belowReads);
         // A critical notice that wasn't there: back, with both.
         Notices.history = [critical(2, "Disk full"), critical(1, "Battery at 5%")];
         steps.push(says());
         // That one read, the first still waits: it stays, let go when it came back.
-        Notices.history = [critical(1, "Battery at 5%")];
+        Notices.history = [readNow(critical(2, "Disk full")), critical(1, "Battery at 5%")];
         steps.push(says());
-        above().operands()[0].run();
+        // Where it doesn't stand in For You there's nothing to run, and the
+        // steps say so.
+        const clearIt = () => above()?.operands()[0]?.run();
+        clearIt();
+        steps.push(says());
+        // The one it went out for, said again in place, new words under
+        // the same id and time, is the same notice: it stays out, as one
+        // counting its minutes down must. Raised again, as one that tells
+        // something new is, it's one that wasn't there.
+        Notices.history = [readNow(critical(2, "Disk full")), critical(1, "Battery at 2%")];
+        steps.push(says());
+        Notices.history = [readNow(critical(2, "Disk full")),
+            Object.assign(critical(1, "Battery at 2%"), { raisedAt: cameAt })];
+        steps.push(says());
+        clearIt();
         steps.push(says());
         cleared.undo();
         steps.push(says());
         // Out with the to-do done, nothing is left to ask for him.
-        above().operands()[0].run();
+        clearIt();
         WaitingOnYou.now = [];
         steps.push(says());
-        const wanted = [[true, false, 2, 2, "2", true, "2 to do"],
-            [false, true, 1, 1, "1", true, "1 to do"],
-            [true, false, 3, 3, "3", true, "3 to do"],
-            [true, false, 2, 2, "2", true, "2 to do"],
-            [false, true, 1, 1, "1", true, "1 to do"],
-            [true, false, 2, 2, "2", true, "2 to do"],
-            [false, true, 0, 0, "0", false, "nothing now"]];
-        expect("Desktop taken out of For You with d stands in Now's rows, off every count, "
-            + "back on a new critical notice or on u",
+        const wanted = [[true, false, 2, 2, "2", true, "2 to do", "Battery at 5% \u00b7 1 more"],
+            [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
+            [true, false, 3, 3, "3", true, "3 to do", "Disk full \u00b7 2 more"],
+            [true, false, 2, 2, "2", true, "2 to do", "Battery at 5% \u00b7 1 more"],
+            [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
+            [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
+            [true, false, 2, 2, "2", true, "2 to do", "Battery at 2% \u00b7 1 more"],
+            [false, true, 1, 1, "1", true, "1 to do", "Sign In"],
+            [true, false, 2, 2, "2", true, "2 to do", "Battery at 2% \u00b7 1 more"],
+            [false, true, 0, 0, "0", false, "nothing now", ""]];
+        expect("Desktop taken out of For You with d stands in Now's rows, off every count "
+            + "and home's row, out still as its notice is said again in place, back on a "
+            + "critical notice new or raised again, or on u",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
+        // Taken out, then its notice read while the launcher is open: u
+        // puts it back in For You, where it stood when he pressed d, though
+        // nothing critical is left to place it. Standing under Now's own
+        // rows, where it went, or inside it, u leaves it where he is.
+        const stood = within => {
+            now.givenLeaves({});
+            Notices.history = [critical(1, "Battery at 5%")];
+            now.openedAt = Number.POSITIVE_INFINITY;
+            now.openedAt = Date.now() - 1000;
+            const spent = above().operands()[0];
+            const stands = [above() !== null];
+            spent.run();
+            Notices.history = [readNow(critical(1, "Battery at 5%"))];
+            stands.push(above() !== null);
+            theLauncher.held = within;
+            spent.undo();
+            stands.push(above() !== null);
+            theLauncher.held = wasHeld;
+            return JSON.stringify(stands);
+        };
+        const underNow = { row: { from: now, key: "on" } };
+        const inside = { row: { key: key, forYou: { source: "desktop" } } };
+        const forYou = { row: { from: now, key: "on:waitingOnYou" } };
+        const undone = [stood(wasHeld), stood([underNow]), stood([forYou, inside])];
+        expect("u puts Desktop back in For You though its notice was read since d, but not "
+            + "from under him while he stands under Now's rows, nor while inside it",
+            JSON.stringify(undone)
+                === '["[true,false,true]","[true,false,false]","[true,false,false]"]',
+            JSON.stringify(undone));
+        // Its card up, a notice isn't among what the count holds, so the
+        // row cleared then is kept by none: the card put away unread
+        // brings it back, rather than leave out one he may not have seen.
         now.givenLeaves({});
+        Notices.history = [critical(1, "Battery at 5%")];
+        now.openedAt = Number.POSITIVE_INFINITY;
+        now.openedAt = Date.now() - 1000;
+        Notices.live = { "1": {} };
+        above().operands()[0].run();
+        const carded = [above() !== null, below() !== null];
+        Notices.live = {};
+        carded.push(above() !== null, now.toDoCount, ForYouHolds.count);
+        expect("Desktop cleared while its notice's card was up goes, and is back once the "
+            + "card rests",
+            JSON.stringify(carded) === "[false,true,true,1,1]", JSON.stringify(carded));
+        now.givenLeaves({});
+        Notices.live = wasLive;
         Notices.history = wasHistory;
         WaitingOnYou.now = [];
         now.openedAt = wasOpenedAt;
@@ -4359,6 +4477,23 @@ ShellRoot {
                 && !keysOf(now.everything()).includes("on:slack")
                 && now.leadsTo("notices").length === 1,
             JSON.stringify([keysOf(inForYou()), now.leadsTo("notices").map(row => row.key)]));
+        // Slack's row is its piece's, which says acts of its own, and goes
+        // on d there too: Clear It, the one ending among them, takes it
+        // back to Now's rows and its notice off the count, and u undoes it.
+        const slackActs = inForYou().find(row => row.key === "on:slack").operands();
+        const slackClear = slackActs[slackActs.length - 1];
+        const slackCounted = now.toDoCount;
+        const slackWanted = ["Open It, Mark It Read, Clear It", 1, false, true, -1, true, 0];
+        const slackSays = [slackActs.map(act => act.name).join(", "),
+            slackActs.filter(act => act.act === "ending").length];
+        slackClear.run();
+        slackSays.push(keysOf(inForYou()).includes("on:slack"),
+            keysOf(now.everything()).includes("on:slack"), now.toDoCount - slackCounted);
+        slackClear.undo();
+        slackSays.push(keysOf(inForYou()).includes("on:slack"), now.toDoCount - slackCounted);
+        expect("Slack's row in For You goes on d by Clear It, off the count, and u puts it back",
+            JSON.stringify(slackSays) === JSON.stringify(slackWanted),
+            JSON.stringify(slackSays));
         // Slack's daemon answering, its notices stand for nothing in its
         // row, but a critical one still counts, so its row comes too.
         Facts.all = [lately("mail", "Ann", () => ran = "mail"), Object.assign(

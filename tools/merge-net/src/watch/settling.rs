@@ -599,11 +599,17 @@ impl<'a> Settler<'a> {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
+        // Each such line points its reader at a run to come, a round's
+        // or the job's in hand, so that run's end is said whatever was
+        // said of the test's run before. Until 7 December only the line
+        // for a job in hand forgot, and a round's run that ended as the
+        // one before did ended with no word.
         let unasked_until = |why: &str, then: &str| {
             self.state.say(&format!(
                 "the hold on {test} isn't asked of again now, though what was owed to it is \
                  given up, as {why}; {then}"
             ));
+            self.forget(test);
         };
         let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
         // Main's head as it was last fetched. This runs inside the
@@ -628,9 +634,6 @@ impl<'a> Settler<'a> {
             return unasked("its hold names no head its test failed at");
         };
         if self.holds(test) {
-            // The line points at that job, so its end is said whatever
-            // was said of the test's run before.
-            self.forget(test);
             return unasked("a job for the test is in hand already");
         }
         self.announce(
@@ -969,6 +972,30 @@ impl<'a> Settler<'a> {
             );
             return self.let_go(test, || Ok(()));
         }
+        // A failure owed to the hold is where its test last failed,
+        // though the hold doesn't say so until a write: a head that
+        // builds the test as that one does would run it, two VM runs a
+        // head for as long as a settle writes, to hear what the run
+        // before said. Its job is let go outside the write, which
+        // nothing here asks for, so the head after it isn't dropped
+        // behind a job that waits.
+        let owed = self.owed_at(test);
+        if let Some(like) = owed
+            .iter()
+            .find(|owed| *owed == newest || same_drv(world, newest, owed, test))
+        {
+            self.say_came_to_nothing(
+                &hold,
+                format!(
+                    "{test}'s run at {} is let go unrun, as {} builds it as {} does, where \
+                     it failed and its hold is owed that",
+                    short(newest),
+                    short(newest),
+                    short(like)
+                ),
+            );
+            return self.state.settled(test);
+        }
         // Each way the run ends without a pass or a failure is said: a
         // hold asked of again (`ask_again`) is said to run, and a run
         // let go with no word sent its reader to look for one. Each is
@@ -1024,9 +1051,35 @@ impl<'a> Settler<'a> {
     /// a round's pass at an older head could take the write first and
     /// clear the hold, and a net that left meanwhile owed nothing. One
     /// whose write fails keeps its job, to be taken up again.
+    ///
+    /// The job is let go outside the hold's write, where every other
+    /// is let go inside it (`let_go`): what it settled is written by
+    /// then or owed, which a net that leaves keeps on disk, and a job
+    /// that waited on the write stood in the way of the run at each
+    /// later head, a fix forward's among them, for as long as a settle
+    /// wrote. A head that builds the test as the one owed does is let
+    /// go unrun by what is owed (`forward`).
+    ///
+    /// A round can clear the hold while the run goes: nothing is owed
+    /// then, which is said, since the run was said to begin.
     fn failed_at_newest(&self, test: &str, newest: &str) -> Result<(), String> {
+        if self.state.hold_of(test).is_none() {
+            self.state.say(&format!(
+                "{test} failed at {}, which is written nowhere, as no hold on it stands now",
+                short(newest)
+            ));
+        }
         failed_while_held(self.state, self, test, newest)?;
         self.state.settled(test)
+    }
+
+    /// The heads `test`'s hold is owed a failure at, oldest owed first.
+    fn owed_at(&self, test: &str) -> Vec<String> {
+        lock(&self.unwritten)
+            .iter()
+            .filter(|owed| owed.test == test)
+            .map(|owed| owed.head.clone())
+            .collect()
     }
 
     /// Clear the hold on `test`, whose run at `newest` passed, as the
