@@ -1502,19 +1502,6 @@ async fn run_paced(
     let (claim, asked_before) = takeover::claimed(&store, &other.machine)
         .await
         .map_err(turned_away)?;
-    // A room rests its own dial only on a link a key proved
-    // (`node::resting_on_its_dial`), so one that can't say it was is
-    // dialled over, and says why here. Said for as long as the claim
-    // is held, and unsaid first: declared after it, it drops before.
-    let _proved = membership.proves().then(|| {
-        store.prove_claim(&other.machine).map_err(|error| {
-            said!(
-                "that a key proved {} couldn't be kept beside its claim, so a dial of its \
-                 own here may take this link over: {error}",
-                other.machine
-            );
-        })
-    });
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
     // ago that link was: it kept what it held within the hour of its
@@ -1786,31 +1773,16 @@ async fn run_paced(
     // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = takeover::superseded(&store, &other_machine, asked_before) => {
-            Err(taken_over_by_a_newer(&other_machine))
-        }
+        () = takeover::superseded(&store, &other_machine, asked_before) => Err(io::Error::new(
+            io::ErrorKind::ConnectionAborted,
+            format!("a newer link with {other_machine} took over"),
+        )),
         // Admitted no longer, as a machine held off since is, it leaves
         // as any link that ends does, so its machine reads out of reach.
         // Its look is kept apart, so the link's run is no larger for it.
         why = Box::pin(membership::withdrawn(membership)) => {
             Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
         }
-    };
-    // A newer link with the machine takes this one over at both its
-    // ends, and the far end, taken over there, closes: heard before
-    // this end's own look, that close read as a link that left or as
-    // a write that failed, and a room that rests on the dial that took
-    // its link over dialled again instead (round
-    // council-20261207T044104233-000062, F1, F5, F9). So a link whose
-    // far end went is read against the ask the once.
-    let result = match result {
-        ended
-            if far_end_went(&ended)
-                && takeover::asked_since(&store, &other_machine, asked_before) =>
-        {
-            Err(taken_over_by_a_newer(&other_machine))
-        }
-        result => result,
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
@@ -3592,42 +3564,6 @@ impl fmt::Display for TurnedAway {
 
 impl std::error::Error for TurnedAway {}
 
-/// A newer link with the same machine asked for its claim here, so this
-/// one let it go and ended, in the words that say which machine.
-#[derive(Debug)]
-struct TakenOver(String);
-
-impl fmt::Display for TakenOver {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for TakenOver {}
-
-/// Whether a link ended as its far end went: it left, or a read or
-/// a write of this end's met a stream the far end had closed. An
-/// error that says more than that, as one turned away does, is none.
-fn far_end_went(ended: &io::Result<Ending>) -> bool {
-    use io::ErrorKind::{BrokenPipe, ConnectionReset, UnexpectedEof};
-    match ended {
-        Ok(Ending::Left) => true,
-        Ok(Ending::HandedOver) => false,
-        Err(error) => {
-            error.get_ref().is_none()
-                && matches!(error.kind(), BrokenPipe | ConnectionReset | UnexpectedEof)
-        }
-    }
-}
-
-/// What a link ends with as a newer link with `machine` takes over.
-fn taken_over_by_a_newer(machine: &str) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::ConnectionAborted,
-        TakenOver(format!("a newer link with {machine} took over")),
-    )
-}
-
 /// `error`, which ended a link as it began, marked as ending it before
 /// it stood ([`never_stood`]); one that says no link came up at all
 /// ([`never_up`]) says so already and is left as it is.
@@ -3693,16 +3629,6 @@ pub fn never_stood(error: &io::Error) -> bool {
         || error
             .get_ref()
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
-}
-
-/// Whether a link that stood ended in `error` because a newer link with
-/// its machine took its claim here over: that machine's own dial, served
-/// here, or another way of this node's to it.
-#[must_use]
-pub fn taken_over(error: &io::Error) -> bool {
-    error
-        .get_ref()
-        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TakenOver>)
 }
 
 /// A living session's presence as last sent, judged by what of it far
@@ -20589,75 +20515,6 @@ mod tests {
         // Said at its keep, it isn't said again as its link ends.
         gone(ends.remove(0)).await;
         assert_eq!(unsaid().len(), 3, "once, at its keep or its end");
-    }
-
-    // A room rests its own dial only on a link that says a pinned key
-    // proved it (`node::resting_on_its_dial`), and the link is what
-    // says so: beside its claim, for as long as it holds it, where a
-    // key proved its far end, and never where a hello's word alone
-    // named it (round council-20261207T051611046-000064, F1, F7, F17).
-    #[tokio::test]
-    async fn a_link_says_a_key_proved_it_for_as_long_as_it_stands_and_only_where_one_did() {
-        let over = |store: Memory, keyed: bool| {
-            let (near, far) = tokio::io::duplex(1 << 16);
-            let (reading, writing) = tokio::io::split(near);
-            let end = tokio::spawn(async move {
-                let connection = connection(reading, writing);
-                if keyed {
-                    let proven = Proven {
-                        by: realm("skiff"),
-                        far: "tern".to_owned(),
-                    };
-                    run(store, &proven, connection, None, None).await
-                } else {
-                    run(store, &realm("skiff"), connection, None, None).await
-                }
-            });
-            (end, tokio::io::split(far))
-        };
-        let opening = [Frame::Hello(realm("tern").hello()), present("sak9fz")];
-        for keyed in [true, false] {
-            let skiff = Memory::default();
-            let (end, (far_reading, mut far_writing)) = over(skiff.clone(), keyed);
-            says(&mut far_writing, &opening).await;
-            until(&skiff, |store| !store.presences().is_empty()).await;
-            assert!(
-                skiff.claimed_here().contains("tern"),
-                "the link holds tern's claim"
-            );
-            assert_eq!(
-                skiff.claim_proved("tern").expect("a memory store says"),
-                keyed,
-                "said beside the claim where a key proved tern, and only there"
-            );
-            drop((far_reading, far_writing));
-            let _ = end.await;
-            assert!(
-                !skiff.claim_proved("tern").expect("a memory store says"),
-                "and unsaid as the link ends"
-            );
-        }
-
-        // Where it can't be kept the link stands all the same, and
-        // says in its log what a room beside may do about it.
-        let skiff = Memory::default();
-        skiff.fail_proofs(true);
-        let (_end, (_far_reading, mut far_writing)) = over(skiff.clone(), true);
-        says(&mut far_writing, &opening).await;
-        until(&skiff, |store| !store.presences().is_empty()).await;
-        skiff.fail_proofs(false);
-        assert!(
-            !skiff.claim_proved("tern").expect("a memory store says"),
-            "nothing says a key proved it"
-        );
-        assert!(
-            crate::lines::said()
-                .iter()
-                .any(|line| line
-                    .contains("that a key proved tern couldn't be kept beside its claim")),
-            "and the log says so: {:?}",
-            crate::lines::said()
-        );
     }
 
     /// Ends a link as its far end goes, and waits until it has left.
