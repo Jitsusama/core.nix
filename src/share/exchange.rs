@@ -26004,6 +26004,120 @@ mod tests {
         a_copy_written_apart_goes_beside("skiff", "kestrel");
     }
 
+    /// `lost`, holding kept.md no longer, and `other`, whose copy
+    /// written apart of it was put beside on `lost` over a link
+    /// between them ([`a_copy_written_apart_goes_beside`] holds that
+    /// it is): the two machines, the ends of that link, and the name
+    /// the copy is beside under.
+    fn with_a_copy_beside(
+        lost: &'static str,
+        other: &'static str,
+    ) -> ((Machine, Machine), (Exchange, Exchange), String) {
+        let (lost, other) = kept_unseen_by(lost, other, &["kept, and gone on with\n"]);
+        put_in_scratch(&other, "notes/kept.md", WRITTEN_APART);
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let mut names = notes_of(&lost).into_iter().map(|(name, _)| name);
+        let beside = names.find(|name| name != "kept.md" && name.starts_with("kept"));
+        ((lost, other), (near, far), beside.expect("put beside"))
+    }
+
+    /// What the other machine wrote of kept.md apart from the one
+    /// that holds it no longer ([`with_a_copy_beside`]).
+    const WRITTEN_APART: &str = "kept, and written apart\n";
+
+    /// What `near`'s sessions were told that names kept.md, since
+    /// they were last asked for.
+    fn told_of_kept(near: &mut Exchange) -> Vec<String> {
+        let told = near.findings().into_iter().map(|told| told.text);
+        told.filter(|text| text.contains("notes/kept.md")).collect()
+    }
+
+    // The two don't settle while the file is held no longer, so each
+    // later write on the other machine is put beside in its turn,
+    // and told as the first was, naming where it is: a copy that
+    // came untold would stand where no session knew to look.
+    #[test]
+    fn each_later_write_of_a_copy_beside_is_put_beside_and_told_where() {
+        const LATER: &str = "written apart, and then again\n";
+        let ((lost, other), (mut near, mut far), first) = with_a_copy_beside("skiff", "kestrel");
+        assert_eq!(told_of_kept(&mut near).len(), 1, "told of the first");
+        put_in_scratch(&other, "notes/kept.md", LATER);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let notes = notes_of(&lost);
+        let later = notes.iter().find(|(_, text)| text == LATER);
+        let (later, _) = later.expect("the later write is beside too");
+        assert!(later != "kept.md" && *later != first, "{notes:?}");
+        let told = told_of_kept(&mut near);
+        assert_eq!(told.len(), 1, "told of it once: {told:?}");
+        assert!(told[0].contains(later.as_str()), "and where: {told:?}");
+    }
+
+    // What the sessions are told to do with a copy beside a file
+    // held no longer: copied into place as it is, it is the file on
+    // both machines, and nothing more goes beside.
+    #[test]
+    fn a_copy_beside_copied_into_place_as_it_is_stands_on_both() {
+        let key = "scratch/notes/kept.md";
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            let before = (notes_of(&lost).len(), notes_of(&other).len());
+            put_in_scratch(&lost, "notes/kept.md", WRITTEN_APART);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&lost, &other] {
+                assert_eq!(
+                    note_of(machine, "kept.md").as_deref(),
+                    Some(WRITTEN_APART),
+                    "the file on {}",
+                    machine.name
+                );
+            }
+            assert_eq!(
+                (notes_of(&lost).len(), notes_of(&other).len()),
+                (before.0 + 1, before.1),
+                "with nothing more put beside on either"
+            );
+            let ledger = lost.places.ledgers().read(QUEST).expect("its ledger");
+            assert!(
+                ledger.files.contains_key(key) && !ledger.away.contains_key(key),
+                "held again on {}, and kept as taken away no longer",
+                lost.name
+            );
+        }
+    }
+
+    // The other machine deletes its file after its copy went beside
+    // here, and the file is then written here: a deletion gives way
+    // to a write, so that write is the file on both machines.
+    #[test]
+    fn a_file_written_here_after_the_other_machine_deleted_its_own_stands_on_both() {
+        const AFTER: &str = "written after it was deleted there\n";
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            fs::remove_file(scratch_of(&other, "notes/kept.md")).expect("deleted there");
+            talk(&mut near, &mut far);
+            put_in_scratch(&lost, "notes/kept.md", AFTER);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&lost, &other] {
+                assert_eq!(
+                    note_of(machine, "kept.md").as_deref(),
+                    Some(AFTER),
+                    "the file on {}, {} having held it no longer",
+                    machine.name,
+                    lost.name
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
