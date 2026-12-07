@@ -58,7 +58,10 @@ use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Reply, Response, View};
 use crate::{daemon, forage};
 
 pub(super) mod cells;
+mod marked;
 mod open;
+
+pub(crate) use marked::{Mark, mark_here};
 
 #[cfg(test)]
 mod tests;

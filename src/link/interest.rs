@@ -22,8 +22,10 @@
 //!   when one of those does.
 //!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
-//! sessions' groups, so it can make any session wanted. The fence is
-//! the one thing kept from it, wanted or not.
+//! sessions' groups, so it can make any session wanted. Two things are
+//! kept from it, wanted or not: the fence, and what a session on a
+//! quest kept home says in its own words ([`Reads::Home`]), which a
+//! worker's want opens only where the person gave it that quest.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -174,24 +176,101 @@ fn within(inner: &str, outer: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-/// `body` as a worker reads it: but for the [`LAUNCHER`]'s fields where
-/// it is `wanted`, and else cut to its [`STUB`] fields, without its
-/// fence ([`UNTOLD`]) either way.
+/// The fields a stub of a session on a quest kept home keeps
+/// ([`Reads::Home`]): who the session is, where a word reaches it and
+/// what routes, stops, wakes and carries it, each an id, a name of
+/// the mesh's or a time. Every other field of a [`STUB`] is the
+/// session's own words, which of such a quest may be the matter
+/// itself: its window's `title`, the line it tells its peers of its
+/// work (`worksOn`), the `subjects` the node's hubs are made of, what
+/// it asks its person (`wants`), and the folder it runs in (`cwd`).
+/// So a need asked on a worker finds no such session by what it works
+/// on, which is the mark's own meaning, and a field added to a stub
+/// goes to no such stub until it is named here.
+pub const HOME: [&str; 18] = [
+    "session",
+    "machine",
+    "addresses",
+    "groups",
+    "stops",
+    "driven",
+    "wake",
+    "state",
+    "busy",
+    "since",
+    "at",
+    "quest",
+    "owns",
+    "orchestratedBy",
+    "stewardedBy",
+    "orchestrates",
+    "joined",
+    "signsSince",
+];
+
+/// The quest `body` says its session works on: its `quest`, or, of a
+/// presence from before presences said theirs, the first quest among
+/// what it `owns`, as the node reads a session's quest.
 #[must_use]
-pub fn cut(body: &Value, wanted: bool) -> Value {
+pub fn quest_of(body: &Value) -> Option<&str> {
+    body["quest"]
+        .as_str()
+        .or_else(|| strings(&body["owns"]).find(|owned| owned.starts_with("QEST-")))
+}
+
+/// How far a worker reads a session of the machine that tells it.
+/// Whoever cuts says which, so nothing here reads a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reads {
+    /// Whole, but for the [`LAUNCHER`]'s fields: one of its own
+    /// sessions works in that session's quest, or for it
+    /// ([`Interest::wants`]).
+    Whole,
+    /// As who the session is: its [`STUB`] fields.
+    Stub,
+    /// As a stub of a session whose quest keeps its documents home on
+    /// the machine that tells of it, where the quest's title may be
+    /// the matter itself (the person's steward, 7 December 2026):
+    /// its [`HOME`] fields alone, none of them its own words. Its
+    /// quest's id stays, and its addresses and groups.
+    Home,
+}
+
+impl Reads {
+    /// How far a worker reads a session: whole where it is `wanted`,
+    /// and else as a stub, which names no quest kept `home`.
+    #[must_use]
+    pub const fn of(wanted: bool, home: bool) -> Self {
+        match (wanted, home) {
+            (true, _) => Self::Whole,
+            (false, true) => Self::Home,
+            (false, false) => Self::Stub,
+        }
+    }
+
+    /// Whether a body's field `name` is read.
+    fn takes(self, name: &str) -> bool {
+        match self {
+            Self::Whole => !LAUNCHER.contains(&name) && name != UNTOLD,
+            Self::Stub => STUB.contains(&name),
+            Self::Home => HOME.contains(&name),
+        }
+    }
+}
+
+/// `body` as a worker reads it, as far as `reads` says: but for the
+/// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those
+/// of them a quest kept home leaves ([`HOME`]), without its fence
+/// ([`UNTOLD`]) each way.
+#[must_use]
+pub fn cut(body: &Value, reads: Reads) -> Value {
     let Some(fields) = body.as_object() else {
         return body.clone();
     };
     Value::Object(
         fields
             .iter()
-            .filter(|(name, _)| {
-                if wanted {
-                    !LAUNCHER.contains(&name.as_str()) && name.as_str() != UNTOLD
-                } else {
-                    STUB.contains(&name.as_str())
-                }
-            })
+            .filter(|(name, _)| reads.takes(name))
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect(),
     )
@@ -203,27 +282,28 @@ pub fn cut(body: &Value, wanted: bool) -> Value {
 /// cut before it.
 #[derive(Debug, Default)]
 pub struct Cuts {
-    /// Each session's body, whether it was wanted, and what was cut of it.
-    cut: BTreeMap<String, (Arc<Value>, bool, Arc<Value>)>,
+    /// Each session's body, how far it was read, and what was cut of it.
+    cut: BTreeMap<String, (Arc<Value>, Reads, Arc<Value>)>,
 }
 
 impl Cuts {
-    /// What a worker reads of `session`'s `body`, whole where `wanted`.
-    pub fn of(&mut self, session: &str, body: &Arc<Value>, wanted: bool) -> Arc<Value> {
+    /// What a worker reads of `session`'s `body`, as far as `reads`
+    /// says.
+    pub fn of(&mut self, session: &str, body: &Arc<Value>, reads: Reads) -> Arc<Value> {
         if let Some((last, was, kept)) = self.cut.get(session)
             && Arc::ptr_eq(last, body)
-            && *was == wanted
+            && *was == reads
         {
             return Arc::clone(kept);
         }
-        let now = cut(body, wanted);
+        let now = cut(body, reads);
         let kept = match self.cut.get(session) {
             Some((_, _, before)) if **before == now => Arc::clone(before),
             _ => Arc::new(now),
         };
         self.cut.insert(
             session.to_owned(),
-            (Arc::clone(body), wanted, Arc::clone(&kept)),
+            (Arc::clone(body), reads, Arc::clone(&kept)),
         );
         kept
     }
@@ -337,7 +417,7 @@ mod tests {
     #[test]
     fn a_wanted_session_goes_whole_but_for_the_launchers_fields() {
         assert_eq!(
-            cut(&body(), true),
+            cut(&body(), Reads::Whole),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
                 "worksOn": "much", "wake": {}, "driven": true,
@@ -350,7 +430,7 @@ mod tests {
     #[test]
     fn a_stub_keeps_what_routing_carries_and_wakes_read() {
         assert_eq!(
-            cut(&body(), false),
+            cut(&body(), Reads::Stub),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
                 "worksOn": "much", "wake": {}, "driven": true,
@@ -366,11 +446,11 @@ mod tests {
         let ticked = Arc::new(json!({"session": "s", "usage": {"turns": 2}}));
         let moved = Arc::new(json!({"session": "s", "state": "busy", "doing": "x"}));
 
-        let a = cuts.of("s", &first, true);
-        let again = cuts.of("s", &first, true);
-        let b = cuts.of("s", &ticked, true);
-        let c = cuts.of("s", &moved, true);
-        let d = cuts.of("s", &moved, false);
+        let a = cuts.of("s", &first, Reads::Whole);
+        let again = cuts.of("s", &first, Reads::Whole);
+        let b = cuts.of("s", &ticked, Reads::Whole);
+        let c = cuts.of("s", &moved, Reads::Whole);
+        let d = cuts.of("s", &moved, Reads::Stub);
 
         assert!(Arc::ptr_eq(&a, &again), "the same body, the same cut");
         assert!(
@@ -392,12 +472,12 @@ mod tests {
         // nothing a worker reads, whole or as a stub.
         let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
         let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
-        for wanted in [true, false] {
-            let before = cuts.of("f", &loose, wanted);
-            let after = cuts.of("f", &strict, wanted);
+        for reads in [Reads::Whole, Reads::Stub, Reads::Home] {
+            let before = cuts.of("f", &loose, reads);
+            let after = cuts.of("f", &strict, reads);
             assert!(
                 Arc::ptr_eq(&before, &after),
-                "a fence moving alone made a new cut (wanted: {wanted})"
+                "a fence moving alone made a new cut ({reads:?})"
             );
         }
     }
