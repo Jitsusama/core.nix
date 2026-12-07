@@ -115,15 +115,28 @@ onLinux {
     let
       home = account graphical;
       # The theme, which is all of the account's own the portal reads, and
-      # what kitty and niri are set up by.
-      files = lib.filterAttrs (
-        name: _:
-        name == "jitsusama/theme.json"
-        || lib.any (folder: lib.hasPrefix folder name) [
-          "kitty/"
-          "niri/"
-        ]
-      ) home.xdg.configFile;
+      # what kitty and niri are set up by. A loaded builder can hold a
+      # key's release back past niri's repeat delay, and kitty then repeats
+      # the key: one s of a search was typed twice. Nothing here holds a
+      # key, so none repeats.
+      files =
+        lib.filterAttrs (
+          name: _:
+          name == "jitsusama/theme.json"
+          || lib.any (folder: lib.hasPrefix folder name) [
+            "kitty/"
+            "niri/"
+          ]
+        ) home.xdg.configFile
+        // {
+          "niri/keyboard.kdl".source = pkgs.writeText "keyboard.kdl" ''
+            input {
+                keyboard {
+                    repeat-delay 60000
+                }
+            }
+          '';
+        };
       inherit (pkgs) mesa;
     in
     pkgs.runCommand "portal-takes-keys-in-kitty-on-niri"
