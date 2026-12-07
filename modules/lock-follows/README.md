@@ -8,4 +8,6 @@ merges it once `merge-net ready` passes there, with no person reading it. A head
 failed is marked beside the record (`gated/HEAD`) and gated again once that file is removed;
 a gate that judged nothing is tried again on the next run: with no bound where no builder
 answered or nowhere took it, and four times where its command couldn't be run or a signal
-ended it, after which the head is marked as failed too.
+ended it, after which the head is marked as failed too. Each such run is counted as it
+begins, so one the unit's stop ended is counted, and a VM test's are counted apart from the
+gate's and from each other's.

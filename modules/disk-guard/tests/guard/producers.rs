@@ -195,12 +195,15 @@ fn a_survey_that_offers_a_command_drops_what_was_said_though_it_isnt_run() {
 /// is asked for in the file it answers with, and a nearly full
 /// configuration whose podman source runs it over `storage`.
 fn podman_noting(home: &Home, storage: &Path) -> (std::path::PathBuf, disk_guard::config::Config) {
-    use std::os::unix::fs::PermissionsExt;
     let marker = home.root.join("ran");
     let podman = home.root.join("podman");
-    let script = format!("#!/bin/sh\necho \"$@\" >> {}\n", marker.display());
-    fs::write(&podman, script).unwrap();
-    fs::set_permissions(&podman, fs::Permissions::from_mode(0o755)).unwrap();
+    // Waited for, since run while another test's fork still holds it
+    // open it fails as busy, and the wait's own run notes nothing.
+    let noting = format!(
+        "[ \"$1\" = --are-you-busy ] && exit 0\necho \"$@\" >> {}\n",
+        marker.display()
+    );
+    crate::garbage::script(&podman, &noting);
     let mut config = nearly_full(home);
     config.sources.insert(
         "podman".to_owned(),
@@ -405,5 +408,93 @@ fn a_rest_kept_for_a_producer_no_longer_configured_is_forgotten() {
         (&memory["unrun"]["old"], &memory["unrun_why"]["old"]),
         (&Value::Null, &Value::Null),
         "a rest for a producer no longer configured was kept: {memory}"
+    );
+}
+
+/// A whole survey says what keeps each command from running as it finds
+/// it, whatever the cause, and takes back what is so no longer: only an
+/// offer dropped the words, so a command held by a keep, the keep let
+/// go and its folder gone since, was said to be held by that keep for
+/// good, and one never offered for its folder said nothing at all.
+/// podman's prunes say so under the names their offers go by. The
+/// folder back, the survey offers the command, it runs and the words
+/// go. The scratch folder keeps the disk watched while the command's is
+/// gone. Two passes with nothing to take rest the disk six hours, and
+/// rests count from when a pass really ended, so each step after one
+/// leaves ten seconds for it.
+#[test]
+fn a_whole_survey_says_what_now_keeps_a_command_from_running() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let (_, mut config) = podman_noting(&home, &home.root.join("no-storage"));
+    let marker = home.root.join("gc-ran");
+    let source = band_run(&marker, &cache, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let said = |memory: &Value| {
+        ["gc", "podman", "podman:unused"]
+            .map(|name| memory["unrun_why"][name].as_str().map(str::to_owned))
+    };
+    let gone = || Some("its folder gone".to_owned());
+    let memory = home.memory();
+    assert_eq!(
+        said(&memory),
+        [Some(held_by(&kept)), gone(), gone()],
+        "a whole survey didn't say what kept each command from running: {memory}"
+    );
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    fs::remove_dir_all(&cache).unwrap();
+    guard.step(&after(start, 70.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(&marker), said(&memory)),
+        (0, [gone(), gone(), gone()]),
+        "a command whose keep was let go and whose folder went is still said to be held \
+         by the keep: {memory}"
+    );
+    fs::create_dir_all(&cache).unwrap();
+    guard.step(&after(start, 70.0 + 21_610.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(&marker), said(&memory)),
+        (1, [None, gone(), gone()]),
+        "a command whose folder is back didn't run, or is still said not to: {memory}"
+    );
+}
+
+/// A command several keeps hold says the first by name and how many
+/// more, so letting one go isn't thought to free it; and a kept
+/// folder's name is said with what would break a line of the log
+/// escaped, since a person names it.
+#[test]
+fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("a\nb")).unwrap();
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &cache, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let start = wall().floor();
+    for kept in ["a\nb", "inner"] {
+        keep(&state, &cache.join(kept), "the only copies", start).unwrap();
+    }
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        memory["unrun_why"]["gc"].as_str(),
+        Some(format!("held by the keep on {}/a\\nb and 1 more", cache.display()).as_str()),
+        "a command two keeps hold didn't say so on one line: {memory}"
     );
 }

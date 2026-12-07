@@ -1299,10 +1299,13 @@ onLinux {
   # new work off the one machine the watch holds one fewer of, in a file
   # of its own folder that the home realm's node alone is told to read.
   # A machine told nothing runs no loop and its node reads no file, and
-  # one told to where no loop can run is refused.
+  # one told to where no loop can run is refused. The loop's folder is in
+  # the node's state folder, so the loop waits for that folder's move as
+  # the node does, and a further realm named pack, whose node would keep
+  # its state in the loop's folder, is refused beside the loop.
   mycelium-packs-only-where-told =
     holds "mycelium-packs-only-where-told"
-      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, or one told to off Linux or in no realm isn't refused."
+      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, one told to off Linux or in no realm isn't refused, the loop may start before the node's state folder has moved into its own tree, or a further realm named pack isn't refused beside the loop."
       (
         let
           told = {
@@ -1319,6 +1322,23 @@ onLinux {
             lib.any (
               one: !one.assertion && lib.hasInfix "jitsusama.mycelium.packs " one.message
             ) home.assertions;
+          # The units the move of the node's state folder into a tree of
+          # its own comes before, the loop's folder being in it.
+          movedBefore = home: home.jitsusama.subvolumes.folders.".local/state/mycelium".before;
+          # A further realm named as the loop's folder, whose node would
+          # keep its state in it.
+          sharing =
+            home:
+            lib.any (one: !one.assertion && lib.hasInfix "names a realm pack" one.message) home.assertions;
+          packingBeside = linux (
+            both
+            // told
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          );
         in
         lib.hasSuffix "/bin/mycelium --realm home pack --cordon ${file} --follow" (
           toString loop.Service.ExecStart
@@ -1330,6 +1350,20 @@ onLinux {
         && reads units.mycelium
         && !(lib.hasInfix "--cordon" (toString units.mycelium-other.Service.ExecStart))
         && !refused packing
+        && lib.elem "packs-paid-machines.service" (movedBefore packing)
+        && !(lib.elem "packs-paid-machines.service" (movedBefore bothOn))
+        && sharing packingBeside
+        && !sharing packing
+        && !sharing (
+          linux (
+            both
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          )
+        )
         # No unit of the agents' slice named as a realm's node is.
         && !(units ? mycelium-pack)
         && !(units ? mycelium-packs)
@@ -2126,6 +2160,8 @@ onLinux {
           (toString
             (linux (links // { declares = declaring; })).systemd.user.services.mycelium.Service.ExecStart
           )
+          # The node of a machine told to pack, which reads its loop's file.
+          (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
         ]
       );
       # Each flag of a line, with whether a value follows it there.
@@ -4685,7 +4721,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't take a lend saying a prefix alone as that prefix or lend a machine by the longest prefix that starts its name, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -4852,10 +4888,16 @@ onLinux {
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
           source = builtins.readFile "${self.inputs.mycelium}/src/lend/lender/mod.rs";
           lines = lib.splitString "\n" source;
-          # Whether the lender's lines hold the first of WANTED, and the rest
-          # in order within SIZE lines after it.
-          reads =
-            size: wanted:
+          # The lender's file that says whom a lend is for, which holds
+          # the struct each lend is read as.
+          saying = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/named.rs"
+          );
+          reads = readsIn lines;
+          # Whether LINES hold the first of WANTED, and the rest in order
+          # within SIZE lines after it.
+          readsIn =
+            lines: size: wanted:
             let
               at = lib.lists.findFirstIndex (line: line == lib.head wanted) null lines;
               follows =
@@ -4895,6 +4937,24 @@ onLinux {
             && reads 12 [
               "    fn written(&self) -> Result<Written, Refusal> {"
               "        self.read().map_err(|why| {"
+            ];
+          # The lender reads each lend as VmSaid, the struct the scan
+          # reads, takes one saying a prefix alone as that prefix, and
+          # lends a machine by the longest prefix that starts its name:
+          # the rule lend.nix's words and home.nix's assertion say.
+          says =
+            readsIn saying 1 [
+              "#[serde(try_from = \"VmSaid\")]"
+              "pub(super) struct Vm {"
+            ]
+            && readsIn saying 3 [
+              "    fn try_from(said: VmSaid) -> Result<Self, Self::Error> {"
+              "            (Some(prefix), None) => Whom::Prefix(prefix),"
+            ]
+            && readsIn saying 24 [
+              "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
+              "                Whom::Prefix(prefix) if machine.starts_with(prefix.as_str()) => Some((prefix, vm)),"
+              "        let Some(longest) = starting().map(|(prefix, _)| prefix.len()).max() else {"
             ];
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
@@ -4994,9 +5054,12 @@ onLinux {
                 defaulted = map (one: one.name) (lib.filter (one: marking one.at == attribute) fieldsRead);
                 read = lib.listToAttrs (map (one: { inherit (one) name value; }) fieldsRead);
               };
-          fields = scan lines;
+          # Each struct's lines: a lend's own where the lender says whom it
+          # is for, every other in the lender's own file.
+          linesOf = struct: if struct == "VmSaid" then saying else lines;
+          fields = struct: scan (linesOf struct) struct;
           named = struct: lib.attrNames (fields struct);
-          defaults = struct: (structScan lines struct).defaulted or [ ];
+          defaults = struct: (structScan (linesOf struct) struct).defaulted or [ ];
           # A struct laid out as the lender's are, which the scan reads,
           # and with each change that has serde read it otherwise, or that
           # the scan can't read, in place of its line AT.
@@ -5145,8 +5208,11 @@ onLinux {
               vms = "Vec<Vm>";
               budgets = "BTreeMap<String, Budget>";
             };
-            Vm = {
-              prefix = "String";
+            # A lend says a prefix or one machine's whole name, so each is
+            # optional; core writes the prefix alone.
+            VmSaid = {
+              prefix = "Option<String>";
+              name = "Option<String>";
               budget = "String";
               also = "Vec<String>";
               requests_a_day = "u64";
@@ -5553,7 +5619,9 @@ onLinux {
         && lib.all (lines: scan lines "Vm" == plainFields) endedVms
         && lib.all (refusedFor (lines: structScan lines "Vm")) unread
         && named "Written" == lib.attrNames lending
-        && named "Vm" == lib.attrNames vm
+        && says
+        # Core writes every field of a lend but `name`: it lends by prefix.
+        && named "VmSaid" == lib.sort lib.lessThan (lib.attrNames vm ++ [ "name" ])
         && named "Budget" == lib.attrNames lending.budgets.models
         && named "Price" == lib.attrNames lending.budgets.models.prices.a-model
         # The module leaves out a budget's prices where it has none, and

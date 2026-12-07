@@ -154,8 +154,9 @@ impl Guard {
     }
 
     /// Each of `names` its survey offered nothing among `offers`, with
-    /// why: the keep the survey held it by, or else what its folder
-    /// says as it stands (`crate::survey::unoffered`).
+    /// why, as the survey found it: the keep that held it off, or what
+    /// its folder was. One the survey has no word for is rested all the
+    /// same, or the look would survey it each minute.
     fn unoffered(&mut self, names: &[String], offers: &[Offer]) -> Vec<(String, String)> {
         let offered = |name: &String| {
             offers.iter().any(|offer| match &offer.action {
@@ -163,17 +164,14 @@ impl Guard {
                 _ => false,
             })
         };
-        let held: std::collections::BTreeMap<String, String> =
-            std::mem::take(&mut self.held).into_iter().collect();
+        let mut found = std::mem::take(&mut self.unoffered);
         names
             .iter()
             .filter(|name| !offered(name))
-            .filter_map(|name| match self.config.sources.get(name) {
-                Some(Source::Producer { path, .. }) => {
-                    let folder = || crate::survey::unoffered(path);
-                    Some((name.clone(), held.get(name).cloned().unwrap_or_else(folder)))
-                }
-                _ => None,
+            .map(|name| {
+                let why = found.remove(name);
+                let why = why.unwrap_or_else(|| "its survey offering it nothing".to_owned());
+                (name.clone(), why)
             })
             .collect()
     }

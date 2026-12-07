@@ -39,7 +39,7 @@ in
         where no other machine takes it. So it empties as its sessions
         end. It moves no session and
         stops no machine, names one machine at most, no more than one
-        in ten minutes, and a machine it named is taken up again ten
+        in ten minutes, and a machine it named is taken up again five
         minutes after the loop stops. Each minute it prints what it
         decided and why, which the journal keeps (journalctl --user -u
         packs-paid-machines). It reads what `mycelium-balance` kept and
@@ -49,7 +49,7 @@ in
         on Linux no switch restarts the node: restart it too
         (systemctl --user restart mycelium). To stop, set it false and
         switch, which stops the loop; the node goes on reading a file
-        nothing writes, which names no machine once ten minutes old.
+        nothing writes, which names no machine once five minutes old.
         Linux only, and only in a realm: set elsewhere it is refused,
         rather than taken and never run. Off, nothing acts.
       '';
@@ -63,6 +63,11 @@ in
 
   # Whether it is set where no loop can run.
   unheeded = cfg.packs && !on;
+
+  # Whether a further realm is named as the loop's folder is: that
+  # realm's node keeps its state in the folder of its name beside the
+  # home realm's, which is the one the loop keeps its file in.
+  shared = on && cfg.alsoJoins ? pack;
 
   # The words that tell the home realm's node to read the loop's file.
   args = lib.optionals on [

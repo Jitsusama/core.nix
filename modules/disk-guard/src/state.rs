@@ -60,11 +60,13 @@ pub struct Memory {
     pub unrun: std::collections::BTreeMap<String, f64>,
     /// Why each command its last survey offered nothing didn't run, by
     /// the name its offer goes by: a producer in `unrun`, or one a
-    /// whole survey held off for a keep, podman's prunes among them,
-    /// which isn't rested. What the guard's log said when it last
+    /// whole survey offered nothing, podman's prunes among them, which
+    /// isn't rested. The survey's own word, the keep that held it or
+    /// what its folder was. What the guard's log said when it last
     /// changed, kept so a guard started meanwhile doesn't say it again,
     /// and so it can be read here once the log is gone; it goes when a
-    /// whole or a producers' survey next offers the command. Apart from
+    /// whole or a producers' survey next offers the command, and a
+    /// whole survey replaces it with what it finds now. Apart from
     /// `unrun`, so a guard from before it was kept reads that as it did.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub unrun_why: std::collections::BTreeMap<String, String>,
