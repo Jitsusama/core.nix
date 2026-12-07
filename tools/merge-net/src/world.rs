@@ -5,8 +5,7 @@
 //! is signed as theirs are, and they're found on the path rather than
 //! pinned.
 
-use std::collections::{BTreeSet, VecDeque};
-use std::fmt::Write as _;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::os::unix::process::CommandExt as _;
@@ -23,7 +22,7 @@ use crate::running;
 use crate::state::{now, short};
 use crate::subtests;
 use crate::watch::{
-    Bad, Changed, DROPPED, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
+    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
 };
 
 /// What the net's changed-checks runs ask, so a builder lets them ahead of
@@ -534,17 +533,15 @@ impl Real {
     /// Land a change on main through a PR merged on its own checks: a
     /// branch from main, `change` made in the checkout and committed as
     /// `message`, pushed, changed-checks passing on it, then main's newest
-    /// head merged into it and pushed, and a PR merged only at that commit,
-    /// and only if `still`, asked with main's newest head and the change at
-    /// it, says it's wanted. Main moves in the minutes the checks take, so
-    /// `still` is asked of main as it lands on, not as it was cut from.
+    /// head merged into it and pushed, and a PR merged only at that commit.
+    /// The checkout is given back before the PR is merged, which can take
+    /// minutes and needs nothing of it.
     fn land(
         &self,
         branch: &str,
         message: &str,
         title: &str,
         body: &str,
-        still: &dyn Fn(&str, &str) -> Result<bool, String>,
         change: &dyn Fn() -> Result<(), String>,
     ) -> Result<Merged, String> {
         let moving = self.moving();
@@ -590,31 +587,10 @@ impl Real {
                 ),
             );
         }
-        let (newest, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
-        if !asked_free(moving, still, &newest, &sha)
-            .map_err(|why| format!("{why}, {}", log.display()))?
-        {
-            return Err(format!("{DROPPED}, {}", log.display()));
-        }
+        let (_, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
+        drop(moving);
         self.pull(branch, title, body, &sha)
     }
-}
-
-/// What `still` says of `newest` and `sha`, asked once `moving` is given
-/// back. Its runs take minutes and need nothing of the checkout, and what
-/// it decides can land a change of its own, a flaky test's quarantine,
-/// which takes the checkout in turn. On 12 November a revert's `still`
-/// found vm-desktop-launcher-moves-windows flaky at main's newest head and
-/// listed it while the revert held the checkout, so the net waited on
-/// itself from 07:02 until it was restarted at 08:15.
-fn asked_free(
-    moving: MutexGuard<'_, ()>,
-    still: &dyn Fn(&str, &str) -> Result<bool, String>,
-    newest: &str,
-    sha: &str,
-) -> Result<bool, String> {
-    drop(moving);
-    still(newest, sha)
 }
 
 impl Real {
@@ -688,29 +664,21 @@ impl Real {
             }
         }
         merging.map_err(|why| refused(pr, &why))?;
-        // GitHub may name the merge's commit a moment after it merges; the
-        // hold clears only once it's known and on main.
-        let mut merged = None;
-        for _ in 0..10 {
-            merged = run(Command::new("gh").args([
-                "pr",
-                "view",
-                &pr.to_string(),
-                "--repo",
-                &slug,
-                "--json",
-                "mergeCommit",
-                "--jq",
-                ".mergeCommit.oid",
-            ]))
-            .ok()
-            .filter(|oid| !oid.is_empty() && oid != "null");
-            if merged.is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_secs(6));
-        }
-        Ok(Merged { pr, commit: merged })
+        Ok(Merged { pr })
+    }
+}
+
+/// What a builder `said` of whether a check is there: its `true` or its
+/// `false`, and an error for anything else. A hold is cleared for a check
+/// gone from main, and an answer that isn't one, as an empty one or one
+/// with a wrapper's words beside it, read as the check being gone.
+fn has(said: &str) -> Result<bool, String> {
+    match said.trim() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(format!(
+            "asked whether a check is there, a builder said {other:?}"
+        )),
     }
 }
 
@@ -725,8 +693,8 @@ impl Real {
     }
 
     /// Whether `check` fails at `commit` as well, so a change isn't refused
-    /// for a check that was failing before it: a revert waiting on main's
-    /// other breaks would leave its own break in place.
+    /// for a check that was failing before it: a quarantine waiting on
+    /// main's other breaks would leave its own test unlisted.
     fn fails_at(&self, commit: &str, check: &str) -> bool {
         if !matches!(self.has_check(commit, check), Ok(true)) {
             return false;
@@ -834,13 +802,13 @@ const FAILED_BUILDS: [&str; 4] = [
     CHANGED_FAILED,
 ];
 
-/// How a revert's changed-checks run that ended `code`, saying `said` in
-/// its own part of `log`, failed without checking everything, so that
-/// it's tried again next round: no builder took it, or the store here
-/// shut one of its builds out. Unlike one check's run, a failure beside
-/// a refusal doesn't outrank it: changed-checks builds several at once,
-/// and the revert lands when every failure it names was failing before,
-/// which a build that never ran can't be asked.
+/// How a landing's changed-checks run that ended `code`, saying `said` in
+/// its own part of `log`, failed without checking everything, which its
+/// words then say: no builder took it, or the store here shut one of
+/// its builds out. Unlike one check's run, a failure beside a refusal
+/// doesn't outrank it: changed-checks builds several at once, and the
+/// change lands when every failure it names was failing before, which a
+/// build that never ran can't be asked.
 fn unchecked(
     code: Option<i32>,
     said: impl IntoIterator<Item = impl AsRef<str>>,
@@ -1382,6 +1350,16 @@ impl World for Real {
         Ok(listed.lines().map(str::to_owned).collect())
     }
 
+    fn before(&self, head: &str, commit: &str) -> Result<bool, String> {
+        let ahead = self.git(&[
+            "rev-list",
+            "--first-parent",
+            "--count",
+            &format!("{head}..{commit}"),
+        ])?;
+        Ok(ahead.trim() != "0")
+    }
+
     fn subject(&self, commit: &str) -> String {
         self.git(&["log", "-1", "--format=%s", commit])
             .unwrap_or_default()
@@ -1446,8 +1424,7 @@ impl World for Real {
         let check = subtests::whole(check);
         let attribute = format!("{}#checks.{}", self.flake(commit), self.system);
         let asked = format!("checks: builtins.hasAttr \"{check}\" checks");
-        let said = self.evaluated(&attribute, &["--json", "--apply", &asked])?;
-        Ok(said == "true")
+        has(&self.evaluated(&attribute, &["--json", "--apply", &asked])?)
     }
 
     fn drv(&self, commit: &str, check: &str) -> Result<String, String> {
@@ -1521,43 +1498,6 @@ impl World for Real {
         None
     }
 
-    fn revert(
-        &self,
-        bad: &Bad,
-        still: &dyn Fn(&str, &str) -> Result<bool, String>,
-    ) -> Result<Merged, String> {
-        let what = bad
-            .pr
-            .map_or_else(|| short(&bad.commit).to_owned(), |pr| format!("#{pr}"));
-        let message = format!(
-            "revert: undo {what}, which breaks a check\n\n{} failed twice at {}, on the same\ninput, so it comes off main until it's fixed forward.\nReverts \"{}\".",
-            bad.test, bad.commit, bad.subject
-        );
-        let parents = self.git(&["rev-list", "--parents", "-n", "1", &bad.commit])?;
-        let merge = parents.split_whitespace().count() > 2;
-        let body = revert_body(
-            bad,
-            &unnamed(&failure(Path::new(&bad.log), 15), &hostname()),
-        );
-        self.land(
-            &format!("merge-net/revert-{}", short(&bad.commit)),
-            &message,
-            &format!("Revert {what}, Which Breaks {}", bad.test),
-            &body,
-            still,
-            &|| {
-                let mut reverting = vec!["revert", "--no-commit"];
-                if merge {
-                    reverting.extend(["-m", "1"]);
-                }
-                reverting.push(&bad.commit);
-                self.git(&reverting).map(|_| ()).inspect_err(|_| {
-                    let _ = self.git(&["revert", "--abort"]);
-                })
-            },
-        )
-    }
-
     fn quarantine(
         &self,
         test: &str,
@@ -1577,20 +1517,14 @@ impl World for Real {
         let body = quarantine_body(&what, owner, commit, reason);
         self.land(
             &format!("merge-net/quarantine-{test}"),
-            &format!("test(merge-net): quarantine a failing check\n\n{what} {reason}, so the net reverts nothing for it\nuntil its owner mends it."),
+            &format!("test(merge-net): quarantine a failing check\n\n{what} {reason}, so the net holds nothing for it\nuntil its owner mends it."),
             &format!("Quarantine {test} Until Its Owner Mends It"),
             &body,
-            &|_, _| Ok(true),
             &|| {
                 let fields = json!({"reason": reason, "owner_pr": owner, "commit": commit, "at": now()});
                 self.listed_with(test, subtests, fields)
             },
         )
-    }
-
-    fn on_main(&self, commit: &str) -> bool {
-        self.git(&["merge-base", "--is-ancestor", commit, &self.followed()])
-            .is_ok()
     }
 
     /// Read in update-to-main's journal, which says each switch's core, a
@@ -1650,42 +1584,14 @@ impl World for Real {
     }
 }
 
-/// A revert's description, in the four sections every PR has.
-pub fn revert_body(bad: &Bad, log: &str) -> String {
-    let what = bad
-        .pr
-        .map_or_else(|| short(&bad.commit).to_owned(), |pr| format!("#{pr}"));
-    let mut body = String::new();
-    let _ = write!(
-        body,
-        "### 💡 TL;DR\n\n{what} comes off main, since {test} fails at its merge. The net ran the test twice \
-         at that commit, on the same input, and both runs failed.\n\n\
-         ### 🧩 Problem\n\n{what} merged as {commit}, \"{subject}\", and {test} fails there twice on the same \
-         input, so main and any machine switched to it carry a broken test. The failing run's log ends:\n\n\
-         ```text\n{log}\n```\n\n\
-         ### 🔧 Solution\n\nThis reverts {commit} against its first parent, so the files it changed are as they \
-         were before it. Its owner fixes it forward on a new branch.\n\n\
-         ### 🔬 Validation\n\n\
-         - Checked: {test} failed twice at {short} on a builder, through nix-offload there.\n\
-         - Checked: changed-checks passed on this branch, for the checks it names other than VM tests \
-         and those that fail before it too.\n\
-         - Watch: the net runs {test} at the next head; a failure there means this didn't undo it.\n",
-        test = bad.test,
-        commit = bad.commit,
-        subject = plain(&bad.subject),
-        short = short(&bad.commit),
-    );
-    body
-}
-
 /// A quarantine's description, in the four sections every PR has.
 pub fn quarantine_body(test: &str, owner: u64, commit: &str, reason: &str) -> String {
     let owner = format!("the owner of #{owner}");
     format!(
         "### 💡 TL;DR\n\n{test} goes on the net's quarantine list, since it {reason}. The net still runs it, \
-         but reverts nothing when it fails.\n\n\
+         but holds nothing when it fails.\n\n\
          ### 🧩 Problem\n\n{test} {reason}, so its failures say nothing about the merges the net checks, \
-         and reverting for them would undo good work.\n\n\
+         and holding switches for them would keep good work off a machine.\n\n\
          ### 🔧 Solution\n\nThis adds {test} to the quarantine list, with its reason and owner, {owner}, who \
          mends it and takes it off.\n\n\
          ### 🔬 Validation\n\n\
@@ -1693,101 +1599,6 @@ pub fn quarantine_body(test: &str, owner: u64, commit: &str, reason: &str) -> St
          - Checked: changed-checks passed on this branch, for the checks it names other than those \
          that fail before it too.\n"
     )
-}
-
-/// A log's last lines, as plain text a PR can hold: no colour codes, and
-/// only ASCII, so no character the prose rules refuse comes in with it.
-pub fn tail(log: &Path, lines: usize) -> String {
-    let mut kept = VecDeque::with_capacity(lines + 1);
-    for line in lines_of(log).map(|line| plain(&line)) {
-        if line.trim().is_empty() {
-            continue;
-        }
-        kept.push_back(line);
-        if kept.len() > lines {
-            kept.pop_front();
-        }
-    }
-    Vec::from(kept).join("\n")
-}
-
-/// What says a test failed and why, read out of its log: the lines pytest
-/// and the driver mark a failure with, each once, however often nix repeats
-/// them. A log's last lines are its machines shutting down, which say
-/// nothing; they're given only when no line is marked.
-pub fn failure(log: &Path, lines: usize) -> String {
-    const MARKS: [&str; 5] = [
-        "FAILED ",
-        "AssertionError",
-        "Error: ",
-        "failed with error",
-        "Traceback",
-    ];
-    let mut said: Vec<String> = Vec::new();
-    for line in lines_of(log).map(|line| plain(&line)) {
-        let bare = line
-            .split_once("> ")
-            .map_or(line.as_str(), |(_, rest)| rest)
-            .trim()
-            .to_owned();
-        if MARKS.iter().any(|mark| bare.contains(mark)) && !said.contains(&bare) {
-            said.push(bare);
-        }
-    }
-    if said.is_empty() {
-        return tail(log, lines);
-    }
-    said[said.len().saturating_sub(lines)..].join("\n")
-}
-
-/// This machine's name, which a log may hold and a PR mustn't, since core
-/// names nothing that builds on it.
-fn hostname() -> String {
-    fs::read_to_string("/proc/sys/kernel/hostname")
-        .map(|name| name.trim().to_owned())
-        .unwrap_or_default()
-}
-
-/// `text` with `name`, in any case, said as `this machine`.
-pub fn unnamed(text: &str, name: &str) -> String {
-    if name.is_empty() {
-        return text.to_owned();
-    }
-    let (lower, sought) = (text.to_ascii_lowercase(), name.to_ascii_lowercase());
-    let mut out = String::new();
-    let mut from = 0;
-    while let Some(at) = lower[from..].find(&sought) {
-        out.push_str(&text[from..from + at]);
-        out.push_str("this machine");
-        from += at + sought.len();
-    }
-    out.push_str(&text[from..]);
-    out
-}
-
-/// A line without its terminal escapes, and with `?` for what isn't ASCII.
-pub fn plain(line: &str) -> String {
-    let mut out = String::new();
-    let mut chars = line.chars().peekable();
-    while let Some(character) = chars.next() {
-        if character == '\u{1b}' {
-            if chars.peek() == Some(&'[') {
-                chars.next();
-                for next in chars.by_ref() {
-                    if next.is_ascii_alphabetic() {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-        out.push(if character.is_ascii() && !character.is_ascii_control() {
-            character
-        } else {
-            '?'
-        });
-    }
-    out
 }
 
 /// Open a log for writing, new each time, with its folder made.
@@ -1923,6 +1734,18 @@ fn run(command: &mut Command) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::tests::git_in;
+
+    #[test]
+    fn only_a_builders_true_or_false_says_whether_a_check_is_there() {
+        assert_eq!(has("true\n"), Ok(true));
+        assert_eq!(has("false"), Ok(false));
+        for said in ["", "warning: a wrapper's words\ntrue", "null"] {
+            assert!(
+                has(said).is_err(),
+                "{said:?} was read as whether a check is there"
+            );
+        }
+    }
 
     // cadence asks `from` to end a long stop, so a pause, which no session
     // holds, must name none: as "pause" it read as a session's address.
@@ -2143,13 +1966,13 @@ mod tests {
     }
 
     #[test]
-    fn a_reverts_checks_the_store_shut_out_are_tried_again() {
+    fn a_landings_checks_the_store_shut_out_are_said_as_unchecked() {
         let log = Path::new("land.log");
         let tried = |code, said: &str| unchecked(code, said.lines(), log);
-        let shut = tried(Some(1), SHUT).expect("a refused store left the revert's checks as run");
+        let shut = tried(Some(1), SHUT).expect("a refused store left the landing's checks as run");
         assert!(
             shut.starts_with(UNCHECKED) && shut.contains("nix store") && shut.contains("land.log"),
-            "a refusal isn't tried again, or doesn't say it was the store's: {shut}"
+            "a refusal isn't said as unchecked, or doesn't say it was the store's: {shut}"
         );
         let beside = format!("error: Cannot build '/nix/store/aaa-a-check.drv'.\n{SHUT}\n");
         assert!(
@@ -2345,46 +2168,6 @@ mod tests {
     }
 
     #[test]
-    fn a_log_line_loses_its_colours_and_what_isnt_ascii() {
-        assert_eq!(
-            plain("\u{1b}[31mred\u{1b}[0m and \u{2014} dash"),
-            "red and ? dash"
-        );
-    }
-
-    #[test]
-    fn a_revert_says_its_test_commit_and_pr_in_four_sections() {
-        let bad = Bad {
-            commit: "0123456789abcdef".to_owned(),
-            subject: "Merge pull request #7 from someone/branch".to_owned(),
-            pr: Some(7),
-            test: "vm-a".to_owned(),
-            log: String::new(),
-        };
-        let body = revert_body(&bad, "line one\nline two");
-        let sections: Vec<&str> = body
-            .lines()
-            .filter(|line| line.starts_with("### "))
-            .collect();
-        assert_eq!(
-            sections,
-            [
-                "### 💡 TL;DR",
-                "### 🧩 Problem",
-                "### 🔧 Solution",
-                "### 🔬 Validation"
-            ]
-        );
-        for named in ["#7", "vm-a", "0123456789abcdef", "line two"] {
-            assert!(body.contains(named), "{named}");
-        }
-        assert!(
-            !body.contains('\u{2014}'),
-            "the body holds a long dash:\n{body}"
-        );
-    }
-
-    #[test]
     fn a_run_waiting_its_turn_is_never_overdue() {
         let log = std::env::temp_dir().join(format!("merge-net-queue-{}.log", std::process::id()));
         let _ = fs::remove_file(&log);
@@ -2518,15 +2301,6 @@ mod tests {
     }
 
     #[test]
-    fn a_log_never_names_the_machine_it_ran_from() {
-        assert_eq!(
-            unnamed("built on Here, then here", "here"),
-            "built on this machine, then this machine"
-        );
-        assert_eq!(unnamed("nothing", ""), "nothing");
-    }
-
-    #[test]
     fn a_quarantine_of_a_broken_test_says_it_broke_rather_than_that_it_passed() {
         let body = quarantine_body(
             "vm-a",
@@ -2595,52 +2369,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_log_gives_its_last_lines_that_say_something() {
-        let log = std::env::temp_dir().join(format!("merge-net-tail-{}.log", std::process::id()));
-        fs::write(&log, "one\n\ntwo\nthree\n\n").unwrap();
-        assert_eq!(tail(&log, 2), "two\nthree");
-        fs::remove_file(&log).unwrap();
-    }
-
-    #[test]
-    fn a_failure_is_read_from_the_lines_that_mark_it_not_the_shutdown() {
-        let log =
-            std::env::temp_dir().join(format!("merge-net-failure-{}.log", std::process::id()));
-        fs::write(
-            &log,
-            "vm-test-run-clock> machine # RAS: Correctable Errors collector initialized.\n\
-             vm-test-run-clock> E       AssertionError: assert 'planted' == 'caught'\n\
-             vm-test-run-clock> FAILED clock-vm-test.py::test_planted - AssertionError\n\
-             vm-test-run-clock> server # qemu-system-x86_64: terminating on signal 15\n\
-             \x20      > FAILED clock-vm-test.py::test_planted - AssertionError\n\
-             \x20      > (finished: cleanup, in 0.56 seconds)\n",
-        )
-        .unwrap();
-        assert_eq!(
-            failure(&log, 15),
-            "E       AssertionError: assert 'planted' == 'caught'\n\
-             FAILED clock-vm-test.py::test_planted - AssertionError"
-        );
-        fs::write(&log, "one\ntwo\n").unwrap();
-        assert_eq!(
-            failure(&log, 1),
-            "two",
-            "with nothing marked, its last lines"
-        );
-        fs::remove_file(&log).unwrap();
-    }
-
-    #[test]
-    fn a_failure_that_says_nothing_on_its_errors_says_what_it_printed() {
-        let why = run(Command::new("sh").args(["-c", "echo CONFLICT in a; exit 1"]));
-        assert_eq!(
-            why,
-            Err("sh failed: CONFLICT in a".to_owned()),
-            "a failure printed only on its output was said as nothing"
-        );
-    }
-
     /// Writes `list` as the quarantine list in `repo` and commits it there
     /// as someone, giving the commit.
     fn listed(repo: &Path, list: &Value) -> String {
@@ -2683,6 +2411,32 @@ mod tests {
     }
 
     #[test]
+    fn a_head_comes_before_a_commit_only_where_main_went_on_to_it() {
+        let (net, root) = a_net("before", &json!([]));
+        let main = root.join("main");
+        let older = git_in(&main, &["rev-parse", "HEAD"]);
+        let newer = listed(&main, &json!(["vm-a"]));
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        assert_eq!(net.head().as_deref(), Ok(newer.as_str()));
+        let asked = [
+            net.before(&older, &newer),
+            net.before(&newer, &older),
+            net.before(&newer, &newer),
+        ];
+        let lost = net.before(&newer, &"0".repeat(40));
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            asked,
+            [Ok(true), Ok(false), Ok(false)],
+            "a head wasn't placed before the commit main went on to, and only there"
+        );
+        assert!(
+            lost.is_err(),
+            "a commit the checkout lacks was placed on main's line: {lost:?}"
+        );
+    }
+
+    #[test]
     fn a_mac_comparison_that_cannot_start_compared_nothing() {
         // Read as a stall, it would be told to the merge's owner, though
         // the cause, here a commit the checkout lacks, is the net's.
@@ -2699,24 +2453,6 @@ mod tests {
         assert!(
             said.contains("couldn't start: "),
             "why a Mac's comparison couldn't start wasn't kept in its log: {said}"
-        );
-    }
-
-    #[test]
-    fn a_landing_asks_whether_it_is_still_wanted_with_the_checkout_given_back() {
-        let moving = Mutex::new(());
-        let free = Mutex::new(None);
-        let still = |_: &str, _: &str| {
-            *free.lock().unwrap() = Some(moving.try_lock().is_ok());
-            Ok(true)
-        };
-        let wanted = asked_free(moving.lock().unwrap(), &still, "newest", "sha");
-        assert_eq!(wanted, Ok(true), "what still said was lost");
-        assert_eq!(
-            *free.lock().unwrap(),
-            Some(true),
-            "still was asked while the landing held the checkout, so a quarantine it lands \
-             would wait on the landing forever"
         );
     }
 

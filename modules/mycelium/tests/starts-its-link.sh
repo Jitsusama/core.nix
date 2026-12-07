@@ -201,17 +201,25 @@ ran=$(start "" 2>/dev/null)
 [[ $ran == "own "* ]] || fail "pointing back to a build outside the store ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to a build outside the store left the link"
 
-# The first start on trial: counted, and the build on trial runs.
+# The first start on trial: counted, and the build on trial runs. The
+# word that it was to go onward is its own and stays, for the node it
+# starts to read.
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.onward"
 ran=$(start "")
 [[ $ran == "taken "*" counted=1 "* ]] || fail "the first start on trial ran: $ran"
 [ -e "$links/mycelium.started" ] || fail "the first start on trial wasn't counted"
 [ -L "$links/mycelium.was" ] || fail "the first start on trial ended its trial"
+word=$(readlink "$links/mycelium.onward" || true)
+[ "$word" = "$taken" ] || fail "the first start on trial took away its word"
 
 # The second start on trial: pointed back before anything starts, with
-# the root of the build gone back to kept, so nothing collects it.
+# the root of the build gone back to kept, so nothing collects it. The
+# word that the build on trial was to go onward goes with its trial: the
+# node gone back to may be from before the word and would leave it
+# standing for a later take of that build.
 ln -s "$before" "$links/mycelium.before"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
@@ -221,7 +229,7 @@ now=$(readlink "$links/mycelium" || true)
 back=$(readlink "$links/mycelium.pointed-back" || true)
 [ "$back" = "$taken" ] ||
 	fail "the second start on trial left no word of the build it pointed back from"
-for left in mycelium.was mycelium.started; do
+for left in mycelium.was mycelium.started mycelium.onward; do
 	[ ! -e "$links/$left" ] && [ ! -L "$links/$left" ] ||
 		fail "the second start on trial left $left"
 done
@@ -229,16 +237,55 @@ kept=$(readlink "$links/mycelium.before" || true)
 [ "$kept" = "$before" ] ||
 	fail "the second start on trial let go of the root of the build it went back to"
 
+# A count that is a link naming nothing, which no node lays, is no
+# count: it is taken away and said, the start is counted as a first
+# one in a file of its own, and nothing is written through the link
+# to wherever it named. So a build is never pointed back unstarted.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+ln -s "$work/through" "$links/mycelium.started"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a count that is a link naming nothing started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "taken "*" counted=1 "* ]] ||
+	fail "with a count that is a link naming nothing it ran: $ran"
+[ ! -e "$work/through" ] || fail "a count that is a link was written through"
+[ -f "$links/mycelium.started" ] && [ ! -L "$links/mycelium.started" ] ||
+	fail "a first start over a count that was a link left no count of its own"
+[[ $said == *"a count that is a link naming nothing is taken away"* ]] ||
+	fail "a count that was a link went unsaid: $said"
+
+# What the link named is said plain as it points back too, a byte
+# that steers a terminal as much as one that ends a line, and in a
+# locale that reads text as more than bytes as in one that doesn't,
+# after a byte that is no text in either.
+for locale in C C.UTF-8; do
+	fresh
+	ln -s $'z\xff\n<2>forged\e[2J' "$links/mycelium"
+	ln -s "$before" "$links/mycelium.was"
+	: >"$links/mycelium.started"
+	said=$(LC_ALL=$locale "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+		fail "a point-back from a link naming a line of its own started no node"
+	[[ $said != *$'\n<2>'* && $said != *$'\e'* ]] ||
+		fail "under $locale a link's target reached the journal as it stood: $said"
+	[[ $said == *"the link points back from z"$'\xff'"?<2>forged?[2J"* ]] ||
+		fail "under $locale a point-back from a link naming a line went unsaid: $said"
+done
+
 # A second start on trial over no build to go back to: the link goes,
 # and so does the root before, which names no build to go back to.
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s none "$links/mycelium.was"
 ln -s "$older" "$links/mycelium.before"
+# A word that names another build than the one on trial goes too.
+ln -s "$older" "$links/mycelium.onward"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "pointing back to none ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to none left the link"
+[ ! -L "$links/mycelium.onward" ] || fail "pointing back to none left a word of another build"
 back=$(readlink "$links/mycelium.pointed-back" || true)
 [ "$back" = "$taken" ] ||
 	fail "pointing back to none left no word of the build it pointed back from"
@@ -318,11 +365,15 @@ now=$(readlink "$links/mycelium" || true)
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.onward"
 : >"$links/mycelium.started"
 mkdir -p "$links/.mycelium.new/full"
 ran=$(start "" 2>/dev/null)
 [[ $ran == "before "*" counted=unset "* ]] ||
 	fail "a point-back whose link wouldn't move ran: $ran"
+# Its trial stands, so the word of that trial does.
+[ -L "$links/mycelium.onward" ] ||
+	fail "a point-back whose link wouldn't move took the word of a trial that stands"
 now=$(readlink "$links/mycelium" || true)
 [ "$now" = "$taken" ] || fail "a point-back whose link wouldn't move left it at $now"
 [ ! -L "$links/mycelium.pointed-back" ] ||
@@ -361,14 +412,117 @@ ran=$(start "" 2>/dev/null)
 [ -L "$links/mycelium.was" ] ||
 	fail "a point-back to none that couldn't remove the link ended its trial"
 
+# A point-back that can't take the word away, here a folder in its
+# place: said, and the link points back and the node starts all the
+# same, since a node kept down could be mended by no take.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+: >"$links/mycelium.started"
+mkdir -p "$links/mycelium.onward/full"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a point-back that couldn't take the word away started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "before "*" counted=1 "* ]] ||
+	fail "a point-back that couldn't take the word away ran: $ran"
+[[ $said == *"couldn't take away the word that the build was to go onward"* ]] ||
+	fail "a point-back that couldn't take the word away went unsaid: $said"
+[ ! -L "$links/mycelium.was" ] ||
+	fail "a point-back that couldn't take the word away left its trial"
+
 # A count left with no trial: taken away, so the next take's first
 # start isn't pointed back.
 fresh
 ln -s "$taken" "$links/mycelium"
 : >"$links/mycelium.started"
-ran=$(start "")
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a count left with no trial started no node"
+ran=$(cat "$work/ran")
 [[ $ran == "taken "* ]] || fail "with a count left over it ran: $ran"
 [ ! -e "$links/mycelium.started" ] || fail "a count left with no trial stayed"
+[[ $said == *"a count left with no trial is taken away"* ]] ||
+	fail "a count taken away with no trial went unsaid: $said"
+
+# A word left with no trial, by a node from before the word or a hand
+# going back: taken away, so a later take of the build it names isn't
+# read as asking a passing it never asked.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$taken" "$links/mycelium.onward"
+ran=$(start "")
+[[ $ran == "before "* ]] || fail "with a word left over it ran: $ran"
+[ ! -L "$links/mycelium.onward" ] || fail "a word left with no trial stayed"
+
+# And so is one that names the very build the link does, as a trial
+# that passed on a node from before the word leaves it. The journal
+# says the word went and what it named, since taking it changes what
+# a later take would do.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$taken" "$links/mycelium.onward"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word of the link's own build left with no trial started no node"
+[ ! -L "$links/mycelium.onward" ] ||
+	fail "a word of the link's own build left with no trial stayed"
+[[ $said == *"a word left with no trial, naming $taken, is taken away"* ]] ||
+	fail "a word taken away with no trial went unsaid: $said"
+
+# A word naming a build that's gone, as a hand going back under the
+# help before this script leaves once the build is collected: taken
+# away and said all the same, since a later take of that build would
+# bring the path back under it.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$gone" "$links/mycelium.onward"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word of a build that's gone left with no trial started no node"
+[ ! -L "$links/mycelium.onward" ] ||
+	fail "a word of a build that's gone left with no trial stayed"
+[[ $said == *"a word left with no trial, naming $gone, is taken away"* ]] ||
+	fail "a word of a build that's gone taken away went unsaid: $said"
+
+# A word names what whoever laid it chose, and the journal reads a
+# line's opening for its level and its unit: what it named is said
+# with no byte that ends a line, so it writes no line of its own.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s $'x\n<2>starts-its-link: starts forged' "$links/mycelium.onward"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word naming a line of its own started no node"
+[[ $said != *$'\n<2>'* ]] ||
+	fail "a word's target wrote a line of its own in the journal: $said"
+[[ $said == *"naming x?<2>starts-its-link: starts forged, is taken away"* ]] ||
+	fail "a word naming a line of its own went unsaid: $said"
+
+# And so is a link that names no build.
+fresh
+ln -s $'y\n<2>starts-its-link: starts forged' "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a link naming a line of its own started no node"
+[[ $said != *$'\n<2>'* ]] ||
+	fail "a link's target wrote a line of its own in the journal: $said"
+[[ $said == *"links/mycelium names y?<2>starts-its-link: starts forged, which is no build"* ]] ||
+	fail "a link naming a line of its own went unsaid: $said"
+
+# A start with nothing left over says only what it starts.
+fresh
+ln -s "$taken" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a start with nothing left over started no node"
+[[ $said == "starts-its-link: starts "* ]] && [[ $said != *$'\n'* ]] ||
+	fail "a start with nothing left over said more than what it starts: $said"
+
+# One that can't be taken away, here a folder in its place: said, and
+# the node starts all the same.
+fresh
+ln -s "$before" "$links/mycelium"
+mkdir -p "$links/mycelium.onward/full"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word left with no trial that wouldn't go started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "before "* ]] || fail "with a word that wouldn't go it ran: $ran"
+[[ $said == *"couldn't take away a word left with no trial"* ]] ||
+	fail "a word left with no trial that wouldn't go went unsaid: $said"
 
 # A first start: no state folder at all, so its own build, told so.
 rm -rf "$work/state" "$work/ran"
@@ -396,6 +550,10 @@ code=0
 fresh
 help=$("$starts" --help)
 [[ $help == "starts-its-link "* ]] || fail "its help opened: ${help%%$'\n'*}"
+# Going back by hand takes the word away too, where it would else
+# stand until the next start with no trial.
+[[ $help == *"links/mycelium.onward"* ]] ||
+	fail "its help names no word to remove in going back by hand"
 [ ! -e "$work/ran" ] || fail "asking for its help started a node"
 
 echo "starts-its-link: every case held"

@@ -32,7 +32,7 @@
 }
 # merge-net reads a process's start from /proc, which only Linux has.
 // onLinux {
-  # merge-net decides what to run, revert, quarantine and hold from what
+  # merge-net decides what to run, tell, quarantine and hold from what
   # each run gave, so its tests drive a round against a stand-in for git,
   # nix and GitHub, and run as it builds (tools/merge-net).
   merge-net-catches-a-broken-merge = pkgs.callPackage ./package.nix { };

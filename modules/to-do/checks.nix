@@ -126,7 +126,7 @@ onLinux {
         && service.Unit.X-SwitchMethod == "restart"
       );
 
-  # What For You's rows of what the receptors caught work out of the
+  # What the launcher's rows of what the receptors caught work out of the
   # daemon's caught records, Caught.js's, run in Qt's own engine
   # (tests/caught-rows.qml): each change once however it's spelt, the
   # longest waiting first, a call and anything the receptors couldn't name

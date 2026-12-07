@@ -421,11 +421,16 @@ impl Journal {
     pub fn unfinished(&self) -> io::Result<Vec<(PathBuf, PathBuf)>> {
         let mut begun: Vec<(PathBuf, PathBuf)> = Vec::new();
         for path in [self.earlier(), self.path.clone()] {
-            let text = match fs::read_to_string(&path) {
-                Ok(text) => text,
+            // Read as `tail` reads it, a byte that isn't UTF-8 costing its
+            // own line at most: a line a power cut tore can end inside a
+            // character, and read as UTF-8 or not at all, one such byte
+            // left everything moved aside where it stood.
+            let bytes = match fs::read(&path) {
+                Ok(bytes) => bytes,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error),
             };
+            let text = String::from_utf8_lossy(&bytes);
             for line in text.lines() {
                 // A line cut short by the crash says nothing.
                 let Ok(line) = serde_json::from_str::<Value>(line) else {

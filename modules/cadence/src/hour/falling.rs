@@ -54,8 +54,10 @@ const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 /// line gone unread. Counted, each would leave this measure unjudged for
 /// the week after it first shows, with one more unjudged than the hour a
 /// week back, as the count of sessions by class would have. Those shown
-/// so from the start were in every kept hour's count and stay in it.
-const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS];
+/// so from the start were in every kept hour's count and stay in it. The
+/// page's test holds each line it lists as never judged to this list or
+/// to those; one made by a reader of its own it doesn't see.
+pub(super) const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS];
 
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself, and a worn drive left out, since it
@@ -323,10 +325,24 @@ mod tests {
     /// back, which would have left the red lines unjudged all that week.
     #[test]
     fn a_line_only_ever_shown_leaves_the_fall_judged_the_week_it_first_shows() {
-        let shown = SHOWN_ONLY.map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
+        // Named here, not taken from the list: one dropped from it fails.
+        let shown = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS]
+            .map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
         let before = hour(&[past("a")], NOW - WEEK);
         let mut measures = vec![past("a")];
         measures.extend(shown);
+        // The open-work lines as the hour makes them, read and unread.
+        let counts = r#"{"at": "1970-01-01T00:00:00Z", "open_work_no_live_owner": {"count": 3}}"#;
+        let read = uncarried::lines(Ok(counts), 60, "O");
+        assert!(
+            read.len() == 3
+                && read[..2]
+                    .iter()
+                    .all(|m| SHOWN_ONLY.contains(&m.key.as_str()))
+                && read[2].target.is_some(),
+            "the open-work lines the hour makes go by keys the fall still counts, or the \
+             one saying they were read is judged no more: {read:?}"
+        );
         let this = hour(&measures, NOW);
         assert_eq!(
             (this.red, this.unjudged, this.seen),
@@ -346,6 +362,39 @@ mod tests {
             falling(&[before], hour(&measures, NOW)).target,
             None,
             "a line gone unread beside a shown-only one was taken for a line fixed"
+        );
+    }
+
+    /// An hour the open-work counts say nothing holds a red line for it,
+    /// which the hour they are read again still makes, within its target:
+    /// a line fixed, and no measure unmade.
+    #[test]
+    fn the_open_work_counts_read_again_is_a_line_fixed_and_none_unmade() {
+        let with = |counts: Vec<Measure>| {
+            let mut all = vec![past("a")];
+            all.extend(counts);
+            all
+        };
+        let stopped = with(uncarried::lines(
+            Err("the sweep stopped".to_owned()),
+            NOW,
+            "O",
+        ));
+        let then = hour(&stopped, NOW - WEEK);
+        let counts = r#"{"at": "1970-01-01T00:00:00Z", "open_work_no_live_owner": {"count": 3}}"#;
+        let this = hour(&with(uncarried::lines(Ok(counts), 60, "O")), NOW);
+        assert_eq!(
+            [
+                (then.red, then.unjudged, then.seen),
+                (this.red, this.unjudged, this.seen)
+            ],
+            [(2, 0, 2), (1, 0, 2)],
+            "the line saying the counts were read wasn't counted the same read or not"
+        );
+        assert_eq!(
+            falling(&[then], this).target,
+            Some(1.0),
+            "the counts read again left the fall unjudged, as a measure unmade would"
         );
     }
 

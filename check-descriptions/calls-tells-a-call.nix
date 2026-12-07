@@ -16,6 +16,7 @@
   place, and records under no name, under this machine's whole host name, or its short one
   written otherwise, or two or three written as it in one answer in either order, stale or
   undated ones among them, counted and said, two said first as this machine listed twice,
+  as are two noes or two stale ones, and two in one answer beside one in the next,
   this machine's own record alone said nothing of, known by its host name up to
   the first dot, a mistyped flag refused while --verbose isn't, and under --json no
   caution is said in words;

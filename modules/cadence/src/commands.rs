@@ -168,7 +168,7 @@ fn hour() -> Help {
         )
         .option(
             "--open-work PATH",
-            "the counts of open work and asks no live session carries",
+            "the file of open work and asks no live session carries, asked of when unread",
         )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
@@ -363,6 +363,36 @@ mod tests {
             Some("A"),
             "--owner"
         );
+    }
+
+    #[test]
+    fn an_hours_unit_words_are_read_as_they_mean() {
+        let words = |unit: &[&str]| -> std::vec::IntoIter<String> {
+            let owned: Vec<String> = unit[1..].iter().map(|word| (*word).to_owned()).collect();
+            owned.into_iter()
+        };
+        let Ok(asked) = crate::hour::asking(words(UNITS[3])) else {
+            panic!("the hour's unit words were refused");
+        };
+        assert_eq!(
+            asked,
+            crate::hour::Asked {
+                to: Some("O".to_owned()),
+                checkouts: vec!["mycelium=/src/mycelium".to_owned()],
+                realms: vec!["work".to_owned()],
+                owning: vec![("hour:apps:".to_owned(), "A".to_owned())],
+                open_work: Some("/kept/open-work-counts.json".to_owned()),
+            },
+            "a word the hour's unit passes was read as another, or dropped"
+        );
+        // A flag with no value, or one it doesn't take, ends the hour
+        // before any card, so each is refused by the parse alone.
+        for wrong in [&["hour", "--open-work"][..], &["hour", "--sideways", "x"]] {
+            assert!(
+                crate::hour::asking(words(wrong)).is_err(),
+                "{wrong:?} was taken"
+            );
+        }
     }
 
     #[test]

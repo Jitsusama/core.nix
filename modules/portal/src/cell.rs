@@ -424,6 +424,47 @@ mod tests {
         assert_eq!(frame.row_text(1), "two");
     }
 
+    /// Waits until `seen` holds of a cell, as long as an idle host
+    /// may take at most.
+    fn awaits(joined: &Joined, what: &str, seen: impl Fn(&Joined) -> bool) {
+        let started = Timed::start();
+        while !seen(joined) {
+            assert!(
+                started.within(PATIENCE),
+                "{what}: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn a_screen_shows_something_once_any_square_holds_a_letter_or_a_colour_and_not_before() {
+        // What a join writes before its session draws, here a mode
+        // set, is heard and leaves every square as it was.
+        let script = "stty -echo; printf '\\033[?2004h'; read -r go; \
+                      printf '\\033[41m  \\033[m'; sleep 30";
+        let (joined, _, _) = shown(script, "");
+        awaits(&joined, "the cell never set its mode", |joined| {
+            joined.mode().contains(TermMode::BRACKETED_PASTE)
+        });
+        assert!(
+            !joined.shows(),
+            "a screen nothing was drawn on shows something"
+        );
+        // Squares painted a colour of the cell's own hold no letter,
+        // and are something to read all the same.
+        joined.write(b"\n".to_vec());
+        awaits(
+            &joined,
+            "squares painted a colour show nothing",
+            Joined::shows,
+        );
+        // One letter on the last row is as much as one on the first.
+        let (low, _, _) = shown("stty -echo; printf '\\033[6;1Hx'; sleep 30", "x");
+        assert!(low.shows(), "a letter on the last row shows nothing");
+    }
+
     #[test]
     fn the_cell_is_told_the_room_it_has() {
         let (_joined, frame, _) = shown("stty size; sleep 30", "6 40");

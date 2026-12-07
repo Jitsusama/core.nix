@@ -90,7 +90,7 @@ fn github(since: &str, changes: &[u64]) -> String {
 }
 
 /// The reviews receptor's items file naming `jsama/tern#12`, as it
-/// writes one: no author, since it may say none.
+/// writes one where its host said no author.
 fn reviews(since: &str) -> String {
     json!({"source": "reviews", "realm": "home", "items": [{"repo": "jsama/tern",
         "number": 12, "reason": "review-asked", "since": since}]})
@@ -99,6 +99,7 @@ fn reviews(since: &str) -> String {
 
 const TERN_12: &str = "caught:github:jsama/tern#12";
 const ELSEWHERE_12: &str = "caught:reviews:jsama/tern#12";
+const ELSEWHERE_13: &str = "caught:reviews:jsama/tern#13";
 
 #[test]
 fn a_watch_is_told_a_change_as_its_file_lands_and_told_it_gone_once_unnamed() {
@@ -253,22 +254,25 @@ fn a_review_asked_elsewhere_is_told_apart_with_where_it_opens_and_never_an_autho
         "and each of the two has a place of its own in the order"
     );
     assert_eq!(standing(&daemon), ("answering".to_owned(), String::new()));
-    // An author is never the reviews receptor's to say, so a file with
-    // one isn't its receptor's, and what was told is kept.
+    // The reviews receptor may say who wrote a change, as the address
+    // its host gives one: the file is read, and the author never told.
     let authored = json!({"source": "reviews", "realm": "home", "items": [{"repo": "jsama/tern",
-        "number": 13, "reason": "review-asked", "since": since, "by": "osprey-dev"}]});
+        "number": 13, "reason": "review-asked", "since": since,
+        "by": "heron@harbour.example"}]});
     written(&receptors.join("reviews.items.json"), &authored.to_string());
-    stands(&daemon, "failing");
+    told(&mut client, &mut held, |held| {
+        held.contains_key(ELSEWHERE_13) && !held.contains_key(ELSEWHERE_12)
+    });
     assert_eq!(
-        standing(&daemon).1,
-        "reviews' items aren't read: it says an author, which its source never does",
-        "a reviews file saying an author is unsound"
+        held[ELSEWHERE_13].get("by"),
+        None,
+        "a change whose author the receptor said is told without one: {held:?}"
     );
-    let (_, held) = watching(&daemon);
-    assert!(
-        held.contains_key(ELSEWHERE_12) && !held.contains_key("caught:reviews:jsama/tern#13"),
-        "what was last read is kept: {held:?}"
+    assert_eq!(
+        held[ELSEWHERE_13]["at"], "https://changes.example",
+        "and opens where any of its receptor's does"
     );
+    assert_eq!(standing(&daemon), ("answering".to_owned(), String::new()));
 }
 
 #[test]

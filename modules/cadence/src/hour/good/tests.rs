@@ -76,6 +76,7 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::wear::WRITTEN, measures::wear::WRITTEN_TARGET),
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
+    (measures::uncarried::UNREAD, 0.0),
     ("cells-idle", 0.0),
     ("cells-parked-done", 0.0),
     ("quests-without-cells", 0.0),
@@ -190,6 +191,22 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::uncarried::OPEN_WORK,
         measures::uncarried::ASKS,
     ];
+    // One shown and never judged is left out of the fall's counts unless
+    // it was in them from the first hour kept: a new one in neither list
+    // leaves the red lines unjudged for the week after it first shows.
+    let from_the_start = [
+        "landed",
+        "balance",
+        measures::spent::KEY,
+        measures::wifi::KEY,
+    ];
+    for key in unjudged {
+        assert!(
+            from_the_start.contains(&key) != super::super::falling::SHOWN_ONLY.contains(&key),
+            "{key}, shown and never judged, is neither left out of the fall nor one shown \
+             from the start, or is both"
+        );
+    }
     shown.extend(unjudged.map(|key| held(key, None)));
     let undefined = undefined(&shown);
     assert_eq!(

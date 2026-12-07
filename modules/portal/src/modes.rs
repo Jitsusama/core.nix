@@ -289,6 +289,16 @@ impl Modes {
         if typed && began {
             self.leaving = Leaving::No;
         }
+        // The key that asked, let go, is held no more, whatever its
+        // release is taken for: pressed again as the cell opened, it
+        // may be let go only after the answer, among what was typed
+        // ahead, and its next press is then a press anew.
+        if let Some(key) = key.filter(|key| key.kind == KeyEventKind::Release)
+            && self.asker(key)
+            && let Some((_, _, pressed)) = self.asked.as_mut()
+        {
+            *pressed = Pressed::LetGo;
+        }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 // A key the terminal held from before is stamped with
@@ -348,7 +358,10 @@ impl Modes {
     /// and each repeat of it held; the key that asked, let go, is held
     /// no more. Alt+N pressed asks for no cell more while one opens,
     /// but takes the keys as the two that leave a cell do: the cell
-    /// opens with them the window's, whatever asked for it.
+    /// opens with them the window's, whatever asked for it. The key
+    /// that asked, let go and pressed again, is the key that asked
+    /// once more: kept down past the answer, its repeats ask for no
+    /// cell after the one just shown.
     pub fn waited(&mut self, event: &Event, now: Instant) {
         let Event::Key(key) = event else {
             self.ahead = Some(now);
@@ -363,6 +376,10 @@ impl Modes {
                 *pressed = Pressed::LetGo;
             }
             return;
+        }
+        let asker = self.asker(key);
+        if let Some((_, last, pressed @ Pressed::LetGo)) = self.asked.as_mut().filter(|_| asker) {
+            (*last, *pressed) = (now, Pressed::Once);
         }
         self.ahead = Some(now);
         self.leaving = match self.leaving {
@@ -451,6 +468,11 @@ impl Modes {
     /// Names the leader's verbs where it has waited that long by `now`.
     pub fn woke(&mut self, now: Instant) {
         self.lists |= self.wakes().is_some_and(|at| now >= at);
+    }
+
+    /// Whether the leader was pressed and its verb is yet to be.
+    pub fn leads(&self) -> bool {
+        matches!(self.pair, Some((' ', _)))
     }
 
     /// Whether the leader's verbs are named now.
@@ -1219,6 +1241,73 @@ mod tests {
             modes.still_held(&chord, soon),
             "Alt+N never let go went on unseen"
         );
+    }
+
+    #[test]
+    fn alt_n_pressed_again_and_held_as_a_cell_opens_asks_for_none_after_the_one_shown() {
+        let chord = key(KeyCode::Char('n'), KeyModifiers::ALT);
+        let let_go = released(KeyCode::Char('n'), KeyModifiers::ALT);
+        let repeat = Event::Key(KeyEvent::new_with_kind(
+            KeyCode::Char('n'),
+            KeyModifiers::ALT,
+            KeyEventKind::Repeat,
+        ));
+        let now = Instant::now();
+        let mut modes = Modes::default();
+        assert_eq!(modes.take(&chord, pi(), now), [Does::Next]);
+        assert!(modes.still_held(&let_go, now), "its release was said");
+        // Pressed again while the cell opens, and kept down.
+        modes.waited(&chord, now + Duration::from_millis(100));
+        let answered = now + Duration::from_millis(200);
+        modes.answered(answered);
+        assert!(modes.took_ahead(), "Alt+N as a cell opened took no keys");
+        modes.keep();
+        // Its repeats are the key that asked, held: none goes on past
+        // the cell just shown, in the half second after or later.
+        for after in [200, 900, 1_000] {
+            let then = answered + Duration::from_millis(after);
+            assert!(
+                modes.still_held(&repeat, then),
+                "Alt+N held {after} ms past the answer went on to another cell"
+            );
+        }
+        // Let go and pressed anew, it goes on.
+        let anew = answered + Duration::from_secs(2);
+        assert!(modes.still_held(&let_go, anew), "its release was said");
+        assert!(
+            !modes.still_held(&chord, anew),
+            "Alt+N pressed anew was taken for nothing"
+        );
+        assert_eq!(modes.take(&chord, pi(), anew), [Does::Next]);
+    }
+
+    #[test]
+    fn alt_n_tapped_as_a_cell_opens_and_let_go_after_the_answer_goes_on_when_tapped_again() {
+        let chord = key(KeyCode::Char('n'), KeyModifiers::ALT);
+        let let_go = released(KeyCode::Char('n'), KeyModifiers::ALT);
+        let now = Instant::now();
+        let mut modes = Modes::default();
+        assert_eq!(modes.take(&chord, pi(), now), [Does::Next]);
+        assert!(modes.still_held(&let_go, now), "its release was said");
+        // Pressed again while the cell opens, and let go only once the
+        // node has answered: a tap that straddles the answer.
+        modes.waited(&chord, now + Duration::from_millis(100));
+        let answered = now + Duration::from_millis(200);
+        modes.answered(answered);
+        assert!(modes.took_ahead(), "Alt+N as a cell opened took no keys");
+        modes.keep();
+        let let_go_at = answered + Duration::from_millis(50);
+        assert!(
+            modes.still_held(&let_go, let_go_at),
+            "its release after the answer was said"
+        );
+        // The next tap, however soon, is a press anew and goes on.
+        let soon = answered + Duration::from_millis(150);
+        assert!(
+            !modes.still_held(&chord, soon),
+            "Alt+N tapped anew after a tap that straddled the answer was dropped"
+        );
+        assert_eq!(modes.take(&chord, pi(), soon), [Does::Next]);
     }
 
     #[test]

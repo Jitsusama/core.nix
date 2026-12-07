@@ -5,7 +5,7 @@
 //! saw them fail, and said every head passed. An entry naming `subtests`
 //! excuses a failed run only when every subtest that failed in it is one
 //! of them, so a new failure in the same test is searched for and
-//! reverted like any other. An entry naming none excuses the whole test,
+//! held like any other. An entry naming none excuses the whole test,
 //! as every entry did before.
 //!
 //! A test may have several entries, one for each time the net listed it,
