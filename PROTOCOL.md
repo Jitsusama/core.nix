@@ -2530,7 +2530,17 @@ Three seams shape a link:
   while its machine is not yet named, since it may first make the
   machine and put the far end there, and it ends when it can't. Once
   the machine is named, as one linked before is, its end has 5
-  minutes to say hello, and is dialled afresh if it doesn't. Its error
+  minutes to say hello, and is dialled afresh if it doesn't. A node
+  starts no more than four of a provider's programs at a time, since
+  each costs its machine much to start and a node that starts again
+  dials every way it is given at once: a program's way takes a turn
+  before each dial, its first and each after a drop, and gives it back
+  as its link says hello, as it ends, or 30 seconds on, whichever is
+  first, so a program that hangs holds one turn that long and no
+  longer. The ways past four are dialled in the order they asked, and
+  the node's log says once, while any waits, that the first of them
+  does, and no oftener than every ten minutes. A way over SSH takes no
+  turn. A program's error
   output is passed on, escaped, and a
   line saying the other end "turned this machine away" is taken as a
   refused SSH key is, only where no link came up: SSH refuses a key,
@@ -4290,9 +4300,9 @@ said again, whole, within ten looks. Which machines are linked it
 reads on every look, and a set cut by others than are linked now it
 cuts anew at once, as it last found it and with no mark read: a room
 that links later is named on the next look to the rooms that had
-their names, not ten on, since a node that starts again dials its
-rooms one after another and may go before the first of them is told
-the rest. A machine whose link went counts as linked for two minutes
+their names, not ten on, since the links of a node that starts again
+come up one after another and it may go before the first of them is
+told the rest. A machine whose link went counts as linked for two minutes
 and a half more: past two of the waits a node leaves between its
 dials of a machine, with 28 seconds over for the dials between them.
 A room's node that starts again, or a link dialled anew within them,
