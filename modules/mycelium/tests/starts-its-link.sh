@@ -38,7 +38,7 @@ build() {
 	cat >"$1/bin/mycelium" <<EOF
 #!$BASH
 as=\${0%/bin/mycelium}
-printf '%s\n' "\${as##*-} \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset}" >"$work/ran"
+printf '%s\n' "\${as##*-} \$* counted=\${MYCELIUM_START_COUNTED-unset} own=\${MYCELIUM_OWN_BUILD-unset} key=\${MYCELIUM_TAKE_KEY-unset} also=\${MYCELIUM_TAKE_KEY_ALSO-unset}" >"$work/ran"
 EOF
 	chmod +x "$1/bin/mycelium"
 }
@@ -67,14 +67,34 @@ links=$work/state/links
 # No link: the unit's own build, told its own build and the key.
 fresh
 ran=$(start "cache-1:key=")
-[ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key= also=" ] ||
 	fail "with no link it ran: $ran"
 
 # No key: told none, as a variable set to nothing.
 fresh
 ran=$(start "")
-[ "$ran" = "own --realm here node counted=1 own=$own key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key= also=" ] ||
 	fail "with no key it ran: $ran"
+
+# More keys than one: the first as the key a build that knows one key
+# reads, and the rest as the words of a variable of their own, which
+# such a build reads past. Whatever the service manager's environment
+# names for either is written over, an empty word as much as a key.
+fresh
+ran=$(MYCELIUM_TAKE_KEY=stray-1:key= MYCELIUM_TAKE_KEY_ALSO=stray-2:key= \
+	start "cache-1:key= cache-2:key= cache-3:key=")
+[ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key= also=cache-2:key= cache-3:key=" ] ||
+	fail "with three keys it ran: $ran"
+fresh
+ran=$(MYCELIUM_TAKE_KEY_ALSO=stray-2:key= start "cache-1:key=")
+[ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key= also=" ] ||
+	fail "with one key and another in its environment it ran: $ran"
+
+# Keys beside no first: the first is told as none, and the rest stand.
+fresh
+ran=$(start " cache-2:key=")
+[ "$ran" = "own --realm here node counted=1 own=$own key= also=cache-2:key=" ] ||
+	fail "with keys beside no first it ran: $ran"
 
 # A link to a build: that build.
 fresh
@@ -595,7 +615,7 @@ ran=$(cat "$work/ran")
 # A first start: no state folder at all, so its own build, told so.
 rm -rf "$work/state" "$work/ran"
 ran=$(start "")
-[ "$ran" = "own --realm here node counted=1 own=$own key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key= also=" ] ||
 	fail "with no state folder it ran: $ran"
 
 # A start on trial it can't count: the node starts all the same, not

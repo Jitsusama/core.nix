@@ -2219,6 +2219,20 @@ onLinux {
       keyed =
         toString
           (linux (links // { takeKey = "cache-1:key="; })).systemd.user.services.mycelium.Service.ExecStart;
+      # The keys beside the first follow it in the one word, a space
+      # between them; with no first they are refused, since a node with
+      # no first key takes no build.
+      startOf = given: toString (linux (links // given)).systemd.user.services.mycelium.Service.ExecStart;
+      alsoKeyed = startOf {
+        takeKey = "cache-1:key=";
+        takeKeysAlso = [
+          "cache-2:key="
+          "cache-3:key="
+        ];
+      };
+      alsoAlone = lib.any (
+        check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKeysAlso" check.message
+      ) (linux (links // { takeKeysAlso = [ "cache-2:key=" ]; })).assertions;
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
@@ -2236,13 +2250,15 @@ onLinux {
         && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, or no longer roots its own build."
+      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, or took keys beside no first key."
       (
         lib.elem "STARTS_ITS_LINK_STORE=${builtins.storeDir}" (linux links)
         .systemd.user.services.mycelium.Service.Environment
         && opens linuxNode "%S/mycelium" "''"
         && opens otherNode "${home}/.local/state/mycelium/other" "''"
         && opens keyed "%S/mycelium" "'cache-1:key='"
+        && lib.hasInfix " 'cache-1:key= cache-2:key= cache-3:key=' -- " alsoKeyed
+        && alsoAlone
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -2258,6 +2274,29 @@ onLinux {
             (linux (links // { takeKey = key; })).systemd.user.services.mycelium.Service.ExecStart
           ) true
         )).success;
+      startsAlso =
+        key:
+        (builtins.tryEval (
+          builtins.deepSeq (toString
+            (linux (
+              links
+              // {
+                takeKey = "cache-1:key=";
+                takeKeysAlso = [ key ];
+              }
+            )).systemd.user.services.mycelium.Service.ExecStart
+          ) true
+        )).success;
+      # A key beside the first is held to the same shape, since a word
+      # with a space among them would read as one key more.
+      alsoLetIn = lib.filter startsAlso [
+        "cache-2:key= "
+        "cache-2:key= cache-3:key="
+        "cache%2:key="
+        "cache-2:$key="
+        "cache-2"
+        ""
+      ];
       letIn = lib.filter starts [
         "cache-1:key= "
         "cache-1:key= cache-2:key="
@@ -2271,6 +2310,7 @@ onLinux {
       "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " letIn}"
       (
         letIn == [ ]
+        && alsoLetIn == [ ]
         && starts "cache-1:key="
         && starts "cache.example.org-1:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
       );

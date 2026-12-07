@@ -681,6 +681,25 @@ in
         reads none of this yet, so it is left unset there.
       '';
     };
+    takeKeysAlso = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+:[A-Za-z0-9+/=]+");
+      default = [ ];
+      example = [ "cache-2:AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnly=" ];
+      description = ''
+        The keys beside takeKey a take of mycelium may be signed by,
+        each as nix writes a key it trusts: a build any one of them
+        signed is taken, so whoever holds any one decides what the node
+        runs as. They are for crossing from one signing key to another:
+        name the key the nodes take by now as takeKey and the one they
+        cross to here, and once every node runs a build the new key
+        signed, make that one takeKey and leave this empty. A build of
+        mycelium from before a node could hold more keys than one reads
+        takeKey alone, so until a node has taken a build that reads
+        these it takes by takeKey as before. They stand only beside
+        takeKey: a node with no takeKey takes no build, so naming keys
+        here with takeKey unset is refused.
+      '';
+    };
     lend = lib.mkOption {
       type = lib.types.nullOr lend;
       default = null;
@@ -844,6 +863,10 @@ in
         {
           assertion = namesBy isAddress -> lib.elem "reviews" cfg.stimuli;
           message = "jitsusama.mycelium.desks names a desk by an address, which is fed only what the reviews receptor reads: name reviews in jitsusama.mycelium.stimuli too.";
+        }
+        {
+          assertion = cfg.takeKeysAlso != [ ] -> cfg.takeKey != null;
+          message = "jitsusama.mycelium.takeKeysAlso names keys beside jitsusama.mycelium.takeKey, which is unset: a node with no takeKey takes no build, so name the first key there.";
         }
         {
           assertion = linking -> cfg.realm != null;

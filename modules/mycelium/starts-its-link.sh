@@ -4,12 +4,14 @@
 # `links/mycelium` in the node's state folder where it names a build, and
 # the unit's own build otherwise.
 #
-# Usage: starts-its-link.sh STATE OWN KEY -- WORDS...
+# Usage: starts-its-link.sh STATE OWN KEYS -- WORDS...
 #
 # STATE is the node's state folder, OWN the unit's own build (a store
-# path holding bin/mycelium), KEY the one key a take of mycelium must be
-# signed by, as nix writes a key it trusts, or '' for none. WORDS are
-# the node's words after its program.
+# path holding bin/mycelium), KEYS the keys a take of mycelium must be
+# signed by one of, each as nix writes a key it trusts, a space between
+# them, or '' for none. The first is the one a build that knows one key
+# takes by, and is '' before a space where there is none. WORDS are the
+# node's words after its program.
 #
 # While a take's build is on trial (`links/mycelium.was` is there), this
 # counts each start before anything starts, so even a build that dies at
@@ -25,9 +27,13 @@
 # the link still names the build on trial, and keeps one where a
 # point-back cut short had moved the link already, since that names the
 # build gone back to. It tells the node a counted start with
-# MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD
-# and the key as MYCELIUM_TAKE_KEY; a build from before takes ignores all
-# three, and a newer one starts itself again with each as its flag.
+# MYCELIUM_START_COUNTED, gives it its own build as MYCELIUM_OWN_BUILD,
+# the first key as MYCELIUM_TAKE_KEY and the rest as the words of
+# MYCELIUM_TAKE_KEY_ALSO; a build from before takes ignores all four,
+# and a newer one starts itself again with each as its flag. The keys
+# beside the first go in a variable of their own since a build that
+# knows one key reads MYCELIUM_TAKE_KEY whole as that key: given two
+# there it would take no build, and never the one that reads both.
 #
 # A count left with no trial, by a trial ended before it was cleared, is
 # taken away, so the next take's first start isn't pointed back, and so
@@ -51,7 +57,7 @@ starts-its-link  start a node as the build its link names
   names, or as OWN where it names none. A build on
   trial that starts twice is pointed back first. The
   node's unit runs it. To go back from a take by hand
-  and stay back, unset the take key and switch, stop
+  and stay back, unset the take keys and switch, stop
   the node, remove links/mycelium, links/mycelium.was,
   links/mycelium.started, links/mycelium.onward and
   links/mycelium.pointed-back, start it, and only then
@@ -60,13 +66,13 @@ starts-its-link  start a node as the build its link names
   and the one before it.
 
 USAGE
-  starts-its-link STATE OWN KEY -- WORDS...
+  starts-its-link STATE OWN KEYS -- WORDS...
 
 EXAMPLES
   starts-its-link ~/.local/state/mycelium OWN '' -- node
 
 EXIT
-  64    asked wrongly: no -- after KEY
+  64    asked wrongly: no -- after KEYS
   else  the node's own code
 EOF
 	exit 0
@@ -76,10 +82,15 @@ esac
 
 state=${1-}
 own=${2-}
-key=${3-}
+keys=${3-}
+# The first key, and the rest: what stands before the first space, and
+# what stands after it.
+key=${keys%% *}
+also=
+[ "$key" = "$keys" ] || also=${keys#* }
 [ "${4-}" = -- ] || {
-	echo "starts-its-link: asked wrongly: words go after STATE OWN KEY and --" >&2
-	echo "  usage: starts-its-link STATE OWN KEY -- WORDS..." >&2
+	echo "starts-its-link: asked wrongly: words go after STATE OWN KEYS and --" >&2
+	echo "  usage: starts-its-link STATE OWN KEYS -- WORDS..." >&2
 	exit 64
 }
 shift 4
@@ -284,5 +295,7 @@ say "starts $program"
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
 fi
-export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key"
+# Each is set whatever it holds, so nothing the service manager's
+# environment names stands in for what the unit gave.
+export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO="$also"
 exec "$program" "$@"
