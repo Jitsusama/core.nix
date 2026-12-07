@@ -534,11 +534,14 @@ pub(crate) fn text_says_home(readme: &[u8]) -> bool {
 
 /// Whether the README of the quest `quest` in `store` says the mark,
 /// opened as an answer opens it ([`opened`]) and read as far in. One
-/// whose front matter is left open says it where a whole line read
-/// does, as one cut short after its mark: the mark is plainly on the
-/// disk. One that isn't there, is a link, holds nothing, is no text
-/// or is cut short before any mark says none, though an answer keeps
-/// its quest home: none is there to take off.
+/// whose front matter is left open, or that holds a byte of nothing,
+/// says it where a whole line read does, as one cut short after its
+/// mark: the mark is plainly on the disk. So does one that runs past
+/// what is read with nothing certain in it, as a front matter longer
+/// than that: what lies past can't be known to hold no mark. One
+/// that isn't there, is a link, holds nothing or is cut short before
+/// any mark says none, though an answer keeps its quest home: none
+/// is there to take off.
 ///
 /// # Errors
 ///
@@ -548,11 +551,12 @@ pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<boo
         let mut front = Vec::new();
         let readme = opened(store, quest)?.1;
         readme.take(README_READ).read_to_end(&mut front)?;
-        let said = mark_in(&front);
-        Ok(matches!(
-            said,
-            Marked::Said | Marked::Unknown { line: true }
-        ))
+        let past = u64::try_from(front.len()).is_ok_and(|read| read >= README_READ);
+        Ok(match mark_in(&front) {
+            Marked::Said => true,
+            Marked::Unknown { line } => line || past,
+            Marked::Unsaid => false,
+        })
     };
     match said() {
         Ok(said) => Ok(forage::is_quest_id(quest) && said),
@@ -705,13 +709,13 @@ enum Marked {
 /// What a README of which `readme` is the beginning says of the mark,
 /// as [`keeps_home`] reads one. Of a front matter that doesn't close
 /// within what was read the last line may be cut short, and says
-/// nothing. The lines are walked once from the last, each with the
+/// nothing. One that holds a byte of nothing is no text, so nothing
+/// is certain of it, but its lines are read all the same for what
+/// they say. The lines are walked once from the last, each with the
 /// next that isn't blank, so a README of blank lines costs no more
 /// than its length.
 fn mark_in(readme: &[u8]) -> Marked {
-    if readme.contains(&0) {
-        return Marked::Unknown { line: false };
-    }
+    let text = !readme.contains(&0);
     let readme = String::from_utf8_lossy(readme);
     // A line ends as any writer ends one.
     let mut lines = readme.split(['\n', '\r']).peekable();
@@ -720,8 +724,8 @@ fn mark_in(readme: &[u8]) -> Marked {
     let opens = |line: &&str| line.trim_start_matches('\u{feff}').trim_end() == "---";
     if lines.next_if(opens).is_none() {
         return match lines.peek() {
-            Some(_) => Marked::Unsaid,
-            None => Marked::Unknown { line: false },
+            Some(_) if text => Marked::Unsaid,
+            _ => Marked::Unknown { line: false },
         };
     }
     let rest: Vec<&str> = lines.collect();
@@ -735,9 +739,9 @@ fn mark_in(readme: &[u8]) -> Marked {
         }
     }
     match closes {
-        Some(_) if said => Marked::Said,
-        Some(_) => Marked::Unsaid,
-        None => Marked::Unknown { line: said },
+        Some(_) if text && said => Marked::Said,
+        Some(_) if text => Marked::Unsaid,
+        _ => Marked::Unknown { line: said },
     }
 }
 

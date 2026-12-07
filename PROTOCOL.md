@@ -4867,9 +4867,12 @@ lands. One said another way is a mark kept. Only a mark said counts,
 on either side, and the two are read apart where a README is cut
 short. This machine's says the mark wherever a whole line read after
 its front matter opens says it, as one cut short after its mark
-does; one that holds nothing, is no text, isn't there or is cut
-short before any mark says none, so a worker's whole one mends it as
-ever, though an answer keeps such a quest home. What would land
+does, or one that holds a byte of nothing below it; and where it
+runs past what an answer reads with nothing certain in that, since
+what lies past can't be known to hold no mark. One that holds
+nothing, isn't there or is cut short before any mark says none, so
+a worker's whole one mends it as ever, though an answer keeps such a
+quest home. What would land
 keeps the mark only in a front matter that closes with the mark
 inside it: one cut short would take the mark off in two steps, and
 one left open would lose it to whoever closes it. While this
