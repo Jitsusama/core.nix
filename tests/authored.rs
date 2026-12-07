@@ -390,8 +390,11 @@ fn slacks_receptor_says_who_wrote_no_change() {
     );
     let words = refusal(&said, "an author said by Slack's receptor");
     assert!(
-        words.contains("only GitHub's receptor says who wrote a change"),
-        "Slack's receptor wasn't told only GitHub's says who wrote a change: {words}"
+        words.contains(
+            "only GitHub's receptor and the reviews receptor say who wrote a change, never \
+             the slack receptor"
+        ),
+        "Slack's receptor wasn't told that only those two say who wrote a change: {words}"
     );
     assert!(
         !dir.path().join("receptors").exists(),
