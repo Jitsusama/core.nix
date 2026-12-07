@@ -791,8 +791,10 @@ fn temporary_as(
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let mut folder =
         rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
+    let mut below = scratch.to_path_buf();
     for (name, emptied) in [(quest, false), ("tmp", true)] {
         let shared = shared_with(&folder);
+        below.push(name);
         match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
             Ok(()) | Err(Errno::EXIST) => {}
             Err(error) => return Err(unmade(&error)),
@@ -803,7 +805,9 @@ fn temporary_as(
             let look = || Stood::of(&folder);
             kept_shared(account, group, look, |mode| set(&folder, mode)).map_err(|error| {
                 format!(
-                    "{shown} couldn't be opened to the group its scratch is shared with: {error}"
+                    "{} couldn't be opened to the group the folder above it is shared with: \
+                     {error}",
+                    below.display().to_string().escape_debug()
                 )
             })?;
         }
@@ -900,9 +904,11 @@ fn opens(stood: Stood, account: &Account, group: u32) -> bool {
 /// [`opens`] says so of `account` and how the folder stood, by the
 /// `look` of the folder opened. The mode is `set` on the folder
 /// opened, so on nothing a link laid in its place names, then read
-/// back: one not kept whole as it was set is put back and refused,
-/// saying how it was set, how it was kept and how it is left, the
-/// put-back read back as well, since it goes through the same kernel.
+/// back: one not kept whole as it was set, and one that can't be
+/// read back, is put back and refused, saying how it was set, how it
+/// was kept and how it is left, the put-back read back as well, since
+/// it goes through the same kernel; where the folder can't be read
+/// again, whether the put-back was taken.
 /// The kernel drops the bit that hands a group down from a mode set
 /// by an account it doesn't count of that group, with no word of it,
 /// which leaves a folder half opened: its group let in, and what is
@@ -920,13 +926,20 @@ fn kept_shared(
         return Ok(());
     }
     set(SHARED).map_err(said)?;
-    let kept = look().map_err(said)?.kept;
-    if kept == SHARED {
-        return Ok(());
-    }
+    let kept = match look() {
+        Ok(now) if now.kept == SHARED => return Ok(()),
+        Ok(now) => format!("it was kept {:04o}", now.kept.bits()),
+        Err(error) => format!("it couldn't be read back: {error}"),
+    };
     let back = set(stood.kept);
     let left = match (look(), back) {
-        (Err(error), _) => format!("can't be read again: {error}"),
+        (Err(error), Ok(())) => format!(
+            "was set back to {:04o} unread, since it can't be read again: {error}",
+            stood.kept.bits()
+        ),
+        (Err(error), Err(refused)) => {
+            format!("could be neither put back ({refused}) nor read again: {error}")
+        }
         (Ok(left), Err(error)) => format!(
             "is left {:04o}, since it couldn't be put back: {error}",
             left.kept.bits()
@@ -940,11 +953,7 @@ fn kept_shared(
             stood.kept.bits()
         ),
     };
-    Err(format!(
-        "set {:04o}, it was kept {:04o}, and {left}",
-        SHARED.bits(),
-        kept.bits()
-    ))
+    Err(format!("set {:04o}, {kept}, and {left}", SHARED.bits()))
 }
 
 /// Whether `folder` holds nothing, read through the folder opened;
