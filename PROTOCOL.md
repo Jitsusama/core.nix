@@ -16691,7 +16691,11 @@ SSH to ROOM, is run from this terminal asking ROOM `mycelium
 stands before it is a provider's program, `PROGRAM run PLACE --`,
 that is run from this terminal the same way, and asks ROOM
 `mycelium --realm REALM attach --on MACHINE ID --through-here`:
-ROOM takes it as a plain command (below), under no pinned key.
+ROOM takes it as a plain command (below), under no pinned key. What
+stands before the join is read by the name of its program: one that
+is this program's own is a wrap round a join that this build didn't
+take off, as its node's may be until it is started again, and is
+refused, nothing asked through it.
 Where the node says no such words, as while no
 link of its own reaches ROOM or nothing is held there, it is
 refused as no way to ROOM, saying whether it reads any session on
@@ -16706,6 +16710,16 @@ way, so it shows as reconnecting, SSH's own error above each try,
 until Ctrl+C between tries. A ROOM of a build from before this
 ask refuses it as no ask a key makes, so rooms take the build
 before the machine that asks through them.
+
+A provider's program names no code for a way that dropped, as SSH's
+255 is ([A Link](#a-link)), so through a ROOM one reaches the join
+is tried again only where the program itself ends 255: its own
+code for it, or ROOM's, handed on, as ROOM's way to MACHINE drops.
+Any other code ends the join, and where it is not 0 the terminal
+is put back as after a drop, since a way that was cut off leaves
+the session's modes set. A ROOM of a build from before
+`--through-here` ends 64 with its own usage error, and this end
+says after it that ROOM's build may be from before the word.
 
 ROOM serves that ask where it comes in under a pinned link key ([A
 Link](#a-link)), by becoming the words its own node says join that
@@ -16747,18 +16761,29 @@ pinned or through a provider's program, are `attach --on` as ever:
 ROOM dials MACHINE by its name, and nothing here holds of it.
 
 Asked as a plain command with `--through-here` after them, ROOM
-becomes those same words of its node's, made ready the same way,
-its terminal held raw for the join as it is for a key's: so a ROOM
-its maker reaches by a provider's program, which runs a command
-there as ROOM's own login, opens a session as one SSH reaches
-does. No maker is looked for and nothing is kept as refused, since
-no key asked: whoever runs a command on ROOM is its login already,
-and may read those words of its node and run them without this.
-What it lacks it says as it does to its maker's key, the second
-and third of the three below. `--through-here` is said with `--on`
-and a hold's id, and with no words after `--`, no `--host` and no
+runs those same words of its node's, made ready the same way, and
+ends as they do: so a ROOM its maker reaches by a provider's
+program, which runs a command there as ROOM's own login, opens a
+session as one SSH reaches does. Its terminal is held raw while
+they run, as a key's is, and put back as it was found once they
+end, however they end: a key's terminal is one sshd made for its
+client and goes with it, where this one may be a person's own, or
+one the program lends the command and keeps. No maker is looked
+for and nothing is kept as refused, since no key asked: whoever
+runs a command on ROOM is its login already, and may read those
+words of its node and run them without this. So the node is asked
+only at a socket in a folder that login's alone, as a key's ask
+is: a program that names the command no runtime folder has it
+look in the temporary one, where any account could stand a socket,
+and that is refused, saying the folder. What it lacks it says as
+it does to its maker's key, the second and third of the three
+below, and a node that doesn't say its sessions is said with the
+socket asked. `--through-here` is said with `--on` and a hold's
+id, and with no words after `--`, no `--host` and no
 `--first-wait`; any other use is a usage error, 64, as it is on a
-ROOM of a build from before the word, which runs nothing.
+ROOM of a build from before the word, which runs nothing. It is a
+room's word and no person's, so `attach --help` doesn't list it,
+and under a pinned key it is refused as no ask a key makes.
 
 ROOM opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
