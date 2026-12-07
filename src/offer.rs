@@ -272,6 +272,12 @@ mod tests {
                 r#"{"shape": " ", "costs": {"hourly": "0.12", "currency": "USD"}}"#,
                 "names no shape",
             ),
+            // A provider's program is this machine's own configuration
+            // speaking, so what it declares is read whole or not at all.
+            (
+                r#"{"shape": "scratch", "facts": {"declared": {"reach": [], "outlives": [], "costs_money": true, "taints": [{"key": "lent", "effect": "mostly", "why": "it is lent"}]}}, "costs": {"hourly": "0.12", "currency": "USD"}}"#,
+                "this build doesn't read how hard a taint refuses said as `mostly`",
+            ),
             (
                 r#"{"shape": "scratch", "costs": {"hourly": "1e-3", "currency": "USD"}}"#,
                 "isn't a decimal written out",

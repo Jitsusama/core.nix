@@ -735,6 +735,9 @@ fn via_marks_read_as_a_place_and_its_marks() {
         r#"wren-1={"reaches":[]}"#,
         r#"wren-1={"costs":{"hourly":"cheap","currency":"USD"}}"#,
         r#"wren-1={"costs":{"hourly":"0.12","currency":"dollars"}}"#,
+        // The person's own word is read whole or not at all, as a
+        // machine's own file is: a slip is told, never read as `never`.
+        r#"wren-1={"taints":[{"key":"world","effect":"prefer-not","why":"a world machine"}]}"#,
     ] {
         assert!(Via::of(wrong).is_err(), "{wrong} is refused");
     }

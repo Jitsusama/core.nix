@@ -37444,6 +37444,9 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    /// A whole declaration that holds a word of a later build's.
+    const LATER: &str = r#"{"reach":[],"outlives":["moving"],"costs_money":false,"taints":[]}"#;
+
     // Our council 000119 (F1, F2, F12, F14, F19): the refusal went by
     // a `from` any process at the socket may write, and by the record
     // of the machine named, which a session may rewrite or take away,
@@ -37543,12 +37546,16 @@ exec sleep 30 >/dev/null 2>&1
             Err("no link reaches wren now".to_owned()),
             "a machine that declares itself no worker asks as before"
         );
-        fs::write(&declaration, "no declaration").expect("it is written");
-        assert_eq!(
-            ask(socket.clone(), take_of("wren", None)).await,
-            Err(unread_as("it stands, and a read of it gave no declaration")),
-            "a declaration in no shape this build reads holds, and isn't said to be unreadable"
-        );
+        // A word a reader elsewhere passes over is no such shape in a
+        // machine's own file, which is read whole or not at all.
+        for shapeless in ["no declaration", LATER] {
+            fs::write(&declaration, shapeless).expect("it is written");
+            assert_eq!(
+                ask(socket.clone(), take_of("wren", None)).await,
+                Err(unread_as("it stands, and a read of it gave no declaration")),
+                "a declaration in no shape this build reads holds, and isn't said to be unreadable"
+            );
+        }
         fs::write(&declaration, declared).expect("what skiff declares is written again");
         // A worker of skiff's own, as its link's way in alone says, is
         // asked as before: its end takes skiff for the machine that

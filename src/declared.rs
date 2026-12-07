@@ -2156,6 +2156,11 @@ mod tests {
                 "costs_money": false, "taints": []}"#,
             r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
                 "taints": []}"#,
+            // A taint, or the whole of it, said as a list reads as one
+            // said by its fields does, so it is asked the same.
+            r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                [["person-works", "mostly", "a person works here"]]}"#,
+            r#"[[], {"home": {"ping": "192.0.2.1"}}, ["moving"], false, []]"#,
         ] {
             fs::write(&file, said).expect("written");
             let before = lines_with("declares isn't read").len();
@@ -2187,7 +2192,7 @@ mod tests {
 
     // A part in no shape a machine says it in is refused, word or no.
     #[test]
-    fn what_a_machine_declares_is_still_refused_where_a_part_is_no_list() {
+    fn what_a_machine_declares_is_still_refused_where_a_part_is_in_no_shape() {
         for said in [
             serde_json::json!({"outlives": "sleep"}),
             serde_json::json!({"taints": [{"key": "costs", "why": "it costs money"}]}),
@@ -2205,7 +2210,7 @@ mod tests {
             (
                 r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
                     "taints": []}"#,
-                "something it outlives said as `moving`",
+                "what a machine outlives said as `moving`",
             ),
             (
                 r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
@@ -2217,11 +2222,18 @@ mod tests {
                     "costs_money": false, "taints": []}"#,
                 "a network's probe said as `ping`",
             ),
+            // One of a kind known here in a shape that isn't is named by
+            // its kind too, as one this build doesn't read.
+            (
+                r#"{"reach": [], "probes": {"home": {"connect": 22}}, "outlives": [],
+                    "costs_money": false, "taints": []}"#,
+                "a network's probe said as `connect`",
+            ),
         ] {
             fs::write(&file, said).expect("written");
             assert_eq!(read(&file), None, "{said}");
             let line = format!(
-                "what {} declares isn't read: this build doesn't know {which}",
+                "what {} declares isn't read: this build doesn't read {which}",
                 file.display()
             );
             assert_eq!(lines_with(which), [line], "the log names the word");
