@@ -16603,6 +16603,50 @@ mod tests {
         );
     }
 
+    /// What `heard` last says of the session `kept`, whole.
+    fn last_said_of_kept(heard: &[Frame]) -> Option<&Value> {
+        heard.iter().rev().find_map(|frame| match frame {
+            Frame::Presence { session, body, .. } if session == "kept" => Some(body),
+            _ => None,
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_machine_that_made_a_room_reads_its_session_on_a_quest_kept_home_whole() {
+        // Pins that a room tells the machine that made it, which its
+        // record names and whose key let it in, a session on a quest
+        // kept home whole, whatever that machine declares: a room's
+        // home is the person's own machine, and is told every
+        // session of its room.
+        let said = maker_opening(Some(tern_declaring(Some(declares(false)))));
+        let record = (Some("tern"), true);
+        let heard = heard_by_an_end_let_in_as_no_worker(&declares(true), record, &said).await;
+        assert_eq!(
+            last_said_of_kept(&heard),
+            Some(&row_on("kept", KEPT_HOME, "A Title Kept Home")),
+            "the machine that made a room, of its session on a quest kept home: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_tells_one_that_declares_nothing_a_kept_home_session_whole() {
+        // Pins that a lasting machine tells an end that is no worker
+        // by its way in and whose node answers that it declares
+        // nothing, as the person's other machine with no declaration
+        // written does, a session on a quest kept home whole: it
+        // shares every quest with such an end.
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring_nothing());
+        let heard =
+            heard_by_an_end_let_in_as_no_worker(&declares(false), (None, false), &said).await;
+        assert_eq!(
+            last_said_of_kept(&heard),
+            Some(&row_on("kept", KEPT_HOME, "A Title Kept Home")),
+            "a lasting machine, to one that declares nothing, of a session on a quest kept \
+             home: {heard:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
