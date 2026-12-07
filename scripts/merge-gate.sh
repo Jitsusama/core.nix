@@ -688,11 +688,11 @@ tested_at() {
 # - each folder named above is, at the head and in its merge, as the
 #   main before the merge taken back held it, so nothing changed
 #   there since that the taking back is mixed with;
-# - and each is, in its merge, as main came to hold it somewhere on
-#   its own line from the remote's branch green to its tip, the
-#   tests having run on exactly that, and hasn't gone back from
-#   since; green being a commit of that line, the main every check
-#   last passed at, the tests among them.
+# - and each is, in its merge, as green holds it, or as main came
+#   to hold it somewhere on its own line from the remote's branch
+#   green to its tip, the tests kept as passed on exactly that, and
+#   hasn't gone back from since; green being a commit of that line,
+#   the main every check last passed at, the tests among them.
 # The last is what says the tests passed on what it goes back to,
 # and `stood_at` below says how it is read.
 # Until the second change after this rule, 7 December 2026, the first
@@ -733,37 +733,61 @@ green_at() {
 }
 # Where main, on its own line from green to its tip, came to hold the
 # folders named above as the commit named does, left in `stood`: the
-# commit it last came to them at, where the tests ran on exactly
-# them and main hasn't gone back from them since, and nothing
-# otherwise, with why in `unstood` and the commit that is said of
-# in `at_which`.
+# commit it last came to them at, where the tests are kept as passed
+# on exactly them and main hasn't gone back from them since, and
+# nothing otherwise, with why in `unstood`, the commit that is said
+# of in `at_which`, and the commit the tests are kept at in
+# `ran_where`.
 #
-# The tests ran on exactly them where they are green's own; or the
-# merge that brought them holds them as its head does, a head that
-# takes nothing back: the gate asked the tests of that head, or of a
-# tip that held the same, as `owes_tests` says; or an earlier commit
-# of the line held the same and they ran there. Not where a merge
-# joined its head to changes there the head didn't hold: the tests
-# ran on neither's whole, and only a set at main says they pass. Nor
-# at a taking back, which was asked none and stands on what it went
-# back to.
+# Green's own folders stand whatever main did since: every check
+# passed at that main, the tests among them. Any other coming stands
+# on a record, read as `tested_at` reads one: the tests kept at a
+# commit of its stretch of main's line, the commits that hold the
+# folders so from that coming until main next changes them, or at the
+# head one of those laid, where that head holds them the same. With
+# none kept in its own stretch, a coming rests on the one before it
+# to the same folders, where main didn't go back from them between.
+# The shape of a merge proves nothing here: until this change's
+# second head, 7 December 2026, a merge that held the folders as a
+# head that takes nothing back did was read as tested, which the
+# inner merge of a train tested at its tip alone never was, nor a
+# merge pushed by hand.
 #
 # Main has gone back from them where a later commit of the line
 # holds the folders as one before them did: the inner merge of a
 # train whose last head undid it, which landed owing no tests, and
 # a merge that broke main and was taken back. Neither is laid again
 # as a way back; laid again with its tests, it counts from there.
+#
+# A git that can't say what a commit holds there, or which commits
+# the line is, has said nothing, so the gate judges nothing.
 stood=""
 unstood=""
 at_which=""
+ran_where=""
+folder=""
+folder_at() {
+  if ! folder=$(git ls-tree "$1" -- "${suites_for[@]}"); then
+    echo "merge-gate: git couldn't read ${suites_for[*]} at ${1:0:12}, failing as it" \
+      "says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+}
 stood_at() {
-  local want line at head i j k to gone count ran=0 words held
+  local want line at head i j k to count found left_at=0
   local -a commits heads folders=()
   stood=""
   unstood=""
   at_which=""
-  want=$(git ls-tree "$1" -- "${suites_for[@]}")
-  line=$(git rev-list --first-parent --reverse --parents "${green}..${main}")
+  ran_where=""
+  folder_at "$1"
+  want=${folder}
+  if ! line=$(git rev-list --first-parent --reverse --parents "${green}..${main}"); then
+    echo "merge-gate: git couldn't read main's own line since green, at" \
+      "${green:0:12}, failing as it says above, so the gate judged nothing." \
+      "Ask once more." >&2
+    exit 4
+  fi
   commits=("${green}")
   heads=("")
   while read -r at _ head; do
@@ -773,38 +797,56 @@ stood_at() {
     heads+=("${head}")
   done <<< "${line}"
   for at in "${commits[@]}"; do
-    folders+=("$(git ls-tree "${at}" -- "${suites_for[@]}")")
+    folder_at "${at}"
+    folders+=("${folder}")
   done
   count=${#commits[@]}
-  for ((i = 0; i < count; i++)); do
-    [[ ${folders[i]} == "${want}" ]] || continue
-    ((i == 0)) || [[ ${folders[i - 1]} != "${want}" ]] || continue
+  if [[ ${folders[0]} == "${want}" ]]; then
+    stood=${green}
+    at_which=${green}
+    ran_where=${green}
+    return 0
+  fi
+  for ((i = 1; i < count; i++)); do
+    [[ ${folders[i]} == "${want}" && ${folders[i - 1]} != "${want}" ]] || continue
     stood=""
     at_which=${commits[i]}
-    if ((i == 0)); then
-      ran=1
-    elif ((!ran)) && [[ -n ${heads[i]} ]]; then
-      words=$(git log -1 --format=%B "${heads[i]}")
-      held=$(git ls-tree "${heads[i]}" -- "${suites_for[@]}")
-      if [[ ${held} == "${want}" && ! ${words} =~ This\ reverts\ commit\ [0-9a-f]{40} ]]; then
-        ran=1
-      fi
-    fi
-    if ((!ran)); then
-      unstood=unrun
-      continue
-    fi
     to=${i}
     while ((to + 1 < count)) && [[ ${folders[to + 1]} == "${want}" ]]; do
       to=$((to + 1))
     done
-    gone=0
-    for ((j = to + 1; j < count; j++)); do
+    found=""
+    for ((j = i; j <= to; j++)); do
+      tested_at "${commits[j]}"
+      if ((tested)); then
+        found=${commits[j]}
+        break
+      fi
+      [[ -n ${heads[j]} ]] || continue
+      folder_at "${heads[j]}"
+      [[ ${folder} == "${want}" ]] || continue
+      tested_at "${heads[j]}"
+      if ((tested)); then
+        found=${heads[j]}
+        break
+      fi
+    done
+    if [[ -n ${found} ]]; then
+      ran_where=${found}
+    elif ((left_at > 0 && left_at < i)); then
+      ran_where=""
+    fi
+    left_at=0
+    if [[ -z ${ran_where} ]]; then
+      unstood=unrun
+      continue
+    fi
+    for ((j = to + 1; j < count && left_at == 0; j++)); do
       for ((k = 0; k < i; k++)); do
-        [[ ${folders[j]} != "${folders[k]}" ]] || gone=1
+        [[ ${folders[j]} != "${folders[k]}" ]] || left_at=${j}
       done
     done
-    if ((gone)); then
+    if ((left_at)); then
       unstood=left
     else
       stood=${commits[i]}
@@ -871,10 +913,10 @@ way_back() {
       said+=" at ${at_which:0:12}, and what main went back from isn't laid"
       said+=" again without the tests"
     elif [[ ${unstood} == unrun ]]; then
-      said+=" as main came to hold it at ${at_which:0:12}, where the merge"
-      said+=" joined its head to changes there the head didn't hold, or"
-      said+=" took one back, so the tests have run on no such"
-      said+=" ${suites_for[*]} since green, at ${green:0:12}"
+      said+=" as main came to hold it at ${at_which:0:12}, and nothing kept"
+      said+=" in ${passed} says the tests passed on exactly that, at a"
+      said+=" commit of main's line that holds it so or at a head one of"
+      said+=" them laid that holds the same, since green, at ${green:0:12}"
     else
       said+=" other than main has held it since green, at ${green:0:12}, the"
       said+=" main the tests last passed at"
@@ -889,9 +931,9 @@ way_back() {
     said+=" green holds it, at ${green:0:12}, the main that branch says the"
     said+=" tests last passed at"
   else
-    said+=" main came to hold it at ${stood:0:12}, where the tests were asked"
-    said+=" of exactly that, and hasn't gone back from since green, at"
-    said+=" ${green:0:12}"
+    said+=" main came to hold it at ${stood:0:12}, where the tests are kept"
+    said+=" as passed on exactly that, at ${ran_where:0:12}, and hasn't gone"
+    said+=" back from since green, at ${green:0:12}"
   fi
   echo "${said}: so it owes no tests there." >&2
   plain=1

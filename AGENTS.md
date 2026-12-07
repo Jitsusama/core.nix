@@ -88,15 +88,17 @@ How this repository keeps Joel's repository standard:
   line owes no tests where it leaves `src/share` as main held it
   before that merge and as main came to hold it since the branch
   `green`: as `green` itself holds it, or as a head brought it
-  whole, its merge holding the folder as the head did, and main
-  hasn't gone back from it since. The way back from a break then
+  whole, its merge holding the folder as the head did and the
+  tests kept as passed at that head where the gate is asked, and
+  main hasn't gone back from it since. The way back from a break then
   doesn't wait on the tests: the gate proves it by git's trees and
   says so. Keep git's own message, which names the merge, and put
   nothing else in the head. It owes the tests as any change does
   where the folder it leaves is one a merge joined, its head cut
-  before another change there landed, or one main went back from,
-  as when it lays down again a change that was taken back: start
-  them at once. So cut a head that changes `src/share` on the
+  before another change there landed, or one whose tests aren't
+  kept on the room that asks, or one main went back from, as when
+  it lays down again a change that was taken back: start them at
+  once. So cut a head that changes `src/share` on the
   newest main where you can: its tests then run on the very folder
   it lands, and a later way back may rest on it. Tests kept at a
   tip answer only for the merges under it that hold the folder as

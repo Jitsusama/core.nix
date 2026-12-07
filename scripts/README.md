@@ -52,9 +52,11 @@ Programs run beside the repository rather than built into the command:
   `src/share` waits for ends 1 too, told to build them at the head and
   make the train again. A head that only takes back one merge of
   main's own line owes none where it leaves `src/share` as main held
-  it before and as main came to hold it on its own line since the
-  remote's branch `green`, the tests having run on exactly that
-  folder, and hasn't gone back from since. Tests kept at a tip answer
+  it before and as `green` holds it, or as main came to hold it on
+  its own line since the remote's branch `green`, the tests kept as
+  passed on exactly that folder, at a commit of main's that holds it
+  so or at a head one laid that holds the same, and hasn't gone back
+  from since. Tests kept at a tip answer
   for the merges under it that hold the folder as it does. A check
   counts as passed only as built from
   the flake at the commit's root. However it is asked, an end the gate
