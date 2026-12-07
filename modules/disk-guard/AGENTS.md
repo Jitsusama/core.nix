@@ -518,8 +518,9 @@ or launchd, and [`home.nix`][2] the account's.
   `disk-guard status` says it under `won't run`, for as long as the
   memory holds it: the log says it once, and a person asking why a
   command never runs reads the status. A keep's hold is judged again
-  for the status whenever the keeps file or the memory's reasons
-  change, since a keep is let go between surveys hours apart: a
+  for the status whenever the keeps file or what the memory says of
+  that command changes, since a keep is let go between surveys hours
+  apart: a
   command no keep holds any more says so, and that it waits for its
   next survey, which alone runs it, and one another holds names that
   one. The keeps are read and resolved only then, a status being made
@@ -534,10 +535,12 @@ or launchd, and [`home.nix`][2] the account's.
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. It keeps how long a hold that
-  couldn't be judged stood, so the try at its step, failing, stands
-  twice as long: each survey of other commands began the tries from
-  a minute again. A kept folder's name is said
+  pointed elsewhere stood past it. A hold that couldn't be judged is
+  left as it stands, what's told of it being the memory's word, which
+  such a survey leaves: tried at every survey's step, a folder on a
+  mount that fails by timing out stalled each one, and stood twice as
+  long after each however little of its span it had waited. A kept
+  folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal
