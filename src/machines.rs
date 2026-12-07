@@ -72,14 +72,9 @@ const LINKS: &str = "links";
 /// terminal too narrow for a whole row still shows it.
 const LINKS_AT: usize = 2;
 
-/// How many machines on an older build the builds' line names, the
-/// oldest first, before it counts the rest.
+/// How many machines the builds' line names of a kind, those on an
+/// older build the oldest first, before it counts the rest.
 const OLDER_NAMED: usize = 4;
-
-/// How far past this machine's clock a build may say it was committed
-/// and be read as said, in seconds: as far as a take lets one in
-/// ([`crate::take`]), so no build a node could have taken is doubted.
-const AHEAD: i64 = 24 * 60 * 60;
 
 /// What each builder's row says, column by column.
 const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
@@ -386,14 +381,44 @@ fn net(machines: &[Machine]) -> Option<String> {
     ))
 }
 
+/// When the build that says `revision` was committed, in `look`'s
+/// zone, where it is a time at all.
+fn committed_at(revision: u64, look: &Look) -> Option<jiff::Zoned> {
+    let second = i64::try_from(revision).ok()?;
+    let at = jiff::Timestamp::from_second(second).ok()?;
+    Some(at.to_zoned(look.now.time_zone().clone()))
+}
+
 /// When a build that says `revision` was committed, as `look` says a
-/// time, or the revision itself where it is no time `look` can say.
+/// time, with its year where `look` says its day alone and that year
+/// is another than now's; or the revision itself where it is no time
+/// `look` can say.
 fn committed(revision: u64, look: &Look) -> String {
-    i64::try_from(revision)
-        .ok()
-        .and_then(|second| jiff::Timestamp::from_second(second).ok())
-        .and_then(|at| look.when(&at.to_string()))
+    let Some(at) = committed_at(revision, look) else {
+        return revision.to_string();
+    };
+    let by_its_day = !(0..=6).contains(&(look.now.date() - at.date()).get_days());
+    if by_its_day && !look.whole() && at.year() != look.now.year() {
+        return at.strftime("%-d %b %Y").to_string();
+    }
+    look.when(&at.timestamp().to_string())
         .unwrap_or_else(|| revision.to_string())
+}
+
+/// The same to the second, and with its year past this week: what
+/// tells apart two builds [`committed`] says alike, as mains landed
+/// seconds apart are, or two of one day long past.
+fn committed_to_the_second(revision: u64, look: &Look) -> String {
+    let Some(at) = committed_at(revision, look) else {
+        return revision.to_string();
+    };
+    let format = match (look.now.date() - at.date()).get_days() {
+        _ if look.whole() => "%a %-d %b %Y %H:%M:%S %Z (%:z)",
+        0 => "%H:%M:%S",
+        1..=6 => "%a %H:%M:%S",
+        _ => "%-d %b %Y %H:%M:%S",
+    };
+    at.strftime(format).to_string()
 }
 
 /// The revision of the build `machine`'s node says it runs, if it says
@@ -402,30 +427,110 @@ fn revision(machine: &Machine) -> Option<u64> {
     machine.revision.filter(|&revision| revision > 0)
 }
 
+/// Whether a build that says `revision` says it was committed further
+/// past `look`'s now than a take lets a build in from
+/// ([`crate::take::AHEAD`]), or at no time at all: one believed in
+/// nothing by it, where any build a node could have taken is.
+fn ahead(revision: u64, look: &Look) -> bool {
+    let day = i64::try_from(crate::take::AHEAD.as_secs()).unwrap_or(i64::MAX);
+    let latest = look.now.timestamp().as_second().saturating_add(day);
+    i64::try_from(revision).map_or(true, |second| second > latest)
+}
+
 /// When the build `machine`'s node runs was committed, where its node
-/// says.
+/// says, and that it is from too far ahead where it is.
 fn build(machine: &Machine, look: &Look) -> String {
-    revision(machine)
-        .map(|revision| format!("committed {}", committed(revision, look)))
-        .unwrap_or_default()
+    let Some(revision) = revision(machine) else {
+        return String::new();
+    };
+    let when = committed(revision, look);
+    if ahead(revision, look) {
+        format!("committed {when}, more than a day after now")
+    } else {
+        format!("committed {when}")
+    }
+}
+
+/// Up to [`OLDER_NAMED`] of `each`, then how many more there are, as
+/// the end of a sentence.
+fn listed(each: impl ExactSizeIterator<Item = String>) -> String {
+    let more = each.len().saturating_sub(OLDER_NAMED);
+    let named: Vec<String> = each.take(OLDER_NAMED).collect();
+    match more {
+        0 => format!("{}.", named.join(", ")),
+        more => format!("{} and {more} more.", named.join(", ")),
+    }
+}
+
+/// How many of the `reached` machines run `newest`, the newest build
+/// any of `said` says and can be believed in, with when it was
+/// committed: then up to [`OLDER_NAMED`] of those on an older build,
+/// the oldest first and each with when its own was committed, the
+/// rest counted. Two builds whose times read alike are each said to
+/// the second, so no machine is named as older beside the newest's
+/// own time.
+fn newest_and_older(said: &[(&str, u64)], newest: u64, reached: usize, look: &Look) -> String {
+    let mut older: Vec<&(&str, u64)> = said
+        .iter()
+        .filter(|(_, revision)| *revision < newest)
+        .collect();
+    // Stable, so of two as old the one whose row is first is first.
+    older.sort_by_key(|(_, revision)| *revision);
+    let drawn: Vec<u64> = std::iter::once(newest)
+        .chain(
+            older
+                .iter()
+                .take(OLDER_NAMED)
+                .map(|(_, revision)| *revision),
+        )
+        .collect();
+    let when = |revision: u64| {
+        let plain = committed(revision, look);
+        let alike = drawn
+            .iter()
+            .any(|other| *other != revision && committed(*other, look) == plain);
+        if alike {
+            committed_to_the_second(revision, look)
+        } else {
+            plain
+        }
+    };
+    let on_newest = said
+        .iter()
+        .filter(|(_, revision)| *revision == newest)
+        .count();
+    let mut line = format!(
+        "Machines in reach that run the newest build said, committed {}: {on_newest} of \
+         {reached}.",
+        when(newest)
+    );
+    if !older.is_empty() {
+        let each = older
+            .iter()
+            .map(|(name, revision)| format!("{name} ({})", when(*revision)));
+        line.push_str(" Older: ");
+        line.push_str(&listed(each));
+    }
+    line
 }
 
 /// How many of `machines` in reach run the newest build any of them
-/// says, of how many, as one line, with when that build was
-/// committed: then up to [`OLDER_NAMED`] of those on an older build,
-/// the oldest first and each with when its own was committed, the rest
-/// counted; then how many say no build, as a node too old to say or
-/// one a person built by hand; then how many say one committed more
-/// than a day after `look`'s now, which no take lets in, so such a
-/// machine is neither the newest nor behind it.
+/// says, of how many, and which are on an older one
+/// ([`newest_and_older`]), as one line; then how many say no build, as
+/// a node too old to say, one a person built by hand, or one whose
+/// link's end is too old to carry its word; then how many say one
+/// committed more than a day after `look`'s now ([`ahead`]), which no
+/// take lets in, so such a machine is neither the newest nor behind
+/// it, and up to [`OLDER_NAMED`] of them by name.
 ///
 /// Builds are told apart by their commits' times alone, so two commits
 /// of one second read as one build, and a build of a branch committed
 /// after main's newest reads as newer than it. A machine is believed
 /// in what it says of itself, up to that day.
 ///
-/// Nothing where fewer than two machines are in reach, or none of
-/// them says a build that can be the newest.
+/// Where none of them says a build that can be the newest, the line
+/// says so in place of a newest, where any says one at all. Nothing
+/// where fewer than two machines are in reach, or none says a build.
 fn builds(machines: &[Machine], look: &Look) -> Option<String> {
     use std::fmt::Write as _;
 
@@ -436,57 +541,37 @@ fn builds(machines: &[Machine], look: &Look) -> Option<String> {
     if reached.len() < 2 {
         return None;
     }
-    let latest = look.now.timestamp().as_second().saturating_add(AHEAD);
-    let ahead = |revision: u64| i64::try_from(revision).map_or(true, |second| second > latest);
     let said: Vec<(&str, u64)> = reached
         .iter()
         .filter_map(|each| Some((each.name.as_str(), revision(each)?)))
         .collect();
+    let doubted: Vec<&str> = said
+        .iter()
+        .filter(|(_, revision)| ahead(*revision, look))
+        .map(|(name, _)| *name)
+        .collect();
     let newest = said
         .iter()
         .map(|&(_, revision)| revision)
-        .filter(|&revision| !ahead(revision))
-        .max()?;
-    let mut older: Vec<&(&str, u64)> = said
-        .iter()
-        .filter(|(_, revision)| *revision < newest)
-        .collect();
-    // Stable, so of two as old the one whose row is first is first.
-    older.sort_by_key(|(_, revision)| *revision);
-    let on_newest = said
-        .iter()
-        .filter(|(_, revision)| *revision == newest)
-        .count();
-    let mut line = format!(
-        "Machines in reach that run the newest build said, committed {}: {on_newest} of {}.",
-        committed(newest, look),
-        reached.len()
-    );
-    if !older.is_empty() {
-        let named: Vec<String> = older
-            .iter()
-            .take(OLDER_NAMED)
-            .map(|(name, revision)| format!("{name} ({})", committed(*revision, look)))
-            .collect();
-        let _ = write!(line, " Older: {}", named.join(", "));
-        match older.len().saturating_sub(OLDER_NAMED) {
-            0 => line.push('.'),
-            more => {
-                let _ = write!(line, " and {more} more.");
-            }
-        }
-    }
+        .filter(|&revision| !ahead(revision, look))
+        .max();
+    let mut line = match newest {
+        Some(newest) => newest_and_older(&said, newest, reached.len(), look),
+        None if doubted.is_empty() => return None,
+        None => "No machine in reach says a build to go by.".to_owned(),
+    };
     let says = |count: usize| if count == 1 { "says" } else { "say" };
     let unsaid = reached.len() - said.len();
     if unsaid > 0 {
         let _ = write!(line, " {unsaid} {} none.", says(unsaid));
     }
-    let past = said.iter().filter(|(_, revision)| ahead(*revision)).count();
-    if past > 0 {
+    if !doubted.is_empty() {
         let _ = write!(
             line,
-            " {past} {} one from more than a day after now.",
-            says(past)
+            " {} {} one from more than a day after now: {}",
+            doubted.len(),
+            says(doubted.len()),
+            listed(doubted.iter().map(|name| (*name).to_owned()))
         );
     }
     Some(unmarked(&line))
@@ -1318,7 +1403,7 @@ mod tests {
             builds_line(&machines).as_deref(),
             Some(
                 "Machines in reach that run the newest build said, committed 13 Nov: 1 of 4. \
-                 Older: kestrel (15:10). 2 say one from more than a day after now."
+                 Older: kestrel (15:10). 2 say one from more than a day after now: wren, gull."
             ),
             "a day ahead to the second is still taken as said"
         );

@@ -47,6 +47,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod build_said;
 pub mod carried;
 mod declared_heard;
 pub mod dial;
@@ -1606,6 +1607,7 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        build_said: build_said::BuildSaid::default(),
         unsaid,
         homed: Homed::new(
             sharing,
@@ -3984,6 +3986,9 @@ struct End<S: Store> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// The build this machine's node last said it runs, kept through a
+    /// short silence of that node.
+    build_said: build_said::BuildSaid,
     /// Whether the other machine's record was put back as ready with a
     /// word of its node's dropped ([`store::reached`]), until the first
     /// keep, which logs it where that node has said neither since, as
@@ -9303,6 +9308,8 @@ impl<S: Store> End<S> {
                 // does, and the far end mustn't keep what it declared.
                 Some(mut machine) => {
                     machine.declares_nothing = machine.declared.is_none();
+                    self.build_said
+                        .said(machine.revision, tokio::time::Instant::now());
                     return self.say_machine(machine, writing).await;
                 }
                 // Nothing the account's files declare is said for it:
@@ -9317,9 +9324,14 @@ impl<S: Store> End<S> {
         // nothing, or can't be read, truly declares nothing; only a node too
         // slow to answer leaves the far end keeping what it last declared.
         let read_its_file = sources.declared.is_some();
+        // Nor does measuring say which build the node is: what the node
+        // last said stands for a while, since a node restarting, or too
+        // slow to answer, runs what it ran.
+        let built = self.build_said.stands(tokio::time::Instant::now());
         let machine = tokio::task::spawn_blocking(move || {
             let mut machine = facts::measure_in(&here, &realm, &sources);
             machine.declares_nothing = read_its_file && machine.declared.is_none();
+            machine.revision = built;
             machine
         })
         .await
