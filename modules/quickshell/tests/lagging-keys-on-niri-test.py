@@ -289,13 +289,18 @@ def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell:
     logged_until(shell, mark, re.compile(r"(agents wrapQuietFor refused)"))
 
 
-def test_a_shell_that_doesnt_report_says_no_words_searched(shell: Shell) -> None:
-    """Asked how a source's search stands, a shell with reports off refuses, and its head says none.
+def test_a_shell_that_doesnt_report_says_nothing_it_kept_of_what_he_did(shell: Shell) -> None:
+    """A shell with reports off says no words searched, no row it made and no step he took.
 
-    The ask is a case's, to say why a place's rows never came (launcher-on-niri-test.py), and
-    the head's placeSearch says the same of the place held. Programs, Code, Taken and Tabs hold
-    the words last searched past the launcher's shut, so said by a shell that doesn't report, as
-    Joel's, either would tell any process of his those words long after.
+    Asked how a source's search stands it refuses, and its head says none of the place held:
+    the ask is a case's, to say why a place's rows never came (launcher-on-niri-test.py), and
+    Programs, Code, Taken and Tabs hold the words last searched past the launcher's shut. Asked
+    what its sources made it counts their rows and names none, where a case reads which rows a
+    count past its bar was (launcher_on_niri.py's made_lately), a search's answer among them.
+    Asked for its traces it gives none, where a case reads each step's and act's row by key
+    (Traces.qml). Said by a shell that doesn't report, as Joel's, each would tell any process
+    of his what he searched, found or opened long after. The step into Programs here is what
+    the last two would have told of.
     """
     mark = shell.mark()
     answered = shell.as_account(shell.ipc("searching", "applications")).strip()
@@ -312,24 +317,11 @@ def test_a_shell_that_doesnt_report_says_no_words_searched(shell: Shell) -> None
         f"a shell with reports off said the search of the place it held, {inside['held']}:"
         f" {inside['placeSearch']}"
     )
-
-
-def test_a_shell_that_doesnt_report_says_no_row_it_made(shell: Shell) -> None:
-    """Asked what its sources made, a shell with reports off counts them and names none.
-
-    The ask is a case's, to say which rows a count past its bar was (launcher_on_niri.py's
-    made_lately), each by its key or its name. A search's answer makes rows too, so said by a
-    shell that doesn't report, as Joel's, the list would tell any process of his what he last
-    found or opened, long after the launcher shut.
-    """
-    shell.as_account(shell.ipc("toggle"))
-    shell.launcher_ready()
-    shell.type_in("programs", selecting="Programs")
-    shell.step_in()
-    shell.launcher_until(lambda shown: bool(shown["held"]))
-    shell.close_launcher()
     made = shell.made()
     assert sum(made["rows"].values()) > 0, f"the shell made no row to say: {made['rows']}"
     assert made["lately"] == {}, (
         f"a shell with reports off named the rows it made lately: {made['lately']}"
     )
+    for call in ("traced", "tracedLatest"):
+        spans = shell.as_account(shell.ipc(call)).strip()
+        assert spans == "[]", f"a shell with reports off said its spans, asked {call}: {spans}"

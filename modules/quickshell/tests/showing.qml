@@ -372,6 +372,12 @@ QtObject {
             view.includes("                lately: Options.reports "
                 + "? root.tallies(\"lately\") : {},\n"), true);
         expect("and it alone says them", view.split("tallies(\"lately\")").length - 1, 1);
+        // The spans kept of each opening name the rows stepped into and
+        // acted on, so the two calls that say them say none there either.
+        expect("the traced calls say the spans kept only where reports are read",
+            ["traced()", "tracedLatest()"].filter(call => !view.includes(
+                `            return Options.reports ? traces.${call} : "[]";\n`)), []);
+        expect("and they alone say them", view.split("traces.traced").length - 1, 2);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);

@@ -449,12 +449,20 @@ QtObject {
             }
             return "";
         };
+        const nine = "one two three four five six seven eight nine".split(" ");
         const unlike = [];
         for (let slack = 0; slack <= joints.length * 10 + 10; slack += 5) {
             if (Reading.wordsFromEnd(joints, slack, tenEach) !== everyCut(slack, ""))
                 unlike.push(`a note in ${slack}: ${Reading.wordsFromEnd(joints, slack, tenEach)}`);
             if (Reading.wholeWords(joints, slack, tenEach) !== everyCut(slack, "\u2026"))
                 unlike.push(`words in ${slack}: ${Reading.wholeWords(joints, slack, tenEach)}`);
+            // And items, by whole items: all nine, or the most from the
+            // first that fit, down to none.
+            const fitting = nine.map((_, at) => nine.slice(0, nine.length - at).join(" \u00b7 "))
+                .find(cut => cut.length * 10 <= slack) ?? "";
+            const given = Reading.wholeItemsFromEnd(nine.join(" \u00b7 "), slack, tenEach);
+            if (given !== fitting)
+                unlike.push(`items in ${slack}: ${given}`);
         }
         expect("each room keeps what the longest cut that fits keeps", unlike.length === 0,
             unlike);

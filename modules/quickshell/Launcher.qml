@@ -9842,16 +9842,19 @@ Scope {
 
         // The spans of the last openings (Traces.qml), oldest first, as
         // JSON: each opening, and each step, back, act and search in it
-        // with where its list laid its first row.
+        // with where its list laid its first row. Each step and act names
+        // its row's key and they're kept long past the shut, so both calls
+        // say none but where reports are read, as made's lately does; the
+        // collector is still sent each opening whole (Traces.qml).
         function traced(): string {
-            return traces.traced();
+            return Options.reports ? traces.traced() : "[]";
         }
 
         // One opening's spans alone, as JSON: the one under way, or with
         // none, the last to close. Every span kept runs past 350 KB, which
         // came back cut short.
         function tracedLatest(): string {
-            return traces.tracedLatest();
+            return Options.reports ? traces.tracedLatest() : "[]";
         }
     }
 

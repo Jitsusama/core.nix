@@ -382,12 +382,15 @@ function crumbsLeast(steps, width, between) {
 // even the first word fits, nothing is said, rather than a piece of one.
 function wholeWords(words, room, width) {
     return fitted(width, `whole\u241f${room}\u241f${words}`,
-        () => wholeWordsFitted(words, room, width));
+        () => wordsFitted(words, room, width, "\u2026"));
 }
-function wholeWordsFitted(words, room, width) {
-    const fits = cuts => count => width(cuts[count - 1]) <= room;
-    const longest = cuts => cuts[mostFitting(cuts.length, fits(cuts)) - 1] ?? "";
-    return width(words) <= room ? words : longest(wordCuts(words).reverse());
+// Words whole where they fit, or their longest cut at a whole word that
+// does with `mark` after it, only the cuts it asks the width of made.
+function wordsFitted(words, room, width, mark) {
+    const parts = words.split(" ");
+    const fits = count => width(cutAt(parts, count, mark)) <= room;
+    return width(words) <= room ? words
+        : cutAt(parts, mostFitting(parts.length - 1, fits), mark);
 }
 
 // The most of `most` that `fits`, nothing past one that doesn't fitting,
@@ -478,22 +481,18 @@ function wholeNamesFromEnd(words, room, width) {
 // word fits, nothing is said.
 function wordsFromEnd(words, room, width) {
     return fitted(width, `ends\u241f${room}\u241f${words}`,
-        () => wordsFromEndFitted(words, room, width));
+        () => wordsFitted(words, room, width, ""));
 }
-function wordsFromEndFitted(words, room, width) {
-    const parts = words.split(" ");
-    const kept = count => parts.slice(0, count).join(" ").replace(DANGLING, "");
-    return width(words) <= room ? words
-        : kept(mostFitting(parts.length - 1, count => width(kept(count)) <= room));
+
+// `parts` to their `count`th word, what dangles there gone and `mark`
+// after it, or nothing for none of them.
+function cutAt(parts, count, mark) {
+    return count > 0 ? parts.slice(0, count).join(" ").replace(DANGLING, "") + mark : "";
 }
 
 // Words cut at each whole word but the last, longest first, an ellipsis
 // after each.
 function wordCuts(words) {
     const parts = words.split(" ");
-    const cuts = [];
-    for (let count = parts.length - 1; count > 0; count -= 1) {
-        cuts.push(`${parts.slice(0, count).join(" ").replace(DANGLING, "")}\u2026`);
-    }
-    return cuts;
+    return parts.slice(1).map((_, at) => cutAt(parts, parts.length - 1 - at, "\u2026"));
 }

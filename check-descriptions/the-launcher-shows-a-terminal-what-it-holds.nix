@@ -8,5 +8,6 @@
   rows, made again at a loss or a daemon that can't search and never by its link's counters,
   which the searching call alone says, each only where reports are read, with Programs, Taken,
   Code, Emoji, Quests and Tabs each naming the rows they search through; and the made call
-  names the rows made lately only where reports are read
+  names the rows made lately, and the traced calls say the spans kept, only where reports are
+  read
 ''
