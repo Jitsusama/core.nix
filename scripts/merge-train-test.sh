@@ -1389,4 +1389,46 @@ if [[ ${said} != *"merge-gate: ${off_a_pipe:0:12} holds main"* ]]; then
   failed=1
 fi
 
+# The yes is the line the gate says of the tip, not that it ended
+# well: a copy of main's gate that is empty, or cut short above its
+# first command, ends well having judged nothing, and until the change
+# after 7 December 2026 the train landed on that.
+git checkout -q -b voided "${off_a_pipe}"
+: > scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "no gate at all"
+voided=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+silent=$(adds "${voided}" silent)
+rode goes "riding ${silent:0:12}" "a train is made on a main whose gate is empty" \
+  make "${silent}"
+unsaid=$(made)
+pass "${unsaid}"
+rode refuses "the gate ended well without its yes of ${unsaid:0:12}" \
+  "a tip an empty gate ended well over doesn't land" land "${unsaid}"
+if [[ ${said} != *"land ${unsaid} again"* ]]; then
+  echo "FAIL and it is told to land the tip again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${voided}" "and nothing lands"
+# Nor is a yes said of another commit a yes of the tip. Made on main
+# as it is, which is where the empty gate left it.
+git fetch -q origin main
+git checkout -q -b misnamed FETCH_HEAD
+printf '%s\n' '#!/usr/bin/env bash' \
+  'echo "merge-gate: 000000000000 holds main and every check a merge waits for passed there."' \
+  > scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "a gate that says yes of another commit"
+misnamed=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+other=$(adds "${misnamed}" other-tip)
+rode goes "riding ${other:0:12}" "a train is made on a main whose gate names another commit" \
+  make "${other}"
+unnamed=$(made)
+pass "${unnamed}"
+rode refuses "the gate ended well without its yes of ${unnamed:0:12}" \
+  "a tip the gate said yes of another commit over doesn't land" land "${unnamed}"
+points refs/heads/main "${misnamed}" "and nothing lands"
+
 finish
