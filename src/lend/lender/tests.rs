@@ -625,7 +625,7 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
         {"name": "agents-b1", "budget": "models", "requests_a_day": 3, "hands": "models"},
         {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
     ]));
-    let twice = "2 lends here name agents-b1 whole, so it is lent by none";
+    let twice = "2 lends here name \"agents-b1\" whole, so it is lent by none";
     let mut answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
     assert_eq!(
         refusal_and_why(&mut answers).await,
@@ -711,18 +711,74 @@ async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
         lending.lender.looks_at("agents-1").hand()
     };
     let placed = unread("{\"vms\": [{\"prefix\": \"b\", \"budget\": 3}], \"budgets\": {}}");
-    assert!(
-        matches!(&placed, Err(Unhanded::Unread(why))
-            if why.starts_with("it isn't a lend at line 1, column ")),
-        "a fault alone is said where it is: {placed:?}"
+    assert_eq!(
+        placed,
+        Err(Unhanded::Unread(
+            "it isn't a lend at line 1, column 36".to_owned()
+        )),
+        "a fault alone is said where it is"
     );
     assert_eq!(
         unread(
             "{\"vms\": [{\"prefix\": \"a\", \"prefix\": \"b\", \"budget\": 3}], \
              \"budgets\": {}}"
         ),
-        Err(Unhanded::Unread("it isn't a lend".to_owned())),
-        "a key said twice before it is no fault of the lend's, so no place is said"
+        Err(Unhanded::Unread(
+            "it isn't a lend, and a key is said twice at line 1, column 33".to_owned()
+        )),
+        "a key said twice before it is no fault of the lend's, so the fault's place isn't \
+         said, and the key's is"
+    );
+}
+
+// The fault's place was said only where the text's reading and the
+// JSON's met faults that read alike. The JSON is read with its keys in
+// order, budgets before vms, so a file with a fault in each lost its
+// place; and two faults that read alike, the first under a key said
+// again after it, were placed at the value the lend is never read with.
+#[tokio::test]
+async fn a_fault_is_placed_by_the_text_alone_where_it_says_no_key_twice() {
+    let lending = Lending::new();
+    let file = lending.folder.path().join("lend.json");
+    let unread = |text: &str| {
+        fs::write(&file, text).expect("the lend is written");
+        lending.lender.looks_at("agents-1").hand()
+    };
+    let why = |why: &str| Err(Unhanded::Unread(why.to_owned()));
+    let budget = "{\"upstream\": \"relay/agents.sock\", \"host\": \"models.example\", \
+                  \"paths\": [\"/v1/messages\"], \"auth_header\": \"authorization\"}";
+    assert_eq!(
+        unread(
+            "{\n  \"vms\": [\n    {\"prefix\": \"a-\", \"budget\": \"models\", \
+             \"requests_a_day\": \"3\"}\n  ],\n  \"budgets\": {\"models\": {\"paths\": 3}}\n}"
+        ),
+        why("it isn't a lend at line 3, column 62"),
+        "of a fault in an entry and one in a budget, the first in the text is placed, on \
+         its own line, though the JSON is read budgets first"
+    );
+    assert_eq!(
+        unread(
+            "{\"vms\": [{\"prefix\": 3, \"prefix\": \"a\", \"budget\": 3, \
+             \"requests_a_day\": 1}], \"budgets\": {}}"
+        ),
+        why("it isn't a lend, and a key is said twice at line 1, column 31"),
+        "a key said twice whose first value reads as the fault does isn't given as the \
+         fault's place"
+    );
+    assert_eq!(
+        unread(&format!(
+            "{{\"vms\": [], \"budgets\": {{\"models\": {{}}, \"models\": {budget}, \
+             \"forge\": {{}}}}}}"
+        )),
+        why("it isn't a lend, and a key is said twice at line 1, column 46"),
+        "nor is a budget said twice, the first of which the lend isn't read with"
+    );
+    assert_eq!(
+        unread(&format!(
+            "{{\"vms\": [], \"budgets\": {{\"models\": {budget}, \"forge\": {{\"kind\": 3}}}}}}"
+        )),
+        why("it isn't a lend at line 1, column 173"),
+        "and a fault the text's reading words as no JSON is still one of a lend, placed"
     );
 }
 
@@ -775,7 +831,7 @@ async fn three_lends_that_say_one_thing_of_a_machine_are_said_as_three() {
         refusal_and_why(&mut answers).await,
         (
             403,
-            "3 lends here name agents-b1 whole, so it is lent by none".to_owned()
+            "3 lends here name \"agents-b1\" whole, so it is lent by none".to_owned()
         ),
     );
     let mut answers = answer(&lending.lender, "agents-b2", lend("/v1/messages"));

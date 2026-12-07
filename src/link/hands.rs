@@ -437,6 +437,57 @@ mod tests {
         );
     }
 
+    // A fault that outlasts the hand, as a lend file broken a minute
+    // after a budget was handed and broken another way half an hour
+    // on: the log said what the machine holds stands, of a machine
+    // whose hand had lapsed, the link up all the while.
+    #[tokio::test(start_paused = true)]
+    async fn a_why_that_comes_once_the_hand_has_lapsed_isnt_said_as_one_standing() {
+        use crate::lend::lender::HANDED_LASTS;
+
+        let every = Duration::from_secs(3600);
+        let mut here = Noted::of(Arc::new(Lender::handed(false, false)), "kestrel");
+        let said = |words: &str| {
+            crate::lines::said()
+                .iter()
+                .filter(|said| *said == words)
+                .count()
+        };
+        let stands = |why: &str| {
+            said(&format!(
+                "mycelium: kestrel is handed nothing new, and what it holds stands until it \
+                 lapses: {why}"
+            ))
+        };
+        let mut said_last = Some(Said::now(true));
+        tokio::time::advance(HANDED_LASTS.saturating_sub(Duration::from_secs(1))).await;
+        let unread = Unhanded::Unread("it isn't a lend at line 3, column 4".to_owned());
+        assert!(unhanded(&mut here, unread, &mut said_last, every).is_none());
+        assert_eq!(
+            stands("it isn't a lend at line 3, column 4"),
+            1,
+            "a hand within its time with a link is said to stand"
+        );
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let unread = Unhanded::Unread("it isn't a lend at line 5, column 6".to_owned());
+        assert!(unhanded(&mut here, unread, &mut said_last, every).is_none());
+        assert_eq!(
+            (
+                stands("it isn't a lend at line 5, column 6"),
+                said(
+                    "mycelium: kestrel is handed nothing, and nothing it may hold is taken \
+                     back: it isn't a lend at line 5, column 6"
+                )
+            ),
+            (0, 1),
+            "one past it has lapsed, the link up since, so nothing is said to stand"
+        );
+        assert!(
+            said_last.as_ref().is_some_and(|said| said.handed),
+            "and what was said last is as it was: nothing is sent or taken back"
+        );
+    }
+
     // A link that comes up while the lend file is broken, or the key's
     // command fails, has handed nothing: the reason is said through
     // the same look a link's loop makes, and of nothing held.
