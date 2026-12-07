@@ -21103,15 +21103,15 @@ mod tests {
             seated(&skiff, more, "wren");
             seated(&skiff, &marks, "gull");
             heard_until(&mut lines, |frame| presence_of(frame, &marks)).await;
-            through_keeps(&mut lines, 8).await;
+            through_keeps(&mut lines, 9).await;
             let early = said_past(before, "living elsewhere");
             assert_eq!(
                 early.len(),
                 nth + 1,
-                "eight minutes after a line no other is said: {early:?}"
+                "nine minutes after a line no other is said: {early:?}"
             );
 
-            through_keeps(&mut lines, 3).await;
+            through_keeps(&mut lines, 1).await;
             let said = said_past(before, "living elsewhere");
             assert!(
                 said.len() == nth + 2
@@ -21154,6 +21154,102 @@ mod tests {
         assert!(
             said.len() == 2 && said[1].contains("kestrel isn't told of 1 more session living"),
             "the link dropped says the one it left out since: {said:?}"
+        );
+    }
+
+    // The rounds on the counted line (000099 F22, F28 and F36): a
+    // link that falls inside its first minute reaches no keep, so
+    // all it left out is said as it is dropped or not at all, and
+    // that is the link of the day the line answers, made again and
+    // lost seconds apart. It says them whole, as a link's first.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_dropped_before_its_first_keep_says_all_it_left_untold() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 2);
+        let (skiff_end, _far_writing, _lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 2 sessions living elsewhere, each counted once a \
+                     link: 2 as wren already has 64 told"
+                ),
+            "the link dropped before a keep says all it left out: {said:?}"
+        );
+    }
+
+    // And a link that leaves, its other end gone, says them by the
+    // same road, dropped as its run returns: the lines of what it
+    // kept late and set aside are said by name as it leaves, and
+    // this one only as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_that_leaves_says_those_it_left_untold() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (skiff_end, far_writing, lines) = home_with_a_room(&skiff, dir.path(), "wren063").await;
+
+        drop((far_writing, lines));
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_ok(),
+            "the link leaves, and isn't dropped: {ended:?}"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 1 session living elsewhere, each counted once a \
+                     link: 1 as wren already has 64 told"
+                ),
+            "the link that leaves says the one it left out: {said:?}"
+        );
+    }
+
+    // A link with none left out says no line at its keeps, and marks
+    // none said (000099 F20, 000100 F38 and F43): the first it leaves
+    // out, more than ten minutes on, is said at the next keep, and
+    // as a link's first.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_with_none_left_untold_says_no_line_until_one_is() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM);
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 11).await;
+        let quiet = said_past(before, "living elsewhere");
+        assert_eq!(
+            quiet.len(),
+            0,
+            "a link at its most leaves none out: {quiet:?}"
+        );
+
+        seated(&skiff, "wren064", "wren");
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 1 session living elsewhere, each counted once a \
+                     link: 1 as wren already has 64 told"
+                ),
+            "the next keep says the first left out, whole: {said:?}"
         );
     }
 

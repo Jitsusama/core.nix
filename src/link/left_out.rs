@@ -108,6 +108,8 @@ impl Gathered {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     // Past the causes a line counts apart, how many causes the rest
@@ -128,6 +130,111 @@ mod tests {
         assert!(
             line.ends_with(&ending),
             "the rest are of more causes than were counted: {line}"
+        );
+    }
+
+    // The rounds on this line (000098 F2, 000099 F20 and F26, 000100
+    // F38) found the counter proved only through a link, which can't
+    // reach these edges or can't tell them apart. A keep with none
+    // gathered says nothing and marks no line said, so the first
+    // left out after it is said at the next keep, whole.
+    #[test]
+    fn a_keep_with_none_gathered_says_nothing_and_holds_nothing_back_after() {
+        let mut gathered = Gathered::default();
+        let at = Instant::now();
+        assert_eq!(gathered.owed("kestrel", at), None, "none is gathered");
+
+        gathered.add("wren already has 64 told");
+        let line = gathered.owed("kestrel", at + Duration::from_secs(60));
+
+        assert_eq!(
+            line.as_deref(),
+            Some(
+                "kestrel isn't told of 1 session living elsewhere, each counted once a link: 1 \
+                 as wren already has 64 told"
+            ),
+            "the quiet keep before it held nothing back"
+        );
+    }
+
+    // A keep says those gathered since a line once ten minutes have
+    // passed since it, and none a moment sooner; the ten minutes run
+    // from the last line, whatever keeps came between.
+    #[test]
+    fn a_keep_says_those_gathered_since_a_line_at_ten_minutes_and_no_sooner() {
+        let mut gathered = Gathered::default();
+        let at = Instant::now();
+        gathered.add("wren already has 64 told");
+        assert!(gathered.owed("kestrel", at).is_some(), "the first is said");
+        gathered.add("wren already has 64 told");
+        gathered.add("gull already has 64 told");
+
+        let short = at + SAID_EVERY.saturating_sub(Duration::from_millis(1));
+        assert_eq!(gathered.owed("kestrel", short), None, "a moment short");
+        let line = gathered.owed("kestrel", at + SAID_EVERY);
+
+        assert_eq!(
+            line.as_deref(),
+            Some(
+                "kestrel isn't told of 2 more sessions living elsewhere, each counted once a \
+                 link: 1 as gull already has 64 told, 1 as wren already has 64 told"
+            ),
+            "those gathered meanwhile are said at ten minutes, and as more"
+        );
+        assert_eq!(
+            gathered.owed("kestrel", at + SAID_EVERY * 2),
+            None,
+            "none since"
+        );
+    }
+
+    // As a link ends its line waits for no ten minutes, and says
+    // nothing where none is gathered.
+    #[test]
+    fn a_link_that_ends_says_those_gathered_however_lately_a_line_was_said() {
+        let mut gathered = Gathered::default();
+        assert_eq!(gathered.left("kestrel"), None, "none is gathered");
+        gathered.add("wren already has 64 told");
+        assert!(
+            gathered.owed("kestrel", Instant::now()).is_some(),
+            "the first"
+        );
+        gathered.add("256 are told in all");
+
+        let line = gathered.left("kestrel").expect("a line of the one since");
+
+        assert!(
+            line.starts_with("kestrel isn't told of 1 more session living"),
+            "{line}"
+        );
+        assert_eq!(gathered.left("kestrel"), None, "and it is said once");
+    }
+
+    // The rest past the three causes named are counted together with
+    // how many causes they are of, and a cause is said with what
+    // could start a line of its own escaped.
+    #[test]
+    fn the_rest_are_said_with_how_many_causes_they_are_of_and_a_cause_escaped() {
+        let mut gathered = Gathered::default();
+        for (why, left) in [
+            ("gull", 4),
+            ("heron", 3),
+            ("wr\nen", 2),
+            ("osprey", 1),
+            ("tern", 1),
+        ] {
+            for _ in 0..left {
+                gathered.add(&format!("{why} already has 64 told"));
+            }
+        }
+
+        let line = gathered.left("kestrel").expect("a line of those gathered");
+
+        assert_eq!(
+            line,
+            "kestrel isn't told of 11 sessions living elsewhere, each counted once a link: 4 \
+             as gull already has 64 told, 3 as heron already has 64 told, 2 as wr\\nen \
+             already has 64 told, and 2 for 2 other causes"
         );
     }
 }
