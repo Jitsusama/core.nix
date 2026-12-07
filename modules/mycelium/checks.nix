@@ -6217,10 +6217,13 @@ onLinux {
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. The list must pass at each
   # lock main's could come to hold: its own, each lock lock-follows could
-  # open, and each lock an open round of the merge net could revert it
-  # to, since the net's revert of a lock must pass this check and lands
-  # only where nothing newly fails (tools/merge-net/lock-after.txt says
-  # the same of omni's routes). So an act read and named ahead of the
+  # open, and each lock a revert could take it back to while a round of
+  # the merge net is open over a later one. That revert is a hand's, of
+  # whoever merged the lock the round laid a red to: since 7 December
+  # 2026 the net reverts nothing. It is worth landing only where it fails
+  # nothing new, this check among the rest (tools/merge-net/lock-after.txt
+  # says the like of omni's routes, in the words of the days the net
+  # reverted by itself). So an act read and named ahead of the
   # lock that first brings it is coming, let be at each of those locks
   # that doesn't reach it: its letBeAt. There alone its absence isn't
   # straying, so its name lands on main before the lock-follows lock that
@@ -6238,14 +6241,14 @@ onLinux {
   # where lock-follows only moves the lock forward from there, as it does
   # following a ref of passed mains and doesn't following the newest with
   # none, and it is taken only once any round of the net still open over
-  # the lock before it has passed. Taking the lock back is then a hand's:
-  # since 7 December 2026 the net reverts nothing. A revert of that merge
+  # the lock before it has passed, so no revert of that lock is still to
+  # come. A revert of the hand-cut merge, a hand's as any revert is,
   # takes name and lock back together while nothing since has rewritten
   # the lock's lines; once a later lock has, the hand that edits the lock
   # back takes the name out in the same change. One that doesn't fails
   # here, named and no longer reached, so the road never lets an act be
   # reached unnamed. A lock-follows lock can't take it, as it changes the
-  # lock alone. Which locks an open round could revert to is held by
+  # lock alone. Which locks a revert could take main's back to is held by
   # reading alone, as the build can't see the net. Each way of straying is
   # shown to fail first, beside the list against itself, which must pass,
   # the coming acts' selection over a stand-in, as the real list may be
@@ -6538,16 +6541,18 @@ onLinux {
         echo "a link key reaches other acts than core names; read each, then:"
         echo "  an act reached, never named: name it in coming on main, let be at each lock"
         echo "  main's could come to hold that doesn't reach it (its own, each lock-follows"
-        echo "  could open and each an open net round could revert it to), and the lock"
-        echo "  that brings it follows; or in named: once each of those reaches it, or in"
-        echo "  the one change that cuts the lock by hand to a main that brings it (never"
-        echo "  pushed onto a lock-follows pull, which is closed for the hand-cut one)"
+        echo "  could open and each a revert could take it back to while a net round is"
+        echo "  open over a later one), and the lock that brings it follows; or in named:"
+        echo "  once each of those reaches it, or, where both conditions this check's"
+        echo "  header gives hold, in the one change that cuts the lock by hand to a main"
+        echo "  that brings it (never pushed onto a lock-follows pull: close that one by"
+        echo "  hand once the hand-cut change has merged)"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it; a coming act at a"
-        echo "  lock an open net round reverted main's to: add that lock to its letBeAt"
-        echo "  on the net's revert of a lock, an act moved into named or a lock taken from"
-        echo "  its letBeAt while the round was open: put coming back as it was at the lock"
-        echo "  reverted to"
+        echo "  lock a revert took main's back to: add that lock to its letBeAt"
+        echo "  on a revert of a lock (a hand's: the net reverts nothing), an act moved"
+        echo "  into named or a lock taken from its letBeAt since the lock reverted: put"
+        echo "  coming back as it was at the lock reverted to"
         echo "$said"
         exit 1
       }
