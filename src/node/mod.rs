@@ -9833,6 +9833,27 @@ impl<S: Store> Shared<S> {
         (*self.keeps).clone()
     }
 
+    /// The line that answers `request`, one [`read_apart`] names, made
+    /// apart from the node's one thread: what such an ask reads and
+    /// the writing of it as JSON took two fifths of that thread where
+    /// some seventy machines link, with every link's hearing and
+    /// sending waiting behind them. It is [`Self::answer`]'s answer,
+    /// each thing read under the lock it is always read under; only
+    /// the thread it is made on differs, so it may be made while the
+    /// node's thread is part way through a step, where it was made
+    /// between two.
+    ///
+    /// # Errors
+    ///
+    /// When the answer can't be written as JSON, or its making ended
+    /// in a panic.
+    async fn line_apart(&self, request: Request) -> io::Result<Vec<u8>> {
+        let shared = self.clone();
+        let made =
+            tokio::task::spawn_blocking(move || as_line(&Answer::from(shared.answer(request))));
+        made.await.map_err(io::Error::other)?
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -18695,11 +18716,26 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
         }
-        let reply = answered(&shared, request).await;
-        if write(&mut writing, &reply).await.is_err() {
+        if say_answer(&shared, request, &mut writing).await.is_err() {
             return;
         }
     }
+}
+
+/// Writes the node's answer to `request` on `writing`, a line. What
+/// only reads is answered, and written as JSON, apart from the thread
+/// this runs on, which every link's hearing and sending shares
+/// ([`Shared::line_apart`]); every other ask is answered on it.
+async fn say_answer<S: Store>(
+    shared: &Shared<S>,
+    request: Result<Request, String>,
+    writing: &mut tokio::net::unix::OwnedWriteHalf,
+) -> io::Result<()> {
+    let line = match request {
+        Ok(request) if read_apart(&request) => shared.line_apart(request).await,
+        request => as_line(&answered(shared, request).await),
+    }?;
+    writing.write_all(&line).await
 }
 
 /// The node's answer to `request`, one of those answered a line each, as
@@ -20047,13 +20083,29 @@ async fn be_present<S: Store>(
     shared.gone(pid, connection);
 }
 
+/// Whether `request` only reads what the node keeps and is answered
+/// whole in [`Shared::answer`], so its answer is made apart from the
+/// node's thread ([`Shared::line_apart`]): the asks a person's view and
+/// every session's harness make over and over.
+fn read_apart(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Machines | Request::Machine | Request::Sessions | Request::Messages { .. }
+    )
+}
+
+/// `value` as the line a client reads of it.
+fn as_line(value: &impl serde::Serialize) -> io::Result<Vec<u8>> {
+    let mut line = serde_json::to_vec(value).map_err(io::Error::other)?;
+    line.push(b'\n');
+    Ok(line)
+}
+
 async fn write(
     writing: &mut tokio::net::unix::OwnedWriteHalf,
     value: &impl serde::Serialize,
 ) -> io::Result<()> {
-    let mut line = serde_json::to_vec(value).map_err(io::Error::other)?;
-    line.push(b'\n');
-    writing.write_all(&line).await
+    writing.write_all(&as_line(value)?).await
 }
 
 #[cfg(test)]
