@@ -57491,29 +57491,24 @@ esac
         );
     }
 
-    // 16V6F4's finding (1ccd7ec1), 7 December 2026: home's node, as it
-    // started, dialled every way its links file names in the same two
-    // milliseconds, 69 of a provider's programs at once, and the machine
-    // a person works at stood at a load of 102 for a minute. No more
-    // than four of a provider's programs are brought up at a time: a way
-    // gives its turn on as its link says hello, as it ends, or thirty
-    // seconds on, and a way that is no provider's program takes none.
-    #[tokio::test]
-    async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
-        /// Waits, no longer than a turn is held, until `done`.
-        async fn eventually(what: &str, done: impl Fn() -> bool) {
-            let waited = tokio::time::timeout(Duration::from_secs(10), async {
-                while !done() {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                }
-            });
-            waited.await.unwrap_or_else(|_| panic!("{what}"));
-        }
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let provider = dir.path().join("provider");
-        let at = dir.path().display().to_string();
-        // Each says it started, then waits to be told: to end, or to say
-        // the hello laid for it and take what the link says after.
+    /// Waits, no longer than ten seconds, until `done`.
+    async fn eventually(what: &str, done: impl Fn() -> bool) {
+        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+            while !done() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        waited.await.unwrap_or_else(|_| panic!("{what}"));
+    }
+
+    /// A stand-in for a provider's program, laid in `dir`, whose link
+    /// to a place says it started, as a file `started-PLACE` there,
+    /// then waits to be told: to end, by a file `end-PLACE`, or to
+    /// say the hello laid for it as `hello-PLACE` and take what the
+    /// link says after.
+    fn told_provider(dir: &Path) -> PathBuf {
+        let provider = dir.join("provider");
+        let at = dir.display().to_string();
         crate::stand_in::program(
             &provider,
             &format!(
@@ -57525,6 +57520,20 @@ esac
                  done\n"
             ),
         );
+        provider
+    }
+
+    // 16V6F4's finding (1ccd7ec1), 7 December 2026: home's node, as it
+    // started, dialled every way its links file names in the same two
+    // milliseconds, 69 of a provider's programs at once, and the machine
+    // a person works at stood at a load of 102 for a minute. No more
+    // than four of a provider's programs are brought up at a time: a way
+    // gives its turn on as its link says hello, as it ends, or thirty
+    // seconds on, and a way that is no provider's program takes none.
+    #[tokio::test]
+    async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let provider = told_provider(dir.path());
         let membership = Realm {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
