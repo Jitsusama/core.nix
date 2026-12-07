@@ -23,7 +23,9 @@
 //! passed over, so a change that renames or drops one can land with the
 //! program main builds. Every other way the build fails refuses the
 //! head, and the refusal's last line says what to do on its own, since
-//! lock-follows keeps only that line.
+//! lock-follows keeps only that line. Main is then built too: where it
+//! fails as well the fault isn't the head's alone, and the line says so
+//! rather than sending each writer behind a red main to mend it.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -54,8 +56,9 @@ const SAID: usize = 15;
 /// one past fifteen waits on something that isn't coming.
 const WITHIN: &str = "900";
 
-/// How `timeout` ends when it stopped what it ran.
-const STOPPED: i32 = 124;
+/// How `timeout` ends when it stopped what it ran, and when it had to
+/// kill it ten seconds on.
+const STOPPED: [i32; 2] = [124, 137];
 
 /// The checks built at the merge.
 fn checks() -> Vec<&'static str> {
@@ -82,19 +85,24 @@ pub fn weighed(commit: &str, main: &str) -> Result<(), String> {
         return Ok(());
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
-    let nix = || {
-        let mut nix = Command::new("timeout");
-        nix.args(["-k", "10", WITHIN, "nix"]);
-        nix
-    };
     weighed_by(Path::new("."), commit, main, &|lands, checks| {
         eprintln!(
             "merge-net: building the {} checks that judge the whole tree at {}, here",
             checks.len(),
             short(lands)
         );
-        built(&nix, &top, lands, checks)
+        built(&bounded, &top, lands, checks)
     })
+}
+
+/// Nix, stopped where it isn't done `WITHIN` and killed ten seconds on
+/// where it doesn't stop. In the foreground: left to itself `timeout`
+/// takes what it runs into a group of its own, so a Ctrl-C at ready's
+/// terminal never reached nix, and the build ran on unseen.
+fn bounded() -> Command {
+    let mut nix = Command::new("timeout");
+    nix.args(["--foreground", "-k", "10", WITHIN, "nix"]);
+    nix
 }
 
 /// Why a machine of `os` and `arch` builds none of the checks, or none
@@ -116,6 +124,9 @@ type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), String>;
 fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(), String> {
     let lands = lands_as(repo, main, commit)?;
     build(&lands, &checks()).map_err(|why| {
+        // Asked only once the head is refused, so a head that passes
+        // pays nothing for it.
+        let mains = build(main, &checks()).is_err();
         let (what, mend) = if lands == commit {
             (short(commit).to_owned(), "mend it")
         } else {
@@ -128,11 +139,24 @@ fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(),
                 "take origin/main in, mend it there",
             )
         };
+        let head = short(commit);
+        let way_out = if mains {
+            format!(
+                "{head} can't merge as it stands, and not for a fault of its own alone: they \
+                 don't build at origin's main, {}, either. Where main fails one, whoever \
+                 broke it or this head mends it, and every head behind main waits; where nix \
+                 itself failed, ask again once it builds",
+                short(main)
+            )
+        } else {
+            format!(
+                "{head} can't merge as it stands: where one of the checks failed, {mend} and \
+                 ask again; where nix itself failed, ask again once it builds"
+            )
+        };
         format!(
             "the checks that judge the whole tree weren't built at what {what} lands as: \
-             {why}\n{} can't merge as it stands: where one of the checks failed, {mend} \
-             and ask again; where nix itself failed, ask again once it builds",
-            short(commit)
+             {why}\n{way_out}"
         )
     })
 }
@@ -256,11 +280,16 @@ fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), String
 
 /// Whether nix, saying `said`, found no `check` in the flake it was
 /// asked of. Read from its words, as it ends 1 for this as for a check
-/// that fails; words it changes read as a failure, which refuses.
+/// that fails; words it changes read as a failure, which refuses. Only
+/// a line that opens as nix's own error is read: a check that fails
+/// has its log echoed, indented, and the tree's text writes that log.
 fn lacks(said: &str, check: &str) -> bool {
     let named = format!("'checks.{SYSTEM}.{check}'");
-    said.lines()
-        .any(|line| line.contains("does not provide attribute") && line.contains(&named))
+    said.lines().any(|line| {
+        line.starts_with("error: flake ")
+            && line.contains("does not provide attribute")
+            && line.contains(&named)
+    })
 }
 
 /// How a build that `ran` and said `said` failed: how it ended, and its
@@ -268,7 +297,11 @@ fn lacks(said: &str, check: &str) -> bool {
 fn failed(ran: &Output, said: &str) -> String {
     let lines: Vec<&str> = said.lines().collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
-    let ended = if ran.status.code() == Some(STOPPED) {
+    let ended = if ran
+        .status
+        .code()
+        .is_some_and(|code| STOPPED.contains(&code))
+    {
         format!("stopped, not done within {WITHIN} seconds")
     } else {
         ran.status.to_string()
@@ -325,7 +358,8 @@ mod tests {
     type Asked = Vec<(String, Vec<String>)>;
 
     /// What `weighed_by` answers for `head` on `main`, with each build
-    /// it asked for, `build` answering each.
+    /// it asked for of what the head lands as, `build` answering each.
+    /// Main's own build, asked once that fails, passes.
     fn weighed_with(
         repo: &Path,
         head: &str,
@@ -334,6 +368,9 @@ mod tests {
     ) -> (Result<(), String>, Asked) {
         let asked = RefCell::new(Vec::new());
         let weighed = weighed_by(repo, head, main, &|lands, checks| {
+            if lands == main {
+                return Ok(());
+            }
             let checks = checks.iter().map(|check| (*check).to_owned()).collect();
             asked.borrow_mut().push((lands.to_owned(), checks));
             build.clone()
@@ -645,6 +682,25 @@ mod tests {
             "the refusal doesn't say main fails them too: {said}"
         );
         fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn nix_is_run_in_the_foreground_and_stopped_at_its_limit() {
+        let nix = bounded();
+        let given: Vec<_> = nix.get_args().map(|word| word.to_string_lossy()).collect();
+        assert_eq!(
+            (
+                nix.get_program().to_string_lossy().as_ref(),
+                given.as_slice()
+            ),
+            (
+                "timeout",
+                ["--foreground", "-k", "10", "900", "nix"]
+                    .map(Into::into)
+                    .as_slice()
+            ),
+            "nix isn't run under its limit, or a Ctrl-C at ready's terminal can't reach it"
+        );
     }
 
     #[test]
