@@ -54,12 +54,19 @@ thread_local! {
     /// to come, as a test asks.
     static LATER: std::cell::Cell<std::time::Duration> =
         const { std::cell::Cell::new(std::time::Duration::ZERO) };
+    /// When this thread's asks are taken to come, in nanoseconds since
+    /// the epoch, where a test says so outright.
+    static ASKED: std::cell::Cell<Option<i128>> = const { std::cell::Cell::new(None) };
 }
 
 /// Now, in nanoseconds since the epoch, as a file's times are counted.
 /// A clock that can't say reads as the epoch, before any file's times,
 /// so nothing is kept by it.
 fn now() -> i128 {
+    #[cfg(test)]
+    if let Some(asked) = ASKED.get() {
+        return asked;
+    }
     let now = SystemTime::now();
     #[cfg(test)]
     let now = now + LATER.get();
@@ -273,12 +280,12 @@ impl super::Folders {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::path::{Path, PathBuf};
-    use std::time::{Duration, SystemTime};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use super::super::{Folders, SAID};
-    use super::LATER;
+    use super::{ASKED, LATER};
     use crate::facts::Machine;
     use crate::store::Store;
 
@@ -328,6 +335,24 @@ mod tests {
     /// says, so nothing written before now reads as just written.
     fn settled() {
         LATER.set(Duration::from_secs(10));
+    }
+
+    /// When the file or folder at `path` last changed in any way, as
+    /// its stamp says: in nanoseconds since the epoch.
+    fn changed(path: &Path) -> i128 {
+        let said = fs::metadata(path).expect("its stat");
+        let modified = i128::from(said.mtime()) * 1_000_000_000 + i128::from(said.mtime_nsec());
+        let touched = i128::from(said.ctime()) * 1_000_000_000 + i128::from(said.ctime_nsec());
+        modified.max(touched)
+    }
+
+    /// Has this thread's asks come `millis` after the last change of
+    /// any of `paths`, or that long before it where it is below zero:
+    /// whatever the clock says, and however long the test is held.
+    fn asked(paths: &[&Path], millis: i64) {
+        let last = paths.iter().map(|path| changed(path)).max();
+        let last = last.expect("a path to ask after");
+        ASKED.set(Some(last + i128::from(millis) * 1_000_000));
     }
 
     /// The names of the machines `store` says, in its order.
@@ -568,13 +593,15 @@ mod tests {
     // what was read just after a write may not be what it holds.
     #[test]
     fn a_row_just_written_is_opened_at_each_ask_until_it_has_settled() {
-        let (_dir, store, _claims) = store();
+        let (_dir, store, claims) = store();
         store.put_machine(&machine("tern", 64)).expect("kept");
+        let tern = row(&claims, "tern");
+        asked(&[&tern, &claims], 50);
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
         assert_eq!(store.rows_opened(), 3, "at each ask while just written");
-        settled();
+        asked(&[&tern, &claims], 10_000);
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
@@ -586,17 +613,63 @@ mod tests {
     // each ask until it no longer is, as a row is read.
     #[test]
     fn a_folder_just_changed_is_listed_at_each_ask_until_it_has_settled() {
-        let (_dir, store, _claims) = store();
+        let (_dir, store, claims) = store();
         store.put_machine(&machine("tern", 64)).expect("kept");
+        let tern = row(&claims, "tern");
+        asked(&[&tern, &claims], 50);
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
         assert_eq!(store.rows_listed(), 3, "at each ask while just changed");
-        settled();
+        asked(&[&tern, &claims], 10_000);
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
         assert_eq!(store.rows_listed(), 4, "and once when it no longer is");
+    }
+
+    // A time ahead of the clock, as after the clock is set back, is
+    // of a change made just now for all anyone can say, never long ago.
+    #[test]
+    fn what_changed_ahead_of_the_clock_is_read_at_each_ask() {
+        let (_dir, store, claims) = store();
+        store.put_machine(&machine("tern", 64)).expect("kept");
+        let tern = row(&claims, "tern");
+        asked(&[&tern, &claims], -50);
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(cost(&store), (3, 3), "a twentieth of a second ahead");
+        asked(&[&tern, &claims], -3_600_000);
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(cost(&store), (6, 6), "and an hour ahead");
+    }
+
+    // A time with no part of a second may be all its file system
+    // keeps, and such a one ticks once a second or two.
+    #[test]
+    fn what_changed_at_a_whole_second_is_read_at_each_ask_for_two_seconds() {
+        let (_dir, store, claims) = store();
+        let tern = row(&claims, "tern");
+        write_in_place(&tern, &machine("tern", 64));
+        let whole = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        for path in [&tern, &claims] {
+            fs::File::open(path)
+                .and_then(|file| file.set_modified(whole))
+                .expect("its time set to a whole second");
+        }
+        asked(&[&tern, &claims], 1_500);
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(cost(&store), (3, 3), "a second and a half on");
+        asked(&[&tern, &claims], 2_500);
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(cost(&store), (4, 4), "and once, two and a half on");
     }
 
     #[test]
