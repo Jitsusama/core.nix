@@ -229,6 +229,23 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
+        // One he puts off stays put off while its session stands on that
+        // ask, though the daemon, whose hour for it is over or never began,
+        // says nothing of it (this stand-in never does): among those put off,
+        // which what waits on him leaves out, and rung for no more. An ask
+        // of another name there is held by nothing, and each comes back as
+        // it's let go.
+        Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
+        const leftOff = [Sessions.putOff.LIVE01 === true,
+            Sessions.stopped.some(session => session.address === "LIVE01")];
+        Sessions.wantsLeave({ LIVE01: "LIVE01 question-0" });
+        const otherAsk = [Sessions.putOff.LIVE01 === true,
+            Sessions.stopped.some(session => session.address === "LIVE01")];
+        Sessions.wantsLeave({});
+        expect("an ask Joel put off stays out past the daemon's hour, and a new one never is",
+            JSON.stringify([leftOff, otherAsk]) === "[[true,false],[false,true]]"
+                && Sessions.ringing === live,
+            JSON.stringify([leftOff, otherAsk, Sessions.ringing?.address ?? null]));
         expect("its label shown, cut at its folder",
             live.title === "Live One" && live.folder === "core.nix", `${live.title} ${live.folder}`);
         expect("its quest's title and its folder as its record says them, not its label",
@@ -3498,6 +3515,12 @@ ShellRoot {
                     if (ask.ask === "keep-places") {
                         root.placesAsked = root.placesAsked.concat([ask]);
                         said([{ id: ask.id, kept: Object.keys(ask.places ?? {}).length }]);
+                        return;
+                    }
+                    // An ask Joel puts off, answered as the daemon does and
+                    // told of in no record: Sessions keeps it itself.
+                    if (ask.ask === "not-now") {
+                        said([{ id: ask.id, "not-now": ask.known }]);
                         return;
                     }
                     root.agentsAsked = root.agentsAsked.concat([ask]);
