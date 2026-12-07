@@ -57,6 +57,7 @@ use crate::store::Store;
 use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Reply, Response, View};
 use crate::{daemon, forage};
 
+pub(super) mod cells;
 mod open;
 
 #[cfg(test)]
@@ -146,6 +147,30 @@ impl Documents {
             said: Mutex::default(),
             named: Mutex::default(),
         }
+    }
+
+    /// A turn among the reads this node makes at once
+    /// ([`READING_AT_ONCE`]), for a look that reads no document but
+    /// costs as a read does, held until it is dropped.
+    ///
+    /// # Errors
+    ///
+    /// When no turn came within the wait.
+    async fn turn(&self) -> Result<tokio::sync::OwnedSemaphorePermit, String> {
+        let turn = Arc::clone(&self.reading).acquire_owned();
+        match tokio::time::timeout(self.patience, turn).await {
+            Ok(Ok(turn)) => Ok(turn),
+            _ => Err(BUSY.to_owned()),
+        }
+    }
+
+    /// These, with every turn taken and `patience` the wait for
+    /// one, as a store that stopped answering leaves a node.
+    #[cfg(test)]
+    pub(in crate::node) fn with_no_turn_within(mut self, patience: Duration) -> Self {
+        self.reading = Arc::new(Semaphore::new(0));
+        self.patience = patience;
+        self
     }
 
     /// [`Self::got`], in its turn and on a thread of its own, since a
@@ -350,6 +375,8 @@ impl Documents {
 fn asked_for(name: Option<&str>) -> &'static str {
     match name.map(View::named) {
         Some(Some(View::Open)) => "a quest's open view",
+        Some(Some(View::Cell)) => "the view of a cell",
+        Some(Some(View::Cells)) => "the view of a machine's cells",
         Some(None) => "a document",
         None => "a quest's record",
     }
@@ -914,6 +941,12 @@ impl<S: Store> Shared<S> {
                 machine: cut(&machine),
                 by: cut(&by),
             });
+        // A cell's view is of no quest, and the store isn't read for
+        // it.
+        if let Some(view @ (View::Cell | View::Cells)) = name.as_deref().and_then(View::named) {
+            let who = (asker.as_str(), named.as_ref());
+            return self.cells_asked(who, view, &quest).await;
+        }
         let holding = quest.clone();
         Arc::clone(&self.documents)
             .asked_for_one((asker, named), quest, name)

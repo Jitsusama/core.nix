@@ -221,11 +221,23 @@ impl Answering {
         asked: Asked,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
-        let viewed = (asked.document.as_deref()).and_then(View::named).is_some();
+        let view = (asked.document.as_deref()).and_then(View::named);
+        let viewed = view.is_some();
         let held = hands.and_then(|hands| {
             if viewed && !self.views {
                 let other = &between.other;
                 return Err(format!("{other}'s link is too old to read a quest's view"));
+            }
+            // How cells stand is said to this machine's own workers
+            // and the machines it made, which hang from it: never to
+            // a machine beside it, which would learn of every cell
+            // here what only the machine above both is to say.
+            if matches!(view, Some(View::Cell | View::Cells)) && matches!(reach, Reach::Beside) {
+                let Between { here, other } = &between;
+                return Err(format!(
+                    "{here} says how cells stand to its own workers and the machines it made, \
+                     never to a machine beside it, as {other} is"
+                ));
             }
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
@@ -269,7 +281,7 @@ impl Answering {
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
-                    let answered = answered(read, &between, reach, viewed);
+                    let answered = answered(read, &between, reach, view);
                     if answered.0.is_ok() {
                         // Its line is the link's to write, and its turn is
                         // held until that is done.
@@ -419,6 +431,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     };
     let which = match asked.document.as_deref().map(View::named) {
         Some(Some(View::Open)) => format!("{quest}'s open view"),
+        // What is named with a cell's view is no quest, and the
+        // asker's to choose, so the log names none of it.
+        Some(Some(View::Cell)) => "the view of a cell".to_owned(),
+        Some(Some(View::Cells)) => "the view of a machine's cells".to_owned(),
         Some(None) => format!("a document of {quest}"),
         None => format!("{quest}'s record"),
     };
@@ -444,12 +460,12 @@ fn answered(
     read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
     reach: Reach,
-    viewed: bool,
+    view: Option<View>,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
         // What the node answered crosses only as a link lets it.
-        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match crossing(here, response, viewed) {
+        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match crossing(here, response, view) {
             Ok(response) => (Ok(response), Went::Answered),
             Err((why, went)) => (Err(why), went),
         },

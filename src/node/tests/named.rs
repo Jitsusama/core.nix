@@ -246,6 +246,56 @@ fn a_view_asked_on_the_nodes_own_socket_names_who_works_on_the_quest() {
     });
 }
 
+// KP0L6A's de799426, 7 December 2026: the machine a room hangs from
+// is asked how cells stand on its node's own socket, by its link's
+// end, and holds the own word of sessions no room links the machine
+// of.
+#[test]
+fn a_cells_view_asked_on_the_nodes_own_socket_says_each_cell_of_a_machine_it_hears() {
+    reading_on_one().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff(dir.path());
+        let presence = json!({
+            "session": "01a1",
+            "addresses": ["7WRKR1"],
+            "quest": QUEST,
+            "at": "2026-12-07T01:00:00Z",
+            "usage": {"turns": {"last": {"at": "2026-12-07T00:21:00+00:00"}}},
+        });
+        (shared.store)
+            .put_presence("01a1", "tern", &presence)
+            .expect("a session the node hears of");
+        shared.read_sessions();
+        let asked = json!({"Hypha": {"quest": "tern", "document": "cells"}});
+        let view = heard(&shared, asked).await;
+        let view = serde_json::to_value(&view).expect("an answer the wire says");
+        assert_eq!(
+            view["Ok"]["Hypha"],
+            json!({"record": null, "document": {"Cells": {
+                "machine": "skiff",
+                "more": false,
+                "cells": [{
+                    "id": "01a1", "addresses": ["7WRKR1"], "machine": "tern",
+                    "state": "idle", "since": null,
+                    "last_turn": "2026-12-07T00:21:00Z", "title": null,
+                    "process": null, "memory": null,
+                }],
+            }}}),
+            "tern's one cell, as skiff's node holds it, beside no record: {view}"
+        );
+        // Nothing of the store is read for it, so its line is said
+        // on this thread.
+        let told: Vec<String> = (crate::lines::said().into_iter())
+            .filter(|line| line.contains(" asked for "))
+            .collect();
+        let said = "asked for the view of a machine's cells, which was said";
+        assert!(
+            (told.iter()).any(|line| line.ends_with(said) && !line.contains("tern")),
+            "the log says which view was asked for, and never of what: {told:?}"
+        );
+    });
+}
+
 // KP0L6A's term (3a8e57f3): a seat's own say is never written as a
 // link's end's word. Where a person works the sessions run as the
 // node's own account and can open its socket, so the account alone

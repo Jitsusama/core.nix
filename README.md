@@ -475,7 +475,12 @@ The harness mesh's messages and presence, carried between machines:
   prints one of them whole. `mycelium hyphae show ID --open` says
   what the quest leaves open, for a cell that has none of its files:
   each document's stage and the first line of each unticked item,
-  the README's Summary, and the sessions working on it. Each reads
+  the README's Summary, and the sessions working on it. `mycelium
+  hyphae show MACHINE cells` says how each cell of a machine stands,
+  as the node that holds its own word says it, for a cell that can't
+  read them: its state, when its last turn ended, and of a cell on
+  the answering machine whether it still holds a process and how
+  much memory. Each reads
   what the node answers and
   never a quest store, so a document its node keeps isn't read, and
   why is said: its quest is marked to keep its documents home, it

@@ -16,6 +16,7 @@ use super::presence;
 use super::reads::{client_of, room, room_below};
 use crate::store::memory::Memory;
 
+mod cell_view;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";

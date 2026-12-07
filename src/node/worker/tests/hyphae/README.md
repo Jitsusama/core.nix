@@ -1,5 +1,23 @@
 # The Quests Read Through the Worker Socket: Tests Kept Apart
 
+`cell_view.rs` holds how cells stand, read through the worker socket
+by a view's word, a module of `../hyphae.rs` that shares its helpers.
+A room's node answers itself for its own machine's cells, in the
+view's fields alone, each name plain and each time as the node reads
+it, those that run first and 256 at most; whether a cell still holds
+a process is said only of a hold the node keeps whose program the
+kernel calls its holder's child, never of a number a session says,
+of two sessions that run found in one hold, of one that says a
+host runs it, or of another machine's; one that ended leaves the
+session that runs in its hold said; a status the node can't read is
+unsaid, never said gone, and memory is unsaid past the most
+processes read; a look takes a turn and is told to ask again where
+none comes; any other cell, one that ended here among them, is
+asked of the machine the room hangs from alone, whose answer is
+taken only where it is a cell's view beside no record, the log
+naming which view and never of what; and a strict hold and a
+process in no hold read none.
+
 `viewed.rs` holds a quest's open view read through the worker socket,
 a module of `../hyphae.rs` that shares its helpers. A session in a
 hold that reads the realm is answered it, with the sessions the node

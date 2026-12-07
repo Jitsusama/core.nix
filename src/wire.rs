@@ -1036,6 +1036,8 @@ pub enum Document {
     Kept(Kept),
     /// The quest's open view ([`OPEN`]).
     Open(Box<Open>),
+    /// The open view of a cell, or of a machine's ([`CELL`], [`CELLS`]).
+    Cells(Box<Cells>),
     /// Of a kind this reader doesn't know, and nothing of what it said.
     Otherwise,
 }
@@ -1048,6 +1050,7 @@ impl<'de> Deserialize<'de> for Document {
             Said(String),
             Kept(Kept),
             Open(Box<Open>),
+            Cells(Box<Cells>),
         }
         let said = serde_json::Value::deserialize(said)?;
         // A kind is written as its name alone, or as its name over
@@ -1059,7 +1062,7 @@ impl<'de> Deserialize<'de> for Document {
             }
             _ => None,
         };
-        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open")) {
+        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open" | "Cells")) {
             return Ok(Self::Otherwise);
         }
         // One it knows whose body it can't read fails, as it did.
@@ -1068,6 +1071,7 @@ impl<'de> Deserialize<'de> for Document {
                 Known::Said(text) => Self::Said(text),
                 Known::Kept(why) => Self::Kept(why),
                 Known::Open(view) => Self::Open(view),
+                Known::Cells(view) => Self::Cells(view),
             },
         )
     }
@@ -1076,6 +1080,16 @@ impl<'de> Deserialize<'de> for Document {
 /// The word that asks for a quest's open view ([`Open`]), standing
 /// where a document's name would.
 pub const OPEN: &str = "open";
+
+/// The word that asks for the open view of one cell ([`Cells`]),
+/// standing where a document's name would, with the cell's id or an
+/// address of its where a quest's id would.
+pub const CELL: &str = "cell";
+
+/// The word that asks for the open view of each cell of one machine
+/// ([`Cells`]), standing where a document's name would, with the
+/// machine's name where a quest's id would.
+pub const CELLS: &str = "cells";
 
 /// What an ask names with a word of the wire's own where a document's
 /// name would stand: something the answering node says of the subject
@@ -1086,6 +1100,11 @@ pub const OPEN: &str = "open";
 pub enum View {
     /// What a quest leaves open ([`Open`]), asked by [`OPEN`].
     Open,
+    /// How one cell stands ([`Cells`]), asked by [`CELL`].
+    Cell,
+    /// How each cell of one machine stands ([`Cells`]), asked by
+    /// [`CELLS`].
+    Cells,
 }
 
 impl View {
@@ -1095,7 +1114,35 @@ impl View {
     /// held to every rule a document is.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        (name == OPEN).then_some(Self::Open)
+        match name {
+            OPEN => Some(Self::Open),
+            CELL => Some(Self::Cell),
+            CELLS => Some(Self::Cells),
+            _ => None,
+        }
+    }
+
+    /// The word that asks for this view.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Open => OPEN,
+            Self::Cell => CELL,
+            Self::Cells => CELLS,
+        }
+    }
+
+    /// Whether `answer` is this view's own and nothing else: a quest's
+    /// open view beside its record, or a cell's view beside no record
+    /// at all, since it is of no quest. Nothing else crosses a link
+    /// for a view's word, nor is taken for one.
+    #[must_use]
+    pub fn answers(self, answer: &Hypha) -> bool {
+        match (self, &answer.document) {
+            (Self::Open, Some(Document::Open(_))) => true,
+            (Self::Cell | Self::Cells, Some(Document::Cells(_))) => answer.record.is_null(),
+            _ => false,
+        }
     }
 }
 
@@ -1177,6 +1224,55 @@ pub struct Holder {
     /// never when it was last heard.
     #[serde(default)]
     pub last_turn: Option<String>,
+}
+
+/// How cells stand, as the node that holds a whole presence of each
+/// says to a cell that can't read them: the open view of one cell or
+/// of each of one machine's. It names no quest and says nothing a
+/// cell's own files hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cells {
+    /// The machine whose node answered.
+    pub machine: String,
+    /// Each cell asked for that the answering node holds.
+    #[serde(default)]
+    pub cells: Vec<Cell>,
+    /// Whether it holds more of them than one answer says.
+    #[serde(default)]
+    pub more: bool,
+}
+
+/// One cell, as the answering node knows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cell {
+    /// Its session's id.
+    pub id: String,
+    /// The addresses it goes by.
+    #[serde(default)]
+    pub addresses: Vec<String>,
+    /// The machine it runs on.
+    pub machine: String,
+    /// How it stands: busy, idle, ended or unreachable.
+    pub state: String,
+    /// Since when it has stood so, where it says a time.
+    #[serde(default)]
+    pub since: Option<String>,
+    /// When its last turn ended, where the answering node holds that;
+    /// never when it was last heard.
+    #[serde(default)]
+    pub last_turn: Option<String>,
+    /// Its title on one line, cut as a stub's is; none where it has
+    /// none, or it holds something shaped like a token.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Whether its hold still runs a program, said only by the node of
+    /// the machine it runs on, of a hold that node keeps.
+    #[serde(default)]
+    pub process: Option<bool>,
+    /// The memory that program and all below it hold resident, in
+    /// bytes, where that node could add it up.
+    #[serde(default)]
+    pub memory: Option<u64>,
 }
 
 /// Why a document stays on the node that holds it. A later node may
@@ -1592,8 +1688,8 @@ mod tests {
             })
         };
         for later in [
-            serde_json::json!({"Cells": {"cells": [], "more": false}}),
-            serde_json::json!({"Cells": null}),
+            serde_json::json!({"Later": {"cells": [], "more": false}}),
+            serde_json::json!({"Later": null}),
             serde_json::json!("Later"),
             serde_json::json!("Otherwise"),
         ] {

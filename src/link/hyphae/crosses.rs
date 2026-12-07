@@ -1,22 +1,31 @@
 //! What crosses a link of its node's answer to a quest's ask: only a
-//! view for a view's word, and that whole, nothing of a kind this
-//! build doesn't know, and no line longer than a link writes.
+//! view's own answer for that view's word, and that whole, nothing
+//! of a kind this build doesn't know, and no line longer than a link
+//! writes.
 
 use super::{MOST_WRITTEN, Went};
-use crate::wire::{Document, Kept, Response};
+use crate::wire::{Document, Hypha, Kept, Response, View};
+
+/// Whether `hypha` is no answer of `view`'s own
+/// ([`View::answers`]), where a view's word was asked.
+fn unanswered(view: Option<View>, hypha: Option<&Hypha>) -> bool {
+    view.is_some_and(|view| !hypha.is_some_and(|hypha| view.answers(hypha)))
+}
 
 /// The node's `response` to a quest's ask as `here`'s link writes it
 /// to the other end, or why it doesn't cross and how the log says it
-/// went. `viewed` is whether a view's word was asked.
+/// went. `view` is the view whose word was asked, where one was.
 pub(super) fn crossing(
     here: &str,
     response: Response,
-    viewed: bool,
+    view: Option<View>,
 ) -> Result<Response, (String, Went)> {
-    let document = match &response {
-        Response::Hypha(hypha) => hypha.document.as_ref(),
+    let hypha = match &response {
+        Response::Hypha(hypha) => Some(&**hypha),
         _ => None,
     };
+    let document = hypha.and_then(|hypha| hypha.document.as_ref());
+    let cells = matches!(view, Some(View::Cell | View::Cells));
     // A kind from a later build is read as none this one knows, and
     // written on as that it would end the link of an end from before
     // that reading: it crosses under no name.
@@ -31,23 +40,29 @@ pub(super) fn crossing(
     // words, nor a record alone or beside why a document is kept,
     // which is how a node from before the view answers its word of a
     // quest kept home, naming its documents. No second ask mends a
-    // node's build, so none is asked for.
-    if viewed && !matches!(document, Some(Document::Open(_))) {
+    // node's build, so none is asked for. Each view's word lets only
+    // that view's own answer cross: a cell's rides beside no record,
+    // so a quest's record crosses for none.
+    if unanswered(view, hypha) {
+        let (of, a) = if cells {
+            ("a cell", "a cell")
+        } else {
+            ("the quest", "a quest")
+        };
         return Err((
             format!(
-                "{here}'s node gave no view of the quest, as one of a build from before the \
-                 view gives none"
+                "{here}'s node gave no view of {of}, as one of a build from before the view \
+                 gives none"
             ),
-            Went::Gone("what it said is no view of a quest".to_owned()),
+            Went::Gone(format!("what it said is no view of {a}")),
         ));
     }
     match written(response) {
         // A view too long to write is kept as a document is, which
         // is no view: it crosses as no record beside that.
-        Ok(Response::Hypha(hypha))
-            if viewed && !matches!(hypha.document, Some(Document::Open(_))) =>
-        {
-            Err((LONG_VIEW.to_owned(), Went::Long))
+        Ok(Response::Hypha(hypha)) if unanswered(view, Some(&hypha)) => {
+            let long = if cells { LONG_CELLS } else { LONG_VIEW };
+            Err((long.to_owned(), Went::Long))
         }
         Ok(response) => Ok(response),
         Err(why) => Err((why, Went::Long)),
@@ -79,3 +94,6 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 
 /// What a view too long to cross is refused with.
 const LONG_VIEW: &str = "the quest's view is past what a link answers in one line";
+
+/// What a cell's view too long to cross is refused with.
+const LONG_CELLS: &str = "the view of cells is past what a link answers in one line";

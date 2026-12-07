@@ -38,7 +38,7 @@ use serde_json::{Value, json};
 
 use crate::declared::controls_escaped;
 use crate::forage::is_quest_id;
-use crate::wire::{NO_SUCH_ASK, Request};
+use crate::wire::{NO_SUCH_ASK, Request, View};
 
 /// The kind of a quest's record in the daemon interface.
 pub const KIND: &str = "hypha";
@@ -419,8 +419,10 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 /// When the document named stays on the machine that holds it, saying
 /// which and why, and which machine where it was read from another.
 pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
-    if document == Some(crate::wire::OPEN) {
-        return opened(answer);
+    match document.and_then(View::named) {
+        Some(View::Open) => return opened(answer),
+        Some(View::Cell | View::Cells) => return celled(answer),
+        None => {}
     }
     let record = &answer["record"];
     let quest = word(&record["id"]);
@@ -478,6 +480,68 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
     }
     if let Some(more) = record["more"].as_u64().filter(|more| *more > 0) {
         let _ = writeln!(drawn, "and {more} more documents");
+    }
+    Ok(drawn)
+}
+
+/// How cells stand as a node answered it ([`show`], asked with
+/// [`crate::wire::CELL`] or [`crate::wire::CELLS`] where a document's
+/// name would stand), as a person reads it: whose node says so, then
+/// a line a cell, its id, its addresses, its machine, how it stands
+/// and since when, when its last turn ended, whether it still holds
+/// a process and how much memory that holds resident, and its title.
+/// What a node couldn't say is left out, never said as nought. Every
+/// word is another machine's, so each is escaped; where a room's node
+/// had it of another machine ([`read_from`]) the first line says so.
+///
+/// # Errors
+///
+/// When the answer holds no such view.
+fn celled(answer: &Value) -> Result<String, String> {
+    let from = read_from(answer).map(controls_escaped);
+    let view = &answer["document"]["Cells"];
+    if !view.is_object() {
+        let read = (from.as_ref()).map_or_else(String::new, |from| format!(" as read from {from}"));
+        return Err(format!("the node answered no view of a cell{read}"));
+    }
+    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let _ = writeln!(
+        drawn,
+        "cells as {}'s node says them",
+        word(&view["machine"])
+    );
+    for cell in view["cells"].as_array().into_iter().flatten() {
+        let addresses: Vec<String> = (cell["addresses"].as_array().into_iter().flatten())
+            .map(word)
+            .collect();
+        let timed = |field: &str, said: &str| {
+            let at = cell[field].as_str().map(controls_escaped);
+            at.map_or_else(String::new, |at| format!("  {said} {at}"))
+        };
+        let process = match cell["process"].as_bool() {
+            Some(true) => "  holds a process",
+            Some(false) => "  holds no process",
+            None => "",
+        };
+        let memory = cell["memory"].as_u64().map_or_else(String::new, |bytes| {
+            let tenths = bytes.saturating_mul(10) / (1024 * 1024);
+            format!("  {}.{} MiB resident", tenths / 10, tenths % 10)
+        });
+        let title = cell["title"].as_str().map(controls_escaped);
+        let title = title.map_or_else(String::new, |title| format!("  {title}"));
+        let _ = writeln!(
+            drawn,
+            "  {}  {}  on {}, {}{}{}{process}{memory}{title}",
+            word(&cell["id"]),
+            addresses.join(","),
+            word(&cell["machine"]),
+            word(&cell["state"]),
+            timed("since", "since"),
+            timed("last_turn", "last turn"),
+        );
+    }
+    if view["more"].as_bool() == Some(true) {
+        let _ = writeln!(drawn, "that node holds more cells than one answer says");
     }
     Ok(drawn)
 }
@@ -757,6 +821,44 @@ mod tests {
         assert_eq!(
             shown(&json!({"record": record}), Some("plans/a.md")).expect_err("a document unsaid"),
             "the node answered QEST-A and nothing of plans/a.md"
+        );
+    }
+
+    // KP0L6A's de799426, 7 December 2026: how far cells stand, for a
+    // person or a program on a room. Each word is another machine's,
+    // and what its node couldn't say is left out, never a nought.
+    #[test]
+    fn a_cells_view_is_drawn_a_line_a_cell_with_only_what_its_node_could_say() {
+        let cells = json!({"machine": "kestrel", "more": true, "cells": [
+            {"id": "01a1", "addresses": ["7WRKR1", "4UHC5Q"], "machine": "kestrel",
+             "state": "busy", "since": "2026-12-07T00:59:00Z",
+             "last_turn": "2026-12-07T00:58:30Z", "title": "Teach\u{1b} kestrel",
+             "process": true, "memory": 1_572_864},
+            {"id": "01b2", "addresses": ["OTHER1"], "machine": "tern", "state": "ended",
+             "since": null, "last_turn": null, "title": null, "process": false,
+             "memory": null},
+            {"id": "01c3", "addresses": ["FAR001"], "machine": "tern", "state": "idle",
+             "since": null, "last_turn": null, "title": null, "process": null,
+             "memory": null},
+        ]});
+        let answer = json!({"record": null, "document": {"Cells": cells}, "from": "kestrel"});
+        assert_eq!(
+            shown(&answer, Some("cells")).expect("cells drawn"),
+            "read from kestrel\ncells as kestrel's node says them\n  01a1  7WRKR1,4UHC5Q  on \
+             kestrel, busy  since 2026-12-07T00:59:00Z  last turn 2026-12-07T00:58:30Z  holds \
+             a process  1.5 MiB resident  Teach\\u{1b} kestrel\n  01b2  OTHER1  on tern, \
+             ended  holds no process\n  01c3  FAR001  on tern, idle\nthat node holds more \
+             cells than one answer says\n"
+        );
+        let own = json!({"record": null, "document": {"Cells": {"machine": "skiff"}}});
+        assert_eq!(
+            shown(&own, Some("cell")).expect("cells drawn"),
+            "cells as skiff's node says them\n"
+        );
+        let none = json!({"record": null, "document": "Otherwise", "from": "tern"});
+        assert_eq!(
+            shown(&none, Some("cell")).expect_err("no view"),
+            "the node answered no view of a cell as read from tern"
         );
     }
 
