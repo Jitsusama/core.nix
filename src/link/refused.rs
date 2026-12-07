@@ -105,6 +105,29 @@ pub enum Said {
     Gone(String),
     /// Its provider says it is stopped, in the line that said so.
     Stopped(String),
+    /// It holds this machine off for a while, in the line that said so.
+    HeldOff(String),
+}
+
+/// What opens a line the far end's own program says as it ends, as the
+/// words it refused a hello by.
+const ITS_OWN: &str = "mycelium: ";
+
+/// Whether `line` is the far end's own word that it holds this machine
+/// off: one that opens as its program's own and ends as a hold's
+/// refusal does. Whose hold it is, and whether its time stands, is for
+/// whoever reads it to judge ([`super::membership::held_off_until`]).
+fn holds_off(line: &str) -> bool {
+    line.strip_prefix(ITS_OWN)
+        .is_some_and(|said| said.trim_end().ends_with(super::membership::HOLD_OFF))
+}
+
+/// What a way in's `line` saying the far end holds this machine off
+/// says without the mark of whose line it is: the words that end
+/// refused this machine's hello by.
+#[must_use]
+pub fn held_off_by(line: &str) -> &str {
+    line.strip_prefix(ITS_OWN).unwrap_or(line).trim()
 }
 
 /// Which of a node's ways in carries each machine now, so a second way
@@ -438,14 +461,16 @@ impl Refusals {
 /// Passes on each line `said` holds, as SSH's own error output, answering
 /// the first that says the other machine turned this one away, or else
 /// the first that says it is gone, or else the first that says it is
-/// stopped, once all of it has been said. A refusal wins, since it is the
-/// one a person must act on, and a machine gone can't be started again.
+/// stopped, or else the first in which it says it holds this machine
+/// off, once all of it has been said. A refusal wins, since it is the
+/// one a person must act on, and a machine gone can't be started again;
+/// a hold comes last, since it ends by itself.
 /// Each line is said behind `from`, the source the node names, such as
 /// `link to kestrel`, so none reads as a line of the node's own; it is
 /// matched as it came.
 pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
-    let (mut refused, mut gone, mut stopped) = (None, None, None);
+    let (mut refused, mut gone, mut stopped, mut held) = (None, None, None, None);
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
@@ -480,6 +505,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
             gone = Some(escaped);
         } else if stopped.is_none() && line.starts_with(STOPPED) {
             stopped = Some(escaped);
+        } else if held.is_none() && holds_off(&line) {
+            held = Some(escaped);
         }
         // A line longer than is read at once is read past to its end, once
         // what was kept of it is said, so what follows its cut is never
@@ -498,6 +525,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
+        .or(held.map(Said::HeldOff))
 }
 
 /// Says that no more could be read from `from`, and why: a pipe that
@@ -1070,6 +1098,35 @@ mod tests {
             turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..], from()).await,
             None,
             "a line that only quotes the words isn't a provider saying them"
+        );
+    }
+
+    // A room that held its home off for a proof read out of reach there
+    // for the whole hold: nothing took the far end's own word of it from
+    // its way in's output, where it was said at every dial.
+    #[tokio::test]
+    async fn a_far_end_says_it_holds_this_machine_off_apart_from_the_rest() {
+        let held = "mycelium: skiff is held off until 2026-12-05T20:25:03Z by a word said on \
+                    wren (mycelium hold-off)";
+        let alone = format!("linking wren\n{held}\n");
+        assert_eq!(
+            turned_away(alone.as_bytes(), from()).await,
+            Some(Said::HeldOff(held.to_owned())),
+            "a far end's own word that it holds this machine off is taken as that"
+        );
+        let stopped = format!("{held}\nmycelium-stopped: wren-1 is TERMINATED\n");
+        assert_eq!(
+            turned_away(stopped.as_bytes(), from()).await,
+            Some(Said::Stopped(
+                "mycelium-stopped: wren-1 is TERMINATED".to_owned()
+            )),
+            "a provider's word that its machine is stopped is said over a hold"
+        );
+        let quoted = format!("a session said: {held}\n");
+        assert_eq!(
+            turned_away(quoted.as_bytes(), from()).await,
+            None,
+            "a line that only quotes the words isn't the far end saying them"
         );
     }
 
