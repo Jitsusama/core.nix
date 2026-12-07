@@ -3846,6 +3846,100 @@ onLinux {
         && !unknown.success
       );
 
+  # The person's desks reach every realm's node in that same store file,
+  # each for a review asked, its repositories left out where it names
+  # none, since the node refuses the whole table over a desk saying them
+  # empty. A machine naming no desk is given the table as it was, which
+  # the check above holds. A desk naming no author, an author that is no
+  # person's login, a quest or a repository out of shape, or GitHub left
+  # unsaid, is refused as the machine is built, since the node would fall
+  # silent over it with nothing failing.
+  mycelium-node-reads-its-desks-from-the-store =
+    holds "mycelium-node-reads-its-desks-from-the-store"
+      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
+      (
+        let
+          desk = {
+            quest = "QEST-20260101-ABC123";
+            by = [
+              "osprey-dev"
+              "Heron7"
+            ];
+          };
+          narrowed = {
+            quest = "QEST-20260102-DEF456";
+            by = [ "osprey-dev" ];
+            "in" = [
+              "jsama/tern"
+              "kestrel-co/tool.kit"
+            ];
+          };
+          desked =
+            desks:
+            both
+            // {
+              stimuli = [ "github" ];
+              inherit desks;
+            };
+          machine = bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = desked [
+                desk
+                narrowed
+              ];
+            }
+          ];
+          services = (account machine).systemd.user.services;
+          # The table a node is started with, as the unit names it.
+          tableOf =
+            service:
+            let
+              words = lib.splitString " " (toString service.Service.ExecStart);
+            in
+            lib.findFirst (lib.hasSuffix "-mycelium-stimuli.json") null words;
+          # The store file, built as the machine's own, naming both desks.
+          holding = "${machine.pkgs.writeText "mycelium-stimuli.json" (
+            builtins.toJSON {
+              say = [ "github" ];
+              desks = [
+                (desk // { reason = "review-asked"; })
+                (narrowed // { reason = "review-asked"; })
+              ];
+            }
+          )}";
+          # Whether a machine naming `desks` builds its node's words,
+          # forced whole so the option's type is what refuses one.
+          built =
+            desks:
+            let
+              words = toString (linux (desked desks)).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            (builtins.tryEval (builtins.deepSeq words words)).success;
+          ungithubbed =
+            (linux (
+              desked [ desk ]
+              // {
+                stimuli = [ "slack" ];
+              }
+            )).assertions;
+        in
+        tableOf services.mycelium == holding
+        && tableOf services.mycelium-other == holding
+        && built [ desk ]
+        && !built [ (desk // { by = [ ]; }) ]
+        && !built [ (removeAttrs desk [ "by" ]) ]
+        && !built [ (desk // { by = [ "osprey_dev" ]; }) ]
+        && !built [ (desk // { by = [ "-osprey" ]; }) ]
+        && !built [ (desk // { by = [ "os--prey" ]; }) ]
+        && !built [ (desk // { by = [ "dependabot[bot]" ]; }) ]
+        && !built [ (desk // { by = [ (lib.concatStrings (lib.genList (_: "a") 40)) ]; }) ]
+        && !built [ (desk // { quest = "no quest"; }) ]
+        && !built [ (desk // { "in" = [ "tern" ]; }) ]
+        && !built [ (desk // { "in" = [ "jsama/.." ]; }) ]
+        && lib.any (one: !one.assertion) ungithubbed
+      );
+
   # The person's table of which units of outside sources this machine's
   # cells may sense reaches every realm's node from the store, as the
   # stimuli table does, since the node shuts every unit where any account

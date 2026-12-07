@@ -86,6 +86,18 @@ ShellRoot {
             case "unsaid":
                 root.unsaid();
                 break;
+            case "toldAfter":
+                root.toldAfter();
+                break;
+            case "untold":
+                root.untold();
+                break;
+            case "untoldLocked":
+                root.untoldLocked();
+                break;
+            case "untoldPlaced":
+                root.untoldPlaced();
+                break;
             }
         } catch (error) {
             Expect.fail(error.message);
@@ -289,11 +301,105 @@ ShellRoot {
             JSON.stringify([waiting, root.placesFocused]));
         Sessions.patienceTimer.stop();
         Sessions.patienceTimer.triggered();
-        Expect.expect("and is said as its wait ends",
+        Expect.expect("and is said as its wait ends, with the ask it was still behind",
             JSON.stringify(root.placesFocused)
-                === '["the keys there already, said as its wait ended"]'
+                === '["the keys there already, said as its wait ended, behind window 92"]'
                 && root.focusedId === "s-55",
             JSON.stringify([root.placesFocused, root.focusedId]));
+        root.placesFocused = [];
+        root.handOverKept(1, "toldAfter", "s-57", [90, 92]);
+        root.listElsewhere();
+    }
+
+    // The same, told and waiting on 92, with an ask after its own carried
+    // out first: that ask ends what it waits on, and its line says how it
+    // was told, not that the later ask put the keys there. Said, its wait
+    // ending says nothing more.
+    function toldAfter() {
+        const waiting = Sessions.reopening?.waiting;
+        if (!waiting)
+            return;
+        Sessions.reopening.focusing = [95];
+        Niri.current = 95;
+        Expect.expect("an ask after its own, carried out, says it as it was told",
+            JSON.stringify(root.placesFocused) === '["the keys there already"]'
+                && root.focusedId === "s-57",
+            JSON.stringify([root.placesFocused, root.focusedId, Sessions.reopening]));
+        Sessions.patienceTimer.stop();
+        Sessions.patienceTimer.triggered();
+        Expect.expect("and its wait ending says it no more",
+            JSON.stringify(root.placesFocused) === '["the keys there already"]',
+            JSON.stringify(root.placesFocused));
+        root.placesFocused = [];
+        Sessions.placeLeftUntold.connect((id, line) => {
+            root.leftUntold = root.leftUntold.concat([id]);
+            root.untoldLines = root.untoldLines.concat([line]);
+        });
+        root.handOverKept(3, "untold", "s-56");
+    }
+
+    // Landings whose wait ended never told (placeLeftUntold).
+    property var leftUntold: []
+    property var untoldLines: []
+
+    // One whose place niri never tells: its wait ending says so, and says
+    // no landing.
+    function untold() {
+        const waiting = Sessions.reopening?.waiting;
+        if (!waiting)
+            return;
+        Expect.expect("one niri hasn't told yet is waited on",
+            waiting.landsOn?.told !== true, JSON.stringify(waiting));
+        Sessions.patienceTimer.stop();
+        Sessions.patienceTimer.triggered();
+        Expect.expect("and its wait ending says it was never told, and no landing",
+            JSON.stringify(root.leftUntold) === '["s-56"]' && root.placesFocused.length === 0,
+            JSON.stringify([root.leftUntold, root.placesFocused]));
+        root.handOverKept(3, "untoldLocked", "s-58");
+        root.listElsewhere();
+    }
+
+    // The same, its window opened behind the lock: its wait ends as the
+    // window is put behind, and says so then.
+    function untoldLocked() {
+        const waiting = Sessions.reopening?.waiting;
+        if (!waiting)
+            return;
+        Sessions.behindTheLock = true;
+        waiting.opened = 92;
+        Sessions.placeOpened();
+        Sessions.behindTheLock = false;
+        Expect.expect("one opened behind the lock untold says so as its wait ends",
+            JSON.stringify(root.leftUntold) === '["s-56","s-58"]'
+                && root.placesFocused.length === 0,
+            JSON.stringify([root.leftUntold, root.placesFocused, Sessions.reopening]));
+        root.handOverKept(3, "untoldPlaced", "s-59", [90, 92]);
+        root.listElsewhere();
+    }
+
+    // And opened where it's kept, the monitor's third workspace, so placed
+    // as held there: said as it's placed, with the ask the walk left it
+    // behind, a window niri lists elsewhere.
+    function untoldPlaced() {
+        const waiting = Sessions.reopening?.waiting;
+        if (!waiting)
+            return;
+        // The lock let go again, as the last stage's left it held.
+        Sessions.lockLetGo = true;
+        Niri.workspaces = Object.assign({}, Niri.workspaces, {
+            "19": { id: 19, idx: 3, output: "Virtual-2", "is_focused": false } });
+        Niri.windows = Object.assign({}, Niri.windows, { "93": { id: 93, pid: 930,
+            "workspace_id": 19, opened: "kitty", layout: { "pos_in_scrolling_layout": [1, 1] } } });
+        const behind = JSON.stringify(waiting.landsOn?.before);
+        waiting.opened = 93;
+        Sessions.placeOpened();
+        Expect.expect("one placed untold says so as its wait ends, and what it was behind",
+            behind === "[92]" && JSON.stringify(root.leftUntold) === '["s-56","s-58","s-59"]'
+                && root.untoldLines[2] === "sessions: s-59's place not told focused as its "
+                    + "wait ended, behind window 92"
+                && root.placesFocused.length === 0 && Sessions.reopening.waiting === null,
+            JSON.stringify([behind, root.leftUntold, root.untoldLines, root.placesFocused,
+                Sessions.reopening]));
         Qt.exit(0);
     }
 

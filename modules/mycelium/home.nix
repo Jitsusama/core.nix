@@ -199,9 +199,29 @@ let
   # store as the declaration is: the node refuses one any other account
   # could write, and a table naming nothing is no table, so every source is
   # silent.
+  # The table names the person's desks too, where the machine names any:
+  # the same file, since the node takes the two as one word of his. A
+  # desk's `in` is left out where it names no repository, since the node
+  # reads one said and empty as a desk out of shape, and refuses the
+  # whole table over it. With no desk the file is as it was, which a
+  # node from before desks still takes.
+  repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
+  stimuliTable = {
+    say = cfg.stimuli;
+  }
+  // lib.optionalAttrs (cfg.desks != [ ]) {
+    desks = map (
+      desk:
+      {
+        inherit (desk) quest by;
+        reason = "review-asked";
+      }
+      // lib.optionalAttrs (desk."in" != [ ]) { inherit (desk) "in"; }
+    ) cfg.desks;
+  };
   stimuliArgs = lib.optionals (cfg.stimuli != [ ]) [
     "--stimuli"
-    "${pkgs.writeText "mycelium-stimuli.json" (builtins.toJSON { say = cfg.stimuli; })}"
+    "${pkgs.writeText "mycelium-stimuli.json" (builtins.toJSON stimuliTable)}"
   ];
   # Which units of outside sources the machine's cells may sense
   # (senses.nix).
@@ -534,6 +554,61 @@ in
         signal holds.
       '';
     };
+    desks = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            quest = lib.mkOption {
+              type = lib.types.strMatching "[A-Za-z0-9_-]{1,64}";
+              example = "QEST-20260101-ABC123";
+              description = "The quest whose live cells on this machine are fed.";
+            };
+            by = lib.mkOption {
+              # A person's login as GitHub gives one, which is all the
+              # node takes: letters and digits, single dashes between, at
+              # most 39 characters.
+              type = lib.types.nonEmptyListOf (
+                lib.types.addCheck (lib.types.strMatching "[A-Za-z0-9]+(-[A-Za-z0-9]+)*") (
+                  login: builtins.stringLength login <= 39
+                )
+              );
+              example = [ "osprey-dev" ];
+              description = ''
+                The GitHub logins whose changes go to this desk, each
+                matched whole, ASCII case aside.
+              '';
+            };
+            "in" = lib.mkOption {
+              # An owner and a name as the node takes each: GitHub's
+              # letters, not dots alone, at most 100 characters.
+              type = lib.types.listOf (
+                lib.types.addCheck (lib.types.strMatching "${repoPart}/${repoPart}") (
+                  repo: lib.all (part: builtins.stringLength part <= 100) (lib.splitString "/" repo)
+                )
+              );
+              default = [ ];
+              example = [ "jsama/tern" ];
+              description = ''
+                The repositories, as owner/name, the desk takes those
+                authors' changes in, or none for every repository the
+                machine's receptors read.
+              '';
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = ''
+        The person's desks: quests fed the reviews asked of the person on
+        changes no quest here claims, each for the authors it names and
+        nobody else's. It is his word alone, in the same store file as
+        `stimuli`, so a desk is fed only while GitHub is among those
+        sources. A node from before desks refuses a table naming one and
+        says nothing at all, so name a desk only once every node of this
+        machine runs a mycelium that takes them. mycelium's PROTOCOL.md
+        says how a desk is fed.
+      '';
+    };
     declares = lib.mkOption {
       type = lib.types.nullOr declares;
       default = null;
@@ -720,6 +795,12 @@ in
           # account's packages; without it the node would ask a missing file.
           assertion = osConfig.home-manager.useUserPackages or true;
           message = "jitsusama.mycelium names a-call-is-on under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+        }
+        {
+          # The node reads desks from the table the sources are said in,
+          # and feeds one only what GitHub's receptor keeps.
+          assertion = cfg.desks != [ ] -> lib.elem "github" cfg.stimuli;
+          message = "jitsusama.mycelium.desks names a desk, which is fed only reviews GitHub's receptor reads: name github in jitsusama.mycelium.stimuli too.";
         }
         {
           assertion = linking -> cfg.realm != null;

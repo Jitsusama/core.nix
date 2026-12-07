@@ -642,11 +642,12 @@
       "word": "scrolling",
       "things": [
         "shortcuts:chrome:scrolling",
+        "shortcuts:portal:scrolling",
         "shortcuts:reader:scrolling",
         "shortcuts:zathura:scrolling",
         "shortcuts:spotify:scrolling"
       ],
-      "why": "The reader, the PDF viewer, Spotify and the browser all scroll a page, and each group says which program's it is beside it."
+      "why": "The reader, the PDF viewer, Spotify and the browser all scroll a page, as the portal scrolls what a cell has said, and each group says which program's it is beside it."
     },
     {
       "word": "finding words",
@@ -660,9 +661,10 @@
       "word": "command line",
       "things": [
         "shortcuts:neovim:editor:commands",
+        "shortcuts:portal:commands",
         "shortcuts:reader:commands"
       ],
-      "why": "Neovim and the reader both take keys on their command line, and each group says which program's it is beside it."
+      "why": "Neovim, the reader and the portal each take keys on their command line, and each group says which program's it is beside it."
     },
     {
       "word": "focus",

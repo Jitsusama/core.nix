@@ -478,10 +478,17 @@ const NEWS_REST: f64 = 3600.0;
 /// time that holds.
 #[must_use]
 pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
-    let rested = |ran: f64| !(0.0..NEWS_REST).contains(&(now - ran));
     // The clock first is the saving: the other order answers the same and
     // walks every watched folder at each minute's look.
-    ran.is_none_or(rested) && changed(watch, ran, said_then)
+    rested(ran, now) && changed(watch, ran, said_then)
+}
+
+/// Whether `since`, a producer's run or a pass its news set off that
+/// didn't run it, is none or was `NEWS_REST` or more before `now`. One
+/// ahead of `now`, by a clock set back since, holds nothing off.
+#[must_use]
+pub fn rested(since: Option<f64>, now: f64) -> bool {
+    since.is_none_or(|since| !(0.0..NEWS_REST).contains(&(now - since)))
 }
 
 /// How many levels below a watched folder are read.
@@ -524,9 +531,14 @@ fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
         }
     } else {
         meta.len().hash(hasher);
-        if meta.is_file() {
-            start_of(path).hash(hasher);
-        }
+        // Anything else says an empty start, as it did before a FIFO was
+        // kept from the read, so no watch reads as news across the upgrade.
+        let start = if meta.is_file() {
+            start_of(path)
+        } else {
+            Vec::new()
+        };
+        start.hash(hasher);
     }
 }
 
@@ -535,14 +547,16 @@ fn say(path: &Path, depth: usize, hasher: &mut impl std::hash::Hasher) {
 /// either under a watched folder, which other programs write, would hold
 /// the guard's step for good. `say` reads only what its listing called a
 /// file, and this opens it without waiting or following a link and reads
-/// it only once it proves one, for an entry swapped in between.
+/// it only once it proves one, for an entry swapped in between. Nor does
+/// a terminal swapped in become the guard's own, which would let whoever
+/// holds its other end signal the guard.
 fn start_of(path: &Path) -> Vec<u8> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     let mut start = Vec::new();
     let file = fs::OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
         .open(path);
     if let Ok(file) = file
         && file.metadata().is_ok_and(|meta| meta.is_file())
@@ -622,5 +636,54 @@ fn whole(path: &Path) -> u64 {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => meta.blocks() * 512 + measured(path, &mut counted, &|| false),
         _ => measured(path, &mut counted, &|| false),
+    }
+}
+
+// What `start_of` refuses of an entry swapped in after `say` looked, which
+// `say` itself never hands it.
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    /// A FIFO in a file's place, with bytes waiting in it, is not read:
+    /// what its writer sent would read as news, and the read would take
+    /// it from the FIFO's own reader. Both ends are held, so no open
+    /// waits and the bytes stay until something reads them.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fifo_in_a_files_place_is_not_read() {
+        use rustix::fs::{CWD, Mode, OFlags};
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("stamp");
+        rustix::fs::mkfifoat(CWD, &fifo, Mode::RUSR | Mode::WUSR).unwrap();
+        let reader =
+            rustix::fs::open(&fifo, OFlags::RDONLY | OFlags::NONBLOCK, Mode::empty()).unwrap();
+        let writer =
+            rustix::fs::open(&fifo, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()).unwrap();
+        let mut writer = fs::File::from(writer);
+        writer.write_all(b"a build").unwrap();
+        let start = super::start_of(&fifo);
+        assert!(
+            start.is_empty(),
+            "read {start:?} from a FIFO in a file's place"
+        );
+        drop((reader, writer));
+    }
+
+    /// A link in a file's place is not followed, so what a watch reads is
+    /// what stands in its own place.
+    #[test]
+    fn a_link_in_a_files_place_is_not_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let elsewhere = dir.path().join("elsewhere");
+        fs::write(&elsewhere, "not the watch's").unwrap();
+        let link = dir.path().join("stamp");
+        std::os::unix::fs::symlink(&elsewhere, &link).unwrap();
+        let start = super::start_of(&link);
+        assert!(
+            start.is_empty(),
+            "read {start:?} through a link in a file's place"
+        );
     }
 }

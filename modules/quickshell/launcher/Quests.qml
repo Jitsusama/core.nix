@@ -27,6 +27,7 @@ import "RealmMachines.js" as Listed
 
 Provider {
     id: provider
+    searchedThrough: ready
 
     // Quests, Agents' one word for them (Words.qml), a part of Agents.
     what: Words.of("quests").what

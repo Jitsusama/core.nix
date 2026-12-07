@@ -45,12 +45,17 @@ fn a_peer_saying_no_call_and_a_call_gone_stale_are_no_call() {
 
 #[test]
 fn this_machines_own_record_is_no_peers_call() {
-    // mycelium names a machine by its hostname, as the kernel holds it.
-    let here = fs::read_to_string("/proc/sys/kernel/hostname").expect("a hostname");
+    // mycelium names a machine by its hostname up to the first dot, read
+    // as lossily as a-call-is-on reads it. Only a cargo test on a dotted
+    // host makes this the dotted case end to end, which a build sandbox's
+    // never is: the unit cases hold the cut.
+    let here = fs::read("/proc/sys/kernel/hostname").expect("a hostname");
+    let here = String::from_utf8_lossy(&here);
+    let short = here.trim().split('.').next().unwrap_or_default();
     let world = World::new();
     world.account("1000", "[]");
-    let own =
-        peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &format!("{:?}", here.trim()));
+    let written = serde_json::to_string(short).expect("a name as JSON");
+    let own = peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &written);
     node(&world, "1000", "work", &own);
     let told = world.told(&[world.runtimes()]);
     assert_eq!(
@@ -213,35 +218,66 @@ fn machines_alike_are_named_together_in_a_line_a_kind() {
 }
 
 #[test]
-fn a_call_and_records_under_no_name_are_said() {
-    let world = World::new();
-    world.account("1000", "[]");
-    let records: Vec<String> = [
-        ("-skiff", peer(10, true, r#"{"call":true}"#)),
-        ("_ketch", peer(10, false, "{}")),
-        ("...", peer(-600, true, "{}")),
-    ]
-    .iter()
-    .map(|(name, record)| record.replace("\"skiff\"", &format!("\"{name}\"")))
-    .collect();
-    node(&world, "1000", "work", &records.join(","));
-    let told = world.told(&[world.runtimes()]);
-    assert_eq!(
-        told.status.code(),
-        Some(0),
-        "a call under no name wasn't one: {told:?}"
-    );
-    assert_eq!(
-        String::from_utf8_lossy(&told.stderr)
+fn a_call_and_records_under_no_name_are_said_in_their_place() {
+    // What a-call-is-on answers of a fleet of names and records, and its
+    // stderr's lines.
+    let told = |fleet: &[(&str, String)]| {
+        let world = World::new();
+        world.account("1000", "[]");
+        let records: Vec<String> = fleet
+            .iter()
+            .map(|(name, record)| record.replace("\"skiff\"", &format!("\"{name}\"")))
+            .collect();
+        node(&world, "1000", "work", &records.join(","));
+        let told = world.told(&[world.runtimes()]);
+        let lines: Vec<String> = String::from_utf8_lossy(&told.stderr)
             .lines()
-            .collect::<Vec<_>>(),
-        [
-            "a record under no host name says a call is on, so it counts as one; mycelium \
-             machines lists it",
-            "2 records under no host name say nothing of a call, so a call on their machines \
-             goes unseen",
-        ],
-        "what holds the switch, or what goes unseen, under no name went unsaid"
+            .map(str::to_owned)
+            .collect();
+        (told.status.code(), lines)
+    };
+    let a_call = || peer(10, true, r#"{"call":true}"#);
+    let unseen = || peer(10, false, "{}");
+    let nameless_call = "a record under no host name says a call is on, so it counts as one; \
+                         mycelium --realm REALM machines, for each realm here, lists it";
+    let one = told(&[
+        ("-skiff", a_call()),
+        ("dinghy", a_call()),
+        ("_ketch", unseen()),
+        ("punt", unseen()),
+    ]);
+    assert_eq!(
+        one,
+        (
+            Some(0),
+            vec![
+                nameless_call.to_owned(),
+                "machines declaring no call probe, so a call on them goes unseen: punt".to_owned(),
+                "1 record under no host name says nothing of a call, so a call on its \
+                 machine may go unseen"
+                    .to_owned(),
+            ]
+        ),
+        "a call or one record under no name, beside named machines, went unsaid or out of \
+         its place"
+    );
+    let two = told(&[
+        ("-skiff", a_call()),
+        ("_ketch", unseen()),
+        ("...", peer(-600, true, "{}")),
+    ]);
+    assert_eq!(
+        two,
+        (
+            Some(0),
+            vec![
+                nameless_call.to_owned(),
+                "2 records under no host name say nothing of a call, so a call on their \
+                 machines may go unseen"
+                    .to_owned(),
+            ]
+        ),
+        "what holds the switch, or what may go unseen, under no name went unsaid"
     );
 }
 

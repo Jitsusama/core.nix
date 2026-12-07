@@ -5,10 +5,12 @@
 //! window, one TUI"; "terminals cannot have left bars").
 //!
 //! - `cells`: the node's cells, which one a name means, and what joins it.
+//! - `chords`: the portal's own keys, as the key map lists them.
 //! - `node`: the node's socket, watched for its cells.
 //! - `cell`: a cell joined, its screen held here.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
 //! - `keys`: a key as the cell's own terminal would send it.
+//! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `line`: the one line under the cell.
@@ -20,12 +22,16 @@
 
 pub mod cell;
 pub mod cells;
+pub mod chords;
 pub mod finder;
 pub mod frame;
 pub mod keys;
+pub mod language;
 pub mod line;
 pub mod modes;
 pub mod node;
+#[cfg(test)]
+mod pressed;
 mod pty;
 pub mod reach;
 #[cfg(test)]

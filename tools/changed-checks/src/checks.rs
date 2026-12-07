@@ -85,11 +85,24 @@ pub fn at_once_each_of_two_here() -> usize {
     at_once(cores / 2, available / 2, true)
 }
 
+/// What names the file read in `/proc/meminfo`'s place.
+const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
+
+/// What gives the cores counted in this machine's place.
+const CORES: &str = "CHANGED_CHECKS_CORES";
+
 /// This machine's cores, and the bytes of memory `/proc/meminfo` says are
-/// available, or none.
+/// available, or none. `CHANGED_CHECKS_MEMINFO` names the file read in its
+/// place and `CHANGED_CHECKS_CORES` gives the cores counted in the
+/// machine's, so a test of what a machine has room for stands apart from
+/// the machine it runs on.
 pub fn room_here() -> (usize, u64) {
-    let cores = thread::available_parallelism().map_or(0, std::num::NonZero::get);
-    let available = fs::read_to_string("/proc/meminfo")
+    let cores = std::env::var(CORES)
+        .ok()
+        .and_then(|cores| cores.parse().ok())
+        .unwrap_or_else(|| thread::available_parallelism().map_or(0, std::num::NonZero::get));
+    let meminfo = std::env::var_os(MEMINFO).map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
+    let available = fs::read_to_string(meminfo)
         .ok()
         .and_then(|text| available(&text))
         .unwrap_or(0);
@@ -98,15 +111,25 @@ pub fn room_here() -> (usize, u64) {
 
 /// The bytes `/proc/meminfo`'s `MemAvailable` line says, or none.
 fn available(meminfo: &str) -> Option<u64> {
-    let line = meminfo
-        .lines()
-        .find_map(|line| line.strip_prefix("MemAvailable:"))?;
+    kib(meminfo, "MemAvailable:")
+}
+
+/// The bytes the line of `text` that begins with `field` gives in kB, as
+/// `/proc`'s `meminfo` and a process's `status` say memory, or none.
+pub fn kib(text: &str, field: &str) -> Option<u64> {
+    let line = text.lines().find_map(|line| line.strip_prefix(field))?;
     let kib: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
     kib.checked_mul(1024)
 }
 
+/// These bytes in GiB, to the tenth, as a run says memory.
+pub fn gib(bytes: u64) -> String {
+    let within = bytes & ((1 << 30) - 1);
+    format!("{}.{}", bytes >> 30, (within * 10) >> 30)
+}
+
 /// How long a chunk that may not begin yet waits before asking again.
-const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
+pub const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What a check's name may hold beside letters and digits, so a name is
 /// never read as Nix code.

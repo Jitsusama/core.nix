@@ -133,3 +133,71 @@ function lining(row, searched, holds) {
     }
     return copy;
 }
+
+// Each shape of notice met, by what says it, and the word its rows share:
+// at most MOST_SHAPES, none said in more than LONGEST_SHAPE characters,
+// since a sender words its own acts and a shape met is kept while the
+// shell runs. A notice past either says no word, so it's weighed itself.
+const SHAPES = Object.create(null);
+const MOST_SHAPES = 256;
+const LONGEST_SHAPE = 2048;
+let shapes = 0;
+
+// What of an act the foot's keys can turn on: its key, the name its
+// sender gave it, how it's done, whether it closes the launcher, the
+// program it opens in, whether what it opens, goes to or copies is
+// there to act on, and which fields it holds, never the rest of what
+// they hold, which is the notice's own.
+function actShape(act) {
+    const held = Object.keys(act).filter((field) => act[field] !== undefined);
+    const there = (field) => typeof act[field] === "string" && act[field] !== "";
+    return [act.key, act.name ?? "", act.step ?? "", act.ask?.ask ?? "", act.costly ?? "",
+        act.token ?? "", act.closes === true, act.in ?? "", there("open"), there("go"),
+        typeof act.copy, held.join(" ")];
+}
+
+// The word a notice's row says its keys are alike by (Pacing.js's
+// weighedAt), from the `row` its daemon served and the notice it `held`:
+// the foot names a row's keys from its acts and from whether it's unread,
+// follows to a program, asks to be sure, is gone, has a drawer, holds its
+// acts alone and, in `history`, whose For You it's in, never from what
+// it said. Two alike in those weigh the same, so the foot weighs one:
+// each of Joel's 1,063 unread weighed as he stepped into Desktop took 66
+// of the step's 135 ms (2026-12-06). Each shape met is numbered, so a
+// row holds a short word, and said as JSON, so no words of a sender's
+// can make one shape read as another.
+function alike(row, held, history) {
+    const says = [held.read !== true, typeof held.entry === "string" && held.entry !== "",
+        row.sure === true, row.gone === true, !!row.drawer, row.actsOnly === true,
+        history ? `${row.forYou?.kind} ${row.forYou?.source}` : ""];
+    const said = JSON.stringify(says.concat((row.acts ?? []).map(actShape)));
+    if (said in SHAPES) {
+        return SHAPES[said];
+    }
+    if (said.length > LONGEST_SHAPE || shapes >= MOST_SHAPES) {
+        return "";
+    }
+    shapes += 1;
+    SHAPES[said] = `notice:${shapes}`;
+    return SHAPES[said];
+}
+
+// Each row's copy with nothing typed, as `lined` makes one, `kept` by its
+// key while its row is the same, so a place listed again hands back the
+// rows it held: each listing of Desktop copied every unread notice anew,
+// so the launcher laid and weighed all 668 of the lab's again at each
+// step into it and each time one was read (2026-12-06). A copy not yet
+// held is kept only while `keeping`, so a listing made while the
+// launcher is shut, which nothing shows, holds no row that then goes.
+function linedOnce(kept, rows, holds, keeping) {
+    return rows.map((row) => {
+        if (kept[row.key]?.row === row) {
+            return kept[row.key].copy;
+        }
+        const copy = lined([row], [], holds)[0];
+        if (keeping) {
+            kept[row.key] = { row, copy };
+        }
+        return copy;
+    });
+}

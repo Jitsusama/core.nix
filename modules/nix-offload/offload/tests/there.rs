@@ -129,13 +129,17 @@ case "$2" in
     exit 1 ;;
 esac
 printf '%s\n%s\n' "$1" "$2" > "$here/ssh-was-given"
-printf '%s\n' "$2" >> "$here/ssh-commands"
-printf '%s\n' "$1" >> "$here/ssh-hosts"
-# Written whole, then appended in one write, since a run's parts call
-# this at once and a long command printed straight on took more than
-# one, so two lines could interleave and a host's go missing.
-printf '%s %s\n' "$1" "$2" > "$here/ssh-line-$$"
-cat "$here/ssh-line-$$" >> "$here/ssh-sent"
+# Each line is written whole, then appended in one write, since a
+# run's parts call this at once and a line printed straight on took
+# more than one, so two calls' commands landed on one line and a
+# host's went missing.
+whole() {
+  printf '%s\n' "$2" > "$here/ssh-line-$$"
+  cat "$here/ssh-line-$$" >> "$here/$1"
+}
+whole ssh-commands "$2"
+whole ssh-hosts "$1"
+whole ssh-sent "$1 $2"
 rm -f "$here/ssh-line-$$"
 [ -f "$here/unreached-$1" ] && exit 255
 if [ -f "$here/busy-$1" ]; then
@@ -7151,12 +7155,10 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
         .output()
         .unwrap();
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let commands = fs::read_to_string(bin.join("ssh-commands")).unwrap();
-    let hosts = fs::read_to_string(bin.join("ssh-hosts")).unwrap();
-    let sent: Vec<(&str, &str)> = hosts.lines().zip(commands.lines()).collect();
+    let sent = sent_whole(&bin);
     let asked = |host: &str, part: &str| {
         sent.iter()
-            .any(|(to, command)| *to == host && command.contains(part))
+            .any(|(to, command)| to == host && command.contains(part))
     };
     assert!(
         asked(
@@ -7177,9 +7179,9 @@ fn changed_checks_on_the_lent_builder_send_their_vm_tests_to_a_builder_of_their_
         "the VM test goes to its own builder: {sent:?}"
     );
     assert!(
-        !sent
-            .iter()
-            .any(|(to, command)| *to == "nix-offload-vm" && command.contains("#a")),
+        !sent.iter().any(
+            |(to, command)| to == "nix-offload-vm" && command.contains("checks.x86_64-linux.a")
+        ),
         "and nothing else does: {sent:?}"
     );
 }
@@ -7226,13 +7228,31 @@ fn vm_lender_back(vm: &Path) -> std::thread::JoinHandle<()> {
     })
 }
 
+/// Each host ssh was sent to and the command it was sent, in the order
+/// they were written, as `ssh-sent` in `bin` keeps them: both on one
+/// line written at once. A run's parts call ssh at once, so a host and
+/// its command read from `ssh-hosts` and `ssh-commands` by their place
+/// could be another call's, and a long command's line could hold part
+/// of the next. A line with no host before its command isn't one the
+/// stand-in wrote whole, the rest of a command holding a newline
+/// among them, so it fails the test rather than being passed over.
+fn sent_whole(bin: &Path) -> Vec<(String, String)> {
+    fs::read_to_string(bin.join("ssh-sent"))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| {
+            line.split_once(' ').unwrap_or_else(|| {
+                panic!("a line of ssh-sent isn't a host and its command: {line:?}")
+            })
+        })
+        .map(|(host, command)| (host.to_owned(), command.to_owned()))
+        .collect()
+}
+
 /// Where each `nix build` sent by ssh went, `host: command` a line.
 fn builds_sent(bin: &Path) -> Vec<String> {
-    let hosts = fs::read_to_string(bin.join("ssh-hosts")).unwrap_or_default();
-    let commands = fs::read_to_string(bin.join("ssh-commands")).unwrap_or_default();
-    hosts
-        .lines()
-        .zip(commands.lines())
+    sent_whole(bin)
+        .iter()
         .filter(|(_, command)| command.contains("nix build") || command.contains("changed-checks"))
         .map(|(host, command)| format!("{host}: {command}"))
         .collect()
@@ -7350,8 +7370,7 @@ fn changed_checks_send_their_vm_tests_apart_while_the_vm_lender_restarts() {
     let (offload, vm) = vm_lender_restarting(folder.path());
     fs::write(bin.join("says"), "changed  a\nadded    vm-b\n").unwrap();
     let run = |arguments: &[&str]| {
-        let _ = fs::remove_file(bin.join("ssh-hosts"));
-        let _ = fs::remove_file(bin.join("ssh-commands"));
+        let _ = fs::remove_file(bin.join("ssh-sent"));
         there_command(&bin, &offload, folder.path())
             .args(["--changed", "--build"])
             .args(arguments)
@@ -7434,21 +7453,18 @@ fn two_lenders(folder: &Path) -> (PathBuf, PathBuf) {
 /// Where one run between `two_lenders` built, as the hosts it ran
 /// `nix build` on, and the pressures its journal line says it chose by.
 fn built_between(folder: &Path, offload: &Path, more: &Path) -> (String, serde_json::Value) {
-    let _ = fs::remove_file(folder.join("ssh-hosts"));
-    let _ = fs::remove_file(folder.join("ssh-commands"));
+    let _ = fs::remove_file(folder.join("ssh-sent"));
     let ran = there_command(folder, offload, folder)
         .args(["-L", "github:o/r/abc", "checks.x.a"])
         .env("NIX_OFFLOAD_MORE_DIR", more)
         .output()
         .unwrap();
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let hosts = fs::read_to_string(folder.join("ssh-hosts")).unwrap();
-    let commands = fs::read_to_string(folder.join("ssh-commands")).unwrap();
-    let built: Vec<&str> = hosts
-        .lines()
-        .zip(commands.lines())
+    let sent = sent_whole(folder);
+    let built: Vec<&str> = sent
+        .iter()
         .filter(|(_, command)| command.contains("nix build"))
-        .map(|(host, _)| host)
+        .map(|(host, _)| host.as_str())
         .collect();
     let journal = fs::read_to_string(folder.join("nix-offload/there.jsonl")).unwrap();
     let last: serde_json::Value = serde_json::from_str(journal.lines().last().unwrap()).unwrap();

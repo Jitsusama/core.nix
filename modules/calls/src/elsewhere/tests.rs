@@ -127,9 +127,116 @@ fn this_machines_own_record_is_known_by_its_name_as_written() {
     );
     let heard = judge(&[answer(&[yes("joels-box")])], "joel's-box", AT);
     assert_eq!(
-        heard.calls,
-        [NAMELESS],
+        heard,
+        Heard {
+            nameless_call: true,
+            ..Heard::default()
+        },
         "a peer whose name only holds to this machine's was taken for it, or named as it"
+    );
+}
+
+#[test]
+fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
+    // A node goes by its host name up to the first dot, not the last.
+    for here in ["cistern.lan", "cistern.lan.example"] {
+        let heard = judge(&[answer(&[yes(HERE)])], here, AT);
+        assert_eq!(
+            heard,
+            Heard::default(),
+            "its own record, its host name {here}, was heard as a peer's"
+        );
+    }
+    // And a peer that can't be named apart from it is held to that name.
+    let heard = judge(&[answer(&[yes(HERE), yes("cistern!")])], "cistern.lan", AT);
+    assert_eq!(
+        heard,
+        Heard {
+            nameless_call: true,
+            ..Heard::default()
+        },
+        "a peer held to this machine's short name was named as it"
+    );
+    for written in ["cistern.lan", "cistern.lan!"] {
+        let heard = judge(&[answer(&[yes(HERE), yes(written)])], "cistern.lan", AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                ..Heard::default()
+            },
+            "a peer written {written:?}, held to this machine's whole host name, was named"
+        );
+    }
+    let heard = judge(&[answer(&[yes("cistern.lan")])], HERE, AT);
+    assert_eq!(
+        heard.calls,
+        ["cistern.lan"],
+        "a peer written as this machine with a domain was taken for it"
+    );
+}
+
+#[test]
+fn two_records_in_one_answer_written_as_this_machine_are_under_no_name() {
+    // A node lists its own machine first and once, so two can only be from
+    // a node that doesn't, two machines left at one name, either of them
+    // this one: neither is passed over, in either order.
+    let unseen = record(HERE, NOW, false, &json!({}));
+    let no = record(HERE, NOW, true, &json!({"call": false}));
+    for (records, why) in [
+        ([yes(HERE), unseen.clone()], "a call then an unseen"),
+        ([unseen, yes(HERE)], "an unseen then a call"),
+    ] {
+        let heard = judge(&[answer(&records)], HERE, AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                nameless: 1,
+                ..Heard::default()
+            },
+            "{why}, both written as this machine, weren't both under no name"
+        );
+    }
+    for (records, why) in [
+        ([yes(HERE), no.clone()], "a call then a no"),
+        ([no, yes(HERE)], "a no then a call"),
+    ] {
+        let heard = judge(&[answer(&records)], HERE, AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                ..Heard::default()
+            },
+            "{why}, both written as this machine, lost the call"
+        );
+    }
+    // A stale one says nothing, but it is a second all the same, since
+    // either may be this machine's, its own measure wedged; and so is one
+    // whose time can't be read, counted as undated.
+    let stale = record(HERE, "2026-11-17T14:00:00Z", true, &json!({"call": true}));
+    let undated = record(HERE, "2099-01-01T00:00:00Z", true, &json!({}));
+    for (second, nameless, what) in [(stale, 0, "a stale record"), (undated, 1, "an undated one")] {
+        for records in [[second.clone(), yes(HERE)], [yes(HERE), second.clone()]] {
+            let heard = judge(&[answer(&records)], HERE, AT);
+            assert_eq!(
+                heard,
+                Heard {
+                    nameless_call: true,
+                    nameless,
+                    ..Heard::default()
+                },
+                "a call beside {what}, both written as this machine, wasn't under no name"
+            );
+        }
+    }
+    // Each realm's node lists it once, so two answers hold no peer.
+    let heard = judge(&[answer(&[yes(HERE)]), answer(&[yes(HERE)])], HERE, AT);
+    assert_eq!(
+        heard,
+        Heard::default(),
+        "this machine, listed once in each of two realms, was heard as a peer"
     );
 }
 
@@ -140,7 +247,7 @@ fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_under_no_name() {
         assert_eq!(
             heard,
             Heard {
-                calls: vec![NAMELESS.to_owned()],
+                nameless_call: true,
                 ..Heard::default()
             },
             "a peer written {written:?} on a call was taken for this machine, or named \
@@ -164,7 +271,7 @@ fn a_peer_named_as_this_machine_but_for_a_character_dropped_is_under_no_name() {
 }
 
 #[test]
-fn a_call_under_a_name_that_holds_to_none_still_counts() {
+fn under_a_name_that_holds_to_none_a_call_counts_and_each_silent_record_is_counted() {
     let nameless = json!({"measured_at": NOW, "declared": {"probes": {"call": {}}},
                           "reached": {"call": true}});
     let calls = [
@@ -181,7 +288,7 @@ fn a_call_under_a_name_that_holds_to_none_still_counts() {
             assert_eq!(
                 heard,
                 Heard {
-                    calls: vec![NAMELESS.to_owned()],
+                    nameless_call: true,
                     ..Heard::default()
                 },
                 "a call under {under}, heard on {here:?}, went unheard, so a switch \
@@ -189,11 +296,6 @@ fn a_call_under_a_name_that_holds_to_none_still_counts() {
             );
         }
     }
-    assert_ne!(
-        host_name(NAMELESS),
-        NAMELESS,
-        "a machine could be named what a nameless call is heard as"
-    );
     // What else is said under no name is counted, by record, there
     // being no name to count machines by, and no call said is none.
     let heard = judge(
@@ -234,7 +336,8 @@ fn nameless_calls_count_once_and_take_no_named_machines_place() {
     assert_eq!(
         heard,
         Heard {
-            calls: vec![NAMELESS.to_owned(), "skiff".to_owned()],
+            calls: vec!["skiff".to_owned()],
+            nameless_call: true,
             unseen: (0..MACHINES_AT_MOST).map(|n| format!("m{n:02}")).collect(),
             nameless: 1,
             ..Heard::default()

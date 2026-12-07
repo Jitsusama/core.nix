@@ -121,6 +121,100 @@ QtObject {
         copy.count = "said";
         expect("a note set holds for its words", copy.count, "said");
 
+        // A row's copy with nothing typed is kept by its key while its row
+        // is the same, so a place listed again holds the rows it held, and
+        // a row made again, as one read is, is copied again.
+        const kept = Object.create(null);
+        const copied = Notice.linedOnce(kept, rows.slice(0, 2), holds, true);
+        const again = Notice.linedOnce(kept, rows.slice(0, 2), holds, true);
+        expect("a row listed again is the copy it was",
+            [again[0] === copied[0], again[1] === copied[1]], [true, true]);
+        expect("its note its body's first line", copied[0].count, "line 1 of the deploy went by");
+        const after = Notice.linedOnce(kept, [Object.assign({}, rows[0]), rows[1]], holds, true);
+        expect("a row made again is copied again, the rest kept",
+            [after[0] === copied[0], after[1] === copied[1], after[0].key], [false, true, "7"]);
+        // Listed while the launcher is shut, nothing new is kept, so no
+        // row is held for a listing nobody saw; what's held is handed back.
+        const loose = Object.create(null);
+        const unkept = Notice.linedOnce(loose, rows.slice(0, 2), holds, false);
+        expect("a row listed while none is kept is copied and not held",
+            [unkept[0].key, Object.keys(loose).length], ["7", 0]);
+        expect("and one held is still the copy it was",
+            Notice.linedOnce(kept, rows.slice(1, 2), holds, false)[0] === copied[1], true);
+
+        // Two notices alike in their acts and in what their rows say
+        // besides share a word, whatever each said, so the foot weighs one
+        // of them; one unlike in any of those has a word of its own.
+        const acts = id => [
+            { key: "verb:notice:open", ask: { ask: "invoke", notice: id }, token: true },
+            { key: "verb:notice:read", name: "Mark It Read", costly: false,
+                ask: { ask: "mark", notices: [id] } },
+            { key: "verb:notice:copy", copy: `said ${id}`, also: { ask: "mark" } }];
+        const served = (id, more) => Object.assign({ name: `Notice ${id}`, acts: acts(id),
+            drawer: { title: `Notice ${id}` } }, more);
+        const given = (at, more) => served(1, { acts: acts(1).map((act, place) => place === at
+            ? Object.assign({}, act, more) : act) });
+        const noticed = more => Object.assign({ id: 1, read: false, entry: "", said: "one" }, more);
+        const inHistory = source => served(1, { forYou: { kind: "notice", source } });
+        const word = Notice.alike(served(1), noticed(), false);
+        expect("alike but for what they said, and For You's outside History, they share a word",
+            [Notice.alike(served(2), noticed({ id: 2, said: "two" }), false),
+                Notice.alike(inHistory("desktop"), noticed(), false)], [word, word]);
+        const unlike = [
+            ["an act more", served(1, { acts: acts(1).concat([{ key: "verb:notice:forget" }]) })],
+            ["an act's key", given(0, { key: "verb:notice:goTo" })],
+            ["the name its sender gave an act", given(1, { name: "Mark It Unread" })],
+            ["how an act is asked", given(1, { ask: { ask: "invoke" } })],
+            ["an act stepping in", given(0, { step: "drawer" })],
+            ["where an act steps", given(0, { step: "rows" })],
+            ["a field an act holds", given(2, { go: "program" })],
+            ["an act with nowhere to go", given(2, { go: "" })],
+            ["an act that closes the launcher", given(1, { closes: true })],
+            ["an act that says it doesn't", given(1, { closes: false })],
+            ["an act opening in a program", given(2, { open: "a", in: "slack" })],
+            ["an act opening in another", given(2, { open: "a", in: "mail" })],
+            ["an act with nothing to open", given(2, { open: "", in: "slack" })],
+            ["an act asking for what it copies", given(2, { copy: { ask: { ask: "copy" } } })],
+            ["whether an act costs", given(1, { costly: true })],
+            ["whether an act takes a token", given(0, { token: false })],
+            ["one read", served(1), noticed({ read: true })],
+            ["one that follows to a program", served(1), noticed({ entry: "slack" })],
+            ["one asking to be sure", served(1, { sure: true })],
+            ["one gone", served(1, { gone: true })],
+            ["one with no drawer", served(1, { drawer: undefined })],
+            ["one holding its acts alone", served(1, { actsOnly: true })],
+            ["one in History", inHistory("desktop"), noticed(), true],
+            ["one in History from another source", inHistory("slack"), noticed(), true],
+            ["one in History of another kind", served(1, { forYou: { kind: "do",
+                source: "desktop" } }), noticed(), true]
+        ].map(([what, row, held, history]) => [what,
+            Notice.alike(row, held ?? noticed(), history === true)]);
+        expect("unlike in an act or in what its row says, each has a word of its own",
+            [unlike.filter(([, its]) => its === word).map(([what]) => what),
+                new Set(unlike.map(([, its]) => its)).size], [[], unlike.length]);
+        // The foot weighs the first row of each word in a list, whatever
+        // source its rows are from, so a notice's word names the notices:
+        // a bare number could be another source's word for other keys.
+        expect("each word is the notices' own, so no other source's row shares it",
+            unlike.concat([["", word]]).filter(([, its]) => !/^notice:\d+$/u.test(its)), []);
+        expect("alike but for where an act goes and what it opens, they share a word",
+            Notice.alike(given(2, { open: "a", go: "here" }), noticed(), false)
+                === Notice.alike(given(2, { open: "b", go: "there" }), noticed(), false), true);
+
+        // A sender words its own acts, and a shape met is kept while the
+        // shell runs, so a shape too long to keep, or one met once as many
+        // are kept as may be, says no word and is weighed itself. These
+        // fill the shapes kept, so they come last.
+        expect("a notice whose acts run too long says no word",
+            Notice.alike(given(1, { name: "x".repeat(3000) }), noticed(), false), "");
+        const many = Array.from({ length: 300 }, (_, at) =>
+            Notice.alike(given(1, { name: `Offer ${at}` }), noticed(), false));
+        expect("past as many shapes as are kept, a new one says no word, and one met keeps its own",
+            [Math.max(...many.filter(its => its !== "").map(its => Number(its.slice(7)))),
+                many[299], Notice.alike(served(1), noticed(), false) === word,
+                Notice.alike(given(1, { name: "Offer 0" }), noticed(), false) === many[0]],
+            [256, "", true, true]);
+
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);

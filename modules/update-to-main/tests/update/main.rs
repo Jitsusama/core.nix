@@ -4596,6 +4596,170 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
     assert_eq!(world.builds(), builds, "the next update built main again");
 }
 
+/// The follower's ask for a system built elsewhere that its command held
+/// counts that time as waited against each check's own longest wait:
+/// someone staying at the machine, who may hold a switch five seconds,
+/// held it ten before the ask, so the check isn't asked at all; held it
+/// three, so it's asked for what is left. Seconds that aren't whole ones
+/// are refused. Each step is proved by how often the check was asked, not
+/// by a clock.
+#[test]
+fn a_system_held_before_its_ask_waits_only_what_is_left() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    world.config.refuse_while = vec![waits_on(
+        &world,
+        "someone is at the machine",
+        "asked",
+        1000,
+        Some(5),
+    )];
+    let at = held_at;
+    let claimed = world.signed("claimed");
+    let path = built_elsewhere(&world, &claimed).display().to_string();
+    let refused = update::update_at(
+        &world.config,
+        &|| true,
+        &at(&claimed, &path, "ten"),
+        &mut |_| {},
+    );
+    assert!(
+        matches!(&refused, Line::Refused { why, .. } if why.contains("whole seconds")),
+        "an ask holding a system for no whole seconds wasn't refused: {refused:?}"
+    );
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&claimed, &path, "10"),
+            &mut |_| {}
+        ),
+        done(&claimed),
+        "a system held past someone's wait wasn't switched to"
+    );
+    assert_eq!(
+        asked(&world),
+        0,
+        "a system held past someone's wait asked after them again"
+    );
+    let short = world.signed("held a while");
+    let path = built_apart(&world, &short);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&short, &path, "3"),
+            &mut |_| {}
+        ),
+        done(&short),
+        "a system held for part of someone's wait wasn't switched to"
+    );
+    let waited = asked(&world);
+    assert!(
+        (1..=2).contains(&waited),
+        "a system held three of someone's five seconds didn't wait what was left: asked {waited}"
+    );
+}
+
+/// The commits and system an ask for a system built elsewhere names, with
+/// how long its command held it.
+fn held_at(claimed: &str, path: &str, held: &str) -> update_to_main::follows::Followed {
+    [("self", claimed), ("system", path), ("held", held)]
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+/// A held time shortens no check every ask waits on, whoever asks: a
+/// person's ask counts none of it, and a follower's counts none toward
+/// such a check, since anyone who may ask can say `follow`, nor toward
+/// root's own hour. Each cap is far from the clock and below the time
+/// held, so only whether held is counted decides how often the launcher
+/// is asked.
+#[test]
+fn a_held_time_shortens_no_wait_every_ask_keeps() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    let at = held_at;
+    world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(1000))];
+    let person = world.signed("a person's");
+    let path = built_apart(&world, &person);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| false,
+            &at(&person, &path, "2000"),
+            &mut |_| {}
+        ),
+        done(&person),
+        "a person's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        launcher_asked(&world),
+        3,
+        "a person's ask counted a held time against what every ask waits on"
+    );
+    // Anyone who may ask can say `follow`, so a follower's held time
+    // shortens no check every ask waits on either.
+    world.config.refuse_while = vec![Busy {
+        every_ask_waits: true,
+        ..waits_on(
+            &world,
+            "the launcher is in use",
+            "launcher-again",
+            2,
+            Some(1000),
+        )
+    }];
+    let follower = world.signed("a follower's");
+    let path = built_apart(&world, &follower);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&follower, &path, "4000"),
+            &mut |_| {}
+        ),
+        done(&follower),
+        "a follower's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        world
+            .read("launcher-again")
+            .trim()
+            .parse::<usize>()
+            .unwrap_or(0),
+        3,
+        "a follower's held time was counted against what every ask waits on"
+    );
+    // A check with no cap still holds a follower's ask, however long its
+    // command held the system, and root's hour is its own.
+    world.config.refuse_while = vec![waits_on(&world, "the launcher is open", "open", 2, None)];
+    let uncapped = world.signed("held past the hour");
+    let path = built_apart(&world, &uncapped);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&uncapped, &path, "4000"),
+            &mut |_| {}
+        ),
+        done(&uncapped),
+        "a held time past root's hour refused a check with no cap at once"
+    );
+    assert_eq!(
+        world.read("open").trim().parse::<usize>().unwrap_or(0),
+        3,
+        "a held time shortened a check with no cap"
+    );
+}
+
+/// A system built elsewhere at `commit`, as `built_elsewhere` makes one,
+/// in a folder of its own, so one switched to before isn't asked again.
+fn built_apart(world: &World, commit: &str) -> String {
+    let system = world.system(&format!("elsewhere-{commit}"));
+    fs::write(system.join("built-from"), commit).unwrap();
+    system.display().to_string()
+}
+
 /// A system built elsewhere is switched to only when it says, in its own
 /// files, that it's this machine's and which commit of main it was built
 /// from, that commit the one asked and past the one the machine runs: a

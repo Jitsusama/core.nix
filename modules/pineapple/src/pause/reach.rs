@@ -2,10 +2,12 @@
 //! agents' starts here, the sessions each machine runs, and the other
 //! machines, each asked to take the stop or its resume by a script.
 
+use std::path::Path;
+
 use serde_json::{Value, json};
 
 use super::system::Runs;
-use super::{Plan, Took, couldnt, file_of, quoted, step};
+use super::{Plan, Took, couldnt, file_of, quoted};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
 /// own default.
@@ -135,7 +137,7 @@ pub fn stop_starts(plan: &Plan, runs: &mut dyn Runs, failed: &mut Vec<String>) -
         let args = asked(&["starts", "stop"], realm.as_deref());
         // Kept to be let go even when refusing failed, since letting go
         // what was never refused does no harm.
-        step(runs, mycelium, &args, "refuse agents' starts", failed);
+        asks(runs, mycelium, &args, "refuse agents' starts", failed);
         stopped.push(realm.unwrap_or_default());
     }
     stopped
@@ -157,7 +159,7 @@ pub fn resume_starts(
         .filter(|realm| {
             let realm = Some(realm.as_str()).filter(|realm| !realm.is_empty());
             let args = asked(&["starts", "resume"], realm);
-            !step(runs, mycelium, &args, "let agents start", failed)
+            !asks(runs, mycelium, &args, "let agents start", failed)
         })
         .cloned()
         .collect()
@@ -175,11 +177,9 @@ fn listed(plan: &Plan, runs: &mut dyn Runs) -> (Vec<(Value, Option<String>)>, Ve
     for realm in realms(plan) {
         let answer = runs
             .run(mycelium, &asked(&["sessions"], realm.as_deref()))
-            .and_then(|text| {
-                serde_json::from_str::<Value>(&text).map_err(|error| error.to_string())
-            });
-        let value = match answer {
-            Ok(value) => value,
+            .and_then(|text| sessions_in(&text));
+        let sessions = match answer {
+            Ok(sessions) => sessions,
             Err(why) => {
                 let what = realm.as_deref().map_or_else(
                     || "list the sessions".to_owned(),
@@ -189,20 +189,62 @@ fn listed(plan: &Plan, runs: &mut dyn Runs) -> (Vec<(Value, Option<String>)>, Ve
                 continue;
             }
         };
-        for one in value
-            .pointer("/Ok/Sessions")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
+        for one in sessions {
             // A session that ended is listed for a while, and runs nothing.
             if one["state"] == "ended" || found.iter().any(|(seen, _)| seen["id"] == one["id"]) {
                 continue;
             }
-            found.push((one.clone(), realm.clone()));
+            found.push((one, realm.clone()));
         }
     }
     (found, failed)
+}
+
+/// Why mycelium refused what it was asked, where its answer says so. Its
+/// client prints the node's refusal as `{"Err": why}` and still ends 0,
+/// so a command that ended well may have done nothing.
+fn refused(text: &str) -> Option<String> {
+    let answer: Value = serde_json::from_str(text).ok()?;
+    answer.get("Err")?.as_str().map(str::to_owned)
+}
+
+/// Runs `mycelium` as [`step`] does, taking a refusal it prints, as
+/// [`refused`] reads one, as a failure too: a refusal of agents' starts
+/// read as done would leave agents starting through a stop untold.
+fn asks(
+    runs: &mut dyn Runs,
+    mycelium: &Path,
+    args: &[String],
+    what: &str,
+    failed: &mut Vec<String>,
+) -> bool {
+    let answer = runs
+        .run(mycelium, args)
+        .and_then(|text| refused(&text).map_or(Ok(()), Err));
+    match answer {
+        Ok(()) => true,
+        Err(why) => {
+            failed.push(couldnt(what, &why));
+            false
+        }
+    }
+}
+
+/// The sessions in mycelium's answer, or why it holds none: a refusal, as
+/// [`refused`] reads one, or an answer with no list is a realm that
+/// couldn't be listed, never one running nothing, so the machines found
+/// only through it are said to run on.
+fn sessions_in(text: &str) -> Result<Vec<Value>, String> {
+    let mut answer: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    if let Some(why) = answer.get("Err").and_then(Value::as_str) {
+        return Err(why.to_owned());
+    }
+    match answer.pointer_mut("/Ok/Sessions").map(Value::take) {
+        Some(Value::Array(sessions)) => Ok(sessions),
+        _ => Err(format!(
+            "mycelium answered without a list of sessions: {text}"
+        )),
+    }
 }
 
 /// The other machines a stop reaches: those the plan names, and each one

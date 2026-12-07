@@ -177,10 +177,11 @@ pub struct Seeing {
     /// Whose calls go unheard here, each the thing it's counted under, once
     /// counted: a machine declaring no call probe, whose probe said nothing
     /// or whose record's time can't be trusted, the nodes here when one
-    /// won't answer, and the machines past the most named, until each is
-    /// heard well: a machine a fresh record says is on a call or none, the
-    /// nodes once every one answers, and the machines past the most never
-    /// within the day (follow/peers.rs).
+    /// won't answer, the machines past the most named, the silent records
+    /// under no name and a call under none, until each is heard well: a
+    /// machine a fresh record says is on a call or none, the nodes once
+    /// every one answers, and the last three never within the day
+    /// (follow/peers.rs).
     pub unseen_calls: Vec<String>,
 }
 
