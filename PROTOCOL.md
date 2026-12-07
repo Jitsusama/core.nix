@@ -17188,7 +17188,14 @@ words of its node and run them without this. So the node is asked
 only at a socket in a folder that login's alone, as a key's ask
 is: a program that names the command no runtime folder has it
 look in the temporary one, where any account could stand a socket,
-and that is refused, saying the folder. What it lacks it says as
+and that is refused, saying the folder, and whose it is where it
+is another account's. A socket named with no folder is in the one
+the command stands in, which is judged the same. What answers at
+the socket is judged too, each time it is connected to: the system
+says which account the far end runs as, and one that isn't this
+login's is asked nothing, since a folder that wasn't there as it
+was looked at may be another's by the time its socket is
+connected to. What it lacks it says as
 it does to its maker's key, the second and third of the three
 below, and a node that doesn't say its sessions is said with the
 socket asked. `--through-here` is said with `--on` and a hold's

@@ -122,6 +122,31 @@ impl Client {
         Ok(client)
     }
 
+    /// The account that what answers here runs as, as the system says
+    /// it of this connection's far end, so an asker judges what it
+    /// reached and not a path, which can name another socket by the
+    /// time it is connected to. Read through the runtime's own socket,
+    /// which reads it on Linux and macOS alike; that asks for a socket
+    /// that doesn't block, so this one is held so for the read and
+    /// set back, with nothing read or written meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// When the system doesn't say it.
+    pub fn answered_by(&self) -> io::Result<u32> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()?;
+        let socket = self.writing.try_clone()?;
+        socket.set_nonblocking(true)?;
+        let read = {
+            let _within = runtime.enter();
+            tokio::net::UnixStream::from_std(socket).and_then(|socket| socket.peer_cred())
+        };
+        self.writing.set_nonblocking(false)?;
+        Ok(read?.uid())
+    }
+
     /// Sends `request` and reads the node's reply.
     pub fn ask(&mut self, request: &Request) -> io::Result<Reply> {
         self.say(request)?;
