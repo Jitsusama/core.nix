@@ -24,7 +24,7 @@
 //! system said by this program, and the program is run by the path in
 //! nix's store that nix printed.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use super::built::FOLDER;
@@ -68,13 +68,20 @@ fn build_args(root: &str, main: &str, system: &str) -> Vec<String> {
 }
 
 /// The merge-net nix built, by the path under `store` it `printed`
-/// last, or why none is there.
+/// last, or why none is there. A path with a part that steps up a
+/// folder may begin in the store and end outside it, and is none.
 fn program(printed: &str, store: &str) -> Result<PathBuf, String> {
     let path = printed
         .lines()
         .map(str::trim)
         .rfind(|line| line.starts_with(store))
         .ok_or_else(|| format!("nix built it and printed no path under {store}"))?;
+    if Path::new(path)
+        .components()
+        .any(|part| part == Component::ParentDir)
+    {
+        return Err(format!("nix printed a path that leaves {store}: {path:?}"));
+    }
     let program = Path::new(path).join("bin/merge-net");
     if program.is_file() {
         Ok(program)
@@ -159,15 +166,17 @@ fn needs(program: &Path, hand: &Hand) {
 }
 
 /// A repository's address with what git lets one write differently
-/// taken off: `https`, `ssh` or `file` before it, a user before the
-/// host, the colon of ssh's short form, the host's capitals, and `.git`
-/// or a slash after it. Any other is given as it is, so it is the same
-/// as nothing but itself.
+/// taken off: `https` or `ssh` before it, a user before the host, the
+/// colon of ssh's short form, the host's capitals, and `.git` or a
+/// slash after it. Any other is given as it is, so it is the same as
+/// nothing but itself: a `file` address among them, whose host git
+/// drops, so `file://HOST/a` is the folder `/a` on this machine and
+/// never the repository HOST serves.
 fn plain(url: &str) -> String {
     let url = url.trim().trim_end_matches('/');
     let url = url.strip_suffix(".git").unwrap_or(url);
     let (host, path) = match url.split_once("://") {
-        Some(("https" | "ssh" | "file", rest)) => rest.split_once('/').unwrap_or((rest, "")),
+        Some(("https" | "ssh", rest)) => rest.split_once('/').unwrap_or((rest, "")),
         Some(_) => return url.to_owned(),
         None => match url.split_once(':') {
             Some((host, path)) if !host.contains('/') => (host, path),
@@ -187,6 +196,10 @@ fn plain(url: &str) -> String {
 /// merge-net watches (`watched`), compared whole. What the checkout
 /// calls origin's main is built and run, and a clone of another's
 /// repository would have another's program run by asking `ready`.
+/// Two things stay the asker's own to set and aren't held here: the
+/// repository `MERGE_NET_REPOSITORY` names as watched, and an
+/// `insteadOf` in the asker's or the machine's git config, which turns
+/// the fetch elsewhere while the address read here stays the same.
 fn elsewhere(origin: Option<&str>, watched: &str) -> Option<String> {
     match origin {
         Some(origin) if plain(origin) == plain(watched) => None,
@@ -259,6 +272,11 @@ pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
             return 1;
         }
     };
+    // A log of the ask holds what ran: no command is seen between.
+    (hand.say)(&format!(
+        "main's merge-net, built at {main}, is {}, which is run",
+        program.display()
+    ));
     match &hand.unasked {
         None => needs(&program, hand),
         Some(why) => (hand.say)(&format!("main's merge-net isn't asked needs, as {why}")),
@@ -392,6 +410,14 @@ mod tests {
                     .any(|line| line.contains("main's is built and asked")),
                 "nothing says the ask was handed on: {said:?}"
             );
+            let ran = format!(
+                "main's merge-net, built at 0123456789abcdef, is {}, which is run",
+                folder.join("bin/merge-net").display()
+            );
+            assert!(
+                said.contains(&ran),
+                "the program run and the main it was built at aren't said whole: {said:?}"
+            );
             assert!(
                 said.iter()
                     .any(|line| line == "main's merge-net needs: vm-one"),
@@ -407,6 +433,19 @@ mod tests {
                 "something is said after main's ready ends, over the one line a caller keeps"
             );
             let _ = fs::remove_dir_all(&folder);
+        }
+    }
+
+    #[test]
+    fn a_printed_path_that_leaves_the_store_is_no_program() {
+        for printed in ["/store/a/../../home/bin", "/store/..", "/store/a/.."] {
+            let found = program(printed, "/store/");
+            assert!(
+                found
+                    .as_ref()
+                    .is_err_and(|why| why.contains("leaves /store/")),
+                "{printed} was taken as a path in the store: {found:?}"
+            );
         }
     }
 
@@ -451,11 +490,12 @@ mod tests {
             );
         }
         assert_eq!(
-            elsewhere(Some("/kept/core"), "file:///kept/core.git"),
+            elsewhere(Some("/kept/core/"), "/kept/core.git"),
             None,
-            "a folder isn't taken as itself said as an address"
+            "a folder isn't taken as itself"
         );
         for other in [
+            "file://github.com/Owner/core.nix",
             "https://github.com/Other/core.nix",
             "https://github.com/Owner/core.nix.fork",
             "https://github.com/Owner/core.nix/fork",
