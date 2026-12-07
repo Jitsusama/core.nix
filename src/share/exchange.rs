@@ -32598,6 +32598,102 @@ mod tests {
         assert!(waits(), "and the record waits on for osprey's");
     }
 
+    /// skiff holding a record of the quest, marked to keep its
+    /// documents home, that waits to move aside for osprey's copy;
+    /// kestrel, a worker given the quest to write, holding a README of
+    /// it without the mark; and skiff's end of its link with each.
+    fn waiting_for_osprey() -> (Machine, Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let osprey = Machine::new("osprey");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", &readme_marked("documents: home\n", ""));
+        let mut lasting = skiff.exchange(&osprey);
+        let taken = lasting.take_up(QUEST, &BTreeMap::new()).expect("taken up");
+        assert!(taken, "skiff takes the quest up as osprey shares it");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        shared(&kestrel, QUEST, &readme_marked("", "more\n"));
+        let near = skiff.exchange(&kestrel).for_worker();
+        (skiff, osprey, kestrel, lasting, near)
+    }
+
+    // Our council on the mend: the one case passed with either guard
+    // taken out. A worker's README sent unasked, as a worker may send
+    // any file, moves no record that waits either.
+    #[test]
+    fn a_workers_file_sent_unasked_moves_no_record_that_waits() {
+        let (skiff, _osprey, _kestrel, _lasting, mut near) = waiting_for_osprey();
+        let unmarked = readme_marked("", "more\n");
+        let theirs = State {
+            hash: Some(content(unmarked.as_bytes()).hash),
+            version: Version::default().changed_on("kestrel"),
+        };
+        near.take_file(QUEST, README, &theirs, Some(unmarked.as_bytes()), None)
+            .expect("the worker's README is heard");
+        assert_eq!(
+            skiff.read("README.md"),
+            Some(readme_marked("documents: home\n", "")),
+            "skiff's README stands, its mark with it"
+        );
+        assert!(
+            !skiff.places.state.join("before-share").exists(),
+            "and nothing of skiff's was moved aside"
+        );
+    }
+
+    // Our council on the mend: what the worker said it holds while the
+    // record waited was dropped, so nothing asked for it once the copy
+    // waited for had come, and a worker leaving meanwhile was let go
+    // holding the only copy of what it wrote. It is kept, waited on,
+    // and heard again at the look that finds the wait over, when the
+    // worker's README is weighed against the copy that came.
+    #[test]
+    fn what_a_worker_holds_of_a_record_that_waits_is_asked_once_the_copy_has_come() {
+        let (skiff, osprey, kestrel, mut lasting, mut near) = waiting_for_osprey();
+        let marked = readme_marked("documents: home\n", "");
+        let before = crate::lines::said().len();
+        let mut far = kestrel.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "skiff's README stands while its record waits"
+        );
+        assert!(
+            near.waiting() > 0,
+            "and the worker is waited on for what it holds"
+        );
+        let said = said_since(before, "waits to move aside for osprey's copy");
+        assert_eq!(said.len(), 1, "said once a link a quest: {said:?}");
+
+        // osprey's copy comes, and skiff's own record moves aside.
+        shared(&osprey, QUEST, &marked);
+        let mut home = osprey.exchange(&skiff);
+        talked_out(&mut lasting, &mut home);
+        let waits = skiff
+            .places
+            .ledgers()
+            .look(QUEST)
+            .expect("its ledger")
+            .aside;
+        assert!(!waits, "the record waits no longer");
+
+        // The worker says nothing more, and what it said is heard.
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (skiff.read("README.md"), kestrel.read("README.md")),
+            (Some(marked.clone()), Some(marked)),
+            "the worker's README is weighed against osprey's, whose mark stands"
+        );
+        assert!(
+            skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+            "and the worker's is beside it, not lost"
+        );
+        assert_eq!(near.waiting(), 0, "nothing is waited on after");
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's

@@ -135,6 +135,10 @@ fn this_machines_readme_says_the_mark_none_or_nothing_certain() {
         ),
         (format!("\u{200b}\n{marked}\0").into_bytes(), "Ok(Marked)"),
         (b"# A Quest\ndocuments: home\n\0".to_vec(), "Ok(Marked)"),
+        (
+            b"---\nid: a\n---\ndocuments: home\n\0".to_vec(),
+            "Ok(Marked)",
+        ),
         (b"# A Quest\n\0documents: ho".to_vec(), "Ok(Unsure)"),
         (long.into_bytes(), "Ok(Marked)"),
         (plain.as_bytes().to_vec(), "Ok(Unmarked)"),
