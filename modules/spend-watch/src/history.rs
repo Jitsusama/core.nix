@@ -1415,6 +1415,35 @@ mod tests {
         );
     }
 
+    // A test that says its history waits long is held to that wait by
+    // every way the history is opened, and no other history is: a wait
+    // that missed the connection would leave such a test bounded by ten
+    // seconds it believes are two minutes.
+    #[test]
+    fn a_history_said_to_wait_long_is_opened_waiting_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (long, plain) = (dir.path().join("long.db"), dir.path().join("plain.db"));
+        waits_long(&long, Duration::from_secs(77));
+        let waits = |history: &History| {
+            history
+                .db
+                .query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0))
+                .unwrap()
+        };
+        let held = History::open(&long).unwrap();
+        let beside = History::open_taking(&long, || Ok(None::<()>)).unwrap();
+        assert_eq!(
+            (waits(&held), waits(&beside)),
+            (77_000, 77_000),
+            "a history said to wait 77 s was opened waiting otherwise"
+        );
+        assert_eq!(
+            waits(&History::open(&plain).unwrap()),
+            10_000,
+            "a history no test spoke of waits other than ten seconds"
+        );
+    }
+
     // Most of these can't be made in a test, so their codes are built: only
     // a file that isn't a database or is damaged reads as unreadable, and
     // only a writer holding the history is left to the next open.

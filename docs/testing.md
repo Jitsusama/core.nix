@@ -261,8 +261,9 @@ tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. A head whose pass went stale takes main in and is gated again
 instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where a run `ready` started at the head goes on or
-failed, where `needs` wasn't heard or named a VM test for a head
+pass of its own, where a gate goes in the tree asked from or a run
+`ready` started at the head goes on or didn't pass, where `needs`
+wasn't heard or named a VM test for a head
 behind main, where
 main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
 file among those that left it stale, where the

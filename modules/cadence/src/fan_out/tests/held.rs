@@ -303,7 +303,8 @@ fn a_row_naming_no_ask_holds_only_what_was_said_under_a_week_ago() {
     let scene = Scene::new();
     let named = ask("make", "WORK01", "waiting", 700, "-");
     let mut state = State::default();
-    let first = runs::lines(&scene.look(NOW), &asked(&[named.clone()]), &mut state);
+    let road = asked(std::slice::from_ref(&named));
+    let first = runs::lines(&scene.look(NOW), &road, &mut state);
     assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
     let nameless = asked(&[named.replace("ask-000001-make", "-")]);
     let week = 7 * UNPROVEN;
@@ -371,7 +372,7 @@ fn a_request_row_long_nameless_leaves_the_day_of_one_nameless_after_it() {
     let stray = stray.replacen("77", "-", 1);
     let queue = rows(&[stray.clone(), named.clone()]);
     let mut state = State::default();
-    let lone = rows(&[stray.clone()]);
+    let lone = rows(std::slice::from_ref(&stray));
     let alone = merges::lines(&scene.look(NOW), &lone, &hubs, &mut state);
     // Found half a day on, so its words are kept through its day.
     let midway = merges::lines(&scene.look(NOW + UNPROVEN / 2), &lone, &hubs, &mut state);
