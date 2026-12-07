@@ -1906,6 +1906,19 @@ pub(crate) fn told_by_its_maker<'a>(
     })
 }
 
+/// Takes out of `told`, the carries each machine told this one, those
+/// of `quest` from the machine `from` that were ordered no later than
+/// `taken_back`, and answers how many. None is taken out yet.
+pub(crate) fn told_after(
+    told: &mut std::collections::BTreeMap<String, Vec<Value>>,
+    quest: &str,
+    from: &str,
+    taken_back: jiff::Timestamp,
+) -> usize {
+    let _ = (told.len(), quest, from, taken_back);
+    0
+}
+
 /// Whether a session's process runs.
 fn runs(session: &Session) -> bool {
     matches!(session.state, State::Busy | State::Idle)

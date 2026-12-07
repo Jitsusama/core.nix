@@ -8533,8 +8533,10 @@ impl<S: Store> End<S> {
                     .ok_or_else(|| format!("{here} keeps no end as the one that made it"))?;
                 let mut told = self.store.told_carries();
                 told.retain(|teller, _| *teller == made);
+                let spent = self.spent_by_a_take_back(places, &mut told, &asked)?;
                 let now = jiff::Timestamp::now();
-                let word = match crate::carry::told_by_its_maker(&told, &asked, here, now) {
+                let told_of = crate::carry::told_by_its_maker(&told, &asked, here, now);
+                let word = match told_of.map_err(|untold| spent.unwrap_or(untold)) {
                     Ok(maker) => format!(
                         "on the word of {maker}, which told of its carry as the end that \
                          made this machine"
@@ -8581,6 +8583,35 @@ impl<S: Store> End<S> {
                 let _ = self.answering.send((ask, refused));
             }
         }
+    }
+
+    /// Takes out of `told`, the carries the end that made this machine
+    /// told it, each of `asked`'s quest from the room at the other end
+    /// that was ordered no later than this machine last took that
+    /// quest back from that room ([`Places::taken_back`]), and answers
+    /// why none of those lets the arrival, where any was taken out.
+    fn spent_by_a_take_back(
+        &self,
+        places: &Places,
+        told: &mut BTreeMap<String, Vec<Value>>,
+        asked: &crate::carry::SiblingArrival<'_>,
+    ) -> Result<Option<String>, String> {
+        let (room, here) = (&self.other, &self.here);
+        let quest = asked.arrives.quest;
+        let taken_back = places.taken_back(room, quest).map_err(|error| {
+            format!("when {here} last took {quest} back from {room} can't be read: {error}")
+        })?;
+        let Some(at) = taken_back else {
+            return Ok(None);
+        };
+        let spent = crate::carry::told_after(told, quest, room, at);
+        Ok((spent > 0).then(|| {
+            format!(
+                "the carry of {quest} from {room} that the end that made {here} told of was \
+                 ordered before {here} took that quest back from {room} at {at} (mycelium \
+                 unshare --from)"
+            )
+        }))
     }
 
     /// The word that lets `asked` start as the arrival of a seat that

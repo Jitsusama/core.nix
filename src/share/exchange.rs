@@ -396,6 +396,18 @@ impl Places {
         self.carry_from(from, id).join(CARRY).try_exists()
     }
 
+    /// When quest `id` was last taken back from `from` on this
+    /// machine while its handover was taken from it for a carry
+    /// ([`Self::take_for_a_carry`]). Nothing keeps that yet, so none
+    /// is answered wherever the mark can be looked for.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be looked for.
+    pub fn taken_back(&self, from: &str, id: &str) -> io::Result<Option<jiff::Timestamp>> {
+        self.takes_carry(from, id).map(|_| None)
+    }
+
     /// How much quest `id`'s handover holds on this machine, as files
     /// and bytes, the file at `but` of the quest's scratch left out.
     /// What a worker beside this one adds to it is held to what a
