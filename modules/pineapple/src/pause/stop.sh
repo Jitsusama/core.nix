@@ -128,30 +128,41 @@ untold() {
 # on its error output is said only where it ends badly, when it is the
 # cause: Joel is told a failure's first line, and where mycelium ended
 # well that is the script's own, whatever mycelium said beside its
-# answer. A failing mycelium ends the script with the script's own code,
+# answer. Where it ends badly having said nothing, how it ended is said
+# for it. A failing mycelium ends the script with the script's own code,
 # never mycelium's for a command it never ran.
 #
 # Both are heard through one pipe and kept in no file, which a run
 # killed as it asks would leave behind: first what mycelium said on its
 # error output, then a line saying how it ended, then its answer and a
 # dot, so an answer of nothing still has its line. The last such line
-# parts them, so nothing said on the error output is read as the answer;
-# an answer is trusted not to hold that line, as it is to be one answer.
+# parts them, so nothing said on the error output is read as the answer.
+# The answer of a mycelium that ended badly is dropped unheard, so that
+# line is the last whatever it answered, and none reads as one that
+# ended well; where it did end well, its answer is trusted not to hold
+# the line, as it is to be one answer. The line is looked for from the
+# end, by the shortest of what follows it, which costs each shell here
+# no more than the answer's length; the longest of what comes before
+# cost its square.
 ask() {
 	heard=$(
 		if o=$("$m" starts "$@"); then s=0; else s=$?; fi 2>&1
+		[ "$s" = 0 ] || o=
 		printf '\n%s %s\n%s.' "$ended" "$s" "$o"
 	)
 	heard=${heard%.}
-	rest=${heard##*"$nl$ended "}
+	cause=${heard%"$nl$ended "*}
+	rest=${heard#"$cause$nl$ended "}
 	a=${rest#*"$nl"}
-	if [ "${rest%%"$nl"*}" = 0 ]; then
+	s=${rest%%"$nl"*}
+	if [ "$s" = 0 ]; then
 		return
 	fi
-	cause=${heard%"$nl$ended "*}
 	cause=${cause%"$nl"}
 	if [ -n "$cause" ]; then
 		printf '%s\n' "$cause" >&2
+	else
+		printf 'mycelium ended %s having said nothing\n' "$s" >&2
 	fi
 	exit "${own:?}"
 }

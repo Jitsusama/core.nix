@@ -98,9 +98,13 @@ fn nothing_mycelium_says_on_its_error_output_is_read_as_its_answer() {
         "and one that ends well is read by its answer alone"
     );
     assert_eq!(
-        stop("script-silent-badly", &fake("", "", 3)),
-        (Some(70), "pineapple: begun there\n".to_owned()),
-        "one that ends badly having said nothing has nothing said for it"
+        stop("script-answered-badly", &fake("", &parted, 3)),
+        (
+            Some(70),
+            "pineapple: begun there\nmycelium ended 3 having said nothing\n".to_owned()
+        ),
+        "nor does it take where it says so in its answer: the answer of one that ends \
+         badly goes unheard, and how it ended is said for one that said nothing"
     );
     assert_eq!(
         stop("script-silent-well", &fake("", "", 0)),

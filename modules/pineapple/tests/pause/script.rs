@@ -93,14 +93,25 @@ fn what_a_run_is_given_reaches_the_script_as_it_was_written() {
     let home = scratch("script-quoted");
     let realm = "it's $(: >\"$HOME/ran\") `: >\"$HOME/ran\"` -x\n\\t two  lines";
     let said = pause::record("stop-all-1", "it's $(: >\"$HOME/ran\") `here\\there`", 1);
-    let fake = "#!/bin/sh\nprintf '[%s]' \"$@\" >>\"$HOME/asked\"\n\
-                echo '{\"Ok\":{\"Starts\":{\"stopped\":true}}}'\n";
-    let stop = script_bare_with(&home, &said, "stop", Some(realm), &[("mycelium", fake)]);
+    let fake = "#!/bin/sh\nprintf '[%s]' \"$@\" >>\"$HOME/asked\"\ncase \"$2\" in\n\
+                stop) echo '{\"Ok\":{\"Starts\":{\"stopped\":true}}}';;\n\
+                *) echo '{\"Ok\":{\"Starts\":{\"stopped\":false}}}';;\nesac\n";
+    let made = [("mycelium", fake)];
+    let stop = script_bare_with(&home, &said, "stop", Some(realm), &made);
+    let asked = |act: &str| format!("[starts][{act}][--realm][{realm}]");
     assert_eq!(
         (stop.asked, stop.ended),
-        (format!("[starts][list][--realm][{realm}]"), Some(0)),
-        "a realm reaches mycelium as the one word it is, whatever sh would make of it: {:?}",
+        (asked("list") + &asked("stop"), Some(0)),
+        "a realm reaches mycelium as the one word it is, whatever sh would make of it, \
+         in the list and in the hold asked after it: {:?}",
         stop.said
+    );
+    let resume = script_bare_with(&home, &said, "resume", Some(realm), &made);
+    assert_eq!(
+        (resume.asked, resume.ended),
+        (asked("resume"), Some(0)),
+        "and in the resume: {:?}",
+        resume.said
     );
     assert_eq!(
         fs::read_to_string(home.join(".local/state/pineapple/stops/stop-all-1.json")).ok(),
