@@ -41,6 +41,8 @@ use signal_hook::iterator::Signals;
 
 use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Standing};
+use crate::chords;
+use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::keys;
 use crate::line::{self, Says};
@@ -454,6 +456,22 @@ impl<Out: Write> Window<Out> {
         self.answering.then(|| cells::wanting(&self.held))
     }
 
+    /// Where the cell shown stands among those that need Joel, counted
+    /// from one in the order the finder lists them and the leader's n
+    /// goes through them; none where it isn't one, or while the node
+    /// isn't answering.
+    fn place(&self) -> Option<usize> {
+        if !self.answering {
+            return None;
+        }
+        let all = cells::sessions(&self.held);
+        finder::matching(&all, "")
+            .iter()
+            .filter(|cell| cell.standing == Standing::NeedsYou)
+            .position(|cell| cell.address == self.cell.address)
+            .map(|before| before + 1)
+    }
+
     /// Titles the window's terminal: the portal's mark, a space and the
     /// words, a cell's name or the title its own program set, so
     /// whatever reads the title knows the portal runs here and which
@@ -522,7 +540,8 @@ impl<Out: Write> Window<Out> {
         let mode = match &self.modes.mode {
             // The line names no mode under the finder, whose own prompt
             // says where the keys go.
-            Mode::Cell | Mode::Find(_) => line::Mode::Cell,
+            Mode::Cell => line::Mode::Cell,
+            Mode::Find(_) => line::Mode::Finder,
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
         };
@@ -538,6 +557,8 @@ impl<Out: Write> Window<Out> {
             cell: &self.cell,
             back: self.joined.back(),
             wanting: self.counts(),
+            place: self.place(),
+            onward: chords::onward(),
             note: verbs
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
@@ -1269,9 +1290,15 @@ mod tests {
         let (rows, ended) = opened.until("the mirror");
         assert_eq!(ended, None, "the join left ended the window as it hung up");
         assert_eq!(rows[0], "the mirror");
+        let shown = &opened.window.cell;
         assert_eq!(
-            rows[13], " The Mirror Builds \u{b7} quiet",
-            "the line doesn't say the cell now shown as the node holds it"
+            (shown.name.as_str(), shown.standing),
+            ("The Mirror Builds", Standing::Quiet),
+            "the cell now shown isn't as the node holds it"
+        );
+        assert_eq!(
+            rows[13], "",
+            "the line said something at rest with no cell needing him"
         );
         // Return still held from choosing it is typed into neither,
         // by the clock of the keys and not of how long the cell took.
@@ -1914,8 +1941,8 @@ mod tests {
         opened.window.hear(joined).expect("it hears");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let (rows, _) = opened.until("got x");
-        assert!(
-            rows[13].starts_with(" Gate on a Room"),
+        assert_eq!(
+            opened.window.cell.address, "GATE01",
             "a late answer swapped the cell under what was typed: {rows:#?}"
         );
         // Nor does a late refusal take the keys from the cell.
@@ -1928,7 +1955,7 @@ mod tests {
         opened.window.hear(refused).expect("it hears");
         let line = &opened.rows()[13];
         assert!(
-            line.starts_with(" Gate on a Room") && !line.contains("nothing to join"),
+            opened.window.modes.mode == Mode::Cell && !line.contains("nothing to join"),
             "a late refusal took the keys: {line:?}"
         );
     }
@@ -2133,7 +2160,7 @@ mod tests {
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but one row");
         assert_eq!(
             rows[7],
-            " Gate on a Room \u{b7} moving                      W 1 needs you"
+            "                                 W 1 needs you \u{b7} Alt+n next"
         );
     }
 
@@ -2163,10 +2190,17 @@ mod tests {
             .window
             .hear(Told::Node(Heard::Answer(change)))
             .expect("it hears");
-        let (rows, _) = opened.until("1 more needs you");
+        // At rest the line says where the cell stands among those that
+        // need him, and once he takes the keys, the cell itself.
+        let (rows, _) = opened.until("1 of 2 need you");
         assert_eq!(
             rows[7],
-            " W Gate on a Room \u{b7} needs you            W 1 more needs you"
+            "                             W 1 of 2 need you \u{b7} Alt+n next"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        assert_eq!(
+            opened.rows()[7],
+            " NOR W Gate on a Room \u{b7} needs you        W 1 more needs you"
         );
         opened
             .window
@@ -2184,7 +2218,7 @@ mod tests {
             .hear(Told::Node(Heard::Answer(whole)))
             .expect("it hears");
         let (rows, _) = opened.until("quiet");
-        assert_eq!(rows[7], " Gate on a Room \u{b7} quiet");
+        assert_eq!(rows[7], " NOR Gate on a Room \u{b7} quiet");
     }
 
     #[test]
@@ -2202,7 +2236,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            " Gate on a Room                               W 1 needs you",
+            "                                 W 1 needs you \u{b7} Alt+n next",
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -2372,6 +2406,50 @@ mod tests {
     }
 
     #[test]
+    fn alt_n_inside_a_cell_opens_the_next_that_needs_him_with_the_keys_the_window_s() {
+        let mut opened = opened_in(ONCE, (60, 14));
+        opened.until("ready");
+        let pressed = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, pressed);
+        assert_eq!(
+            opened.asked(),
+            ["join MIRROR"],
+            "the chord asked for no cell"
+        );
+        said_in_normal(&opened, "opening The Mirror Builds");
+        opened.hears_joined("MIRROR", TWICE);
+        opened.until("the mirror");
+        said_in_normal(&opened, "The Mirror Builds \u{b7} needs you");
+        // Nothing typed reaches the cell opened until he gives it the
+        // keys: a Return here would answer what he hasn't read.
+        let read = pressed + Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, read);
+        said_in_normal(&opened, "no other cell needs you");
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "the chord asked the node of no cell"
+        );
+        opened.pressed_at(KeyCode::Char('i'), read + Duration::from_secs(1));
+        typed_at(&mut opened, "x", read + Duration::from_secs(2));
+        typed_at(&mut opened, "y", read + Duration::from_secs(3));
+        opened.until("got [x][y]");
+    }
+
+    #[test]
+    fn alt_n_goes_on_from_a_cell_he_didn_t_name_that_has_yet_to_draw() {
+        let mut opened = came_in("sleep 30", (60, 14), Came::Needing);
+        let late = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, late);
+        assert_eq!(
+            opened.asked(),
+            ["join MIRROR"],
+            "the chord was nobody's at a cell with nothing drawn"
+        );
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+    }
+
+    #[test]
     fn what_s_typed_as_a_window_opens_with_the_finder_over_a_cell_is_nobody_s() {
         let before = Instant::now();
         let mut opened = came_in(ONCE, (60, 14), Came::Listed);
@@ -2431,7 +2509,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 6));
         assert_eq!(
             frame.row_text(5),
-            " Gate on a Room · moving            W 1 needs you"
+            "                       W 1 needs you · Alt+n next"
         );
     }
 

@@ -106,6 +106,7 @@ fn change(title: &str) -> Change {
         },
         review: Review::Waiting,
         review_asked_of: Vec::new(),
+        author_is_person: false,
         asks_your_review: false,
         github: None,
     }

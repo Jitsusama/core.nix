@@ -1018,7 +1018,10 @@ pub fn resuming(started: Option<&[i64]>, now: i64) -> bool {
 /// every quest one hour's judgment. Other machines' hosts aren't read:
 /// the restarts that misled were this machine's. Hosts that couldn't be
 /// listed leave the hour as it was, and a measure already unread keeps its
-/// one reason.
+/// one reason. The count of sessions by class is read from the same list
+/// and still shows its lines, so it says the reason wherever the measures
+/// beside it take it: a count fallen to the few cells listed again would
+/// else read as the sessions gone.
 pub fn mid_resume(measures: &mut [Measure], started: Option<&[i64]>, now: i64) {
     let Some(newest) = started
         .unwrap_or_default()
@@ -1041,11 +1044,18 @@ pub fn mid_resume(measures: &mut [Measure], started: Option<&[i64]>, now: i64) {
             seconds / 60
         ),
     };
+    let mut said = false;
     for m in measures
         .iter_mut()
         .filter(|m| LISTED.contains(&m.key.as_str()) && m.target.is_some())
     {
         m.target = None;
+        m.says.push_str(&why);
+        said = true;
+    }
+    // Never judged, it has no target to say it is already unread; it is
+    // unread only where every measure beside it is, for the one reason.
+    for m in measures.iter_mut().filter(|m| said && m.key == BY_CLASS) {
         m.says.push_str(&why);
     }
 }
@@ -3014,6 +3024,12 @@ pub(super) mod tests {
                     "{key} didn't say why it went unjudged: {started:?}"
                 );
             }
+            assert_eq!(
+                measure(&resuming, BY_CLASS).says,
+                format!("{}{why}", measure(&judged, BY_CLASS).says),
+                "the count by class, read from the same list, said nothing of the host \
+                 resuming: {started:?}"
+            );
             assert_eq!(
                 measure(&resuming, "reports-unasked"),
                 measure(&judged, "reports-unasked"),

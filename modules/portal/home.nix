@@ -10,7 +10,7 @@
 # with (keys.toml), for the launcher to list over a terminal the portal
 # runs in, which it knows by the theme's mark for the portal at the start
 # of the terminal's title. The map has the portal beside Neovim, pi and
-# btop, as one more program in the terminal, though it takes two chords
+# btop, as one more program in the terminal, though it takes three chords
 # from whatever runs in its cell (keys.toml says which); and over a portal
 # the launcher lists the portal's keys, not those of the cell's program.
 #

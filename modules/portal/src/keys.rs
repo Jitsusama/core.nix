@@ -209,6 +209,20 @@ pub fn ends_leaving(key: &KeyEvent) -> bool {
     is_press(key) && key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('n')
 }
 
+/// Whether a key is Alt+N, pressed or let go: the one chord that goes
+/// to the next cell that needs Joel from wherever the keys are. It is
+/// free in pi, in his Neovim and on his desktop (the key map lists
+/// none that starts so); a shell in a cell gives up its own use of
+/// it, a search of its history.
+pub fn is_next(key: &KeyEvent) -> bool {
+    key.modifiers == KeyModifiers::ALT && key.code == KeyCode::Char('n')
+}
+
+/// Whether a key is Alt+N pressed, which asks for that cell.
+pub fn asks_next(key: &KeyEvent) -> bool {
+    is_press(key) && is_next(key)
+}
+
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyEventState;

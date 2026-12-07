@@ -54,7 +54,8 @@ let
   ];
 in
 {
-  home.packages = [ net ];
+  # The command, for the account's own changes (modules/merge-ready).
+  imports = [ ../merge-ready/home.nix ];
 
   # A switch leaves the running net be, since stopping it mid-round loses
   # every run in flight; it follows the build installed and, once that is

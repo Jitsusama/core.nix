@@ -166,6 +166,10 @@ fn hour() -> Help {
             "--owner PREFIX=ADDRESS",
             "who is asked of a one-owner measure whose key, after hour:, starts so",
         )
+        .option(
+            "--open-work PATH",
+            "the counts of open work and asks no live session carries",
+        )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
@@ -291,6 +295,8 @@ mod tests {
             "work",
             "--owner",
             "hour:apps:=A",
+            "--open-work",
+            "/kept/open-work-counts.json",
         ],
         &["axes", "--served", "/run/words.json"],
         &[
