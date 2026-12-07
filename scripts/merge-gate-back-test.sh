@@ -25,6 +25,9 @@ echo "other code" > src/other.rs
 git add nix src
 first=$(commit first)
 git push -q origin HEAD:main
+# The remote's branch green names the main every check last passed
+# at, the tests among them: the first.
+git push -q origin "${first}:refs/heads/green"
 
 suite=mycelium-tests-pass-in-dev
 owed="says checks.x86_64-linux.${suite} passed at the head that brings it"
@@ -82,6 +85,8 @@ words="${back:0:12} only takes back ${broke:0:12}, a merge on main's own line, a
 words+=" leaves src/share as main held it before that, at ${first:0:12}"
 expect merges "${back_tip}" "${words}" \
   "and the gate says which merge it takes back and what main held before"
+expect merges "${back_tip}" "which is as green holds it, at ${first:0:12}" \
+  "and that green holds the same, where the tests passed"
 # The checks every merge waits for are owed at its tip as at any.
 rm -f "${MERGE_GATE_PASSED}/${back_tip}"
 expect refuses "${back_tip}" "says these passed at ${back_tip:0:12}" \
@@ -267,5 +272,73 @@ chmod +x "${work}/failing-git/git"
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${back_tip}" \
   "git couldn't make the taking back of ${broke:0:12} on ${broke:0:12}" \
   "a git that fails making the taking back is no yes and no refusal"
+
+# What a taking back goes back to is what green holds, the one main
+# the tests are known to have passed at: a commit on main's own line
+# need never have been a main, nor tested. Taking back the merge that
+# took a break back lays the break on main again, and owes the tests.
+undo=$(lands "${broke}" "${back}")
+forth=$(taken_back "${undo}" "${undo}")
+forth_tip=$(laid "${undo}" "${forth}")
+pass "${forth_tip}"
+if ! git diff --quiet "${broke}" "${forth_tip}" -- src/share; then
+  echo "FAIL the tip of the case below holds src/share as the break left it" >&2
+  failed=1
+fi
+expect refuses "${forth_tip}" "${owed}, ${forth:0:12}" \
+  "a head that takes back a taking back, laying the break again, owes the tests"
+other="yet that leaves src/share other than green holds it, at ${first:0:12}"
+expect refuses "${forth_tip}" "${forth:0:12} says it takes back ${undo:0:12}, ${other}" \
+  "and is told that it leaves src/share other than green holds it"
+# As does taking back to an inner merge of a train, which nothing was
+# built at: two heads, the second undoing the first, land owing no
+# tests, their tip holding what main held, and the merge of the first
+# is on main's own line from then on.
+git push -q -f origin "${first}:main"
+one=$(head_on "${first}" src/share/ledger.rs)
+git revert --no-edit "${one}" > /dev/null
+two=$(git rev-parse HEAD)
+inner=$(laid "${first}" "${one}")
+outer=$(laid "${inner}" "${two}")
+pass "${outer}"
+expect merges "${outer}" "${yes}" \
+  "a train whose second head undoes its first owes no tests"
+git push -q -f origin "${outer}:main"
+onto=$(taken_back "${outer}" "${outer}")
+onto_tip=$(laid "${outer}" "${onto}")
+pass "${onto_tip}"
+if ! git diff --quiet "${inner}" "${onto_tip}" -- src/share; then
+  echo "FAIL the tip of the case below holds src/share as the inner merge did" >&2
+  failed=1
+fi
+expect refuses "${onto_tip}" "${owed}, ${onto:0:12}" \
+  "a head that takes back to an inner merge of a train owes the tests"
+expect refuses "${onto_tip}" "${onto:0:12} says it takes back ${outer:0:12}, ${other}" \
+  "and is told the same"
+git push -q -f origin "${broke}:main"
+# Nor is there a way back where green is no commit of main's own
+# line, or the remote names no such branch.
+git push -q -f origin "${share}:refs/heads/green"
+expect refuses "${back_tip}" \
+  "${back:0:12} says it takes back ${broke:0:12}, yet green, at ${share:0:12}, isn't on main's" \
+  "a taking back where green isn't on main's own line owes the tests"
+git push -q origin :refs/heads/green
+expect refuses "${back_tip}" \
+  "${back:0:12} says it takes back ${broke:0:12}, yet origin names no branch green" \
+  "a taking back where the remote names no green owes the tests"
+git push -q origin "${first}:refs/heads/green"
+# A git that fails reading green has said neither, so the gate judges
+# nothing.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" ls-remote "* ]]; then
+  echo "fatal: the remote can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${back_tip}" \
+  "git couldn't read origin's branch green" \
+  "a git that fails reading green is no yes and no refusal"
 
 finish
