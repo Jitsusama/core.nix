@@ -134,6 +134,9 @@ reader.
   deciding nothing, the file left as it stood, where a reading names
   a machine and the node doesn't answer, which a follower says and
   goes on from
+- `onward.rs`: a take asked with `--onward` saying the word to its
+  node, which answers a harness asked so that it goes onward to no
+  machine
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
   file, where that file isn't there or others may write it; and

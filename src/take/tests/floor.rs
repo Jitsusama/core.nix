@@ -185,6 +185,7 @@ fn harness_take(path: &Path) -> Take {
     Take {
         kind: Kind::Harness,
         path: path.to_owned(),
+        onward: false,
     }
 }
 

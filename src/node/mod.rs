@@ -429,8 +429,9 @@ async fn take_clients<S: Store>(
     shared.builds.taking.notify_one();
     // A build this node is told it proved is passed on from here,
     // for no longer than clients are taken: a node asked to stop
-    // lets go of both, so it asks no room after. No proof tells it
-    // of one ([`crate::take::passed::proved`]).
+    // lets go of both, so it asks no room after. A proof tells it
+    // only of a build whose take asked for it to go onward
+    // ([`crate::take::passed::proved`]).
     let mut passing = JoinSet::new();
     passing.spawn(pass_on(shared.clone()));
     loop {
@@ -468,8 +469,8 @@ async fn take_clients<S: Store>(
 /// each and for how long is [`crate::take::passed`]'s to say. A node
 /// told of none waits here for as long as it takes clients
 /// ([`take_clients`]), which holds this and lets it go as the node
-/// stops, as each does now: a trial's end tells a node nothing
-/// ([`crate::take::passed::proved`]).
+/// stops: a trial's end tells a node only of a build whose take asked
+/// for it to go onward ([`crate::take::passed::proved`]).
 async fn pass_on<S: Store>(shared: Shared<S>) {
     let take = shared.builds.proved.told().await;
     let moved = shared.said.machines.subscribe();
@@ -9690,7 +9691,8 @@ impl<S: Store> Shared<S> {
         // A take a link's end hands on names this machine, and the
         // end judged who asked it. Whatever names another is a
         // process's word at this socket, `from` among it.
-        let refused = self.refuses_a_take_of(machine);
+        let refused = crate::take::passed::no_harness_onward(&take)
+            .or_else(|| self.refuses_a_take_of(machine));
         // A room beside this one passed it on, as the end of its
         // link heard it say: a word a process here may write too,
         // which only has less taken.
@@ -18304,8 +18306,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             path,
             from,
             passed,
+            onward,
         }) => {
-            let take = crate::take::Take { kind, path };
+            let take = crate::take::Take { kind, path, onward };
             shared
                 .take_build(&machine, take, (from, passed))
                 .await
@@ -29670,6 +29673,36 @@ esac
         }
     }
 
+    /// A dial as [`Played`] is, over a line of skiff's SSH file: the
+    /// line proves the place it reaches, so what first says a name
+    /// there is taken as that machine, as a room beside is.
+    #[derive(Clone)]
+    struct PlayedByLine(Played);
+
+    impl Dial for PlayedByLine {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let dialled = self.0.dial(realm);
+            async move {
+                Ok(Connection {
+                    named: Some(Arc::default()),
+                    ..dialled.await?
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.0.machine()
+        }
+    }
+
     /// What skiff's node says over a link it dials to a tern the test
     /// plays, up to its answer to a steer tern says after asking for
     /// HARBOR's README, which keeps its place behind whatever answers
@@ -35690,14 +35723,15 @@ exec sleep 30 >/dev/null 2>&1
             path: path.to_owned(),
             from: None,
             passed: false,
+            onward: false,
         }
     }
 
     /// Tells the node that takes builds with `builds` that its own
-    /// health proved `take`. It is told by this test's own hand: a
-    /// trial's end tells a node nothing
-    /// ([`crate::take::passed::proved`]), so what these tests hold is
-    /// what a node told of a proof does, and no node is told one.
+    /// health proved `take`. It is told by this test's own hand, as
+    /// a trial's end tells a node of a build whose take asked for it
+    /// to go onward ([`crate::take::passed::proved`]): what these
+    /// tests hold is what a node told of a proof does.
     fn proved(builds: &crate::take::Given, take: &crate::take::Take) {
         builds.proved.tell(take.clone());
     }
@@ -35717,6 +35751,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
+            onward: false,
         };
         proved(&builds, &take);
         let asked = async {
@@ -35773,7 +35808,10 @@ exec sleep 30 >/dev/null 2>&1
         let given = given_beside(&socket, None, None);
         let builds = given.builds.clone();
         let (dialled, mut dials) = mpsc::unbounded_channel();
-        let node = node_given(store, "skiff", vec![Played(dialled)], &socket, given);
+        // By a line of its SSH file, as a room dials a room beside
+        // it: a build is passed on to no end that nothing proved.
+        let by_a_line = vec![PlayedByLine(Played(dialled))];
+        let node = node_given(store, "skiff", by_a_line, &socket, given);
         let far = tokio::time::timeout(PATIENCE, dials.recv())
             .await
             .expect("skiff dials tern")
@@ -35833,6 +35871,7 @@ exec sleep 30 >/dev/null 2>&1
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             from: None,
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(socket.clone(), asked).await,
@@ -35849,6 +35888,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("proved")),
+            onward: false,
         };
         proved(&builds, &take);
         let first = async {
@@ -35903,6 +35943,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         assert_eq!(
             never_left(&shared, "tern", &take).await.as_deref(),
@@ -35929,6 +35970,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         shared.asks.taking_no_ask_as("wren");
         assert_eq!(
@@ -36025,6 +36067,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36078,6 +36121,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let fact = |ended: &str, at: &str| {
             json!({"kind": "mycelium", "path": take.path, "ended": ended,
@@ -36172,6 +36216,7 @@ exec sleep 30 >/dev/null 2>&1
             let take = crate::take::Take {
                 kind: crate::take::Kind::Mycelium,
                 path: dir.path().join("store").join(store_entry("mycelium")),
+                onward: false,
             };
             let socket = bind(&dir.path().join("node").join("work.sock")).expect("it binds");
             let mut taking = tokio::spawn(take_clients(
@@ -36242,6 +36287,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36272,6 +36318,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36338,6 +36385,7 @@ exec sleep 30 >/dev/null 2>&1
             path: build.clone(),
             from: None,
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(near_socket.clone(), take_of("wren")).await,
@@ -36374,6 +36422,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36421,6 +36470,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.clone(),
             from: from.map(str::to_owned),
             passed: false,
+            onward: false,
         };
         assert_eq!(
             ask(socket.clone(), take_of("tern", Some("kestrel"))).await,
@@ -36434,13 +36484,10 @@ exec sleep 30 >/dev/null 2>&1
         );
         // A take of skiff itself is its own node's to answer: one
         // spelled as no store path is refused as that.
-        let itself = Request::Take {
-            machine: "skiff".to_owned(),
-            kind: crate::take::Kind::Mycelium,
-            path: PathBuf::from("/tmp/no-store-path"),
-            from: None,
-            passed: false,
-        };
+        let mut itself = take_of("skiff", None);
+        if let Request::Take { path, .. } = &mut itself {
+            *path = PathBuf::from("/tmp/no-store-path");
+        }
         let refused = ask(socket.clone(), itself)
             .await
             .expect_err("no store path is taken");
@@ -36553,6 +36600,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
+            onward: false,
         };
         proved(&builds, &take);
         let said = said_opening("take passed on no further: ").await;
@@ -36583,6 +36631,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
+            onward: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -36690,6 +36739,7 @@ exec sleep 30 >/dev/null 2>&1
                 path: path.into(),
                 from: None,
                 passed: false,
+                onward: false,
             };
             assert_eq!(
                 ask(near_socket.clone(), asked).await,
@@ -36870,6 +36920,125 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    /// The next take `lines` holds, as the frame that crossed wrote
+    /// it.
+    async fn next_take<R>(lines: &mut tokio::io::Lines<R>) -> Value
+    where
+        R: tokio::io::AsyncBufRead + Unpin,
+    {
+        loop {
+            let line = lines.next_line().await.expect("skiff is read");
+            let line = line.expect("skiff asks before its link ends");
+            let frame: Value = serde_json::from_str(&line).expect("a frame");
+            if let Some(take) = frame.get("Take") {
+                return take.clone();
+            }
+        }
+    }
+
+    // KP0L6A ae8eebc8, 6 December 2026: a proof passed its build on
+    // whoever asked its take, and then no proof did, since a take had
+    // no word to ask it with. The word is `onward`. A node asks a
+    // take as it was said, so the build it passes on goes onward from
+    // each room asked too, and a take asked at its socket crosses
+    // with the word only where it was said there.
+    #[tokio::test]
+    async fn a_take_says_it_goes_onward_as_it_crosses_only_where_it_was_asked_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
+        let path = socket.with_file_name("store").join(store_entry("mycelium"));
+        let said = json!({"kind": "mycelium", "path": path, "onward": true});
+        let onward: crate::take::Take = serde_json::from_value(said).expect("a take reads");
+        proved(&builds, &onward);
+        let crossed = tokio::time::timeout(PATIENCE, next_take(&mut lines))
+            .await
+            .expect("tern is asked the build skiff proved");
+        assert_eq!(
+            (crossed.get("passed"), crossed.get("onward")),
+            (Some(&json!(true)), Some(&json!(true))),
+            "a build passed on goes onward from the room asked too: {crossed}"
+        );
+        // Asked at skiff's socket, of a worker of its own.
+        store.mark_worker("tern", true);
+        for word in [Some(true), None] {
+            let mut said = json!({"machine": "tern", "kind": "mycelium", "path": path});
+            if let Some(word) = word {
+                said["onward"] = json!(word);
+            }
+            let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+            let asking = tokio::spawn(ask(socket.clone(), asked.expect("a take reads")));
+            let crossed = tokio::time::timeout(PATIENCE, next_take(&mut lines))
+                .await
+                .expect("tern is asked what skiff was");
+            assert_eq!(
+                (crossed.get("passed"), crossed.get("onward")),
+                (None, word.map(Value::Bool).as_ref()),
+                "as it was asked, and as no build passed on: {crossed}"
+            );
+            asking.abort();
+        }
+    }
+
+    // The word is kept across the restart a take ends in, beside the
+    // link, where the node that starts as the build reads it as its
+    // proof ends ([`crate::take::pointed`]). A room hears it of a
+    // build a room beside it passed on as of any take.
+    #[tokio::test]
+    async fn a_node_asked_a_take_that_goes_onward_keeps_the_word_beside_its_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
+        let build = stand_in_nix(&socket).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let said = json!({"machine": "skiff", "kind": "mycelium", "path": build,
+            "from": "tern", "passed": true, "onward": true});
+        let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+        let taken = ask(socket, asked.expect("a take reads")).await;
+        assert!(
+            matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+            "skiff takes what tern, a room beside it, passed on: {taken:?}"
+        );
+        assert!(
+            builds.links.join("mycelium.onward").exists(),
+            "and keeps beside its link that the build goes onward once it is proved"
+        );
+    }
+
+    // A harness is proved by nothing a node can tell, so no room
+    // passes one on, and a take that asks for one to go onward asks
+    // what no machine does. It is refused where it is asked, before
+    // anything is fetched or crosses a link, and not taken as a take
+    // of the one machine, which whoever asked it didn't ask.
+    #[tokio::test]
+    async fn a_harness_is_asked_to_go_onward_of_no_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let (socket, _builds, _node, _lines) = skiff_beside_tern(dir.path(), &store).await;
+        let harness = stand_in_nix(&socket).join(store_entry("harness"));
+        for machine in ["tern", "skiff"] {
+            let said = json!({"machine": machine, "kind": "harness", "path": harness,
+                "onward": true});
+            let asked = serde_json::from_value::<Request>(json!({"Take": said}));
+            assert_eq!(
+                ask(socket.clone(), asked.expect("a take reads")).await,
+                Err(
+                    "a harness goes onward to no machine: a room passes on only a build of \
+                     mycelium, which its own health proves, so ask each machine to take this \
+                     one"
+                    .to_owned()
+                ),
+                "asked of {machine}"
+            );
+        }
+    }
+
     /// Once `file` is there, as a watch of its folder tells it.
     async fn once_made(file: PathBuf) {
         use notify::Watcher as _;
@@ -36914,6 +37083,7 @@ exec sleep 30 >/dev/null 2>&1
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: build.clone(),
+            onward: false,
         };
 
         let asked = take_of_kestrel(take.kind, &build);

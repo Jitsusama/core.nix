@@ -2034,7 +2034,11 @@ The lines are:
     `mycelium` or `harness`, as a `"Take"` request says it, answered by
     `Started`, its reply `{"Taken": taken}`. `from` is the machine whose
     node was asked it by its own client, or which passes on a build it
-    proved, which the asking end says as its own. The other end takes it
+    proved, which the asking end says as its own. `onward`, sent only as
+    `true`, is the take's own word that its build goes onward once
+    proved (The Socket): the end that hears it hands it to its node as
+    it was said, and one older than the word passes over it. The other
+    end takes it
     only if something proved which machine asked and `from` is that
     machine; then it hands it to its own node's socket. A pinned link
     key proves it. Between two rooms, each declaring itself a worker and
@@ -6880,7 +6884,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
-| `{"Take": {"machine", "kind", "path", "from"?, "passed"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
+| `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "onward"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
@@ -9716,15 +9720,18 @@ ending comes back, and then the ask fails, saying so; the machine's
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, or `harness`, what its sessions start
-with, and `path` is the build's store path. It names nothing else: no
-key, no cache and no command. This machine takes it itself, and one a
+with, and `path` is the build's store path. Beside those it names only
+whether the build goes onward, `onward`, written as `true` or left out
+(below): no key, no cache and no command. This machine takes it itself,
+and one a
 link of this node's reaches directly is asked through that link, from
 whichever end of it this node is, and the far end takes it only when
 something proved this machine asked. Any process of the node's account
 can
-ask through its socket, so each node says in its log who did: a line
-as it is asked and a line as the take ends, with the machine, the
-kind, the path, and the asker's process, account and control group as
+ask through its socket, so each node says in its log who did: a line as
+it is asked and a line as the take ends, with the machine, the kind, the
+path, that it is to go onward where it asked that, and the asker's
+process, account and control group as
 the kernel says them. A link's end handing a take to its node adds
 `from`, the machine whose node asked, which is logged with it and
 decides nothing; a client asking for itself leaves it out. The end adds
@@ -9928,7 +9935,9 @@ build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Where a
 link of its own with another machine has stood within the three
 minutes a silent link is kept, it leaves the empty file
-`links/mycelium.linked`, and removes it where none has. Then it
+`links/mycelium.linked`, and removes it where none has. It leaves the
+empty file `links/mycelium.onward` where the take asked for the build to
+go onward, and removes it where it didn't. Then it
 points the link at the path, by a sibling link moved over it,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -9991,8 +10000,9 @@ machines and its sessions, on a thread and a clock apart from the
 node's. Its clock starts once the node takes clients, having read what
 its store holds, which a busy node may read for minutes; one that takes
 none within 15 minutes of its start is failed as unanswered. Answered
-within two minutes of taking clients, it removes `links/mycelium.was`
-and `links/mycelium.started`, and `links/mycelium.unproved`
+within two minutes of taking clients, it removes `links/mycelium.was`,
+`links/mycelium.started` and `links/mycelium.onward`, and
+`links/mycelium.unproved`
 whichever build that names, and the take stands; where the link no
 longer names the build by then, pointed away by another hand, it says
 `pointed back` instead and stops, to be started as what the link
@@ -10032,8 +10042,8 @@ where the link names none, as `MYCELIUM_OWN_BUILD` in the
 environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
 finds its unit's own says a newer revision, removes the link, and
-`links/mycelium.was`, `links/mycelium.started`,
-`links/mycelium.linked` and `links/mycelium.unproved` with it, and
+`links/mycelium.was`, `links/mycelium.started`, `links/mycelium.linked`,
+`links/mycelium.onward` and `links/mycelium.unproved` with it, and
 both of nix's roots, so nothing
 there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
@@ -10069,27 +10079,59 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
-A build a room proved stays with that room. **A build goes onward only
-where its take asked for that, and a take has no word to ask it with**:
-a node that proves a build is told nothing of the proof, asks no room,
-and says once in its log `take passed on no further: mycelium at PATH,
-which this node proved: its take asked for no passing, and a build goes
-onward only where its take asks`. A take that says nothing of a passing
-is so a take of the one machine, whoever asked it. Each room gets its
-builds from the machine that made it, which asks each, or by following
-its records (`mycelium follow`).
+A build a room proved stays with that room unless its take asked
+otherwise. **A build goes onward only where its take asked for that,
+with the word `onward`**, which `mycelium take --onward` says: a
+`"Take"` request and a link's `Take` frame carry `"onward": true` where
+it was asked and leave the word out where it wasn't, and each end that
+hands a take on hands on the word as it heard it. A node that takes such
+a build leaves the empty file `links/mycelium.onward` beside its link as
+it points it, having taken away any an earlier take left, so the word
+outlasts the restart; the node that proves the build reads it as the
+proof ends, is told of the proof, and passes the build on as below, each
+room asked a take that says `onward` too, so each passes it on in its
+turn. Of a build whose take said nothing the node is told nothing, asks
+no room, and says once in its log `take passed on no further: mycelium
+at PATH, which this node proved: its take asked for no passing, and a
+build goes onward only where its take asks`. A take that says nothing of
+a passing is so a take of the one machine, whoever asked it, and a room
+no take reaches so gets its builds from the machine that made it, which
+asks each, or by following its records (`mycelium follow`).
+
+The word asks a passing and decides nothing else. Whether a machine
+takes a build is its key's and its floor's to say, as of any take, and
+its `links/mycelium.alone` holds a build there whatever the take asked
+(below). A build goes on only as its proof ends, so a take answered with
+no restart, `took` of the build the node runs already, `kept its own`
+or `on trial`, passes nothing on, whatever it asked. Each node asked
+says the word in its log, `, to go onward` after the path, since such
+a take restarts more than the machine it names. A `harness` asked to go
+onward is refused by the node first asked, before anything crosses a
+link: `a harness goes onward to no machine: a room passes on only a
+build of mycelium, which its own health proves, so ask each machine to
+take this one`.
 
 That hold is the taken build's own. A node that restarts on a build from
 before it still passes that build on, and a room still takes what such a
 room passes it, held to its own key and floor as before. So a build from
 before it, asked of one room, still reaches each room that hears a room
 beside it, until each runs a build that holds it. A room that runs one
-refuses an older build by its floor, and passes to no room what it takes
-from a room that runs none.
+refuses an older build by its floor, and passes on what it takes from a
+room that runs none only where that room's take said `onward`, which no
+build from before the word says.
+
+The word is the taken build's own too. A build that holds the hold and
+not the word reads past `onward`, lays no mark and passes nothing on, so
+a take that asks onward of such a machine is a take of it alone, with
+nothing said of that; and what it hands on over a link it hands on
+without the word. So a build goes onward from room to room through
+those that run a build with the word. A room that runs one with the hold
+and without the word takes it and passes it no further. A room that runs
+one from before the hold passes it on once more, without the word, and
+each room that takes it from there passes it no further.
 
 The rest of this section, down to the mark, says what a node told of a
-proof does. No node is told one, so on a build that holds this none of
-it happens: it is kept, for a take's word to turn on.
+proof does, which is a node whose take asked for the build to go onward.
 
 A node told of a proof passes the build on, to the room it dialled and
 to the room that dialled it alike: a take crosses a link from either
@@ -10124,7 +10166,17 @@ can't be read (WHY), so whether it is a room, which alone passes a build
 on, can't be said`. Such a look ends nothing, since a node out of
 descriptors just after it restarts reads so for seconds: each is read
 again at the next look, as the machines' facts move or an ask comes
-back.
+back. A room beside is passed the build only over a link whose far end
+something proved, by the key it came in by or by this node's dial of a
+line of its SSH file, as that room hears one only of an end something
+proved. To any other the link writes nothing, so an end that only says a
+room's name learns no path and holds no turn, and it answers its node
+`HERE passes no build on to ROOM: nothing proved it is ROOM, neither the
+key this link came in by nor this node's dial of a line of its SSH
+file`, which ends that room's turn as a refusal does. A take a client
+asked is held by none of that: the machine that made a room may dial it
+by a program, which proves no name, and the room judges that take
+itself.
 
 **A build goes to one room at a time.** The rooms are asked in the order
 of their names, each only once the one before it answered, and a room

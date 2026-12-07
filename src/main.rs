@@ -543,6 +543,12 @@ enum Action {
         kind: mycelium::take::Kind,
         /// The build's store path.
         path: PathBuf,
+        /// Has the build go onward: once the machine proves it, its
+        /// node asks the rooms beside it to take it too, and each that
+        /// does asks the rooms beside itself. Without this the take is
+        /// of the one machine.
+        #[arg(long)]
+        onward: bool,
     },
     /// Follows the builds signed for this machine.
     ///
@@ -2354,6 +2360,7 @@ impl mycelium::follow::Node for OwnNode<'_> {
             path: take.path.clone(),
             from: None,
             passed: false,
+            onward: take.onward,
         };
         let within = mycelium::follow::TAKES_WITHIN;
         match Client::connect_within(self.0, within)?.ask(&request)? {
@@ -3750,6 +3757,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             machine,
             kind,
             path,
+            onward,
         } => {
             let take = Request::Take {
                 machine,
@@ -3757,6 +3765,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 path,
                 from: None,
                 passed: false,
+                onward,
             };
             print_reply(&socket, &take)
         }

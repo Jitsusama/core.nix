@@ -1037,6 +1037,7 @@ mod tests {
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
+            onward: false,
         };
         let asked = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium"});
         (take, json!({"ask": 0, "asked": {"Take": asked}}))
@@ -1124,6 +1125,39 @@ mod tests {
             asked_as(&passed),
             Some(asked),
             "and one said not to be passed on is asked as a client's"
+        );
+    }
+
+    // KP0L6A ae8eebc8, 6 December 2026: a take that asks for its
+    // build to go onward says so as it crosses the node's socket to a
+    // link the other machine dialled, passed on or asked by a client,
+    // and one that asks for none says nothing, as before the word.
+    #[test]
+    fn a_take_crosses_to_a_dialled_link_as_going_onward_only_where_it_was_asked_so() {
+        let asked = take_handed().1["asked"].clone();
+        let asked_as = |line: &Value| {
+            let carried = serde_json::from_value::<Carried>(line.clone()).ok()?;
+            crossing(carried.asked().0)
+        };
+        let mut onward = asked.clone();
+        onward["Take"]["onward"] = json!(true);
+        assert_eq!(
+            asked_as(&onward),
+            Some(onward.clone()),
+            "a take a client asked onward is asked so"
+        );
+        onward["Take"]["passed"] = json!(true);
+        assert_eq!(
+            asked_as(&onward),
+            Some(onward.clone()),
+            "and so is one its node passes on"
+        );
+        onward["Take"]["passed"] = json!(false);
+        onward["Take"]["onward"] = json!(false);
+        assert_eq!(
+            asked_as(&onward),
+            Some(asked),
+            "one said not to go onward is asked as a take of the one machine"
         );
     }
 

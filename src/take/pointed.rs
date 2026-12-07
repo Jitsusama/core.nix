@@ -18,6 +18,10 @@
 //! - `mycelium.linked` is there where the node stood linked with
 //!   another machine as it took the build on trial, which then proves
 //!   itself only once a link stands again.
+//! - `mycelium.onward` is there where the take of the build on trial
+//!   asked for it to go onward, which the node that proves it reads as
+//!   its proof ends. A node older than the word lays none, so a build
+//!   it took goes no further.
 //! - `mycelium.pointed-back` names a build on trial that what starts the
 //!   node pointed back from, left for the node it then starts to say
 //!   ([`super::started`]).
@@ -63,6 +67,10 @@ const STARTED: &str = "mycelium.started";
 /// another machine as it took the build on trial.
 const LINKED: &str = "mycelium.linked";
 
+/// The name beside it of the file that says the take of the build on
+/// trial asked for it to go onward.
+const ONWARD: &str = "mycelium.onward";
+
 /// The name beside it of the link to a build pointed back from by what
 /// starts the node.
 const POINTED_BACK: &str = "mycelium.pointed-back";
@@ -91,6 +99,8 @@ pub struct Was {
     /// Whether the node stood linked with another machine as it took
     /// that build.
     pub linked: bool,
+    /// Whether the take of that build asked for it to go onward.
+    pub onward: bool,
 }
 
 /// What the link in `links` names, or none where there is no link.
@@ -187,26 +197,38 @@ pub fn read(links: &Path) -> Option<Was> {
         path,
         started: links.join(STARTED).exists(),
         linked: links.join(LINKED).exists(),
+        onward: links.join(ONWARD).exists(),
     })
 }
 
 /// Points the link in `links` at `path`, recording what it named before,
-/// or the build the node `ran` where it named nothing, and whether the
-/// node stood `linked` with another machine.
+/// or the build the node `ran` where it named nothing, whether the
+/// node stood `linked` with another machine, and whether its take asked
+/// for it to go `onward`. What an earlier take left that says onward is
+/// taken away first, so a take says so only for itself.
 ///
 /// # Errors
 ///
 /// When the record can't be written or the link can't be moved; the
 /// link then names what it did, and nothing is left to say a take waits
 /// to be proved.
-pub fn point(links: &Path, path: &Path, ran: Option<&Path>, linked: bool) -> io::Result<()> {
+pub fn point(
+    links: &Path,
+    path: &Path,
+    ran: Option<&Path>,
+    (linked, onward): (bool, bool),
+) -> io::Result<()> {
     std::fs::create_dir_all(links)?;
     let was = named(links);
     let was = was.as_deref().or(ran).unwrap_or_else(|| Path::new(NONE));
     gone(&links.join(STARTED))?;
     gone(&links.join(LINKED))?;
+    gone(&links.join(ONWARD))?;
     if linked {
         std::fs::File::create(links.join(LINKED))?.sync_all()?;
+    }
+    if onward {
+        std::fs::File::create(links.join(ONWARD))?.sync_all()?;
     }
     link(links, WAS, was)?;
     link(links, LINK, path).inspect_err(|_| {
@@ -233,7 +255,8 @@ pub fn count(links: &Path) -> io::Result<()> {
 pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(WAS))?;
     gone(&links.join(STARTED))?;
-    gone(&links.join(LINKED))
+    gone(&links.join(LINKED))?;
+    gone(&links.join(ONWARD))
 }
 
 /// Takes away the link in `links`, and then what says a take there
@@ -247,7 +270,7 @@ pub fn proven(links: &Path) -> io::Result<()> {
 /// When the link itself can't be removed, and nothing else is then.
 pub fn let_go(links: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     gone(&links.join(LINK))?;
-    let left = [WAS, STARTED, LINKED, UNPROVED, BEFORE, TAKEN]
+    let left = [WAS, STARTED, LINKED, ONWARD, UNPROVED, BEFORE, TAKEN]
         .into_iter()
         .filter_map(|name| {
             let file = links.join(name);

@@ -10,6 +10,7 @@ fn harness_at(path: &str) -> Take {
     Take {
         kind: Kind::Harness,
         path: path.into(),
+        onward: false,
     }
 }
 
@@ -38,6 +39,21 @@ fn a_take_asked_is_logged_with_who_asked_as_the_kernel_says() {
         asker.group.as_deref(),
         Some("12:pids:/user.slice"),
         "a machine with several trees of groups is told by the first"
+    );
+}
+
+// KP0L6A ae8eebc8, 6 December 2026: a take that asks for a build to go
+// onward restarts more than the machine it names, so the log of the
+// node asked says which take asked it.
+#[test]
+fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
+    let asker = told::Asker::of((Some(412), Some(1000)), None, None);
+    let said = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "onward": true});
+    let take: Take = serde_json::from_value(said).expect("a take reads");
+    assert_eq!(
+        told::asked(&asker, "kestrel", &take),
+        "take asked of kestrel: mycelium at /nix/store/abc-mycelium, to go onward, by pid 412, \
+         uid 1000, in no control group that can be read"
     );
 }
 
@@ -205,6 +221,7 @@ async fn what_nix_says_of_its_cache_crosses_without_the_caches_secrets() {
     let take = Take {
         kind: Kind::Harness,
         path: path.clone(),
+        onward: false,
     };
     assert_eq!(
         here(&tern.given, &take).await,

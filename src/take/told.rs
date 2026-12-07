@@ -99,14 +99,16 @@ impl fmt::Display for Asker {
 }
 
 /// The line a node logs as `asker` asks it to have `machine` take
-/// `take`.
+/// `take`, and that the take asks for the build to go onward where it
+/// does, since such a take restarts more than the machine it names.
 #[must_use]
 pub fn asked(asker: &Asker, machine: &str, take: &Take) -> String {
     format!(
-        "take asked of {}: {} at {}, by {asker}",
+        "take asked of {}: {} at {}{}, by {asker}",
         plain(machine),
         take.kind,
         plain(&take.path.display().to_string()),
+        if take.onward { ", to go onward" } else { "" },
     )
 }
 

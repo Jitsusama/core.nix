@@ -1110,6 +1110,7 @@ pub(super) async fn take(
             path: take.path,
             from: Some(from),
             passed,
+            onward: take.onward,
         };
         client.ask(&take).map_err(|error| (true, error))
     })

@@ -130,6 +130,7 @@ pub fn started(given: &Given) -> Started {
         let take = Take {
             kind: Kind::Mycelium,
             path: trial,
+            onward: false,
         };
         keep(
             &given.kept,
@@ -214,6 +215,7 @@ fn let_go(given: &Given) -> Option<Taken> {
     let take = Take {
         kind: Kind::Mycelium,
         path,
+        onward: false,
     };
     let taken = Taken::now(&take, LET_GO, Some(why));
     keep(&given.kept, &taken);
@@ -372,6 +374,7 @@ fn take_of(was: &pointed::Was) -> Take {
     Take {
         kind: Kind::Mycelium,
         path: was.path.clone(),
+        onward: was.onward,
     }
 }
 
