@@ -678,3 +678,87 @@ async fn a_title_closes_no_quote_it_is_said_in() {
         "so the only quotes are the node's own, around the title: {text}"
     );
 }
+
+// Three rules the change that first told of lost lanes stated and no
+// case held (our council 000124, 7 December 2026). A lane elsewhere
+// that ends as the node runs is told once the node has known it gone
+// ten minutes, and not before.
+#[tokio::test]
+async fn a_lane_elsewhere_that_ends_as_the_node_runs_is_told_ten_minutes_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "t1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0t01", "LANE01"), ("tern", "t1"), 0);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0t01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 10);
+    assert_eq!(
+        told_lost(&store).len(),
+        0,
+        "nine minutes after the node knew it gone it still waits"
+    );
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "and is told once ten have passed: {told:?}");
+    assert!(told[0].contains("LANE01 on tern, held t1,"), "{told:?}");
+}
+
+// An end this node relayed, which its machine took, is no loss.
+#[tokio::test]
+async fn an_end_this_node_relayed_is_no_loss() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "y1", &json!({}));
+    booked(dir.path(), "tern", "y2", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0y01", "LANE01"), ("tern", "y1"), 0);
+    lane_on(&store, ("0y02", "LANE02"), ("tern", "y2"), 0);
+    let skiff = started(dir.path(), &store);
+    skiff.lost.relayed_end("tern", "y1");
+    store.remove_presence("0y01", "tern").expect("let go");
+    store.remove_presence("0y02", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        told[0].contains("held y2,") && !told[0].contains("held y1,"),
+        "of the one that ended by no ask this node relayed: {told:?}"
+    );
+}
+
+// A lane here whose session runs again, under another hold, is no
+// loss while it runs: after a machine starts again every hold ended
+// by a signal, and each session comes back under another.
+#[tokio::test]
+async fn a_lane_here_whose_session_runs_again_is_no_loss_while_it_runs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "skiff", "w1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let lane = |lives: bool| {
+        let says = json!({"session": "0w01", "addresses": ["LANE01"], "groups": [],
+                          "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string(),
+                          "owner": {"pid": 7001}});
+        store.start_here("0w01", says, lives);
+    };
+    lane(true);
+    let skiff = started(dir.path(), &store);
+    ended_here(dir.path(), "w1", 0, &json!({"signal": 15, "pid": 7001}));
+    skiff.read_sessions();
+    skiff.tell_idle();
+    assert_eq!(
+        told_lost(&store).len(),
+        0,
+        "its hold ended by a signal, and its session runs"
+    );
+    lane(false);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "told once it runs no more: {told:?}");
+    assert!(told[0].contains("LANE01 on skiff, held w1,"), "{told:?}");
+}
