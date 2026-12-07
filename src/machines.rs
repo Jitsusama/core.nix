@@ -1057,6 +1057,146 @@ mod tests {
         );
     }
 
+    /// `machine` as its node says it of a build committed `at`.
+    fn built(machine: &Machine, at: &str) -> Machine {
+        let at = at.parse::<jiff::Timestamp>().expect("a time").as_second();
+        let mut said = serde_json::to_value(machine).expect("its facts write");
+        said["revision"] = json!(at);
+        serde_json::from_value(said).expect("a machine")
+    }
+
+    /// The line under `machines`' rows that says their builds, if one
+    /// does, drawn as wide as leaves it whole.
+    fn builds_line(machines: &[Machine]) -> Option<String> {
+        let drawn = table(machines, &[], &look(400));
+        let line = drawn.lines().find(|line| line.contains("newest build"));
+        line.map(str::to_owned)
+    }
+
+    // Which rooms run which main was asked on 6 December, and the view
+    // of the machines said nothing of it: a room's `taken` line names
+    // only a build it was asked to take.
+    #[test]
+    fn one_machine_says_when_the_build_its_node_runs_was_committed() {
+        assert_eq!(
+            one(&built(&kestrel(), "2026-11-12T15:10:00Z"), &look(100)),
+            "kestrel  ready\n\
+             \x20 what      Laptop 13, NixOS 26.11, x86_64\n\
+             \x20 cpu       AMD Ryzen 7, 16 cores, 42% busy\n\
+             \x20 memory    20 of 64 GiB\n\
+             \x20 disk      160 of 1000 GB, filling\n\
+             \x20 power     mains 76%\n\
+             \x20 reaches   home\n\
+             \x20 updated   done 16:29\n\
+             \x20 build     committed 15:10\n\
+             \x20 measured  16:59\n\
+             \x20 kestrel is at its queue's memory limit, so it starts no more heavy work\n"
+        );
+    }
+
+    #[test]
+    fn a_line_under_the_rows_says_how_many_machines_in_reach_run_the_newest_build_said() {
+        let mut heron = built(&room("heron", &[]), "2026-11-12T16:40:00Z");
+        heron.state = Readiness::Unreachable;
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:00Z"),
+            built(&room("tern", &["wren"]), "2026-11-12T15:10:00Z"),
+            built(&room("wren", &["tern"]), "2026-11-11T09:30:00Z"),
+            room("gull", &[]),
+            heron,
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10: 2 of 4. \
+                 Older: wren (Wed 09:30). 1 says none."
+            ),
+            "heron, out of reach, is neither counted nor the newest"
+        );
+        // Beneath the net's line, and whole however narrow the view.
+        let drawn = table(&machines, &[], &look(120));
+        let lines: Vec<&str> = drawn.lines().collect();
+        let net = lines
+            .iter()
+            .position(|line| line.starts_with("Rooms in reach"))
+            .expect("the net's line");
+        assert!(
+            lines[net + 1].starts_with("Machines in reach that run the newest build said"),
+            "{drawn}"
+        );
+        for width in [20, 40, 60] {
+            let drawn = table(&machines, &[], &look(width));
+            let long: Vec<&str> = drawn
+                .lines()
+                .filter(|line| drawn_width(line) > width)
+                .collect();
+            assert!(long.is_empty(), "lines past {width} columns: {long:?}");
+            let said: String = drawn.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(
+                said.contains("committed 15:10: 2 of 4. Older: wren (Wed 09:30). 1 says none."),
+                "at {width} the builds' line was cut:\n{drawn}"
+            );
+        }
+    }
+
+    #[test]
+    fn where_every_machine_in_reach_runs_one_build_the_line_names_none() {
+        let machines = [
+            built(&kestrel(), "2026-11-10T08:00:00Z"),
+            built(&room("tern", &[]), "2026-11-10T08:00:00Z"),
+            built(&room("wren", &[]), "2026-11-10T08:00:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some("Machines in reach that run the newest build said, committed Tue 08:00: 3 of 3.")
+        );
+    }
+
+    #[test]
+    fn older_builds_are_named_oldest_first_four_at_most_and_the_rest_counted() {
+        let mut machines = vec![built(&kestrel(), "2026-11-12T15:10:00Z")];
+        let older = [
+            ("tern", "2026-11-11T09:30:00Z"),
+            ("wren", "2026-11-01T12:00:00Z"),
+            ("gull", "2026-11-11T09:30:00Z"),
+            ("heron", "2026-11-12T15:09:59Z"),
+            ("skiff", "2026-11-09T23:00:00Z"),
+            ("osprey", "2026-11-12T11:00:00Z"),
+        ];
+        machines.extend(older.map(|(name, at)| built(&room(name, &[]), at)));
+        machines.extend([room("plover", &[]), room("dunlin", &[])]);
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10: 1 of 9. \
+                 Older: wren (1 Nov), skiff (Mon 23:00), tern (Wed 09:30), gull (Wed 09:30) \
+                 and 2 more. 2 say none."
+            ),
+            "the oldest first, and of two as old the one whose row is first"
+        );
+    }
+
+    // A take lets in no build timed more than a day past the clock,
+    // so a machine that says one is believed in nothing by it: were it
+    // the newest, every other machine would read as behind.
+    #[test]
+    fn a_build_said_from_more_than_a_day_after_now_is_counted_apart_and_no_newest() {
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:00Z"),
+            built(&room("tern", &[]), "2026-11-13T17:00:00Z"),
+            built(&room("wren", &[]), "2026-11-13T17:00:01Z"),
+            built(&room("gull", &[]), "2026-12-25T00:00:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 13 Nov: 1 of 4. \
+                 Older: kestrel (15:10). 2 say one from more than a day after now."
+            ),
+            "a day ahead to the second is still taken as said"
+        );
+    }
+
     #[test]
     fn an_amount_is_said_in_tenths_below_ten_and_whole_from_ten() {
         assert_eq!(amount(1_540_000_000, GB), "1.5");

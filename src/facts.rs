@@ -1713,6 +1713,24 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
+        let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
+        let mut heard = said(&measure("kestrel", &Sources::nowhere()));
+        assert_eq!(
+            heard.get("revision"),
+            None,
+            "measuring says no build: only a node knows which it runs"
+        );
+        heard["revision"] = serde_json::json!(1_796_605_410_u64);
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        assert_eq!(
+            said(&kept)["revision"],
+            serde_json::json!(1_796_605_410_u64),
+            "what its node said of its build is kept and said on"
+        );
+    }
+
+    #[test]
     fn a_machine_heard_this_run_says_so_as_true_and_one_unheard_leaves_it_out() {
         let heard = Machine {
             heard: Heard::ThisRun,
