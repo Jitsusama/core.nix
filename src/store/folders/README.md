@@ -12,5 +12,5 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read
-  again where it was read too soon after a change to be sure of. The node's marks are
-  laid on what is answered, never on what is kept.
+  again where it was read too soon after a change to be sure of. The
+  node's marks are laid on what is answered, never on what is kept.
