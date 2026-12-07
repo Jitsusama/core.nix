@@ -11134,12 +11134,12 @@ impl<S: Store> End<S> {
         (self.whole.told, self.whole.read) = (true, true);
         self.held_back.judge_aged_again();
         let held = self.held_back.read_again();
-        // A person there is said first, as it was before the machine
-        // that made this one was sent so without one.
-        let since = if self.whole.attended {
-            "a person works there".to_owned()
-        } else {
+        // Its making is said first: it holds as long as the link,
+        // where a person comes and goes with the lines going on.
+        let since = if self.homed.made {
             format!("{} made this machine", self.other)
+        } else {
+            "a person works there".to_owned()
         };
         said!(
             "{} sends {} each line its own sessions say, since {since}, and judges again \
@@ -11156,7 +11156,7 @@ impl<S: Store> End<S> {
     /// said only of an end that didn't make this machine, since one
     /// that did is told them whoever works there.
     fn why_not_whole(&self) -> String {
-        if !self.whole.attended {
+        if !self.homed.made && !self.whole.attended {
             format!("{} says no person works there", self.other)
         } else if self.sends_to_a_worker() {
             format!("{} is sent to as a worker", self.other)

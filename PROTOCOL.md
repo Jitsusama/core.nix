@@ -1291,13 +1291,19 @@ The lines are:
    One more goes whoever it is sent to: a word a session of this
    machine's own said, where this machine declares itself a worker,
    goes to the machine that made it, whatever that says of a person
-   and before it says, and to each machine a person works at that it
-   links, as that
+   and before it says its machine, and to each machine a person
+   works at that it links, as that
    machine's node last said of itself over the link (`attended`, in
    its `Machine`), and to none it sends to as a worker: one it
-   reached as a worker by its way in, or one that declares itself
-   a worker or has yet to say its machine, whatever else it says
-   of itself. What an end declares and whether a person works at
+   reached as a worker by its way in, or one that made no machine
+   here and declares itself a worker or has yet to say its machine,
+   whatever else it says of itself. Which end made this machine is
+   as the link takes it: the end's hello saying it `releases` this
+   machine, a word unsaid where this machine dialled, where the
+   key that let the link in came by a way passed on, and where
+   this machine's record names another as its maker, and standing
+   where that record names none or can't be read. What an end
+   declares and whether a person works at
    it are that end's own words, trusted as far as the key that
    let its link in, as its word that it is no worker already is.
    Rooms that link each other say a word
@@ -1324,9 +1330,11 @@ The lines are:
    end chooses how often its word moves, so only the first on a
    link comes with the word: a later one waits for this machine's
    next keep, a minute apart at most. The log says each judging,
-   with how many held back it reads and whether a person there or
-   having made this machine earned it, and as an end so judged stops
-   being sent each line, with which of the three holds no longer;
+   with how many held back it reads and what earned it, having
+   made this machine said of an end that did whoever works there,
+   and as an end so judged stops being sent each line, with what
+   holds no longer, which of the machine that made this one is
+   never that no person works there;
    a word that comes back between keeps is said at the keep, each
    line going whole from the word on.
    What the last link kept reaches back an hour, so the first link
@@ -1343,7 +1351,10 @@ The lines are:
    as its own once it declares one, while the reach holds. An end
    that made no machine here and says no person works at it, or
    has yet to say, or runs a build too old to, is sent as before,
-   and a lasting machine sends as before. The
+   and a lasting machine sends as before. The machine that made
+   this one is sent each line whatever its build, and a line it
+   keeps is its node's to tell of: this machine's node, having
+   sent it, tells its sender nothing more of it. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
