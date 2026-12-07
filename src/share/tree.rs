@@ -291,6 +291,21 @@ impl Quest {
         }
     }
 
+    /// Whether the named scratch folder a file of this quest's was in
+    /// is not on the disk at all, taken away whole. One that can't be
+    /// told to be there or not is not taken so, nor is anything in the
+    /// record.
+    #[must_use]
+    pub fn taken_away(&self, shared: &Shared) -> bool {
+        let folder = shared.path.split('/').next();
+        match (shared.place, &self.scratch, folder) {
+            (Place::Scratch, Some(root), Some(folder)) => {
+                matches!(root.join(folder).try_exists(), Ok(false))
+            }
+            _ => false,
+        }
+    }
+
     /// Whether a git clone at `path` in the scratch is one this quest
     /// shares: a named folder, or a folder within one, never hidden or
     /// build output.
