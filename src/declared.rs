@@ -109,9 +109,17 @@ pub struct Declared {
     pub reach: Vec<String>,
     /// The networks work there reaches only some of the time, such as a
     /// laptop's `home`, each reached while its probe answers.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// A probe of a kind this build doesn't know is left out of what is
+    /// read ([`probes_known_here`]).
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "probes_known_here"
+    )]
     pub probes: BTreeMap<String, Probe>,
-    /// What a session held there outlives.
+    /// What a session held there outlives. A word this build doesn't
+    /// know is left out of what is read ([`outlives_known_here`]).
+    #[serde(deserialize_with = "outlives_known_here")]
     pub outlives: Vec<Outlives>,
     /// Whether work there costs money.
     pub costs_money: bool,
@@ -895,7 +903,9 @@ pub enum Outlives {
 pub struct Taint {
     /// What work names to tolerate it, such as `person-works`.
     pub key: String,
-    /// How hard it refuses.
+    /// How hard it refuses: never, where it is said in a word this
+    /// build doesn't know ([`effect_or_never`]).
+    #[serde(deserialize_with = "effect_or_never")]
     pub effect: Effect,
     /// Why, for a person reading where work went.
     pub why: String,
@@ -911,10 +921,93 @@ pub enum Effect {
     PreferNot,
 }
 
+/// What a machine is said to outlive, each word this build knows. One
+/// it doesn't is left out, so the machine reads as not outliving it,
+/// which claims less of it: read strictly it cost a reader the machine
+/// and every other in the answer. The log is told
+/// ([`crate::facts::passed_over`]).
+fn outlives_known_here<'de, D>(said: D) -> Result<Vec<Outlives>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = Vec::<serde_json::Value>::deserialize(said)?;
+    let known = |word: &serde_json::Value| {
+        let known = Outlives::deserialize(word).ok();
+        if known.is_none() {
+            let reads = "is left out, so it reads as not outliving it";
+            crate::facts::passed_over("what a machine outlives", word, reads);
+        }
+        known
+    };
+    Ok(said.iter().filter_map(known).collect())
+}
+
+/// How hard a taint refuses: never, where it is said in a word this
+/// build doesn't know, so a refusal a later build softens or sharpens
+/// is never read as softer than it is, and is said on so. Left out, as
+/// other unknown words are, it would open the machine to work it
+/// refuses. The log is told ([`crate::facts::passed_over`]).
+fn effect_or_never<'de, D>(said: D) -> Result<Effect, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = serde_json::Value::deserialize(said)?;
+    Ok(Effect::deserialize(&said).unwrap_or_else(|_| {
+        crate::facts::passed_over("how hard a taint refuses", &said, "reads as never");
+        Effect::Never
+    }))
+}
+
+/// The probes a machine is said to have, each this build reads. One it
+/// doesn't, of a kind a later build knows, is left out, so its network
+/// reads as unreached whatever the machine says it reached. The log is
+/// told by the probe's kind ([`crate::facts::passed_over`]); one of a
+/// kind known here in a shape that isn't is left out and told the same
+/// way.
+fn probes_known_here<'de, D>(said: D) -> Result<BTreeMap<String, Probe>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = BTreeMap::<String, serde_json::Value>::deserialize(said)?;
+    let known = |(network, probe): (String, serde_json::Value)| {
+        let known = Probe::deserialize(&probe).ok();
+        if known.is_none() {
+            let kind = (probe.as_object())
+                .and_then(|kinds| kinds.keys().next())
+                .map_or(probe.clone(), |kind| kind.as_str().into());
+            let reads = "is left out, so its network reads as unreached";
+            crate::facts::passed_over("a network's probe", &kind, reads);
+        }
+        Some((network, known?))
+    };
+    Ok(said.into_iter().filter_map(known).collect())
+}
+
+/// What a machine's own configuration `said` holds that a reader
+/// elsewhere would pass over: something it outlives, how hard a taint
+/// refuses, or a network's probe, in a word this build doesn't know.
+fn passed_over_elsewhere(said: &serde_json::Value) -> Option<&'static str> {
+    let listed = |key: &str| said[key].as_array().into_iter().flatten();
+    let unread = |effect: &serde_json::Value| Effect::deserialize(effect).is_err();
+    if listed("outlives").any(|word| Outlives::deserialize(word).is_err()) {
+        return Some("something it outlives");
+    }
+    if listed("taints").any(|taint| taint.get("effect").is_some_and(unread)) {
+        return Some("how hard a taint refuses");
+    }
+    let mut probes = said["probes"].as_object().into_iter().flatten();
+    probes
+        .any(|(_, probe)| Probe::deserialize(probe).is_err())
+        .then_some("a network's probe")
+}
+
 /// What the configuration at `file` declares, or nothing known where it
 /// declares nothing. A file in a shape this build doesn't read is told
 /// of, since its configuration meant to say something, as is each part
 /// of its ceiling that isn't ([`Lively::misshapen`]), naming the file.
+/// A word a reader elsewhere passes over is such a shape here
+/// ([`passed_over_elsewhere`]): a machine's own file is read whole or
+/// not at all.
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
     let text = match fs::read(file) {
@@ -925,6 +1018,14 @@ pub fn read(file: &Path) -> Option<Declared> {
             return None;
         }
     };
+    let whole = serde_json::from_slice::<serde_json::Value>(&text).ok();
+    if let Some(what) = whole.as_ref().and_then(passed_over_elsewhere) {
+        said!(
+            "what {} declares isn't read: {what} is said in a word this build doesn't know",
+            file.display()
+        );
+        return None;
+    }
     let declared: Declared = serde_json::from_slice(&text)
         .inspect_err(|error| {
             said!("what {} declares isn't read: {error}", file.display());
