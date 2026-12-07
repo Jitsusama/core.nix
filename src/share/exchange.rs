@@ -31960,6 +31960,23 @@ mod tests {
         }
     }
 
+    // What would land keeps the mark only where it is text whose
+    // front matter closes on it. A worker's README that says the
+    // mark above a byte of nothing is no text, so nothing is certain
+    // of it, and it isn't taken over a README that says the mark.
+    #[test]
+    fn a_workers_readme_that_says_the_mark_above_a_byte_of_nothing_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("documents: home\n", "a\0b\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that is text and says the mark stands"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
