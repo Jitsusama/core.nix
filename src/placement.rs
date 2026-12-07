@@ -8,7 +8,9 @@
 //! conditions set while they last: running on its battery, running on it
 //! below the mark at which it is let sleep, which refuses all new work,
 //! being past its queue's memory or processor limit, its processors
-//! saturated, or its disk filling. A taint that refuses keeps work off a
+//! saturated, its disk filling, or its room saying it lacks a thing a
+//! session started there needs, which refuses all new work too. A taint
+//! that refuses keeps work off a
 //! machine. Those that qualify rank in tiers: heard lately and neither
 //! past a limit of its queue's nor saturated, then past a limit, then
 //! saturated, then those whose room hasn't been said lately, with a
@@ -493,8 +495,11 @@ fn saturated(room: &Room) -> bool {
 pub const DISK_FULL: &str = "disk-full";
 
 /// What the key of a taint begins with that a machine carries for each
-/// thing its room says it lacks, the thing's name after it: set by the
-/// change that follows.
+/// thing its room says a session started there would lack in its first
+/// minute ([`Room::lacks`]), the thing's name after it, as
+/// `lacks-tool-gateway`: each takes no work, since a session placed
+/// there would start and fail, and work that needs none of a thing, as
+/// a build needs no token of a session's, tolerates it by its key.
 pub const LACKS: &str = "lacks-";
 
 /// The key of the refusal an agent's work meets on a machine whose ground
@@ -1976,6 +1981,19 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
             ),
         });
     }
+    let lacks = machine
+        .room
+        .as_ref()
+        .and_then(|room| room.lacks.as_deref())
+        .unwrap_or_default();
+    taints.extend(lacks.iter().map(|name| Taint {
+        key: format!("{LACKS}{name}"),
+        effect: Effect::Never,
+        why: format!(
+            "its room says a session started there would lack {name} (work that \
+             needs none may tolerate {LACKS}{name})"
+        ),
+    }));
     taints
 }
 

@@ -8902,7 +8902,19 @@ from the record's `storeMainAge`: a tree cut from a store long
 behind waits on all that came since, so whoever seats work on a
 room reads it first. It is said as written and judged by nothing
 here, and left out where the harness read none or what it wrote is
-no whole count. Each is left out as `in_hand` is: by a machine
+no whole count. Its `lacks` is what a session started there would
+lack in its first minute, a list of names, as `tool-gateway` where
+the account its sessions run as lost that token at a restart: read
+from the record's `lacks`, one text of the names with a space between
+each, and an empty list where the text is empty, so a room that says
+it lacks nothing is told from one that says none. Each name is
+lowercase letters, digits and `-` from a letter or digit on,
+twenty-four at most, eight names at most and none twice, since they
+are a session's word shown to people; where any isn't, where the part
+is no text or is named twice, none is said, and a node holds a
+`lacks` it hears from another node to the same names. A machine whose
+room lacks anything carries a taint for each, below. Each is left
+out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
 it on, and where no record is told or found.
 Where no queue's record is written at all, as on a room made in the
@@ -8947,10 +8959,13 @@ hand, and with that where runs needing cores are sent: on a room its
 worker, and on a person's own machine the account whose login's record
 says its room already.
 Where it is told of one or finds one, the room
-is still its kernel's and only `takes`, `in_hand`, `lent` and
-`store_main_age` are the record's, `takes` of none and the rest left
+is still its kernel's and only `takes`, `in_hand`, `lent`,
+`store_main_age` and `lacks` are the record's, `takes` of none and
+the rest left
 out where nobody keeps it: the record is a session's
-word, so its memory, pressure and limits are never read. Such a record
+word, so its memory, pressure and limits are never read, and of what
+is read only `lacks` places a start, which it can only keep off the
+machine the record is written on. Such a record
 is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
@@ -9531,10 +9546,16 @@ and `disk-filling` (its `disk_band` past `healthy`; work tolerating
 `disk-pressure`, its key before, tolerates it too, and a node older
 than the new key knows only the old one), each
 `prefer_not`, and `low-battery` (on its battery below 20%, when it is
-let sleep) and `disk-full` (its `disk_band`
-`critically_full`, where what it starts would fail to write), each
+let sleep), `disk-full` (its `disk_band`
+`critically_full`, where what it starts would fail to write) and
+one for each thing its `room` `lacks`, its key `lacks-` and the
+thing's name, as `lacks-tool-gateway` (a session started there would
+fail in its first minute),
+each
 `never`. Work may tolerate `disk-full` by its key, as a cleanup run on
-a full machine would; tolerating `disk-filling` doesn't lift it. The
+a full machine would; tolerating `disk-filling` doesn't lift it. Work
+that needs none of a thing a room lacks may tolerate that taint by its
+key, as a build needs no token of a session's. The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't

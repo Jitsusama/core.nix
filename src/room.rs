@@ -14,13 +14,23 @@
 //!
 //! A record another account keeps, which a node is told of, as a room's
 //! worker keeps the queue there, is a session's word and not the node's
-//! own: from it only what the queue would start now and the heavy runs
-//! it has in hand are passed on, beside the room its kernel feels. Its
+//! own: from it only what the queue would start now, the heavy runs
+//! it has in hand and what a session started there would lack are
+//! passed on, beside the room its kernel feels. Its
 //! memory free, its pressure and the limits it says it is past are never
 //! read, and nothing that places a session or eases a machine reads the
 //! runs in hand (a run's need of cores reads them; no start does), so a
 //! file a session can write changes neither where work is placed by room
 //! nor what a node eases its machine by.
+//!
+//! What a room lacks ([`Room::lacks`]) is the one part of such a record
+//! a start is placed by, and it only keeps work off the machine the
+//! record is written on: a room that says it lacks a thing takes no
+//! new session until it says otherwise, and no record draws work to a
+//! machine or keeps it off another. The worker's account alone can see
+//! whether its tokens are there, so nobody else could say it, and a
+//! session that says it falsely costs its own room the starts it would
+//! have taken, as a count of runs in hand too high does.
 //!
 //! The runs in hand ([`InHand`]) are the harness's own count of what the
 //! machine carries and is asked to, said as written for whatever sends a
@@ -139,9 +149,17 @@ pub struct Room {
     /// [`Room::in_hand`] is. Said as written and judged by nothing here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_main_age: Option<u64>,
-    /// What a session started there would lack, by name, as its
-    /// harness's record says it: read by the change that follows.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// What a session started there would lack in its first minute,
+    /// by name, as its harness's record says it, such as a token its
+    /// account lost at a restart: none of them where it says it lacks
+    /// nothing, and unknown as [`Room::in_hand`] is. A machine whose
+    /// room lacks anything takes no new work but what tolerates each
+    /// ([`crate::placement::LACKS`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lacks_heard"
+    )]
     pub lacks: Option<Vec<String>>,
 }
 
@@ -200,6 +218,17 @@ where
     Ok(heard
         .and_then(|Heard { to, until }| Lent::formed(to, &until))
         .map(|(lent, _)| lent))
+}
+
+/// What a room said it lacks, as heard from another node: held to the
+/// names a queue's record is read by ([`lacks_formed`]), so no node
+/// passes on a name no record could have said, and none of them where
+/// any is not one.
+fn lacks_heard<'de, D>(heard: D) -> Result<Option<Vec<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<Vec<String>>::deserialize(heard)?.and_then(lacks_formed))
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says
@@ -509,11 +538,41 @@ fn store_main_age(record: &[u8]) -> Option<u64> {
     room_part!(record, "storeMainAge")
 }
 
-/// What a session started on the room would lack, as `record` says it:
-/// read by the change that follows.
+/// The most things a room is read to lack.
+const LACKS_AT_MOST: usize = 8;
+
+/// The most letters a thing lacked is named with.
+const LACK_AT_MOST: usize = 24;
+
+/// `names` as what a room lacks, where each is lowercase letters,
+/// digits and `-` from a letter or digit on, twenty-four at most, there
+/// are eight at most and none is said twice: a name is a session's
+/// word shown to people and said in a refusal.
+fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
+    let plain = |name: &String| {
+        let lowercase = |letter: &u8| letter.is_ascii_lowercase() || letter.is_ascii_digit();
+        name.len() <= LACK_AT_MOST
+            && name.as_bytes().first().is_some_and(lowercase)
+            && name
+                .bytes()
+                .all(|letter| lowercase(&letter) || letter == b'-')
+    };
+    let once = names.iter().collect::<BTreeSet<_>>().len() == names.len();
+    (names.len() <= LACKS_AT_MOST && once && names.iter().all(plain)).then_some(names)
+}
+
+/// What a session started on the room would lack, as `record`, a
+/// queue's, says in its `room` as `lacks`, the names in one text with a
+/// space between each (a list is never a part): none of them where the
+/// text is empty, and nothing said where it says none, where what it
+/// says is no text or where the names aren't formed
+/// ([`lacks_formed`]).
 fn lacks(record: &[u8]) -> Option<Vec<String>> {
-    let _ = record;
-    None
+    let written: String = room_part!(record, "lacks")?;
+    if written.is_empty() {
+        return Some(Vec::new());
+    }
+    lacks_formed(written.split(' ').map(str::to_owned).collect())
 }
 
 /// The heavy runs in hand that `record`, a queue's, says in its `room`,

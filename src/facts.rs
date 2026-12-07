@@ -1222,7 +1222,9 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .and_then(|within| within::told(&within.file, now));
     // The runs in hand stay its host's to say, whose queue has them:
     // said by both, whatever sums them would count them twice. Who
-    // borrowed the host and how old its store is stay the host's too.
+    // borrowed the host and how old its store is stay the host's too,
+    // as does what a session on the host would lack: one started within
+    // is fed by the machine within.
     let (power, room) = match host {
         Some(host) => (
             host.power,
@@ -1230,6 +1232,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
                 ..room
             }),
         ),
