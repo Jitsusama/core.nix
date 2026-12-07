@@ -20680,6 +20680,8 @@ mod tests {
     mod stood_asked;
     // And what a node told of idle lanes, kept past its own life.
     mod told_idle;
+    // And a lane lost, told to the cells that started and own it.
+    mod told_lost;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one

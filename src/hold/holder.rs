@@ -5923,6 +5923,43 @@ mod tests {
         assert!(!kept.asked, "it ended on its own");
     }
 
+    // On 7 December a lane's program was killed and its holder kept how,
+    // yet nothing said which session that had been: a node started since
+    // tells it by the process that wrote the session's presence.
+    #[tokio::test]
+    async fn a_hold_that_ends_keeps_the_process_its_program_ran_as() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let dir = root.path().join("held");
+        let ran_as = root.path().join("ran-as");
+        let script = "echo $$ > \"$0\"; kill -9 $$";
+        let command = ["sh", "-c", script, &ran_as.to_string_lossy()].map(str::to_owned);
+        let holding = Holding {
+            dir: &dir,
+            realm: "harbour",
+            id: "ends3",
+            command: &command,
+            through: &[],
+            folder: root.path(),
+            environment: &Given(Vec::new()),
+            journal: &SystemJournal::at(&root.path().join("no-journal")),
+            ending: Ending::Unsignalled,
+            node: None,
+            timed: None,
+        };
+        let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
+            .await
+            .expect("the program ends");
+        let said = fs::read_to_string(&ran_as).expect("the program said its process");
+        let process: u64 = said.trim().parse().expect("a process");
+        let kept = fs::read_to_string(dir.join("ends3.ended")).expect("how it ended is kept");
+        let kept: serde_json::Value = serde_json::from_str(&kept).expect("a record");
+        assert_eq!(kept["signal"], 9, "it was killed: {kept}");
+        assert_eq!(
+            kept["pid"], process,
+            "and the process its program ran as is kept with how: {kept}"
+        );
+    }
+
     // Round council-20261202T074457221-000004: one ended as it waited for
     // its turn, as only being told ends that wait, was kept as unasked.
     #[test]
