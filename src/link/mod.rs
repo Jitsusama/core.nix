@@ -56294,6 +56294,32 @@ mod tests {
         );
     }
 
+    // HBZALA 66ddb30f, 7 December 2026: one line of those said as
+    // a link opens and at its takes still told an end refused as
+    // the maker which machine the record names: the one the share
+    // says as such a link opens, which the same end says on to it
+    // (G2E0EI c569c883). It says that the record keeps another
+    // machine's word, and neither it nor a take's line says which.
+    // It holds the opening and two takes, as this thread says them:
+    // what the end says of a way or a carry's arrival is no part of
+    // it (council 20261207T222938080-000005, F2, F19).
+    #[tokio::test]
+    async fn no_line_of_an_opening_or_a_take_tells_a_refused_maker_which_machine_is_recorded() {
+        let told = told_of_two_takes(Kept::Laid("avocet"), |_| {}).await;
+        assert_eq!(told, [true, true], "each held as any other end's");
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().find(|line| line.contains("avocet")),
+            None,
+            "no line names the machine the record holds"
+        );
+        let keeps = "tern says it made this machine, which keeps another machine's word alone";
+        assert!(
+            said.iter().any(|line| line.starts_with(keeps)),
+            "and as the link opens it says another machine's word is kept: {said:?}"
+        );
+    }
+
     // Council 000196 (F8), 7 December 2026: an end whose word was
     // read as unsaid as its link opened, the record naming another,
     // was refused as a room beside with no word of why, so the
