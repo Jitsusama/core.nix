@@ -12,10 +12,19 @@
 //! rather than once a path, and not at all at a look that starts nothing
 //! (see [`crate::watching`]).
 //!
+//! A watcher whose stream doesn't start hears nothing of any path it
+//! holds, as macOS's doesn't past a twelfth of the process's limit on open
+//! files in paths. Asked again for every quest at every look it kept a
+//! Mac's end of a link on a whole core, while what it watched before the
+//! stream stopped went unwalked (7 December). So a watch whose stream
+//! stopped is deaf: it takes nothing as watched, has each quest walked
+//! once in fifteen looks, and has one quest ask the watcher again as
+//! often, until the stream starts.
+//!
 //! Long because its tests sit beside it: each case drives a watch through
 //! looks and forgets with a counting watcher, and they share its helpers.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -30,6 +39,12 @@ use crate::watching::Answer;
 
 /// A quest's scratch folder, by the quest's id and the folder's name.
 pub type Folder = (String, String);
+
+/// How many looks of a quest a deaf watch lets pass from one walk of it to
+/// the next: at a look a second, a change there crosses within fifteen
+/// seconds, and walking every quest costs a fifteenth of what it did at
+/// every look.
+const DEAF_WALKS_EVERY: u32 = 15;
 
 /// The quests' records and shared scratch folders being watched.
 pub struct Watch {
@@ -61,6 +76,53 @@ pub struct Watch {
     changed: BTreeSet<Folder>,
     /// The records heard to change, not yet walked, by their quests' ids.
     records_changed: BTreeSet<String>,
+    /// How each quest is walked while the watcher's stream isn't running,
+    /// and none while it is, or was never found stopped.
+    deaf: Option<Deaf>,
+}
+
+/// A watch whose watcher's stream didn't start, so it hears nothing: each
+/// quest is walked whole on a pace of its own looks instead, and one
+/// quest asks the watcher again as it is walked.
+#[derive(Default)]
+struct Deaf {
+    /// The quest that asks the watcher again at each of its walks, once a
+    /// walk has taken that on.
+    asker: Option<String>,
+    /// Each quest walked since, by the looks of it left to pass before
+    /// its next walk and the folders it shared at its last.
+    paced: BTreeMap<String, (u32, BTreeSet<String>)>,
+}
+
+impl Deaf {
+    /// Whether this look of quest `id`, sharing `folders`, walks it, and
+    /// if so whether it asks the watcher again too. A quest not walked
+    /// since the stream stopped is, and so is one sharing other folders
+    /// than at its last walk; any other waits its pace out.
+    fn walks(&mut self, id: &str, folders: &BTreeSet<String>) -> Option<bool> {
+        if let Some((left, shared)) = self.paced.get_mut(id)
+            && shared == folders
+            && *left > 0
+        {
+            *left -= 1;
+            return None;
+        }
+        self.paced
+            .insert(id.to_owned(), (DEAF_WALKS_EVERY - 1, folders.clone()));
+        Some(self.asker.get_or_insert_with(|| id.to_owned()) == id)
+    }
+}
+
+/// What a batch showed of the watcher's stream.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stream {
+    /// It runs: a path of the batch is watched.
+    Runs,
+    /// It didn't start, so nothing the watcher holds is heard.
+    Stopped,
+    /// Nothing says: the batch named nothing that was there to watch, or
+    /// the watcher took none of it.
+    Unsaid,
 }
 
 /// A folder holding one folder a quest, as a watch names changes in it.
@@ -142,13 +204,18 @@ impl Watch {
             early: Vec::new(),
             changed: BTreeSet::new(),
             records_changed: BTreeSet::new(),
+            deaf: None,
         }
     }
 
     /// What of quest `id` to walk at this look: the folders among
     /// `folders`, those it shares, that changed since the last or aren't
     /// watched yet, and whether its record did or isn't. Those not watched
-    /// yet are watched from now on, in one batch, where they can be.
+    /// yet are watched from now on, in one batch, where they can be. While
+    /// the watcher's stream isn't running it is all of them and the
+    /// record, once in fifteen looks of the quest, and at once for a
+    /// quest not walked since the stream stopped or sharing other folders
+    /// than it did.
     pub fn to_look_at(&mut self, id: &str, folders: &BTreeSet<String>) -> (BTreeSet<String>, bool) {
         self.look(id, folders, true)
     }
@@ -175,6 +242,15 @@ impl Watch {
         with_record: bool,
     ) -> (BTreeSet<String>, bool) {
         self.take_heard();
+        if let Some(deaf) = self.deaf.as_mut() {
+            let Some(asks) = deaf.walks(id, folders) else {
+                return (BTreeSet::new(), false);
+            };
+            if asks {
+                self.ask_again(id, folders, with_record);
+            }
+            return (folders.clone(), with_record);
+        }
         let mut walk = BTreeSet::new();
         let mut new = Vec::new();
         for folder in folders {
@@ -191,6 +267,49 @@ impl Watch {
         let record = with_record && (self.records_changed.remove(id) || unwatched);
         self.start(&new, unwatched.then_some(id));
         (walk, record)
+    }
+
+    /// Asks the watcher for quest `id`'s folders and record again, which
+    /// starts its stream if it can start by now, and hears again if it
+    /// did. A quest with nothing there to ask by leaves the asking to the
+    /// next quest walked.
+    fn ask_again(&mut self, id: &str, folders: &BTreeSet<String>, with_record: bool) {
+        let named: Vec<Folder> = folders
+            .iter()
+            .map(|folder| (id.to_owned(), folder.clone()))
+            .collect();
+        match self.start(&named, with_record.then_some(id)) {
+            Stream::Runs => {
+                self.deaf = None;
+                said!(
+                    "shared quests' watch started again, so each quest is walked once \
+                     more and then as it is heard to change"
+                );
+            }
+            Stream::Stopped => {}
+            Stream::Unsaid => {
+                if let Some(deaf) = self.deaf.as_mut() {
+                    deaf.asker = None;
+                }
+            }
+        }
+    }
+
+    /// Takes nothing as watched from now on, the watcher's stream having
+    /// failed to start as `why` says: what was watched is held unheard,
+    /// so it is walked as what never was watched is. Said once, as it
+    /// goes deaf.
+    fn deafen(&mut self, why: &notify::Error) {
+        self.stale.append(&mut self.watched);
+        self.records_stale.append(&mut self.records_watched);
+        if self.deaf.is_none() {
+            self.deaf = Some(Deaf::default());
+            said!(
+                "shared quests' watch didn't start, so it hears nothing: each quest is \
+                 walked once in {DEAF_WALKS_EVERY} looks instead, and the watch asked \
+                 for again as often, until it starts: {why}"
+            );
+        }
     }
 
     /// Stops watching quest `id`'s record and folders, once it is shared
@@ -217,6 +336,13 @@ impl Watch {
         self.stale.retain(|folder| !ours(folder));
         self.changed.retain(|folder| !ours(folder));
         self.records_changed.remove(id);
+        if let Some(deaf) = self.deaf.as_mut() {
+            // Shared again, it is walked at once, and asks no more.
+            deaf.paced.remove(id);
+            if deaf.asker.as_deref() == Some(id) {
+                deaf.asker = None;
+            }
+        }
     }
 
     /// Takes it that anything may have changed, as when the watch
@@ -269,8 +395,10 @@ impl Watch {
     }
 
     /// Starts watching each of `folders`, and quest `record`'s record if
-    /// named, in one batch, where they can be.
-    fn start(&mut self, folders: &[Folder], record: Option<&str>) {
+    /// named, in one batch, where they can be, answering what that showed
+    /// of the watcher's stream. A stream that didn't start leaves the
+    /// watch deaf ([`Self::deafen`]).
+    fn start(&mut self, folders: &[Folder], record: Option<&str>) -> Stream {
         if !folders.is_empty() {
             self.scratch.resolve();
         }
@@ -298,9 +426,11 @@ impl Watch {
             new.push((self.records.path.join(id), RecursiveMode::Recursive));
         }
         let Some(watcher) = self.watcher.as_mut() else {
-            return;
+            return Stream::Unsaid;
         };
-        let mut answers = crate::watching::answer_all(watcher.as_mut(), &[], &new).into_iter();
+        let (answers, unstarted) = crate::watching::answer_why(watcher.as_mut(), &[], &new);
+        let runs = answers.contains(&Answer::Watched);
+        let mut answers = answers.into_iter();
         for (folder, answer) in folders.into_iter().zip(answers.by_ref()) {
             keep(answer, folder.clone(), &mut self.watched, &mut self.stale);
         }
@@ -311,6 +441,14 @@ impl Watch {
                 &mut self.records_watched,
                 &mut self.records_stale,
             );
+        }
+        match unstarted {
+            Some(why) => {
+                self.deafen(&why);
+                Stream::Stopped
+            }
+            None if runs => Stream::Runs,
+            None => Stream::Unsaid,
         }
     }
 
@@ -358,15 +496,16 @@ impl Watch {
 /// Keeps `path`, a folder or record a batch asked to watch, as watched or
 /// stale by the watcher's `answer`. One refused that the watcher holds
 /// nothing of is neither, so a forget gives back only what it holds; one
-/// it holds still is answered held and goes stale. Either way it is
-/// walked, and watched again at its next look.
+/// it holds still is answered held and goes stale, as one does whose
+/// stream didn't start. Either way it is walked, and watched again at
+/// its next look.
 fn keep<T: Ord>(answer: Answer, path: T, watched: &mut BTreeSet<T>, stale: &mut BTreeSet<T>) {
     match answer {
         Answer::Watched => {
             stale.remove(&path);
             watched.insert(path);
         }
-        Answer::Held => {
+        Answer::Held | Answer::Unstarted => {
             stale.insert(path);
         }
         Answer::Refused => {

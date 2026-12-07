@@ -45,11 +45,15 @@ pub fn watcher<F: EventHandler>(handler: F) -> notify::Result<RecommendedWatcher
 pub enum Answer {
     /// It is watched.
     Watched,
-    /// The watcher holds it, but it isn't watched: the stream didn't
-    /// start, or the watcher refused it yet holds it still, from before or
-    /// from taking part of it, as Linux's does when it runs out of watches
-    /// partway down a folder.
+    /// The watcher holds it, but it isn't watched: the watcher refused it
+    /// yet holds it still, from before or from taking part of it, as
+    /// Linux's does when it runs out of watches partway down a folder.
     Held,
+    /// The watcher holds it, but neither it nor anything else the watcher
+    /// holds is watched: every path was applied and the stream didn't
+    /// start, as macOS's doesn't once it holds more paths than a twelfth
+    /// of the process's limit on open files.
+    Unstarted,
     /// The watcher refused it and holds nothing of it.
     Refused,
 }
@@ -81,6 +85,18 @@ pub fn answer_all(
     gone: &[PathBuf],
     new: &[(PathBuf, RecursiveMode)],
 ) -> Vec<Answer> {
+    answer_why(watcher, gone, new).0
+}
+
+/// As [`answer_all`], answering beside it why the watcher's stream didn't
+/// start, where it didn't: the watcher then hears nothing of any path it
+/// holds, those it held before among them, which only its caller can
+/// make good, by walking them.
+pub fn answer_why(
+    watcher: &mut dyn Watcher,
+    gone: &[PathBuf],
+    new: &[(PathBuf, RecursiveMode)],
+) -> (Vec<Answer>, Option<notify::Error>) {
     answer_telling(watcher, gone, new, &REFUSAL_TOLD, &mut |line| {
         said!("{line}");
     })
@@ -89,7 +105,7 @@ pub fn answer_all(
 /// Whether this run has told why a watcher refused a watch.
 static REFUSAL_TOLD: AtomicBool = AtomicBool::new(false);
 
-/// As [`answer_all`], telling `say` why the watcher refused a path that
+/// As [`answer_why`], telling `say` why the watcher refused a path that
 /// was there, unless `told` says that was told already. A refused watch
 /// costs a walk at every look, and on Linux it is most often the
 /// machine's `fs.inotify.max_user_watches` spent, which nothing else
@@ -102,7 +118,7 @@ fn answer_telling(
     new: &[(PathBuf, RecursiveMode)],
     told: &AtomicBool,
     say: &mut dyn FnMut(&str),
-) -> Vec<Answer> {
+) -> (Vec<Answer>, Option<notify::Error>) {
     let mut answers = vec![Answer::Watched; new.len()];
     let mut change: Vec<PathOp> = gone
         .iter()
@@ -147,15 +163,15 @@ fn answer_telling(
             None => {
                 for answer in &mut answers {
                     if *answer == Answer::Watched {
-                        *answer = Answer::Held;
+                        *answer = Answer::Unstarted;
                     }
                 }
-                return answers;
+                return (answers, Some(failed.source));
             }
         }
         change = failed.remaining;
     }
-    answers
+    (answers, None)
 }
 
 /// Whether `watcher` holds `path`, or can't say what it holds.
@@ -601,11 +617,17 @@ mod tests {
             (b, RecursiveMode::NonRecursive),
             (a.clone(), RecursiveMode::NonRecursive),
         ];
+        let (answers, why) = answer_why(&mut watcher, &[], &new);
         assert_eq!(
-            answer_all(&mut watcher, &[], &new),
-            [Answer::Refused, Answer::Held],
+            answers,
+            [Answer::Refused, Answer::Unstarted],
             "a path held by a stream that didn't start was answered watched, or the \
              refused one held"
+        );
+        assert_eq!(
+            why.map(|why| why.to_string()),
+            Some("the stream didn't start".to_owned()),
+            "why the stream didn't start wasn't answered"
         );
         assert_eq!(
             watcher.watched_paths().expect("its paths listed"),

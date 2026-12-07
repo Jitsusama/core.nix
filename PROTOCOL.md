@@ -5025,6 +5025,21 @@ folder, only when a watch heard it change, when it is first looked at or
 newly named, or when it can't be watched; a watch that fails or
 overflows has every record and folder walked.
 
+A watcher whose stream doesn't start hears nothing of anything it
+holds, what it watched before among it: macOS's starts only while it
+holds no more paths than a twelfth of the process's limit on open
+files. An end takes nothing as watched from then, its log saying so
+and why once. Each quest is walked whole, its record and every named
+folder, at its next look and then once in fifteen looks of it, and at
+once when it names other folders than at its last walk. One quest, the
+first walked that has something there to watch, asks the watcher
+again each time it is walked, and no other does. Once the stream
+starts the log says so, each quest is walked once more as it is
+watched again, and looks go on as before. So that it seldom comes to
+this, a link's end raises its own limit on open files to all its hard
+limit and the system allow as it starts, as a node does, its log
+saying from what to what.
+
 A look passes over a file it may not read and a folder it may not
 list, as one a session made for its own account alone is to a node
 that runs as another, and shares the rest of that quest, and every
