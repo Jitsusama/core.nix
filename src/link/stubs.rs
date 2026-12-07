@@ -596,7 +596,9 @@ fn stands_until(
 /// two looks more: a home node holds each session such a link leaves
 /// unnamed that long from its `Have`, and lets go at the look after of
 /// one that hasn't said its presence again, so the stub ends with the
-/// record and never before it. A node back inside the hold then has
+/// record and never before it, while that node's looks take under a
+/// second: a look comes a second after the last ended, so a longer
+/// one lets go that much later. A node back inside the hold then has
 /// its sessions' next try inside it wherever their stubs were told, as
 /// it has at home. One back later has its sessions end where their
 /// stubs were told, and begin again as each says its presence. The

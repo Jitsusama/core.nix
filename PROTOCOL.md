@@ -1654,7 +1654,14 @@ The lines are:
    decides which shares are heard. Neither waits for ever: once
    sixteen frames in a row were heard ahead of the `Share` or
    `Machine` waiting first, that one is heard in its turn and the
-   count begins again. Until 7 December 2026 nothing bounded it, so
+   count begins again. An ask or an answer waits out no share for
+   that, since someone waits for it with a time to give up at: the
+   `Share` or `Machine` whose turn came waits while a `Ran`, `Taken`,
+   `Lent`, `Started`, `Stood`, `Senses` or one of the asks above, a
+   `Hands` apart, is where hearing ahead reaches it, and is heard as
+   soon as that one was, or once 1,024 more frames were heard ahead
+   of it where an end says such without end. Until 7 December 2026
+   nothing bounded it, so
    an end that said of its sessions as fast as a busy node got round
    to its link was never heard to ask for a file, nor to say what it
    holds, while its presence stayed fresh. What keeps its place
@@ -1870,7 +1877,7 @@ The lines are:
     other end's own of what it is, which nothing here proves.
 12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
-    byte `from` on to the end of a whole line, looked for each second:
+    byte `from` on to the end of a whole line, looked for at each look:
     at most 4 MiB of a talk at a look, the rest at the looks after. A
     line longer than that crosses in parts, each ending with a
     character, so `lines` may begin within a line and end without a
@@ -2400,7 +2407,7 @@ The lines are:
     said, which the log says. Nor does it cross a
     link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
-    An end looks each second whether the folder of ways changed, and
+    An end sees at each look whether the folder of ways changed, and
     every hour whether or not it did, and says each way it holds that
     it hasn't said over this link, or that its machine said an hour or
     more after what was said; never one naming the other end's
@@ -4034,8 +4041,9 @@ It is written whole at each change but two, which come once a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
-at the next look of any of its links, which each look once a
-second; sooner with any other change, as a link ends, and as it
+at the next look of any of its links, which each look a second
+after their last look ended; sooner with any other change, as a
+link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
@@ -5064,7 +5072,9 @@ second after each look ended, and says what changed, as `Share` frames.
 The second counts from a look's end so that a look which runs long
 still leaves the link that second to hear and to send in: until 7
 December 2026 it counted from a look's start, and an end whose looks
-ran past a second heard about one frame a look. A look walks a quest's
+ran past a second heard about one frame a look. It is a second of
+time and no measure of work: hearing one share that takes as long
+spends it. A look walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
@@ -8296,7 +8306,7 @@ next minute's `Machine` would leave a minute in which the node that
 tells it stubs told it of a machine it links. One that leaves them
 while this machine's own link with it stands is named still for 20
 seconds, the time an end is held, and said gone at the first look
-after, looks being a second apart: a session that ends and is said
+after, a look coming a second on: a session that ends and is said
 again within that, as an older end's is, moved them twice, and the
 node that tells stubs sent a stub of it and ended the stub for each
 return. A link stands where one was let in and none has dropped
