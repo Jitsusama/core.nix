@@ -153,6 +153,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub senses: bool,
+    /// Whether it reads the answer to a view asked of a quest
+    /// ([`crate::wire::View`]), of whatever kind: an end older than
+    /// this can't read one, and ends its link at the frame it rides
+    /// in, so none is asked of it and none is answered it.
+    #[serde(default)]
+    pub views: bool,
     /// Whether it says the ways its machine holds to machines like its
     /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
     /// an end older than this skips the frame, as one it can't read, so
@@ -429,6 +435,7 @@ impl Membership for Realm {
             takes: true,
             hyphae: true,
             senses: true,
+            views: true,
             ways: true,
             many: true,
             seats: true,

@@ -149,6 +149,8 @@ pub(super) struct Answering {
     told: Arc<Mutex<Told>>,
     /// How long its node is waited on for one answer.
     within: Duration,
+    /// Whether the other end reads a view's answer.
+    views: bool,
 }
 
 impl Answering {
@@ -159,7 +161,15 @@ impl Answering {
             crossing: Arc::new(Mutex::new(Vec::new())),
             told: Arc::new(Mutex::new(Told::default())),
             within: NODE_WITHIN,
+            views: true,
         }
+    }
+
+    /// It, for an other end that reads a view's answer where `views`,
+    /// as its hello said: one from before a quest's view can't read
+    /// one and ends its link at the frame, so it is answered none.
+    pub(super) fn reading_views(self, views: bool) -> Self {
+        Self { views, ..self }
     }
 
     /// It, waiting on its node no longer than `within` for an answer.
@@ -210,7 +220,12 @@ impl Answering {
         asked: Asked,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
+        let viewed = (asked.document.as_deref()).and_then(View::named).is_some();
         let held = hands.and_then(|hands| {
+            if viewed && !self.views {
+                let other = &between.other;
+                return Err(format!("{other}'s link is too old to read a quest's view"));
+            }
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
                 format!(
@@ -238,7 +253,6 @@ impl Answering {
             });
             // A view is the node's own bounded words of a quest, said
             // to any end that may ask here at all.
-            let viewed = document.as_deref().and_then(View::named).is_some();
             let mut read = tokio::task::spawn_blocking(move || {
                 if !viewed && let Err(unreached) = reach.judge(&places, &end, &quest) {
                     return Ok(Err(unreached));
@@ -438,12 +452,14 @@ fn answered(
         // document's words, nor a record alone or beside why a
         // document is kept, which is how a node from before the view
         // answers its word of a quest kept home, naming its documents.
+        // No second ask mends a node's build, so none is asked for.
         Ok(Ok(Ok(Ok(Response::Hypha(hypha)))))
             if viewed && !matches!(hypha.document, Some(Document::Open(_))) =>
         {
             (
                 Err(format!(
-                    "{here}'s node gave no view of the quest; ask again"
+                    "{here}'s node gave no view of the quest, as one of a build from before \
+                     the view gives none"
                 )),
                 Went::Gone("what it said is no view of a quest".to_owned()),
             )

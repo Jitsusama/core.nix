@@ -1618,7 +1618,7 @@ async fn run_paced(
         paths: Paths::default(),
         lender: lends_to(starting.as_ref(), worker || releases),
         hand: hand_of(starting.as_ref()),
-        hyphae: hyphae::Answering::new(),
+        hyphae: hyphae::Answering::new().reading_views(other.views),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
             worker || releases,
@@ -3466,6 +3466,12 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
             "end a start for its ended starter's orchestrator",
         ),
         Asked::End { .. } => (said.ends, "end held sessions"),
+        Asked::Hypha {
+            document: Some(name),
+            ..
+        } if crate::wire::View::named(name).is_some() => {
+            (said.hyphae && said.views, "answer a quest's view")
+        }
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
     };
@@ -20117,6 +20123,7 @@ mod tests {
             takes: true,
             hyphae: true,
             senses: true,
+            views: true,
             ways: true,
             many: true,
             seats: true,
