@@ -2365,8 +2365,8 @@ mod tests {
             .strip_prefix(LACKS)
             .expect("a key of the family");
         assert_eq!(
-            lacks_formed(names(&[folder])),
-            None,
+            lacks_misformed(&names(&[folder])),
+            Some("a name kept for a key of the node's own"),
             "a room that says it lacks `{folder}` says none, since `{LACKS_FOLDER}` is \
              the refusal of a machine without a start's folder"
         );

@@ -3404,29 +3404,6 @@ pub(crate) mod tests {
             }],
             "one thing lacked is said alone"
         );
-        // What shows a refusal keeps a hundred and twenty characters of
-        // its why (`balance::MOST_WHY_CHARS`): cut sooner, a row said a
-        // room refuses and never that a run still goes there.
-        let longest = |many: usize| {
-            let named: Vec<String> = (0..many)
-                .map(|at| format!("{at}{}", "x".repeat(23)))
-                .collect();
-            let named: Vec<&str> = named.iter().map(String::as_str).collect();
-            (lacks(&lacking(&named)).into_iter())
-                .map(|taint| taint.why.chars().count())
-                .max()
-        };
-        assert!(
-            longest(8) <= Some(crate::balance::MOST_WHY_CHARS),
-            "eight names of twenty-four letters each say a why kept whole: {:?}",
-            longest(8)
-        );
-        let twenty = "x".repeat(20);
-        assert!(
-            (lacks(&lacking(&[&twenty])).iter())
-                .all(|taint| taint.why.chars().count() <= crate::balance::MOST_WHY_CHARS),
-            "and one name of twenty letters does alone"
-        );
         let lone = [skiff.clone()];
         assert_eq!(
             placed(&place(&needing(Vec::new()), &lone)),
@@ -3472,6 +3449,31 @@ pub(crate) mod tests {
                 "so a room that {said} takes work"
             );
         }
+    }
+
+    // What shows a refusal keeps a hundred and twenty characters of
+    // its why (`balance::MOST_WHY_CHARS`): cut sooner, a row said a
+    // room refuses and never that a run still goes there.
+    #[test]
+    fn what_a_room_lacks_is_said_in_a_why_a_row_keeps_whole() {
+        let longest = |named: &[String]| {
+            let mut skiff = machine("skiff", "linux", 30, &[]);
+            skiff.room.as_mut().expect("a room").lacks = Some(named.to_vec());
+            (taints(&skiff).into_iter())
+                .filter(|taint| taint.key.starts_with(LACKS))
+                .map(|taint| taint.why.chars().count())
+                .max()
+        };
+        let eight: Vec<String> = (0..8).map(|at| format!("{at}{}", "x".repeat(23))).collect();
+        assert!(
+            longest(&eight) <= Some(crate::balance::MOST_WHY_CHARS),
+            "eight names of twenty-four letters each say a why kept whole: {:?}",
+            longest(&eight)
+        );
+        assert!(
+            longest(&["x".repeat(20)]) <= Some(crate::balance::MOST_WHY_CHARS),
+            "and one name of twenty letters does alone"
+        );
     }
 
     // A run starts no session, and every run the node asks of a room
