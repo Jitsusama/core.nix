@@ -17,7 +17,11 @@
 //! a turn too; any other answer to what it sent is read at its next
 //! start, as its own machine would leave it. Until 7 December 2026 any
 //! answer to any message it sent woke it, a start its own machine would
-//! not have given.
+//! not have given. A session that leads others is woken besides for news
+//! or a finding one of them puts to its address ([`led_gives_turn`]): it
+//! has no next turn coming to read that at, and where no link judged
+//! it an orchestrator parked on one machine slept on what its sessions
+//! on another landed (7 December 2026).
 //! Only this account's own markers are read, and only a wake file
 //! in a folder of this account's that no other may write is written: where
 //! the markers are another account's, as on a worker machine whose
@@ -26,8 +30,9 @@
 //!
 //! A worker machine's sessions run as an account of their own, so a
 //! message carried from one wakes less ([`worker_gives_turn`]): only a
-//! question or hold to a session's own address, or an answer as above to
-//! one it sent, never a pivot nor a group's question, so one session
+//! question or hold to a session's own address, an answer as above to
+//! one it sent, or word from a session it leads, never a group's
+//! question nor a pivot but as such an answer, so one session
 //! there can't wake every parked session of a group here; and a worker's link
 //! wakes at most [`WORKER_WAKES`] a minute, the rest reading theirs at
 //! their next start. A session that runs is woken by nothing here: it
@@ -193,7 +198,9 @@ pub fn gives_turn(
 /// Whether `message`, carried from a worker machine, gives `parked` a turn:
 /// as [`gives_turn`] judges, and only as a question or hold to its own
 /// address or an answer to one it sent that [`gives_turn`] takes as a
-/// turn, never a pivot nor a question to a group.
+/// turn, never a question to a group nor a pivot as such: a pivot is
+/// an answer as any other is, a turn only where what it answers is a
+/// question the session asked.
 #[must_use]
 pub fn worker_gives_turn(
     message: &Value,
@@ -218,15 +225,92 @@ pub fn worker_gives_turn(
         message.get("intent").and_then(Value::as_str),
         Some("question" | "hold")
     ) && to_it;
-    let answers = || {
+    // The message of its own that this one answers, where it does.
+    let answered = || {
         message
             .get("re")
             .and_then(Value::as_str)
             .and_then(&earlier)
-            .and_then(|answered| answered.get("from")?.as_str().map(its))
-            == Some(true)
+            .filter(|answered| {
+                answered
+                    .get("from")
+                    .and_then(Value::as_str)
+                    .is_some_and(its)
+            })
     };
-    (asks || answers()) && gives_turn(message, parked, groups, &earlier)
+    let wanted = if message.get("intent").and_then(Value::as_str) == Some("pivot") {
+        answered().is_some_and(|answered| {
+            answered.get("intent").and_then(Value::as_str) == Some("question")
+        })
+    } else {
+        asks || answered().is_some()
+    };
+    wanted && gives_turn(message, parked, groups, &earlier)
+}
+
+/// How long news is news: its harness reads an fyi older than this as
+/// moved on, and starts no turn for it.
+const NEWS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
+
+/// The address the session that sent `message` says leads it
+/// (`orchestratedBy`), as the presence among `presences` that answers
+/// to the sender's address says, where one is held here and says one.
+#[must_use]
+pub fn leader_of(message: &Value, presences: &[Presence]) -> Option<String> {
+    let from = message.get("from")?.as_str()?;
+    let sender = presences.iter().find(|presence| {
+        (presence.body.get("addresses").and_then(Value::as_array))
+            .is_some_and(|addresses| addresses.iter().any(|one| one.as_str() == Some(from)))
+    })?;
+    (sender.body.get("orchestratedBy")?.as_str()).map(str::to_owned)
+}
+
+/// Whether `message` gives `parked` a turn as word from a session it
+/// leads: news or a finding put to its own address by a session whose
+/// presence says `leader` leads it ([`leader_of`]), where `parked`
+/// answers to that address. A parked session that leads others has no
+/// next turn coming to read what they land at, so its harness wakes it
+/// for any such line, and this is that judgement for one carried in.
+/// News sent more than [`NEWS_FOR`] before `now` wakes nothing, as
+/// there; a finding keeps. Who leads a session is that session's own
+/// word, so from a worker machine it buys what a question put to the
+/// same address does, a wake counted with the rest, and no more.
+#[must_use]
+pub fn led_gives_turn(
+    message: &Value,
+    parked: &Parked,
+    leader: Option<&str>,
+    now: jiff::Timestamp,
+) -> bool {
+    let its = |address: &str| {
+        parked
+            .addresses
+            .iter()
+            .any(|own| own.eq_ignore_ascii_case(address))
+    };
+    if !leader.is_some_and(its) || message.get("from").and_then(Value::as_str).is_some_and(its) {
+        return false;
+    }
+    let put = message
+        .get("to")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|group| group.strip_prefix('@').is_some_and(its));
+    if !put {
+        return false;
+    }
+    match message.get("intent").and_then(Value::as_str) {
+        Some("finding") => true,
+        Some("fyi") => {
+            let sent = message.get("at").and_then(Value::as_str);
+            let sent = sent.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+            // A time that can't be read is no time past, as there.
+            sent.is_none_or(|sent| now.duration_since(sent) <= NEWS_FOR)
+        }
+        _ => false,
+    }
 }
 
 /// Wakes `parked` for the message `id`, writing its wake file whole as the
@@ -256,10 +340,12 @@ pub fn wake(parked: &Parked, id: &str, at: i64) -> io::Result<()> {
 
 /// Wakes every session parked under `park` since `booted` that `message`,
 /// `id`, gives a turn ([`gives_turn`]), each one's groups read from its
-/// presence among `presences`; answers the sessions woken and how many it
-/// left. From a worker machine, `worker` says how many more it may wake,
-/// and only those [`worker_gives_turn`] says are woken. One that isn't
-/// woken reads the message at its next start all the same.
+/// presence among `presences`, or as word from a session it leads
+/// ([`led_gives_turn`]), the sender's leader read from its presence
+/// there; answers the sessions woken and how many it left. From a worker
+/// machine, `worker` says how many more it may wake, and only those
+/// [`worker_gives_turn`] or [`led_gives_turn`] says are woken. One that
+/// isn't woken reads the message at its next start all the same.
 pub fn wake_for(
     park: &Path,
     booted: Option<i64>,
@@ -269,11 +355,17 @@ pub fn wake_for(
     earlier: impl Fn(&str) -> Option<Value>,
     worker: Option<usize>,
 ) -> (Vec<String>, usize) {
-    // Most messages are news, which gives no turn, so no marker is read.
+    // Most messages are news of a session none here leads, which gives
+    // no turn, so no marker is read.
     let intent = message.get("intent").and_then(Value::as_str);
-    if !matches!(intent, Some("pivot" | "question" | "hold")) && message.get("re").is_none() {
+    let leader = matches!(intent, Some("fyi" | "finding"))
+        .then(|| leader_of(message, presences))
+        .flatten();
+    let shaped = matches!(intent, Some("pivot" | "question" | "hold"));
+    if !shaped && message.get("re").is_none() && leader.is_none() {
         return (Vec::new(), 0);
     }
+    let now = jiff::Timestamp::now();
     let (mut woken, mut left) = (Vec::new(), 0);
     for one in parked(park, booted) {
         let groups: Vec<String> = presences
@@ -288,7 +380,7 @@ pub fn wake_for(
             None => gives_turn(message, &one, &groups, &earlier),
             Some(_) => worker_gives_turn(message, &one, &groups, &earlier),
         };
-        if !given {
+        if !given && !led_gives_turn(message, &one, leader.as_deref(), now) {
             continue;
         }
         if worker.is_some_and(|most| woken.len() >= most) {
@@ -470,6 +562,110 @@ mod tests {
         assert!(worker("question"), "news answering a question it asked");
         assert!(!worker("fyi"), "never news answering news it sent");
         assert!(!worker("hold"), "nor news answering a hold it sent");
+    }
+
+    // A room's seat can say no pivot, and the words here said a worker
+    // wakes by none; yet one answering any line the session had sent
+    // was let through as an answer and then given a turn as a pivot
+    // (our council 000123, 7 December 2026). It is an answer as any
+    // other is: a turn only where what it answers is a question the
+    // session asked.
+    #[test]
+    fn a_worker_wakes_a_session_by_a_pivot_only_as_an_answer_to_its_question() {
+        let parked = Parked {
+            session: "s1".to_owned(),
+            addresses: vec!["SAK9FZ".to_owned()],
+            wake: PathBuf::from("/nowhere/s1.wake"),
+        };
+        let pivot = json!({"from": "KESTREL", "to": ["@SAK9FZ"], "intent": "pivot", "re": "m1"});
+        let worker = |sent: &str| {
+            let sent = json!({"from": "SAK9FZ", "intent": sent});
+            worker_gives_turn(&pivot, &parked, &[], |_| Some(sent.clone()))
+        };
+        assert!(!worker("fyi"), "never a pivot answering news it sent");
+        assert!(!worker("hold"), "nor one answering a hold it sent");
+        assert!(worker("question"), "an answer to a question it asked");
+    }
+
+    /// The presence of the session answering to `address` on skiff,
+    /// saying `leader` leads it where one does.
+    fn presence_of(address: &str, leader: Option<&str>) -> Presence {
+        let session = format!("s-{address}");
+        let mut body = json!({"session": session, "addresses": [address]});
+        if let Some(leader) = leader {
+            body["orchestratedBy"] = json!(leader);
+        }
+        Presence {
+            session,
+            body: std::sync::Arc::new(body),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        }
+    }
+
+    // KP0L6A, 7 December 2026 (68ecf181): a parked session that leads
+    // others has no next turn coming to read their news at, so its
+    // harness wakes it for news or a finding a session it leads puts
+    // to its address. A link that carried such a line in woke it only
+    // where the line answered one it had sent, and since that day only
+    // where it answered a question: an orchestrator parked on one
+    // machine slept on what its sessions on another landed.
+    #[test]
+    fn a_parked_session_is_woken_for_news_a_session_it_leads_puts_to_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
+        let wake = park_one(&park, &wakes, "s1", "SAK9FZ");
+        let presences = [
+            presence_of("TERN01", Some("SAK9FZ")),
+            presence_of("WREN01", Some("OSPREY")),
+            presence_of("GULL01", None),
+        ];
+        let now = jiff::Timestamp::now();
+        let line = |from: &str, to: &str, intent: &str, at: jiff::Timestamp| json!({"id": "m2", "from": from, "to": [to], "intent": intent, "at": at.to_string()});
+        let woken = |message: &Value, worker: Option<usize>| {
+            let (woken, left) = wake_for(&park, None, "m2", message, &presences, |_| None, worker);
+            assert_eq!(left, 0, "none is left for want of a wake: {message}");
+            let written = wake.exists();
+            if written {
+                fs::remove_file(&wake).expect("the wake is taken away");
+            }
+            assert_eq!(written, woken == ["s1"], "its file says what was woken");
+            written
+        };
+        let old = now - jiff::SignedDuration::from_mins(61);
+        for worker in [None, Some(WORKER_WAKES)] {
+            for intent in ["fyi", "finding"] {
+                assert!(
+                    woken(&line("TERN01", "@SAK9FZ", intent, now), worker),
+                    "a {intent} a session it leads puts to it, from a worker's link or not"
+                );
+                assert!(
+                    !woken(&line("WREN01", "@SAK9FZ", intent, now), worker),
+                    "never a {intent} of a session another leads"
+                );
+                assert!(
+                    !woken(&line("GULL01", "@SAK9FZ", intent, now), worker),
+                    "nor of one that says none leads it"
+                );
+                assert!(
+                    !woken(&line("HERON1", "@SAK9FZ", intent, now), worker),
+                    "nor of one whose presence isn't held here"
+                );
+                assert!(
+                    !woken(&line("TERN01", "#all", intent, now), worker),
+                    "nor a {intent} it wasn't put to by its address"
+                );
+            }
+            assert!(
+                !woken(&line("TERN01", "@SAK9FZ", "fyi", old), worker),
+                "news past its hour has moved on, as its harness reads it"
+            );
+            assert!(
+                woken(&line("TERN01", "@SAK9FZ", "finding", old), worker),
+                "a finding keeps"
+            );
+        }
     }
 
     #[test]

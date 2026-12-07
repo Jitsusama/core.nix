@@ -175,6 +175,10 @@ pub(in crate::node) struct Landed {
     /// The addresses it went to, lower case.
     to: Vec<String>,
     re: Option<String>,
+    /// Who sent it, where it is news or a finding put to an
+    /// address: such a line gives a turn only to a seat its sender
+    /// says leads it ([`crate::wake::led_gives_turn`]).
+    word_of: Option<String>,
     /// The seats it was judged against, each as it stood then
     /// ([`Seat::key`]), so a look that judges it again, against a
     /// seat the one before didn't hold, judges it against none twice.
@@ -473,21 +477,27 @@ impl<S: Store> Shared<S> {
     /// judged against this machine's sessions: none where this
     /// node's sessions run as its own account, since it wakes none
     /// then, or the line could give no session a turn as a worker's
-    /// link judges one, being no question, hold or answer.
+    /// link judges one, being no question, hold or answer, nor news
+    /// or a finding put to an address, which a seat its sender says
+    /// leads it is woken for.
     pub(in crate::node) fn landed(&self, line: &Message, now: Instant) -> Option<Landed> {
-        let shaped =
-            matches!(line.intent, Some(Intent::Question | Intent::Hold)) || line.re.is_some();
+        let to: Vec<String> = (line.groups.iter())
+            .filter_map(|group| group.as_str().strip_prefix("peer."))
+            .map(str::to_owned)
+            .collect();
+        let word = matches!(line.intent, Some(Intent::Fyi | Intent::Finding)) && !to.is_empty();
+        let shaped = matches!(line.intent, Some(Intent::Question | Intent::Hold))
+            || line.re.is_some()
+            || word;
         let reached = now_ms();
         (self.starts_apart && shaped).then(|| Landed {
             id: line.id.clone(),
             at: now,
             sent: sent_at(&line.id).unwrap_or(reached),
             reached,
-            to: (line.groups.iter())
-                .filter_map(|group| group.as_str().strip_prefix("peer."))
-                .map(str::to_owned)
-                .collect(),
+            to,
             re: line.re.clone(),
+            word_of: word.then(|| line.from.clone()),
             judged: Vec::new(),
         })
     }
@@ -605,14 +615,24 @@ impl<S: Store> Shared<S> {
         // The word of the judgement that last ended and the
         // sessions it set, under one hold of them: a judgement
         // says its word before it lets them go.
-        let (judged, seats) = {
+        let (judged, seats, leaders) = {
             let inner = self.lock();
             let judged = held(&self.rousing.judged).take();
             let seats: Vec<Seat> = (inner.state.each_session())
                 .filter(|session| session.machine == self.machine)
                 .map(Seat::of)
                 .collect();
-            (judged, seats)
+            // Which address each session, here or elsewhere, says
+            // leads it, by each address it goes by.
+            let leaders: HashMap<String, String> = (inner.state.each_session())
+                .filter_map(|session| Some((session, session.orchestrated_by.clone()?)))
+                .flat_map(|(session, leader)| {
+                    let led = Seat::of(session).addresses;
+                    led.into_iter()
+                        .map(move |address| (address, leader.clone()))
+                })
+                .collect();
+            (judged, seats, leaders)
         };
         if let Some((began, whole)) = judged {
             kept.judged = if whole { Judged::Whole } else { Judged::Short };
@@ -623,7 +643,7 @@ impl<S: Store> Shared<S> {
         }
         let mut landed = std::mem::take(&mut kept.pending);
         landed.append(&mut held(&self.rousing.landed));
-        self.owe(kept, &mut landed, &seats, early.then_some(now));
+        self.owe(kept, &mut landed, (&seats, &leaders), early.then_some(now));
         // Judged again at a later look: each that a short reading
         // may have left a seat out for, each that landed since
         // the last judgement began, which a session written since
@@ -678,8 +698,17 @@ impl<S: Store> Shared<S> {
     /// seat from one here all along that a short reading left out,
     /// so in that time each seat first judged against a line is
     /// owed it from the look, and one that took the line before may
-    /// be started once for nothing.
-    fn owe(&self, kept: &mut Kept, landed: &mut [Landed], seats: &[Seat], early: Option<Instant>) {
+    /// be started once for nothing. News or a finding put to a
+    /// seat's address gives it a turn only where its sender says, by
+    /// `leaders`, that the seat leads it.
+    fn owe(
+        &self,
+        kept: &mut Kept,
+        landed: &mut [Landed],
+        (seats, leaders): (&[Seat], &HashMap<String, String>),
+        early: Option<Instant>,
+    ) {
+        let now = jiff::Timestamp::now();
         for line in landed {
             let (re, answered, body) = (line.re.clone(), OnceCell::new(), OnceCell::new());
             let earlier = |id: &str| {
@@ -702,6 +731,14 @@ impl<S: Store> Shared<S> {
                 if !named && answers() != Some(true) {
                     continue;
                 }
+                let leader = (line.word_of.as_deref())
+                    .and_then(|from| leaders.get(from))
+                    .filter(|leader| named && seat.goes_by(leader));
+                // Most lines put to a seat are news of a session it
+                // doesn't lead, which gives no turn: no body is read.
+                if line.word_of.is_some() && line.re.is_none() && leader.is_none() {
+                    continue;
+                }
                 let Some(body) = body.get_or_init(|| self.store.message(&line.id)) else {
                     break;
                 };
@@ -710,7 +747,9 @@ impl<S: Store> Shared<S> {
                     addresses: seat.addresses.clone(),
                     wake: std::path::PathBuf::new(),
                 };
-                let gives = crate::wake::worker_gives_turn(body, &as_parked, &seat.groups, earlier);
+                let leader = leader.map(String::as_str);
+                let gives = crate::wake::worker_gives_turn(body, &as_parked, &seat.groups, earlier)
+                    || crate::wake::led_gives_turn(body, &as_parked, leader, now);
                 if gives && !kept.record(&self.held).knows(&seat.session, &line.id) {
                     let at = early.unwrap_or(line.at);
                     kept.owe(&self.held, &seat.session, line, at);
