@@ -3105,7 +3105,10 @@ Three seams shape a link:
   meanwhile, or when another machine passed the worker's word on
   before the worker said it here itself: where this node heard what
   it holds is no part of its words. One said back as this node tells
-  what it holds, the label it keeps it by and all, is let go as any
+  what it holds, the label it keeps it by and all, where either end
+  heard it and a null `omni` apart, or a word said on this machine
+  that comes back under the label a room beside it keeps it by, as an
+  older room says a sibling's word back to it, is let go as any
   other words under its id are, and the log names the first, with
   whose word it is kept as, and counts those that follow within ten
   minutes. The count is said with the next such line; or by itself

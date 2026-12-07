@@ -5551,12 +5551,15 @@ impl<S: Store> End<S> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
+            // Read before the mark is struck: a word this machine heard
+            // over a link is no word said here, whatever label it lacks.
+            let here = (!heard_over_a_link(&held)).then_some(self.here.as_str());
             let held = unmarked(held);
             if held == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
             let cant = "which a worker can't write over";
-            return Some(if held == unmarked(body.clone()) {
+            return Some(if said_back(&held, body, here) {
                 Untaken::SaidBack(format!(
                     "{other} said {id} back as it was told it, kept here as {whose}, {cant}"
                 ))
@@ -11791,6 +11794,35 @@ fn unmarked(mut body: Value) -> Value {
         said.remove(HEARD_FROM);
     }
     body
+}
+
+/// Whether `body` is the message kept here as `held` said back: the
+/// same words, where either end heard them ([`HEARD_FROM`]) and a
+/// null `omni` apart, which [`said_on_worker`] strikes as a word is
+/// kept; or, where `held` is a word said on this machine, `here`,
+/// those words under the label a room beside it keeps them by. An
+/// older room says a sibling's word back to it so, and read as other
+/// words that was a line each on the room whose session said it
+/// (round council-20261207T050209167-000063, F1, F18, F20). A label
+/// that names another machine than this one is other words, and so
+/// is this machine's own over a word it heard over a link, which is
+/// given no `here`: that says another machine's word was said here
+/// (round council-20261207T053536400-000065, F22, F24, F32, F36). A
+/// machine that marks nothing it hears ([`Homed::marks_heard`]) can't
+/// tell such a word from one said on it, and takes the label for
+/// either.
+fn said_back(held: &Value, body: &Value, here: Option<&str>) -> bool {
+    let plain = |said: &Value| {
+        let mut said = unmarked(said.clone());
+        if let Some(keys) = said.as_object_mut()
+            && keys.get("omni").is_some_and(Value::is_null)
+        {
+            keys.remove("omni");
+        }
+        said
+    };
+    let (held, body) = (plain(held), plain(body));
+    held == body || here.is_some_and(|here| said_on_worker(held, here) == body)
 }
 
 /// Whether this machine heard the message `body` over a link: it is
