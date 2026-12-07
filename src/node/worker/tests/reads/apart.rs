@@ -3,12 +3,19 @@
 //! shares, as the node's own socket answers them, and the builders on
 //! it.
 
+use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::task::Poll;
 use std::time::Duration;
 
 use serde_json::json;
+use tokio::io::{AsyncBufReadExt as _, BufReader, Lines};
+use tokio::net::UnixStream;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::Semaphore;
 
+use super::super::super::reads::{Next, TURNS, turn};
 use super::{client_of, room};
 use crate::declared::Kind;
 use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
@@ -17,9 +24,9 @@ use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
 const PATIENCE: Duration = Duration::from_secs(30);
 
 // A room's sessions reach the node through the worker socket alone,
-// a watch of the cells asking every two seconds, and those answers
-// were still made, and written as JSON, on the thread every
-// link's hearing and sending shares, as the node's own socket's were.
+// and those answers were still made, and written as JSON, on the
+// thread every link's hearing and sending shares, as the node's own
+// socket's were.
 #[tokio::test]
 async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_thread() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -177,4 +184,65 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
             "what was made is kept from a hold that has said strict since: {read}"
         );
     });
+}
+
+/// Whether `waits` is still waiting once it has been asked the once.
+async fn waits_on<T>(waits: std::pin::Pin<&mut impl Future<Output = T>>) -> bool {
+    let mut waits = waits;
+    std::future::poll_fn(|context| Poll::Ready(waits.as_mut().poll(context).is_pending())).await
+}
+
+/// The node's two halves of a connection, and the reader's end of it.
+fn connection() -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf, UnixStream) {
+    let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
+    let (reading, writing) = theirs.into_split();
+    (BufReader::new(reading).lines(), writing, ours)
+}
+
+#[tokio::test]
+async fn a_read_waits_for_a_turn_while_every_turn_is_out() {
+    let turns = Semaphore::new(1);
+    let out = turns.acquire().await.expect("the one turn");
+    let (mut lines, writing, _reader) = connection();
+    let mut next = Next::Unheard;
+    let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+    assert!(waits_on(asked.as_mut()).await, "no turn while it is out");
+    drop(out);
+    assert!(asked.await.is_some(), "its turn, once one is given back");
+}
+
+#[tokio::test]
+async fn a_reader_that_hangs_up_waiting_for_a_turn_waits_no_more() {
+    let turns = Semaphore::new(0);
+    let (mut lines, writing, reader) = connection();
+    let mut next = Next::Unheard;
+    let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+    assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
+    drop(reader);
+    assert!(asked.await.is_none(), "and takes no turn once it is gone");
+    assert_eq!(turns.available_permits(), 0, "none was there to take");
+}
+
+// The turns are the node's, one set for every connection: with three
+// of the four out, the one left is out too as an answer's line begins.
+#[test]
+fn an_answer_made_apart_holds_one_of_the_nodes_turns_as_it_is_made() {
+    let left = Arc::new(AtomicU32::new(u32::MAX));
+    one_thread_apart().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), Some("\"fence\""));
+        as_a_line_begins_apart({
+            let left = left.clone();
+            move || {
+                let free = u32::try_from(TURNS.available_permits()).unwrap_or(u32::MAX);
+                left.store(free, Ordering::SeqCst);
+            }
+        })
+        .await;
+        let _out = TURNS.acquire_many(3).await.expect("three of the turns");
+        let reader = client_of(&room);
+        let read = on_a_thread(move || reader.patient(PATIENCE).ask(&json!("Machines"))).await;
+        assert!(read["Ok"]["Machines"].is_array(), "{read}");
+    });
+    assert_eq!(left.load(Ordering::SeqCst), 0, "turns left as it was made");
 }

@@ -26,9 +26,9 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use tokio::io::{AsyncWriteExt as _, BufReader, Lines};
+use tokio::io::{AsyncWriteExt as _, BufReader, Interest, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::sync::watch;
+use tokio::sync::{Semaphore, SemaphorePermit, watch};
 
 use super::super::{BUILDER, Counts, Shared, Vouched, as_line, formed, team, woven, write};
 use super::own;
@@ -266,9 +266,93 @@ pub(super) fn told(line: String) {
     recent.push_back((line, Instant::now()));
 }
 
+/// How many reads of the sessions or the machines are in the making at
+/// once across every connection here. Each is made on a thread the
+/// node's other blocking work shares, for a process of the sessions'
+/// account, so a burst of them takes turns rather than a thread each,
+/// as the gets and lists a read of the cells asks do.
+const READS_AT_ONCE: usize = 4;
+
+/// The turns [`READS_AT_ONCE`] gives out.
+pub(super) static TURNS: Semaphore = Semaphore::const_new(READS_AT_ONCE);
+
+/// What a reader has sent since its last ask, heard while that ask
+/// waited its turn.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) enum Next {
+    /// Nothing, as far as has been heard.
+    #[default]
+    Unheard,
+    /// Its next ask, kept until this one is answered.
+    Asked(String),
+    /// No more: it ended its sending, and reads on.
+    Ended,
+}
+
+/// A turn of `turns` for the reader on `lines`, or none once it has
+/// hung up, which leaves its place to the next. It is listened to while
+/// it waits, and what it sends then is kept in `next`. One that only
+/// ended its sending, which `writing` tells apart, still waits its
+/// turn; so does one that has sent its next ask, whose hanging up after
+/// that goes unheard until its answer is written.
+pub(super) async fn turn<'turns>(
+    turns: &'turns Semaphore,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+    writing: &OwnedWriteHalf,
+    next: &mut Next,
+) -> Option<SemaphorePermit<'turns>> {
+    while *next == Next::Unheard {
+        tokio::select! {
+            // Heard first, so a reader gone by the time a turn is free
+            // takes none.
+            biased;
+            heard = lines.next_line() => match heard {
+                Ok(Some(line)) => *next = Next::Asked(line),
+                Ok(None) if reads_on(writing).await => *next = Next::Ended,
+                Ok(None) | Err(_) => return None,
+            },
+            turn = turns.acquire() => return turn.ok(),
+        }
+    }
+    turns.acquire().await.ok()
+}
+
+/// Whether the far end of `writing` still reads what is written to it,
+/// having ended its own sending and no more.
+async fn reads_on(writing: &OwnedWriteHalf) -> bool {
+    writing
+        .ready(Interest::WRITABLE)
+        .await
+        .is_ok_and(|ready| !ready.is_write_closed())
+}
+
+/// The line that answers `request`, made apart in its turn of
+/// [`TURNS`]; none where its reader hung up waiting for one ([`turn`]).
+async fn in_turn<S: Store>(
+    node: &Shared<S>,
+    request: Request,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+    writing: &OwnedWriteHalf,
+    next: &mut Next,
+) -> Option<std::io::Result<Vec<u8>>> {
+    let _turn = turn(&TURNS, lines, writing, next).await?;
+    Some(node.line_apart(request).await)
+}
+
+/// What a connection that read hears once its hold's session has said
+/// strict.
+fn strict_since(held: &str) -> Reply {
+    Reply::Err(format!(
+        "{held} runs in the strict fence, as its session has said since this connection \
+         opened, so it reads its own machine's cells alone"
+    ))
+}
+
 /// Answers the read `first` opens with, and each after it on `lines`,
 /// for the process `asker` names, until it hangs up or asks anything else; one that
-/// may not read the realm is refused once and hung up on.
+/// may not read the realm is refused once and hung up on. The sessions
+/// and the machines are made in their turn ([`in_turn`]), and nothing
+/// made is sent to a hold that has said strict since ([`still`]).
 pub(super) async fn keep<S: Store>(
     first: First,
     shared: &Shared<S>,
@@ -322,34 +406,46 @@ pub(super) async fn keep<S: Store>(
         unfenced: None,
         sprouted_from: None,
     }));
+    let mut next = Next::Unheard;
     loop {
         // The sessions and the machines are made, and written as
         // JSON, apart from the thread this runs on, which every link's
         // hearing and sending shares, as the node's own socket answers
         // them ([`Shared::line_apart`]): a room's sessions ask here
-        // alone, a watch of the cells every two seconds.
+        // alone.
         let line = match read {
-            Wire::Sessions => node.line_apart(Request::Sessions).await,
-            Wire::Machines => node.line_apart(Request::Machines).await,
-            Wire::Builders => as_line(&node.answer(Request::Builders)),
-            Wire::Place(work) => as_line(&node.place_asked(&work, Counts::Never).await),
+            Wire::Sessions => {
+                in_turn(&node, Request::Sessions, &mut lines, &writing, &mut next).await
+            }
+            Wire::Machines => {
+                in_turn(&node, Request::Machines, &mut lines, &writing, &mut next).await
+            }
+            Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
+            Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
         };
-        let Ok(line) = line else {
+        let Some(Ok(line)) = line else {
             return;
         };
+        // Asked again now the answer is made: its hold's session may
+        // have said strict while it was, apart from this thread.
+        if !still(shared, &held, kind) {
+            let _ = write(&mut writing, &strict_since(&held)).await;
+            return;
+        }
         if writing.write_all(&line).await.is_err() {
             return;
         }
-        let Ok(Some(line)) = lines.next_line().await else {
-            return;
+        let line = match std::mem::take(&mut next) {
+            Next::Asked(line) => line,
+            Next::Ended => return,
+            Next::Unheard => match lines.next_line().await {
+                Ok(Some(line)) => line,
+                Ok(None) | Err(_) => return,
+            },
         };
         read = match serde_json::from_str(&line) {
             Ok(_) if !still(shared, &held, kind) => {
-                let refused = Reply::Err(format!(
-                    "{held} runs in the strict fence, as its session has said since this \
-                     connection opened, so it reads its own machine's cells alone"
-                ));
-                let _ = write(&mut writing, &refused).await;
+                let _ = write(&mut writing, &strict_since(&held)).await;
                 return;
             }
             Ok(read) => read,
