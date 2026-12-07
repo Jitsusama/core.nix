@@ -294,3 +294,61 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
         "agents may start again: {asked}"
     );
 }
+
+/// Every Rust file under `dir`, and under each folder in it.
+fn rust_files(dir: &Path, into: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).expect("a folder of the crate") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            rust_files(&path, into);
+        } else if path.extension().is_some_and(|kind| kind == "rs") {
+            into.push(path);
+        }
+    }
+}
+
+// On 7 December 2026 a change said it had a shell write every stand-in
+// and reached two of ten: each test wrote its own, so nothing said
+// which were left. One file writes them all now, and this holds it so.
+#[test]
+fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    rust_files(&root.join("src"), &mut files);
+    rust_files(&root.join("tests"), &mut files);
+    // Spelled apart, so this file holds none of them.
+    let by_a_shell = ["chmod", " 755"].concat();
+    let by_the_test = [
+        ["Permissions", "Ext"].concat(),
+        ["OpenOptions", "Ext"].concat(),
+        ["set_", "permissions"].concat(),
+    ];
+    let named = |path: &PathBuf| {
+        path.strip_prefix(root)
+            .expect("a file of the crate")
+            .to_string_lossy()
+            .into_owned()
+    };
+    let holding = |words: &[String]| -> Vec<String> {
+        files
+            .iter()
+            .filter(|path| {
+                let text = fs::read_to_string(path).expect("a Rust file reads");
+                words.iter().any(|word| text.contains(word.as_str()))
+            })
+            .map(named)
+            .collect()
+    };
+    assert_eq!(
+        holding(&[by_a_shell]),
+        ["tests/shell_written/mod.rs"],
+        "a stand-in is written by the one file that has a shell write it"
+    );
+    // The pause's test shuts a notes folder to see a write refused; it
+    // makes nothing runnable.
+    assert_eq!(
+        holding(&by_the_test),
+        ["tests/pause/held.rs"],
+        "no test sets a file's mode itself, as one writing its own stand-in must"
+    );
+}

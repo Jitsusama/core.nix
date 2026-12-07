@@ -170,7 +170,11 @@ fn hour() -> Help {
             "--open-work PATH|none",
             "the file of open work and asks no live session carries, asked of when unread",
         )
-        .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
+        .exit(
+            Exit::Usage,
+            "a flag it doesn't take, one with no value, or a word after --open-work that \
+             is neither a path from the root nor `none`",
+        )
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
 

@@ -31,7 +31,10 @@ impl Sweep {
     }
 
     /// Files what the hour reads `hours` after [`NOW`], which is 15
-    /// January 2027 at 08:00 UTC, and asks; the questions sent.
+    /// January 2027 at 08:00 UTC, and asks; the questions sent, each
+    /// stamped forty seconds after its hour began, as a question is
+    /// stamped when it is sent: stamped at the hour's start, the day's
+    /// asks came back an hour sooner than they do on a machine.
     fn hour(&self, ledger: &mut Vec<Entry>, hours: i64) -> Vec<Message> {
         let now = NOW + hours * 3600;
         let date = if hours < 16 {
@@ -41,8 +44,21 @@ impl Sweep {
         };
         let kept = uncarried::Source::File(self.path());
         let read = uncarried::read(&kept, true, now, "KEEPER");
-        file_and_ask(ledger, &read, date, now)
+        asks(file(ledger, &read, date, now))
+            .into_iter()
+            .map(|(owner, text)| {
+                let question = message(now + 40, "CADENCE", &owner, None, &text);
+                crate::hour::put::mark_asked(ledger, &owner, now, &question.id);
+                question
+            })
+            .collect()
     }
+}
+
+/// The sweep's one line in `ledger`.
+fn line(ledger: &[Entry]) -> &Entry {
+    assert_eq!(ledger.len(), 1, "the sweep's stops made a second line");
+    &ledger[0]
 }
 
 /// Held to a fix shown, the ask of the open-work counts gone unread
@@ -108,11 +124,15 @@ fn the_open_work_counts_ask_names_its_file_closes_on_a_read_and_asks_at_the_next
 }
 
 /// A file that flaps by the hour would ask its keeper twelve times a
-/// day, so a day's stops are asked of three times. And an hour sent by
-/// hand with no word of the file made no line, which read as a machine
-/// that names none and closed the ask while the sweep was still stopped.
+/// day, so a day's stops are asked of three times. The stop after those
+/// was filed nowhere: three closes in a morning left the sweep stopped
+/// for the rest of the day with no line open and no word on the card. It
+/// is owed, its line open, and asked of the hour the first ask's day is
+/// out. And an hour sent by hand with no word of the file made no line,
+/// which read as a machine that names none and closed the ask while the
+/// sweep was still stopped.
 #[test]
-fn a_days_stops_are_asked_of_three_times_and_an_hour_told_nothing_closes_no_ask() {
+fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees() {
     let (sweep, mut ledger) = (Sweep::new(), Vec::new());
     // No file at 08:00; written at 09:59, 13:59 and 17:59, and read the
     // minute after; three hours on from each write, its counts are stale.
@@ -137,17 +157,44 @@ fn a_days_stops_are_asked_of_three_times_and_an_hour_told_nothing_closes_no_ask(
         [(0, 1), (2, 0), (5, 1), (6, 0), (9, 1), (10, 0), (13, 0)],
         "each stop after a read wasn't asked of once, or a fourth in the day was"
     );
-    // The one line reopened at the second and third stops alone.
+    // The fourth stop is owed: the one line is open again, says it was
+    // asked of no one, and holds the day's three questions and no more,
+    // though a question went to its keeper that hour for another line.
+    let another = message(NOW + 13 * 3600 + 40, "CADENCE", "KEEPER", None, "another");
+    crate::hour::put::mark_asked(&mut ledger, "KEEPER", NOW + 13 * 3600, &another.id);
+    let fourth = line(&ledger);
     assert!(
-        ledger.len() == 1 && ledger[0].reopened == 2 && !ledger[0].open,
-        "the day's fourth stop was filed, or a read left the ask open: {ledger:?}"
+        fourth.open
+            && fourth.unasked == Some(NOW + 13 * 3600)
+            && fourth.reopened == 3
+            && fourth.asked.len() == 3
+            && fourth.words.ends_with("so owed and not asked again"),
+        "the day's fourth stop left no line open, or was marked asked: {ledger:?}"
     );
-    // A day after the first ask, the sweep still stopped, it is asked of.
+    // Still stopped through the day: owed each hour, asked of no one, and
+    // due a day on from each, so it goes late to nobody before its ask.
+    for hours in [14, 23] {
+        let asked = sweep.hour(&mut ledger, hours);
+        let owed = line(&ledger);
+        assert!(
+            asked.is_empty() && owed.open && owed.due == NOW + (hours + 24) * 3600,
+            "a stop past the day's asks was asked of at {hours} h, or left to go late: \
+             {asked:?} in {ledger:?}"
+        );
+    }
+    // A day after the first ask's hour, the sweep still stopped, it is
+    // asked of, and the line says no more that it was asked of no one.
     let next = sweep.hour(&mut ledger, 24);
+    let asked = line(&ledger);
     assert!(
-        next.len() == 1 && next[0].text.contains("14 h 01 min old"),
+        next.len() == 1
+            && next[0].text.contains("14 h 01 min old")
+            && asked.open
+            && asked.unasked.is_none()
+            && asked.asked.len() == 4
+            && !asked.words.contains("not asked again"),
         "a sweep stopped into the next day wasn't asked of once the first ask's day was \
-         out: {next:?}"
+         out: {next:?} in {ledger:?}"
     );
     // An hour sent by hand, told nothing of the file, closes nothing.
     let (untold, later) = (uncarried::Source::Untold, NOW + 25 * 3600);
@@ -165,5 +212,31 @@ fn a_days_stops_are_asked_of_three_times_and_an_hour_told_nothing_closes_no_ask(
     assert!(
         unkept.is_empty() && ledger.iter().all(|e| !e.open),
         "an ask of counts no file is named for stayed open: {ledger:?}"
+    );
+}
+
+/// The line of an hour sent by hand and told nothing of the file is
+/// unjudged, so it asks no one: with an ask open, as above, nothing
+/// could show it asking again. Here the ask closed on a read first.
+#[test]
+fn an_hour_told_nothing_of_the_file_asks_no_one_where_no_ask_is_open() {
+    let (sweep, mut ledger) = (Sweep::new(), Vec::new());
+    assert_eq!(
+        sweep.hour(&mut ledger, 0).len(),
+        1,
+        "the stop wasn't asked of"
+    );
+    sweep.writes("2027-01-15T09:59:00Z");
+    assert!(
+        sweep.hour(&mut ledger, 2).is_empty() && !line(&ledger).open,
+        "the ask stayed open on a read: {ledger:?}"
+    );
+    let later = NOW + 3 * 3600;
+    let by_hand = uncarried::read(&uncarried::Source::Untold, true, later, "KEEPER");
+    let told = file(&mut ledger, &by_hand, "2027-01-15", later);
+    assert!(
+        by_hand.len() == 1 && told.is_empty() && !line(&ledger).open,
+        "an hour told nothing of the counts' file asked of them, or opened their line: \
+         {told:?} in {ledger:?}"
     );
 }

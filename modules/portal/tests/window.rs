@@ -653,6 +653,37 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     });
 }
 
+#[test]
+fn with_no_cell_named_it_opens_on_the_one_whose_turn_was_last_of_those_that_stand_alike() {
+    let turned = |address: &str, title: &str, at: &str| {
+        let mut said = cell(address, title, "moving");
+        said["usage"] = json!({ "last_turn": at });
+        said
+    };
+    // By name the gate would be first, and by the letters of what each
+    // said too, a whole second sorting after its parts; the mirror's
+    // turn was the later.
+    let cells = json!([
+        turned(
+            "GATE01",
+            "π - Gate on a Room - core.nix",
+            "2026-12-07T04:10:00Z"
+        ),
+        turned(
+            "MIRROR",
+            "π - The Mirror Builds - world",
+            "2026-12-07T04:10:00.500Z"
+        ),
+    ]);
+    let running = asked(&[], cells, two_sessions_and_one_gone(), None);
+    running.until("the finder over the cell whose turn was last", |rows| {
+        rows[0] == "the mirror"
+            && rows
+                .iter()
+                .any(|row| row.trim_start().starts_with("Cells "))
+    });
+}
+
 /// Runs `portal --hold gate room`, as the launcher's row runs it but
 /// with the cell named, the cell joined by a shell running `script`.
 fn held(script: &str) -> Running {

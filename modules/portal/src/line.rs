@@ -65,8 +65,8 @@ pub struct Says<'a> {
     /// count now.
     pub wanting: Option<(usize, usize)>,
     /// Where the cell shown stands among those that need him, counted
-    /// from one in the order the finder lists them; none where it
-    /// isn't one of them.
+    /// from one by name, the order next goes through them in; none
+    /// where it isn't one of them.
     pub place: Option<usize>,
     /// The chord that opens the next cell that needs him from inside a
     /// cell, and the verb it does, as the line names them at rest.

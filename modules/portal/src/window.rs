@@ -483,8 +483,8 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Where the cell shown stands among those that need Joel, counted
-    /// from one in the order the finder lists them and next goes
-    /// through them, none where it isn't one; and whether another of
+    /// from one by name, the order next goes through them in and no
+    /// turn taken changes, none where it isn't one; and whether another of
     /// them is left that next could show, which a cell that couldn't
     /// be opened when last asked for isn't until it opens. Neither is
     /// known while the node isn't answering.
@@ -2183,6 +2183,98 @@ mod tests {
             !opened.rows().iter().any(|row| row.contains("MIRROR")),
             "a cell the node dropped is still listed"
         );
+    }
+
+    /// A cell as the node says one that last took a turn at a minute
+    /// of the fourth hour of a day.
+    fn turned(address: &str, name: &str, standing: &str, minute: u8) -> Value {
+        let mut said = says(address, name, standing);
+        said["usage"] = json!({"last_turn": format!("2026-12-07T04:{minute:02}:00.000Z")});
+        said
+    }
+
+    #[test]
+    fn a_list_keeps_the_order_it_floated_in_as_cells_take_turns_until_he_types() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let hears = |opened: &mut Opened, cells: Value| {
+            let heard = Told::Node(Heard::Answer(json!({"changed": cells})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let both = json!([
+            turned("GATE01", "Gate on a Room", "moving", 10),
+            turned("ROOMS1", "Rooms Link to Rooms", "moving", 20),
+        ]);
+        hears(&mut opened, both);
+        opened.finds();
+        let listed = |opened: &Opened| -> Vec<String> {
+            let rows = opened.rows();
+            // A cell that needs him has the theme's mark before it.
+            let unmarked = |row: &String| row.trim().trim_start_matches("W ").to_owned();
+            let named = |row: &String| unmarked(row).chars().take(5).collect();
+            rows[5..8].iter().map(named).collect()
+        };
+        // The mirror needs him; of the two moving, the rooms' turn was
+        // the later, which isn't how their names would place them.
+        let floated = ["The M", "Rooms", "Gate "];
+        assert_eq!(listed(&opened), floated);
+        let later = json!([turned("GATE01", "Gate on a Room", "moving", 30)]);
+        hears(&mut opened, later);
+        assert_eq!(listed(&opened), floated, "a turn moved the list under him");
+        opened.press(KeyCode::Down, KeyModifiers::NONE);
+        assert_eq!(
+            listed(&opened),
+            floated,
+            "moving along the list laid it anew"
+        );
+        // Typed into, it is laid by the turns taken since.
+        opened.press(KeyCode::Char('o'), KeyModifiers::NONE);
+        assert_eq!(listed(&opened), ["The M", "Gate ", "Rooms"]);
+        // And a list floated again is laid as the cells now stand.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let again = json!([turned("ROOMS1", "Rooms Link to Rooms", "moving", 40)]);
+        hears(&mut opened, again);
+        opened.finds();
+        assert_eq!(listed(&opened), floated);
+    }
+
+    #[test]
+    fn next_goes_round_the_cells_that_need_him_by_name_whatever_turns_they_take() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let hears = |opened: &mut Opened, cells: Value| {
+            let heard = Told::Node(Heard::Answer(json!({"changed": cells})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // By the turns they took the mirror would come before the
+        // lanes; by name the lanes are next after the gate, shown.
+        let named = [
+            ("NEARBY", "Lanes Are Woven"),
+            ("MIRROR", "The Mirror Builds"),
+            ("UNSAID", "A Cell That Said No Turn"),
+            ("NEARBY", "Lanes Are Woven"),
+        ];
+        let cells = json!([
+            turned("GATE01", "Gate on a Room", "moving", 50),
+            turned("MIRROR", "The Mirror Builds", "needs-you", 30),
+            turned("NEARBY", "Lanes Are Woven", "needs-you", 20),
+            says("UNSAID", "A Cell That Said No Turn", "needs-you"),
+        ]);
+        hears(&mut opened, cells);
+        for (minute, (next, name)) in (51..).zip(named) {
+            opened.leads('n');
+            assert_eq!(opened.asked(), [format!("join {next}")]);
+            let script = format!("echo at {next}; sleep 30");
+            opened.hears_joined(next, &script);
+            opened.until(&format!("at {next}"));
+            // He answers the cell shown, which is then the one whose
+            // turn was last and needs him still: an order by turns
+            // would start over from it and never reach the third.
+            hears(
+                &mut opened,
+                json!([turned(next, name, "needs-you", minute)]),
+            );
+        }
     }
 
     #[test]

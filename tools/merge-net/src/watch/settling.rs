@@ -252,6 +252,9 @@ pub struct Settler<'a> {
     /// Whether a net leaves, so a write not yet begun waits behind it.
     leaving: AtomicBool,
     first_error: Mutex<Option<String>>,
+    /// Each failure of a held test owed to its hold (`owe`): a test and
+    /// the head it failed at.
+    unwritten: Mutex<Vec<(String, String)>>,
 }
 
 impl<'a> Settler<'a> {
@@ -264,6 +267,7 @@ impl<'a> Settler<'a> {
             writing: Mutex::new(()),
             leaving: AtomicBool::new(false),
             first_error: Mutex::new(None),
+            unwritten: Mutex::new(state.unwritten()),
         }
     }
 
@@ -381,13 +385,63 @@ impl<'a> Settler<'a> {
             .any(|kind| self.state.found(kind, check, merge))
     }
 
-    /// Run `write` while nothing else writes the hold.
+    /// Keep that `test`, held, failed again at `head`, for whatever
+    /// writes the hold next to write there first (`pay`). A round that
+    /// finds the write taken waits on no settle for it, and where a test
+    /// last failed guards every clear of its hold: left unwritten, it let
+    /// a run handed earlier, and taken up late at a head between the two,
+    /// clear the hold with its pass. It is kept on disk too, so a net
+    /// that leaves before the next write hands it to the build after.
+    pub fn owe(&self, test: &str, head: &str) {
+        let mut unwritten = lock(&self.unwritten);
+        let owed = (test.to_owned(), head.to_owned());
+        if unwritten.contains(&owed) {
+            return;
+        }
+        unwritten.push(owed);
+        self.keep_owed(&unwritten);
+    }
+
+    /// Write each failure owed to its hold, as the hold's one writer.
+    /// One whose write fails stays owed, and that is said.
+    fn pay(&self) {
+        let mut unwritten = lock(&self.unwritten);
+        if unwritten.is_empty() {
+            return;
+        }
+        unwritten.retain(|(test, head)| {
+            failed_again(self.world, self.state, test, head)
+                .inspect_err(|why| {
+                    self.state.say(&format!(
+                        "that {test} failed again at {} stays unwritten to its hold: {why}",
+                        short(head)
+                    ));
+                })
+                .is_err()
+        });
+        self.keep_owed(&unwritten);
+    }
+
+    /// Keep what is owed on disk, saying so where it can't be.
+    fn keep_owed(&self, unwritten: &[(String, String)]) {
+        if let Err(why) = self.state.set_unwritten(unwritten) {
+            self.state.say(&format!(
+                "what is owed the holds isn't kept for the build after this one: {why}"
+            ));
+        }
+    }
+
+    /// Run `write` while nothing else writes the hold, once what is owed
+    /// the holds is written (`owe`).
     pub fn write<R>(&self, write: impl FnOnce() -> R) -> R {
         while self.leaving() {
             look_again();
         }
         let _writing = lock(&self.writing);
-        self.state.writing(write)
+        self.state.writing(|| {
+            self.pay();
+            write()
+        })
     }
 
     /// Run `write` unless a settle is writing the hold, for what a round
@@ -406,7 +460,10 @@ impl<'a> Settler<'a> {
             Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(std::sync::TryLockError::WouldBlock) => return None,
         };
-        Some(self.state.writing(write))
+        Some(self.state.writing(|| {
+            self.pay();
+            write()
+        }))
     }
 
     /// How many searches run side by side: what the room the net's count
@@ -590,9 +647,19 @@ impl<'a> Settler<'a> {
         let failed_at = last_failed(&hold).unwrap_or(head);
         // A run handed before a later round wrote where the test failed
         // since is taken up at a head from before that one, where a pass
-        // clears nothing and a failure is written nowhere.
-        if same_drv(world, newest, failed_at, test) || !holds_the_break(world, state, &hold, newest)
-        {
+        // clears nothing and a failure is written nowhere. Git is asked
+        // first, which costs no evaluation, and the run let go is said:
+        // while it waited no other was handed for its test.
+        if !holds_the_break(world, state, &hold, newest) {
+            state.say(&format!(
+                "{test}'s run at {} is let go unrun, as its hold says it failed at {} since, \
+                 or git doesn't place the two",
+                short(newest),
+                short(failed_at)
+            ));
+            return self.let_go(test, || Ok(()));
+        }
+        if same_drv(world, newest, failed_at, test) {
             return self.let_go(test, || Ok(()));
         }
         match attempt(world, state, newest, test) {

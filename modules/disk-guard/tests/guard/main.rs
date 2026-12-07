@@ -92,8 +92,8 @@ mod state;
 mod steps;
 mod store_roots;
 mod survey;
+mod survey_commands;
 mod survey_trees;
-mod survey_unoffered;
 #[cfg(target_os = "linux")]
 mod surveying;
 mod telling;
