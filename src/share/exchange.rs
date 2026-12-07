@@ -5561,7 +5561,7 @@ impl Exchange {
         // A worker says so once a file as it takes a quest, so what
         // it holds is written soon and not at each word.
         let mut held = looked.to_change();
-        let again = Ledger::read_again(&self.other, &files);
+        let again = held.ledger.read_again(&self.other, &files);
         if held.ledger.read_by(&self.other, files) {
             held.keep_soon(again)?;
         }
@@ -21818,6 +21818,70 @@ mod tests {
         assert!(
             kept.journey.is_some() && marked(&kept),
             "and the ledger's file holds both"
+        );
+    }
+
+    // Council 000061, 7 December 2026: what made a worker's word
+    // again in another process's ledger kept the word whole, files
+    // this machine never held among them, a thousand words a ledger:
+    // so a worker that padded its word chose how much a node held.
+    #[test]
+    fn a_workers_word_is_made_again_only_of_files_held_as_it_came() {
+        let (skiff, tern) = given_to_tern();
+        let note = "a note\n";
+        skiff.write("attachments/note.md", note);
+        let aged = std::time::SystemTime::now() - Duration::from_secs(3600);
+        for path in ["README.md", "attachments/note.md"] {
+            let file = skiff.places.quests.join(QUEST).join(path);
+            let file = fs::File::options().write(true).open(file).expect("opened");
+            file.set_modified(aged).expect("its time set");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        near.look().expect("skiff looks, and enters the note");
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
+        let key = "record/attachments/note.md".to_owned();
+        let later = "record/attachments/later.md".to_owned();
+        let holds = |text: &str| State {
+            hash: Some(content(text.as_bytes()).hash),
+            ..State::default()
+        };
+        let files = [
+            (key.clone(), holds(note)),
+            (later.clone(), holds("later\n")),
+        ];
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from(files),
+        })
+        .expect("heard");
+        // Another process enters the file tern named and this machine
+        // held none of, and writes the ledger whole.
+        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
+        let mut theirs: Ledger =
+            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger");
+        assert!(
+            !theirs
+                .read
+                .get("tern")
+                .is_some_and(|read| read.contains_key(&key)),
+            "what tern said it holds is held back, not yet in the file"
+        );
+        let entered = Entry {
+            hash: holds("later\n").hash,
+            ..Default::default()
+        };
+        theirs.files.insert(later.clone(), entered);
+        let staged = file.with_extension("json.theirs");
+        fs::write(&staged, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
+        fs::rename(staged, &file).expect("put in its place");
+
+        let held = skiff.places.ledgers().hold(QUEST).expect("held");
+        let read = held.ledger.read.get("tern").expect("what tern holds");
+        assert!(read.contains_key(&key), "the file held as tern named it");
+        assert!(
+            !read.contains_key(&later),
+            "and nothing of one this machine held none of then: {read:?}"
         );
     }
 
