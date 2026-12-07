@@ -371,6 +371,41 @@ fn runs_wanting_one_commit_at_once_evaluate_it_once() {
 }
 
 #[test]
+fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
+    // A keep gives way to gates, but not to one that waits for the
+    // record it evaluates, which holds the gates' lock while it waits.
+    let scratch = Scratch::new("awaited");
+    let path = scratch.join("abc-x86_64-linux.json");
+    let mut waited_on = false;
+    let found = thread::scope(|scope| {
+        kept(&path, || {
+            let other = scope.spawn(|| kept(&path, || panic!("it evaluated again")));
+            // The other run says it waits within moments of starting;
+            // two seconds allow for a loaded machine, and the case
+            // fails rather than waits on where it never says so.
+            waited_on = (0..400).any(|_| {
+                let awaited = crate::gating::awaited();
+                if !awaited {
+                    thread::sleep(std::time::Duration::from_millis(5));
+                }
+                awaited
+            });
+            drop(other);
+            Ok(derivations(&[("a", Some("a.drv"))]))
+        })
+    });
+    assert_eq!(found, Ok(derivations(&[("a", Some("a.drv"))])));
+    assert!(
+        waited_on,
+        "a run waited two seconds for a record this one evaluated and was never seen to"
+    );
+    assert!(
+        !crate::gating::is_awaited(&path),
+        "the record was still seen awaited once the run that waited had it"
+    );
+}
+
+#[test]
 fn an_evaluation_that_fails_keeps_nothing() {
     let scratch = Scratch::new("failed");
     let path = scratch.join("abc-x86_64-linux.json");

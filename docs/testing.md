@@ -95,9 +95,11 @@ one that builds for itself with no builder lent, in one of the four
 turns nix-offload gives its gates there, and keeps nothing on a machine
 that doesn't: on 2026-12-05 the first gate to meet a new main on such a
 machine spent 965 of its 2,142 s evaluating it. Beside a gate on its
-machine a keep evaluates one chunk at a time, since on 2026-12-07 one
-that went eight at once beside two gates took a room to its memory
-limit. A gate whose base no
+machine a keep evaluates one chunk of each kind at a time, since on
+2026-12-07 one that went eight at once beside two gates took a room to
+its memory limit; it keeps its full pace for a gate that waits for the
+very head it evaluates, and what it began before a gate started goes
+on. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
