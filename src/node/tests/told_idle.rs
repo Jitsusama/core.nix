@@ -149,3 +149,45 @@ async fn a_file_that_cant_be_read_is_none_told_and_is_kept_afresh() {
         "which a node started again reads"
     );
 }
+
+// The round on each realm's node keeping its own file (7 December
+// 2026): the one an earlier node kept for every realm was left unread,
+// so the take of that change told each cell once more of every lane
+// still idle, which started a turn in each, as the file is kept to
+// stop.
+#[tokio::test]
+async fn what_an_earlier_node_kept_for_every_realm_is_told_to_no_cell_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let own = dir.path().join("idle-told-work.jsonl");
+    let shared = dir.path().join("idle-told.jsonl");
+    drop(started(dir.path(), &store));
+    assert_eq!(told_idle(&store), 1, "its starter is told of it");
+    // As an earlier node left it: one file, whatever the realm.
+    fs::rename(&own, &shared).expect("moved");
+    let earlier = fs::read(&shared).expect("read");
+
+    let again = started(dir.path(), &store);
+    assert_eq!(
+        told_idle(&store),
+        1,
+        "what the earlier node told, this one tells no cell again"
+    );
+
+    // It runs a turn and sits idle afresh: another stretch.
+    lane_idle(&store, 31);
+    again.read_sessions();
+    again.tell_idle();
+    assert_eq!(told_idle(&store), 2, "which it is told of as ever");
+    let kept = fs::read_to_string(&own).unwrap_or_default();
+    assert_eq!(
+        kept.lines().count(),
+        2,
+        "both stretches are kept in the realm's own file from there on: {kept:?}"
+    );
+    assert_eq!(
+        fs::read(&shared).expect("read"),
+        earlier,
+        "and the earlier file is never written"
+    );
+}
