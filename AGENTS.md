@@ -67,7 +67,8 @@ How this repository keeps Joel's repository standard:
   A merge goes only through `scripts/merge-gate.sh`, main's own copy,
   which refuses a head that doesn't hold main as it is now, or that
   lacks any check a merge waits for, kept as passed at that very
-  commit: every Linux check but the release builds and their tests
+  commit and built from the flake at its root, never one in a folder
+  it brings: every Linux check but the release builds and their tests
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. The
   tests a change can break are its writer's to run before it merges,
@@ -76,9 +77,11 @@ How this repository keeps Joel's repository standard:
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
-  sha, about 16 minutes on a shared room. Start it beside the checks
-  at the tip: the gate says what it owes first, before whatever else
-  the tip lacks. A head never changes, so
+  sha, about 16 minutes on a shared room. Start it at the head before
+  the tip is made, and make the tip once the tests are within a few
+  minutes of their end: a pass of the checks at a tip carries for
+  fifteen minutes, which the tests outlast. The gate says what a tip
+  owes of them before the checks it lacks. A head never changes, so
   that pass stands however main moves; a folder joins `src/share`
   there once a red at main is traced to it.
   Those four are built on main right after it lands, and no lock in

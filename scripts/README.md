@@ -48,11 +48,16 @@ Programs run beside the repository rather than built into the command:
   are read before the pass, so a count raised under main's own reader
   ends 1 however old the pass, and one raised under a reader the head
   brings ends 3, as only checks built at it say what that reader
-  sees. However it is asked, an end the gate didn't choose is no
+  sees. A tip made again whose head owes the tests a change under
+  `src/share` waits for ends 1 too, told to build them at the head and
+  make the train again. A check counts as passed only as built from
+  the flake at the commit's root. However it is asked, an end the gate
+  didn't choose is no
   answer: a command that failed under it, or a copy of it cut short,
   ends 4 where it would have ended 0, 1 or 3, and says it judged
   nothing. So does a git that can't say whether one commit holds
-  another, and one that can write out neither the head's tree nor
+  another, one that fails as a tip's line of merges is read, and one
+  that can write out neither the head's tree nor
   main's: a tree is the head's to mend only where git wrote main's
   beside it. An empty copy still ends well, so the yes is the line
   the gate says of the commit, and `merge-train.sh land` moves main

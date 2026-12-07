@@ -297,7 +297,14 @@ if [[ -n ${passed_at} ]] && ! git cat-file -e "${passed_at}^{commit}" 2> /dev/nu
   git fetch -q origin "${passed_at}"
 fi
 # What the keeper kept as passed at the commit, and which of the checks
-# named aren't among it, left in missing.
+# named aren't among it, left in missing. A check counts only as built
+# from the flake at the commit's root: the keeper's record says which
+# folder's flake a check was built from, and a commit may bring a
+# flake in a folder beside that names a check as it likes and builds
+# nothing. Until the second change after the tests a change under
+# src/share waits for, 7 December 2026, only those tests were held to
+# that, and every other check counted from a flake in any folder, at a
+# tip as at main once landed.
 kept=""
 if [[ -r "${passed}/${sha}" ]]; then
   kept=$(< "${passed}/${sha}")
@@ -307,14 +314,14 @@ lacking() {
   local check
   missing=()
   for check in "$@"; do
-    if ! grep -qF "\"check\":\"checks.${system}.${check}\"" <<< "${kept}"; then
+    if ! grep -qF "\"check\":\"checks.${system}.${check}\",\"dir\":null" <<< "${kept}"; then
       missing+=("checks.${system}.${check}")
     fi
   done
 }
 # Whether a Mac built it, said as a merge and a landing both end.
 mac=0
-if grep -qF '"check":"checks.aarch64-darwin.mycelium"' <<< "${kept}"; then
+if grep -qF '"check":"checks.aarch64-darwin.mycelium","dir":null' <<< "${kept}"; then
   mac=1
 fi
 
@@ -554,7 +561,13 @@ fi
 # any other end of its is git failing. Until the change after the
 # tests a change under src/share waits for, 7 December 2026, each was
 # read as no line, and a tip that owed those tests was refused by
-# choice, told to build them at itself.
+# choice, told to build them at itself. A head that shares no history
+# with what it is laid on is no such line either, and git says so of
+# the two before it is asked to merge them: asked, it refuses ending
+# 128 each time, which until the change after that one ended the gate
+# 4, telling its reader to ask once more of a tip no asking changes.
+# What git says as it fails is left to be read, since it was thrown
+# away while every failure was a no and is the only word of why.
 laid() {
   local base=$1 tip=$2 at=$1 merges merge listed tree held heads="" made
   local -a parents
@@ -573,8 +586,10 @@ laid() {
     held=none
     if ((${#parents[@]} == 3)) && [[ ${parents[1]} == "${at}" ]]; then
       made=0
-      tree=$(git merge-tree --write-tree --no-messages "${at}" "${parents[2]}" 2> /dev/null) ||
-        made=$?
+      git merge-base "${at}" "${parents[2]}" > /dev/null || made=$?
+      if ((made == 0)); then
+        tree=$(git merge-tree --write-tree --no-messages "${at}" "${parents[2]}") || made=$?
+      fi
       if ((made > 1)); then
         echo "merge-gate: git couldn't make the merge of ${at:0:12} and" \
           "${parents[2]:0:12}, ending ${made}." >&2
@@ -600,7 +615,7 @@ not_merges="isn't a line of merges, each the tree git itself makes of the one"
 not_merges+=" before and a head"
 # A git that failed as such a line was read has said neither that the
 # tip is one nor that it isn't, so the gate judges nothing.
-unread() {
+line_unread() {
   echo "merge-gate: git couldn't read the line of merges ${1:0:12} is, failing" \
     "as it says above where it said anything, so the gate judged nothing." \
     "Ask once more." >&2
@@ -675,7 +690,7 @@ owes_tests() {
   fi
   ((!tested)) || return 0
   heads=$(laid "${main}" "${sha}")
-  [[ ${heads} != failed ]] || unread "${sha}"
+  [[ ${heads} != failed ]] || line_unread "${sha}"
   if [[ ${heads} == no ]]; then
     untested=("${sha}")
     no_line=yes
@@ -692,7 +707,13 @@ owes_tests() {
 # What is said of a tip that lacks them: each commit to build them
 # at, and the command that does, which a shell runs as it is said.
 # The tip itself is named where it is no line of merges, with why, so
-# nobody looks for a head whose pass would have answered.
+# nobody looks for a head whose pass would have answered. What to
+# land once they pass is said as it will then be: the tests outlast
+# the fifteen minutes a pass of the checks carries for, so a tip made
+# again, and the tip it was, are both too old to carry one by then,
+# and the train is made again. Until the second change after 7
+# December 2026 the tip that passed was named to land again, which
+# the gate then refused as too old.
 say_untested() {
   local at each="" builds=""
   for at in "${untested[@]}"; do
@@ -708,19 +729,35 @@ say_untested() {
     "a change there waits for the tests in a debug build, which ask a second" \
     "process what the library's own tests don't. Build them at a head, whose" \
     "pass no move of main makes stale, as ${builds}" >&2
-  echo "merge-gate: once they pass there, land ${passed_at:-${sha}} again." >&2
+  if [[ -n ${passed_at} ]]; then
+    echo "merge-gate: once they pass there, make the train again, build the checks" \
+      "at its tip and land that: a pass of the checks carries for fifteen" \
+      "minutes, which the tests outlast, so neither ${passed_at:0:12} nor" \
+      "${sha:0:12} carries one by then." >&2
+  else
+    echo "merge-gate: once they pass there, land ${sha} again; where main has moved" \
+      "by then, make the train again and build the checks at its tip first." >&2
+  fi
 }
 # What the gate reads of the tip's own record once it merges, kept
 # apart while the checks a merge waits for are read of the tip it was.
 own=${kept}
 # The tests a change under a folder named above waits for are read
-# first and said first, before whatever else the tip lacks: until the
-# change after 7 December 2026 they were said only once every check a
-# merge waits for was kept at the tip, so a writer built those, was
-# told of the tests, and built those checks again at a tip made
-# again once the tests had passed.
+# and said before the checks a tip lacks and before whether a pass
+# carries, though after every refusal above: until the change after
+# 7 December 2026 they were said only once every check a merge waits
+# for was kept at the tip, so a writer built those, was told of the
+# tests, and built those checks again at a tip made again once the
+# tests had passed. A tip made again that owes them ends here, 1:
+# whether its pass carries now says nothing of the tip its writer
+# lands once the tests pass, and until the second change after that
+# day one whose pass didn't carry went on to be told to build the
+# checks at a tip too old to carry them by then.
 owes_tests
-((${#untested[@]} == 0)) || say_untested
+if ((${#untested[@]} > 0)); then
+  say_untested
+  [[ -z ${passed_at} ]] || end_as 1
+fi
 if [[ -n ${passed_at} ]]; then
   # Each refusal here ends 3: the pass doesn't carry, and checks built
   # at the tip made again would answer.
@@ -734,7 +771,7 @@ if [[ -n ${passed_at} ]]; then
   if [[ -n ${was} ]]; then
     carried=$(laid "${was}" "${passed_at}")
   fi
-  [[ ${carried} != failed ]] || unread "${passed_at}"
+  [[ ${carried} != failed ]] || line_unread "${passed_at}"
   if [[ ${carried} == no ]]; then
     echo "merge-gate: ${passed_at:0:12} ${not_merges}, onto a main of main's own" \
       "line, so no pass at it carries: build the checks at ${sha:0:12}." >&2
@@ -746,7 +783,7 @@ if [[ -n ${passed_at} ]]; then
     end_as 3
   fi
   relaid=$(laid "${main}" "${sha}")
-  [[ ${relaid} != failed ]] || unread "${sha}"
+  [[ ${relaid} != failed ]] || line_unread "${sha}"
   if [[ ${relaid} == no ]]; then
     echo "merge-gate: ${sha:0:12} ${not_merges}, onto main as it is now," \
       "${main:0:12}, so it isn't ${passed_at:0:12} made again: make the tip again" \
@@ -828,10 +865,10 @@ if ((${#missing[@]} > 0)); then
   end_as 1
 fi
 # And the tests a change under a folder named above waits for, said
-# above. A tip made again that lacks them ends 1 as any does: on 3
-# the train sends its writer to build the checks at the tip, which
-# answer nothing here, where the gate's own words name what does.
-# Until the change after 7 December 2026 it ended 3.
+# above, where a tip made again that lacks them has ended 1 as this
+# does: on 3 the train sends its writer to build the checks at the
+# tip, which answer nothing here, where the gate's own words name
+# what does. Until the change after 7 December 2026 it ended 3.
 ((${#untested[@]} == 0)) || end_as 1
 # What each rise was let through by, said once every other check passes.
 let_rise=""
