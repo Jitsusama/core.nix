@@ -55,7 +55,11 @@ fn starting() -> MutexGuard<'static, ()> {
 /// with `ls-tree -d` whether a commit holds a folder, it names the
 /// folder or says nothing, and once a test writes `probe-fails` it
 /// fails to say, in git's words for a tree it can't read: of every
-/// commit where the file is empty, else of the commit it names.
+/// commit where the file is empty, else of the commit it names. Asked
+/// with `ls-files -z` what the tree tracks under a folder, it names a
+/// file where the tree has the folder, and fails once that file names
+/// `tree`. A test writes `diff` a change a line, and it is given as
+/// git gives it with `-z`.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -78,7 +82,12 @@ case "$1" in
           "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
         esac ;;
-      ls-files) ;;
+      ls-files)
+        if [ "$4 $5" = "-z --" ]; then
+          if grep -qxF tree "$STAND_IN/probe-fails" 2>/dev/null; then
+            echo "fatal: index file corrupt" >&2; exit 128
+          elif [ -d "$STAND_IN/repo/$6" ]; then printf '%s/file\0' "$6"; fi
+        fi ;;
       ls-tree)
         if [ "$4 $5" = "-d --full-tree" ]; then
           if [ -e "$STAND_IN/probe-fails" ]; then
@@ -101,10 +110,10 @@ case "$1" in
           cat "$STAND_IN/tree.$commit" 2>/dev/null || echo "tree-of-$commit"
         else cat "$STAND_IN/tree" 2>/dev/null || echo basetree; fi ;;
       diff)
-        echo "$6 ${7:-the tree}" >> "$STAND_IN/diffs"
-        if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
+        echo "$7 ${8:-the tree}" >> "$STAND_IN/diffs"
+        if [ -n "$8" ] && [ "$8" != fedcba9876543210fedc ]; then
           cat "$STAND_IN/diff.between" 2>/dev/null
-        else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
+        else cat "$STAND_IN/diff" 2>/dev/null; fi | tr '\t\n' '\0\0' ;;
       show)
         case "$4" in
           fedcba9876543210fedc:flake.lock)
