@@ -5,7 +5,9 @@
 # an attribute over no function, a merge, a commit that won't revert, a
 # tree that won't compile, a test ignored or never named) fails it saying
 # why. A test that pins what already held, in a `test` commit of its own
-# that says so and touches tests alone, is left out and counted. A
+# that says so and touches tests alone, is run there too and must pass:
+# it is counted apart, and one that fails, never ran, or was changed
+# after the commit that pins it is no pin. A
 # stand-in cargo passes a test only where src/lib.rs names
 # it, and reads the code as it stands in the tree it's run in. A build
 # folder the caller shares with other trees is never the one main's
@@ -77,11 +79,23 @@ export RED_FIRST_CARGO="${work}/cargo"
 git init -q -b main "${work}/tree"
 cd "${work}/tree"
 mkdir src
-echo 'plain weak' > src/lib.rs
+echo 'plain weak calm still' > src/lib.rs
 echo '// tests' > src/tests.rs
-printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
-  > src/unit.rs
-git add src
+# A file of code whose tests module holds the lines given, in order,
+# and closes; `UNIT_OPENS` is the line it opens on, where not the usual.
+unit() {
+  printf '%s\n' 'fn code() {}' '#[cfg(test)]' "${UNIT_OPENS:-mod tests {}" "$@" '}' \
+    > src/unit.rs
+}
+unit '    use super::*;'
+printf '%s\n' 'fn open() {}' '#[cfg(test)]' 'pub(crate) mod tests {' '    use super::*;' '}' \
+  > src/open.rs
+echo 'fn bare() {}' > src/bare.rs
+printf '%s\n' 'fn before() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  'fn after() {}' > src/after.rs
+mkdir scripts
+echo ': cases' > scripts/cases-test.sh
+git add src scripts
 git commit -q -m 'feat: start'
 
 # Commits what's staged under a subject.
@@ -95,6 +109,16 @@ add_test() {
   local name=$1
   shift
   printf '%s\n' "$@" "fn ${name}() {}" >> src/tests.rs
+}
+
+# Whether the check, run over BASE..BRANCH, says nothing of `words`.
+silent() {
+  local base=$1 branch=$2 words=$3 why=$4 said
+  said=$(bash "${check}" "${base}" "${branch}" 2>&1) || true
+  if [[ ${said} == *"${words}"* ]]; then
+    echo "FAIL ${why}: it said: ${said}" >&2
+    failed=1
+  fi
 }
 
 # Whether the check, run over BASE..BRANCH, exits `code` and says `words`.
@@ -242,10 +266,10 @@ expect 2 side red "isn't an ancestor" "a base HEAD doesn't hold can't be judged"
 
 # A test that pins what already held passes on main's code by its
 # nature. In a `test` commit of its own whose subject says it pins, it
-# is left out and counted, and the rest are judged: until 7 December
-# 2026 a change that pinned what a council found unheld ended 1 beside
-# its own red test, and its writer had to choose between the pin and
-# the check.
+# is run there with the rest, must pass, and is counted apart: until 7
+# December 2026 a change that pinned what a council found unheld ended
+# 1 beside its own red test, and until the change after that one a pin
+# was left out on its commit's word, never run.
 git checkout -q -b pinned main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
@@ -254,32 +278,120 @@ commit 'test(src): hold it'
 echo 'plain weak holds' > src/lib.rs
 commit 'fix(src): make it hold'
 expect 0 main pinned "red: holds" "a test beside a pin is still judged"
-expect 0 main pinned "Left out 1 pin, which a \`test\` commit that says it pins added: plain" \
-  "a pin is left out, named and counted"
-expect 0 main pinned "1 red first, 1 pin left out" "and the end says both counts"
-expect 0 main red "1 red first, 0 pins left out" "as it does where nothing pins"
+expect 0 main pinned "pin: plain" "a pin is run on main's code and named"
+expect 0 main pinned "1 red first, 1 pin that passed before." "and the end says both counts"
+expect 0 main red "1 red first, 0 pins that passed before." "as it does where nothing pins"
+
+# The change of 7 December 2026 itself: four pins in one commit beside
+# one red test.
+git checkout -q -b four-pins main
+add_test plain '#[test]'
+add_test weak '#[test]'
+add_test calm '#[test]'
+add_test still '#[test]'
+commit 'test(src): pin that it is plain, weak, calm and still'
+add_test holds '#[test]'
+commit 'test(src): hold it'
+echo 'plain weak calm still holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 main four-pins "1 red first, 4 pins that passed before." \
+  "four pins beside one red test are each run and counted"
 
 git checkout -q -b pin-alone main
 add_test weak '#[test]'
 commit 'test: pin that it is weak'
-expect 0 main pin-alone "adds no test over BASE but 1 pin" \
-  "a change of pins alone has nothing to judge, with or without a scope"
+expect 0 main pin-alone "0 red first, 1 pin that passed before." \
+  "a change of pins alone runs them and ends as any does, with or without a scope"
 
-# A pin in a file of code, under its tests' own module.
+# A pin is what held on main's code: one that fails there is a test
+# red first under the wrong name, and one that never ran pins nothing.
+git checkout -q -b pin-red main
+add_test holds '#[test]'
+commit 'test(src): pin that it holds'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 1 main pin-red "fail on main's code alone, so they pin nothing that held there: holds" \
+  "a pin that fails on main's code fails the check"
+silent main pin-red "pin that passed before" "and no count is said of it"
+# The stand-in cargo's word that `plain` is ignored, or never built, is
+# a file of its own, so it is laid on the base: beside the pin it would
+# keep the commit from touching tests alone.
+git checkout -q -b ignores main
+echo plain > ignored
+commit 'chore: the stand-in ignores plain'
+git checkout -q -b pin-ignored ignores
+add_test plain '#[test]' '#[ignore]'
+commit 'test(src): pin that it is plain'
+expect 2 ignores pin-ignored "plain is ignored" "an ignored pin can't be judged"
+git checkout -q -b builds-less main
+echo plain > unbuilt
+commit 'chore: the stand-in never builds plain'
+git checkout -q -b pin-unbuilt builds-less
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 2 builds-less pin-unbuilt "named no result for plain" \
+  "a pin the run never names can't be judged"
+
+# A pin is the test its commit left: one a later commit rewrote is
+# judged as any test, whatever that commit is.
+git checkout -q -b pin-rewritten main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[test]' 'fn plain() {' '    let _ = 1;' '}' > src/tests.rs
+echo 'plain weak more' > src/lib.rs
+commit 'fix(src): more, and the pin rewritten'
+expect 1 main pin-rewritten "prove nothing of HEAD's change: plain" \
+  "a pin a fix rewrote is judged as any test"
+expect 1 main pin-rewritten "isn't as that commit left it" "and the check says why"
+git checkout -q -b pin-retested main
+printf '%s\n' '#[test]' 'fn plain() {' '    let _ = 0;' '}' >> src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[test]' 'fn plain() {' '    let _ = 1;' '}' > src/tests.rs
+commit 'test(src): it is plain another way'
+expect 1 main pin-retested "prove nothing of HEAD's change: plain" \
+  "as is one a later test commit rewrote"
+
+# A pin in a file of code, under its tests' own module, wherever there.
 git checkout -q -b unit-pin main
-printf '%s\n' '    #[test]' '    fn plain() {}' >> src/unit.rs
+unit '    use super::*;' '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main unit-pin "adds no test over BASE but 1 pin" \
-  "a pin under a file's own tests module is left out"
-
+expect 0 main unit-pin "0 red first, 1 pin that passed before." \
+  "a pin last under a file's own tests module is a pin"
 git checkout -q -b unit-first main
-sed -i '3a\    #[test]\n    fn plain() {}' src/unit.rs
+unit '    #[test]' '    fn plain() {}' '    use super::*;'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main unit-first "adds no test over BASE but 1 pin" \
+expect 0 main unit-first "0 red first, 1 pin that passed before." \
   "as is one put first under it"
+git checkout -q -b open-pin main
+printf '%s\n' 'fn open() {}' '#[cfg(test)]' 'pub(crate) mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' > src/open.rs
+commit 'test(open): pin that the open one is plain'
+expect 0 main open-pin "0 red first, 1 pin that passed before." \
+  "and one under a module opened to the crate"
+# A file's first tests module, the pin in it: lines added, all of them
+# the module's.
+git checkout -q -b bare-pin main
+printf '%s\n' 'fn bare() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
+  > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 0 main bare-pin "0 red first, 1 pin that passed before." \
+  "a pin commit that gives a file its first tests module pins"
+git checkout -q -b bare-and-code main
+printf '%s\n' 'fn bare() {}' 'fn more() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' \
+  '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-and-code "says it pins, but touches src/bare.rs" \
+  "but not where a line of code comes with the module"
+
+# The module ends where it closes: code after it is no test's.
+git checkout -q -b pin-after-close main
+unit '    use super::*;' '    #[test]' '    fn plain() {}'
+echo 'fn sneaked() {}' >> src/unit.rs
+commit 'test(unit): pin that the unit is plain'
+expect 1 main pin-after-close "says it pins, but touches src/unit.rs, which isn't a test's alone" \
+  "a pin in a commit that adds code after the tests module closes is judged"
 git checkout -q -b unit-opening main
-sed -i '3s/.*/pub(crate) mod tests {/' src/unit.rs
-printf '%s\n' '    #[test]' '    fn plain() {}' >> src/unit.rs
+UNIT_OPENS='pub(crate) mod tests {' unit '    use super::*;' '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
 expect 1 main unit-opening "says it pins, but touches src/unit.rs" \
   "one in a commit that changes the line the module opens on is judged"
@@ -291,6 +403,11 @@ add_test plain '#[test]'
 commit 'test(src): it is plain, pinned'
 expect 1 main unsaid "prove nothing of HEAD's change: plain" \
   "a passing test in a commit that doesn't open by saying it pins fails the check"
+git checkout -q -b pinning main
+add_test plain '#[test]'
+commit 'test(src): pinning it as plain'
+expect 1 main pinning "prove nothing of HEAD's change: plain" \
+  "nor does a subject whose first word only begins with pin say so"
 git checkout -q -b not-a-test main
 add_test plain '#[test]'
 commit 'fix(src): pin that it is plain'
@@ -308,26 +425,91 @@ expect 1 main pin-and-code "prove nothing of HEAD's change: plain" \
 expect 1 main pin-and-code "says it pins, but touches src/other.rs, which isn't a test's alone" \
   "and the check says which file kept it in"
 git checkout -q -b pin-above main
-printf '%s\n' '    #[test]' '    fn plain() {}' >> src/unit.rs
-sed -i '1s/.*/fn code() { let _ = 1; }/' src/unit.rs
+unit '    use super::*;' '    #[test]' '    fn plain() {}'
+rest=$(sed 1d src/unit.rs)
+printf '%s\n' 'fn code() { let _ = 1; }' "${rest}" > src/unit.rs
 commit 'test(unit): pin that the unit is plain'
 expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
   "a pin in a commit that changes a line above the tests module is judged"
+# Run from a folder below the top, where git reads a path as from
+# there: until the change after 7 December 2026 the file's lines were
+# then asked of a path that isn't, and none read as tests alone.
+cd src
+expect 1 main pin-above "says it pins, but touches src/unit.rs, which isn't a test's alone" \
+  "and is judged the same asked from a folder below the top"
+cd ..
 git checkout -q -b pin-and-list main
 add_test plain '#[test]'
 echo 'listed' > Cargo.toml
 commit 'test(src): pin that it is plain'
 expect 1 main pin-and-list "says it pins, but touches Cargo.toml" \
   "a pin in a commit that touches a file that is no Rust is judged"
+# A file of code changed in no line, as where only its mode is: no line
+# of it reads as under the tests module, so it isn't a test's alone.
+git checkout -q -b pin-and-mode main
+add_test plain '#[test]'
+chmod +x src/unit.rs
+commit 'test(src): pin that it is plain'
+expect 1 main pin-and-mode "says it pins, but touches src/unit.rs" \
+  "a pin in a commit that changes a file of code in no line is judged"
+
+# A commit that says it pins and adds no Rust test, as one pinning a
+# script's cases, has no test to judge or leave out, so nothing is said
+# of what it touches.
+git checkout -q -b script-pin main
+echo ': more cases' >> scripts/cases-test.sh
+commit 'test(scripts): pin that the cases say so'
+add_test holds '#[test]'
+commit 'test(src): hold it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 main script-pin "1 red first, 0 pins that passed before." \
+  "a pin of a script's cases changes no count"
+silent main script-pin "says it pins" "and nothing is said of the file it touches"
 
 # A name a pin and a judged test share is judged: results are read by a
 # test's last part alone.
 git checkout -q -b shared-name main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-printf '%s\n' '    #[test]' '    fn plain() {}' >> src/unit.rs
+unit '    use super::*;' '    #[test]' '    fn plain() {}'
 commit 'test(unit): the unit is plain'
 expect 1 main shared-name "prove nothing of HEAD's change: plain" \
   "a pin's namesake added by another commit keeps the name judged"
+
+# More of what a pin's commit may not carry, each found by changing a
+# line of the check and seeing no case fail. A line of code changed
+# after the module closes:
+git checkout -q -b pin-and-after main
+printf '%s\n' 'fn before() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' 'fn after() { let _ = 1; }' > src/after.rs
+commit 'test(after): pin that it is plain'
+expect 1 main pin-and-after "says it pins, but touches src/after.rs" \
+  "a pin in a commit that changes a line after the tests module closes is judged"
+# A file's first tests module put where its code was:
+git checkout -q -b bare-replaced main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-replaced "says it pins, but touches src/bare.rs" \
+  "a pin commit that puts a file's first tests module where its code was is judged"
+# And one with a line of code straight after it, in the same lines added:
+git checkout -q -b bare-and-after main
+printf '%s\n' 'fn bare() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
+  'fn sneaked() {}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-and-after "says it pins, but touches src/bare.rs" \
+  "a pin commit that adds code straight after a file's first tests module is judged"
+# Asked from a folder below the top, tests in a folder beside it are
+# still read: git reads `*.rs` as from the folder it is run in.
+git checkout -q -b beside main
+mkdir tests
+printf '%s\n' '#[test]' 'fn holds() {}' > tests/it.rs
+commit 'test(tests): hold it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+cd src
+expect 0 main beside "red: holds" \
+  "a test in a folder beside the one asked from is still read"
+cd ..
 
 exit "${failed}"

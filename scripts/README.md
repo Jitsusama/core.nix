@@ -61,10 +61,12 @@ Programs run beside the repository rather than built into the command:
   that won't revert cleanly, a tree that won't compile, or a test the run
   never names. It reads only tests added whole, not tests changed.
   Tests added by a `test` commit whose subject says it pins
-  (`test(scope): pin that ...`) and which touches tests alone are left
-  out, named and counted, since a pin of what already held passes on
-  main's code by its nature; its last line says how many were red
-  first and how many pins it left out.
+  (`test(scope): pin that ...`) and which touches tests alone are
+  pins: each is run on main's code with the rest and must pass there,
+  named and counted apart, and one that fails there fails the check. A
+  pin a later commit rewrote, or one whose name another commit adds
+  too, is judged as any test is. The last line of a run that ends 0
+  says how many were red first and how many pins passed before.
   Where `CARGO_TARGET_DIR` is set it builds into a folder under that
   one of the tree's own, so a build folder trees share never holds
   main's code as a tree's build.
