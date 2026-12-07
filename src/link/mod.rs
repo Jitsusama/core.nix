@@ -9067,10 +9067,13 @@ impl<S: Store> End<S> {
         // A stub that stood through its session's link being down ends
         // once its time is spent, which no change in presence says. Nor
         // does any say that a machine said linked still has stayed out
-        // its time, or that its link dropped with no session left.
+        // its time, or that its link dropped with no session left, or
+        // that one held here as linked by the other end is held so no
+        // longer.
         let stands = |machine: &str| link_stands(&self.store, machine);
         if self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
+            || self.linked.spared.due(tokio::time::Instant::now())
         {
             self.send_presence(writing).await?;
         }
@@ -11689,11 +11692,14 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
+        let at = tokio::time::Instant::now();
+        let held = self.linked.spared.held(at);
         let there = stubs::There {
             name: &self.other,
             worker: self.worker,
             bare: self.worker || !self.homed.reads_all(self.said.facts),
             links: &self.linked.there,
+            held: &held,
         };
         let told = stubs::told_of(
             reading,
@@ -11707,6 +11713,7 @@ impl<S: Store> End<S> {
             now(),
         );
         self.stubs_lapse = told.lapses;
+        self.linked.spared.keep(told.linked, at);
         if told.lapsed > 0 {
             said!(
                 "{} is told {} sessions ended that live on machines out of reach \
@@ -19993,12 +20000,16 @@ mod tests {
     async fn a_home_end_tells_a_room_no_stub_of_a_machine_the_room_links_itself() {
         // Proves a home node's link to a room ends the stub it told of
         // a session whose machine the room says it links itself, and
-        // tells it again once the room says it links that machine no
-        // longer: two rooms that link each other heard of each other's
-        // sessions twice, from the room and from home. A machine with
+        // tells it again once the room has said for as long as the
+        // hold that it links that machine no longer
+        // ([`stubs::Spared`]): two rooms that link each other heard of
+        // each other's sessions twice, from the room and from home. A
+        // machine with
         // more sessions than one worker tells another whole keeps its
         // stubs, since the room may be told fewer of them over its own
-        // link than home tells it, and other ones.
+        // link than home tells it, and other ones. The clock stands
+        // still from here, so the hold is let by and not waited out.
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("wren", true);
@@ -20041,6 +20052,7 @@ mod tests {
         says(&mut far_writing, &[linking(&["tern", "wren"])]).await;
         heard.extend(heard_until(&mut lines, ended).await);
         says(&mut far_writing, &[linking(&["wren"])]).await;
+        time_passes(stubs::SPARED_FOR).await;
         heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
 
         let of_wren = |frame: &&Frame| matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
@@ -20054,9 +20066,12 @@ mod tests {
     // A word that isn't written still says which machines the room
     // links, and the stubs told on its link are chosen of those: a
     // room that says it links a machine no longer is told that
-    // machine's sessions again, though its record waits for the keep.
+    // machine's sessions again, once the hold on them is spent
+    // ([`stubs::Spared`]), though its record waits for the keep.
     #[tokio::test]
     async fn a_word_that_is_not_written_still_moves_the_stubs_its_link_is_told() {
+        // The clock stands still, so the hold is let by, not waited out.
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("tern", true);
@@ -20092,12 +20107,193 @@ mod tests {
         heard_until(&mut lines, ended).await;
         let mut changes = skiff.changes().expect("a memory store tells its changes");
         says(&mut far_writing, &[linking(&[])]).await;
+        time_passes(stubs::SPARED_FOR).await;
         heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
         let mut written = 0;
         while let Ok(change) = changes.changes.try_recv() {
             written += u32::from(change == Change::Machine("kestrel".to_owned()));
         }
         assert_eq!(written, 0, "the word that linked fewer was not written");
+    }
+
+    /// Skiff's end of a link as a home node keeps it with kestrel, a
+    /// room, opened by kestrel and told of `session` since: the end,
+    /// kestrel's half to say on and what kestrel hears.
+    async fn home_with_a_room(
+        skiff: &Memory,
+        dir: &std::path::Path,
+        session: &str,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        WriteHalf<DuplexStream>,
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) {
+        let (skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, session)).await;
+        (skiff_end, far_writing, lines)
+    }
+
+    /// `kestrel`, one measure of the room, said again linking `links`
+    /// itself, as an end says its machine when only those moved.
+    fn linking(kestrel: &Machine, links: &[&str]) -> Frame {
+        let mut machine = kestrel.clone();
+        machine.links = links.iter().map(|&one| one.to_owned()).collect();
+        Frame::Machine(Box::new(machine))
+    }
+
+    /// A store of skiff's, a home node, holding `sessions` of wren and
+    /// one of tern, both workers, and knowing gull as one.
+    fn home_of_workers(sessions: usize) -> Memory {
+        let skiff = Memory::default();
+        for worker in ["wren", "tern", "gull"] {
+            skiff.mark_worker(worker, true);
+        }
+        seated(&skiff, "tern01", "tern");
+        for nth in 0..sessions {
+            seated(&skiff, &format!("wren{nth:03}"), "wren");
+        }
+        skiff
+    }
+
+    /// Keeps `session` in `store` as living on `machine`.
+    fn seated(store: &Memory, session: &str, machine: &str) {
+        let seat = json!({"session": session, "addresses": [], "groups": []});
+        (store.put_presence(session, machine, &seat)).expect("a session kept");
+    }
+
+    /// How many of `heard` are a presence, or an end, of a session
+    /// whose id opens with `of`.
+    fn told_or_ended(heard: &[Frame], of: &str) -> usize {
+        let named = |frame: &&Frame| match frame {
+            Frame::Presence { session, .. } | Frame::Ended { session } => session.starts_with(of),
+            _ => false,
+        };
+        heard.iter().filter(named).count()
+    }
+
+    // The burn of 7 December 2026, read at home: a room said a room
+    // beside it gone from the machines it links and back one to four
+    // seconds on, fifteen of them by turns, one about every two
+    // seconds, since the links between rooms that dial each other
+    // fell and were made again. Home told the room each session of
+    // the one gone and ended each again at its return: some 240
+    // presences and as many ends a minute to one room, 29 rooms so,
+    // where a room that says none of the machines it links drew two.
+    // The room refused each as a stub of a session it held by that
+    // machine's own word, so nothing came of any but the work. So a
+    // machine a room linked itself is held as one it links for a
+    // while after the room last said so, each return starting the
+    // while over: the turns here outlast it together.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_nothing_of_a_machine_a_room_links_again_soon() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(0);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "tern01").await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "tern01"),
+        )
+        .await;
+
+        for out in [1, 4, 4, 4, 4, 4] {
+            says(&mut far_writing, &[linking(&kestrel, &[])]).await;
+            time_passes(Duration::from_secs(out)).await;
+            says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
+            time_passes(Duration::from_secs(1)).await;
+        }
+        seated(&skiff, "gull01", "gull");
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+
+        assert_eq!(
+            told_or_ended(&heard, "tern"),
+            0,
+            "a machine out of those a room links for seconds costs home no word of its \
+             sessions: {heard:?}"
+        );
+    }
+
+    // What the hold costs, and that it ends: a room that truly links
+    // a machine no longer is told that machine's sessions once it
+    // has said so for as long as the hold, twenty seconds, and not
+    // before.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_tells_a_machines_sessions_once_a_room_stayed_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(0);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "tern01").await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "tern01"),
+        )
+        .await;
+
+        says(&mut far_writing, &[linking(&kestrel, &[])]).await;
+        time_passes(Duration::from_secs(15)).await;
+        seated(&skiff, "gull01", "gull");
+        let held = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        time_passes(Duration::from_secs(10)).await;
+        seated(&skiff, "gull02", "gull");
+        let told = heard_until(&mut lines, |frame| presence_of(frame, "gull02")).await;
+
+        assert_eq!(
+            (told_or_ended(&held, "tern"), told_or_ended(&told, "tern")),
+            (0, 1),
+            "its session is told once, and only after the hold: {held:?} then {told:?}"
+        );
+    }
+
+    // The other way a machine a room links comes to be told: more of
+    // its sessions are held here than one worker tells another whole.
+    // A machine at that many, a session of it starting and ending,
+    // crossed it at each, and each crossing told the room 64 sessions
+    // or ended them.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_nothing_of_a_machine_back_over_its_most_soon() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[linking(&kestrel, &["wren"])]).await;
+        skiff
+            .remove_presence("wren064", "wren")
+            .expect("a session ended");
+        let ended = Cell::new(0);
+        heard_until(&mut lines, |frame| {
+            let of_wren = matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
+            ended.set(ended.get() + usize::from(of_wren));
+            ended.get() == stubs::MOST_FROM
+        })
+        .await;
+
+        seated(&skiff, "wren065", "wren");
+        time_passes(Duration::from_secs(4)).await;
+        seated(&skiff, "gull01", "gull");
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+
+        assert_eq!(
+            told_or_ended(&heard, "wren"),
+            0,
+            "a machine back over its most inside the hold is told of no session: {heard:?}"
+        );
     }
 
     #[tokio::test]

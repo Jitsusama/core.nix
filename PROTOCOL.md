@@ -3461,7 +3461,17 @@ Three seams shape a link:
   their own link the end may be told fewer of them than this node
   tells it, and other ones; each counts while its stub stands, so a
   machine this node reaches no longer keeps them through the hold
-  as any other does. What an end says it links only ever
+  as any other does. A machine spared so is told of again only once
+  this node has found it no such machine for 20 seconds running, by
+  what the end says it links or by that count: two rooms that dial
+  each other lost their link and made it again every few seconds,
+  each saying the other gone and back, and each turn told a room all
+  that machine's sessions and ended them again. One found such again
+  inside that costs neither. An end that truly links a machine no
+  longer is told its sessions those 20 seconds later, and knows them
+  until then by that machine's own word, out of reach, which a stub
+  told sooner would have waited behind. What an end says it links
+  only ever
   lessens what that end itself is told: no other link's stubs are
   chosen by it, and nothing is told for it. Those of machines that
   are no worker go first, so
