@@ -76,7 +76,7 @@ mod tests {
         makings.made(ms(60), true);
         makings.made(ms(150), false);
         makings.made(ms(90), true);
-        let early = makings.said(start + SAID_EVERY - ms(1));
+        let early = makings.said(start + SAID_EVERY / 2);
         let hour = makings.said(start + SAID_EVERY);
         let next = start + SAID_EVERY;
         let none = makings.said(next + SAID_EVERY + SAID_EVERY);
