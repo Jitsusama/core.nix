@@ -17,16 +17,23 @@ if TYPE_CHECKING:
 
 # Where Qt's build puts each module, as the reader finds one.
 MODULES = "lib/qt-6/qml"
-# The module whose file is compiled, the one that file imports, and one only that one brings.
+# The module whose file is compiled, the one that file imports, and one only that one brings,
+# named in two parts as most of Qt's are, and the one every file imports unasked.
 SHOWN = "Shown"
 DRAWN = "Drawn"
-DEEP = "Deep"
+DEEP = "Far.Deep"
+BUILTIN = "QML"
 # The two things a module makes, as the patch names the wait for each.
 DRAWN_THINGS = {(SHOWN, "Drawn_copy_qml"), (SHOWN, "Drawn_qmltyperegistration")}
-DEEP_THINGS = {(SHOWN, "Deep_copy_qml"), (SHOWN, "Deep_qmltyperegistration")}
+DEEP_THINGS = {(SHOWN, "Far.Deep_copy_qml"), (SHOWN, "Far.Deep_qmltyperegistration")}
+BUILTIN_THINGS = {(SHOWN, "QML_copy_qml"), (SHOWN, "QML_qmltyperegistration")}
 # The waits for all of a module, as a step names them after its inputs.
 ON_DRAWN = "src/drawn/Drawn_qmltyperegistration src/drawn/Drawn_copy_qml"
-ON_DEEP = "src/deep/Deep_qmltyperegistration src/deep/Deep_copy_qml"
+ON_DEEP = "src/far.deep/Far.Deep_qmltyperegistration src/far.deep/Far.Deep_copy_qml"
+# A file importing nothing by name.
+PLAIN = "Thing {}\n"
+# How CMake names an output a second time, by the folder ninja runs in.
+AGAIN = "${cmake_ninja_workdir}"
 # The file compiled, and what its step writes.
 MAIN = "Main.qml"
 COMPILED = "src/shown/.rcc/qmlcache/Shown_Main_qml.cpp"
@@ -42,10 +49,13 @@ def module(
 ) -> str:
     """Write a module's qmldir and QML files, and give the graph's lines for what it makes.
 
-    Its type file waits for whatever after names.
+    The lines are shaped as CMake writes them for Qt: each target with its node under
+    CMakeFiles and its short name at the top, an output named a second time, and a file of the
+    build named whole. Its type file waits for whatever after names.
     """
     folder = name.lower()
-    made = root / "build" / MODULES / name
+    path = name.replace(".", "/")
+    made = root / "build" / MODULES / path
     made.mkdir(parents=True)
     (made / "qmldir").write_text(f"module {name}\n{qmldir}\n", "utf-8")
     sources = []
@@ -54,29 +64,50 @@ def module(
         source.parent.mkdir(parents=True, exist_ok=True)
         source.write_text(text, "utf-8")
         sources.append(str(source))
-    types = f"{MODULES}/{name}/{folder}.qmltypes"
-    return (
-        f"build {types}: CUSTOM_COMMAND src/{folder}/types.json {after}\n"
-        f"build src/{folder}/{name}_qmltyperegistration: phony {types}\n"
-        f"build src/{folder}/.qt/{name}_qml.txt: CUSTOM_COMMAND {' '.join(sources)}\n"
-        f"build src/{folder}/{name}_copy_qml: phony src/{folder}/.qt/{name}_qml.txt\n"
-    )
+    types = f"{MODULES}/{path}/{folder}.qmltypes"
+    listed = f"src/{folder}/.qt/{name}_qml.txt"
+    lines = [
+        f"build {types} | {AGAIN}{types}: CUSTOM_COMMAND src/{folder}/types.json {after}\n",
+        f"build {listed} | {AGAIN}{listed}: CUSTOM_COMMAND {' '.join(sources)}\n",
+    ]
+    holds = {"qmltyperegistration": f"{root}/build/{types}", "copy_qml": listed}
+    for target, held in holds.items():
+        node = f"src/{folder}/CMakeFiles/{name}_{target}"
+        lines += [
+            f"build {node} | {AGAIN}{node}: phony {held}\n",
+            f"build src/{folder}/{name}_{target}: phony {node} {held}\n",
+            f"build {name}_{target}: phony src/{folder}/{name}_{target}\n",
+        ]
+    return "".join(lines)
 
 
-def step(root: Path, waits: str = "", more: str = "") -> str:
+def step(
+    root: Path, waits: str = "", more: str = "", qmldir: str = f"{MODULES}/{SHOWN}/qmldir"
+) -> str:
     """Give the line compiling Shown's file, which waits for its own module as Qt's does.
 
-    It waits for the order alone of whatever waits names, and compiles more beside its file.
+    It waits for the order alone of whatever waits names, compiles more beside its file, and
+    names the qmldir given as its own.
     """
     own = "src/shown/Shown_qmltyperegistration src/shown/Shown_copy_qml"
     source = root / "src" / "shown" / MAIN
-    inputs = f"{source} {more} {MODULES}/{SHOWN}/qmldir"
-    return f"build {COMPILED}: CUSTOM_COMMAND {inputs} || {own} {waits}\n"
+    named = f"{root}/build/{qmldir}" if qmldir else ""
+    inputs = f"{source} {more} {named} | libexec/qmlcachegen"
+    return f"build {COMPILED} | {AGAIN}{COMPILED}: CUSTOM_COMMAND {inputs} || {own} {waits}\n"
 
 
-def shown(root: Path) -> str:
-    """Write the module whose one file imports Drawn, and give its lines of the graph."""
-    return module(root, SHOWN, files={MAIN: "import Drawn\nThing {}\n"})
+def shown(
+    root: Path,
+    main: str = f"import Drawn\n{PLAIN}",
+    *,
+    qmldir: str = "",
+    beside: dict[str, str] | None = None,
+) -> str:
+    """Write the module whose file is compiled, and give its lines of the graph.
+
+    Its file imports Drawn unless main says other, and beside names its other files.
+    """
+    return module(root, SHOWN, qmldir=qmldir, files={MAIN: main, **(beside or {})})
 
 
 def read(root: Path, *lines: str) -> tuple[list[str], set[tuple[str, str]]]:
@@ -101,10 +132,10 @@ def test_a_file_waiting_for_the_order_alone_of_what_it_imports_passes(tmp_path: 
 @pytest.mark.parametrize(
     ("line", "lacked"),
     [
-        ("import Deep auto", DEEP_THINGS),
-        ("depends Deep", DEEP_THINGS),
-        ("default import Deep auto", DEEP_THINGS),
-        ("optional import Deep auto", set()),
+        (f"import {DEEP} auto", DEEP_THINGS),
+        (f"depends {DEEP}", DEEP_THINGS),
+        (f"default import {DEEP} auto", DEEP_THINGS),
+        (f"optional import {DEEP} auto", set()),
     ],
     ids=["import", "depends", "default import", "optional import"],
 )
@@ -123,17 +154,45 @@ def test_a_module_brings_what_its_qmldir_imports_unless_only_as_an_option(
 def test_a_module_brings_what_its_own_qml_files_import(tmp_path: Path) -> None:
     lines = [
         shown(tmp_path),
-        module(tmp_path, DRAWN, files={"Thing.qml": "import Deep\nDeeper {}\n"}),
+        module(tmp_path, DRAWN, files={"Thing.qml": f"import {DEEP}\nDeeper {{}}\n"}),
         module(tmp_path, DEEP),
         step(tmp_path, ON_DRAWN),
     ]
     assert read(tmp_path, *lines) == ([], DEEP_THINGS), "a module's file importing another"
 
 
+def test_a_file_is_brought_what_its_own_modules_qmldir_imports(tmp_path: Path) -> None:
+    lines = [shown(tmp_path, PLAIN, qmldir="import Drawn auto"), module(tmp_path, DRAWN)]
+    assert read(tmp_path, *lines, step(tmp_path)) == ([], DRAWN_THINGS), "its own module's qmldir"
+
+
+def test_a_file_is_brought_what_a_file_beside_it_imports(tmp_path: Path) -> None:
+    beside = {"Other.qml": f"import Drawn\n{PLAIN}"}
+    lines = [shown(tmp_path, PLAIN, beside=beside), module(tmp_path, DRAWN), step(tmp_path)]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a file of its own module importing"
+
+
+def test_a_file_of_no_module_of_the_tree_is_held_to_what_it_names(tmp_path: Path) -> None:
+    # A tool's files have a qmldir outside where Qt's modules are put, so only the file's own
+    # words say what it imports.
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, qmldir="tools/Shown/qmldir")]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a file whose qmldir is no module's"
+
+
+def test_every_file_is_held_to_the_module_of_the_language(tmp_path: Path) -> None:
+    lines = [shown(tmp_path, PLAIN), module(tmp_path, BUILTIN), step(tmp_path)]
+    assert read(tmp_path, *lines) == ([], BUILTIN_THINGS), "a file importing nothing by name"
+
+
+def test_a_thing_only_asked_for_along_with_the_step_is_no_wait(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, f"|@ {ON_DRAWN}")]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a step naming its imports after |@"
+
+
 def test_a_file_waiting_for_all_it_is_brought_passes(tmp_path: Path) -> None:
     lines = [
         shown(tmp_path),
-        module(tmp_path, DRAWN, qmldir="import Deep auto"),
+        module(tmp_path, DRAWN, qmldir=f"import {DEEP} auto"),
         module(tmp_path, DEEP),
         step(tmp_path, f"{ON_DRAWN} {ON_DEEP}"),
     ]
@@ -155,6 +214,24 @@ def test_a_graph_naming_no_modules_type_file_is_refused(tmp_path: Path) -> None:
     renamed = [line.replace("_qmltyperegistration", "_typesregistered") for line in lines]
     unread, _ = read(tmp_path, *renamed)
     assert "no module's type file found" in unread, f"with its targets renamed it said {unread}"
+
+
+def test_a_graph_naming_no_modules_copied_files_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN)]
+    unread, _ = read(tmp_path, *(line.replace("_copy_qml", "_qml_copied") for line in lines))
+    assert "no module's QML files found" in unread, f"with its targets renamed it said {unread}"
+
+
+def test_a_module_with_no_qmldir_written_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN)]
+    (tmp_path / "build" / MODULES / DRAWN / "qmldir").unlink()
+    assert read(tmp_path, *lines) == (["Drawn has no qmldir yet"], set()), "a qmldir not written"
+
+
+def test_a_step_naming_no_qmldir_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN, qmldir="")]
+    unread, _ = read(tmp_path, *lines)
+    assert f"{COMPILED} names no qmldir" in unread, f"of a step naming no qmldir it said {unread}"
 
 
 def test_an_imported_module_whose_type_file_nothing_makes_is_refused(tmp_path: Path) -> None:

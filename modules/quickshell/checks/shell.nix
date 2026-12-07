@@ -112,26 +112,35 @@
   # every time: Qt is unpacked, patched and configured as the shell's is,
   # with its outputs and all else its configure is told left alone, and
   # nothing of it is built.
-  qt-compiles-qml-after-what-it-imports = graphical.pkgs.quickshell.qt6.qtdeclarative.overrideAttrs {
-    name = "qt-compiles-qml-after-what-it-imports";
-    # Read as soon as it's written, the build's own phase left as Qt's is
-    # so the graph is the one ninja would be given. Ninja is asked for its
-    # order first, running nothing, since it refuses a circle of waits,
-    # which the reader would read as each waiting for the other.
-    postConfigure = ''
-      ninja -n > /dev/null
-      ${lib.getExe pkgs.python3} ${../tests/qt_qml_waits.py} .
-    '';
-    dontBuild = true;
-    # Each output Qt names is given empty, since its configure was told
-    # where each goes and nothing was built to put there.
-    installPhase = ''
-      for output in $(getAllOutputNames); do
-        touch "''${!output}"
-      done
-    '';
-    dontFixup = true;
-  };
+  qt-compiles-qml-after-what-it-imports =
+    graphical.pkgs.quickshell.qt6.qtdeclarative.overrideAttrs
+      (old: {
+        name = "qt-compiles-qml-after-what-it-imports";
+        # Read as soon as it's written, after whatever Qt's own recipe does
+        # there, the build's own phase left as Qt's is so the graph is the one
+        # ninja would be given. Ninja is asked for its order first, running
+        # nothing, since it refuses a circle of waits, which the reader would
+        # read as each waiting for the other. Its order is held to name the
+        # compiles, since ninja asked for an order of a graph it would write
+        # again first gives none and fails nothing.
+        postConfigure = (old.postConfigure or "") + ''
+          ninja -n > order
+          if ! grep --quiet --fixed-strings .rcc/qmlcache/ order; then
+            echo "ninja gave no order for Qt's QML compiles, so nothing was asked of a circle" >&2
+            exit 1
+          fi
+          ${lib.getExe pkgs.python3} ${../tests/qt_qml_waits.py} .
+        '';
+        dontBuild = true;
+        # Each output Qt names is given empty, since its configure was told
+        # where each goes and nothing was built to put there.
+        installPhase = ''
+          for output in $(getAllOutputNames); do
+            touch "''${!output}"
+          done
+        '';
+        dontFixup = true;
+      });
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs
