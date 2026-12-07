@@ -744,3 +744,54 @@ fn a_machine_lent_no_requests_a_day_is_fed_all_the_same() {
     cut(&lend, &Cut::Machine("skiff-1".to_owned())).expect("cut");
     assert!(!lender.looks_at("skiff-1").is_fed(), "until it is cut off");
 }
+
+// What reads a feed may ask once whether its file is there and take
+// that as whether the node feeds at all (a room's taking of an account,
+// 7 December 2026). Every test above looks only once a write is done,
+// so none held that the next token is moved onto the name whole.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_feeds_file_is_only_ever_moved_onto_as_its_next_token_comes() {
+    use notify::event::{EventKind, ModifyKind};
+    use notify::{Config, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher as _};
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let (tell, heard) = std::sync::mpsc::channel();
+    let mut watch = RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            let _ = tell.send(event.expect("an event"));
+        },
+        Config::default().with_event_kinds(EventKindMask::CORE),
+    )
+    .expect("a watcher");
+    watch
+        .watch(folder.path(), RecursiveMode::NonRecursive)
+        .expect("the folder is watched");
+    let file = folder.path().join("delta");
+    for token in ["first", "second", "third"] {
+        let fed = [handed("delta", token, NOW + DAY)];
+        let wrote = feeds::write(folder.path(), Hand::Feeds(&fed), NOW);
+        assert!(wrote.failed.is_empty(), "written: {wrote:?}");
+        assert_eq!(fs::read_to_string(&file).expect("read"), token);
+    }
+    // Made after them, so once it is heard all they did was heard.
+    let last = folder.path().join("heard-last");
+    fs::write(&last, "").expect("a last file");
+    let mut of_the_feed = Vec::new();
+    loop {
+        let event = heard
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the last file is heard");
+        if event.paths.contains(&last) {
+            break;
+        }
+        if event.paths.contains(&file) {
+            of_the_feed.push(event.kind);
+        }
+    }
+    let moved = |kind: &EventKind| matches!(kind, EventKind::Modify(ModifyKind::Name(_)));
+    assert!(
+        of_the_feed.len() >= 3 && of_the_feed.iter().all(moved),
+        "moved onto, never taken away, made, written or given a mode there: {of_the_feed:?}"
+    );
+}
