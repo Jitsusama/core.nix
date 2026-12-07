@@ -60738,6 +60738,13 @@ esac
     /// it again standing, so the next start that would take it asks its
     /// provider anew and the node's loop is told to dial it.
     fn osprey_is_stopped_again(skiff: &Shared<Memory>) {
+        osprey_is_stopped(skiff);
+        skiff.lock().starting_again.clear();
+    }
+
+    /// Osprey as its provider stopped it, whatever asking to start it
+    /// again stands.
+    fn osprey_is_stopped(skiff: &Shared<Memory>) {
         osprey_reads(skiff, |osprey| {
             osprey.state = Readiness::Stopped;
             osprey.stopped = Some(facts::Stopped {
@@ -60746,7 +60753,6 @@ esac
                 by: "osprey-place is TERMINATED".to_owned(),
             });
         });
-        skiff.lock().starting_again.clear();
     }
 
     /// Whether this test's log was told a line holding `words`.
@@ -60841,6 +60847,38 @@ esac
             .expect_err("a room never fed takes no start")
     }
 
+    /// A start of osprey asked of `skiff` now, osprey stopped and woken
+    /// for it with its room lacking `lacks`: what it was refused with
+    /// in the turn osprey linked, or nothing where it waits still, and
+    /// whether the log was told since it was asked that it waits the
+    /// whole time a node gives. Only lines said since count, as an
+    /// earlier start of the test may have waited that time too.
+    async fn woken_lacking(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+        lacks: &[&str],
+    ) -> (Option<String>, bool) {
+        skiff.lock().fed_within = None;
+        let before = crate::lines::said().len();
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, dials).await;
+        osprey_links_lacking(skiff, lacks);
+        let refused = (turn(&mut placed).await)
+            .map(|answered| answered.expect_err("no link reaches osprey, so nothing starts"));
+        let waits = format!(
+            "osprey linked, its room saying a session there would lack {}, so the start \
+             it linked for waits 900s at most",
+            lacks.join(" and ")
+        );
+        let said = crate::lines::said();
+        (
+            refused,
+            said[before..].iter().any(|line| line.contains(&waits)),
+        )
+    }
+
     /// Whether a start of osprey asked of `skiff` now, osprey stopped
     /// again and woken for it with its room lacking Delta's token,
     /// waits for the room to be fed, the whole time a node gives.
@@ -60848,15 +60886,48 @@ esac
         skiff: &Shared<Memory>,
         dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
     ) -> bool {
-        skiff.lock().fed_within = None;
         osprey_is_stopped_again(skiff);
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, dials).await;
-        osprey_links_lacking(skiff, &["delta"]);
-        let waits = format!("{WAITS_FOR_DELTA} it linked for waits 900s at most");
-        turn(&mut placed).await.is_none() && told(&waits)
+        let (refused, waits) = woken_lacking(skiff, dials, &["delta"]).await;
+        refused.is_none() && waits
+    }
+
+    /// What a start of osprey asked of `skiff` now, osprey stopped
+    /// again and woken for it with its room lacking `lacks`, is refused
+    /// with at once; nothing where it waits, or was refused with
+    /// anything but that its room lacks the same still.
+    async fn refused_as_unfed_still(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+        lacks: &[&str],
+    ) -> Option<String> {
+        osprey_is_stopped_again(skiff);
+        let (refused, _) = woken_lacking(skiff, dials, lacks).await;
+        refused.filter(|refused| {
+            refused.contains("before to be handed what it lacks, and lacks the same still")
+        })
+    }
+
+    /// A turn for what watches a room left unfed, after each thing the
+    /// room is made to say, so it has seen that before the next: no
+    /// clock is asked for, and a test that then holds the watch said
+    /// nothing holds that of a watch that looked.
+    async fn watched() {
+        for _ in 0..3 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// Waits until `skiff` keeps nothing of a room left unfed.
+    async fn until_nothing_is_kept(skiff: &Shared<Memory>) {
+        // Nothing tells a test when what watches a room has had its
+        // turn, so it looks again every few milliseconds until it has.
+        tokio::time::timeout(PATIENCE, async {
+            while !skiff.lock().unfed.is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("nothing is kept of a room past its hour");
     }
 
     // Our council on what a room lacks (2026-12-07): a room made or
@@ -61157,8 +61228,10 @@ esac
 
     // Our council on the wait to be fed (2026-12-07): the test above
     // never asked about the hour, nor of a room away as its time ran
-    // out. Both held; these pin them. The hour is passed on the node's
-    // own clock, stopped for the moment, so no time is waited.
+    // out. That the hour ends a mark held, and so did that nothing is
+    // kept of a room away; what the second is told of it did not. The
+    // hour is passed on the node's own clock, stopped for the moment,
+    // so no time is waited.
     #[tokio::test]
     async fn a_room_left_unfed_is_waited_for_again_once_the_hour_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -61219,6 +61292,88 @@ esac
         );
     }
 
+    // Our council on the wait to be fed (2026-12-07): the hour's test
+    // crosses the whole hour in one step, so it never asked that a
+    // room is kept as unfed until then, nor that nothing is kept of it
+    // after; nothing asked what a room that falls silent shows, nor
+    // what a machine made under the name of one kept as unfed is
+    // given. All held; these pin them.
+    #[tokio::test]
+    async fn a_room_left_unfed_is_kept_so_until_its_hour_is_up() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        // A minute short of the hour, so a runner that stalls for less
+        // while the clock runs again fails nothing.
+        let short = Duration::from_secs(60);
+        tokio::time::pause();
+        tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
+        tokio::time::resume();
+        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
+        assert!(
+            refused.is_some(),
+            "a minute short of its hour it is kept as unfed still: {:?}",
+            crate::lines::said()
+        );
+        tokio::time::pause();
+        tokio::time::advance(short).await;
+        tokio::time::resume();
+        until_nothing_is_kept(&skiff).await;
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "the hour up, it is given its time again: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_room_left_unfed_that_falls_silent_is_kept_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        watched().await;
+        osprey_reads(&skiff, |osprey| {
+            osprey.room.as_mut().expect("a room").lacks = None;
+        });
+        watched().await;
+        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
+        assert!(
+            refused.is_some() && !told("as the time it was given to be handed that ran out"),
+            "a room that says nothing of what it lacks was not seen to be handed a \
+             thing: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_machine_made_under_the_name_of_a_room_left_unfed_is_not_given_its_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        skiff.lock().fed_within = None;
+        // Osprey reads linked and lacking the same still, as one made
+        // under its name would at its first word.
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let made = made_by("/nowhere/provider", "osprey", later);
+        let mut started =
+            std::pin::pin!(skiff.start_once_linked(start_of_osprey(true), &made, None, &MADE));
+        let refused = turn(&mut started)
+            .await
+            .expect("kept as unfed by its name, it is waited for no more")
+            .expect_err("a room that lacks a thing takes no start");
+        assert!(
+            refused.starts_with("osprey was made, but isn't what was offered, so it is let go: ")
+                && refused.ends_with(
+                    "; its room was given 1s before to be handed what it lacks, and lacks \
+                     the same still"
+                ),
+            "a machine just made is told of the time its name was given: {refused}"
+        );
+    }
+
     // Our council on the wait to be fed (2026-12-07): a room left
     // unfed was kept so for its hour whatever it said after, and its
     // first word at a link is always that it lacks what it has not yet
@@ -61253,14 +61408,20 @@ esac
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
         left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
-        // Away and back saying the same shows nothing.
-        osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
+        watched().await;
+        // Away, whatever its record says there, and back saying the
+        // same shows nothing.
+        osprey_reads(&skiff, |osprey| {
+            links_lacking(osprey, &["github"]);
+            osprey.state = Readiness::Unreachable;
+        });
+        watched().await;
         osprey_links_lacking(&skiff, &["delta", "github"]);
-        // A turn for what watches it, which no clock is asked for.
-        tokio::task::yield_now().await;
+        watched().await;
+        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta", "github"]).await;
         assert!(
-            !told("as the time it was given to be handed that ran out"),
-            "saying the same again, it was handed nothing: {:?}",
+            refused.is_some() && !told("as the time it was given to be handed that ran out"),
+            "saying the same again, it was handed nothing, so it is kept as unfed: {:?}",
             crate::lines::said()
         );
         osprey_links_lacking(&skiff, &["github"]);
@@ -61269,9 +61430,13 @@ esac
              delta and github as the time it was given to be handed that ran out",
         )
         .await;
+        // Asked of a room that lacks both again, which one kept as
+        // unfed still would be refused for at once.
+        osprey_is_stopped_again(&skiff);
+        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
         assert!(
-            waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "handed one of the two, its feed works: {:?}",
+            refused.is_none() && waits,
+            "handed one of the two, its feed works: {refused:?} {:?}",
             crate::lines::said()
         );
     }
