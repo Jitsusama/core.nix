@@ -108,7 +108,7 @@ use crate::link::NO_QUEST_ASKED;
 use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::share::ledger;
 use crate::store::Store;
-use crate::wire::{Hypha, OPEN, Response, View};
+use crate::wire::{Document, Hypha, Kept, OPEN, Response, View};
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -142,7 +142,7 @@ pub(super) struct Page {
 pub(super) struct One {
     record: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
-    document: Option<crate::wire::Document>,
+    document: Option<Document>,
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
 }
@@ -465,7 +465,13 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
-    let (beside, unlooked) = beside(shared, lender, quest, &by).await;
+    // A view is asked of the lender alone: a machine beside holds a
+    // copy that may be old and knows only its own sessions.
+    let (beside, unlooked) = if viewed {
+        (Vec::new(), true)
+    } else {
+        beside(shared, lender, quest, &by).await
+    };
     let read = if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
@@ -480,6 +486,15 @@ async fn elsewhere<S: Store>(
         far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
     };
     let read = read.map_err(|why| unheld(&why))?;
+    // The lender's own link may say a view too long to write; nothing
+    // else answered for a view's word is one.
+    let a_view = matches!(
+        read.1.document,
+        Some(Document::Open(_) | Document::Kept(Kept::Long))
+    );
+    if viewed && !a_view {
+        return Err(unheld(&format!("{} answered no view of the quest", read.0)));
+    }
     Ok(read_from(shared, &by, (quest, document), read))
 }
 
