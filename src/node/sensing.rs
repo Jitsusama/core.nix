@@ -343,7 +343,9 @@ pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Sessi
 /// ([`changes::answers`]) or a unit of a source the table says
 /// ([`Sources::answers`](crate::sense::Sources::answers)), so no cell
 /// waits on it. Only a sense the look alone shuts waits
-/// ([`Cell::unshown`]).
+/// ([`Cell::unshown`]), whether or not its source could answer it:
+/// refused at once, when it is refused would tell a cell the look
+/// left out what a source it isn't yet let into could answer.
 pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
     let mut cell = Cell {
         address: address.to_owned(),
@@ -538,9 +540,11 @@ struct Held {
     /// Since when each session standing has waited for room to say
     /// what it newly senses, in milliseconds since the epoch.
     waits: BTreeMap<String, i64>,
-    /// Since when the look hasn't told the fence of each session some
-    /// of whose senses wait on it, in milliseconds since the epoch.
-    looks: BTreeMap<String, i64>,
+    /// Each session some of whose senses wait on a look that tells
+    /// its fence.
+    looks: BTreeMap<String, Look>,
+    /// Whether a cell waits on all cells' room for its senses' lines.
+    crowded: bool,
     /// Whether a cell's change of senses waits to be taken, or a sense
     /// waits on a look that tells.
     behind: bool,
@@ -597,14 +601,20 @@ impl Said {
 }
 
 impl Held {
-    /// The line to say of each session of `on_look` that began to wait
-    /// at this gathering, as of `now`, each counted against its cell's
-    /// bound and all cells' as a sense's line is ([`Pace`]). Where
-    /// either has no room it goes unsaid: the wait ends within an
+    /// The line to say of each session of `on_look` whose wait isn't
+    /// yet said, as of `now`, each counted against its cell's bound
+    /// and all cells' as a sense's line is ([`Pace`]). None is said
+    /// while a cell waits on all cells' room, so no session that
+    /// begins to wait takes room ahead of one. A line held back so,
+    /// or by having no room, is said at the first gathering it may
+    /// be, or never where the wait ends first: that ends within an
     /// [`UNSHOWN_AT_MOST`], in lines of its own.
     fn look_said(&mut self, on_look: &[LookedFor], pace: Pace, now: i64) -> Vec<String> {
         let mut lines = Vec::new();
-        for waits in on_look.iter().filter(|waits| waits.began) {
+        if self.crowded {
+            return lines;
+        }
+        for waits in on_look.iter().filter(|waits| waits.unsaid) {
             let counted_by = counted_by(&waits.session).to_owned();
             let said = self.paced.entry(counted_by).or_default();
             if said.room(pace.most).min(self.all.room(pace.all)) == 0 {
@@ -612,6 +622,9 @@ impl Held {
             }
             said.count(now, 1);
             self.all.count(now, 1);
+            if let Some(look) = self.looks.get_mut(&waits.session) {
+                look.said = true;
+            }
             lines.push(format!(
                 "mycelium: the look at this machine's processes didn't tell the fence of {}, \
                  with {} waiting on it, refused if it isn't told within half a minute",
@@ -631,8 +644,18 @@ struct LookedFor {
     address: String,
     /// How many of its senses wait.
     senses: usize,
-    /// Whether they began to wait at this gathering.
-    began: bool,
+    /// Whether the log has yet to say that they wait.
+    unsaid: bool,
+}
+
+/// A look that hasn't told the fence of a session some of whose senses
+/// wait on it.
+struct Look {
+    /// Since when it hasn't, in milliseconds since the epoch: before
+    /// any clock once those senses are refused.
+    since: i64,
+    /// Whether the log has said that they wait.
+    said: bool,
 }
 
 /// Settles what of `cells` waits on a look that didn't tell its cell's
@@ -641,12 +664,13 @@ struct LookedFor {
 /// counted in `looks`, from the first gathering at which it did:
 /// within an [`UNSHOWN_AT_MOST`] of that, what waits is left out of
 /// its cell, neither taken nor refused; past it, each is refused, so
-/// no cell waits for longer on a look that never tells. A session
-/// none of whose senses wait is forgotten, so a look that tells and
-/// then stops is waited on anew.
+/// no cell waits for longer on a look that never tells, and they stay
+/// refused while the look leaves it out, whatever the clock does. A
+/// session none of whose senses wait is forgotten, so a look that
+/// tells and then stops is waited on anew.
 fn look_waited(
     cells: &mut BTreeMap<String, Cell>,
-    looks: &mut BTreeMap<String, i64>,
+    looks: &mut BTreeMap<String, Look>,
     now: i64,
 ) -> Vec<LookedFor> {
     looks.retain(|session, _| {
@@ -660,12 +684,17 @@ fn look_waited(
         if unshown.is_empty() {
             continue;
         }
-        let began = !looks.contains_key(session);
         // A wait dated after now, as after a clock is set back, began
         // now.
-        let since = looks.entry(session.clone()).or_insert(now);
-        *since = (*since).min(now);
-        if now.saturating_sub(*since) >= UNSHOWN_AT_MOST {
+        let look = looks.entry(session.clone()).or_insert(Look {
+            since: now,
+            said: false,
+        });
+        look.since = look.since.min(now);
+        if now.saturating_sub(look.since) >= UNSHOWN_AT_MOST {
+            // Dated before any clock, so one set back takes back no
+            // refusal.
+            look.since = i64::MIN;
             cell.refused.extend(unshown);
             continue;
         }
@@ -673,7 +702,7 @@ fn look_waited(
             session: session.clone(),
             address: cell.address.clone(),
             senses: unshown.len(),
-            began,
+            unsaid: !look.said,
         });
     }
     cells.retain(|_, cell| !cell.taken.is_empty() || !cell.refused.is_empty());
@@ -882,6 +911,7 @@ impl Sensing {
             stopped,
             gathered,
             looks: _,
+            crowded,
         } = held;
         *stopped = None;
         let first = !std::mem::replace(gathered, true);
@@ -961,6 +991,7 @@ impl Sensing {
             waits.insert(session, since);
         }
         *behind = !waits.is_empty();
+        *crowded = waiting > 0;
         if waiting > 0 && all.told.is_none() {
             all.told = Some(now);
             lines.push(format!(
