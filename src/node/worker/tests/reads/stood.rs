@@ -184,12 +184,11 @@ async fn a_seat_asks_how_a_room_besides_take_went_over_its_link_one_at_a_time() 
         json!({"ask": 0, "asked": "Stood"}),
         "wren's link is handed the seat's ask"
     );
-    // A second seat asks of a machine no link reaches, which the node
-    // answers the moment it is asked; and a read of the realm sent
+    // A second seat asks of wren too; and a read of the realm sent
     // after it is answered, so the node has had its line.
     let mut second = client_of(&room);
-    second.say(&json!({"Stood": {"machine": "heron"}}));
-    let read = asked(&room, json!("Builders"))
+    second.say(&json!({"Stood": {"machine": "wren"}}));
+    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(
@@ -207,12 +206,14 @@ async fn a_seat_asks_how_a_room_besides_take_went_over_its_link_one_at_a_time() 
         went,
         "and the seat hears what wren said of itself, word for word"
     );
-    let after = tokio::task::spawn_blocking(move || second.next());
+    let mut second = next(second);
     assert_eq!(
-        after.await.expect("the seat's run"),
-        json!({"Err": "no link reaches heron now"}),
+        handed(&mut lines, &mut second).await,
+        json!({"ask": 1, "asked": "Stood"}),
         "then the second has its turn"
     );
+    said(&mut writing, &json!({"ask": 1, "reply": went.clone()})).await;
+    assert_eq!(second.await.expect("the seat's run"), went);
 }
 
 // What a strict session reads a stranger may be told (WCJQSG f0b41a8a,

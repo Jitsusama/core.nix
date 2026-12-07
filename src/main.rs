@@ -3839,7 +3839,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
-        Action::Stood { machine } => print_stood(reads, machine),
+        Action::Stood { machine } => print_stood(reads, roomed.is_some(), machine),
         Action::Stays { machine, lift } => {
             let from = None;
             print_stays(
@@ -9306,21 +9306,25 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// at `socket` answers it, its own socket or the worker socket a
 /// session on a room was told: the answer alone, a line of JSON, or
 /// nothing where it is refused or unreached, which fails saying why.
-/// A worker socket whose node is from before it answered this
-/// refuses in its words for a line that names no ask it knows, so
-/// what to do is said with them; a room's own refusal never reads as
-/// that, since the node says one that begins so under the room's
-/// name.
-fn print_stood(socket: &Path, machine: String) -> io::Result<()> {
+/// A worker socket, asked where `roomed`, whose node is from before
+/// it answered this refuses in its words for a line that names no
+/// ask it knows, so what to do is said with them; a room's own
+/// refusal never reads as that, since the node says one that begins
+/// so under the room's name. A node's own socket never says those
+/// words of itself: there they are a room's, passed on by a node
+/// from before it named them as that room's, and are said as they
+/// came.
+fn print_stood(socket: &Path, roomed: bool, machine: String) -> io::Result<()> {
     match Client::connect(socket)?.ask(&Request::Stood { machine })? {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",
         )),
         Err(why)
-            if why
-                .strip_prefix(NO_SUCH_ASK)
-                .is_some_and(|rest| rest.starts_with(": unknown variant `Stood`")) =>
+            if roomed
+                && why
+                    .strip_prefix(NO_SUCH_ASK)
+                    .is_some_and(|rest| rest.starts_with(": unknown variant `Stood`")) =>
         {
             Err(io::Error::other(format!(
                 "the node here was started before its worker socket said how a take went: \
@@ -9765,7 +9769,7 @@ mod tests {
                 .expect("it is refused");
             asked
         });
-        let failed = super::print_stood(&socket, "tern".to_owned())
+        let failed = super::print_stood(&socket, true, "tern".to_owned())
             .expect_err("it prints nothing and fails")
             .to_string();
         let asked = older.join().expect("the older node's run");
