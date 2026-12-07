@@ -17,6 +17,7 @@ pub const DIR: &str = "clears";
 /// One ask: the folder, and when it was asked, in wall seconds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ask {
+    #[serde(with = "crate::state::paths::one")]
     pub path: PathBuf,
     pub at: f64,
 }

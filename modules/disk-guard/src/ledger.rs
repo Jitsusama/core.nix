@@ -28,6 +28,7 @@ const HOUR: f64 = 3600.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub at: f64,
+    #[serde(with = "crate::state::paths::keys")]
     pub sizes: BTreeMap<PathBuf, u64>,
 }
 

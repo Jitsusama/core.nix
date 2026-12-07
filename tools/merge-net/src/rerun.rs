@@ -252,7 +252,7 @@ pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
 /// tree at `folder`, and say what was done; nothing when it's left to the
 /// author.
 #[must_use]
-pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option<String> {
+pub fn offer(folder: &Path, commit: &str, gates: &[crate::going::Gate]) -> Option<String> {
     let root = crate::state::State::from_env().root;
     let head = git_in(folder, &["rev-parse", "HEAD"])?;
     let dirty = git_in(folder, &["status", "--porcelain", "--untracked-files=no"])?;
@@ -275,7 +275,7 @@ struct Asked<'a> {
     root: &'a Path,
     folder: &'a Path,
     commit: &'a str,
-    gates: &'a [crate::turn::Gate],
+    gates: &'a [crate::going::Gate],
     head: &'a str,
     clean: bool,
 }
@@ -319,7 +319,7 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
         .unwrap_or(0);
     let theirs = gates
         .iter()
-        .any(|gate| gate.folder == folder && gate.pid != main_pid && crate::turn::alive(gate));
+        .any(|gate| gate.folder == folder && gate.pid != main_pid && crate::going::alive(gate));
     let tree = Tree {
         asked: commit,
         head,

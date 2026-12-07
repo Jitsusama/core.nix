@@ -229,7 +229,7 @@ mod tests {
         assert!(
             judged_too(
                 Vec::new(),
-                &owned(&["tools/merge-net/src/kit.rs"]),
+                &owned(&["tools/merge-net/src/rerun.rs"]),
                 &owned(&[list])
             )
             .is_empty(),

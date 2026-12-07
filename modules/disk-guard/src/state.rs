@@ -13,6 +13,8 @@ use std::io::{self, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+pub mod paths;
+
 /// The version this guard writes.
 pub const VERSION: u32 = 1;
 
@@ -101,14 +103,14 @@ pub struct Memory {
     /// started meanwhile rests it too: on 27 November one restarted by a
     /// switch walked every source again, reading 40 GB in ten minutes to
     /// find the nothing its last pass had found.
-    #[serde(default)]
+    #[serde(default, with = "paths::keys")]
     pub emptied: std::collections::BTreeMap<PathBuf, f64>,
     /// How long each rest kept in `emptied` was, by the same mount, so a
     /// guard started meanwhile takes up no more than was left of it: a wall
     /// clock set back would otherwise leave a minute's rest reading as
     /// hours, holding a filling disk that long. Apart from `emptied`, so a
     /// guard from before it was kept reads that as it always did.
-    #[serde(default)]
+    #[serde(default, with = "paths::keys")]
     pub emptied_for: std::collections::BTreeMap<PathBuf, f64>,
     /// The band each rest kept in `emptied` was given in, by the same
     /// mount, so a guard started meanwhile rests a nearly full disk too: as
@@ -124,7 +126,7 @@ pub struct Memory {
     /// before kept bare bands as `emptied_band` and can't read this shape:
     /// going back to it would set aside its whole memory, frozen writers
     /// included.
-    #[serde(default)]
+    #[serde(default, with = "paths::keys")]
     pub emptied_bands: std::collections::BTreeMap<PathBuf, serde_json::Value>,
     /// Whether builds whose owner ended, or that went an hour unused, wait
     /// to be judged on some disk, which goes past a survey's spacing until
@@ -137,7 +139,11 @@ pub struct Memory {
     /// The trees whose owners ended since the last look, whose builds no
     /// pass of their own has judged yet. Kept, so a guard restarted first
     /// still takes them within a minute, as it would have.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    #[serde(
+        default,
+        with = "paths::each",
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
     pub ended: BTreeSet<PathBuf>,
     /// When what holds the disks was last measured, how full each disk
     /// was then and how long it took. Kept, so a guard started again waits
@@ -228,7 +234,9 @@ pub enum PutOff {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Owners {
     pub boot: String,
+    #[serde(default, with = "paths::maybe")]
     pub guard: Option<PathBuf>,
+    #[serde(with = "paths::each")]
     pub spent: BTreeSet<PathBuf>,
 }
 

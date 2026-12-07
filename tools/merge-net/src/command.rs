@@ -26,9 +26,8 @@ pub enum Asked {
     },
     /// Say whether the change runs VM tests before it merges.
     Needs { base: String },
-    /// Say whether a commit may merge, with `wait` waiting out a hold for
-    /// an earlier gate's turn, or a kit reader's, rather than ending on it.
-    Ready { commit: String, wait: bool },
+    /// Say whether a commit may merge.
+    Ready { commit: String },
     /// Say where the net is.
     Status,
     /// Run changed-checks again at a commit, as `ready` starts it.
@@ -113,15 +112,7 @@ fn ready() -> Help {
         "merge-net ready $(git rev-parse HEAD)",
         "asked before the head merges",
     )
-    .example(
-        "merge-net ready --wait $(git rev-parse HEAD)",
-        "waits out its turn behind an earlier change, then says",
-    )
     .argument("COMMIT", "the head about to merge")
-    .option(
-        "--wait",
-        "waits out a hold for its turn, asking again every 30 s",
-    )
     .exit(
         Exit::Failed,
         "it may not merge yet; stderr says what to run",
@@ -171,14 +162,14 @@ pub fn asked(words: &[String]) -> Result<Asked, Failure> {
             ["--base"] => Err(short_of("--base needs a ref", "needs")),
             [word, ..] => Err(unknown(word, &["--base"], "needs")),
         },
-        // The merge gate asks without --wait, since its own clock and its
-        // read of main's tip, which a merge it waited on moves, would
-        // refuse a gate that waited.
-        "ready" => {
-            let wait = rest.contains(&"--wait");
-            let rest: Vec<&str> = rest.into_iter().filter(|word| *word != "--wait").collect();
-            commit(&rest, "ready").map(|commit| Asked::Ready { commit, wait })
+        // Until 7 December `--wait` waited out a hold for an earlier gate's
+        // turn; a caller that still asks so is told what to ask instead.
+        "ready" if rest.contains(&"--wait") => {
+            Err(Failure::new(Exit::Usage, "ready takes no --wait")
+                .because("no head is held for another's gate, so there is no turn to wait out")
+                .try_this("merge-net ready COMMIT"))
         }
+        "ready" => commit(&rest, "ready").map(|commit| Asked::Ready { commit }),
         "run-again" => commit(&rest, "run-again").map(|commit| Asked::RunAgain { commit }),
         // The kit refuses a word a subcommand with no arguments doesn't
         // take, so only a flag reaches here.
@@ -282,13 +273,8 @@ mod tests {
         );
         assert!(
             matches!(asking(&["ready", "abc123"]),
-                Asked::Ready { commit, wait: false } if commit == "abc123"),
-            "ready COMMIT didn't judge COMMIT, ending on a hold"
-        );
-        assert!(
-            matches!(asking(&["ready", "--wait", "abc123"]),
-                Asked::Ready { commit, wait: true } if commit == "abc123"),
-            "ready --wait COMMIT didn't judge COMMIT, waiting out a hold"
+                Asked::Ready { commit } if commit == "abc123"),
+            "ready COMMIT didn't judge COMMIT"
         );
         assert!(
             matches!(asking(&["run-again", "c1"]), Asked::RunAgain { commit } if commit == "c1"),
@@ -297,6 +283,25 @@ mod tests {
         assert!(
             matches!(asking(&["status"]), Asked::Status),
             "status wasn't taken"
+        );
+    }
+
+    /// Until 7 December `ready --wait` waited out a hold for an earlier
+    /// gate's turn. Nothing holds a head so now, and a flag that waited on
+    /// nothing would read as though something still did.
+    #[test]
+    fn ready_takes_no_word_to_wait_out_a_turn() {
+        let words: Vec<String> = ["ready", "--wait", "abc123"]
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect();
+        let Err(refused) = asked(&words) else {
+            panic!("ready --wait was taken, though no head is held for a turn");
+        };
+        let said = format!("{refused:?}");
+        assert!(
+            said.contains("ready takes no --wait") && said.contains("merge-net ready COMMIT"),
+            "a caller asking ready --wait wasn't told what to ask instead: {said}"
         );
     }
 }
