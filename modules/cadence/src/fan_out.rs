@@ -686,11 +686,11 @@ fn unread(
         return Err(failed(why));
     }
     state.failed = state.failed.saturating_add(1);
-    if state.failed == FAILED_RUNNING {
-        if let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why))) {
-            eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
-            state.failed -= 1;
-        }
+    if state.failed == FAILED_RUNNING
+        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
+    {
+        eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
+        state.failed -= 1;
     }
     keep(kept_at, state)?;
     Err(failed(why))
