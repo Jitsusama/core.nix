@@ -31994,11 +31994,13 @@ mod tests {
     // README here cut short before any mark says none a worker could
     // take off, though an answer kept its quest's documents home
     // while it stood so. A worker's whole README is taken over it as
-    // ever, and the log says so once a link a quest, with what the
-    // one taken says of the mark, so the mend is seen. One taken over
-    // a README that plainly says no mark is said of nothing.
+    // ever, and the log says so each time, with what the one taken
+    // says of the mark, so the mend is seen: a line said once a link
+    // a quest would be a worker's to spend on a mend that takes
+    // nothing off. One taken over a README that plainly says no mark
+    // is said of nothing.
     #[test]
-    fn a_workers_readme_taken_over_one_that_said_nothing_certain_is_said_once() {
+    fn a_workers_readme_taken_over_one_that_said_nothing_certain_is_said_each_time() {
         const SAID: &str = "nothing certain";
         let cut = format!("---\nid: {QUEST}\n");
         for (front, says) in [("", "says none"), ("documents: home\n", "says it")] {
@@ -32013,7 +32015,7 @@ mod tests {
                 "the worker's whole README is taken"
             );
             let said = said_since(before, SAID);
-            assert_eq!(said.len(), 1, "said once: {said:?}");
+            assert_eq!(said.len(), 1, "said of the one mend: {said:?}");
             let line = &said[0];
             assert!(
                 line.contains("kestrel, a worker,") && line.contains(QUEST) && line.ends_with(says),
@@ -32027,7 +32029,7 @@ mod tests {
             kestrel.write("README.md", &readme_marked("", "more still\n"));
             talked_out(&mut near, &mut far);
             // Cut short again, by the worker this time, and mended
-            // again: the line is said once a link a quest.
+            // again: the line is said again.
             kestrel.write("README.md", &cut);
             talked_out(&mut near, &mut far);
             assert_eq!(
@@ -32040,7 +32042,7 @@ mod tests {
             talked_out(&mut near, &mut far);
             assert_eq!(skiff.read("README.md"), Some(mended), "and mended again");
             let said = said_since(before, SAID);
-            assert_eq!(said.len(), 1, "said once a link a quest: {said:?}");
+            assert_eq!(said.len(), 2, "said of each mend: {said:?}");
         }
     }
 
@@ -32319,6 +32321,11 @@ mod tests {
             marked.replacen("---", "---\0", 1),
             marked.replacen("documents", "docu\0ments", 1),
             wide,
+            // Where a byte of nothing is, no line can be trusted to
+            // open or close a front matter: one that reads as closing
+            // it above the mark, and an unseen letter above its opening.
+            marked.replacen("---\n", "---\n\0---\n", 1),
+            format!("\u{200b}\n{marked}\0"),
         ] {
             let (skiff, kestrel, mut near, mut far) = lent_marked(&hidden);
             kestrel.write("README.md", &readme_marked("", "more\n"));
@@ -32481,27 +32488,74 @@ mod tests {
 
     // That no worker's word reaches the taking up of a quest rests on
     // what answers its Holds first, lines away from where a record is
-    // set to wait. A quest taken up on a worker's link all the same,
-    // its record here and not yet shared, waits to move no record
-    // aside: the worker's files are weighed against this machine's,
-    // each as it comes, the README for its mark among them.
+    // set to wait, and on two reads of one gift agreeing. Asked all
+    // the same on a worker's link, of a quest this machine holds and
+    // doesn't share, the taking up takes nothing up: the record
+    // stands unshared, and nothing waits to move aside.
     #[test]
-    fn a_quest_taken_up_on_a_workers_link_sets_no_record_to_move_aside() {
+    fn a_workers_link_takes_up_no_quest_this_machine_doesnt_share() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        skiff.write("README.md", &readme_marked("documents: home\n", ""));
+        let marked = readme_marked("documents: home\n", "");
+        skiff.write("README.md", &marked);
         skiff
             .places
             .give_to_write("kestrel", QUEST)
             .expect("the quest given to write");
         let mut near = skiff.exchange(&kestrel).for_worker();
-        let taken = near.take_up(QUEST, &BTreeMap::new()).expect("taken up");
-        assert!(taken, "the quest is taken up, and shared");
-        let ledger = skiff.places.ledgers().look(QUEST).expect("its ledger");
+        let taken = near.take_up(QUEST, &BTreeMap::new()).expect("judged");
+        assert!(!taken, "the quest isn't taken up on a worker's word");
         assert!(
-            !ledger.aside && ledger.waits_for.is_none(),
-            "and its record waits to move aside for no worker's copy"
+            !skiff.places.ledgers().shares(QUEST),
+            "nor shared from here for it"
         );
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and its record stands"
+        );
+    }
+
+    // Our council on this change: the wait is the quest's, kept in its
+    // ledger for every link, and what moves the record asked nothing
+    // of whose copy came. A record set to wait for a lasting machine's
+    // copy was moved aside by the first file of a worker given the
+    // quest to write, whose README then landed with nothing to weigh
+    // it against, the mark off. A worker's file of a record that
+    // waits is let be, and none is asked, until the copy it waits for
+    // comes.
+    #[test]
+    fn a_workers_file_moves_no_record_that_waits_for_a_lasting_machines_copy() {
+        let skiff = Machine::new("skiff");
+        let osprey = Machine::new("osprey");
+        let kestrel = Machine::new("kestrel");
+        let marked = readme_marked("documents: home\n", "");
+        skiff.write("README.md", &marked);
+        let mut lasting = skiff.exchange(&osprey);
+        let taken = lasting.take_up(QUEST, &BTreeMap::new()).expect("taken up");
+        let waits = || {
+            let ledger = skiff.places.ledgers().look(QUEST).expect("its ledger");
+            ledger.aside
+        };
+        assert!(taken && waits(), "skiff's record waits for osprey's copy");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        shared(&kestrel, QUEST, &readme_marked("", "more\n"));
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "skiff's README stands, its mark with it"
+        );
+        assert!(
+            !skiff.places.state.join("before-share").exists(),
+            "nothing of skiff's was moved aside for the worker's copy"
+        );
+        assert!(waits(), "and the record waits on for osprey's");
     }
 
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside

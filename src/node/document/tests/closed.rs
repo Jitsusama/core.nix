@@ -105,7 +105,8 @@ fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
 // does, none where the front matter closes without it, and nothing
 // certain where it holds nothing, is cut short before any mark, or is
 // no text with no line that says it. A byte of nothing hides no line,
-// wherever it lies.
+// wherever it lies, and where one is no line is trusted to open or
+// close a front matter: any whole line that says the mark says it.
 #[test]
 fn this_machines_readme_says_the_mark_none_or_nothing_certain() {
     let on_disk = |readme: &[u8]| {
@@ -127,6 +128,14 @@ fn this_machines_readme_says_the_mark_none_or_nothing_certain() {
             "Ok(Marked)",
         ),
         (wide(marked), "Ok(Marked)"),
+        ([b"\xff\xfe".to_vec(), wide(marked)].concat(), "Ok(Marked)"),
+        (
+            b"---\n\0---\nid: a\ndocuments: home\n---\n".to_vec(),
+            "Ok(Marked)",
+        ),
+        (format!("\u{200b}\n{marked}\0").into_bytes(), "Ok(Marked)"),
+        (b"# A Quest\ndocuments: home\n\0".to_vec(), "Ok(Marked)"),
+        (b"# A Quest\n\0documents: ho".to_vec(), "Ok(Unsure)"),
         (long.into_bytes(), "Ok(Marked)"),
         (plain.as_bytes().to_vec(), "Ok(Unmarked)"),
         (b"# A Quest\ndocuments: home\n".to_vec(), "Ok(Unmarked)"),
