@@ -477,9 +477,10 @@ pub struct NetHold {
     pub bad: Option<String>,
 }
 
-/// The most holds read from one file: the net keeps one for each test
-/// broken at once, which was never more than a few.
-const HOLDS_AT_MOST: usize = 32;
+/// The most of a held test's name that is kept, in characters: a check
+/// on main names it, and its name goes whole into the alarm's key and
+/// its words.
+const TEST_AT_MOST: usize = 120;
 
 /// The holds that stop switches, the one a switch reads first, from
 /// `hold`, the text of the net's `hold.json`. The net keeps them as one:
@@ -490,16 +491,18 @@ const HOLDS_AT_MOST: usize = 32;
 /// or whose merge the machine already runs, lets switches through and
 /// is no hold on them: read as one, it was said to keep every merge off
 /// the machine. One naming no test, or not when it began, is passed
-/// over, and those behind it still read.
+/// over, and those behind it still read. None where `hold` is no JSON
+/// object: text that can't be read says neither that main is held nor
+/// that it is not, and read as no hold it ended a standing hold's
+/// question as mended.
 #[must_use]
-pub fn net_holds(hold: &str) -> Vec<NetHold> {
+pub fn net_holds(hold: &str) -> Option<Vec<NetHold>> {
     use serde_json::Value;
     let mut holds = Vec::new();
-    let mut next = serde_json::from_str::<Value>(hold).ok();
-    for _ in 0..HOLDS_AT_MOST {
-        let Some(hold) = next.filter(Value::is_object) else {
-            break;
-        };
+    let first = serde_json::from_str::<Value>(hold).ok();
+    let mut next = Some(first.filter(Value::is_object)?);
+    // The chain is parsed text, so it ends.
+    while let Some(hold) = next.filter(Value::is_object) {
         let stops = hold["unsettled"] != true && hold["already_runs"] != true;
         let named = (hold["at"].as_i64(), hold["test"].as_str());
         if let (true, (Some(at), Some(test))) = (stops, named) {
@@ -508,14 +511,31 @@ pub fn net_holds(hold: &str) -> Vec<NetHold> {
             });
             holds.push(NetHold {
                 at,
-                test: test.to_owned(),
+                test: test.chars().take(TEST_AT_MOST).collect(),
                 bad_pr: hold["bad_pr"].as_u64(),
                 bad: bad.map(|bad| bad.chars().take(9).collect()),
             });
         }
         next = hold.get("behind").cloned();
     }
-    holds
+    Some(holds)
+}
+
+/// The net's holds as its `hold.json` was `read`: none held where no
+/// file is there, since the net writes it whole and removes it once no
+/// hold stops switches, and why they went unread where the read failed
+/// any other way or its text is no JSON object.
+///
+/// # Errors
+///
+/// Fails, saying why, when the file is there and couldn't be read as
+/// the net's holds.
+pub fn net_holds_read(read: std::io::Result<String>) -> Result<Vec<NetHold>, String> {
+    match read {
+        Ok(text) => net_holds(&text).ok_or_else(|| "it holds no JSON object".to_owned()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(err.to_string()),
+    }
 }
 
 /// When the net last found a hold on the machine starting nothing, from
@@ -564,7 +584,7 @@ mod tests {
             },
         });
         assert_eq!(
-            net_holds(&kept.to_string()),
+            net_holds(&kept.to_string()).unwrap_or_default(),
             [
                 hold(1_794_024_062, "vm-a", "c2100f3a9", Some(20591)),
                 hold(1_794_024_500, "vm-b", "012345678", None),
@@ -573,24 +593,63 @@ mod tests {
             "a hold behind the first went unread, or one that lets switches through, or \
              names not when it began, was read as a hold on them"
         );
-        // What reads as no commit isn't said as one, and words where the
-        // pull request's number goes name none.
-        let odd = "{\"at\":1,\"test\":\"vm-a\",\"bad\":\"merge it\",\"bad_pr\":\"7\"}";
         assert_eq!(
-            net_holds(odd),
+            net_held("{\"at\":1794602830,\"why\":\"a reboot\"}"),
+            Some(1_794_602_830),
+            "when the net last found the machine held wasn't read"
+        );
+        assert_eq!(net_held(""), None, "no hold seen was read as one");
+    }
+
+    /// What a hold says of its merge and its test is another's words:
+    /// kept only where it reads as what it's said to be.
+    #[test]
+    fn a_hold_keeps_only_what_reads_as_a_commit_a_pull_request_and_a_tests_name() {
+        // What reads as no commit isn't said as one, whether words, too
+        // few letters and digits or too many, and words where the pull
+        // request's number goes name none.
+        let long = "a".repeat(65);
+        for bad in ["merge it", "c2100f", long.as_str()] {
+            let odd = serde_json::json!({"at": 1, "test": "vm-a", "bad": bad, "bad_pr": "7"});
+            assert_eq!(
+                net_holds(&odd.to_string()).unwrap_or_default(),
+                [NetHold {
+                    at: 1,
+                    test: "vm-a".into(),
+                    bad_pr: None,
+                    bad: None,
+                }],
+                "{bad:?} is no commit, or \"7\" no pull request, and was kept as the merge"
+            );
+        }
+        // A test's name goes whole into a key and a sentence, so only
+        // its first hundred and twenty characters are kept.
+        let wordy = serde_json::json!({"at": 1, "test": "v".repeat(121)});
+        assert_eq!(
+            net_holds(&wordy.to_string()).map(|holds| holds[0].test.clone()),
+            Some("v".repeat(120)),
+            "a test's name was kept past a hundred and twenty characters"
+        );
+        // What sits under `behind` as a list is no hold of the net's, and
+        // the hold before it still reads.
+        let listed = serde_json::json!({
+            "at": 1, "test": "vm-a", "behind": [{"at": 2, "test": "vm-b"}],
+        });
+        assert_eq!(
+            net_holds(&listed.to_string()).unwrap_or_default(),
             [NetHold {
                 at: 1,
                 test: "vm-a".into(),
                 bad_pr: None,
                 bad: None,
             }],
-            "words that are no commit, or no pull request, were kept as the merge"
+            "a list under `behind` was read as a hold, or hid the hold before it"
         );
         // The words of a net that reverted change nothing now.
         let reverting = "{\"at\":1,\"test\":\"vm-a\",\"bad_pr\":7,\"revert_commit\":null,\
                          \"revert_again\":false,\"reverting\":true}";
         assert_eq!(
-            net_holds(reverting),
+            net_holds(reverting).unwrap_or_default(),
             [NetHold {
                 at: 1,
                 test: "vm-a".into(),
@@ -599,26 +658,44 @@ mod tests {
             }],
             "a hold of a net that reverted wasn't read as a hold"
         );
+    }
+
+    /// Read as no hold, a file torn or shut for one tick ended a standing
+    /// hold's question as mended, and its key stayed said for a week.
+    #[test]
+    fn holds_that_cant_be_read_are_unread_and_only_no_file_is_no_hold() {
         // A first hold that lets switches through leaves none that stop them.
         let lets = "{\"at\":1,\"test\":\"vm-a\",\"bad\":null,\"unsettled\":true}";
-        for none in [
-            "",
-            "[]",
-            "{\"at\":1,\"bad_pr\":7}",
-            "{\"behind\":[{\"at\":2}]}",
-            lets,
-        ] {
-            assert!(
-                net_holds(none).is_empty(),
-                "{none:?} was read as a hold on switches"
+        for none in ["{}", "{\"at\":1,\"bad_pr\":7}", lets] {
+            assert_eq!(
+                net_holds(none),
+                Some(Vec::new()),
+                "{none:?} was read as a hold on switches, or as unread"
             );
         }
+        // Text that is no object says neither held nor not: read as no
+        // hold, a torn file ended a standing hold's question as mended.
+        for torn in ["", "[]", "{\"at\":1,\"test\":\"vm-a\"", "null", "7"] {
+            assert_eq!(
+                net_holds(torn),
+                None,
+                "{torn:?} was read as the net's holds"
+            );
+        }
+        // No file is the net holding nothing; any other failed read, or
+        // text that is no object, is unread with its reason.
+        let gone = std::io::Error::from(std::io::ErrorKind::NotFound);
+        let shut = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(net_holds_read(Err(gone)), Ok(Vec::new()));
+        assert_eq!(net_holds_read(Ok(lets.to_owned())), Ok(Vec::new()));
         assert_eq!(
-            net_held("{\"at\":1794602830,\"why\":\"a reboot\"}"),
-            Some(1_794_602_830),
-            "when the net last found the machine held wasn't read"
+            net_holds_read(Ok("[]".to_owned())),
+            Err("it holds no JSON object".to_owned())
         );
-        assert_eq!(net_held(""), None, "no hold seen was read as one");
+        assert!(
+            net_holds_read(Err(shut)).is_err_and(|why| !why.is_empty()),
+            "a hold.json that couldn't be opened read as no hold, or gave no reason"
+        );
     }
 
     #[test]
