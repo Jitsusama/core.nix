@@ -18,9 +18,9 @@
 //! id and the words that end it. A lane is told again only once it has
 //! run a turn and gone idle afresh, since its stretch is keyed by when
 //! its last turn ended, or once a day while it stays idle. What was told
-//! is kept in a file beside the node's book of starts ([`Told`]), so a
-//! node started again, as each take of one starts it, tells nothing
-//! twice.
+//! is kept in a file of its realm's own beside the node's book of
+//! starts ([`Told`]), so a node started again, as each take of one
+//! starts it, tells nothing twice.
 //!
 //! A lane waiting on a command of its own isn't idle but at work: on
 //! 3 Dec 2026 a watch out for five hours was told as idle, its owner
@@ -144,12 +144,19 @@ fn quoted(path: &Path) -> String {
 /// is gone since the folder listed it, as the harness takes a note
 /// away when its session's jobs end, which is no fault to say.
 fn unread_why(path: &Path) -> Option<String> {
+    why_unread(path, (NOTE_MOST, "a mebibyte"))
+}
+
+/// Why the file at `path`, read where it is a plain file of `most`
+/// bytes at most, said as `said`, wasn't: looked at again once the
+/// read failed, which gives no reason. None where it isn't there.
+fn why_unread(path: &Path, (most, said): (u64, &str)) -> Option<String> {
     let why = match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
         Err(error) => return Some(format!("can't be looked at ({error})")),
         Ok(found) if found.file_type().is_symlink() => "is a link",
         Ok(found) if !found.is_file() => "is no plain file",
-        Ok(found) if found.len() > NOTE_MOST => "holds over a mebibyte",
+        Ok(found) if found.len() > most => return Some(format!("holds over {said}")),
         Ok(_) => "can't be opened or read",
     };
     Some(why.to_owned())
@@ -157,6 +164,11 @@ fn unread_why(path: &Path) -> Option<String> {
 
 /// A lane's idle stretch: its session and when its last turn ended.
 type Stretch = (String, jiff::Timestamp);
+
+/// The most the file of what was told is read to, in bytes: far past
+/// what a day's telling writes, so one grown or put there can't fill
+/// the node.
+const TOLD_MOST: u64 = 8 << 20;
 
 /// The stretches already told, by the cell told, each with when it was
 /// told, let go a day after. A lane that drops out of sight for a
@@ -190,24 +202,42 @@ impl Told {
     /// start tells no cell twice. Until 7 December 2026 they were kept
     /// for a node's life alone, and each start of one told every cell
     /// again of every lane still idle, which started a turn in each.
-    /// A line that doesn't read as one is passed over, and a file that
-    /// isn't there is none told yet.
+    /// A line that doesn't read as one is passed over, whatever its
+    /// bytes, and a file that isn't there is none told yet. It is read
+    /// where it is a plain file of [`TOLD_MOST`] bytes at most, never
+    /// through a link.
     ///
     /// # Errors
     ///
-    /// Where the file is there and can't be read: its caller keeps
-    /// none as told, and says so.
+    /// Where the file is there and can't be read so, or holds lines
+    /// none of which reads as a stretch told: its caller keeps none as
+    /// told, and says so. The error names the file.
     pub fn kept_in(file: PathBuf) -> io::Result<Self> {
-        let lines = match fs::read_to_string(&file) {
-            Ok(lines) => lines,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-            Err(error) => return Err(error),
+        let unread = |why: &str| io::Error::other(format!("{} {why}", quoted(&file)));
+        let Some(bytes) = forage::read_at_most(&file, TOLD_MOST) else {
+            return match why_unread(&file, (TOLD_MOST, "eight mebibytes")) {
+                Some(why) => Err(unread(&why)),
+                None => Ok(Self::keeping_in(file)),
+            };
         };
-        let stretches = lines
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Kept>(line).ok())
-            .map(|kept| ((kept.cell, (kept.session, kept.since)), kept.told))
-            .collect();
+        let mut stretches = HashMap::new();
+        let mut passed_over = 0_usize;
+        let lines = bytes
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.trim_ascii().is_empty());
+        for line in lines {
+            match serde_json::from_slice::<Kept>(line) {
+                Ok(kept) => {
+                    stretches.insert((kept.cell, (kept.session, kept.since)), kept.told);
+                }
+                Err(_) => passed_over += 1,
+            }
+        }
+        if stretches.is_empty() && passed_over > 0 {
+            return Err(unread(&format!(
+                "holds {passed_over} lines, none a stretch told"
+            )));
+        }
         Ok(Self {
             stretches: Mutex::new(stretches),
             kept: Some(file),
@@ -226,13 +256,19 @@ impl Told {
     /// Marks `notice`'s lanes told to its cell at `now`, once it was
     /// sent, and writes all it holds as told to its file, where it
     /// names one: whole, beside it, and then in its place, so a reader
-    /// finds the file as it was or as it is. It holds a day's telling
-    /// at most ([`Self::trim`]), so the file never grows past that.
+    /// finds the file as it was or as it is
+    /// ([`crate::carry::settle::put_whole`]). What stands where the
+    /// lines are set aside is taken away first, so nothing is written
+    /// through a link, and lines that can't be put in place aren't
+    /// left there. One writes at a time, under the lock on what was
+    /// told, and each realm's node keeps a file of its own. It holds a
+    /// day's telling at most ([`Self::trim`]), so the file never grows
+    /// past that.
     ///
     /// # Errors
     ///
-    /// Where the file can't be written: the stretch is told for this
-    /// node's life all the same.
+    /// Where the file can't be written, naming it: the stretch is told
+    /// for this node's life all the same.
     pub fn sent(&self, notice: &Notice, now: jiff::Timestamp) -> io::Result<()> {
         let mut stretches = self
             .stretches
@@ -256,9 +292,8 @@ impl Told {
             lines.push_str(&line);
             lines.push('\n');
         }
-        let beside = file.with_extension("jsonl.tmp");
-        fs::write(&beside, lines)?;
-        fs::rename(&beside, file)
+        crate::carry::settle::put_whole(file, lines.as_bytes())
+            .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", quoted(file))))
     }
 
     /// Whether `stretch` was told to `cell`.
@@ -269,12 +304,15 @@ impl Told {
             .contains_key(&(cell.to_owned(), stretch.clone()))
     }
 
-    /// Lets go of each stretch told over [`KEPT_FOR`] before `now`.
+    /// Lets go of each stretch told over [`KEPT_FOR`] before `now`, or
+    /// as far after it: one told by a clock that ran ahead for a while
+    /// would else stand until the clock caught up with it, however long
+    /// that was, kept past every start.
     fn trim(&self, now: jiff::Timestamp) {
         self.stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .retain(|_, told| now.duration_since(*told) < KEPT_FOR);
+            .retain(|_, told| now.duration_since(*told).abs() < KEPT_FOR);
     }
 }
 

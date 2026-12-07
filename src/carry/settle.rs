@@ -780,7 +780,9 @@ pub(super) fn locked(lock: &Path, waited: Duration) -> io::Result<File> {
 }
 
 /// Puts `whole` in the place of `file`, one of a state folder's
-/// `.jsonl` files, for a keeping that holds the file's lock: written
+/// `.jsonl` files, for a keeping that holds the file's lock, or for
+/// another of the node's writers that lets one write at a time (what
+/// it told of idle lanes): written
 /// beside it, synced and moved in, so a reader or a node stopped part
 /// way sees the old lines or the new, never half. What stands where
 /// it is set aside, left by a keeping stopped part way or put there,
@@ -797,7 +799,7 @@ pub(super) fn locked(lock: &Path, waited: Duration) -> io::Result<File> {
 /// When what stands where it is set aside can't be taken away, the
 /// file's mode can't be read, or the file aside can't be made,
 /// written or moved into place.
-pub(super) fn put_whole(file: &Path, whole: &[u8]) -> io::Result<()> {
+pub(crate) fn put_whole(file: &Path, whole: &[u8]) -> io::Result<()> {
     use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
     let aside = file.with_extension("jsonl.new");
     match fs::remove_file(&aside) {
