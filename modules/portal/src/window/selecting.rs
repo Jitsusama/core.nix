@@ -37,7 +37,7 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec!["nothing selected to yank".to_owned()]);
             return Ok(());
         };
-        queue!(self.out, CopyToClipboard::to_clipboard_from(text))?;
+        queue!(self.aside, CopyToClipboard::to_clipboard_from(text))?;
         if let Picked::Lines(lines @ 3..) = picked {
             self.modes.note = Some(vec![format!("{lines} lines yanked")]);
         }
