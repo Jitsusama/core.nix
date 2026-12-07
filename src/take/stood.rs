@@ -47,7 +47,7 @@ use std::sync::LazyLock;
 use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 
-use super::{Given, Take, build_of, revision_of};
+use super::{Given, Passed, Take, build_of, revision_of};
 use crate::declared::escaped;
 
 /// The name beside the node's link of the file that says how the
@@ -96,8 +96,19 @@ struct Record {
     /// When the link was pointed; none where the node that pointed
     /// it kept no record, and this one was made as it went back.
     took: Option<String>,
-    /// Whether a room beside this one passed the build on.
+    /// Whether a room beside this one may have passed the take
+    /// on: one held as such a room said its node proved the build,
+    /// or the end that handed the take couldn't tell. A take by
+    /// name alone is kept as none, held though it is: a node from
+    /// before `vouched` answers this word as it stands, and kept
+    /// a take by name as one passed on, which none was (council
+    /// 000192, F16).
     passed_on: bool,
+    /// Whether a room beside this one vouched for the build, saying
+    /// its node proved it: none where the end that handed the take
+    /// couldn't tell, and in a record from before the word.
+    #[serde(default)]
+    vouched: Option<bool>,
     /// The ids of the sessions held as the link was pointed; none
     /// where the node wasn't told where its sessions are held.
     before: Option<BTreeSet<String>>,
@@ -112,6 +123,18 @@ struct Record {
 }
 
 impl Record {
+    /// Whether a room beside this one passed the take on, where
+    /// the record says: no, where the take was kept as none passed
+    /// on, whatever else it holds; else as its `vouched` says,
+    /// which is nothing where the end couldn't tell and in a record
+    /// from before the word, since a node from before it kept a
+    /// take by name as passed on too.
+    fn passed_on_by_a_room(&self) -> Option<bool> {
+        self.vouched
+            .filter(|_| self.passed_on)
+            .or_else(|| (!self.passed_on).then_some(false))
+    }
+
     /// Whether every word of it that an answer says is shaped as
     /// the node writes it: a path as [`placed`] has one, a commit
     /// named in full, each time as [`now`] writes one, and a why
@@ -198,8 +221,10 @@ pub struct Stood {
     /// record took.
     #[serde(default)]
     pub took: Option<String>,
-    /// Whether a room beside this one passed that take on, where it
-    /// was asked of the room by name otherwise.
+    /// Whether a room beside this one passed that take on, saying
+    /// its node proved the build. Null too where the room can't
+    /// say: the end of the link that handed it the take couldn't
+    /// tell, or a node from before that end said kept the take.
     #[serde(default)]
     pub passed_on: Option<bool>,
     /// When the build's health passed. Null while it is on trial,
@@ -369,15 +394,16 @@ fn keep(given: &Given, record: &Record) {
 }
 
 /// Keeps that `take`, of a build of mycelium, pointed the link of a
-/// node given `given` now, `passed` on by a room beside it or not,
-/// with the sessions held as it did. It writes over what was kept of
-/// the take before.
-pub(super) fn pointed(given: &Given, take: &Take, passed: bool) {
+/// node given `given` now, held as one passed on as `by` says or
+/// taken as no such one, with the sessions held as it did. It writes
+/// over what was kept of the take before.
+pub(super) fn pointed(given: &Given, take: &Take, by: Option<Passed>) {
     let record = Record {
         path: take.path.clone(),
         commit: commit_of(&take.path),
         took: Some(now()),
-        passed_on: passed,
+        passed_on: matches!(by, Some(Passed::Vouched | Passed::Unknown)),
+        vouched: by.map_or(Some(false), Passed::vouched),
         before: held(given),
         starts: 0,
         proved: None,
@@ -433,6 +459,7 @@ pub(super) fn went_back(given: &Given, from: &Path, why: &str) {
             commit: commit_of(from),
             took: None,
             passed_on: false,
+            vouched: None,
             before: None,
             starts: 0,
             proved: None,
@@ -490,7 +517,7 @@ pub fn answer(given: &Given, machine: &str) -> Stood {
         took: mine.and_then(|record| record.took.clone()),
         passed_on: mine
             .filter(|record| record.took.is_some())
-            .map(|record| record.passed_on),
+            .and_then(Record::passed_on_by_a_room),
         proved: mine.and_then(|record| record.proved.clone()),
         restarts: mine.and_then(|record| record.starts.checked_sub(1)),
         went_back,

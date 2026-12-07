@@ -10248,12 +10248,14 @@ impl<S: Store> Shared<S> {
     /// machine; `from` is the machine a link's end says it asks for,
     /// and `passed` whether that end heard its asker, any but the
     /// machine that made this one, say its node proved the build and
-    /// passes it on, or name this machine among the rooms it goes to.
+    /// passes it on, or name this machine among the rooms it goes to,
+    /// and what that end knew of whether a room beside this one
+    /// vouched for it.
     async fn take_build(
         &self,
         machine: &str,
         take: crate::take::Take,
-        (from, passed): (Option<String>, bool),
+        (from, passed): (Option<String>, Option<crate::take::Passed>),
     ) -> Reply {
         use crate::take::told;
         let procs = match self.processes.kernel() {
@@ -10274,21 +10276,23 @@ impl<S: Store> Shared<S> {
             Err(why) => (Some(why), false),
         };
         let take = crate::take::Take { named, ..take };
-        // A room beside this one passed it on, as the end of its
-        // link heard it say: a word a process here may write too,
-        // which only has less taken.
-        let passed = passed && machine == self.machine;
-        let by = from.as_deref().filter(|_| passed);
+        // Passed on, or asked by name, as the end of its link heard
+        // of any end but the machine that made this one: a word a
+        // process here may write too, which only has less taken.
+        let passed = passed.filter(|_| machine == self.machine);
+        let by = from.as_deref().filter(|_| passed.is_some());
         let refused = refused.or_else(|| self.refuses_a_build_passed_by(by?));
         let asker = told::Asker::of((self.client, self.client_user), procs, from);
         said!("{}", told::asked(&asker, machine, &take));
         let reply = match refused {
             Some(why) => Err(why),
-            None if passed => {
-                let taken = crate::take::here_as_passed(&self.builds, &take).await;
-                taken.map(Response::Taken)
-            }
-            None => self.has_take(machine, take.clone()).await,
+            None => match passed {
+                Some(passed) => {
+                    let taken = crate::take::here_as_passed(&self.builds, &take, passed).await;
+                    taken.map(Response::Taken)
+                }
+                None => self.has_take(machine, take.clone()).await,
+            },
         };
         said!("{}", told::ended(&asker, machine, &take, &reply));
         reply
@@ -19081,6 +19085,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             path,
             from,
             passed,
+            vouched,
             onward,
         }) => {
             let take = crate::take::Take {
@@ -19089,6 +19094,13 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
                 onward,
                 named: false,
             };
+            // What the end knows of who vouched is read beside the
+            // word that holds the take, and of nothing else. It is
+            // believed of whoever says it here, as `passed` is: a
+            // process that reaches this socket can have the node
+            // keep that a room vouched for a take none did, which
+            // PROTOCOL.md says of `passed_on` (council 000192, F9).
+            let passed = passed.then_some(crate::take::Passed::of(vouched));
             shared
                 .take_build(&machine, take, (from, passed))
                 .await
@@ -36882,6 +36894,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.to_owned(),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         }
     }
@@ -37047,6 +37060,7 @@ exec sleep 30 >/dev/null 2>&1
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37571,6 +37585,7 @@ exec sleep 30 >/dev/null 2>&1
             path: build.clone(),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37660,6 +37675,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.clone(),
             from: from.map(str::to_owned),
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37756,9 +37772,8 @@ exec sleep 30 >/dev/null 2>&1
         // made it, whatever each declares.
         store.mark_worker("tern", true);
         let mut asking = std::os::unix::net::UnixStream::connect(&socket).expect("skiff's socket");
-        let mut asked = serde_json::to_vec(&take_of("tern", None)).expect("a take writes");
-        asked.push(b'\n');
-        io::Write::write_all(&mut asking, &asked).expect("skiff hears the take");
+        let asked = serde_json::to_string(&take_of("tern", None)).expect("a take writes");
+        io::Write::write_fmt(&mut asking, format_args!("{asked}\n")).expect("skiff hears the take");
         let crossed = async {
             loop {
                 let line = lines.next_line().await.expect("skiff is read");
@@ -37935,6 +37950,7 @@ exec sleep 30 >/dev/null 2>&1
                 path: path.into(),
                 from: None,
                 passed: false,
+                vouched: None,
                 onward: crate::take::Onward::No,
             };
             assert_eq!(
@@ -61966,7 +61982,7 @@ esac
         };
         assert_eq!(
             shared
-                .take_build("tern", naming("tern"), (None, false))
+                .take_build("tern", naming("tern"), (None, None))
                 .await,
             Err(
                 "skiff asks tern to take no build by name: tern made skiff, by skiff's own \
@@ -61980,7 +61996,7 @@ esac
         fs::remove_file(&record).expect("the record is taken away");
         fs::create_dir(&record).expect("a folder stands in its place");
         let unread = shared
-            .take_build("wren", naming("wren"), (None, false))
+            .take_build("wren", naming("wren"), (None, None))
             .await;
         assert!(
             unread.as_ref().is_err_and(|why| why
@@ -62012,7 +62028,7 @@ esac
             "to": ["tern"],
         });
         let take: crate::take::Take = serde_json::from_value(take).expect("a take reads");
-        let refused = shared.take_build("tern", take, (None, false)).await;
+        let refused = shared.take_build("tern", take, (None, None)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why
                 .starts_with("skiff can't read what it declares at ")

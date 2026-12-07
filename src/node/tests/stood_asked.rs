@@ -78,13 +78,15 @@ async fn stood(socket: &Path) -> Value {
     stood.clone()
 }
 
-/// Has the node on `socket` take `build`, asked of it by name or
-/// as `passed` on by tern, and answers how it says that ended.
+/// Has the node on `socket` take `build`, asked of it at its own
+/// socket or as `passed` on by tern, a room that vouched for it, and
+/// answers how it says that ended.
 async fn takes(socket: &Path, build: &Path, passed: bool) -> Value {
     let mut said = json!({"machine": "skiff", "kind": "mycelium", "path": build});
     if passed {
         said["from"] = json!("tern");
         said["passed"] = json!(true);
+        said["vouched"] = json!(true);
     }
     let asked = serde_json::from_value::<Request>(json!({"Take": said})).expect("a take reads");
     let taken = ask(socket.to_owned(), asked).await;

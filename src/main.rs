@@ -2436,6 +2436,7 @@ impl mycelium::follow::Node for OwnNode<'_> {
             path: take.path.clone(),
             from: None,
             passed: false,
+            vouched: None,
             onward: take.onward.clone(),
         };
         let within = mycelium::follow::TAKES_WITHIN;
@@ -3861,6 +3862,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 path,
                 from: None,
                 passed: false,
+                vouched: None,
                 onward: onward_said(onward, onward_to_all)?,
             };
             print_reply(&socket, &take)
