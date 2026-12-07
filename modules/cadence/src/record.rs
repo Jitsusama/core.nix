@@ -162,7 +162,7 @@ pub fn read(folder: &Path) -> Result<Option<Record>, String> {
 /// What reading a file gave: its text and when it was written, in
 /// seconds, where its store says; nothing where it isn't there; or why
 /// it was left out.
-enum Got {
+pub(crate) enum Got {
     Text(String, Option<i64>),
     Absent,
     Left(String),
@@ -186,8 +186,9 @@ const UNWAITING: i32 = 0o4000;
 /// beside it and renaming puts another in its place between the look
 /// and the read, which is no fault of the file's: it is looked at once
 /// more and read as it now stands, and left out only where it changed
-/// again.
-fn text(path: &Path, look: impl Fn() -> io::Result<fs::Metadata>, most: u64) -> Got {
+/// again. The open-work counts are read by it too, as any file is that
+/// another session writes at a path the machine's settings name.
+pub(crate) fn text(path: &Path, look: impl Fn() -> io::Result<fs::Metadata>, most: u64) -> Got {
     match as_found(path, look(), most) {
         Got::Left(why) if why == CHANGED => as_found(path, look(), most),
         got => got,

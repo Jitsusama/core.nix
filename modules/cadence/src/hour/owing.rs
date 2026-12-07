@@ -26,7 +26,7 @@ use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
     UNTESTED, WORLD_HERE, apps, causes, childless_of, heavy, held_for_good, held_unseen, rounds,
-    ruled, site, spared, to_see, wear, worst,
+    ruled, site, spared, to_see, uncarried, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late, as the queues say it,
@@ -483,6 +483,9 @@ fn filed_by_kind(
     }
     let owners = by_owner(m);
     let (is, yours) = told_as(rank);
+    if m.key == uncarried::UNREAD {
+        return vec![counts_asked(m, yours, says)];
+    }
     if !owners.is_empty() {
         return owners
             .into_iter()
@@ -634,6 +637,31 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
         ),
         says,
         names: Vec::new(),
+    }
+}
+
+/// The ask to the keeper of the open work about its counts gone unread.
+/// It names the stop it tells of (`uncarried::stop`), so the next stop
+/// is asked of anew though this one was answered within the day, and
+/// the file, which only the machine's settings say. The sweep running
+/// again is the fix itself, so it closes the hour the counts are read
+/// with no fix to name: held to a fix shown, a sweep back was only
+/// marked back, and its next stop inside the week asked no one.
+fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
+    let from = uncarried::file(m).map_or_else(String::new, |file| {
+        format!(" They are read from {}.", quoted(file))
+    });
+    Filed {
+        key: format!("hour:{}", m.key),
+        owner: m.owner.clone(),
+        names: uncarried::stop(m).into_iter().collect(),
+        text: format!(
+            "cadence hour: {yours}, {says}.{from} Until they're read the card can't say \
+             how much open work no live session carries. Please reply with what stopped \
+             the sweep that writes them and its fix, taking it in his order of importance \
+             and never by a date. It closes by itself once the counts are read again."
+        ),
+        says,
     }
 }
 
@@ -1122,7 +1150,10 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
 /// nothing carried nothing, as when it is stopped and pi goes to the
 /// origin itself, whose own calls judge that hour; a journal unread says
 /// nothing. The site is measured each hour its feed is named, judged or
-/// not, so a site gone from the hour is one no longer sampled. A figure of
+/// not, so a site gone from the hour is one no longer sampled. Whether
+/// the open-work counts were read is said each hour a file is named for
+/// them, so that line gone from the hour is a machine whose settings
+/// name none now. A figure of
 /// his apps gone from an hour that read their file was renamed or dropped
 /// by its owner; an unread file leaves only its one line, never a figure,
 /// so none is gone then.
@@ -1135,7 +1166,8 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
             .any(|m| m.key == key && m.says.ends_with(relay::QUIET));
     let apps_read =
         key.starts_with(apps::FIGURE) && measures.iter().any(|m| m.key.starts_with(apps::FIGURE));
-    quiet || (!carried && (key.starts_with(path::PREFIX) || key == site::KEY || apps_read))
+    let unmeasured = key.starts_with(path::PREFIX) || key == site::KEY || key == uncarried::UNREAD;
+    quiet || (!carried && (unmeasured || apps_read))
 }
 
 /// Whether no measure this hour carries `key`, itself or as the measure
