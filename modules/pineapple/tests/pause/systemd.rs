@@ -1,7 +1,9 @@
 //! What the fake machine's systemctl does with the names it is given and
 //! says of them, as the real one read and tried, systemd 262's, would:
 //! which timers a list was asked of, how it shows units, and what a
-//! stop, a freeze or a thaw makes of a name it doesn't know.
+//! stop, a start, a freeze or a thaw makes of a name it doesn't know.
+
+use std::path::Path;
 
 use super::Machine;
 
@@ -22,17 +24,26 @@ pub(super) fn asked_of(words: &[&str], timer: &str) -> bool {
 
 /// Each unit as `systemctl show` says it, its keys in an order other
 /// than the one asked, which nothing promises. A timer the machine says
-/// is gone isn't active though a list just named it, and a unit is
-/// frozen as systemd says, whatever its cgroup is.
+/// is gone isn't active though a list just named it, and systemd knows
+/// no such unit, as it knows none of work that ended; a unit is frozen
+/// as systemd says, whatever its cgroup is. One the machine leaves
+/// unshown is left out, which the real one was never seen to do.
 pub(super) fn show(here: &Machine, names: &[&str]) -> String {
     names
         .iter()
+        .filter(|name| !here.unshown.contains(name))
         .map(|name| {
             let unit = here.units.iter().find(|unit| unit.id == *name);
-            let timed = here.timers.iter().any(|timer| timer == name) && !here.gone.contains(name);
+            let gone = here.gone.contains(name);
+            let timed = here.timers.iter().any(|timer| timer == name) && !gone;
+            let is_timer = Path::new(name)
+                .extension()
+                .is_some_and(|kind| kind == "timer");
+            let known = unit.is_some() || (is_timer && !gone);
             format!(
-                "Slice={}\nId={name}\nActiveState={}\nFreezerState={}\n",
+                "Slice={}\nLoadState={}\nId={name}\nActiveState={}\nFreezerState={}\n",
                 unit.map_or("", |unit| unit.slice),
+                if known { "loaded" } else { "not-found" },
                 if unit.is_some() || timed {
                     "active"
                 } else {
@@ -63,6 +74,23 @@ pub(super) fn stop(here: &mut Machine, words: &[&str]) -> Result<String, String>
         ));
     }
     here.timers.retain(|timer| !names.contains(&timer.as_str()));
+    Ok(String::new())
+}
+
+/// Starts the timers `names` as one job, as systemd does several: one
+/// the machine says is gone, as one a switch took away, fails the start
+/// of them all, and none is started.
+pub(super) fn start(here: &mut Machine, names: &[&str]) -> Result<String, String> {
+    if let Some(name) = names.iter().find(|name| here.gone.contains(name)) {
+        return Err(format!(
+            "Failed to enqueue jobs: Unit {name} not found. (exit status: 5)"
+        ));
+    }
+    for name in names {
+        if !here.timers.iter().any(|timer| timer == name) {
+            here.timers.push((*name).to_owned());
+        }
+    }
     Ok(String::new())
 }
 

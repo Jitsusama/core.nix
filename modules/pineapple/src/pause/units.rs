@@ -27,6 +27,9 @@ pub struct Shown {
     pub freezer: String,
     /// Whether it's active.
     pub active: String,
+    /// Whether systemd has it loaded, or `not-found` where it knows no
+    /// such unit.
+    pub load: String,
 }
 
 /// The plan's timers running now, by name, so a resume starts only those.
@@ -95,7 +98,10 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Strin
 /// Why systemd couldn't show them.
 pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Shown>, String> {
     let args = user(
-        &["show", "--property=Id,Slice,FreezerState,ActiveState"],
+        &[
+            "show",
+            "--property=Id,Slice,FreezerState,ActiveState,LoadState",
+        ],
         units,
     );
     runs.run(&plan.systemctl, &args).map(|text| shown(&text))
@@ -175,6 +181,40 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
     Some((running, why))
 }
 
+/// Starts `timers`, and answers those left to start with why where
+/// systemd refused. systemd starts several as one job, as it stops them,
+/// which a name it no longer knows fails for them all: one whose unit a
+/// switch took away has nothing left to start, so it isn't a failure,
+/// and nor is one that runs already. The rest are asked started once
+/// more without those, and why is what that came to. A timer systemd
+/// says nothing of is still left, and where it won't say of any, or
+/// gave the start no answer and so isn't asked, every one is.
+pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
+    if timers.is_empty() {
+        return None;
+    }
+    let why = runs.run(&plan.systemctl, &user(&["start"], timers)).err()?;
+    if unanswered(&why) {
+        return Some((timers.to_vec(), why));
+    }
+    let Ok(now) = show(plan, runs, timers) else {
+        return Some((timers.to_vec(), why));
+    };
+    let done = |timer: &String| {
+        now.iter()
+            .any(|unit| unit.id == *timer && (unit.load == "not-found" || unit.active == "active"))
+    };
+    let left: Vec<String> = timers.iter().filter(|one| !done(one)).cloned().collect();
+    if left.is_empty() {
+        return None;
+    }
+    if left.len() == timers.len() {
+        return Some((left, why));
+    }
+    let why = runs.run(&plan.systemctl, &user(&["start"], &left)).err()?;
+    Some((left, why))
+}
+
 /// Whether `name` is `pattern`, where each `*` stands for any run of
 /// characters.
 pub fn matches(pattern: &str, name: &str) -> bool {
@@ -212,6 +252,7 @@ fn shown(text: &str) -> Vec<Shown> {
                     "Slice" => &mut unit.slice,
                     "FreezerState" => &mut unit.freezer,
                     "ActiveState" => &mut unit.active,
+                    "LoadState" => &mut unit.load,
                     _ => continue,
                 };
                 value.clone_into(field);

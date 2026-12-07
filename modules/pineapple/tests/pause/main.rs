@@ -23,6 +23,7 @@ mod script;
 mod shell_written;
 mod since;
 mod standing;
+mod started;
 mod systemd;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,6 +67,8 @@ struct Machine {
     units: Vec<Unit>,
     /// Timers systemd no longer knows, as ones a switch took away.
     gone: Vec<&'static str>,
+    /// Units systemd says nothing of when asked to show them.
+    unshown: Vec<&'static str>,
     /// Units systemd can't freeze or thaw, though they run.
     stuck: Vec<&'static str>,
     refusing: Option<&'static str>,
@@ -163,11 +166,7 @@ impl Runs for Machine {
                 .join("\n"),
             ["--user", "show", _, "--", names @ ..] => systemd::show(self, names),
             ["--user", "stop", names @ ..] => systemd::stop(self, names)?,
-            ["--user", "start", "--", names @ ..] => {
-                self.timers
-                    .extend(names.iter().map(|name| (*name).to_owned()));
-                String::new()
-            }
+            ["--user", "start", "--", names @ ..] => systemd::start(self, names)?,
             ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
                 systemd::settle(self, verb, names)?
             }
