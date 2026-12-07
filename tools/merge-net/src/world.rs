@@ -2415,9 +2415,11 @@ mod tests {
         let (net, root) = a_net("before", &json!([]));
         let main = root.join("main");
         let older = git_in(&main, &["rev-parse", "HEAD"]);
-        let newer = listed(&main, &json!(["vm-a"]));
+        listed(&main, &json!(["vm-a"]));
+        let newer = listed(&main, &json!(["vm-a", "vm-b"]));
         git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
         assert_eq!(net.head().as_deref(), Ok(newer.as_str()));
+        // Two commits on, so a count of one isn't taken for the answer.
         let asked = [
             net.before(&older, &newer),
             net.before(&newer, &older),
