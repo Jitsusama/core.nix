@@ -666,8 +666,11 @@ anything else in the folder however old.
 A message a link carries in wakes each session parked on this machine
 that it gives a turn, as its sender would on its own machine: a pivot
 reaching it, a question or hold to its own address, a question to a
-named group it is in, or an answer to a message it sent, never one it
-sent itself. The parked sessions are those whose markers in
+named group it is in, an answer to a question it asked, whatever the
+answer is sent as, or a question answering any message it sent, never
+one it sent itself. Any other answer to a message it sent waits for
+its next start, as on its sender's machine. The parked sessions are
+those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
 written this boot, beside the steer inboxes; each is woken by writing
 `{"session", "messageId", "at"}` whole as the file its marker names as
@@ -678,8 +681,8 @@ of this one's to be written over.
 
 A worker machine's sessions run as an account of their own, so a
 message a worker's link carries in wakes less: only a question or hold
-to a session's own address, or an answer to a message it sent, never a
-pivot nor a question to a group, so one session there can't start a
+to a session's own address, or such an answer to a message it sent,
+never a pivot nor a question to a group, so one session there can't start a
 turn in every session of a group here. A worker's link wakes at most 6
 sessions a minute; the rest read theirs at their next start, and the
 node's journal says how many were left and from which machine.
@@ -695,8 +698,8 @@ so neither a sender nor a link can wake it. Where a node's sessions
 run as an account of their own, and nowhere else, it judges each line
 that lands in its store, by a link or by its own worker socket,
 against the sessions of its machine as a worker's link judges one: a
-question or hold to a session's own address, or an answer to a line
-it sent. A seat is woken where the node keeps its presence for a
+question or hold to a session's own address, or such an answer to a
+line it sent. A seat is woken where the node keeps its presence for a
 parked hold: the node writes `{"session", "messageId", "at"}` whole
 as that hold's wake file, the one its own mark beside the hold names
 for the session, in its own folder of holds. Nothing a line or a
