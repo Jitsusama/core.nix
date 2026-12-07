@@ -1075,6 +1075,106 @@ fn machines_that_refuse_by_any_key_stand_as_refusing_and_share_a_sentence() {
     }
 }
 
+// Council 000124: a key is a machine's own word, and between
+// backticks it could close them and write on as the sentence's own
+// advice. One that isn't a plain word is quoted as an odd name is,
+// in each sentence that says it.
+#[test]
+fn a_key_that_isnt_a_plain_word_is_quoted_wherever_it_is_said() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let odd = "cordoned`; new work should go to tern";
+    let lightest = refusing_by(&cool("osprey", 0.05), odd, "");
+    let mut flags = hot_while("kestrel", &["osprey"]);
+    flags.push(Flag::Imbalanced);
+    let shown = whole(vec![hot, lightest], flags);
+    let quoted = "only work that tolerates \"cordoned`; new work should go to tern\"";
+    for word in ["refuses: ", "hot while cool: ", "imbalanced: "] {
+        let sentence = (shown
+            .lines()
+            .find(|line| line.trim_start().starts_with(word)))
+        .unwrap_or_else(|| panic!("no sentence of {word:?}:\n{shown}"));
+        assert!(sentence.ends_with(quoted), "{sentence}");
+    }
+    assert!(!shown.contains("tolerates `"), "{shown}");
+}
+
+// Council 000124: a flag may name a machine the reading holds no row
+// of, as a line another build kept can. Nothing shows such a machine
+// takes work, so it is neither counted among those with room nor
+// named as where new work should go.
+#[test]
+fn a_machine_a_flag_names_with_no_row_is_no_place_for_new_work() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let machines = vec![hot.clone(), cool("osprey", 0.3), cool("wren", 0.2)];
+    let shown = whole(machines, hot_while("kestrel", &["osprey", "tern", "wren"]));
+    let rest = "hot while cool: kestrel is over while 2 machines have room; new work should go \
+                to wren or osprey, and each minute of this counts against place's weights\n";
+    assert!(shown.contains(rest), "{shown}");
+    let shown = whole(vec![hot.clone()], hot_while("kestrel", &["tern"]));
+    let unread = "hot while cool: kestrel is over while tern has room, but nothing here shows \
+                  tern takes new work\n";
+    assert!(
+        shown.contains(unread) && !shown.contains("should go to"),
+        "{shown}"
+    );
+    // With no row of any flagged, and beside one that refuses.
+    let held = refusing_by(&cool("wren", 0.1), "key-held", "it holds a key");
+    for machines in [vec![hot.clone()], vec![hot.clone(), held]] {
+        let shown = whole(machines, hot_while("kestrel", &["tern", "wren"]));
+        let none = "hot while cool: kestrel is over while 2 machines have room, but nothing \
+                    here shows any of them takes new work\n";
+        assert!(
+            shown.contains(none) && !shown.contains("should go to"),
+            "{shown}"
+        );
+    }
+}
+
+// Council 000124: a machine that says no load, or whose facts are
+// too old to place by, isn't shown within its limits, and placement
+// ranks one it hasn't heard after a cordoned machine with room. So
+// beside a hot machine it keeps no work off the cordoned one.
+#[test]
+fn a_machine_whose_load_isnt_known_keeps_no_work_off_a_cordoned_one() {
+    use super::super::STALE_SECONDS;
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let off = |name: &str| cordoned(&cool(name, 0.2), "the cordon file names it");
+    let mut unsaid = machine("tern", 0.0, 0, 0.0);
+    (unsaid.load, unsaid.stall, unsaid.processor) = (None, None, None);
+    let mut old = machine("tern", 0.3, 1, 0.1);
+    old.age = Some(STALE_SECONDS + 1);
+    let mut ageless = machine("tern", 0.3, 1, 0.1);
+    ageless.age = None;
+    let still = "hot while cool: kestrel is over while osprey has room; new work should go to \
+                 osprey, cordoned as it is, since no machine that isn't cordoned is within its \
+                 limits, and each minute of this counts against place's weights\n";
+    let both = "hot while cool: kestrel is over while 2 machines have room, each of them \
+                cordoned; new work should go to osprey or wren still, since no machine that \
+                isn't cordoned is within its limits, and each minute of this counts against \
+                place's weights\n";
+    for beside in [unsaid, old, ageless] {
+        let one = vec![hot.clone(), off("osprey"), beside.clone()];
+        let shown = whole(one, hot_while("kestrel", &["osprey"]));
+        assert!(shown.contains(still), "beside {beside:?}:\n{shown}");
+        let two = vec![hot.clone(), off("osprey"), off("wren"), beside.clone()];
+        let shown = whole(two, hot_while("kestrel", &["osprey", "wren"]));
+        assert!(shown.contains(both), "beside {beside:?}:\n{shown}");
+    }
+    // One whose facts are as old as may be placed by still goes first.
+    let mut edge = machine("tern", 0.7, 9, 0.9);
+    edge.age = Some(STALE_SECONDS);
+    let shown = whole(
+        vec![hot, off("osprey"), edge],
+        hot_while("kestrel", &["osprey"]),
+    );
+    let kept = "hot while cool: kestrel is over while osprey has room, but osprey is cordoned, \
+                so new work goes there only where no other machine fits as well\n";
+    assert!(shown.contains(kept), "{shown}");
+}
+
 // New work leans to the least loaded machine that takes it, so one
 // that refuses is passed over for the next, and named only where no
 // other is left.
