@@ -6988,7 +6988,8 @@ be read yet, or whose reading fails once it is open, is read again at
 the next look. A reading that fails so says nothing of what its
 session meant, and not that it meant nothing: the session refuses
 nothing by it, the node says it once as it does a refusal it couldn't
-tell and lets go of nothing it holds of the file, and a carry that
+tell and lets go of nothing it holds of the file, though once the file
+reads and still can't be told it says that too, and a carry that
 waits such a file out ends with `; <address> left a refusal nobody
 could read, since <why>` after whom it says didn't carry in time.
 One naming another session

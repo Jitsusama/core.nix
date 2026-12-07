@@ -1299,7 +1299,9 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 /// long, is the outage already said, and is said no more while that
 /// is held. One whose reading fails once it is open refuses nothing,
 /// since nothing is known of it: `say` is handed that once too, and
-/// what is held of the file stays held until it reads.
+/// what is held of the file stays held until it reads. That line is
+/// held apart from what the file reads as: once it reads, and can't
+/// be told, `say` is handed the reader's error all the same.
 pub fn refused(
     handover: &Path,
     session: &str,
@@ -1341,8 +1343,8 @@ pub fn refused(
         // where none is, said once until the file reads again.
         Weighed::Failed(why) => {
             let error = format!(
-                "{about} is read as nothing this time, since {why}: what its session meant \
-                 by it isn't known until it reads"
+                "{about}{FAILED}, since {why}: what its session meant by it isn't known \
+                 until it reads"
             );
             if unreadable.first_of(&about, &error) {
                 say(&error);
@@ -1350,6 +1352,9 @@ pub fn refused(
             None
         }
         Weighed::Anothers(error) => {
+            // It read, so a reading that failed is no longer what is
+            // held of it: what it reads as is said, though that was.
+            unreadable.read_at_last(&about);
             if unreadable.first_of(&about, &error) {
                 say(&error);
             }
@@ -1357,6 +1362,11 @@ pub fn refused(
         }
     }
 }
+
+/// What the node says of a refusal whose reading failed, after the
+/// file's name: what [`Unreadable::read_at_last`] knows such a line
+/// by among what is held.
+const FAILED: &str = " is read as nothing this time";
 
 /// The errors of the refusals that couldn't be read, each said once
 /// until what it was about reads again ([`Unreadable::read_again`]),
@@ -1404,6 +1414,20 @@ impl Unreadable {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|said| !said.starts_with(about));
+    }
+
+    /// Forgets that a reading of `about` failed, once it reads as a
+    /// file that still can't be told: that is another outage, and
+    /// the one line that says what is wrong with the file. Until 7
+    /// December 2026 the failed reading stayed held as the file's one
+    /// error, so what it then read as was never said (our round on
+    /// #1564, F1, F7, F13, F16). What else is held of it stays.
+    pub fn read_at_last(&self, about: &str) {
+        let failed = format!("{about}{FAILED}");
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|said| !said.starts_with(&failed));
     }
 }
 
@@ -5532,9 +5556,9 @@ mod tests {
         let another = ("s-since", "2026-11-15T16:00:01Z");
         refusal_stamped(handover, "s-odd", another, Duration::ZERO);
         assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL));
-        super::READS_FAIL.set(true);
+        let failing = ReadsFailing::begun();
         assert_eq!(read(), None, "a read that failed says nothing it meant");
-        super::READS_FAIL.set(false);
+        drop(failing);
         assert_eq!(
             read().as_deref(),
             Some(UNREADABLE_REFUSAL),
@@ -5551,16 +5575,18 @@ mod tests {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path();
         let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
-        let after = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        // The file is stamped as the carry began, whatever the clock
+        // says: an hour on, it changed before a carry asked then.
+        let after = began + jiff::SignedDuration::from_hours(1);
         let unreadable = Unreadable::default();
         let heard = std::cell::RefCell::new(Vec::new());
         let read = |since| asked_of_odd(handover, since, &unreadable, &heard);
         let another = ("s-since", "2026-11-15T16:00:01Z");
         refusal_stamped(handover, "s-odd", another, Duration::ZERO);
         assert_eq!(read(began).as_deref(), Some(UNREADABLE_REFUSAL));
-        super::READS_FAIL.set(true);
+        let failing = ReadsFailing::begun();
         assert_eq!(read(after), None, "changed before that carry was asked");
-        super::READS_FAIL.set(false);
+        drop(failing);
         assert_eq!(read(began).as_deref(), Some(UNREADABLE_REFUSAL));
         assert_eq!(heard.borrow().len(), 1, "one outage, said once: {heard:?}");
     }
@@ -5578,7 +5604,7 @@ mod tests {
         let read = || asked_of_odd(handover, began, &unreadable, &heard);
         let own = ("s-odd", "2026-11-15T16:00:01Z");
         refusal_stamped(handover, "s-odd", own, Duration::ZERO);
-        super::READS_FAIL.set(true);
+        let failing = ReadsFailing::begun();
         assert_eq!(read(), None, "nothing is known of what its session meant");
         assert_eq!(read(), None, "nor at the next judgement");
         let said = heard.borrow().clone();
@@ -5587,9 +5613,9 @@ mod tests {
             said[0].contains("s-odd.refused.json") && said[0].contains("the disk failed"),
             "naming the file and why: {said:?}"
         );
-        super::READS_FAIL.set(false);
+        drop(failing);
         assert_eq!(read().as_deref(), Some("a lease"), "it reads");
-        super::READS_FAIL.set(true);
+        let _failing = ReadsFailing::begun();
         assert_eq!(read(), None, "and fails again");
         assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
     }
@@ -5612,7 +5638,7 @@ mod tests {
             let said = crate::carry::not_in_time(hands, std::slice::from_ref(&odd), &["s-odd"]);
             (refused, said)
         };
-        super::READS_FAIL.set(true);
+        let failing = ReadsFailing::begun();
         let (refused, said) = late(&mut hands);
         assert!(refused.is_empty(), "nothing is known of it: {refused:?}");
         assert!(
@@ -5621,7 +5647,7 @@ mod tests {
             ),
             "patience ended, it is said why nothing was heard of it: {said}"
         );
-        super::READS_FAIL.set(false);
+        drop(failing);
         let (refused, said) = late(&mut hands);
         assert_eq!(refused.len(), 1, "read, it refuses: {refused:?}");
         assert!(
