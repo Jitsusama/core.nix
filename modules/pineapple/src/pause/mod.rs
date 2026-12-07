@@ -329,7 +329,10 @@ fn undo(
         left
     });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt("start agents' timers", &why));
+        failed.push(couldnt(
+            &format!("start agents' timers {}", named(&left)),
+            &why,
+        ));
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
