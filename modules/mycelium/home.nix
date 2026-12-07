@@ -600,6 +600,12 @@ in
                 whole, ASCII case aside: a GitHub login for a change
                 GitHub's receptor reads, or the address another host
                 gives its author for one the reviews receptor reads.
+                An author here only chooses when the desk's cells are
+                fed and a turn of theirs starts. It vouches for no
+                author: the node knows one only by its receptor's word,
+                which whoever may write that receptor's file can say,
+                so a desk's cell reads who wrote a change, and that the
+                review is asked, from the change's host before it acts.
               '';
             };
             "in" = lib.mkOption {
