@@ -1,11 +1,13 @@
 //! The node saying its receptors' climbs on their networks (`stimuli`):
 //! as the receptor's own cell, `<source>@<machine>`, which only this node
 //! speaks as. A client can't send as a name with `@` in it, a link never
-//! carries one, and a message from a receptor's name is served only when
-//! this node said it this run. Its own name, `mycelium@<machine>`, is
-//! held the same way, but for a finding that answers nothing, which a
-//! link and a share write by paths of their own. What reads the store's
-//! folder itself, as a session does, isn't the node's to vouch for.
+//! carries a receptor's, and a message from a receptor's name is served
+//! only when this node said it this run. Its own name,
+//! `mycelium@<machine>`, is held the same way on this machine, but for
+//! a finding that answers nothing, which a link and a share write by
+//! paths of their own. A link asks the node nothing of a line under
+//! that name and carries it as any other. What reads the store's folder
+//! itself, as a session does, isn't the node's to vouch for.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -41,60 +43,48 @@ impl Spoken {
     }
 }
 
-/// The lines the node refused under a name only it speaks as, and how
-/// many of them it said in its log.
-#[derive(Debug)]
+/// The lines the node refused under a name only it speaks as, and what
+/// of them it said in its log.
+#[derive(Debug, Default)]
 pub(super) struct Refused {
     /// Their ids, so reading the store whole skips each.
     ids: HashSet<String>,
-    /// How many under the node's own name, sent since it started, the
-    /// log was told of.
+    /// How many under the node's own name the log was told of, each
+    /// by itself.
     said: usize,
-    /// When the node started, in milliseconds, as an id says when its
-    /// line was sent.
-    since: i64,
-    /// Whether the log was told of one sent before the node started.
-    earlier: bool,
+    /// Those under the node's own name found as it first read the
+    /// store whole, until the log is told of them together.
+    held: Held,
+    /// Whether that first read has ended.
+    read: bool,
 }
 
-impl Default for Refused {
-    /// None refused yet, by a node starting now.
-    fn default() -> Self {
-        Self {
-            ids: HashSet::new(),
-            said: 0,
-            since: Timestamp::now().as_millisecond(),
-            earlier: false,
-        }
-    }
-}
-
-/// What the log is told of a line refused under the node's own name.
-enum Telling {
-    /// That it was sent before the node started, said of the first
-    /// such line alone.
-    Earlier,
-    /// That it isn't one the node said, as the one of this number
-    /// among those sent since it started.
-    Since(usize),
+/// The lines under the node's own name that it held when it started:
+/// how many, and the first's sender and id as the log is given them.
+#[derive(Debug, Default)]
+struct Held {
+    count: usize,
+    first: Option<(String, String)>,
 }
 
 impl Refused {
-    /// What the log is told of the line `id`, first refused now under
-    /// the node's own name, or nothing. One whose id says it was sent
-    /// before the node started is, as a rule, what the node said in an
-    /// earlier run and vouches for no longer: the first is said and
-    /// stands for the rest, so a start among many spends none of the
-    /// [`REFUSALS_SAID`] kept for lines sent since.
-    fn tells(&mut self, id: &str) -> Option<Telling> {
-        if crate::store::folders::sent_at(id).is_some_and(|sent| sent < self.since) {
-            let first = !self.earlier;
-            self.earlier = true;
-            return first.then_some(Telling::Earlier);
+    /// Counts the line `id` from `from`, first refused now under the
+    /// node's own name, and answers its number among those the log is
+    /// told of each by itself, or nothing. One found `reading` the
+    /// store whole for the first time is, as a rule, what the node
+    /// said in an earlier run and vouches for no longer: it is kept
+    /// for [`Shared::held_said`] to say with the rest of that read,
+    /// so a start among many spends none of the [`REFUSALS_SAID`].
+    /// When a line came is what the node saw, never what its id says.
+    fn tells(&mut self, from: &str, id: &str, reading: bool) -> Option<usize> {
+        if reading && !self.read {
+            self.held.count += 1;
+            self.held.first.get_or_insert_with(|| (cut(from), cut(id)));
+            return None;
         }
         (self.said < REFUSALS_SAID).then(|| {
             self.said += 1;
-            Telling::Since(self.said)
+            self.said
         })
     }
 }
@@ -198,9 +188,48 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// nothing, ends no hold, crosses no realm and invites nobody,
     /// which starts no turn and wakes no seat. One it refuses is
     /// remembered, so reading the store whole skips it, and one under
-    /// its own name is said in the log: the first few of a run sent
-    /// since the node started, and the first sent before it.
+    /// its own name is said in the log, the first few of a run.
     pub(super) fn takes(&self, message: &Message) -> bool {
+        self.judges(message, false)
+    }
+
+    /// Whether `message`, found reading the store whole, is one the
+    /// node takes, as [`Self::takes`] judges it. One under its own
+    /// name refused in the node's first such read is said with the
+    /// rest of that read, by [`Self::held_said`].
+    pub(super) fn takes_read(&self, message: &Message) -> bool {
+        self.judges(message, true)
+    }
+
+    /// Ends the node's first read of the store whole: the log is told,
+    /// together, of the lines under its own name refused in it, by
+    /// their number and the first's sender and id. Any read after
+    /// says nothing here.
+    pub(super) fn held_said(&self) {
+        let held = {
+            let mut refused = self
+                .refused
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if refused.read {
+                return;
+            }
+            refused.read = true;
+            std::mem::take(&mut refused.held)
+        };
+        if let Some((from, id)) = held.first {
+            said!(
+                "mycelium: lines kept as from {from}, which only this node speaks as, that \
+                 it held when it started: {}, the first {id}; it said none of them this \
+                 run, so it takes none",
+                held.count
+            );
+        }
+    }
+
+    /// Whether `message` is one the node takes, found `reading` the
+    /// store whole or as it landed.
+    fn judges(&self, message: &Message, reading: bool) -> bool {
         let own = self.reads_as_itself(&message.from);
         let unasked = message.intent == Some(Intent::Finding)
             && message.re.is_none()
@@ -221,34 +250,28 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if said.is_some() && said == digest(message) {
             return true;
         }
-        let telling = {
+        let nth = {
             let mut refused = self
                 .refused
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let first = refused.ids.insert(message.id.clone());
-            (first && own).then(|| refused.tells(&message.id)).flatten()
+            (first && own)
+                .then(|| refused.tells(&message.from, &message.id, reading))
+                .flatten()
         };
-        let (from, id) = (cut(&message.from), cut(&message.id));
-        match telling {
-            Some(Telling::Earlier) => said!(
-                "mycelium: a line kept as from {from}, which only this node speaks as, was \
-                 sent before this node started, so the node takes none of it: {id}; it says \
-                 no other sent before it started"
-            ),
-            Some(Telling::Since(nth)) => {
-                let more = if nth == REFUSALS_SAID {
-                    "; it says no more of these this run"
-                } else {
-                    ""
-                };
-                said!(
-                    "mycelium: a line kept as from {from}, which only this node speaks as, \
-                     isn't one it said this run as it is kept, so the node takes none of it: \
-                     {id}{more}"
-                );
-            }
-            None => {}
+        if let Some(nth) = nth {
+            let more = if nth == REFUSALS_SAID {
+                "; it says no more of these this run"
+            } else {
+                ""
+            };
+            said!(
+                "mycelium: a line kept as from {}, which only this node speaks as, isn't \
+                 one it said this run as it is kept, so the node takes none of it: {}{more}",
+                cut(&message.from),
+                cut(&message.id)
+            );
         }
         false
     }

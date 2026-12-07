@@ -7040,8 +7040,9 @@ impl<S: Store> Shared<S> {
         let (waiting, messages): (Vec<Message>, Vec<Message>) = unread
             .iter()
             .filter_map(|id| mesh::message(&self.store.message(id)?))
-            .filter(|message| self.takes(message))
+            .filter(|message| self.takes_read(message))
             .partition(|message| message.for_realm.is_some());
+        self.held_said();
         let now = tokio::time::Instant::now();
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
