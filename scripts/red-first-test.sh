@@ -2430,6 +2430,38 @@ if [[ ${told} == *"hands git settings"* ]]; then
   failed=1
 fi
 
+# The word of a repository set aside comes before the commits asked
+# of are read, so it is said where one of them can't be; and a run
+# asked in no repository ends as git did, which is no verdict.
+code=0
+told=$(GIT_DIR="${work}/elsewhere/.git" bash "${check}" no-such-base red 2>&1) || code=$?
+words="the shell names a repository, ${work}/elsewhere/.git, which is set aside:"
+if ((code == 0)) || [[ ${told} != *"${words}"* ]]; then
+  echo "FAIL a shell that names a repository is told so where the base can't be read:" \
+    "it exited ${code}, saying: ${told}" >&2
+  failed=1
+fi
+code=0
+told=$(cd "${work}/nowhere" && GIT_CEILING_DIRECTORIES="${work}" \
+  GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1) || code=$?
+if ((code != 128)); then
+  echo "FAIL a run asked in no repository ends as git did: it exited ${code}" >&2
+  failed=1
+fi
+
+# A cargo config above the repository as well as the clone is the
+# writer's own surroundings, which any cargo run there reads, and
+# so is cargo's own home: neither stops a verdict.
+mkdir -p "${work}/.cargo" "${work}/tmp-own"
+touch "${work}/.cargo/config.toml"
+TMPDIR="${work}/tmp-own" expect 0 main red "red: holds" \
+  "a cargo config above the repository too stops no verdict"
+rm -r "${work}/.cargo"
+mkdir -p "${work}/tmp-home/.cargo"
+touch "${work}/tmp-home/.cargo/config.toml"
+CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" \
+  expect 0 main red "red: holds" "nor does cargo's own home above the clone"
+
 # A git that fails saying whether a commit holds a file has said
 # neither, of the head or of main's code, and nothing is judged.
 mkdir "${work}/bin-held"
