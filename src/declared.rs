@@ -60,6 +60,45 @@ impl<'de> Deserialize<'de> for Kept {
     }
 }
 
+/// Whether a carried session starts on a machine a provider's link
+/// lent. Said as `true`; nothing is said of one where none does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StartsCarried {
+    /// None does, as on one that says nothing of it.
+    #[default]
+    No,
+    /// One does: its launcher makes a carry's arrival a session.
+    Yes,
+}
+
+impl StartsCarried {
+    /// Whether none does, as on one that says nothing of it, so
+    /// nothing is said of it.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        *self == Self::No
+    }
+}
+
+impl Serialize for StartsCarried {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*self == Self::Yes)
+    }
+}
+
+/// Started in no shape but `true`: a word this build doesn't read, as
+/// a later build may write, starts none, since read as starting it is
+/// a session carried to where it ends and starts nowhere.
+impl<'de> Deserialize<'de> for StartsCarried {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(match said {
+            serde_json::Value::Bool(true) => Self::Yes,
+            _ => Self::No,
+        })
+    }
+}
+
 /// What a machine's configuration says of it. Tests alone have a
 /// default, declaring nothing at all: no reach, no taints, no fence,
 /// which as a real machine's word would read as looser ground.
@@ -126,6 +165,13 @@ pub struct Declared {
     /// none, and one of the person's own machines takes them either way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub takes_carries: bool,
+    /// Whether, where a provider's link lent it, a carried session
+    /// starts there: its launcher makes a carry's arrival a session, as
+    /// a room's does once it reads one. A lent machine saying nothing is
+    /// carried none, since a session carried there would end where it
+    /// ran and start nowhere.
+    #[serde(default, skip_serializing_if = "StartsCarried::is_none")]
+    pub starts_carried: StartsCarried,
     /// Whether it is kept: never software's to drain or stop, as the
     /// machine a realm's builds are signed on, or one holding work no
     /// other machine can take.
@@ -1799,6 +1845,7 @@ mod tests {
             Some(Declared {
                 pi_fences_itself: false,
                 takes_carries: false,
+                starts_carried: StartsCarried::No,
                 kept: Kept::No,
                 reach: vec!["home".to_owned(), "internet".to_owned()],
                 probes: BTreeMap::new(),
@@ -1831,6 +1878,7 @@ mod tests {
         let lasting = Declared {
             pi_fences_itself: false,
             takes_carries: false,
+            starts_carried: StartsCarried::No,
             kept: Kept::No,
             reach: vec!["home".to_owned(), "internet".to_owned()],
             probes: BTreeMap::new(),

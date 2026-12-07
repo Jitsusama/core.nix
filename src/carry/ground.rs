@@ -175,6 +175,16 @@ pub fn kept_as_lent(machine: &Machine) -> bool {
     machine.worker || Lent::of(machine) != Lent::Not
 }
 
+/// Whether a carried session starts on `machine`, one a provider's
+/// link lent ([`kept_as_lent`]): only where it says its launcher makes
+/// a carry's arrival a session (`starts_carried`), its own word as
+/// the realm last heard it. One saying nothing, as a room of a build
+/// before the word, starts none.
+#[must_use]
+pub fn starts_carried(machine: &Machine) -> bool {
+    (machine.declared.as_ref()).is_some_and(|said| !said.starts_carried.is_none())
+}
+
 /// Why nothing is carried to `to`, a worker that takes no carries, with
 /// what makes a machine one, so a machine of the person's own refused as
 /// one is told what to change rather than only to declare it takes

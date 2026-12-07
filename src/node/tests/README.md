@@ -62,6 +62,10 @@ module of its `tests` that shares its helpers:
   says too much or runs too long. Its quest counts on the word of the link's
   end, where the room shares it itself. The room says in its own facts
   how many go for each room beside and how many it has taken.
+- `lent.rs`: a carry to a machine a provider's link lent that says a
+  carried session starts there. Its arrival is weighed as any other
+  and the node's own carry to it goes on, where one that says nothing
+  is carried nowhere still; the word crosses the wire as it is read.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and
