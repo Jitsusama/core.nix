@@ -105,9 +105,13 @@ fn the_aside_ends_before_the_next_keep_and_what_it_started_is_killed() {
     std::fs::create_dir_all(&dir).unwrap();
     let pids = dir.join("pids");
     // What the aside starts is deaf to being asked, so only the kill
-    // ends it.
+    // ends it, and it writes the pids itself once it is deaf: written
+    // by the aside, they stood before the trap on a slow host. It holds
+    // none of the test's output open, so a stop that fails to kill it
+    // fails the case without holding its run for ten minutes.
     let script = format!(
-        "(trap '' TERM; exec sleep 600) & echo $$ $! > {}; wait",
+        "(trap '' TERM; exec sh -c 'echo \"$1 $$\" > {}; exec sleep 600' sh $$) \
+         > /dev/null 2>&1 & wait",
         pids.display()
     );
     let mut aside = None;

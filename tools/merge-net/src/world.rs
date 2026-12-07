@@ -3429,7 +3429,13 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         let child = Command::new("sh")
             .args([
                 "-c",
-                &format!("sleep 30 & echo $! > {}; wait", pid.display()),
+                // Longer than the waits below, so only being stopped
+                // ends it within them, and holding none of the test's
+                // output open should it be left running.
+                &format!(
+                    "sleep 600 > /dev/null 2>&1 & echo $! > {}; wait",
+                    pid.display()
+                ),
             ])
             .process_group(0)
             .spawn()
