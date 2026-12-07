@@ -6877,14 +6877,23 @@ since then, or within two seconds before, is read: a file's change
 time may be stamped behind the clock, so it tells only what an earlier
 carry left. One changed earlier is passed over, read only to learn
 whether one that named another session has mended, and one that can't
-be read yet is read again at the next look. One naming another session
+be read yet, or whose reading fails once it is open, is read again at
+the next look. One naming another session
 than its file stops the carry, but for one changed within those two
 seconds before that says a time before the carry began, which is an
-earlier carry's whoever it names. It is read as a done file is: never
-through a link nor waiting on a pipe, so anything at its name that is
-no file is as nothing there, and one longer than a done file may be
-stops the carry unread, as one naming another session does, which it
-quotes in 120 characters at most, escaped. Each session it carried
+earlier carry's whoever it names. It is opened as a done file is:
+never through a link nor waiting on a pipe, so anything at its name
+that is no file is as nothing there, and one longer than a done file
+may be stops the carry unread, whatever time it would have said, the
+error ending `move it out of the handover`. Whatever of a refusal is
+its writer's words is quoted escaped and cut, a cut marked by `...`
+after it: the session one naming another says and its file's own name
+in 120 characters at most, and why it refused in 600. A file whose name
+could be no session's id, as one holding a control character, is
+nobody's refusal to the carry's command. The node says what it
+couldn't tell of one session's refusal once, until that file reads
+again as its own, unfinished or gone, whatever it names or holds
+meanwhile. Each session it carried
 starts with
 `pi-carry
 arrive ... --by=<address> --why=<reason>` after the person's arrival
