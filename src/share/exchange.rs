@@ -274,6 +274,8 @@ impl Places {
     /// Whether quest `id` was given to worker `worker`.
     #[must_use]
     pub fn given(&self, worker: &str, id: &str) -> bool {
+        #[cfg(test)]
+        GIVEN_ASKED.with_borrow_mut(|asked| asked.push(id.to_owned()));
         is_quest(id) && self.given_to(worker).join(id).exists()
     }
 
@@ -12426,6 +12428,24 @@ fn named_of(quest: &Quest, keys: &BTreeSet<String>) -> String {
         named.push(format!("and {} more", more + 1));
     }
     named.join(", ")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The quest of each mark this thread asked the disk for, to tell
+    /// whether a worker was given it, since last asked
+    /// ([`given_asked_here`]).
+    static GIVEN_ASKED: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each mark the thread that calls it asked the disk
+/// for, to tell whether a worker was given it ([`Places::given`]),
+/// since this was last asked: so a test can hold a look to asking of
+/// the quests it serves alone.
+#[cfg(test)]
+pub(crate) fn given_asked_here() -> Vec<String> {
+    GIVEN_ASKED.with_borrow_mut(std::mem::take)
 }
 
 #[cfg(test)]
