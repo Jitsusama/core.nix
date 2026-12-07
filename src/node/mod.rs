@@ -4271,6 +4271,7 @@ enum FoundSaid {
 }
 
 /// What the node's loop and every client share.
+#[derive(Clone)]
 struct Shared<S> {
     store: S,
     /// When this run of the node began, in milliseconds since the epoch:
@@ -4419,6 +4420,9 @@ struct Shared<S> {
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
     starts_apart: bool,
+    /// What it keeps toward waking its parked seats for lines that
+    /// land ([`worker::rouse`]).
+    rousing: Arc<worker::rouse::Rousing>,
     /// The links this node asks other machines' starts through.
     asks: Asks,
     inner: Arc<Mutex<Inner>>,
@@ -4698,111 +4702,6 @@ enum Relays {
     /// It is another's worker, so its links tell of no session but their
     /// own machine's.
     Nothing,
-}
-
-impl<S: Clone> Clone for Shared<S> {
-    fn clone(&self) -> Self {
-        Self {
-            store: self.store.clone(),
-            began: self.began,
-            machine: self.machine.clone(),
-            realm: self.realm.clone(),
-            held: self.held.clone(),
-            parked: self.parked.clone(),
-            boot: self.boot.clone(),
-            steers: self.steers.clone(),
-            keeps: self.keeps.clone(),
-            processes: self.processes.clone(),
-            client: self.client,
-            client_started: self.client_started,
-            client_user: self.client_user,
-            vouched: self.vouched.clone(),
-            stopped: self.stopped.clone(),
-            carries: self.carries.clone(),
-            settles: self.settles.clone(),
-            scratch: self.scratch.clone(),
-            hostname: Arc::clone(&self.hostname),
-            unreadable: Arc::clone(&self.unreadable),
-            carries_asking: Arc::clone(&self.carries_asking),
-            seats_asked: Arc::clone(&self.seats_asked),
-            letting_go: Arc::clone(&self.letting_go),
-            reads: Arc::clone(&self.reads),
-            log: Arc::clone(&self.log),
-            runs: self.runs.clone(),
-            starts: Arc::clone(&self.starts),
-            rejudge: Arc::clone(&self.rejudge),
-            onces: Arc::clone(&self.onces),
-            untold: Arc::clone(&self.untold),
-            spawners: Arc::clone(&self.spawners),
-            hosts: self.hosts.clone(),
-            orchestrations: self.orchestrations.clone(),
-            logs: self.logs.clone(),
-            words: self.words.clone(),
-            talks: self.talks.clone(),
-            declared: self.declared.clone(),
-            placements: self.placements.clone(),
-            timings: self.timings.clone(),
-            fences: self.fences.clone(),
-            formed: self.formed.clone(),
-            weaving: self.weaving.clone(),
-            arrivals: self.arrivals.clone(),
-            node: self.node.clone(),
-            shares: self.shares.clone(),
-            claiming: self.claiming.clone(),
-            carrying: self.carrying.clone(),
-            carried_fences: self.carried_fences.clone(),
-            updater: self.updater.clone(),
-            starter: self.starter.clone(),
-            fences_held: self.fences_held,
-            counts_busy: self.counts_busy,
-            queue_record: self.queue_record.clone(),
-            found_queue: self.found_queue.clone(),
-            starts_apart: self.starts_apart,
-            asks: self.asks.clone(),
-            inner: self.inner.clone(),
-            said: self.said.clone(),
-            served: self.served.clone(),
-            providers: self.providers.clone(),
-            builders: self.builders.clone(),
-            murmurs: self.murmurs.clone(),
-            book: self.book.clone(),
-            demand: self.demand.clone(),
-            to_dial: self.to_dial.clone(),
-            flows: self.flows.clone(),
-            measured: self.measured.clone(),
-            saturation: self.saturation.clone(),
-            health: self.health.clone(),
-            built: self.built.clone(),
-            receptors: self.receptors.clone(),
-            stimuli: self.stimuli.clone(),
-            sensing: Arc::clone(&self.sensing),
-            hyphae: Arc::clone(&self.hyphae),
-            documents: Arc::clone(&self.documents),
-            lends_from: self.lends_from.clone(),
-            feeds_to: Arc::clone(&self.feeds_to),
-            lender: self.lender.clone(),
-            handed: Arc::clone(&self.handed),
-            relays: self.relays,
-            gates: self.gates.clone(),
-            builds: self.builds.clone(),
-            secret_asks: self.secret_asks.clone(),
-            launches_as: self.launches_as,
-            launches_home: self.launches_home.clone(),
-            spoken: Arc::clone(&self.spoken),
-            refused: Arc::clone(&self.refused),
-            idle_told: Arc::clone(&self.idle_told),
-            notes_unread: Arc::clone(&self.notes_unread),
-            receptors_at: self.receptors_at.clone(),
-            feeders: Arc::clone(&self.feeders),
-            forages: self.forages.clone(),
-            to_read: self.to_read.clone(),
-            judging: Arc::clone(&self.judging),
-            idling: Arc::clone(&self.idling),
-            judged: self.judged.clone(),
-            judgements: Arc::clone(&self.judgements),
-            nowhere: Arc::clone(&self.nowhere),
-        }
-    }
 }
 
 /// Fields of a session that change while it lives, as hello names them
@@ -6714,6 +6613,7 @@ impl<S: Store> Shared<S> {
                 said: Mutex::default(),
             }),
             starts_apart,
+            rousing: Arc::default(),
             asks: Asks::default(),
             said,
             flows: Arc::new(flows),
@@ -6826,7 +6726,13 @@ impl<S: Store> Shared<S> {
             .filter_map(|id| mesh::message(&self.store.message(id)?))
             .filter(|message| self.takes(message))
             .partition(|message| message.for_realm.is_some());
+        let now = tokio::time::Instant::now();
+        let landed = (messages.iter())
+            .filter_map(|line| self.landed(line, now))
+            .collect();
         self.lock().state.add_messages(messages);
+        // A room's parked seat is woken for one that gives it a turn.
+        self.rouse_read(landed);
         self.wait_to_cross(waiting);
         self.said.messages_moved();
         said!(
@@ -6908,11 +6814,10 @@ impl<S: Store> Shared<S> {
     /// Judges every session again and sends what changed, with what is
     /// held on this machine, which the node also watches.
     fn read_sessions(&self) {
+        let began = tokio::time::Instant::now();
         let held = hold::held(&self.held);
-        let mut sessions: Vec<_> = self
-            .store
-            .presences()
-            .iter()
+        let reading = self.store.reading();
+        let mut sessions: Vec<_> = (reading.presences.iter())
             .filter_map(|presence| {
                 let mut session = session_held(presence, &self.machine, &held)?;
                 session.attach = self.attach(&session);
@@ -6942,6 +6847,11 @@ impl<S: Store> Shared<S> {
         for event in events {
             inner.send_all(&event);
         }
+        drop(inner);
+        // A room's seat that parked with a line owed it is woken, and
+        // one that ran on long enough to take its line is owed it no
+        // more.
+        self.rouse_judged(began, &reading);
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -8394,9 +8304,14 @@ impl<S: Store> Shared<S> {
         }
         let mut inner = self.lock();
         if let Some(message) = inner.state.add_message(message) {
+            let now = tokio::time::Instant::now();
+            let landed = self.landed(&message, now);
             inner.send_message(message);
             self.said.messages_moved();
             drop(inner);
+            // A room's parked seat is woken for one that gives it a
+            // turn, by a look made away from this thread.
+            self.rouse_landed(landed);
             // Its sender is told if it reaches nobody in a minute.
             self.watch_line(id, &body);
         }

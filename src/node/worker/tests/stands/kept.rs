@@ -18,7 +18,7 @@ use crate::store::Store as _;
 use crate::store::memory::Memory;
 
 /// Says the presence of session 05f6 on `present`, in `state`.
-fn said_as(present: &Present<'_, Memory>, state: &str) -> Result<(), String> {
+pub(super) fn said_as(present: &Present<'_, Memory>, state: &str) -> Result<(), String> {
     let mut said = presence("05f6", "3WRKR5");
     said["state"] = json!(state);
     present.be(said).map(|_| ())
@@ -27,14 +27,14 @@ fn said_as(present: &Present<'_, Memory>, state: &str) -> Result<(), String> {
 /// Has the record of the hold at `hold` say it is parked, with no
 /// program of its own, as its holder writes a park; or woken, its
 /// program [`P4242`] again.
-fn rests(hold: &Path, parked: bool) {
+pub(super) fn rests(hold: &Path, parked: bool) {
     records(hold, "pid", json!(if parked { 0 } else { P4242 }));
     records(hold, "parked", json!(parked));
 }
 
 /// Has session 05f6 say it parked, from the hold recorded at `hold`,
 /// and hang up as that hold parks.
-fn parks(shared: &Shared<Memory>, holdings: &Holdings, hold: &Path) {
+pub(super) fn parks(shared: &Shared<Memory>, holdings: &Holdings, hold: &Path) {
     parks_once(shared, holdings, hold, || ());
 }
 

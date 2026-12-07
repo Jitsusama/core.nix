@@ -783,6 +783,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+pub(super) mod rouse;
 mod run;
 mod sensed;
 mod socket;

@@ -9,3 +9,14 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `rouse.rs`: a room's parked seat woken by its node for a line
+  that lands. Only a line that gives it a turn as a worker's link
+  judges, only through the wake of the hold the node's own mark
+  names, six a minute with the rest owed, the one owed longest
+  first, and a line that landed before it parked as one after,
+  unless it ran on long enough since to have taken it.
+- `roused.rs`: what that node keeps toward it, and how far. What
+  it settled, kept beside its holds for the node started after
+  it, with a floor no line holds back for good; what a seat is
+  owed while a reading of the presences comes up short; and the
+  most it keeps of each.

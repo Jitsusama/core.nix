@@ -18,6 +18,8 @@ use crate::store::Store;
 use crate::store::memory::Memory;
 
 mod kept;
+mod rouse;
+mod roused;
 
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of

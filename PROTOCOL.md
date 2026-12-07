@@ -688,6 +688,73 @@ that account, so a fenced start it declares no launcher for is refused
 in one line before anything begins, never started as the node's own
 account under pi's fence alone.
 
+A room's parked seat is woken by its own node. Its park marker is its
+own account's and names no wake, the folder of its holds is the
+node's alone, and a line a seat sends on its own room passes no link,
+so neither a sender nor a link can wake it. Where a node's sessions
+run as an account of their own, and nowhere else, it judges each line
+that lands in its store, by a link or by its own worker socket,
+against the sessions of its machine as a worker's link judges one: a
+question or hold to a session's own address, or an answer to a line
+it sent. A seat is woken where the node keeps its presence for a
+parked hold: the node writes `{"session", "messageId", "at"}` whole
+as that hold's wake file, the one its own mark beside the hold names
+for the session, in its own folder of holds. Nothing a line or a
+presence says chooses the file, and one that stands already is left
+for the holder that takes it.
+
+A seat may park before it took a line that landed a moment earlier:
+its harness weighs a line it heard for some seconds before it holds
+it as handed over, past which no park passes it. So such a line is
+owed to the seat from when it landed here, by the node's own clock
+and never the stamp its sender gave it, until a judgement of the
+sessions begun 30 seconds after that still reads the seat running. A
+seat the node comes to keep parked with a line owed is woken at once,
+as the node marks its park, at the cost of one start for nothing
+where it had taken the line and parked sooner. A session read as
+ended is owed nothing; one a reading of the presences left out keeps
+what it is owed until a reading holds every presence, and of the
+lines that land while readings come up short the newest 256 are
+kept and judged again once one holds them all. A seat is owed
+its newest 64 lines, an older one being kept as settled as it is
+let go. A node wakes at most 6 seats a minute this way,
+the seat owed longest first, one count whoever sent the lines, since
+it can't say which link a line came by as it lands, where a link
+counts for each far machine. A wake past the count is owed, not
+dropped: the journal says once how many wait, and each is woken as
+the count allows, with no new line. A seat woken reads as parked
+until its holder starts it, so for 5 minutes, or until its hold's
+record says it started or the node keeps a new park of it, a further
+line for it is settled with no second wake.
+
+What a node settled, each seat's line that woke it or that it was
+read running long enough after, is kept in `roused` beside its
+holds, the newest 1024 of them, under a first line `until` and the
+node's clock at its last look, in milliseconds, held back to the
+oldest line still owed and by no more than an hour. A node that
+starts judges, of the lines its store holds, only those whose ids
+say they were sent no more than 10 minutes before that floor and
+no more than a minute after its own clock, and those against what
+was settled: so it wakes a seat for a line that landed while none
+ran and for none settled before, and reads no older line however
+many its store holds. A line stamped further ahead would be sent
+after every floor to come, so it is passed over, and the journal
+says how many were. A line the node's watch lost while it ran,
+found when it next reads its store whole, is judged whenever it
+was sent, since no node judged it. The file says which seats the
+node after wakes, so it is read and written only where the folder
+of holds is the node's account's alone: in any other, or where the
+file doesn't open with its floor, the node says so and starts as
+one with none. A node with no such file
+starts its floor at its own clock, and wakes nobody for what its
+store held, which its journal says once; the node started after it
+judges by that floor as any does, so a line sent in the 10 minutes
+before a first start may wake its seat at the next. A line sent
+more than 10 minutes before it landed, landing while no node ran,
+wakes nobody; past 1024 settled lines a seat may be started once
+for nothing; and a node that can't read the file starts as one with
+none.
+
 A session's own machine judges whether it lives, from its process, and is
 told the moment it ends: on Linux the node holds each session's process
 by a pidfd, which wakes it as the process exits, so nothing is judged on a
