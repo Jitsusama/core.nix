@@ -250,8 +250,10 @@ const TOLD_AGAIN: Duration = Duration::from_secs(60);
 
 /// Says `line` on the node's log unless it said the same within the
 /// last minute and still remembers it, so a read asked every two
-/// seconds, as a watch of the cells asks it, says which hold reads once
-/// a minute and not at each ask.
+/// seconds, as a watch of the cells asks this machine's cells and the
+/// realm's (`mycelium cells -w`), says which hold reads once a minute
+/// and not at each ask. A read of the sessions or the machines is said
+/// once for its connection.
 pub(super) fn told(line: String) {
     static SAID: Mutex<VecDeque<(String, Instant)>> = Mutex::new(VecDeque::new());
     let mut recent = SAID.lock().unwrap_or_else(PoisonError::into_inner);
@@ -285,22 +287,29 @@ pub(super) enum Next {
     Unheard,
     /// Its next ask, kept until this one is answered.
     Asked(String),
-    /// No more: it ended its sending, and reads on.
+    /// No more: it ended its sending and reads on, or sent a line that
+    /// is no text, after which nothing of its is heard.
     Ended,
 }
 
 /// A turn of `turns` for the reader on `lines`, or none once it has
 /// hung up, which leaves its place to the next. It is listened to while
-/// it waits, and what it sends then is kept in `next`. One that only
-/// ended its sending, which `writing` tells apart, still waits its
-/// turn; so does one that has sent its next ask, whose hanging up after
-/// that goes unheard until its answer is written.
+/// it waits, and what it sends then is kept in `next`, in the one place
+/// it waits in throughout. One that only ended its sending, which
+/// `writing` tells apart, still waits its turn; so does one that has
+/// sent its next ask, whose hanging up after that goes unheard until
+/// its answer is written; and so does one still there whose next line
+/// is no text, which ends what is heard of it as it did when read
+/// after the answer.
 pub(super) async fn turn<'turns>(
     turns: &'turns Semaphore,
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     writing: &OwnedWriteHalf,
     next: &mut Next,
 ) -> Option<SemaphorePermit<'turns>> {
+    // Asked for the once: a place asked for anew at each thing heard
+    // would stand behind every reader that came after.
+    let mut place = std::pin::pin!(turns.acquire());
     while *next == Next::Unheard {
         tokio::select! {
             // Heard first, so a reader gone by the time a turn is free
@@ -309,12 +318,18 @@ pub(super) async fn turn<'turns>(
             heard = lines.next_line() => match heard {
                 Ok(Some(line)) => *next = Next::Asked(line),
                 Ok(None) if reads_on(writing).await => *next = Next::Ended,
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::InvalidData
+                        && reads_on(writing).await =>
+                {
+                    *next = Next::Ended;
+                }
                 Ok(None) | Err(_) => return None,
             },
-            turn = turns.acquire() => return turn.ok(),
+            turn = &mut place => return turn.ok(),
         }
     }
-    turns.acquire().await.ok()
+    place.await.ok()
 }
 
 /// Whether the far end of `writing` still reads what is written to it,

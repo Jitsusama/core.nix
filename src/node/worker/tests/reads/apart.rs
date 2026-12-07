@@ -10,7 +10,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use serde_json::json;
-use tokio::io::{AsyncBufReadExt as _, BufReader, Lines};
+use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Interest, Lines};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::Semaphore;
@@ -176,13 +176,20 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
         })
         .await;
         let reader = client_of(&room);
-        let read = on_a_thread(move || reader.patient(PATIENCE).ask(&json!("Sessions"))).await;
+        let (read, hung_up) = on_a_thread(move || {
+            let mut reader = reader.patient(PATIENCE);
+            (reader.ask(&json!("Sessions")), reader.hung_up())
+        })
+        .await;
+        // Our council 000141: the words the judgement at the door says
+        // too would not tell this from a hold strict before it asked.
         assert!(
             read["Err"]
                 .as_str()
-                .is_some_and(|why| why.contains("runs in the strict fence")),
+                .is_some_and(|why| why.contains("has said since this connection opened")),
             "what was made is kept from a hold that has said strict since: {read}"
         );
+        assert!(hung_up, "and nothing made follows the refusal");
     });
 }
 
@@ -190,6 +197,27 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
 async fn waits_on<T>(waits: std::pin::Pin<&mut impl Future<Output = T>>) -> bool {
     let mut waits = waits;
     std::future::poll_fn(|context| Poll::Ready(waits.as_mut().poll(context).is_pending())).await
+}
+
+/// What `waits` comes to; a case fails where it still waits once its
+/// patience is out, rather than hanging for good.
+async fn in_time<T>(waits: impl Future<Output = T>) -> T {
+    tokio::time::timeout(PATIENCE, waits)
+        .await
+        .expect("it ends within a case's patience")
+}
+
+/// Has `reader` send `line`, or end its sending where there is none,
+/// and waits until that has reached the node's end, which `writing` is
+/// the other half of: so the next ask of what waits there hears it.
+async fn sent(reader: &mut UnixStream, line: Option<&[u8]>, writing: &OwnedWriteHalf) {
+    match line {
+        Some(line) => reader.write_all(line).await.expect("its line is sent"),
+        None => reader.shutdown().await.expect("its sending ends"),
+    }
+    in_time(writing.ready(Interest::READABLE))
+        .await
+        .expect("the node's end hears of it");
 }
 
 /// The node's two halves of a connection, and the reader's end of it.
@@ -219,8 +247,139 @@ async fn a_reader_that_hangs_up_waiting_for_a_turn_waits_no_more() {
     let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
     assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
     drop(reader);
-    assert!(asked.await.is_none(), "and takes no turn once it is gone");
-    assert_eq!(turns.available_permits(), 0, "none was there to take");
+    // Our council 000141: waited for without bound, a hang-up taken
+    // for a sending ended showed as a case that never ends.
+    assert!(
+        in_time(asked).await.is_none(),
+        "and takes no turn once it is gone"
+    );
+}
+
+// Our council 000144: a reader keeps the one place it waits in, so a
+// turn may be given to that place as its reader is found gone, and
+// nothing asked that such a turn goes back.
+#[tokio::test]
+async fn a_turn_given_to_a_reader_found_gone_goes_back_to_the_turns() {
+    let turns = Semaphore::new(0);
+    let (mut lines, writing, reader) = connection();
+    let mut next = Next::Unheard;
+    {
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
+        turns.add_permits(1);
+        drop(reader);
+        in_time(writing.ready(Interest::READABLE))
+            .await
+            .expect("the node's end hears of it");
+        assert!(in_time(asked).await.is_none(), "gone, it takes none");
+    }
+    assert_eq!(
+        turns.available_permits(),
+        1,
+        "and the turn its place was given is free for the next"
+    );
+}
+
+// Our council 000141: nothing asked what a reader sends once its ask
+// already waits a turn, which is heard at an edge of its own and not
+// with the ask.
+#[tokio::test]
+async fn what_a_reader_sends_as_its_ask_waits_is_kept_until_its_turn() {
+    let builders: &[u8] = b"\"Builders\"\n";
+    let kept = [
+        (Some(builders), Next::Asked("\"Builders\"".to_owned())),
+        (None, Next::Ended),
+    ];
+    for (line, kept) in kept {
+        let turns = Semaphore::new(0);
+        let (mut lines, writing, mut reader) = connection();
+        let mut next = Next::Unheard;
+        {
+            let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+            assert!(
+                waits_on(asked.as_mut()).await,
+                "it waits while none is free"
+            );
+            sent(&mut reader, line, &writing).await;
+            assert!(
+                waits_on(asked.as_mut()).await,
+                "heard, it waits on: {kept:?}"
+            );
+            turns.add_permits(1);
+            assert!(in_time(asked).await.is_some(), "its turn: {kept:?}");
+        }
+        assert_eq!(next, kept, "what it sent is kept for after its answer");
+    }
+}
+
+// Our council 000141: the place a reader waited in was given up as
+// anything of its was heard, and a new one taken behind every reader
+// that came after it, for doing what a reader may.
+#[tokio::test]
+async fn a_reader_heard_as_its_ask_waits_keeps_its_place_among_those_waiting() {
+    let builders: &[u8] = b"\"Builders\"\n";
+    for line in [Some(builders), None] {
+        let turns = Semaphore::new(0);
+        let (mut lines, writing, mut reader) = connection();
+        let (mut after, later_writing, _later) = connection();
+        let (mut next, mut later_next) = (Next::Unheard, Next::Unheard);
+        let mut first = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        let mut second = std::pin::pin!(turn(&turns, &mut after, &later_writing, &mut later_next));
+        assert!(waits_on(first.as_mut()).await, "the first waits");
+        assert!(waits_on(second.as_mut()).await, "and one behind it");
+        sent(&mut reader, line, &writing).await;
+        assert!(waits_on(first.as_mut()).await, "heard, it waits on");
+        turns.add_permits(1);
+        assert!(
+            !waits_on(first.as_mut()).await,
+            "the turn given back is its own, which waited longest, having sent {line:?}"
+        );
+    }
+}
+
+// Our council 000141: a line that is no text, heard as an ask waited,
+// read as its reader having hung up, so the ask in hand lost the
+// answer it had when that line came a moment later.
+#[tokio::test]
+async fn a_line_that_is_no_text_heard_as_an_ask_waits_costs_it_no_turn() {
+    let turns = Semaphore::new(0);
+    let (mut lines, writing, mut reader) = connection();
+    let mut next = Next::Unheard;
+    {
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(
+            waits_on(asked.as_mut()).await,
+            "it waits while none is free"
+        );
+        sent(&mut reader, Some(b"\xff\n"), &writing).await;
+        turns.add_permits(1);
+        assert!(
+            in_time(asked).await.is_some(),
+            "its reader is still there, so the ask in hand keeps its turn"
+        );
+    }
+    assert_eq!(next, Next::Ended, "and nothing more of its is heard");
+}
+
+// Our council 000144: a line that is no text was taken for its
+// reader being still there, unasked, so one that left such bytes and
+// hung up kept its place and had an answer made for nobody.
+#[tokio::test]
+async fn a_reader_gone_leaving_what_is_no_text_waits_no_more() {
+    let left: [&[u8]; 2] = [b"\xff", b"\xff\n"];
+    for left in left {
+        let turns = Semaphore::new(0);
+        let (mut lines, writing, mut reader) = connection();
+        let mut next = Next::Unheard;
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
+        reader.write_all(left).await.expect("its bytes are sent");
+        drop(reader);
+        assert!(
+            in_time(asked).await.is_none(),
+            "and takes no turn once it is gone, having left {left:?}"
+        );
+    }
 }
 
 // The turns are the node's, one set for every connection: with three
