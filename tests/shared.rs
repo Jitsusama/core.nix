@@ -261,6 +261,51 @@ fn a_share_says_where_it_lifts_a_taking_back_and_stands_where_its_time_cant_be_r
     );
 }
 
+// Council 000092 and the desk's ruling on it, 7 December 2026: a
+// harness's spawn runs this share for a cell and reads its answer
+// alone, dropping stderr where it went through, so a share that
+// lifted a person's taking back said so where nothing read it. No
+// ban holds a cell's spawn; the lift is said in the answer, which
+// the harness shows the person.
+#[test]
+fn a_share_that_lifts_a_taking_back_says_so_in_its_answer_with_when_it_was_taken_back() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let to_skiff = || {
+        let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        line
+    };
+
+    let line = to_skiff();
+    assert_eq!(
+        line.get("lifted_taking_back"),
+        None,
+        "never taken back, it lifts nothing: {line}"
+    );
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    let at = fs::read_to_string(pair.join("taken-back")).expect("when is kept");
+    let line = to_skiff();
+    assert_eq!(
+        (
+            &line["lifted_taking_back"],
+            &line["machine"],
+            &line["quest"]
+        ),
+        (&Value::from(at), &Value::from("skiff"), &Value::from(QUEST)),
+        "the answer says the taking back it lifted, by when, and whose: {line}"
+    );
+    let line = to_skiff();
+    assert_eq!(
+        line.get("lifted_taking_back"),
+        None,
+        "said by the share that lifts it, not by one after: {line}"
+    );
+}
+
 // KP0L6A fa0993b6, 5 December: a share that says nothing of writing
 // leaves a quest given to write as it stands, so taking the writing back
 // is asked by name, and said in the answer and on stderr when it took
