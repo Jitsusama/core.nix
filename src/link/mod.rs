@@ -19100,22 +19100,21 @@ mod tests {
             apart["state"], "busy",
             "who it is and whether it works: {apart}"
         );
-        for field in [
-            "doing",
-            "step",
-            "stepDetail",
-            "waits",
-            "usage",
-            "strip",
-            "fence",
-            "paused",
-            "trees",
-        ] {
+        for field in ["doing", "step", "stepDetail", "strip", "fence", "trees"] {
             assert!(
                 apart.get(field).is_none(),
                 "a sibling was told {field} of a session that works with none of its own: {apart}"
             );
         }
+        // What a room's node acts on of a far session goes with each
+        // it is told of, whoever works with it.
+        assert_eq!(apart["paused"], false, "whether it is paused: {apart}");
+        assert_eq!(apart["waits"], json!([]), "what it waits on: {apart}");
+        assert_eq!(
+            apart["usage"],
+            json!({"turns": {"last": {"at": "2026-12-07T12:46:00Z"}}}),
+            "when its last turn ended, and no count: {apart}"
+        );
     }
 
     // A room's opening pass goes before the other end has said its
@@ -19154,12 +19153,16 @@ mod tests {
         );
         for lane in ["lane01", "lane02"] {
             let told = last_said_of(&again, lane);
-            for field in ["fence", "step", "usage", "strip"] {
+            for field in ["fence", "step", "strip"] {
                 assert!(
                     told.get(field).is_none(),
                     "a sibling that works with none of them kept {field} of a session: {told}"
                 );
             }
+            assert!(
+                told["usage"]["turns"].get("today").is_none(),
+                "a sibling that works with none of them kept what a session used: {told}"
+            );
         }
     }
 
