@@ -20,3 +20,9 @@ whatever a hold reads: a take, a stay mark and an update are no ask
 of it. A hold that reads the realm asks how its own room's take went
 and a room beside's over the link, one seat at a time, and a hold
 that reads its own machine alone is told nothing of either.
+
+`refused.rs` holds what a seat that asks how a take went is refused,
+a module of `../reads.rs` that shares `stood.rs`'s helpers: why a
+room answered nothing reaches it plain and cut at its bound, which
+counts characters, and one that begins as this socket's own words
+once plain is said under the room's name.

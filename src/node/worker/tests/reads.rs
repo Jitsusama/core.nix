@@ -24,6 +24,7 @@ use crate::store::memory::Memory;
 use crate::wire::Request;
 
 mod apart;
+mod refused;
 mod stood;
 
 /// Skiff as a room, its sessions run as an account of their own: the

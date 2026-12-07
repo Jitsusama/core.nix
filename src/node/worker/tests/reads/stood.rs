@@ -355,7 +355,10 @@ async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
         }
     })
     .await
-    .expect("the four turns come free");
+    .unwrap_or_else(|_| {
+        let free = turns.available_permits();
+        panic!("the four turns come free inside a minute: {free} of them are free")
+    });
     let mut seat = client_of(&room);
     seat.say(&json!({"Stood": {"machine": "skiff"}}));
     let read = asked(&room, json!("Builders"))
@@ -512,11 +515,13 @@ async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
     );
 }
 
-/// How long what a node does at once is given: less than a link's
-/// ask is waited on, so a test of what waits on no such ask fails
-/// before one ends, and long enough for a builder that is busy. It
-/// only has a failure come sooner: each test that uses it holds its
-/// point by the order of what it hears.
+/// How long what a node does at once is given, long enough for a
+/// builder that is busy. It is less than the 30 s a link's ask is
+/// waited on, so where it comes straight after an ask is handed to a
+/// link, a test of what waits on no such ask fails before that ask
+/// ends; where steps stand between, the link's own wait may end
+/// first. Either way it only has a failure come sooner: each test
+/// that uses it holds its point by the order of what it hears.
 const SOON: Duration = Duration::from_secs(20);
 
 /// What `doing` comes to, failing where it isn't done [`SOON`].
@@ -653,7 +658,7 @@ async fn a_fifth_ask_of_a_room_with_four_in_hand_is_refused_at_once() {
 
 /// What a seat hears of `machine`, a room beside, which refuses its
 /// ask in the words `chosen`.
-async fn refused_by(machine: &str, chosen: &str) -> Value {
+pub(super) async fn refused_by(machine: &str, chosen: &str) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside(machine)).await;
@@ -674,7 +679,7 @@ async fn refused_by(machine: &str, chosen: &str) -> Value {
 async fn a_refusal_of_as_many_characters_as_are_passed_on_is_said_whole() {
     let chosen = "y".repeat(600);
     assert_eq!(
-        refused_by("dunlin", &chosen).await,
+        refused_by("redshank", &chosen).await,
         json!({"Err": chosen}),
         "600 characters, and none of them said to be cut"
     );
