@@ -74,6 +74,9 @@ chmod +x "$work/bin/pi"
 export PATH=$work/bin:$PATH SAID=$said
 
 has() { grep -qxF -- "$1" "$said" || fail "it wasn't given $1"; }
+# The pi in the machine's first folder writes to a file of its own each
+# time it starts, for its version too, which nothing here wipes.
+only_ours() { [ ! -e "$said.folder" ] || fail "the pi in a folder put ahead was started"; }
 lacks() { ! grep -qxF -- "$1" "$said" || fail "it was given $1"; }
 follows() {
   grep -A1 -xF -- "arg $1" "$said" | grep -qxF -- "arg $2" ||
@@ -144,15 +147,20 @@ extensions=$(loaded)
 env -i PATH="$work/bin" SAID="$said" "$on_pi"
 has "started pi"
 has "path $folder:/folders/another:$work/bin"
-lacks "started the folder's pi"
+only_ours
 
-# A pi the machine names by its path starts, whatever the PATH holds.
+# A pi the machine names by its path starts, whatever the PATH holds, and
+# with no pi on it at all.
 : > "$said"
 "$on_named"
 has "started the named pi"
 lacks "started pi"
-lacks "started the folder's pi"
+only_ours
 follows --mode rpc
+mkdir "$work/none"
+: > "$said"
+env -i PATH="$work/none" SAID="$said" "$on_named"
+has "started the named pi"
 
 # An account's pi-ask starts the pi its machine names: there's none at
 # that path here, so it fails naming it, the pi beside it left unstarted.
@@ -166,16 +174,21 @@ lacks "started pi"
 
 # With no pi named and none beside it, it says so and starts nothing.
 : > "$said"
-mkdir "$work/none"
 if env -i PATH="$work/none" SAID="$said" "$on_pi" 2> "$work/refused"; then
   fail "it started with no pi to start"
 fi
-grep -q 'no pi is named' "$work/refused" || fail "it didn't say it had no pi"
-lacks "started the folder's pi"
+grep -q 'no pi is named (jitsusama.pi.program)' "$work/refused" ||
+  fail "it didn't say it had no pi, or which setting names one"
+only_ours
 
-# Nothing in it starts pi by its bare name, which the PATH it makes answers.
-if grep -vE '^[[:space:]]*#' "$on_pi" |
-  grep -nE '^[[:space:]]*((if|asks|exec|!)[[:space:]]+)*pi[[:space:]]'; then
+# Nothing in it starts pi by its bare name, which the PATH it makes
+# answers: no line of it, its comments and its help apart, has pi where a
+# command goes. The runs above and below hold the starts it makes today;
+# this holds one written in later that they don't reach.
+words='if|then|else|elif|do|while|until|asks|exec|command|env|nohup|timeout [0-9.]+'
+starts="(^|[;&|(!]|\\<(${words}))"
+if sed -e "/<< 'EOF'/,/^EOF$/d" -e '/^[[:space:]]*#/d' "$on_pi" |
+  grep -nE "${starts}[[:space:]]*\"?pi\"?([[:space:];)&|]|$)"; then
   fail "pi-ask starts pi by its bare name"
 fi
 
@@ -225,3 +238,6 @@ extensions=$(loaded)
 [ "$extensions" = 2 ] || fail "it loaded more than the digest and the launcher's tool"
 digests
 launches
+
+# On pi's own plan, through every run above, the folder's pi never started.
+only_ours

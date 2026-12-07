@@ -29,7 +29,8 @@
 # shell, it moved them under every session running (2026-12-07). Where the
 # machine names none, pi is the one on the PATH this was started with,
 # found before the folders go ahead of it, which are for what an extension
-# runs and never for which pi answers.
+# runs and never for which pi answers. On the Claude plan pi-claude finds
+# pi, by the PATH it is given.
 #
 # A device whose pi extensions are managed centrally has a pi that refuses
 # --no-extensions, since it delivers the managed ones itself. pi is asked once
@@ -136,7 +137,7 @@ case $PLAN in
   claude) asks "$PI_CLAUDE" --no-extensions "${arguments[@]}" "$@" ;;
   *)
     if [ -z "$ours" ]; then
-      echo "pi-ask: no pi is named and none is on the PATH it was started with" >&2
+      echo "pi-ask: no pi is named (jitsusama.pi.program) and none is on its PATH" >&2
       exit 127
     fi
     if "$ours" --no-extensions --version > /dev/null 2>&1; then

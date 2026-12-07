@@ -470,11 +470,14 @@ import ./host-checks.nix args
     let
       home = account workstation;
       # The pi-ask of an account on a machine that names its pi.
-      naming = account (
-        workstation.extendModules {
-          modules = [ { home-manager.users.someone.jitsusama.pi.program = "/a/machines/pi"; } ];
-        }
-      );
+      named =
+        program:
+        account (
+          workstation.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi.program = program; } ];
+          }
+        );
+      naming = named "/a/machines/pi";
       ofAccount = lib.getExe (
         lib.findFirst (package: lib.getName package == "pi-ask") null naming.home.packages
       );
@@ -496,10 +499,12 @@ import ./host-checks.nix args
         );
       # A pi in a folder the machine puts ahead for what its extensions
       # run, and one the machine names by its path, each saying it started.
+      # The folder's writes to a file of its own, which no other start
+      # wipes, so one start of it by the way shows however the run ends.
       inFolder = pkgs.writeShellScriptBin "pi" ''
-        echo "started the folder's pi" >> "$SAID"
+        echo "started the folder's pi" >> "$SAID.folder"
       '';
-      named = pkgs.writeShellScriptBin "pi" ''
+      itsOwn = pkgs.writeShellScriptBin "pi" ''
         { echo "started the named pi"; printf 'arg %s\n' "$@"; } > "$SAID"
       '';
       # The workstation's defaults, with a machine's extensions.
@@ -518,7 +523,7 @@ import ./host-checks.nix args
         import ./ask.nix {
           inherit pkgs lib piClaude;
           ask = machines;
-          program = lib.getExe named;
+          program = lib.getExe itsOwn;
         }
       );
       onClaude = asking {
@@ -535,6 +540,9 @@ import ./host-checks.nix args
     assert lib.assertMsg (
       home.jitsusama.pi.ask.plan == "pi"
     ) "pi-ask's plan isn't pi's own by default.";
+    assert lib.assertMsg (
+      !(builtins.tryEval (named "pi").jitsusama.pi.program).success
+    ) "A machine may name its pi by a bare name, which the PATH would answer.";
     pkgs.runCommandLocal "pi-ask-answers-on-the-machines-plan" { } ''
       ${lib.getExe pkgs.bash} ${./tests/pi-ask-answers-on-the-machines-plan.sh} \
         ${onPi} ${onClaude} ${lib.getExe piClaude} ${inFolder}/bin ${onNamed} \
