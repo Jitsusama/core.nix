@@ -1,7 +1,9 @@
 //! Whether the hour's call may run: no call of Joel's on, as `a-call-is-on`
-//! says, and no meeting of his within ten minutes of it, as the google
-//! daemon's calendar says. The test call takes no camera of his, but it
-//! loads the machine, and a meeting may start a call any moment.
+//! says, no meeting of his within ten minutes of it, as the google
+//! daemon's calendar says, and Joel away from the keys but for every other
+//! hour, so cadence still has an hour to read. The test call takes no
+//! camera of his, but it loads the machine, and a meeting may start a
+//! call any moment.
 
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
@@ -148,11 +150,104 @@ pub fn kept_clear(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
             age / 60_000
         ));
     }
+    meeting_near(calendar, now, run)
+}
+
+/// The meeting within ten minutes of a call that starts at `now` and lasts
+/// `run` ms, if there is one, however long ago the calendar was read.
+fn meeting_near(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
     calendar
         .meetings
         .iter()
         .find(|m| m.start < now + run + CLEAR_MS && m.end + CLEAR_MS > now)
         .map(|m| format!("{} is within 10 minutes", m.title))
+}
+
+/// How lately a key or a touch keeps Joel at the keys. The call's two
+/// Chromiums take about 1.4 cores in his apps' own slice for two and a
+/// half minutes, which took his apps' CPU wait from under 2 to 5.2% of a
+/// minute at 10:35 EST on 7 December, so it keeps off while he works and
+/// a pause to read or think, a quarter hour at most, doesn't end that.
+pub const AT_THE_KEYS: u64 = 15 * 60;
+
+/// How far apart the timer's ticks are, in seconds.
+pub const HOUR: u64 = 60 * 60;
+
+/// How old the last hour measured may be while Joel is at the keys and
+/// the call still keeps off. An hour is stamped after its tick, as its
+/// call ends, so the tick after it finds it under an hour old and the
+/// tick after that finds it older: the call keeps off one hour in two
+/// while he works, at half the load, and cadence, which reads an hour for
+/// two, still has one. A tick that fires later than the measured one did
+/// by more than that call's length, about three minutes, finds it over an
+/// hour old and runs where it was meant to skip. That costs one call and
+/// is accepted, since a wider bar would let an hour run by hand just
+/// before a tick keep off the two after it, leaving cadence none. What
+/// keeping off costs: cadence judges his apps over the hour before each
+/// call, so it judges every other hour of them while he works, though
+/// lag-watch keeps every minute; and a call of his on the tick that runs
+/// leaves cadence an hour with none.
+pub const MEASURED_WITHIN: u64 = HOUR;
+
+/// Why the call starting at `now`, in seconds, and lasting `run` ms keeps
+/// off for Joel at the keys, if it does: as `keeps_off` says, unless a
+/// meeting near the next tick keeps that one off too, which would leave
+/// two ticks unmeasured and cadence an hour with none, so the call runs
+/// now rather than at neither. The calendar's age is `kept_clear`'s to judge, for this tick.
+pub fn kept_off(
+    calendar: &Calendar,
+    runtime: &Path,
+    state: &Path,
+    now: u64,
+    run: u64,
+) -> Option<String> {
+    if meeting_near(calendar, (now + HOUR) * 1000, run).is_some() {
+        return None;
+    }
+    keeps_off(runtime, state, now)
+}
+
+/// Why the call keeps off for Joel at the keys at `now`, in seconds, if it
+/// does, from the watcher's mark in `runtime` and rhythm's minutes and the
+/// last hour written in `state`, where their writers keep them.
+pub fn keeps_off(runtime: &Path, state: &Path, now: u64) -> Option<String> {
+    let marked = runtime.join("someone-at-the-machine").exists();
+    // rhythm's minutes unread say nothing of him, so the mark alone tells.
+    let seen = std::fs::read_to_string(state.join("rhythm/seen")).unwrap_or_default();
+    // An hour unread is none measured, so the call runs for it.
+    let hour = std::fs::read_to_string(state.join("apps-under-load/hour.json")).unwrap_or_default();
+    at_the_keys(marked, &seen, &hour, now)
+}
+
+/// Why the call keeps off at `now`, in seconds, if it does. Joel's there
+/// while the watcher's mark is, `marked`, which it keeps for two minutes
+/// after a key or a touch, or when rhythm's minutes `seen`, a second since
+/// 1970 on each line, last saw him within `AT_THE_KEYS`. Minutes unread or
+/// ahead of the clock say nothing, so the mark alone tells then. While
+/// he's there the call keeps off only when `hour`, the last hour written,
+/// was measured within `MEASURED_WITHIN`; one unread is none.
+fn at_the_keys(marked: bool, seen: &str, hour: &str, now: u64) -> Option<String> {
+    let last_seen = seen
+        .lines()
+        .rev()
+        .find_map(|line| line.trim().parse::<u64>().ok());
+    let why = if marked {
+        "someone is at the machine, as the watcher's mark says".to_owned()
+    } else {
+        let ago = last_seen
+            .filter(|at| *at <= now)
+            .map(|at| now - at)
+            .filter(|ago| *ago < AT_THE_KEYS)?;
+        format!("Joel was at the keys {} min ago", ago / 60)
+    };
+    let measured = serde_json::from_str::<Value>(hour)
+        .ok()
+        .and_then(|hour| hour["at"].as_u64())
+        .filter(|at| *at <= now && now - at < MEASURED_WITHIN)?;
+    Some(format!(
+        "{why}, and the last hour was measured {} min ago",
+        (now - measured) / 60
+    ))
 }
 
 /// Asks the google daemon at `socket` for Joel's meetings.
@@ -208,6 +303,164 @@ mod tests {
 
     fn at(now: u64, records: Vec<Value>) -> Calendar {
         calendar(&json!({"read": now - MIN, "records": Value::Array(records)})).unwrap()
+    }
+
+    /// An hour as the call stamps it, a run's length after a tick `ticks`
+    /// hours before `tick`.
+    fn stamped(tick: u64, ticks: u64) -> String {
+        format!("{{\"at\": {}}}", tick - ticks * 3600 + 200)
+    }
+
+    #[test]
+    fn joel_at_the_keys_keeps_the_call_off_the_hour_after_one_measured() {
+        let tick = 1_000_000;
+        let last = stamped(tick, 1);
+        assert_eq!(
+            at_the_keys(true, "", &last, tick).as_deref(),
+            Some(
+                "someone is at the machine, as the watcher's mark says, \
+                 and the last hour was measured 56 min ago"
+            )
+        );
+        let seen = format!("{}\n{}\n", tick - 3600, tick - 14 * 60);
+        assert_eq!(
+            at_the_keys(false, &seen, &last, tick).as_deref(),
+            Some("Joel was at the keys 14 min ago, and the last hour was measured 56 min ago"),
+            "a pause shorter than a quarter hour ended his time at the keys"
+        );
+    }
+
+    #[test]
+    fn the_call_runs_with_joel_away_or_an_hour_gone_unmeasured() {
+        let tick = 1_000_000;
+        let by_hand = format!("{{\"at\": {}}}", tick - 29 * 60);
+        assert!(
+            at_the_keys(true, "", &by_hand, tick).is_some(),
+            "an hour run by hand 29 min before a tick didn't keep that tick off"
+        );
+        assert_eq!(
+            at_the_keys(true, "", &by_hand, tick + 3600),
+            None,
+            "an hour run by hand kept off the two ticks after it, leaving cadence none"
+        );
+        let last = stamped(tick, 1);
+        let gone = format!("{}\n{}\n", tick - 14 * 60, tick - 15 * 60);
+        assert_eq!(
+            at_the_keys(false, &gone, &last, tick),
+            None,
+            "Joel gone a quarter hour kept the call off, or an earlier line was read as his last"
+        );
+        for seen in ["unreadable\n".to_owned(), format!("{}\n", tick + 60)] {
+            assert_eq!(
+                at_the_keys(false, &seen, &last, tick),
+                None,
+                "minutes of {seen:?} kept the call off though they say nothing"
+            );
+        }
+        let just_before = format!("{{\"at\": {}}}", tick - 2 * 60);
+        assert_eq!(
+            at_the_keys(true, "", &just_before, tick + 3600),
+            None,
+            "an hour run by hand just before a tick kept off the two after it"
+        );
+        let skipped = stamped(tick, 2);
+        let ahead = format!("{{\"at\": {}}}", tick + 60);
+        for hour in [skipped.as_str(), ahead.as_str(), "", "{\"at\": \"soon\"}"] {
+            assert_eq!(
+                at_the_keys(true, "", hour, tick),
+                None,
+                "an hour of {hour:?} kept the call off though the one before was skipped"
+            );
+        }
+    }
+
+    #[test]
+    fn the_call_keeps_off_at_the_keys_unless_a_meeting_takes_the_next_tick() {
+        let root = std::env::temp_dir().join(format!("cul-tick-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (runtime, state) = (root.join("runtime"), root.join("state"));
+        std::fs::create_dir_all(&runtime).expect("a runtime folder");
+        std::fs::write(runtime.join("someone-at-the-machine"), "").expect("the mark");
+        let tick = 1_000_000;
+        crate::hour::write(
+            &state.join("apps-under-load"),
+            tick - 3600 + 200,
+            &[],
+            &json!({}),
+        )
+        .expect("the hour is written");
+        let run = 10 * MIN;
+        let clear = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: Vec::new(),
+        };
+        let kept = kept_off(&clear, &runtime, &state, tick, run);
+        let busy = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: vec![Meeting {
+                title: "Standup".into(),
+                start: (tick + 65 * 60) * 1000,
+                end: (tick + 80 * 60) * 1000,
+            }],
+        };
+        let next_taken = kept_off(&busy, &runtime, &state, tick, run);
+        // One meeting between the ticks and one past the next tick's call:
+        // neither is near the next tick, so this one still keeps off.
+        let meeting = |title: &str, from: u64, to: u64| Meeting {
+            title: title.into(),
+            start: (tick + from * 60) * 1000,
+            end: (tick + to * 60) * 1000,
+        };
+        let around = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: vec![meeting("Review", 25, 45), meeting("Planning", 85, 110)],
+        };
+        let around_kept = kept_off(&around, &runtime, &state, tick, run);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            kept.is_some(),
+            "a calendar read a minute ago with nothing on it ran the call at the keys"
+        );
+        assert!(
+            around_kept.is_some(),
+            "meetings clear of the next tick's call ran this one at the keys"
+        );
+        assert_eq!(
+            next_taken, None,
+            "a meeting taking the next tick kept this one off too, leaving cadence none"
+        );
+    }
+
+    #[test]
+    fn the_call_reads_joel_and_its_hour_where_their_writers_keep_them() {
+        let root = std::env::temp_dir().join(format!("cul-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (runtime, state) = (root.join("runtime"), root.join("state"));
+        std::fs::create_dir_all(&runtime).expect("a runtime folder");
+        let tick = 1_000_000;
+        crate::hour::write(
+            &state.join("apps-under-load"),
+            tick - 3600 + 200,
+            &[],
+            &json!({}),
+        )
+        .expect("the hour is written");
+        assert_eq!(keeps_off(&runtime, &state, tick), None, "no one was there");
+        std::fs::write(runtime.join("someone-at-the-machine"), "").expect("the mark");
+        let marked = keeps_off(&runtime, &state, tick);
+        std::fs::remove_file(runtime.join("someone-at-the-machine")).expect("the mark goes");
+        std::fs::create_dir_all(state.join("rhythm")).expect("rhythm's folder");
+        std::fs::write(state.join("rhythm/seen"), format!("{}\n", tick - 60)).expect("seen");
+        let seen = keeps_off(&runtime, &state, tick);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            marked.is_some(),
+            "the watcher's mark wasn't found in the runtime folder"
+        );
+        assert!(
+            seen.is_some(),
+            "rhythm's minutes weren't found in the state folder"
+        );
     }
 
     #[test]

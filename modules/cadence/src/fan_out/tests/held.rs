@@ -7,7 +7,7 @@ use std::fs;
 use serde_json::Value;
 
 use super::queued::{hubbed, rows, standing};
-use super::ran::{HEADER, ask, asked};
+use super::ran::{HEADER, ask, asked, row};
 use super::*;
 use crate::fan_out::{merges, runs};
 
@@ -237,8 +237,8 @@ fn an_ask_said_stays_said_while_its_state_is_one_the_signal_doesnt_know() {
 
 // A row's words that come and go keep the day they began with; ones
 // back after a day unfound begin a day anew; a day's running out is
-// counted once, and not while another row still holds; and words kept
-// as no time that reads are forgotten.
+// counted once, and not at a read where another row still holds; and
+// words kept as no time that reads are forgotten.
 #[test]
 fn words_that_come_and_go_keep_their_day_and_ones_a_day_unfound_begin_anew() {
     let mut found = BTreeMap::new();
@@ -247,6 +247,7 @@ fn words_that_come_and_go_keep_their_day_and_ones_a_day_unfound_begin_anew() {
         holds_all(&mut found, unnamed, now)
     };
     let half = NOW + UNPROVEN / 2;
+    let second = NOW + UNPROVEN + 600;
     for (words, now, wanted, what) in [
         (
             &["stray"][..],
@@ -274,13 +275,26 @@ fn words_that_come_and_go_keep_their_day_and_ones_a_day_unfound_begin_anew() {
         ),
         (
             &["stray", "fresh"][..],
-            NOW + UNPROVEN + 600,
+            second,
             (true, 0),
-            "a day's running out was counted twice, or beside a row that holds",
+            "a day's running out was counted twice",
+        ),
+        (
+            &["fresh"][..],
+            second + UNPROVEN / 2,
+            (true, 0),
+            "words found again inside their day held nothing",
+        ),
+        // The day of `fresh` runs out at this read, where `late` holds.
+        (
+            &["fresh", "late"][..],
+            second + UNPROVEN,
+            (true, 0),
+            "a day's running out was counted beside a row that holds",
         ),
         (
             &["stray"][..],
-            NOW + 3 * UNPROVEN,
+            NOW + 4 * UNPROVEN,
             (true, 0),
             "words a day unfound didn't begin anew",
         ),
@@ -288,7 +302,7 @@ fn words_that_come_and_go_keep_their_day_and_ones_a_day_unfound_begin_anew() {
         assert_eq!(read(words, now), wanted, "{what}");
     }
     found.insert("odd".to_owned(), Value::from("soon"));
-    let (holds, ran_out) = holds_all(&mut found, std::iter::empty(), NOW + 3 * UNPROVEN);
+    let (holds, ran_out) = holds_all(&mut found, std::iter::empty(), NOW + 4 * UNPROVEN);
     assert!(
         !holds && ran_out == 0 && found.len() == 1 && found.contains_key("stray"),
         "words kept as no time were kept, or held: {found:?}"
@@ -320,6 +334,87 @@ fn a_row_naming_no_ask_holds_only_what_was_said_under_a_week_ago() {
         past.is_empty() && state.runs.is_empty() && state.runs_unnamed.len() == 1,
         "a row naming no ask, its day new, held what was said two weeks before: {:?}",
         state.runs
+    );
+}
+
+// The week bounds the requests' table too: a row naming no change,
+// found a week after a request was said, holds nothing of it.
+#[test]
+fn a_request_row_naming_no_change_holds_only_what_was_said_under_a_week_ago() {
+    let (scene, mut state) = (Scene::new(), State::default());
+    let request = standing("417", 3000, "0");
+    let hubs = hubbed(&["417"]);
+    let said = merges::lines(
+        &scene.look(NOW),
+        &rows(std::slice::from_ref(&request)),
+        &hubs,
+        &mut state,
+    );
+    assert_eq!(told(&said), ["HUBAAA"], "{said:?}");
+    let unnamed = rows(&[request.replacen("417", "-", 1)]);
+    let before = NOW + HELD_AT_MOST - 1;
+    let inside = merges::lines(&scene.look(before), &unnamed, &hubs, &mut state);
+    assert!(
+        inside.is_empty() && state.merges.len() == 1,
+        "a row naming no change let go of a request said inside a week: {:?}",
+        state.merges
+    );
+    // Its words were last found a day ago or more, so its day is new.
+    let after = NOW + 2 * HELD_AT_MOST;
+    let past = merges::lines(&scene.look(after), &unnamed, &hubs, &mut state);
+    assert!(
+        past.is_empty() && state.merges.is_empty() && state.merges_unnamed.len() == 1,
+        "a row naming no change, its day new, held a request said two weeks before: {:?}",
+        state.merges
+    );
+}
+
+// A why said to the lead is held through a read that leaves a row
+// unjudged for a day from the last read that found a run refused for
+// it, and only by a row that may be a refused ask under the lead: one
+// that waits, or one asked from outside, holds none. A kept time yet
+// to come, as a clock set back leaves one, counts from this read.
+#[test]
+fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() {
+    let scene = Scene::new();
+    let why = "bundle 000001 is not in the store";
+    let stand = |state: &str| {
+        let each = [("a", "WORK01"), ("b", "WORK02"), ("c", "WORK04")]
+            .map(|(tag, asker)| ask(tag, asker, state, 120, why));
+        asked(&each)
+    };
+    let mut state = State::default();
+    let due = runs::lines(&scene.look(NOW), &stand("refused"), &mut state);
+    assert_eq!(told(&due), ["HUBAAA", "LEAD01", "LEAD01"], "{due:?}");
+    let inside = runs::lines(&scene.look(NOW + UNPROVEN - 1), &stand("-"), &mut state);
+    assert!(
+        inside.is_empty() && state.runs_refused_for.len() == 1,
+        "a why said was let go inside a day of states unread: {inside:?} {:?}",
+        state.runs_refused_for
+    );
+    let past = runs::lines(&scene.look(NOW + UNPROVEN), &stand("-"), &mut state);
+    assert!(
+        past.is_empty() && state.runs_refused_for.is_empty(),
+        "a why said was held past a day of states unread: {past:?} {:?}",
+        state.runs_refused_for
+    );
+    let ahead = Value::from(NOW + 90_000);
+    state.runs_refused_for.insert(why.to_owned(), ahead);
+    let set_back = runs::lines(&scene.look(NOW), &stand("-"), &mut state);
+    assert_eq!(
+        state.runs_refused_for.get(why).and_then(seconds),
+        Some(NOW),
+        "a why kept at a time yet to come didn't count from this read: {set_back:?}"
+    );
+    let cannot = asked(&[
+        row("a", "WORK01", "waiting", "-", "-", why),
+        ask("z", "OUTSID", "-", 120, why),
+    ]);
+    let neither = runs::lines(&scene.look(NOW + 600), &cannot, &mut state);
+    assert!(
+        neither.is_empty() && state.runs_refused_for.is_empty(),
+        "a row that waits, or one asked from outside, held a why said: {neither:?} {:?}",
+        state.runs_refused_for
     );
 }
 

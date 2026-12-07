@@ -548,7 +548,8 @@ in
           waiting for a room ten minutes on, or refused, is said with
           the road's own words to the session leading its asker, else
           to the keeper of `runs`; three or more waiting at once are
-          said to the lead. Null reads none.
+          said to the lead, and so is one why that refused the runs
+          of three or more sessions under it. Null reads none.
         '';
       };
       keepers = lib.mkOption {
