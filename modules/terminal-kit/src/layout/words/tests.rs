@@ -450,7 +450,7 @@ fn every_mark_that_reorders_text_is_kept_from_the_terminal() {
         "a b c d",
         "a character that parts words ran them together"
     );
-    let shaping = "\u{ad}\u{200c}\u{200d}\u{fe0f}\u{1f3f4}\u{e0067}\u{e007f}\u{1160}\u{180b}";
+    let shaping = "\u{ad}\u{200c}\u{200d}\u{fe0f}\u{1160}\u{180b}";
     assert_eq!(
         drawn(shaping),
         shaping,
@@ -467,9 +467,11 @@ fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
     // Scotland's: the waving flag, the tags that spell gbsct and the one
     // that ends them.
     let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
-    // The first and the last a flag's run may hold.
-    let ends = "\u{1f3f4}\u{e0020}\u{e007e}\u{e007f}";
-    for flag in [scotland, ends] {
+    // The shortest code a region may have, and the longest, which holds
+    // the first and last digit and letter a code is written in.
+    let short = "\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}";
+    let long = "\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e007f}";
+    for flag in [scotland, short, long] {
         let named = format!("{flag} den {flag}");
         assert_eq!(drawn(&named), named, "a flag lost its tags");
         assert_eq!(one_line(&named), named, "a flag lost its tags");
@@ -482,10 +484,46 @@ fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
     // Tags spell words that nothing draws, "ignore" here, which what
     // reads a terminal's text or a parser's string would still be given.
     let hidden = "\u{e0069}\u{e0067}\u{e006e}\u{e006f}\u{e0072}\u{e0065}";
-    let cases = [
+    let mut cases = vec![
         // After a letter, with the tag that ends a run and without.
         (format!("den{hidden}"), "den".to_owned()),
         (format!("den{hidden}\u{e007f}"), "den".to_owned()),
+        // After a flag, where the run is no region's code: too short,
+        // too long, or the words end before it does.
+        (
+            "\u{1f3f4}\u{e0075}\u{e0073}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (
+            format!(
+                "{}\u{e0064}\u{e007f} den",
+                long.trim_end_matches('\u{e007f}')
+            ),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (format!("den \u{1f3f4}{hidden}"), "den \u{1f3f4}".to_owned()),
+        (
+            format!("den {}", scotland.trim_end_matches('\u{e007f}')),
+            "den \u{1f3f4}".to_owned(),
+        ),
+    ];
+    // Or holds a tag no code is written in: the space, a capital, and
+    // the tag either side of the digits and of the small letters.
+    for odd in [
+        '\u{e0020}',
+        '\u{e0041}',
+        '\u{e002f}',
+        '\u{e003a}',
+        '\u{e0060}',
+        '\u{e007b}',
+        '\u{e007e}',
+    ] {
+        cases.push((
+            format!("\u{1f3f4}\u{e0067}\u{e0062}{odd}\u{e0073}\u{e007f} den"),
+            "\u{1f3f4} den".to_owned(),
+        ));
+    }
+    cases.extend([
         // After a flag that has ended.
         (
             format!("{scotland}{hidden}\u{e007f} den"),
@@ -516,7 +554,7 @@ fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
             format!("\u{1f3f4}\u{e0067}{scotland}"),
             format!("\u{1f3f4}{scotland}"),
         ),
-    ];
+    ]);
     for (words, shown) in cases {
         assert_eq!(drawn(&words), shown, "{words:?} drew a tag no flag spells");
         assert_eq!(
@@ -537,6 +575,59 @@ fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
             "the words read back from JSON as something else"
         );
     }
+}
+
+#[test]
+fn a_flag_cut_from_its_tags_leaves_none_of_them() {
+    // A tag takes no cell, so a word's end keeps them where the flag
+    // before them didn't fit; left, they'd be a run no flag spells.
+    let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    assert_eq!(
+        shortened(&format!("abcdefghij{scotland}"), 6),
+        "abcde\u{2026}",
+        "a cut left a flag's tags without the flag"
+    );
+    assert_eq!(
+        shortened(scotland, 1),
+        "\u{2026}",
+        "a cut left a flag's tags without the flag"
+    );
+    // And one that fits whole at either end is kept whole.
+    assert_eq!(
+        shortened(&format!("abcdefghij{scotland}"), 9),
+        format!("abcdef\u{2026}{scotland}"),
+        "a cut took a flag's tags from it"
+    );
+    assert_eq!(
+        shortened(&format!("{scotland}abcdefghij"), 8),
+        format!("{scotland}\u{2026}fghij"),
+        "a cut took a flag's tags from it"
+    );
+}
+
+#[test]
+fn a_walk_lets_by_only_a_flags_own_tags_whatever_a_caller_passes_over() {
+    // A caller may pass over what it writes itself between two asks. One
+    // that skipped a flag's tags must not have the next characters let
+    // by in their place.
+    let run = "\u{e0067}\u{e0062}\u{e0073}\u{e007f}";
+    let mut held = Held::default();
+    assert!(
+        !held.keeps('\u{1f3f4}', run),
+        "a flag was kept from the terminal"
+    );
+    assert!(
+        !held.keeps('\u{e0067}', ""),
+        "a flag's own tag was kept from it"
+    );
+    assert!(
+        held.keeps('\u{9b}', ""),
+        "a control was let by as a flag's tag"
+    );
+    assert!(
+        held.keeps('\u{e0062}', ""),
+        "a tag was let by after the run was parted"
+    );
 }
 
 #[test]

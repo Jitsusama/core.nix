@@ -683,10 +683,15 @@ mod tests {
                 ),
                 ("\u{202e}\u{200f}".to_owned(), "nothing drawn".to_owned()),
                 ("Caf\u{e9} \u{1f1e8}\u{1f1e6}".to_owned(), String::new()),
-                // Tags that spell a word nothing draws, and a flag's own.
+                // Tags that spell a word nothing draws, and a flag's own,
+                // in a name and in what it means.
                 (
                     "Hall\u{e0072}\u{e006d}".to_owned(),
-                    "by \u{1f3f4}\u{e0067}\u{e007f}\u{e0072}".to_owned(),
+                    "by \u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\u{e0072}".to_owned(),
+                ),
+                (
+                    "Den\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\u{e0072}".to_owned(),
+                    String::new(),
                 ),
             ]
         }
@@ -696,7 +701,8 @@ mod tests {
         assert_eq!(
             ending.stdout,
             "Dennip\ta node upstairs\nCaf\u{e9} \u{1f1e8}\u{1f1e6}\t\n\
-             Hall\tby \u{1f3f4}\u{e0067}\u{e007f}\n"
+             Hall\tby \u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\n\
+             Den\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\t\n"
         );
     }
 

@@ -146,8 +146,8 @@ fn a_link_keeps_the_ink_its_words_were_drawn_in_and_nothing_else() {
     // Tags no flag spells go from an inked link's words as from any
     // others, a colour between a flag and its tags parting them, and a
     // flag's own stay.
-    let flag = "\u{1f3f4}\u{e0067}\u{e007f}";
-    let parted = "\u{1f3f4}\u{1b}[31m\u{e0067}\u{e007f}\u{1b}[0m";
+    let flag = "\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}";
+    let parted = "\u{1f3f4}\u{1b}[31m\u{e0075}\u{e0073}\u{e0061}\u{e007f}\u{1b}[0m";
     let linked = |words: &str| format!("\u{1b}]8;;t\u{1b}\\{words}\u{1b}]8;;\u{1b}\\");
     assert_eq!(
         pen.link("t", &format!("ha\u{e0072}ll\u{e007f} {flag} {parted}")),

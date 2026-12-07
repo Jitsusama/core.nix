@@ -778,11 +778,13 @@ without a rebuild:
   tags), so a command that finds things by name folds those away before
   comparing, as eero does; look-alike letters from other scripts, and
   one letter spelled two ways, aren't folded. A tag character
-  (U+E0020 to U+E007F) stays only where it spells a flag: in a run
-  straight after the waving flag that the tag ending one closes. A run
-  anywhere else draws nothing and spells words all the same, which
-  whatever reads the terminal's text would be handed, so it goes, and
-  in JSON it's written as its escape. The kit's layout, its wait
+  (U+E0020 to U+E007F) stays only where it spells a flag: a region's
+  code of three to seven small letters or digits straight after the
+  waving flag, closed by the tag that ends one. A run anywhere else, or
+  of any other length or letters, draws nothing and spells words all
+  the same, which whatever reads the terminal's text would be handed,
+  so it goes, and in JSON it's written as its escape. Seven letters
+  behind a flag that shows is what's left to hide. The kit's layout, its wait
   and a title hold the words they're given to one line besides, a line
   break drawn as a space: a table's cell, a list's row, a fact and its label, a
   paragraph, words hung after a mark, a failure's every part, a link and

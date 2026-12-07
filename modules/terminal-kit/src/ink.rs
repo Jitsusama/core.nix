@@ -503,8 +503,8 @@ fn inked_on_one_line(words: &str) -> Cow<'_, str> {
     if !crate::layout::holds_unseen(words) {
         return Cow::Borrowed(words);
     }
-    let mut held = String::with_capacity(words.len());
-    let mut kit = crate::layout::Held::default();
+    let mut line = String::with_capacity(words.len());
+    let mut held = crate::layout::Held::default();
     let mut rest = words;
     while let Some(c) = rest.chars().next() {
         let colour = rest.strip_prefix("\u{1b}[").and_then(|after| {
@@ -515,19 +515,19 @@ fn inked_on_one_line(words: &str) -> Cow<'_, str> {
             (after[codes..].starts_with('m') && inked(&after[..codes])).then_some(2 + codes + 1)
         });
         if let Some(colour) = colour {
-            held.push_str(&rest[..colour]);
+            line.push_str(&rest[..colour]);
             rest = &rest[colour..];
             continue;
         }
         let after = &rest[c.len_utf8()..];
-        if !kit.keeps(c, after) {
-            held.push(c);
+        if !held.keeps(c, after) {
+            line.push(c);
         } else if matches!(c, '\n' | '\t' | '\u{2028}' | '\u{2029}') {
-            held.push(' ');
+            line.push(' ');
         }
         rest = after;
     }
-    Cow::Owned(held)
+    Cow::Owned(line)
 }
 
 /// Whether a colour's codes are only those a pen inks with: the reset,

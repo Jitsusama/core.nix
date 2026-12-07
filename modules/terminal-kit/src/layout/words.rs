@@ -155,16 +155,24 @@ fn unseen(c: char) -> bool {
 /// region onto: the one place Unicode has them draw anything.
 const FLAG: char = '\u{1f3f4}';
 
+/// Whether `c` is a tag character, which draws nothing by itself.
+const fn tag(c: char) -> bool {
+    matches!(c, '\u{e0020}'..='\u{e007f}')
+}
+
 /// How many tag characters at the start of `after`, the words straight
-/// after a flag, spell it: a run of them (U+E0020 to U+E007E) and the
-/// one that ends it (U+E007F). None where the run is empty, never ends
-/// or is parted, since those draw as the flag alone and hide the rest.
+/// after a flag, spell it: a region's code as Unicode writes one (UTS
+/// 51, Annex C), three to seven tags that are each a small letter or a
+/// digit, and the one that ends them (U+E007F). None for any other
+/// run, or one that never ends or is parted: it draws as the flag
+/// alone, and a run of any length in any letters would hide a sentence
+/// behind one. Seven letters is what a flag may still hide.
 fn spelled(after: &str) -> usize {
     let mut run = 0;
     for c in after.chars() {
         match c {
-            '\u{e007f}' if run > 0 => return run + 1,
-            '\u{e0020}'..='\u{e007e}' => run += 1,
+            '\u{e007f}' if run >= 3 => return run + 1,
+            '\u{e0030}'..='\u{e0039}' | '\u{e0061}'..='\u{e007a}' if run < 7 => run += 1,
             _ => return 0,
         }
     }
@@ -174,8 +182,9 @@ fn spelled(after: &str) -> usize {
 /// What the kit keeps from the terminal as words are walked a character
 /// at a time: each one `unseen` names, and each tag character but those
 /// that spell a flag. Tags draw nothing and spell ASCII, so a run of
-/// them in a name hides words that whatever reads the terminal's text,
-/// or the string a parser gives, is still handed (HBZALA, 2026-12-07).
+/// them in a name hides words that whatever reads the terminal's text
+/// is still handed (HBZALA, 2026-12-07). In JSON the run is written as
+/// its escapes, which a parser reads back whole, as it must.
 #[derive(Default)]
 pub(crate) struct Held {
     /// How many of the characters to come are a flag's own tags.
@@ -188,14 +197,14 @@ impl Held {
     /// over what it writes itself, as a pen's colour, between two asks,
     /// which parts a flag from its tags as it would on the terminal.
     pub(crate) fn keeps(&mut self, c: char, after: &str) -> bool {
-        if self.flag > 0 {
+        if self.flag > 0 && tag(c) {
             self.flag -= 1;
             return false;
         }
-        if c == FLAG {
-            self.flag = spelled(after);
-        }
-        unseen(c) || matches!(c, '\u{e0020}'..='\u{e007f}')
+        // Anything else where a flag's tag was due is a caller's skip,
+        // and nothing more of that flag is let by.
+        self.flag = if c == FLAG { spelled(after) } else { 0 };
+        unseen(c) || tag(c)
     }
 }
 
@@ -356,7 +365,10 @@ pub fn shortened(word: &str, room: usize) -> String {
     }
     let head: String = letters[..head].iter().collect();
     let tail: String = letters[letters.len() - tail..].iter().collect();
-    format!("{head}{CUT}{tail}")
+    // A tag takes no cell, so the end keeps a flag's tags where the
+    // flag itself didn't fit, and those spell nothing any more. The
+    // start can't part one: it takes every tag after a flag for free.
+    format!("{head}{CUT}{}", seen(&tail))
 }
 
 /// Words set as a paragraph `inset` cells in: wrapped at whole words to
