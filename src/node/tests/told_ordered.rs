@@ -64,8 +64,11 @@ fn refuses(places: &Path) {
 
 /// The groups `store`'s findings of the refused carry went to, in
 /// order, once `most` are there or, where fewer come, a moment after
-/// the first: each address is told in the one pass.
-async fn told_at(store: &Memory, most: usize) -> Vec<String> {
+/// the first: each address is told in the one pass. Where none comes
+/// in time it fails saying what the handover under `places` holds and
+/// every finding sent, since this once ran out of time under load
+/// with nothing left to say why (7 December 2026).
+async fn told_at(store: &Memory, places: &Path, most: usize) -> Vec<String> {
     let told = || -> Vec<_> {
         store
             .message_ids(0)
@@ -75,13 +78,21 @@ async fn told_at(store: &Memory, most: usize) -> Vec<String> {
             .filter(|told| told.text.contains("HARBOR refused its carry"))
             .collect()
     };
-    tokio::time::timeout(PATIENCE, async {
+    let in_time = tokio::time::timeout(PATIENCE, async {
         while told().is_empty() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-    })
-    .await
-    .expect("it is told in time");
+    });
+    if in_time.await.is_err() {
+        let sent: Vec<_> = (store.message_ids(0).iter())
+            .filter_map(|id| store.message(id))
+            .collect();
+        panic!(
+            "it is told in time: at {} the handover holds {:?}, and what was sent is {sent:?}",
+            jiff::Timestamp::now(),
+            handed_over(places)
+        );
+    }
     let settled = tokio::time::timeout(Duration::from_millis(500), async {
         while told().len() < most {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -94,6 +105,27 @@ async fn told_at(store: &Memory, most: usize) -> Vec<String> {
         .collect();
     groups.sort();
     groups
+}
+
+/// Each file in the handovers under `places`, with when it changed and
+/// what it holds.
+fn handed_over(places: &Path) -> Vec<(PathBuf, Option<jiff::Timestamp>, String)> {
+    let quest = places.join("scratch/QEST-20261115-HARBOR/handover");
+    let files = |folder: &Path| -> Vec<PathBuf> {
+        (fs::read_dir(folder).into_iter().flatten().flatten())
+            .map(|entry| entry.path())
+            .collect()
+    };
+    (files(&quest).iter().flat_map(|host| files(host)))
+        .map(|file| {
+            let changed = fs::metadata(&file)
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|at| jiff::Timestamp::try_from(at).ok());
+            let holds = fs::read_to_string(&file).unwrap_or_default();
+            (file, changed, holds)
+        })
+        .collect()
 }
 
 /// What holds a node up for a test's length.
@@ -138,7 +170,7 @@ async fn an_orderer_going_by_the_address_it_claimed_by_is_told_once() {
     orders(&socket, json!({"by": "OSPREY", "from": "OSPREY"})).await;
     refuses(&places);
     assert_eq!(
-        told_at(&store, 2).await,
+        told_at(&store, &places, 2).await,
         ["peer.wcjqsg"],
         "once, at the address it claimed by, whatever its order said of who asks"
     );
@@ -157,7 +189,7 @@ async fn an_orderer_renamed_while_its_carry_is_carried_on_is_told_where_it_liste
     listed_as(socket.clone(), "s-steward", |one| one.address == "STWRD9").await;
     refuses(&places);
     assert_eq!(
-        told_at(&store, 2).await,
+        told_at(&store, &places, 2).await,
         ["peer.stwrd9", "peer.wcjqsg"],
         "the address it claimed by, and the one it goes by as the carry ends"
     );
@@ -181,7 +213,7 @@ async fn an_orderer_listing_an_address_another_goes_by_is_told_at_its_claims_alo
     orders(&socket, json!({})).await;
     refuses(&places);
     assert_eq!(
-        told_at(&store, 2).await,
+        told_at(&store, &places, 2).await,
         ["peer.wcjqsg"],
         "the node speaks at no address its orderer only says is its own"
     );

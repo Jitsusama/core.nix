@@ -4071,6 +4071,10 @@ fn address_told(said: &str) -> Option<String> {
     reads.then_some(address)
 }
 
+/// The most characters of another session's id said where an address is
+/// withheld for it ([`Shared::asked_as`]): a presence's own word.
+const SESSION_SAID: usize = 64;
+
 /// The longest a mesh address is read as, which a quest's six letters and
 /// a session's eight hex digits fit.
 const ADDRESS_MOST: usize = 16;
@@ -12671,30 +12675,61 @@ impl<S: Store> Shared<S> {
     /// groups agree on, while this one is only what the session's own
     /// presence lists first, its own word of itself. So it is read from
     /// the presence kept under that session's id, never from one that
-    /// only says the id, and taken only where no other session the node
-    /// knows, here or elsewhere, goes by it or lists it: a session names
-    /// nobody else's address for the node to speak at. Until the change
-    /// after 7 December 2026's it was read as a carry was ordered, from
-    /// whichever presence said the id, and held to nothing.
+    /// only says the id, and taken only where that presence lists `by`
+    /// nowhere, so the session left the address it claimed by, and no
+    /// other session the node knows, here or elsewhere, goes by it or
+    /// lists it while it may read what is sent there: one that runs,
+    /// waits parked or is out of reach, never one that ended. A
+    /// session names nobody else's address for the node to speak at,
+    /// and one withheld so is said in the node's log with whose it is
+    /// too, or nothing would say why a session never heard. Until the
+    /// change after 7 December 2026's it was read as a carry was
+    /// ordered, from whichever presence said the id, and held to
+    /// nothing; until the one after that, a session elsewhere was
+    /// held to the first address it lists alone, an ended session's
+    /// record withheld its address for as long as it was kept, and an
+    /// orderer listing `by` second was told twice.
     fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
         let standing = self.standing();
         let own = standing.iter().find(|presence| presence.session == asker)?;
-        let address = address_told(own.body.get("addresses")?.get(0)?.as_str()?)?;
-        if address.eq_ignore_ascii_case(by) {
+        let mut own = own.body.get("addresses")?.as_array()?.iter();
+        let address = address_told(own.next()?.as_str()?)?;
+        if address.eq_ignore_ascii_case(by)
+            || own
+                .filter_map(serde_json::Value::as_str)
+                .any(|more| more.eq_ignore_ascii_case(by))
+        {
             return None;
         }
         let listed = standing
             .iter()
             .filter(|presence| presence.session != asker)
-            .filter_map(|presence| presence.body.get("addresses")?.as_array())
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .any(|other| other.eq_ignore_ascii_case(&address));
-        let gone_by = self.lock().state.sessions().iter().any(|other| {
-            other.address.eq_ignore_ascii_case(&address)
-                && !(other.machine == self.machine && other.id == asker)
+            .find(|presence| {
+                (presence.body.get("addresses"))
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(serde_json::Value::as_str)
+                    .any(|other| other.eq_ignore_ascii_case(&address))
+            })
+            .map(|presence| presence.session.clone());
+        let whose = listed.or_else(|| {
+            let held = self.lock();
+            (held.state.sessions().iter())
+                .filter(|other| !(other.machine == self.machine && other.id == asker))
+                .filter(|other| stands(other) || other.state == SessionState::Unreachable)
+                .find(|other| other.goes_by(&address))
+                .map(|other| other.id.clone())
         });
-        (!listed && !gone_by).then_some(address)
+        let Some(whose) = whose else {
+            return Some(address);
+        };
+        let whose: String = whose.chars().take(SESSION_SAID).collect();
+        said!(
+            "mycelium: whoever ordered a carry as {by} is told how it ended there alone: \
+             {address}, which its session {asker} lists first, is session {whose}'s too"
+        );
+        None
     }
 
     /// This machine's sessions that run or wait parked, each with the
