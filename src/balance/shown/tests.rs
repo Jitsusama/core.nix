@@ -80,6 +80,14 @@ fn an_imbalanced_realm_says_who_carries_more_and_what_follows() {
         "{shown}"
     );
     assert!(shown.contains("new work leans to osprey"), "{shown}");
+    // Council 000120: the whole of what follows where nothing holds
+    // the lean, to its end.
+    assert!(
+        shown.contains(
+            "; place weighs\n            headroom, so new work leans to osprey until the two even out\n"
+        ),
+        "{shown}"
+    );
     assert!(!shown.contains('\x1b'), "{shown}");
 }
 
