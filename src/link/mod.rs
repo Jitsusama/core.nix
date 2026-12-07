@@ -22714,6 +22714,129 @@ mod tests {
         );
     }
 
+    // Home's node on 7 December 2026: 1,038 lines in the six minutes
+    // after it started, each "said ID again, which a worker can't
+    // write over", from rooms whose end was older than the rule that
+    // a worker passes on no word it heard. Each said back what home
+    // told it of a sibling's, about eight lines a message. Home held
+    // each as its writer's and took none, which is right, so the
+    // first is said whole, naming whose it is kept as, and the rest
+    // are counted.
+    #[tokio::test]
+    async fn words_kept_as_anothers_said_again_are_said_once_and_the_rest_counted() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let echoed: Vec<String> = (1..=5).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 6);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        // What a session on osprey said, as skiff keeps it.
+        let ospreys = |id: &String| said_on_worker(body(id, "HBZALA"), "osprey");
+        for id in &echoed {
+            skiff.send_here(id, ospreys(id));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern says each back, then one of its own session's, so all
+        // before that are judged once it is held.
+        let mut again: Vec<Frame> = echoed.iter().map(|id| message(id, "HBZALA")).collect();
+        again.extend([present("sak9fz"), message(&last, "SAK9FZ")]);
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let first = format!(
+            "tern said {} again, kept here as said on osprey, {refused}, so it isn't taken",
+            echoed[0]
+        );
+        assert!(
+            said.len() == 1 && said[0].ends_with(&first),
+            "the first is said whole, as whose it is kept, and no other: {said:?}"
+        );
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let ended = "tern's link ended with 4 more of what it said again, kept here as \
+                     another's, unsaid past a line each 10 minutes";
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| line.ends_with(ended)).count(),
+            1,
+            "the rest are counted as the link ends: {said:?}"
+        );
+        let kept: Vec<Option<Value>> = echoed.iter().map(|id| skiff.message(id)).collect();
+        let whole: Vec<Option<Value>> = echoed.iter().map(|id| Some(ospreys(id))).collect();
+        assert_eq!(kept, whole, "and each stands whole as osprey's word");
+    }
+
+    // The count of those unsaid goes with the next line, said once the
+    // time between two such lines is up, so a room that goes on saying
+    // back what it is told is counted for as long as it does. What a
+    // session of skiff's own said is kept as no worker's word.
+    #[tokio::test]
+    async fn the_next_line_of_words_kept_as_anothers_says_how_many_went_unsaid() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ours: Vec<String> = (1..=4).map(|n| recent(0, "WCJQSG", n)).collect();
+        let (early, late) = (recent(0, "SAK9FZ", 5), recent(0, "SAK9FZ", 6));
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@HBZALA"], "text": "ours"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        for id in &ours {
+            skiff.send_here(id, body(id, "WCJQSG"));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        let mut again: Vec<Frame> = (ours[..3].iter()).map(|id| message(id, "WCJQSG")).collect();
+        again.extend([present("sak9fz"), message(&early, "SAK9FZ")]);
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&early).is_some()).await;
+        // The time between two such lines passes.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(601)).await;
+        tokio::time::resume();
+        let then = [message(&ours[3], "WCJQSG"), message(&late, "SAK9FZ")];
+        says(&mut far_writing, &then).await;
+        until(&skiff, |store| store.message(&late).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let lines = [
+            format!(
+                "tern said {} again, kept here as no worker's word, {refused}, so it isn't taken",
+                ours[0]
+            ),
+            format!(
+                "tern said {} again, kept here as no worker's word, {refused}, so it isn't \
+                 taken; 2 more such went unsaid before it, past a line each 10 minutes",
+                ours[3]
+            ),
+        ];
+        assert!(
+            said.len() == 2 && said[0].ends_with(&lines[0]) && said[1].ends_with(&lines[1]),
+            "the next line says how many went unsaid before it: {said:?}"
+        );
+    }
+
     // Two rooms linked to each other and to home: a room's word comes
     // to its sibling twice, passed on by home, which the sibling keeps
     // marked as heard from home, and said by the room itself over the
