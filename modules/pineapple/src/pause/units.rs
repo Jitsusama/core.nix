@@ -444,6 +444,11 @@ mod tests {
             ("Failed to freeze (a.scope), b.scope", true),
             ("Failed to freeze b.scope, a.scope, c.scope", true),
             (
+                "Failed to freeze unit x-a.scope: busy\nFailed to freeze unit a.scope: busy",
+                true,
+            ),
+            ("Failed to freeze x-a.scope, a.scope", true),
+            (
                 "Failed to freeze unit x-a.scope: Device or resource busy",
                 false,
             ),
