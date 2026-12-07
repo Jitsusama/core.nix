@@ -1,0 +1,48 @@
+// What a program asks the launcher with, read so its length is all it
+// costs: the folder its chooser of files starts in (FileChooser.qml), a
+// path typed there, and the name its ask what to open something with says
+// (OpenWith.qml). Plain JavaScript apart from both, so its own check
+// (a-path-asked-is-read-at-once, modules/quickshell/tests/asked.qml) holds
+// its edges in Qt's engine. A program says the folder and the link, and a
+// pattern anchored at an end is tried from every slash of a run inside a
+// path, a time that grew with the square of the run, on the shell's
+// thread: nothing here asks one.
+.pragma library
+
+// The longest path the kernel takes, its ending nul left out (PATH_MAX),
+// counted here in characters, each a byte at the least.
+const LONGEST = 4095;
+
+// Whether a program's word names a path the chooser could stand in: from
+// the root, and no longer than the kernel takes. A longer one names no
+// folder there is, and the chooser makes a row and a reader for each
+// folder on the way to the one it starts in, each saying its whole path.
+function stands(path) {
+    return path.startsWith("/") && path.length <= LONGEST;
+}
+
+// A path from the root as the chooser says it: each run of slashes one,
+// none ending it, the root for slashes alone. The folders on the way to
+// one are said so (onTheWay), and the chooser knows the one it opened in
+// by its path being the same.
+function tidy(path) {
+    return `/${path.split("/").filter(part => part !== "").join("/")}`;
+}
+
+// A link or a path, said by what ends it, so the ask stays short: its
+// last part before any ? or #, the slashes before that left off, a
+// link's escapes read where they can be; the whole where nothing's left.
+function named(what) {
+    const whole = what.startsWith("file://") ? what.slice("file://".length) : what;
+    const marked = whole.search(/[?#]/);
+    let to = marked < 0 ? whole.length : marked;
+    while (to > 0 && whole.charAt(to - 1) === "/") {
+        to -= 1;
+    }
+    const last = whole.slice(whole.lastIndexOf("/", to - 1) + 1, to);
+    try {
+        return decodeURIComponent(last) || what;
+    } catch (error) {
+        return last || what;
+    }
+}

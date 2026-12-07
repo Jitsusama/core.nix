@@ -3,7 +3,9 @@
 // folders the check makes, with the launcher stood in and a socket standing
 // in for open-with's. Asked to open, it opens in the folder asked for, every
 // folder on the way held above it and each saying the one held deepest, so
-// the path is one folder; it lists the files opened lately
+// the path is one folder, said as the folders on the way are whatever
+// slashes the program wrote, and home's where the path is longer than the
+// kernel takes; it lists the files opened lately
 // elsewhere first, then its folders, then the files the filter passes, by
 // name, then the program's filters, each group apart; a file is one row,
 // though it was opened lately too, and the hidden ones show once a "." is
@@ -545,7 +547,7 @@ ShellRoot {
 
     function opening() {
         expect("it opens in its collection", theLauncher.into_ === "fileChooser", theLauncher.into_);
-        unslashing();
+        saidAsOnTheWay();
         const way = theChooser.onTheWay(notes).map(path => `folder:${path}`).join(" ");
         expect("every folder on the way is held above the one asked for", heldPaths() === way,
             `${heldPaths()}, not ${way}`);
@@ -604,32 +606,33 @@ ShellRoot {
         previewing = "a.md";
     }
 
+    // The folder a program asks for, and a path typed, are said as the
+    // folders on the way to one are, each run of slashes one and none
+    // ending it, so the folder the ask opens in is one of them (Asked.js,
+    // whose own check holds its edges). A path longer than the kernel
+    // takes is no folder's: the ask starts in the folder of the file it
+    // saves over, else at home.
+    function saidAsOnTheWay() {
+        const far = `/${"a/".repeat(2048)}`;
+        const starts = [{ folder: "/srv//notes///" }, { folder: "///" },
+            { folder: far, current: "/srv/notes//a.md" }, { folder: far, current: `${far}a.md` },
+            { folder: "notes" }].map(one => theChooser.startOf(one)).join(" ");
+        expect("an ask starts in the folder asked for as it's said on the way, or the saved"
+            + " file's, or home", starts === `/srv/notes / /srv/notes ${home} ${home}`, starts);
+        const way = theChooser.onTheWay(theChooser.startOf({ folder: "/srv//notes/" }));
+        expect("the folder it starts in is the last on the way to it",
+            way[way.length - 1] === "/srv/notes", way.join(" "));
+        const typed = ["sub//deep/", "/srv//notes/", "//", "~/"]
+            .map(path => theChooser.resolved("/srv", path)).join(" ");
+        expect("a path typed is read the same, slashes alone the root",
+            typed === `/srv/sub/deep /srv/notes / ${home}`, typed);
+    }
+
     // A file kept in the Nix store goes by its own name past its hash when
     // it's opened lately elsewhere, but where the store's own listing holds
     // it, it keeps the hash, or every row there would read alike (VKCF3Z
     // and X0G8U9, 2026-11-08). Its plate isn't asked for here, since asking
     // one asks file-preview, whose asks the check's script counts.
-    // The slashes a path ends in name no folder, and are walked from its
-    // end, the root kept for a path of slashes alone: a run of two million
-    // inside a path, or ending it, is read at once, where a pattern tried
-    // from each slash of the run inside would outlast this check.
-    function unslashing() {
-        const starts = ["/srv/notes///", "/srv//notes", "///", "/"]
-            .map(folder => theChooser.startOf({ folder })).join(" ");
-        expect("a folder asked for starts without the slashes it ends in, the root kept",
-            starts === "/srv/notes /srv//notes / /", starts);
-        const typed = ["sub//", "/srv/notes/", "//", "/", "~/"]
-            .map(path => theChooser.resolved("/srv", path)).join(" ");
-        expect("a path typed is read without the slashes it ends in, the root kept",
-            typed === `/srv/sub /srv/notes / / ${home}`, typed);
-        const run = "/".repeat(2000000);
-        const long = [theChooser.startOf({ folder: `/srv${run}notes${run}` }),
-            theChooser.resolved("/srv", `sub${run}deep${run}`)]
-            .map(path => path.length - run.length).join(" ");
-        expect("a long run of slashes inside a path or ending it is walked once",
-            long === "9 12", long);
-    }
-
     function storeNames() {
         const whole = "bdmylmvw562fyhfd39fkn89zcw7qn66w-track.mp3";
         const path = `/nix/store/${whole}`;

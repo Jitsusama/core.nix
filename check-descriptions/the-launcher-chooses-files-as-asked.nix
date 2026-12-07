@@ -1,5 +1,6 @@
 ''
-  the launcher chooses the files a program opens or saves in the folder it asks for, the files
+  the launcher chooses the files a program opens or saves in the folder it asks for, said as the
+  folders on the way to it are, or home where its path is longer than the kernel takes, the files
   opened lately first, then its folders and files, then its filters, and answers what was picked;
   a file in the Nix store opened lately goes by its own name past its hash, and keeps the hash
   where the store lists it; a place kept elsewhere, as Google's Drive, is listed after home's
