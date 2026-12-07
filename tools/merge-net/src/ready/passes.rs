@@ -584,10 +584,12 @@ mod tests {
                 came_to(Some(&named), &[check("vm-unlisted")]),
                 came_to(Some(&named), &passed),
                 came_to(Some(&named), &[check("vm-flaky")]),
+                came_to(Some(&named), &[]),
                 came_to(None, &passed),
             ),
-            (Some(Tests::Excused), Some(Tests::Passed), None, None),
-            "a test main lists whole with no pass kept, each passed, a pass owed, and no names"
+            (Some(Tests::Excused), Some(Tests::Passed), None, None, None),
+            "a test main lists whole with no pass kept, each passed, a pass owed, one owed \
+             beside one excused, and no names"
         );
     }
 
