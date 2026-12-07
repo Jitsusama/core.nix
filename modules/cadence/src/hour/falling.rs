@@ -65,7 +65,9 @@ pub(super) const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarr
 /// reaching none. A switch hold's holder's line left unjudged is left out
 /// too: it keeps its holder's ask open while the hold charges nothing, so
 /// it was read, and is no line gone unread. Those [`SHOWN_ONLY`] are
-/// left out as well.
+/// left out as well, and so is the line of a hand's hour told nothing of
+/// the open work's counts ([`uncarried::untold`]): no timer's hour makes
+/// it, so counted it was one more unjudged than any hour a week back.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
     let others = || {
@@ -74,6 +76,7 @@ pub fn hour(measures: &[Measure], now: i64) -> Hour {
                 && m.key != wear::WORN
                 && !SHOWN_ONLY.contains(&m.key.as_str())
                 && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
+                && !uncarried::untold(m)
         })
     };
     Hour {
@@ -353,6 +356,16 @@ mod tests {
             falling(&[before], this).target,
             Some(0.0),
             "the week a shown-only line first showed, the red lines went unjudged"
+        );
+        // Nor is the line of a hand's hour told nothing of the counts.
+        let mut by_hand = uncarried::read(&uncarried::Source::Untold, true, NOW, "O");
+        assert_eq!(by_hand.len(), 1, "an hour told nothing made no line");
+        by_hand.push(past("a"));
+        let counted = hour(&by_hand, NOW);
+        assert_eq!(
+            (counted.red, counted.unjudged, counted.seen),
+            (before.red, before.unjudged, before.seen),
+            "the line of an hour told nothing of the counts was counted"
         );
         // Any other line gone unjudged since still leaves it unjudged.
         let mut unread = past("b");

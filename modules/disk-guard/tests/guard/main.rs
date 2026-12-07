@@ -8,6 +8,8 @@ mod band;
 mod caches;
 #[cfg(target_os = "linux")]
 mod cli;
+#[cfg(target_os = "linux")]
+mod cli_odd;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;
@@ -61,6 +63,8 @@ mod notices;
 mod opens;
 mod pace;
 mod pass;
+#[cfg(target_os = "linux")]
+mod pass_keeps;
 mod pass_lines;
 mod pass_skips;
 mod plan;
@@ -69,6 +73,8 @@ mod pool;
 mod procargs;
 #[cfg(target_os = "linux")]
 mod procs;
+#[cfg(target_os = "linux")]
+mod producers;
 mod quest_heard;
 mod quest_temp;
 mod reclaim;
@@ -88,6 +94,7 @@ mod state;
 mod steps;
 mod store_roots;
 mod survey;
+mod survey_commands;
 mod survey_trees;
 #[cfg(target_os = "linux")]
 mod surveying;
@@ -101,6 +108,8 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+#[cfg(target_os = "linux")]
+mod wont_run;
 mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]

@@ -28,7 +28,7 @@ let
   };
 in
 [
-  # The hourly paid tell and the balance unit.
+  # The hourly paid tell, the balance unit and the pack loop.
   (holds ./tells-paid.sh [ "balance --hours 1)" ] "balance" (
     realm
     ++ [
@@ -54,6 +54,16 @@ in
     realm
     ++ [
       "balance"
+      "--follow"
+    ]
+  ))
+  # The loop that acts on the pack verdict the balance unit keeps.
+  (holds ./packs.nix [ "\"pack\"\n        \"--cordon\"\n        file\n        \"--follow\"" ] "pack" (
+    realm
+    ++ [
+      "pack"
+      "--cordon"
+      "cordon.json"
       "--follow"
     ]
   ))

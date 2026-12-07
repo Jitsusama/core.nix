@@ -37,6 +37,19 @@ pub struct Keep {
 /// Every keep, by the folder kept.
 pub type Keeps = BTreeMap<PathBuf, Keep>;
 
+/// What tells one writing of the keeps file from another: when it was
+/// written, how long it is and which file it is.
+pub type Stamp = (std::time::SystemTime, u64, u64);
+
+/// The stamp of the keeps file in `state` as it is now, or none when
+/// there's no file to read one from. Every change of the keeps writes a
+/// new file over the old, so the same stamp is the same keeps.
+pub fn stamp(state: &Path) -> Option<Stamp> {
+    use std::os::unix::fs::MetadataExt;
+    let file = std::fs::metadata(state.join(FILE)).ok()?;
+    Some((file.modified().ok()?, file.len(), file.ino()))
+}
+
 /// The keeps in the state folder `state`: none when there's no file.
 pub fn load(state: &Path) -> io::Result<Keeps> {
     let kept: BTreeMap<String, Keep> = state::load(&state.join(FILE))?.unwrap_or_default();
@@ -151,10 +164,13 @@ pub fn kept_over<'a>(keeps: &'a Keeps, path: &Path) -> Option<(&'a Path, &'a Kee
         .map(|(kept, keep)| (kept.as_path(), keep))
 }
 
-/// Whether clearing `path` would take anything kept: it lies in a kept
-/// folder, or holds one.
-pub fn touches(keeps: &Keeps, path: &Path) -> bool {
+/// The folders kept that clearing `path` would take from, in the order
+/// of their names: each it lies in, and each it holds. What holds a
+/// clear off can so be named, and a command that leaves some of its
+/// folder alone asked of the rest.
+pub fn touching<'a>(keeps: &'a Keeps, path: &'a Path) -> impl Iterator<Item = &'a Path> {
     keeps
         .keys()
-        .any(|kept| path.starts_with(kept) || kept.starts_with(path))
+        .map(PathBuf::as_path)
+        .filter(move |kept| path.starts_with(kept) || kept.starts_with(path))
 }

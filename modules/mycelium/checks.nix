@@ -1294,6 +1294,90 @@ onLinux {
         && refused (mac (both // named))
       );
 
+  # Only a machine told to acts on the pack verdict its balance keeps: a
+  # loop in the agents' slice, under a name no node's is taken for, keeps
+  # new work off the one machine the watch holds one fewer of, in a file
+  # of its own folder that the home realm's node alone is told to read.
+  # A machine told nothing runs no loop and its node reads no file, and
+  # one told to where no loop can run is refused. The loop's folder is in
+  # the node's state folder, so the loop waits for that folder's move as
+  # the node does, and a further realm named pack, whose node would keep
+  # its state in the loop's folder, is refused beside the loop.
+  mycelium-packs-only-where-told =
+    holds "mycelium-packs-only-where-told"
+      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, one told to off Linux or in no realm isn't refused, the loop may start before the node's state folder has moved into its own tree, or a further realm named pack isn't refused beside the loop."
+      (
+        let
+          told = {
+            packs = true;
+          };
+          packing = linux (both // told);
+          units = packing.systemd.user.services;
+          loop = units.packs-paid-machines;
+          folder = "${packing.xdg.stateHome}/mycelium/pack";
+          file = "${folder}/cordon.json";
+          reads = unit: lib.hasInfix " --cordon ${file}" (toString unit.Service.ExecStart);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.packs " one.message
+            ) home.assertions;
+          # The units the move of the node's state folder into a tree of
+          # its own comes before, the loop's folder being in it.
+          movedBefore = home: home.jitsusama.subvolumes.folders.".local/state/mycelium".before;
+          # A further realm named as the loop's folder, whose node would
+          # keep its state in it.
+          sharing =
+            home:
+            lib.any (one: !one.assertion && lib.hasInfix "names a realm pack" one.message) home.assertions;
+          packingBeside = linux (
+            both
+            // told
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          );
+        in
+        lib.hasSuffix "/bin/mycelium --realm home pack --cordon ${file} --follow" (
+          toString loop.Service.ExecStart
+        )
+        && lib.hasSuffix "/bin/mkdir -p -m 0700 ${folder}" (toString loop.Service.ExecStartPre)
+        && loop.Service.Slice == "agents.slice"
+        && loop.Service.Restart == "always"
+        && loop.Install.WantedBy == [ "default.target" ]
+        && reads units.mycelium
+        && !(lib.hasInfix "--cordon" (toString units.mycelium-other.Service.ExecStart))
+        && !refused packing
+        && lib.elem "packs-paid-machines.service" (movedBefore packing)
+        && !(lib.elem "packs-paid-machines.service" (movedBefore bothOn))
+        && sharing packingBeside
+        && !sharing packing
+        && !sharing (
+          linux (
+            both
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          )
+        )
+        # No unit of the agents' slice named as a realm's node is.
+        && !(units ? mycelium-pack)
+        && !(units ? mycelium-packs)
+        && !(bothLinux ? packs-paid-machines)
+        && !(lib.hasInfix "--cordon" (toString bothLinux.mycelium.Service.ExecStart))
+        && !refused bothOn
+        && !((linux told).systemd.user.services ? packs-paid-machines)
+        && refused (linux told)
+        && refused (mac (both // told))
+        && !(lib.any (lib.hasInfix "cordon")
+          (mac (both // told)).launchd.agents.mycelium.config.ProgramArguments
+        )
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -2076,6 +2160,8 @@ onLinux {
           (toString
             (linux (links // { declares = declaring; })).systemd.user.services.mycelium.Service.ExecStart
           )
+          # The node of a machine told to pack, which reads its loop's file.
+          (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
         ]
       );
       # Each flag of a line, with whether a value follows it there.
@@ -4635,7 +4721,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, the reading of those lines takes a run with a line added, moved or missing or a count that is off, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -4802,10 +4888,20 @@ onLinux {
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
           source = builtins.readFile "${self.inputs.mycelium}/src/lend/lender/mod.rs";
           lines = lib.splitString "\n" source;
-          # Whether the lender's lines hold the first of WANTED, and the rest
-          # in order within SIZE lines after it.
-          reads =
-            size: wanted:
+          # The lender's file that says whom a lend is for, which holds
+          # the struct each lend is read as.
+          saying = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/named.rs"
+          );
+          # The lender's file that looks once at what a machine is handed.
+          looking = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/looked.rs"
+          );
+          reads = readsIn lines;
+          # Whether LINES hold the first of WANTED, and the rest in order
+          # within SIZE lines after it.
+          readsIn =
+            lines: size: wanted:
             let
               at = lib.lists.findFirstIndex (line: line == lib.head wanted) null lines;
               follows =
@@ -4819,8 +4915,9 @@ onLinux {
           # The lender joins a relative upstream onto the runtime folder
           # place::login_runtime finds, refusing the request where there is
           # none, which is all that keeps the type's relative upstream in
-          # the account's own folder; and it parses the file as Written,
-          # the struct the scan reads, in read, which written takes it from.
+          # the account's own folder; and it reads the file as Said, the
+          # struct the scan reads, each lend of it then held as a Vm, by
+          # the one function read and so written take it from.
           joins =
             reads 14 [
               "    let upstream = if budget.upstream.is_absolute() {"
@@ -4830,22 +4927,842 @@ onLinux {
               "            .join(&budget.upstream)"
             ]
             && lib.hasInfix "crate::place::login_runtime())" source;
-          parsing = ".map_err(|error| unparsed(&error)))";
+          unfolds = [
+            "    pub(super) fn of_text(text: &[u8]) -> Result<(serde_json::Value, Self), String> {"
+            "        let raw: serde_json::Value ="
+            "            serde_json::from_slice(text).map_err(|error| unparsed(&error))?;"
+            "        // A lend is read of the JSON, as it always was, so what is"
+            "        // taken is unchanged; what is read so has no place in the text,"
+            "        // so a fault is found again in the text for where it is. The"
+            "        // text is read in its own order and stops at a key said twice,"
+            "        // which the JSON keeps the last of, so its place is said only"
+            "        // where it stops at a fault that reads as this one does."
+            "        let said = Said::deserialize(&raw).map_err(|unplaced| {"
+            "            let placed = serde_json::from_slice::<Said>(text)"
+            "                .err()"
+            "                .filter(|placed| reads_alike(placed, &unplaced));"
+            "            unparsed(placed.as_ref().unwrap_or(&unplaced))"
+            "        })?;"
+            "        Self::held(said).map(|written| (raw, written))"
+            "    }"
+          ];
+          gathers = [
+            "    fn held(said: Said) -> Result<Self, String> {"
+            "        let vms = said"
+            "            .vms"
+            "            .into_iter()"
+            "            .enumerate()"
+            "            .map(|(before, vm)| {"
+            "                Vm::held(vm).map_err(|why| {"
+            "                    format!("
+            "                        \"it isn't a lend: of its vms, entry {} counting from 1 {why}\","
+            "                        before + 1"
+            "                    )"
+            "                })"
+            "            })"
+            "            .collect::<Result<_, _>>()?;"
+            "        Ok(Self {"
+            "            vms,"
+            "            budgets: said.budgets,"
+            "        })"
+            "    }"
+          ];
+          # What a request's lends are taken from: the lender's own file,
+          # by the one function that reads it, or what it was handed where
+          # it has no file. Both functions are read whole, each from its
+          # first line to its last, so neither takes another file nor
+          # falls back on another lend. What `handed_written` and `held`
+          # do for a lender with no file is not read. The run starts at
+          # the last line of the function above, so nothing stands
+          # between that function's end and the first of these.
+          sourced = [
+            "        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec()).feeding(feeds)))"
+            "    }"
+            ""
+            "    /// What may be lent, as the file says now. Why it isn't taken goes to"
+            "    /// this machine's log alone, since the asker is another machine's"
+            "    /// agent, and says where it doesn't parse but never what it found."
+            "    fn written(&self) -> Result<Written, Refusal> {"
+            "        let Source::File(file, _) = &self.source else {"
+            "            let Some(hands) = self.held() else {"
+            "                return Err(refused_elsewhere("
+            "                    503,"
+            "                    \"this machine holds no lend handed it now\","
+            "                ));"
+            "            };"
+            "            // Checked as it was handed, so this fails only as no lend."
+            "            return handed_written(&hands, self.runtime.as_deref())"
+            "                .map_err(|why| refused(503, why));"
+            "        };"
+            "        self.read().map_err(|why| {"
+            "            said!("
+            "                \"mycelium: this machine's lend, {}, isn't taken: {why}\","
+            "                file.display()"
+            "            );"
+            "            refused("
+            "                503,"
+            "                \"this machine's lend isn't taken; its node's log says why\".to_owned(),"
+            "            )"
+            "        })"
+            "    }"
+            ""
+            "    /// What may be lent, as the file says now, or why it isn't taken: where"
+            "    /// it doesn't parse, only what kind of fault and where, never what it"
+            "    /// found, so it may be said beyond the log. Only a plain file is"
+            "    /// read, so a pipe put in its place can't hold the node's health. A"
+            "    /// lender handed its lend reads no file, and says so."
+            "    fn read(&self) -> Result<Written, String> {"
+            "        let Source::File(file, declarers) = &self.source else {"
+            "            return Err(\"this machine lends what it is handed, and reads no file\".to_owned());"
+            "        };"
+            "        lend_of(file, declarers).map(|(_, written)| written)"
+            "    }"
+          ];
+          # A machine the lender's cuts cut off is refused, and handed
+          # nothing, before its lend is asked: the function both ask,
+          # read whole, standing under the two above with one empty line
+          # between. How a folder's cuts are read is not read.
+          cuts = [
+            "    /// Why `machine` is cut off, as the cuts say now, where it is: cuts"
+            "    /// that can't be read say so, and cut every machine off, since a"
+            "    /// lend can't be told apart from one meant to have ended; why goes"
+            "    /// to this machine's log."
+            "    fn cut_off_why(&self, machine: &str) -> Option<String> {"
+            "        std::iter::once(&self.folder)"
+            "            .chain(&self.cut_beside)"
+            "            .find_map(|folder| cut_off_in(folder, machine))"
+            "    }"
+          ];
+          # The file those functions read is the one the lender was made
+          # with: the one place a lender is made of a file holds it as it
+          # was given, and the main file sets a lender's source in no
+          # other line but where one is made of what it is handed. Which
+          # file its callers make it of is not read.
+          made = [
+            "    pub fn new("
+            "        file: PathBuf,"
+            "        declarers: Vec<u32>,"
+            "        folder: PathBuf,"
+            "        runtime: Option<PathBuf>,"
+            "    ) -> Self {"
+            "        Self {"
+            "            source: Source::File(file, declarers),"
+          ];
+          # The look takes the function that reads a lend's file from
+          # the main file, by name.
+          borrows = [
+            "use super::{"
+            "    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, lend_of,"
+            "    spend_watch_allows,"
+            "};"
+          ];
           parses =
-            reads 5 [
-              "    fn read(&self) -> Result<Written, String> {"
-              ("            .and_then(|raw| serde_json::from_value(raw)" + parsing)
+            runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
+            && runsIn "mod.rs" lines made
+            && runsIn "looked.rs" looking borrows
+            && runsIn "mod.rs" lines [
+              "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
+              "    crate::declared::sealed(file, declarers)"
+              "        .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))"
+              "        .and_then(|text| Written::of_text(&text))"
+              "}"
             ]
-            && reads 3 [
-              "fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {"
-              ("        .and_then(|text| serde_json::from_slice(&text)" + parsing)
+            && runsIn "named.rs" saying unfolds
+            && runsIn "named.rs" saying gathers
+            # The function that reads a lend's file is named, in any
+            # spelling, where it stands, in `read`, and in the look's run
+            # and the line that takes it; the one that reads its text
+            # where it stands, in a comment under it and in that
+            # function; each line but the comment in a run read here.
+            && reading (countScan "mod.rs" lines "lend_of" 2)
+            && reading (countScan "looked.rs" looking "lend_of" 2)
+            && reading (countScan "named.rs" saying "lend_of" 0)
+            && reading (countScan "mod.rs" lines "of_text" 1)
+            && reading (countScan "looked.rs" looking "of_text" 0)
+            && reading (countScan "named.rs" saying "of_text" 2)
+            # Each function read whole is so spelled once in the main
+            # file and nowhere in the look's or the function's own, and
+            # no line of conditional compiling is added to the three:
+            # the main file's seven are its tests' and what it does
+            # under test.
+            && reading (countScan "mod.rs" lines "fn written(" 1)
+            && reading (countScan "mod.rs" lines "fn read(" 1)
+            && reading (countScan "mod.rs" lines "fn cut_off_why(" 1)
+            && reading (countScan "looked.rs" looking "fn written(" 0)
+            && reading (countScan "looked.rs" looking "fn read(" 0)
+            && reading (countScan "looked.rs" looking "fn cut_off_why(" 0)
+            && reading (countScan "named.rs" saying "fn written(" 0)
+            && reading (countScan "named.rs" saying "fn read(" 0)
+            && reading (countScan "named.rs" saying "fn cut_off_why(" 0)
+            && reading (countScan "mod.rs" lines "cfg" 7)
+            && reading (countScan "looked.rs" looking "cfg" 0)
+            && reading (countScan "named.rs" saying "cfg" 0)
+            # Every line of the three that says a lender's source is
+            # held by what it says. The main file's fifteen: the field,
+            # the line that makes one of a file, the line that makes
+            # one of what it is handed, the two in the functions above,
+            # and ten that only read it, eight asking what was handed,
+            # one whether anything was and one which it is. The look's
+            # one is in its run; the function's own file has none. So
+            # none sets it but the two that make a lender.
+            && reading (countScan "mod.rs" lines "source" 15)
+            && reading (countScan "mod.rs" lines "    source: Source," 1)
+            && reading (countScan "mod.rs" lines "source: Source::File(file, declarers)," 1)
+            && reading (countScan "mod.rs" lines "source: Source::Handed(Mutex::new(held))," 1)
+            && reading (countScan "mod.rs" lines "let Source::File(file" 2)
+            && reading (countScan "mod.rs" lines "let Source::Handed(held) = &self.source else {" 8)
+            && reading (countScan "mod.rs" lines "matches!(self.source, Source::Handed(_))" 1)
+            && reading (countScan "mod.rs" lines "match &self.source {" 1)
+            && reading (countScan "looked.rs" looking "source" 1)
+            && reading (countScan "named.rs" saying "source" 0);
+          # Whether FILE's LINES hold WANTED as one run from the first line
+          # that is its first, no line between; and where they don't, the
+          # first wanted line not in its place and what stands there, so
+          # a lock that moves one says which.
+          runScan =
+            file: lines: wanted:
+            let
+              first = lib.head wanted;
+              at = lib.lists.findFirstIndex (line: line == first) null lines;
+              held = lib.take (lib.length wanted) (lib.drop at lines);
+              stray = lib.lists.findFirstIndex (
+                place: place >= lib.length held || lib.elemAt held place != lib.elemAt wanted place
+              ) null (lib.range 0 (lib.length wanted - 1));
+              stands = if stray < lib.length held then "'${lib.elemAt held stray}'" else "its end";
+            in
+            if at == null then
+              { failed = "lender's ${file} has no line '${first}'"; }
+            else if stray != null then
+              {
+                failed = "lender's ${file} has, at line ${toString stray} after '${first}', ${stands} where this check reads '${lib.elemAt wanted stray}'";
+              }
+            else
+              { read = true; };
+          runsIn =
+            file: lines: wanted:
+            reading (runScan file lines wanted);
+          # Whether WANTED of FILE's LINES hold INFIX, and how many do
+          # where not.
+          countScan =
+            file: lines: infix: wanted:
+            let
+              found = lib.count (lib.hasInfix infix) lines;
+            in
+            if found == wanted then
+              { read = true; }
+            else
+              {
+                failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
+              };
+          # A lend handed to the lender, with no file, is held as one read
+          # from a file is.
+          handedOf = [
+            "    pub(super) fn of(raw: &serde_json::Value) -> Result<Self, String> {"
+            "        Said::deserialize(raw)"
+            "            .map_err(|error| unparsed(&error))"
+            "            .and_then(Self::held)"
+            "    }"
+          ];
+          # The one other place the function's file reads the lends: why a
+          # file that doubles a name or a prefix is unhealthy, which the
+          # node's health asks and which chooses no machine's lend.
+          doubles = [
+            "    pub(super) fn doubled(&self) -> Option<String> {"
+            "        self.vms.iter().find_map(|vm| {"
+            "            let lends = self"
+            "                .vms"
+            "                .iter()"
+            "                .filter(|other| other.whom == vm.whom)"
+            "                .count();"
+            "            (lends > 1).then(|| match &vm.whom {"
+            "                Whom::Name(name) => {"
+            "                    format!(\"{lends} lends here name {name:?} whole{LENT_BY_NONE}\")"
+            "                }"
+            "                Whom::Prefix(prefix) => format!("
+            "                    \"{lends} lends here say the prefix {prefix:?}, so a machine it is the \\"
+            "                     longest for is lent by none\""
+            "                ),"
+            "            })"
+            "        })"
+            "    }"
+          ];
+          # The struct serde reads each lend as, whole: the attribute over
+          # its prefix and its name is all that reads a key left out as
+          # left out, the type's own reading making a null of it without,
+          # which the lender refuses. Core leaves the name out of every
+          # lend, so the attribute going would refuse each of them.
+          asked = [
+            "/// A lend as its file says it, before it is held to saying a prefix or"
+            "/// a name ([`Vm`])."
+            "#[derive(Debug, Deserialize)]"
+            "#[serde(deny_unknown_fields)]"
+            "struct VmSaid {"
+            "    /// The start of the names of the machines it is for."
+            "    #[serde(default)]"
+            "    prefix: Stated,"
+            "    /// The whole name of the one machine it is for."
+            "    #[serde(default)]"
+            "    name: Stated,"
+            "    /// As [`Vm`] keeps it."
+            "    budget: String,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    also: Vec<String>,"
+            "    /// As [`Vm`] keeps it."
+            "    requests_a_day: u64,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    usd_a_day: Option<f64>,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    hands: Option<String>,"
+            "}"
+          ];
+          # The lender's other files, the tests apart, and how many lines
+          # of each say the lends' word, `vms`, in any spelling: the field
+          # that holds them, the JSON's key for them, a pointer to it.
+          # None names the choosing function or reads a `raw`. health.rs
+          # alone says the word, in the one line of `unkept`, read whole,
+          # that reads the lends; its tests say it freely, so it is
+          # counted above them, where `shippedScan` shows they begin.
+          lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
+          besideCounts = {
+            "drain.rs" = 0;
+            "feeds.rs" = 0;
+            "health.rs" = 1;
+            "kept.rs" = 0;
+            "noted.rs" = 0;
+            "plain_file.rs" = 0;
+            "spend.rs" = 0;
+          };
+          # Why a lend naming a budget its file doesn't keep is unhealthy:
+          # health.rs's one reading of the lends, which chooses no
+          # machine's lend.
+          unkeeps = [
+            "fn unkept(written: &Written) -> Option<String> {"
+            "    written.vms.iter().find_map(|vm| {"
+            "        let mut named = std::iter::once(&vm.budget).chain(&vm.also);"
+            "        named"
+            "            .find(|budget| !written.budgets.contains_key(*budget))"
+            "            .map(|budget| match &vm.whom {"
+            "                Whom::Prefix(prefix) => {"
+            "                    format!("
+            "                        \"the machines {prefix}* name the budget {budget}, which it doesn't keep\""
+            "                    )"
+            "                }"
+            "                Whom::Name(name) => {"
+            "                    format!(\"the machine {name} names the budget {budget}, which it doesn't keep\")"
+            "                }"
+            "            })"
+            "    })"
+            "}"
+          ];
+          # The look's one reading of the file's JSON, for a budget, and
+          # its one saying of the key for the lends, where it writes what
+          # it hands of the lend already chosen.
+          budgeted = [ "        let mut budget = raw[\"budgets\"][name].clone();" ];
+          handing = [
+            "        let lend = json!({"
+            "            \"vms\": [{"
+            "                \"prefix\": machine,"
+            "                \"budget\": name,"
+            "                \"requests_a_day\": vm.requests_a_day,"
+            "                \"usd_a_day\": vm.usd_a_day,"
+            "            }],"
+            "            \"budgets\": {name.as_str(): budget},"
+            "        });"
+          ];
+          # Whether the folder holds the files this check reads or counts,
+          # its tests' file and their folder, and nothing else of any
+          # kind, so a file, a folder or a link added beside them, which
+          # may ask the choosing function or read the lends unseen, fails
+          # here by name. What lies in the tests' folder is not read.
+          folderWanted =
+            lib.genAttrs (
+              lib.attrNames besideCounts
+              ++ [
+                "looked.rs"
+                "mod.rs"
+                "named.rs"
+                "tests.rs"
+              ]
+            ) (_: "regular")
+            // {
+              tests = "directory";
+            };
+          folderScan =
+            found:
+            let
+              kindIn = held: name: held.${name} or "nothing";
+              differs = lib.filter (name: kindIn found name != kindIn folderWanted name) (
+                lib.attrNames (found // folderWanted)
+              );
+              differing =
+                name: "${name} (${kindIn found name} where this check reads ${kindIn folderWanted name})";
+            in
+            if differs == [ ] then
+              { read = true; }
+            else
+              {
+                failed = "lender's folder holds ${lib.concatMapStringsSep ", " differing differs}";
+              };
+          # FILE's HELD lines above its tests, where its one test module
+          # runs to the file's last line, so that no line under those
+          # read is shipped.
+          shippedScan =
+            file: held:
+            let
+              until = stops: lines: lib.take (lib.lists.findFirstIndex stops (lib.length lines) lines) lines;
+              shipped = until (line: line == "#[cfg(test)]") held;
+              under = lib.drop (lib.length shipped) held;
+              inner = until (line: line != "" && !lib.hasPrefix "    " line) (lib.drop 2 under);
+              ends = lib.drop (2 + lib.length inner) under;
+            in
+            if
+              lib.take 2 under != [
+                "#[cfg(test)]"
+                "mod tests {"
+              ]
+            then
+              {
+                failed = "lender's ${file} has no '#[cfg(test)]' line with 'mod tests {' under it, where this check reads its tests begin";
+              }
+            else if
+              ends != [
+                "}"
+                ""
+              ]
+            then
+              {
+                failed = "lender's ${file} has, from line ${
+                  toString (lib.length shipped + 3 + lib.length inner)
+                }, more than the '}' that ends its tests' module, where this check reads that module end the file";
+              }
+            else
+              { read = shipped; };
+          besides =
+            reading (folderScan (builtins.readDir lenderFolder))
+            # The tests' file and folder are the lender's only under test.
+            && runsIn "mod.rs" lines [
+              "#[cfg(test)]"
+              "mod tests;"
             ]
-            # A lender handed its lend, with no file, takes it from what
-            # was handed before it reaches read.
-            && reads 12 [
-              "    fn written(&self) -> Result<Written, Refusal> {"
-              "        self.read().map_err(|why| {"
+            && reading (countScan "mod.rs" lines "mod tests" 1)
+            && lib.all (
+              file:
+              let
+                held = lib.splitString "\n" (builtins.readFile "${lenderFolder}/${file}");
+                above = file == "health.rs";
+                counted = if above then reading (shippedScan file held) else held;
+                label = if above then "${file}, above its tests," else file;
+              in
+              reading (countScan label counted "names(" 0)
+              && reading (countScan label counted "raw[" 0)
+              && reading (countScan label counted "vms" besideCounts.${file})
+              # A lend's prefix or name, which health.rs alone reads, in
+              # `unkept` and the line that takes its type.
+              && reading (countScan label counted "whom" (if above then 1 else 0))
+              && reading (countScan label counted "Whom" (if above then 3 else 0))
+              # None reads a lend's file or its text.
+              && reading (countScan label counted "lend_of" 0)
+              && reading (countScan label counted "of_text" 0)
+              && unmounted file held
+              && (!above || runsIn file held unkeeps)
+            ) (lib.attrNames besideCounts);
+          # How serde reads a lend's prefix and name: a string as said and
+          # a null as neither; a key left out is left out by the attribute
+          # over the field, which `asked` holds, and the default here.
+          stated = [
+            "#[derive(Debug, Default)]"
+            "enum Stated {"
+            "    /// The lend doesn't say the key."
+            "    #[default]"
+            "    LeftOut,"
+            "    /// It says it as `null`."
+            "    Null,"
+            "    /// It says it, so."
+            "    Said(String),"
+            "}"
+            ""
+            "impl<'de> Deserialize<'de> for Stated {"
+            "    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {"
+            "        Option::<String>::deserialize(from).map(|said| said.map_or(Self::Null, Self::Said))"
+            "    }"
+            "}"
+          ];
+          # What the lender makes of a lend serde read, its impl whole, so
+          # a line added to it, as a refusal of what core writes would be,
+          # fails here: one saying a prefix and leaving the name out is
+          # for that prefix, and every other field is kept as said.
+          converts = [
+            "impl Vm {"
+            "    /// A lend says a prefix or a name: one that says both can't say"
+            "    /// which it means, and one that says neither, or a name that is"
+            "    /// empty, is for no machine. A `null` is neither said nor left"
+            "    /// out, so it is refused rather than read as either. Why is what"
+            "    /// the lend says wrong, to follow which lend it is"
+            "    /// ([`Written::of`])."
+            "    fn held(said: VmSaid) -> Result<Self, &'static str> {"
+            "        let whom = match (said.prefix, said.name) {"
+            "            (Stated::Null, _) | (_, Stated::Null) => return Err(SAYS_NULL),"
+            "            (Stated::Said(prefix), Stated::LeftOut) => Whom::Prefix(prefix),"
+            "            (Stated::LeftOut, Stated::Said(name)) if !name.is_empty() => Whom::Name(name),"
+            "            (Stated::LeftOut, Stated::Said(_)) => return Err(SAYS_NO_NAME),"
+            "            (Stated::Said(_), Stated::Said(_)) => return Err(SAYS_BOTH),"
+            "            (Stated::LeftOut, Stated::LeftOut) => return Err(SAYS_NEITHER),"
+            "        };"
+            "        Ok(Self {"
+            "            whom,"
+            "            budget: said.budget,"
+            "            also: said.also,"
+            "            requests_a_day: said.requests_a_day,"
+            "            usd_a_day: said.usd_a_day,"
+            "            hands: said.hands,"
+            "        })"
+            "    }"
+            "}"
+          ];
+          # Which lend is a machine's, the function whole: the one naming
+          # it whole, which core never writes, and where none does, of the
+          # prefixes that start its name, none where there is none, the
+          # longest where one lend says it, and none where more than one
+          # does.
+          chooses = [
+            "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
+            "        let mut whole = self"
+            "            .vms"
+            "            .iter()"
+            "            .filter(|vm| matches!(&vm.whom, Whom::Name(name) if name == machine));"
+            "        match (whole.next(), whole.count()) {"
+            "            (Some(vm), 0) => return Named::By(vm),"
+            "            (Some(_), more) => {"
+            "                return Named::BySeveral(Doubled {"
+            "                    lends: more + 1,"
+            "                    prefix: None,"
+            "                });"
+            "            }"
+            "            (None, _) => {}"
+            "        }"
+            "        // The longest prefix that starts its name, the first lend that"
+            "        // says it, and how many do."
+            "        let mut own: Option<(&str, &Vm, usize)> = None;"
+            "        for vm in &self.vms {"
+            "            let Whom::Prefix(prefix) = &vm.whom else {"
+            "                continue;"
+            "            };"
+            "            if !machine.starts_with(prefix.as_str()) {"
+            "                continue;"
+            "            }"
+            "            own = match own {"
+            "                Some((longest, ..)) if longest.len() > prefix.len() => own,"
+            "                Some((longest, first, lends)) if longest.len() == prefix.len() => {"
+            "                    Some((longest, first, lends + 1))"
+            "                }"
+            "                Some(_) | None => Some((prefix, vm, 1)),"
+            "            };"
+            "        }"
+            "        match own {"
+            "            None => Named::ByNone,"
+            "            Some((_, vm, 1)) => Named::By(vm),"
+            "            Some((prefix, _, lends)) => Named::BySeveral(Doubled {"
+            "                lends,"
+            "                prefix: Some(prefix),"
+            "            }),"
+            "        }"
+            "    }"
+          ];
+          # What the lender does with that answer, each place it asks: a
+          # request is refused where no lend or more than one is the
+          # machine's, and in its look at a hand a machine is handed
+          # nothing, or the file said unread, there too. Each run is read
+          # from its function's first line, so the name asked of is the
+          # one the function is given, as given. Where its caller has
+          # that name from is not read.
+          lends = [
+            "fn allowed("
+            "    lender: &Lender,"
+            "    machine: &str,"
+            "    lend: &Lend,"
+            "    used: &mut Used,"
+            ") -> Result<(Asking, Budget, Limits), Refusal> {"
+            "    let mut written = lender.written()?;"
+            "    if let Some(why) = lender.cut_off_why(machine) {"
+            "        return Err(refused(403, why));"
+            "    }"
+            "    let vm = match written.names(machine) {"
+            "        Named::By(vm) => vm,"
+            "        Named::ByNone => return Err(refused(403, format!(\"{LENDS_NOTHING_TO}{machine}\"))),"
+            "        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),"
+            "    };"
+          ];
+          hands = [
+            "    pub fn looks_at(&self, machine: &str) -> Looked {"
+            "        let Source::File(file, declarers) = &self.source else {"
+            "            return Looked::unfed(Ok(ToHand::Nothing(None)));"
+            "        };"
+            "        if let Some(why) = self.cut_off_why(machine) {"
+            "            return Looked::unfed(Ok(ToHand::Nothing(Some(why))));"
+            "        }"
+            "        let (raw, written) = match lend_of(file, declarers) {"
+            "            Ok(read) => read,"
+            "            Err(why) => return Looked::unfed(Err(Unhanded::Unread(why))),"
+            "        };"
+            "        // A lend that reads and names no lend for the machine hands it"
+            "        // nothing; one where more than one names it whole, or says the"
+            "        // longest prefix that starts its name, can't say which is its"
+            "        // own, so it says why."
+            "        match written.names(machine) {"
+            "            Named::ByNone => Looked::unfed(Ok(ToHand::Nothing(Some(format!("
+            "                \"{LENDS_NOTHING_TO}{machine}\""
+            "            ))))),"
+            "            Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),"
+            "            Named::By(vm) => Looked {"
+            "                found: self.hands_of(machine, vm, &written, &raw),"
+            "                fed: self.feeds.is_some(),"
+            "            },"
+            "        }"
+          ];
+          # The lender reads each lend as VmSaid, the struct the scan
+          # reads, its prefix and name as Stated, and its Written, which
+          # serde doesn't read, holds the Vm made of each, the one this
+          # file says and no other. Its main file and its look at a hand
+          # each name the function that chooses in one line, and read
+          # Written's lends in none; the look reads the file's JSON in its
+          # one line, for a budget, and neither says the JSON's key for
+          # the lends but the look, once, where it writes a hand. The
+          # function's own file names it once, where it stands, reads the
+          # lends in five lines, each in a run read here, and holds one
+          # impl of each and no other thing serde reads. The lender's
+          # other files are counted, not read: none names the function
+          # and health.rs reads the lends in one line. The rule lend.nix's
+          # words and home.nix's assertion say is the one these lines
+          # hold. Each clause says what it missed.
+          says =
+            runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
+            && runsIn "mod.rs" lines [
+              "/// prefix or a name ([`Written::of`])."
+              "#[derive(Debug)]"
+              "struct Written {"
+              "    /// The machines lent to."
+              "    vms: Vec<Vm>,"
+            ]
+            && runsIn "named.rs" saying stated
+            && runsIn "named.rs" saying asked
+            && runsIn "named.rs" saying handedOf
+            && runsIn "named.rs" saying doubles
+            && runsIn "named.rs" saying converts
+            && runsIn "named.rs" saying chooses
+            && runsIn "mod.rs" lines lends
+            && runsIn "mod.rs" lines cuts
+            && runsIn "looked.rs" looking hands
+            && runsIn "looked.rs" looking budgeted
+            && runsIn "looked.rs" looking handing
+            && reading (countScan "mod.rs" lines "names(" 1)
+            && reading (countScan "mod.rs" lines ".vms" 0)
+            && reading (countScan "looked.rs" looking "names(" 1)
+            && reading (countScan "looked.rs" looking ".vms" 0)
+            && reading (countScan "mod.rs" lines "raw[" 0)
+            && reading (countScan "mod.rs" lines "vms" 1)
+            && reading (countScan "looked.rs" looking "raw[" 1)
+            && reading (countScan "looked.rs" looking "vms" 1)
+            && reading (countScan "mod.rs" lines "Written::of(" 1)
+            && reading (countScan "named.rs" saying "names(" 1)
+            && reading (countScan "named.rs" saying ".vms" 5)
+            && reading (countScan "named.rs" saying "raw[" 0)
+            && reading (countScan "named.rs" saying "vms" 9)
+            && reading (countScan "named.rs" saying "Deserialize" 5)
+            && reading (countScan "named.rs" saying "fn held(" 2)
+            && reading (countScan "named.rs" saying "impl Written {" 1)
+            && reading (countScan "named.rs" saying "impl Vm {" 1)
+            # A lend's prefix or name is read by neither, past the line
+            # of the main file that takes its type.
+            && reading (countScan "mod.rs" lines "whom" 0)
+            && reading (countScan "mod.rs" lines "Whom" 1)
+            && reading (countScan "looked.rs" looking "whom" 0)
+            && reading (countScan "looked.rs" looking "Whom" 0)
+            && unmounted "mod.rs" lines
+            && unmounted "looked.rs" looking
+            && unmounted "named.rs" saying
+            && besides;
+          # No file of the lender's takes another by a path or includes
+          # one, so the folder's entries are the files its modules are:
+          # no line says `path` before an `=`, as an attribute of its own
+          # or within another's, nor `include`. The scan says how many
+          # lines do and the first of them.
+          mountScan =
+            file: held:
+            let
+              found = lib.filter (
+                line: lib.hasInfix "include" line || builtins.match ".*path[[:space:]]*=.*" line != null
+              ) held;
+            in
+            if found == [ ] then
+              { read = true; }
+            else
+              {
+                failed = "lender's ${file} has ${toString (lib.length found)} lines that say 'path' before '=' or 'include', the first '${lib.head found}', where this check reads none";
+              };
+          unmounted = file: held: reading (mountScan file held);
+          # Lines read in order within their reach, and refused past it,
+          # out of order or with no first; a run read whole where it
+          # first stands, and refused, saying which line and what stands
+          # there, with a line added in it, two changing places, its end
+          # cut off, no first, or its first standing earlier too; and a
+          # count read, and refused saying how many were found.
+          trio = [
+            "one"
+            "between"
+            "other"
+          ];
+          pair = [
+            "one"
+            "other"
+          ];
+          reaches =
+            readsIn trio 2 pair
+            && !readsIn trio 1 pair
+            && !readsIn (lib.reverseList pair) 2 pair
+            && !readsIn (lib.tail trio) 2 pair
+            && runScan "file" trio trio == { read = true; }
+            && runScan "file" ([ "before" ] ++ trio ++ [ "after" ]) trio == { read = true; }
+            && lib.all (refusedFor (lines: runScan "file" lines trio)) [
+              {
+                lines = [
+                  "one"
+                  "between"
+                  "added"
+                  "other"
+                ];
+                why = "file has, at line 2 after 'one', 'added' where this check reads 'other'";
+              }
+              {
+                lines = [
+                  "one"
+                  "other"
+                  "between"
+                ];
+                why = "file has, at line 1 after 'one', 'other' where this check reads 'between'";
+              }
+              {
+                lines = lib.take 2 trio;
+                why = "file has, at line 2 after 'one', its end where this check reads 'other'";
+              }
+              {
+                lines = lib.tail trio;
+                why = "file has no line 'one'";
+              }
+              {
+                lines = [
+                  "one"
+                  "earlier"
+                ]
+                ++ trio;
+                why = "file has, at line 1 after 'one', 'earlier' where this check reads 'between'";
+              }
+            ]
+            && countScan "file" trio "o" 2 == { read = true; }
+            && refusedFor (lines: countScan "file" lines "o" 2) {
+              lines = trio ++ [ "more" ];
+              why = "file has 'o' in 3 lines where this check reads 2";
+            }
+            && mountScan "file" trio == { read = true; }
+            && lib.all (refusedFor (mountScan "file")) [
+              {
+                lines = [
+                  "#[path = \"../elsewhere.rs\"]"
+                  "mod elsewhere;"
+                ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first '#[path = ";
+              }
+              {
+                lines = [
+                  "#[cfg_attr(target_os = \"linux\", path = \"../elsewhere.rs\")]"
+                  "mod elsewhere;"
+                ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first '#[cfg_attr(";
+              }
+              {
+                lines = [
+                  "one"
+                  "#[cfg_attr(unix, path=\"../elsewhere.rs\")]"
+                  "    path\t= \"../other.rs\""
+                ];
+                why = "file has 2 lines that say 'path' before '=' or 'include', the first '#[cfg_attr(unix, path=";
+              }
+              {
+                lines = [ "include!(\"../elsewhere.rs\");" ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first 'include!(";
+              }
+            ]
+            && folderScan folderWanted == { read = true; }
+            && lib.all (refusedFor folderScan) [
+              {
+                lines = folderWanted // {
+                  "sneak.rs" = "regular";
+                };
+                why = "folder holds sneak.rs (regular where this check reads nothing)";
+              }
+              {
+                lines = folderWanted // {
+                  "named.rs" = "symlink";
+                };
+                why = "folder holds named.rs (symlink where this check reads regular)";
+              }
+              {
+                lines = folderWanted // {
+                  more = "directory";
+                };
+                why = "folder holds more (directory where this check reads nothing)";
+              }
+              {
+                lines = builtins.removeAttrs folderWanted [ "kept.rs" ];
+                why = "folder holds kept.rs (nothing where this check reads regular)";
+              }
+            ]
+            && shippedScan "file" tested == { read = [ "fn shipped() {}" ]; }
+            && lib.all (refusedFor (lines: countScan "file" (shippedScan "file" lines).read "vms" 0)) [
+              {
+                lines = [ "let lends = lend.pointer(\"/vms\");" ] ++ tested;
+                why = "file has 'vms' in 1 lines where this check reads 0";
+              }
+              {
+                lines = [ "let lends = lend[\"\\\"vms\\\"\"];" ] ++ tested;
+                why = "file has 'vms' in 1 lines where this check reads 0";
+              }
+            ]
+            && lib.all (refusedFor (shippedScan "file")) [
+              {
+                lines = lib.init tested ++ [
+                  "fn after() {}"
+                  ""
+                ];
+                why = "file has, from line 5, more than the '}' that ends its tests' module";
+              }
+              {
+                lines = lib.take 1 tested ++ lib.drop 2 tested;
+                why = "file has no '#[cfg(test)]' line with 'mod tests {' under it";
+              }
+              {
+                lines = [
+                  "fn shipped() {}"
+                  "#[cfg(test)]"
+                  "mod others {"
+                  "}"
+                  ""
+                ];
+                why = "file has no '#[cfg(test)]' line with 'mod tests {' under it";
+              }
             ];
+          # A file whose tests say the lends' word and whose shipped line
+          # doesn't.
+          tested = [
+            "fn shipped() {}"
+            "#[cfg(test)]"
+            "mod tests {"
+            "    let lends = lend[\"vms\"];"
+            "}"
+            ""
+          ];
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
           # Deserialize with nothing but deny_unknown_fields over it, and no
@@ -4878,7 +5795,10 @@ onLinux {
           structScan =
             lines: struct:
             let
-              from = lib.lists.findFirstIndex (line: line == "struct ${struct} {") null lines;
+              # A struct the lender's other files may see is read alike.
+              from = lib.lists.findFirstIndex (
+                line: line == "struct ${struct} {" || line == "pub(super) struct ${struct} {"
+              ) null lines;
               rest = lib.drop (from + 1) lines;
               to = lib.lists.findFirstIndex (line: line == "}") null rest;
               body = lib.take to rest;
@@ -4944,9 +5864,22 @@ onLinux {
                 defaulted = map (one: one.name) (lib.filter (one: marking one.at == attribute) fieldsRead);
                 read = lib.listToAttrs (map (one: { inherit (one) name value; }) fieldsRead);
               };
-          fields = scan lines;
+          # Each struct's lines: a lend's own where the lender says whom it
+          # is for, every other in the lender's own file.
+          linesOf =
+            struct:
+            if
+              lib.elem struct [
+                "Said"
+                "VmSaid"
+              ]
+            then
+              saying
+            else
+              lines;
+          fields = struct: scan (linesOf struct) struct;
           named = struct: lib.attrNames (fields struct);
-          defaults = struct: (structScan lines struct).defaulted or [ ];
+          defaults = struct: (structScan (linesOf struct) struct).defaulted or [ ];
           # A struct laid out as the lender's are, which the scan reads,
           # and with each change that has serde read it otherwise, or that
           # the scan can't read, in place of its line AT.
@@ -5091,12 +6024,16 @@ onLinux {
           # positive Nix integer fits, and prices and spend any Nix number
           # fits, each optional field read as none where it is left out.
           shapes = {
-            Written = {
-              vms = "Vec<Vm>";
+            Said = {
+              vms = "Vec<VmSaid>";
               budgets = "BTreeMap<String, Budget>";
             };
-            Vm = {
-              prefix = "String";
+            # A lend says a prefix or one machine's whole name, so each
+            # may be left out, and is read as a string where said; core
+            # writes the prefix alone, a string.
+            VmSaid = {
+              prefix = "Stated";
+              name = "Stated";
               budget = "String";
               also = "Vec<String>";
               requests_a_day = "u64";
@@ -5502,14 +6439,26 @@ onLinux {
         && scan plainVm "Vm" == plainFields
         && lib.all (lines: scan lines "Vm" == plainFields) endedVms
         && lib.all (refusedFor (lines: structScan lines "Vm")) unread
-        && named "Written" == lib.attrNames lending
-        && named "Vm" == lib.attrNames vm
+        &&
+          scan (map (line: if line == "struct Vm {" then "pub(super) struct Vm {" else line) plainVm) "Vm"
+          == plainFields
+        && named "Said" == lib.attrNames lending
+        && says
+        && reaches
+        # Core writes every field of a lend but `name`: it lends by prefix.
+        && named "VmSaid" == lib.sort lib.lessThan (lib.attrNames vm ++ [ "name" ])
         && named "Budget" == lib.attrNames lending.budgets.models
         && named "Price" == lib.attrNames lending.budgets.models.prices.a-model
         # The module leaves out a budget's prices where it has none, and
-        # serde reads every other field it leaves out, each an Option, as
-        # none without being told.
+        # a lend's name always, so each is read as defaulted; a prefix
+        # is too, which a lend by name leaves out. Serde reads every
+        # other field core leaves out, each an Option, as none without
+        # being told.
         && lib.elem "prices" (defaults "Budget")
+        && lib.all (field: lib.elem field (defaults "VmSaid")) [
+          "prefix"
+          "name"
+        ]
         # Only the field whose own line above is the attribute, past its
         # doc lines, is read as defaulted.
         && (structScan plainVm "Vm").defaulted == [ "requests_a_day" ]
@@ -6217,10 +7166,13 @@ onLinux {
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. The list must pass at each
   # lock main's could come to hold: its own, each lock lock-follows could
-  # open, and each lock an open round of the merge net could revert it
-  # to, since the net's revert of a lock must pass this check and lands
-  # only where nothing newly fails (tools/merge-net/lock-after.txt says
-  # the same of omni's routes). So an act read and named ahead of the
+  # open, and each lock a revert could take it back to while a round of
+  # the merge net is open over a later one. That revert is a hand's, of
+  # whoever merged the lock the round laid a red to: since 7 December
+  # 2026 the net reverts nothing. It is worth landing only where it fails
+  # nothing new, this check among the rest (tools/merge-net/lock-after.txt
+  # says the like of omni's routes, in the words of the days the net
+  # reverted by itself). So an act read and named ahead of the
   # lock that first brings it is coming, let be at each of those locks
   # that doesn't reach it: its letBeAt. There alone its absence isn't
   # straying, so its name lands on main before the lock-follows lock that
@@ -6232,13 +7184,25 @@ onLinux {
   # each coming act the lock reaches, owed its move up into named, its
   # comment read again at main's lock then, since it may have changed on
   # its way. That move, or a lock taken from a letBeAt, waits until each
-  # lock main's could come to hold reaches the act. Which locks an open
-  # round could revert to is held by reading alone, as the build can't
-  # see the net. Each way of straying is shown to fail first, beside the
-  # list against itself, which must pass, the coming acts' selection over
-  # a stand-in, as the real list may be empty. That the real call reads
-  # the coming acts at the locked rev is held by reading, as a second lock
-  # can't be replayed.
+  # lock main's could come to hold reaches the act. One road needs no
+  # coming: an act named in the one change that cuts the lock by hand to a
+  # main that brings it, so name and lock land as one merge. It holds
+  # where lock-follows only moves the lock forward from there, as it does
+  # following a ref of passed mains and doesn't following the newest with
+  # none, and it is taken only once any round of the net still open over
+  # the lock before it has passed, so no revert of that lock is still to
+  # come. A revert of the hand-cut merge, a hand's as any revert is,
+  # takes name and lock back together while nothing since has rewritten
+  # the lock's lines; once a later lock has, the hand that edits the lock
+  # back takes the name out in the same change. One that doesn't fails
+  # here, named and no longer reached, so the road never lets an act be
+  # reached unnamed. A lock-follows lock can't take it, as it changes the
+  # lock alone. Which locks a revert could take main's back to is held by
+  # reading alone, as the build can't see the net. Each way of straying is
+  # shown to fail first, beside the list against itself, which must pass,
+  # the coming acts' selection over a stand-in, as the real list may be
+  # empty. That the real call reads the coming acts at the locked rev is
+  # held by reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -6273,12 +7237,20 @@ onLinux {
         # Another machine asking to join, through this one, the session
         # held by an id on a third, by the words this machine's node says
         # join it. The third's name and the hold's id are the asker's only
-        # words that pick what runs, each refused unless shaped as what it
-        # names. It is served only to the machine that made this one: a
-        # machine nothing made refuses every such ask before its node is
-        # asked of any session, and a refusal is kept beside the node's
-        # record. Read at mycelium 2ecf2e1c, where it came in, and again
-        # at 067520f6, the lock it is named with.
+        # words, each refused unless shaped as what it names, and they
+        # only pick: the words that run are the node's own, built from the
+        # way its own link reaches the third, so a third no link of this
+        # node's reaches now, or a hold its node doesn't read there, is
+        # joined by no one. It is served only to the machine that made this
+        # one. The asker is the machine its key's line names with --from,
+        # and it is served where that name is the one this machine's node
+        # keeps as its maker, a record laid as the machine was made; one
+        # kept on the first word of an end that said it made this machine
+        # names no maker until a hand has checked it. A machine nothing
+        # made refuses every such ask before its node is asked of any
+        # session, and a refusal is kept beside the node's record. Read at
+        # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
+        # lock it is named with.
         "ask attach-on"
         "frame Hello"
         "frame Have"
@@ -6518,14 +7490,18 @@ onLinux {
         echo "a link key reaches other acts than core names; read each, then:"
         echo "  an act reached, never named: name it in coming on main, let be at each lock"
         echo "  main's could come to hold that doesn't reach it (its own, each lock-follows"
-        echo "  could open and each an open net round could revert it to), and the lock"
-        echo "  that brings it follows; or in named, once each of those reaches it"
+        echo "  could open and each a revert could take it back to while a net round is"
+        echo "  open over a later one), and the lock that brings it follows; or in named:"
+        echo "  once each of those reaches it, or, where both conditions this check's"
+        echo "  header gives hold, in the one change that cuts the lock by hand to a main"
+        echo "  that brings it (never pushed onto a lock-follows pull: close that one by"
+        echo "  hand once the hand-cut change has merged)"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it; a coming act at a"
-        echo "  lock an open net round reverted main's to: add that lock to its letBeAt"
-        echo "  on the net's revert of a lock, an act moved into named or a lock taken from"
-        echo "  its letBeAt while the round was open: put coming back as it was at the lock"
-        echo "  reverted to"
+        echo "  lock a revert took main's back to: add that lock to its letBeAt"
+        echo "  on a revert of a lock (a hand's: the net reverts nothing), an act moved"
+        echo "  into named or a lock taken from its letBeAt since the lock reverted: put"
+        echo "  coming back as it was at the lock reverted to"
         echo "$said"
         exit 1
       }

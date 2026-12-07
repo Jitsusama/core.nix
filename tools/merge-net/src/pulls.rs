@@ -19,8 +19,11 @@ use serde_json::Value;
 pub struct Pull {
     pub number: u64,
     pub head: String,
-    /// Whether it's a draft, which GitHub won't merge.
-    pub draft: bool,
+    /// Whether it's a draft, which GitHub won't merge; none where
+    /// GitHub's answer gave no draft state that reads, which only the
+    /// draft's own ask says: read as a failure of the whole answer, it
+    /// held the head where a review's findings are read by the number.
+    pub draft: Option<bool>,
 }
 
 /// What GitHub says of a change's open pull request: the one it found, or
@@ -50,19 +53,28 @@ fn pull_of(slug: &str, branch: &str) -> Asked {
 /// GitHub merges a pull request into its own base.
 fn pull_in(listed: &str, owner: &str) -> Asked {
     let pulls = listed_of(listed)?;
-    Ok(pulls
+    pulls
         .iter()
         .find(|pull| {
             pull["headRepositoryOwner"]["login"].as_str() == Some(owner)
                 && pull["baseRefName"].as_str() == Some("main")
         })
-        .and_then(|pull| {
-            Some(Pull {
-                number: pull["number"].as_u64()?,
-                head: pull["headRefOid"].as_str()?.to_owned(),
-                draft: pull["isDraft"].as_bool().unwrap_or(false),
+        .map(|pull| {
+            Ok(Pull {
+                number: field(pull["number"].as_u64(), "number")?,
+                head: field(pull["headRefOid"].as_str(), "head")?.to_owned(),
+                draft: pull["isDraft"].as_bool(),
             })
-        }))
+        })
+        .transpose()
+}
+
+/// What GitHub's answer gave of a pull request as its `named` field,
+/// or that it gave none that reads. A number that didn't read was
+/// taken as no pull request at all, with no word, though GitHub had
+/// failed to say.
+fn field<T>(read: Option<T>, named: &str) -> Result<T, String> {
+    read.ok_or_else(|| format!("GitHub's answer gave a pull request no {named} that reads"))
 }
 
 /// The open pull request into main of the repository `slug` whose head is
@@ -88,7 +100,7 @@ fn holds_no_commit(why: &str) -> bool {
 /// names closed ones and those that only hold it.
 fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
     let pulls = listed_of(listed)?;
-    Ok(pulls
+    pulls
         .iter()
         .find(|pull| {
             pull["state"].as_str() == Some("open")
@@ -96,13 +108,14 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
                 && pull["head"]["repo"]["owner"]["login"].as_str() == Some(owner)
                 && pull["base"]["ref"].as_str() == Some("main")
         })
-        .and_then(|pull| {
-            Some(Pull {
-                number: pull["number"].as_u64()?,
+        .map(|pull| {
+            Ok(Pull {
+                number: field(pull["number"].as_u64(), "number")?,
                 head: head.to_owned(),
-                draft: pull["draft"].as_bool().unwrap_or(false),
+                draft: pull["draft"].as_bool(),
             })
-        }))
+        })
+        .transpose()
 }
 
 /// GitHub's answer `listed` as the list it is, or why it isn't one.
@@ -123,13 +136,46 @@ fn refused_as_draft(pull: &Pull) -> String {
     )
 }
 
-/// Why the change checked out on `branch` may not merge as a draft, if its
-/// pull request is one; none when it isn't, or GitHub can't say.
-#[must_use]
-pub fn drafted(branch: &str) -> Option<String> {
-    let url = crate::git(&["remote", "get-url", "origin"]).ok()?;
-    let pull = pull_of(&slug_of(&url), branch).ok()??;
-    pull.draft.then(|| refused_as_draft(&pull))
+/// What `ready` says where GitHub couldn't be asked, for `why`, whether
+/// `commit`'s pull request is a draft.
+fn unasked_as_draft(commit: &str, why: &str) -> String {
+    format!(
+        "GitHub couldn't be asked whether {}'s pull request is a draft, so that isn't said \
+         here; GitHub merges no draft all the same: {why}",
+        crate::state::short(commit)
+    )
+}
+
+/// Why `commit`'s change may not merge as a draft, if its pull request
+/// is one; none when it isn't; `Err` with what its writer is told when
+/// GitHub can't say. The pull request is
+/// the one `numbered` reads findings by (`pull_for`): asked by the
+/// tree's `branch` alone, `ready` asked of another change's head said
+/// this branch's draft of it, and from a tree on no branch said none.
+pub fn drafted(branch: &str, commit: &str) -> Result<Option<String>, String> {
+    let asked = crate::git(&["remote", "get-url", "origin"])
+        .and_then(|origin| pull_for(&slug_of(&origin), branch, commit));
+    as_draft(asked, commit)
+}
+
+/// What `drafted` makes of what GitHub was `asked` of `commit`.
+fn as_draft(asked: Asked, commit: &str) -> Result<Option<String>, String> {
+    match asked {
+        Ok(Some(pull)) => match pull.draft {
+            Some(true) => Ok(Some(refused_as_draft(&pull))),
+            Some(false) => Ok(None),
+            // Taken as no draft, it passed one with no word.
+            None => Err(unasked_as_draft(
+                commit,
+                &format!(
+                    "GitHub's answer gave #{} no draft state that reads",
+                    pull.number
+                ),
+            )),
+        },
+        Ok(None) => Ok(None),
+        Err(why) => Err(unasked_as_draft(commit, &why)),
+    }
 }
 
 /// The repository and number of the open pull request `commit` is of:
@@ -137,14 +183,21 @@ pub fn drafted(branch: &str) -> Option<String> {
 /// None when there is none; `Err` when GitHub can't say.
 pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
     let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let pull = pull_for(&slug, branch, commit)?;
+    Ok(pull.map(|pull| (slug, pull.number)))
+}
+
+/// The open pull request of the repository `slug` that `commit` is of,
+/// asked by the tree's `branch`, where it is on one, and by the commit
+/// (`of_commit`).
+fn pull_for(slug: &str, branch: &str, commit: &str) -> Asked {
     let of_branch = if branch.is_empty() {
         None
     } else {
-        pull_of(&slug, branch)?
+        pull_of(slug, branch)?
     };
     let at = crate::git(&["rev-parse", "HEAD"])?;
-    let pull = of_commit(of_branch, commit, &at, || pull_at(&slug, commit))?;
-    Ok(pull.map(|pull| (slug, pull.number)))
+    of_commit(of_branch, commit, &at, || pull_at(slug, commit))
 }
 
 /// The pull request `commit` is of, from the one the tree's branch is,
@@ -275,7 +328,7 @@ mod tests {
             .expect("the open pull request headed by the commit");
         assert_eq!(
             (pull.number, pull.head.as_str(), pull.draft),
-            (6757, "abc", true),
+            (6757, "abc", Some(true)),
             "the commit's own open pull request into main wasn't the one found, as it is"
         );
         assert!(
@@ -325,16 +378,143 @@ mod tests {
             .expect("the repository's own pull request");
         assert_eq!(
             (pull.number, pull.head.as_str(), pull.draft),
-            (5645, "abc", true),
+            (5645, "abc", Some(true)),
             "the repository's own pull request wasn't read as a draft"
         );
-        assert!(
-            !pull_in(&listed(false), "owner").unwrap().unwrap().draft,
+        assert_eq!(
+            pull_in(&listed(false), "owner").unwrap().unwrap().draft,
+            Some(false),
             "a pull request ready for review was read as a draft"
         );
         assert!(
             refused_as_draft(&pull).contains("#5645 is a draft"),
             "a draft's refusal doesn't say which is a draft"
+        );
+    }
+
+    #[test]
+    fn a_pull_request_whose_answer_lacks_a_field_says_nothing_of_it() {
+        // A draft state that didn't read was taken as no draft, and a
+        // number that didn't as no pull request at all, each with no
+        // word, though GitHub had failed to say.
+        let by_branch = |pull: Value| pull_in(&json!([pull]).to_string(), "owner");
+        let by_commit = |pull: Value| pull_at_in(&json!([pull]).to_string(), "owner", "abc");
+        let listed = json!({
+            "number": 7,
+            "headRefOid": "abc",
+            "headRepositoryOwner": {"login": "owner"},
+            "baseRefName": "main",
+        });
+        let at = |number: Value, draft: Value, owner: &str| {
+            json!({
+                "number": number,
+                "state": "open",
+                "draft": draft,
+                "head": {"sha": "abc", "repo": {"owner": {"login": owner}}},
+                "base": {"ref": "main"},
+            })
+        };
+        let draft = |asked: Asked| asked.map(|pull| pull.and_then(|pull| pull.draft));
+        assert_eq!(
+            (
+                draft(by_branch(listed.clone())),
+                draft(by_commit(at(json!(7), json!("no"), "owner"))),
+            ),
+            (Ok(None), Ok(None)),
+            "a draft state that doesn't read was read as one that is or isn't a draft"
+        );
+        assert!(
+            by_commit(at(json!("seven"), json!(false), "owner"))
+                .is_err_and(|why| why.contains("no number that reads")),
+            "a commit's pull request whose number doesn't read was read as none open"
+        );
+        let mut unnumbered = listed.clone();
+        unnumbered["number"] = json!("seven");
+        assert!(
+            by_branch(unnumbered).is_err_and(|why| why.contains("no number that reads")),
+            "a listed pull request whose number doesn't read was read as none open"
+        );
+        let mut headless = listed.clone();
+        headless["headRefOid"] = json!(7);
+        assert!(
+            by_branch(headless).is_err_and(|why| why.contains("no head that reads")),
+            "a listed pull request whose head doesn't read was read as one"
+        );
+        // Another owner's is no pull request of the change, whatever
+        // of it reads.
+        let mut a_forks = listed;
+        a_forks["headRepositoryOwner"]["login"] = json!("another");
+        a_forks["number"] = json!("seven");
+        assert!(
+            matches!(by_branch(a_forks), Ok(None))
+                && matches!(
+                    by_commit(at(json!("seven"), json!("no"), "another")),
+                    Ok(None)
+                ),
+            "a fork's pull request whose fields don't read was said, or read as the change's"
+        );
+    }
+
+    #[test]
+    fn a_pull_request_whose_draft_state_doesnt_read_is_still_numbered() {
+        // The review's findings are read by the number alone, and a
+        // draft state that didn't read held a head there, where asking
+        // again cleared nothing, while the draft step said it and
+        // passed.
+        let listed = json!([{
+            "number": 7,
+            "headRefOid": "abc",
+            "headRepositoryOwner": {"login": "owner"},
+            "baseRefName": "main",
+        }]);
+        let at = json!([{
+            "number": 7,
+            "state": "open",
+            "draft": "no",
+            "head": {"sha": "abc", "repo": {"owner": {"login": "owner"}}},
+            "base": {"ref": "main"},
+        }]);
+        let number = |asked: Asked| asked.map(|pull| pull.map(|pull| pull.number));
+        assert_eq!(
+            (
+                number(pull_in(&listed.to_string(), "owner")),
+                number(pull_at_in(&at.to_string(), "owner", "abc")),
+            ),
+            (Ok(Some(7)), Ok(Some(7))),
+            "a pull request whose draft state doesn't read gave no number"
+        );
+    }
+
+    #[test]
+    fn a_draft_is_refused_and_a_failure_to_ask_is_kept_with_why() {
+        let pull = |draft| Pull {
+            number: 7,
+            head: "abc".to_owned(),
+            draft,
+        };
+        assert_eq!(
+            (
+                as_draft(Ok(Some(pull(Some(true)))), "abc").map(|said| said.is_some()),
+                as_draft(Ok(Some(pull(Some(false)))), "abc"),
+                as_draft(Ok(None), "abc"),
+            ),
+            (Ok(true), Ok(None), Ok(None)),
+            "a draft wasn't refused, or one ready for review, or none, was"
+        );
+        let unread = as_draft(Ok(Some(pull(None))), "abc1234");
+        assert!(
+            unread.as_ref().is_err_and(|said| {
+                said.contains("GitHub couldn't be asked whether abc1234's pull request is a draft")
+                    && said.ends_with("GitHub's answer gave #7 no draft state that reads")
+            }),
+            "a draft state that doesn't read passed as no draft, or isn't said: {unread:?}"
+        );
+        let unasked = as_draft(Err("gh api: HTTP 502".to_owned()), "0123456789abcdef")
+            .expect_err("GitHub failing to answer read as an answer");
+        assert!(
+            unasked.contains("couldn't be asked whether 0123456789ab's pull request is a draft")
+                && unasked.ends_with(": gh api: HTTP 502"),
+            "a failure to ask doesn't name the commit, or drops why: {unasked}"
         );
     }
 
@@ -355,7 +535,7 @@ mod tests {
         let pull = |number: u64, head: &str| Pull {
             number,
             head: head.to_owned(),
-            draft: false,
+            draft: Some(false),
         };
         let number = |asked: Asked| asked.map(|pull| pull.map(|pull| pull.number));
         assert_eq!(

@@ -1644,6 +1644,32 @@ fn a_user_daemon_with_no_system_daemon_collects_garbage_itself_once_nearly_full(
     assert!(log.contains(&gc), "{log:?}");
 }
 
+/// A keep on a folder inside the store holds no collection of its
+/// garbage: a keep is no root of Nix's, and no survey holds the store
+/// by one. Judged by the keeps as its pass reached it, the step of
+/// `nix store gc` was held by any keep that resolved into the store, as
+/// one made through a build's `result` link does, on the nearly full
+/// disk it was wanted on.
+#[test]
+fn a_keep_inside_the_store_holds_no_collection_of_its_garbage() {
+    let store = Store::new();
+    let kept = store.root.join("store/kept-inside");
+    let state = store.root.join("state");
+    for folder in [&kept, &state] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    let kept = fs::canonicalize(kept).unwrap();
+    disk_guard::keeps::keep(&state, &kept, "a build's result", now()).unwrap();
+    let mut guard = store.guard(user_config(&store, "100%"));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        store.gc_ran(),
+        "the keep on {} held the store's collection: {:?}",
+        kept.display(),
+        store.log()
+    );
+}
+
 #[test]
 fn a_user_daemon_collects_itself_while_the_system_daemon_is_down() {
     let store = Store::new();

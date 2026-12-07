@@ -1644,11 +1644,13 @@ Provider {
         return { whom, act };
     }
 
-    // The session running or parked at `address`, in capitals, as a link names it; null for
-    // none here.
+    // The session running or parked at `address`, in capitals, as a link names it, by any
+    // address it goes by, as Sessions' parkedAs finds one: the void names a cell by the
+    // address its owner's reply gave, which needn't be its first (8GYNJ6 [fe9ee10c]), and
+    // Super+S says a cell not found ended. Null for none here.
     function heldAt(address) {
-        return Sessions.running.concat(Sessions.parked)
-            .find(one => String(one.address).toUpperCase() === address) ?? null;
+        return Sessions.running.concat(Sessions.parked).find(one => (one.presence?.addresses
+            ?? [one.address]).some(each => String(each).toUpperCase() === address)) ?? null;
     }
 
     // Goes to the session whom `said` names, as `qs ipc call launcher goTo` asks it
@@ -3062,9 +3064,11 @@ Provider {
             // For You's filter knows it as a session's, to be done.
             forYou: { kind: "do", source: "sessions" }
         }, () => (reopenable.length === 0 ? [] : [themAll()]).concat(lost.map(closed),
-            Sessions.lastBoot.length === 0 ? [] : [act("notNow", {
+            // Its ending, so d on the row in For You takes it out of what
+            // needs Joel as Not Now does (Operators.js's endingOf).
+            Sessions.lastBoot.length === 0 ? [] : [act("notNow", Object.assign({
             run: () => Sessions.putOffLastBoot()
-        })]));
+        }, Words.ending("verb:agents:to-reopen:notNow")))]));
     }
 
     Connections {
@@ -3638,10 +3642,11 @@ Provider {
     // presses Return on it), wherever its row is, in Landed or For You.
     // It's read once the drawer leaves it, for another row's or as the
     // launcher closes, so the row he's on stays there for his Return,
-    // which a row gone dimmed would not take.
+    // which a row gone dimmed would not take. Stepped into, he's on it
+    // still, though its drawer goes in (Landed.js's on).
     readonly property string landingDrawn: provider.openHere()
-        && provider.launcher?.drawerOut === true
-        ? String(provider.launcher.drawerRow?.readsLanding ?? "") : ""
+        ? Landed.on(provider.launcher?.drawerOut === true ? provider.launcher.drawerRow : null,
+            provider.launcher?.held ?? []) : ""
     property string landingShown: ""
     onLandingDrawnChanged: {
         if (landingShown !== "" && landingShown !== landingDrawn)

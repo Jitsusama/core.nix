@@ -209,7 +209,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | cell | one living thing in the mycelium, such as a session or a receptor, with its own identity and purpose | | `mycelium cells`, a cell's `kind` |
 | network | a channel cells that engage with each other share: messages passed between them, a shared file surface or a tree on a repository, which a worktree, being one session's alone, can't be | | `mycelium networks`, `tree.<repo key>:<branch>`, shown as `<repo>@<branch>` |
 | feeds | what a machine does for a network it runs cells in: a network is fed by every machine its cells run on and belongs to none of them; a cell is never fed this way, only by a receptor (see fed) | hosts, owns | |
-| desk | a quest the person names to be fed what is asked of him on changes no quest here claims, for the authors he names and nobody else's | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
+| desk | a quest the person names to be fed what is asked of him on changes no quest here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
 | reviews receptor | the receptor that keeps the changes whose review is asked of Joel on a host GitHub's receptor doesn't read; an item of its names an owner, a name and a number and never a host, so the account says where they open, and For You shows none where it says no place | | `reviews.items.json`, `jitsusama.to-do.reviewsAt` |
@@ -222,7 +222,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | humus | the folder every necromass is written into, a file a day for each machine; not a noun of `omni` | | `~/.local/state/humus/<machine>/<day>.jsonl` |
 | forage | a cell's own purpose, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
 | finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the portal's over the node's cells | | `finder` |
-| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, which cell it is and how it stands, with nothing ever beside the cell | | `portal` |
+| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | | `portal` |
 | address | a peer's own group on the mesh, six letters | | |
 | group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |

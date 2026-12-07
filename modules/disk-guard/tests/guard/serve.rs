@@ -61,6 +61,7 @@ fn the_system_daemon_answers_for_what_the_asker_owns() {
     let request = Request::Processes {
         roots: vec![root.join("src"), "/proc".into()],
         pids: vec![],
+        raw: false,
     };
     let answer = |request: &Request| match ask(&socket, request, Duration::from_secs(5)) {
         Ok(Reply::Answer(answer)) => answer,
@@ -91,6 +92,7 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
     let request = Request::Processes {
         roots: vec![root.join("src")],
         pids: vec![701, 702],
+        raw: false,
     };
     let told = match ask(&socket, &request, Duration::from_secs(5)) {
         Ok(Reply::Answer(answer)) => answer,
@@ -109,8 +111,71 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
         Request::Processes {
             roots: vec!["/src".into()],
             pids: vec![],
+            raw: false,
         },
         "an older asker's request no longer reads"
+    );
+}
+
+// What the two daemons ask each other went as serde tells a path, and it
+// refuses one that isn't UTF-8. One process sitting in a folder so named,
+// or holding one file so named, failed the whole answer, so its asker
+// kept every candidate it had for as long as the process lived; and a
+// root so named, or a disk so mounted, failed the ask before it was sent.
+// An asker says it reads such a path; one from before doesn't, reads the
+// path as naming nothing, and so judged the process as touching none of
+// its files, free to clear under. It is refused the whole answer, as it
+// always was, and keeps what it can't judge.
+#[test]
+fn the_system_daemon_answers_of_paths_that_arent_utf8() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let mine = root.join("src").join(crate::odd(b"caf\xe9"));
+    fs::create_dir_all(&mine).unwrap();
+    let proc = root.join("proc");
+    sitting(&proc, 700, &root.join("src"));
+    fs::remove_file(proc.join("700/cwd")).unwrap();
+    std::os::unix::fs::symlink(&mine, proc.join("700/cwd")).unwrap();
+    std::os::unix::fs::symlink(mine.join("open"), proc.join("700/fd/3")).unwrap();
+    let socket = root.join("socket");
+    let device = disk_guard::pool::pool(&root).unwrap();
+    answering(&socket, &proc, Duration::ZERO, Some(device)).unwrap();
+    let before = Request::Processes {
+        roots: vec![root.join("src")],
+        pids: vec![],
+        raw: false,
+    };
+    match ask(&socket, &before, Duration::from_secs(5)) {
+        Err(why) => assert_eq!(why.to_string(), disk_guard::socket::UNREAD_FORM),
+        other => panic!("an asker from before was answered of a path it misreads: {other:?}"),
+    }
+    for roots in [vec![root.join("src")], vec![mine.clone()]] {
+        let request = Request::Processes {
+            roots,
+            pids: vec![],
+            raw: true,
+        };
+        let told = match ask(&socket, &request, Duration::from_secs(5)) {
+            Ok(Reply::Answer(answer)) => answer,
+            other => panic!("{request:?} wasn't answered: {other:?}"),
+        };
+        assert_eq!(
+            told.touching
+                .iter()
+                .map(|process| (process.cwd.clone(), process.files.clone()))
+                .collect::<Vec<_>>(),
+            [(Some(mine.clone()), vec![mine.join("open")])],
+            "the process wasn't told with its paths as they are: {told:?}"
+        );
+    }
+    let watching = Request::Watching {
+        paths: vec![mine.clone(), root.clone()],
+    };
+    assert_eq!(
+        ask(&socket, &watching, Duration::from_secs(5))
+            .unwrap_or_else(|error| panic!("the heartbeat wasn't answered: {error}")),
+        Reply::Collects(vec![mine, root]),
+        "a disk watched by such a path wasn't answered for, nor the one beside it"
     );
 }
 

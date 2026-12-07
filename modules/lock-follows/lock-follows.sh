@@ -52,7 +52,8 @@
 # (lands.sh), which merges it through GitHub, at that head alone, once
 # `merge-net ready` passes there, after the gate it runs once for a head
 # ready refuses; a head is marked with how its gate ended (gated/HEAD
-# beside the record), and one that failed runs again once its mark is
+# beside the record), and one that failed, or judged nothing four times
+# over, each run counted as it began, runs again once its mark is
 # removed. It lands one only while its lock moves the input's rev,
 # narHash and lastModified and nothing else, to a rev on the line the
 # input's owner releases by: the green ref's commit or one behind it on

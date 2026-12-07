@@ -71,6 +71,10 @@ pub struct State {
     /// ticks is told from a tick skipped while awake.
     #[serde(default)]
     pub asleep: Option<crate::watch::asleep::Asleep>,
+    /// The first of the ticks running that couldn't read the net's
+    /// holds, so their going unread is said once it has lasted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holds_unread: Option<i64>,
 }
 
 /// Who a question goes to.
@@ -160,7 +164,8 @@ fn restart(s: &Snapshot) -> String {
 /// be waited on. An answer from the one asked settles it, and a held
 /// net's question is settled too once its hold is seen to end or pass to
 /// another, as is one about a break on main once the net holds main on
-/// it no more.
+/// it no more. On a tick that couldn't read the net's holds, no one is
+/// named silent about a break on main (`broken::unknown`).
 pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     let mut out = Vec::new();
     let mut escalate = |state: &mut State, key: String, text: String| {
@@ -192,8 +197,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
         }
     }
 
-    forget_ended_holds(s, state);
-    let_mended_go(s, state);
+    settle_holds(s, state);
     state.asked.retain(|_, q| {
         let answers = match &q.by {
             Some(by) => s.answered_by.get(by).map_or(&[][..], Vec::as_slice),
@@ -204,7 +208,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     let silent: Vec<(String, Asked)> = state
         .asked
         .iter()
-        .filter(|(_, q)| s.now - q.at > ANSWER_WITHIN)
+        .filter(|(key, q)| s.now - q.at > ANSWER_WITHIN && !unknown(s, key))
         .map(|(k, q)| (k.clone(), q.clone()))
         .collect();
     for (key, q) in silent {
@@ -254,7 +258,8 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
         }
     };
     let mut stands = BTreeSet::new();
-    for breach in standing(s, state) {
+    let unread = crate::watch::broken::unread(s, state.holds_unread);
+    for breach in standing(s, state).into_iter().chain(unread) {
         let key = format!("alarm:{}", breach.key);
         stands.insert(key.clone());
         ask(state, key, format!("Cadence alarm: {}.", breach.text));
@@ -310,6 +315,25 @@ fn forget(s: &Snapshot, state: &mut State, stands: &BTreeSet<String>) {
     state.escalated.retain(|_, at| keep(at));
 }
 
+/// Settles what is kept of the net's holds against what this tick read:
+/// ends the questions of holds on the machine that ended, moves what a
+/// build before kept, lets the mended go, and keeps when the net's
+/// holds first went unread, for as long as they do.
+fn settle_holds(s: &Snapshot, state: &mut State) {
+    forget_ended_holds(s, state);
+    keep_holds_said_before(s, state);
+    let_mended_go(s, state);
+    let since = state.holds_unread.unwrap_or(s.now);
+    state.holds_unread = s.net_holds.unread().map(|_| since);
+}
+
+/// Whether the alarm under `key` tells of a break on main that this
+/// tick can't say stands or is mended (`broken::unknown`).
+fn unknown(s: &Snapshot, key: &str) -> bool {
+    key.strip_prefix("alarm:")
+        .is_some_and(|alarm| crate::watch::broken::unknown(s, alarm))
+}
+
 /// Ends each held net's question whose hold has ended, as ending it is the
 /// answer in deed, so a holder isn't named silent about a hold it has
 /// ended. Its key is forgotten with it, so a hold its sender sends again in
@@ -334,7 +358,30 @@ fn forget_ended_holds(s: &Snapshot, state: &mut State) {
     }
 }
 
-/// Ends each question about a break on main whose hold stands no more:
+/// Moves what a build before kept of a hold that still stands, keyed by
+/// when it began alone, under the key the hold is said under now. Left
+/// where it was, its question read as mended, since no hold stands under
+/// that key, and the same hold was asked of a second time under the new
+/// one. Where two holds began in one second the first takes it.
+fn keep_holds_said_before(s: &Snapshot, state: &mut State) {
+    fn moved<T>(kept: &mut BTreeMap<String, T>, from: &str, to: &str) {
+        if let Some(said) = kept.remove(from) {
+            kept.entry(to.to_owned()).or_insert(said);
+        }
+    }
+    for hold in s.net_holds.known().unwrap_or_default() {
+        let from = format!("alarm:{}", crate::watch::broken::key_before(hold));
+        let to = format!("alarm:{}", crate::watch::broken::key(hold));
+        moved(&mut state.asked, &from, &to);
+        moved(&mut state.seen, &from, &to);
+        moved(&mut state.stood, &from, &to);
+        let (from, to) = (format!("silent:{from}"), format!("silent:{to}"));
+        moved(&mut state.escalated, &from, &to);
+    }
+}
+
+/// Ends each question about a break on main whose hold stands no more,
+/// and the one about the net's holds gone unread once they read again:
 /// mending it is the answer in deed, and asked of one that someone else
 /// mended, the watcher was named silent to the orchestrator twenty
 /// minutes on. Its key stays seen, as a break that comes again is said

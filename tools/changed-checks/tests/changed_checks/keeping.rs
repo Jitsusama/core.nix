@@ -215,7 +215,7 @@ fn a_keep_whose_trace_fails_keeps_the_base_its_vm_tests_evaluated_from_git() {
 
 /// A stand-in whose base has been kept, with what its VM test read, and
 /// whose working tree changes `diff`'s files.
-fn kept_with_reads(test: &str, diff: &str) -> StandIn {
+pub(super) fn kept_with_reads(test: &str, diff: &str) -> StandIn {
     let stand_in = StandIn::new(test);
     stand_in.checks("base", BASE);
     fs::write(stand_in.path("trace"), TRACE).expect("written");
@@ -326,7 +326,10 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
 
         let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
 
-        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        // A folder one side lacks is no failure of git's to be said.
+        let said = text(&ran.stderr);
+        let unsaid = !said.contains("git couldn't say");
+        assert!(ran.status.success() && unsaid, "{said}");
         assert_eq!(
             text(&ran.stdout),
             "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
@@ -337,10 +340,9 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
         let whole = "flake.lock's change from 0123456789ab to the working tree reaches every \
                      check, since there's no flake.lock in the working tree to read";
         assert_eq!(
-            text(&ran.stderr).matches(whole).count(),
+            said.matches(whole).count(),
             usize::from(diff.contains("flake.lock")),
-            "{diff:?}'s lock line, said once: {}",
-            text(&ran.stderr)
+            "{diff:?}'s lock line, said once: {said}"
         );
     }
 }

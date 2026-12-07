@@ -370,16 +370,40 @@ or launchd, and [`home.nix`][2] the account's.
   reads a begin's and an action's again to find what it began; the
   others are for a person reading the journal, and bytes out of
   shape name no path at all. The journal is read for what was begun
-  as its tail is, a byte that isn't UTF-8 costing its own line at
-  most, as a line a power cut tore can end inside a character. The
-  status file tells such a path as the text alone, wherever it names
-  one: a thing cleared, a holder or a disk. The files the guard
+  a line at a time, a byte that isn't UTF-8 costing its own line at
+  most, as a line a power cut tore can end inside a character. A
+  line holding such a byte says nothing even when it is whole: the
+  guard writes none, and read with U+FFFD there it began or ended
+  another folder's. A line written after one a power cut or a full
+  disk tore starts on a line of its own; joined to it the two said
+  nothing, and a `begin` so lost left what it moved aside for no
+  guard to find. `disk-guard journal` reads the lines the same way
+  (`journal::lines`), a whole line holding such a byte left out with
+  the torn: read as text, one such byte had it refuse the account's
+  whole journal. What the guard last cleared is still read from the
+  journal's end with U+FFFD for such a byte. The
+  status file tells such a path as the text alone where nothing
+  reads it back: a thing cleared, a disk, a frozen writer's disk. A
+  holder is read back, by `disk-guard status` to mark what's kept
+  and by the desktop to keep or clear it, so it tells its bytes too,
+  as `path_raw` beside `path`: read by the text alone it is another
+  folder's name, and a keep or a clear meant for it lands on a
+  sibling so named or on nothing. The command line takes such a
+  folder by its name wherever it reads a path; the shared argument
+  reader refuses an argument that isn't UTF-8, so the guard hands it
+  the kept form and reads it back where a path is meant, and any
+  other word so given is refused as it was. The files the guard
   reads again keep it exactly, as a NUL, which no path holds, then
   its bytes with each that isn't text, and each `%`, as `%` and two
   hex digits, and a path that is UTF-8 as it always was: its memory,
   what uses each source, its answers, the ledger, the keeps, an ask
   to clear and the survey kept for `plan` (`src/state/paths.rs`). A
-  guard from before reads such a key as a path that names nothing.
+  guard from before reads such a key as a path that names nothing,
+  so after a rollback to one a keep or a scratch folder's last open
+  made for such a folder protects it no longer, with no word. A
+  text opened by a NUL that the guard never wrote, as only a hand
+  could leave, is read as the path it spells, which names nothing,
+  rather than as the path another text keeps.
   The sizes and the marks' targets leave such a path out, which
   costs a walk. Serde refuses such a
   path: the journal's line panicked on it, stopping the guard at
@@ -387,8 +411,22 @@ or launchd, and [`home.nix`][2] the account's.
   `tmp/` or one checkout so named refused its whole file at every
   save, so a status stood unwritten while its disk filled and a
   guard started again forgot the opens heard since the last file
-  that saved. What the two daemons ask each other still refuses
-  one. `disk-guard
+  that saved. What the two daemons ask each other keeps such a
+  path as the files do: refused there, one process the account
+  can't read itself, sitting in such a folder or holding such a file
+  open, failed the machine's whole answer, so the account's guard
+  kept every candidate while that process lived,
+  and a disk mounted by such a name failed the heartbeat for every
+  disk. For the moments of a switch that one daemon is from before,
+  the ask about processes sends it no such path, since it reads one
+  as naming nothing and a process sitting in such a folder as
+  touching none of the account's files: the asker says it reads such
+  a path (`raw`), a daemon from before refuses the word and is asked
+  again without it and never with such a root, the pass's line saying
+  the daemon is older, and an asker that didn't say it is refused an
+  answer holding one. The heartbeat, a footprint and a collect send
+  one as it is: misread, it names a disk the daemon collects nothing
+  on and a folder holding nothing. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
@@ -421,25 +459,100 @@ or launchd, and [`home.nix`][2] the account's.
   it was cut short, its survey failed (the keeps unreadable, or
   `/proc/stat` or the processes not read), or its disk needed no pass
   once surveyed. A survey for a clear, producers or an ended tree whose
-  start has no pass line after it, its disk offering nothing or running
-  no pass, journals its walk at its step's time, after its start, so a
+  start has no pass line after it, its disk offering nothing, running
+  no pass or not saying its room, journals its walk at its step's time,
+  after its start, so a
   start with neither there was cut short, its survey failed, or the
   walk's write failed on a full disk. One that told no start, its
   folders on no disk watched, journals no walk either. A survey whose
   start is on one disk and whose pass ran on another journals both, and
   the pass's `surveyed` and `survey_read` are the walk's own seconds
-  and read again, not a second walk. A producer its news didn't run,
-  offered nothing with its folder gone, no folder or kept, or offered a
-  run its pass can't take, as one with no `every` run from a filling
-  band is on a pass planned as healthy upkeep, keeps what it heard but
-  is heard again only an hour on, as after a run, which the guard's log
-  says once, naming its path and why; else each minute's look would
-  survey it again for nothing. So it's heard again an hour on and runs
-  then if its pass can take it, or else on a whole survey's pass once
-  its disk fills, and a run by any pass ends the rest. A pass that
-  stopped, gave way or failed rests none, nor does an offer on a disk
-  not yet watched, since either may have left one untried that the
-  next minute runs. Reading what producers watch comes before any
+  and read again, not a second walk. A producer whose news its survey
+  offered nothing, its folder gone, no folder, kept or holding a keep,
+  keeps what it heard but is heard again only an hour on, as after a
+  run; else each minute's look would survey it again for nothing. A
+  keep counts against the folder its command runs in, on it, around it
+  or inside it, since the command takes what it likes there: held
+  against the name its offer goes by, a keep stopped no command. A
+  producer that sets `leaves_files` says its command takes none of its
+  folder's files, and no keep holds it: a Mac's snapshot thinning names
+  the whole disk, which holds every keep, so any keep stopped it. A
+  guard from before the key refuses a configuration that sets it, so
+  going back means the package and its configuration together. A
+  producer's `path` is so what a keep holds it by as well as the disk
+  it frees: one written with a broad `path` to name its disk stops for
+  any keep beneath it until it sets `leaves_files` or names the folder
+  it clears. A `path` named through a link is offered where it lives,
+  as a keep names its own folder: a pass refuses to open a link, so
+  such a command was offered and then failed at every pass. podman's
+  prunes take images and build cache and never a volume, so a keep
+  inside its storage's `volumes` holds neither, and
+  one anywhere else in the storage, on it or around it holds both.
+  Which keeps hold a command is told by what its offer is, a
+  producer's or podman's, never by its name: podman's second prune
+  goes by its source's name with `:unused` after it, so a
+  configuration that names another source so is refused, the two
+  sharing when each last ran and what is said of each. A producer
+  or podman source named `garbage` is refused the same way, since
+  the store's collection is a command by that name. The
+  guard's log says a rest, naming its path and why as the survey found
+  it, the keep that held it or what its folder was, and again when
+  why changes, and `unrun_why` in its memory keeps what it last said.
+  Why is the survey's own word, noted as it reads the folder: read
+  from the folder afterwards, one gone at the survey and back since
+  was said to be on a disk unknown. A whole survey that offers a
+  command nothing, podman's prunes included, logs why the same way,
+  `held by the keep on` with the folder kept, or `held by 3 keeps,
+  first the one on` with the first by name of those that hold it, the
+  count before the name so no folder's name can say it, or what its
+  folder was, and
+  keeps it as `unrun_why` without resting the command; a plan's survey
+  says nothing. The status tells `unrun_why` as `wont_run`, and
+  `disk-guard status` says it under `won't run`, for as long as the
+  memory holds it: the log says it once, and a person asking why a
+  command never runs reads the status. A keep's hold is judged again
+  for the status whenever the keeps file or the memory's reasons
+  change, since a keep is let go between surveys hours apart: a
+  command no keep holds any more says so, and that it waits for its
+  next survey, which alone runs it, and one another holds names that
+  one. The keeps are read and resolved only then, a status being made
+  three times a step and a kept folder's mount able to hang, and not
+  at all while no keep is said to hold a command; keeps that won't
+  read, or a command's folder that won't resolve, leave the memory's
+  word, which is no answer, so it is judged again a minute on, and
+  twice as long on after each try in a row that can't, up to half an
+  hour, since a mount that fails only by timing out stalls the step
+  that tries it. Each
+  survey that says why a command is unoffered drops what the status
+  last told, having judged the keeps against the folders as they
+  resolve now: one that found the hold the memory had already changed
+  neither memory nor keeps, and what was told from a link that
+  pointed elsewhere stood past it. A kept folder's name is said
+  on one line that names it alone, since a person names it and the
+  log and a terminal show it: a backslash doubled, and escaped each
+  byte that isn't UTF-8, as `\xe9`, and each character the terminal
+  kit wouldn't draw as it is, by the kit's own word of which: a
+  control, a mark that turns text about or breaks its line, or one
+  that draws nothing, as a zero-width space, which `status` dropped,
+  so two kept folders read as one name, and a blank that ends the
+  name, as `\u{20}`, which `status` dropped as the end of its line. A status file is read by
+  every account, so a kept folder that holds a command is named to
+  all of them, knowingly: its holders name folders already, and a
+  kept one's reason with it. The next whole or producers' survey to offer a
+  command drops what was said of it and its rest, whether or not a
+  pass runs it, and a whole survey drops what it no longer finds so
+  of any command: a keep let go and the folder gone since, it says
+  the folder, not the keep. The rest
+  ends so, or with a run by any pass, and goes with a
+  producer the configuration names no longer. One a pass left untried,
+  stopped, given way or failed, or on a disk not yet watched, was
+  offered, so it isn't rested and the next minute runs it. One with no
+  `every`, run only from a filling band, has no window on a producers'
+  pass, planned as healthy upkeep, so its news sets none off: the whole
+  survey of a filling disk reads its news for itself and runs it. A
+  command its pass came to counts as run though it never started, its
+  folder gone since the survey or the guard stopped as it began, and
+  its news is spent. Reading what producers watch comes before any
   start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that
@@ -888,12 +1001,30 @@ or launchd, and [`home.nix`][2] the account's.
   guard never to clear anything in a folder, or holding one, for Joel's
   reason, every word after `add` kept as typed, so a flag for the command
   goes before it, and only `-h` or `--help` as the first word after it
-  asks for help; `disk-guard keeps FOLDER remove` lets go. `disk-guard
+  asks for help; `disk-guard keeps FOLDER remove` lets go. A refused
+  `clear` says that command for the folder kept, one whose name isn't
+  UTF-8 by its bytes in `$'...'`, as bash and zsh read them: said by
+  its text it let go of nothing, or of the folder beside it. A quote,
+  a backslash and a `!` in such a name go as their `\xNN` too, so
+  pasted into a shell with no `$'...'` the line names a folder nobody
+  keeps and runs nothing of the name. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
   `keeps.json`, read afresh at each survey, so a keep holds from the next
-  step. A holder a keep covers says his reason, and carries it as `kept`,
+  step, and judged again by a pass before each thing it takes, the file
+  read only once it has changed: a pass works for hours on what one
+  survey offered, and a folder kept meanwhile was cleared all the same.
+  What a keep holds then is journalled as kept, with the keep. A
+  command is judged there on the folder its configuration names too,
+  resolved as the pass reaches it, since a link turned since the survey
+  has it clear a folder no survey judged. Keeps that won't read then
+  hold everything a keep could. A command held so isn't counted as run,
+  so it runs at the first pass after its keep is let go. Only what a
+  source offered is judged, as at a survey: no keep holds the store's
+  garbage, a profile's generations or a collect asked of the system
+  daemon, a keep being no root of Nix's.
+  A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The
   command marks the status file's holders itself before it ends, and
   every writer of the file marks what it writes the same way, so the
@@ -1000,12 +1131,14 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
+| `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
+| `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |

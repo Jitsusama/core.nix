@@ -398,6 +398,18 @@ fn run(args: &Args) -> io::Result<()> {
     write_whole(&path, &serde_json::to_string_pretty(&state)?)
 }
 
+/// The net's holds from the `hold.json` in its folder `net`, said on
+/// stderr where they went unread, so the journal dates each tick that
+/// couldn't say whether main was held.
+fn net_holds(net: &Path) -> records::NetHolds {
+    let path = net.join("hold.json");
+    let holds = records::NetHolds::read_from(&path, fs::read_to_string(&path));
+    if let Some(why) = holds.unread() {
+        eprintln!("cadence: the net's holds went unread: {why}");
+    }
+    holds
+}
+
 /// Who switches the machine: the owner of `cadence day`'s `switch.`
 /// findings, as `--owner` names it, is asked of the tick's alarms only a
 /// switch answers too.
@@ -807,9 +819,7 @@ fn gather(
         last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
-        net_holds: records::net_holds(
-            &fs::read_to_string(net.join("hold.json")).unwrap_or_default(),
-        ),
+        net_holds: net_holds(&net),
         net_held: records::net_held(&held),
         net_held_since: watch::held::read(&held),
         budgets_unwatched: budgets.as_ref().err().cloned(),

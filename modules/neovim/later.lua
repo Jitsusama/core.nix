@@ -155,7 +155,9 @@ end
 
 -- Writes what each plugin brings to out as waiting.lua, loading every
 -- plugin in turn, and answers how many failed to load. A build runs it
--- with an empty waiting.lua in place.
+-- with an empty waiting.lua in place. Its names are written in order: Lua
+-- walks a table in an order that changes from run to run, which left no
+-- two builds of the file the same bytes.
 function M.find(out)
   finding = { brings = {}, claimed = {} }
   for _, dir in ipairs(vim.fn.globpath(vim.o.packpath, 'pack/*/opt/*', false, true)) do
@@ -192,8 +194,9 @@ function M.find(out)
   for _, brings in pairs(finding.brings) do
     table.sort(brings.commands)
   end
+  local list = vim.json.encode(finding.brings, { sort_keys = true })
   local file = assert(io.open(out, 'w'))
-  file:write('return vim.json.decode([==[' .. vim.json.encode(finding.brings) .. ']==])\n')
+  file:write('return vim.json.decode([==[' .. list .. ']==])\n')
   file:close()
   return problems
 end

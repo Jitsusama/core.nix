@@ -387,6 +387,15 @@ let
       package
       ;
   };
+  # What acts on the pack verdict the balance keeps (packs.nix).
+  packs = import ./packs.nix {
+    inherit
+      config
+      lib
+      pkgs
+      package
+      ;
+  };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
   gates = import ./gates.nix { inherit config lib isLinux; };
   pace = import ./pace.nix {
@@ -400,11 +409,13 @@ let
       ;
   };
   # The home realm's node alone eases the machine, since a further realm's
-  # sessions aren't its to move, and alone lends, since the machines it
-  # lends to are the ones it made.
+  # sessions aren't its to move, alone lends, since the machines it
+  # lends to are the ones it made, and alone reads the file its pack
+  # loop keeps, since that loop reads the home realm's balance.
   node =
     nodeIn cfg.realm cfg.links cfg.vias cfg.providers [ ]
     ++ eases.args
+    ++ packs.args
     ++ lendArgs
     ++ agentsSocket.args
     ++ gates.args
@@ -589,6 +600,16 @@ in
                 whole, ASCII case aside: a GitHub login for a change
                 GitHub's receptor reads, or the address another host
                 gives its author for one the reviews receptor reads.
+                Naming an author sets which reviews the node feeds the
+                desk's cells, and proves nothing of who wrote a change:
+                the node knows a change's author only by its receptor's
+                word, and whoever may write that receptor's file can
+                say any author. Nothing here makes a cell check that
+                word. So give a desk only to a cell that, before it
+                acts on a fed review, reads who wrote the change and
+                that the review is asked from where the change is kept:
+                GitHub for a login, and for an address the host the
+                reviews receptor reads.
               '';
             };
             "in" = lib.mkOption {
@@ -613,11 +634,12 @@ in
       default = [ ];
       description = ''
         The person's desks: quests fed the reviews asked of the person on
-        changes no quest here claims, each for the authors it names and
-        nobody else's. It is his word alone, in the same store file as
-        `stimuli`, so a desk is fed only while the source that says its
-        authors is among those: GitHub for a login, reviews for an
-        address. A node from before desks refuses a table naming one and
+        changes no quest here claims, each on those a receptor says are
+        by an author it names and on no other. A receptor's word of an
+        author proves none, as `by` says. The desks are the person's
+        word alone, in the same store file as `stimuli`, so a desk is
+        fed only while the source that says its authors is among those:
+        GitHub for a login, reviews for an address. A node from before desks refuses a table naming one and
         says nothing at all, and so does one from before addresses with
         a desk naming an address, so name either only once every node of
         this machine runs a mycelium that takes it. mycelium's
@@ -762,7 +784,8 @@ in
   // agentsSocket.options
   // gates.options
   // pace.options
-  // tells.options;
+  // tells.options
+  // packs.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
@@ -885,9 +908,11 @@ in
           message = "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day, whose calls skip the lender's caps: give it a usd_a_day.";
         }
         {
-          # mycelium refuses a machine whose name starts as two prefixes do,
-          # so two that overlap would refuse every machine they both match.
-          # Compared by place, so a prefix named twice is caught too.
+          # mycelium lends a machine by the longest prefix that starts its
+          # name, and by none where two lends say that prefix. Core keeps
+          # prefixes apart all the same, so which lend a machine has never
+          # rests on a longer prefix said elsewhere in the list. Compared
+          # by place, so a prefix named twice is caught too.
           assertion =
             cfg.lend != null
             -> (
@@ -899,11 +924,19 @@ in
               in
               lib.all (one: lib.all (apart one) places) places
             );
-          message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so every machine both match is refused.";
+          message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so a machine both match is lent by the longer alone, or by none where they are the same: name prefixes that stand apart.";
         }
         {
           assertion = !tells.untold;
           message = "jitsusama.mycelium.tellsPaid names groups on a machine that tells nothing: it is told on Linux, in a realm.";
+        }
+        {
+          assertion = !packs.unheeded;
+          message = "jitsusama.mycelium.packs is set on a machine that runs no pack loop: it runs on Linux, in a realm.";
+        }
+        {
+          assertion = !packs.shared;
+          message = "jitsusama.mycelium.alsoJoins names a realm pack beside the pack loop, whose node would keep its state in the folder the loop keeps its file in.";
         }
         {
           assertion = !(cfg.alsoJoins ? balance);
@@ -1025,6 +1058,24 @@ in
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
+      };
+    })
+    # Each minute the loop decides again which machine, if any, new work
+    # is kept off (packs.nix), and prints what it decided and why, which
+    # the journal keeps. It ends where its folder isn't its account's
+    # alone to write, or no node answers yet, and is started again as
+    # the balance is.
+    (lib.mkIf (isLinux && packs.start != null) {
+      systemd.user.services.${packs.unit} = {
+        Unit.Description = "Keeps new work off the machine the ${cfg.realm} realm would empty first";
+        Service = {
+          ExecStartPre = lib.escapeShellArgs packs.folderMade;
+          ExecStart = lib.escapeShellArgs packs.start;
+          Restart = "always";
+          RestartSec = "30s";
+          Slice = "agents.slice";
+        };
+        Install.WantedBy = [ "default.target" ];
       };
     })
     (lib.mkIf (isDarwin && serving) {

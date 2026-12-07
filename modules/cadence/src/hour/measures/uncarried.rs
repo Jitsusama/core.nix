@@ -14,10 +14,20 @@
 //! once the counts were read again, since no line was left to say so,
 //! and the next stop asked no one (its round, F1). Its ask closes the
 //! hour the counts are read again, the sweep running being the fix
-//! itself, and names the stop it tells of ([`stop`]), so the next stop
-//! is asked of though the last was answered within the day: held to a
-//! fix shown as other lines are, a sweep back was only marked back, and
-//! a second stop inside the week asked no one.
+//! itself: held to a fix shown as other lines are, a sweep back stayed
+//! open, marked back, until its keeper named a fix for it or a week
+//! passed. Each stop after a read is asked of anew however lately the
+//! last was, up to [`ASKED_A_DAY`]: a read between two stops proves
+//! them two, and held by the day as other asks are, a sweep that
+//! stopped again that day was asked of by no one and left no line open.
+//! A stop past the day's asks is owed all the same, its line open and
+//! saying it was asked of no one, and is asked of the hour an ask of
+//! the day frees, if the sweep is still stopped: left unfiled, it was
+//! said nowhere (its round, F1).
+//! The timer's hour is always told where the counts are kept, or that
+//! they are kept nowhere ([`Source`]), so an hour sent by hand and told
+//! nothing isn't read as a machine that names no file, which closed the
+//! keeper's open ask while the sweep was still stopped.
 
 use std::fs;
 use std::path::Path;
@@ -61,7 +71,7 @@ const FROM: &str = "read from ";
 
 /// Why counts gone unread say nothing, and for counts stale or ahead,
 /// when they were written: their age grows by the hour, and that
-/// doesn't, so it names the stop for as long as it lasts.
+/// doesn't, so the card says it behind the line.
 type Unsaid = (String, Option<String>);
 
 /// Why the counts `read` say nothing at `now`, if they don't.
@@ -144,16 +154,56 @@ pub fn why(m: &Measure) -> Option<&str> {
         .strip_suffix(')')
 }
 
-/// What names the stop `m` tells of, the line saying whether the counts
-/// were read, for as long as that stop lasts: when counts stale or
-/// ahead were written, and else why they went unread. None where they
-/// were read. An ask naming its stop asks again of the next one, which
-/// one naming nothing would hold back for a day as already heard.
+/// The most stops of the sweep its keeper is asked of in a day. Each
+/// stop after a read is one of its own, so each is asked of though the
+/// last was answered that day; a file that flaps by the hour would
+/// otherwise ask twelve times a day what its first asks told. A stop
+/// past these is owed and asked of no one until one of them is a day
+/// old (`owing::asked_out`).
+pub const ASKED_A_DAY: usize = 3;
+
+/// The word the timer's hour is handed where its machine's settings
+/// name no file: no path from the root, so it reads as none.
+pub const NO_FILE: &str = "none";
+
+/// Where the hour was told the counts are kept.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// Told nothing, as an hour typed by hand is: the timer's is always
+    /// told, a file or that there is none.
+    #[default]
+    Untold,
+    /// Told the machine's settings name no file.
+    Unkept,
+    /// The file, by its path from the root.
+    File(String),
+}
+
+impl Source {
+    /// What `word`, the value after `--open-work`, tells: a path from
+    /// the root, or [`NO_FILE`]. None for any other word, which is
+    /// neither, so a path mistyped isn't read as no file kept.
+    #[must_use]
+    pub fn told(word: &str) -> Option<Self> {
+        if word == NO_FILE {
+            return Some(Self::Unkept);
+        }
+        word.starts_with('/').then(|| Self::File(word.to_owned()))
+    }
+}
+
+/// Why the counts went unread in an hour that sends and was told
+/// nothing of their file, naming the flag that tells it.
+const UNTOLD: &str =
+    "this hour was handed no --open-work naming their file, which the timer's always is";
+
+/// Whether `m` is the line of an hour that sends and was told nothing of
+/// the file: made by a hand's hour alone, so it is no line gone unread
+/// since the timer's hour a week back, which the red lines' fall would
+/// otherwise take it for on a machine that names no file.
 #[must_use]
-pub fn stop(m: &Measure) -> Option<String> {
-    let why = why(m)?;
-    let written = m.behind.iter().find(|line| line.starts_with(WRITTEN));
-    Some(written.map_or_else(|| why.to_owned(), String::clone))
+pub fn untold(m: &Measure) -> bool {
+    m.key == UNREAD && m.says.contains(UNTOLD)
 }
 
 /// The file the counts `m` says went unread were to be read from, where
@@ -166,10 +216,11 @@ pub fn file(m: &Measure) -> Option<&str> {
 /// Whether `m` is one of the two lines gone unread, which the card says
 /// in words alone: its figure of nought is the keeper's own target, and
 /// beside "unjudged", which a read count ends in too, would read as
-/// none dropped.
+/// none dropped. So is the third of an hour told nothing of the file,
+/// whose nought would read as counts read.
 #[must_use]
 pub fn unread_alone(m: &Measure) -> bool {
-    (m.key == OPEN_WORK || m.key == ASKS) && m.says.contains(" (unread: ")
+    [OPEN_WORK, ASKS, UNREAD].contains(&m.key.as_str()) && m.says.contains(" (unread: ")
 }
 
 /// The whole number `read` gives under `field`.
@@ -260,15 +311,21 @@ fn file_text(path: &str) -> Result<String, String> {
     }
 }
 
-/// The lines, read from the file at `path`, unread with the
+/// The lines, read from the file `from` names, unread with the
 /// system's own reason where it can't be; none where the machine's
 /// settings name no file, as one with no keeper of the open work names
 /// none. Counts gone unread name the file behind their line, for its
-/// ask to name: only the machine's settings say where it is.
+/// ask to name: only the machine's settings say where it is. An hour
+/// told nothing, as one typed by hand is, shows none either, but one
+/// that `sends` keeps the ledger, where a line gone closes its ask: it
+/// makes the line saying whether the counts were read, unjudged, so an
+/// ask open for a sweep still stopped stays open.
 #[must_use]
-pub fn read(path: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
-    let Some(path) = path else {
-        return Vec::new();
+pub fn read(from: &Source, sends: bool, now: i64, owner: &str) -> Vec<Measure> {
+    let path = match from {
+        Source::File(path) => path,
+        Source::Untold if sends => return vec![unread(counts_read(None, None, owner), UNTOLD)],
+        Source::Untold | Source::Unkept => return Vec::new(),
     };
     let read = file_text(path);
     let mut made = lines(read.as_deref().map_err(String::clone), now, owner);
@@ -474,55 +531,99 @@ mod tests {
             )],
             "asks dated by words read as dated, or as freshly checked"
         );
-        assert_eq!(
-            super::read(None, NOW, "ORCH"),
-            Vec::<Measure>::new(),
-            "a machine whose settings name no file was given lines"
+        assert!(
+            super::read(&Source::Unkept, true, NOW, "ORCH").is_empty()
+                && super::read(&Source::Untold, false, NOW, "ORCH").is_empty(),
+            "a machine whose settings name no file, or a look told nothing, was given lines"
         );
     }
 
-    /// A stop named by its counts' age was another each hour, and one
-    /// named by nothing was held back a day as already heard.
+    /// Read as a machine that names no file, an hour sent by hand with
+    /// no `--open-work` made no line, and the line gone closed the
+    /// keeper's ask while its sweep was still stopped.
     #[test]
-    fn a_stop_is_named_by_when_its_counts_were_written_or_else_by_why() {
+    fn an_hour_that_sends_and_is_told_nothing_of_the_file_says_so_unjudged() {
+        let untold = super::read(&Source::Untold, true, NOW, "ORCH");
+        assert_eq!(
+            said(&untold),
+            [(
+                UNREAD,
+                "open-work counts the hour couldn't read (unread: this hour was handed no \
+                 --open-work naming their file, which the timer's always is)",
+                0.0
+            )],
+            "an hour that sends, told nothing of the file, made no line saying so"
+        );
+        assert!(
+            untold[0].target.is_none()
+                && unread_alone(&untold[0])
+                && untold[0].owner == "ORCH"
+                && why(&untold[0]).is_none()
+                && file(&untold[0]).is_none()
+                && super::untold(&untold[0]),
+            "the line of an hour told nothing was judged, or named a file: {untold:?}"
+        );
+        // A line of counts gone unread from a file is no such line.
+        let missing = super::lines(Err("no file is there".to_owned()), NOW, "ORCH");
+        assert!(
+            missing.len() == 3 && !missing.iter().any(super::untold),
+            "counts unread from their file read as an hour told nothing: {missing:?}"
+        );
+    }
+
+    /// A path mistyped after the flag read as no file kept would close
+    /// the ask of a sweep still stopped, so only `none` says none.
+    #[test]
+    fn the_word_after_the_flag_is_a_path_from_the_root_or_none() {
+        assert_eq!(
+            ["/kept/counts.json", "none", "", "kept/counts.json", "None"].map(Source::told),
+            [
+                Some(Source::File("/kept/counts.json".to_owned())),
+                Some(Source::Unkept),
+                None,
+                None,
+                None,
+            ],
+            "a word that is no path from the root read as a file, or as none kept"
+        );
+    }
+
+    /// The counts' age grows by the hour, so the card says when they
+    /// were written behind the line, which stays as the stop does.
+    #[test]
+    fn counts_stale_or_ahead_say_when_they_were_written_behind_their_line() {
         // Written at 22:00, three hours before the hour, then four.
         let stale = |now: i64| lines(Ok(&counts("2026-12-06T22:00:00Z")), now, "ORCH");
         let (first, later) = (stale(NOW), stale(NOW + 3600));
         assert!(
             first[2].says != later[2].says
-                && stop(&first[2]) == stop(&later[2])
-                && stop(&first[2]).as_deref() == Some("last written 2026-12-06T22:00:00Z"),
-            "one stop took another name as its counts aged: {first:?} then {later:?}"
+                && first[2].behind == later[2].behind
+                && first[2].behind == ["last written 2026-12-06T22:00:00Z"],
+            "one stop said another time written as its counts aged: {first:?} then {later:?}"
         );
         assert_eq!(
             why(&later[2]),
             Some("the open-work counts are 4 h 00 min old"),
             "a stale stop's line didn't say why"
         );
-        let next = lines(Ok(&counts("2026-12-06T22:30:00Z")), NOW + 3600, "ORCH");
-        assert_eq!(
-            stop(&next[2]).as_deref(),
-            Some("last written 2026-12-06T22:30:00Z"),
-            "a sweep that wrote once more and stopped took the last stop's name"
-        );
         let ahead = lines(Ok(&counts("2026-12-07T01:05:00Z")), NOW, "ORCH");
         assert_eq!(
-            stop(&ahead[2]).as_deref(),
-            Some("last written 2026-12-07T01:05:00Z"),
-            "counts dated ahead weren't named by when they say they were written"
+            ahead[2].behind,
+            ["last written 2026-12-07T01:05:00Z"],
+            "counts dated ahead didn't say when they say they were written"
         );
         let torn = lines(Ok("{"), NOW, "ORCH");
         assert_eq!(
-            (stop(&torn[2]).as_deref(), torn[2].behind.len()),
+            (why(&torn[2]), torn[2].behind.len()),
             (Some("the open-work counts aren't whole JSON"), 0),
-            "counts with no date to name them weren't named by why they went unread"
+            "counts with no date said when they were written, or not why they went unread"
         );
         let read = lines(Ok(&counts("2026-12-07T00:59:00Z")), NOW, "ORCH");
         assert!(
             read.iter()
                 .chain(&torn[..2])
-                .all(|m| stop(m).is_none() && why(m).is_none() && file(m).is_none()),
-            "counts read, or a line never judged, named a stop: {read:?}"
+                .all(|m| why(m).is_none() && file(m).is_none() && m.behind.is_empty()),
+            "counts read, or a line never judged, said why or named a file: {read:?}"
         );
     }
 
@@ -536,7 +637,8 @@ mod tests {
         let mut whole = counts("2026-12-07T00:59:00Z");
         whole.push_str(&" ".repeat(64 * 1024 - whole.len()));
         std::fs::write(at("bound.json"), &whole).expect("a file at the bound");
-        let kept = super::read(Some(&at("counts.json")), NOW, "ORCH");
+        let from = |name: &str| super::read(&Source::File(at(name)), false, NOW, "ORCH");
+        let kept = from("counts.json");
         assert!(
             kept.len() == 3
                 && (kept[0].now - 390.0).abs() < f64::EPSILON
@@ -544,21 +646,25 @@ mod tests {
                 && kept.iter().all(|m| m.behind.is_empty()),
             "the keeper's file wasn't read from where it is kept: {kept:?}"
         );
-        let bound = super::read(Some(&at("bound.json")), NOW, "ORCH");
+        let bound = from("bound.json");
         assert!(
             whole.len() == 64 * 1024
                 && (bound[0].now - 390.0).abs() < f64::EPSILON
                 && bound[2].past().is_none(),
             "a file of the most its keeper may write, to the byte, went unread: {bound:?}"
         );
-        // A pipe at the counts' path: opened, it would wait for a writer.
+        // A pipe at the counts' path is refused at the look and never
+        // opened; one put there after the look is the shared reader's case.
         let made = std::process::Command::new("mkfifo")
             .arg(at("pipe.json"))
             .status()
             .expect("mkfifo ran");
         assert!(made.success(), "the pipe wasn't made");
         let cases = [
-            (at("none.json"), "the open-work counts couldn't be read: "),
+            (
+                at("none.json"),
+                "the open-work counts couldn't be read: no file is there",
+            ),
             (
                 at(""),
                 "the open-work counts couldn't be read: it isn't a plain file",
@@ -573,12 +679,12 @@ mod tests {
             ),
         ];
         for (path, why) in cases {
-            let read = super::read(Some(&path), NOW, "ORCH");
+            let read = super::read(&Source::File(path.clone()), true, NOW, "ORCH");
             assert!(
                 read.len() == 3
                     && read[..2]
                         .iter()
-                        .all(|m| m.says.contains(&format!("(unread: {why}")))
+                        .all(|m| m.says.ends_with(&format!("(unread: {why})")))
                     && read[2].key == UNREAD
                     && read[2].past().is_some(),
                 "{path} gave no unread lines saying {why}: {read:?}"
@@ -594,7 +700,7 @@ mod tests {
         }
         // Stale counts name their file first, then when they were written.
         std::fs::write(at("stale.json"), counts("2026-12-06T22:00:00Z")).expect("stale counts");
-        let stale = super::read(Some(&at("stale.json")), NOW, "ORCH");
+        let stale = from("stale.json");
         assert_eq!(
             stale[2].behind,
             [

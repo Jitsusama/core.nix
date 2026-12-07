@@ -29,8 +29,11 @@ onLinux {
   # says on the line how many cells need Joel, where this one stands
   # among them and the chord to the next, as the node says each, holds
   # an end he didn't ask for until Return where asked to, keeps Escape
-  # the cell's and stops the typing by Shift+Escape, closes by :q
-  # leaving the cell running, and ends as the join does; the line gives
+  # the cell's and stops the typing by Shift+Escape, which the line
+  # names at rest, closes by :q leaving the cell running, and ends as
+  # the join does; the window, given a shell that draws for a cell,
+  # stands Normal's block on its screen and moves it by Vim's keys and
+  # a count; the line gives
   # way in one order as the window narrows; and a name no cell or several
   # answer to, a node that isn't answering and a line with no terminal
   # are each refused in the terminal kit's three parts.

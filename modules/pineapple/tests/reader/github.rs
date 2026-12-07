@@ -154,19 +154,10 @@ fn github_reader(home: &Path, origin: &str, more: &[&str]) -> Running {
 }
 
 /// A keyring program printing a stand-in token, as gh's would print
-/// his. A shell writes it, so this process never holds it open to
-/// write: a test beside this one that starts a program meanwhile would
-/// carry that hold into it until it runs, and the reader running the
-/// keyring then fails as a file busy.
+/// his.
 fn keyring(home: &Path) -> PathBuf {
     let path = home.join("github-sign-in");
-    let written = Command::new("/bin/sh")
-        .args(["-c", r#"printf %s "$1" > "$0" && chmod 755 "$0""#])
-        .arg(&path)
-        .arg("#!/bin/sh\necho stand-in-token\n")
-        .status()
-        .expect("a shell runs");
-    assert!(written.success(), "the program written");
+    crate::shell_written::program(&path, "#!/bin/sh\necho stand-in-token\n");
     path
 }
 

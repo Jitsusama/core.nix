@@ -514,6 +514,15 @@ QtObject {
             .map(one => Landed.sideOf(one, landedSides, "2026-11-07", counted)).join(" | ");
         if (going !== "replying | 11:19 | 11:19")
             failures.push(`a landing's side while Joel's words go: "${going}"`);
+        // The landing he's on is the one whose drawer is out, or else the
+        // one whose step he stands in, so a step into it reads nothing.
+        const inFold = [{ row: { key: "fold" } }];
+        const inStep = inFold.concat([{ row: { key: "row", readsLanding: "a" } }]);
+        const onNow = [[{ readsLanding: "a" }, []], [null, inStep], [{ readsLanding: "b" }, inStep],
+            [{ key: "other" }, inFold], [null, inFold], [null, []]]
+            .map(([drawn, steps]) => Landed.on(drawn, steps)).join(" | ");
+        if (onNow !== "a | a | b |  |  | ")
+            failures.push(`the landing he's on, by its drawer or its step: "${onNow}"`);
 
         // Agents' Recent is the agents daemon's (modules/agents/src/recent.rs),
         // which lists, leaves out and notes each; when one closed, at its

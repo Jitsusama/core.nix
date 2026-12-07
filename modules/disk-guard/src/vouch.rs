@@ -22,7 +22,78 @@ pub struct Answer {
     pub touching: Vec<Process>,
 }
 
+impl Answer {
+    /// Whether every path it holds is UTF-8, and so reads the same to a
+    /// guard from before paths crossed to the byte.
+    pub fn plain(&self) -> bool {
+        self.touching.iter().all(|process| {
+            let paths = process.exe.iter().chain(&process.cwd);
+            paths
+                .chain(&process.files)
+                .chain(&process.maps)
+                .all(|path| path.to_str().is_some())
+        })
+    }
+}
+
 use crate::activity::BUILD_VARIABLES;
+use crate::socket;
+use std::time::Duration;
+
+/// Why a system daemon from before wasn't asked of a root that isn't
+/// UTF-8, as the pass's line says it.
+pub const OLDER: &str = "it is an older build, which would misread a folder of this account's \
+                         whose name isn't UTF-8";
+
+/// Asks the system daemon at `at` what the processes `pids` touch
+/// beneath `roots`, waiting `timeout` for each answer: one, or as many
+/// as three of a daemon from before with another's scan in hand.
+///
+/// A system daemon from before paths crossed to the byte, as a switch
+/// leaves one for a moment, refuses the word saying this asker reads
+/// such a path, before counting the ask. It is then asked as one from
+/// before asked, though never with a root that isn't UTF-8: it would
+/// read that as naming nothing, and vouch for a process as touching
+/// none of the asker's files. One such root among others stops the ask,
+/// as the daemon answers for them all at once.
+pub fn ask(
+    at: &Path,
+    roots: &[PathBuf],
+    pids: &[u32],
+    timeout: Duration,
+) -> Result<Answer, String> {
+    let ask = |raw| {
+        let request = socket::Request::Processes {
+            roots: roots.to_vec(),
+            pids: pids.to_vec(),
+            raw,
+        };
+        let once = || match socket::ask(at, &request, timeout) {
+            Ok(socket::Reply::Answer(answer)) => Ok(answer),
+            Ok(other) => Err(format!("the system daemon answered {other:?}")),
+            Err(error) => Err(error.to_string()),
+        };
+        // Another of the account's askers, a plan beside the daemon,
+        // may have just asked: the daemon allows one ask in a moment.
+        match once() {
+            Err(why) if why == socket::TOO_SOON => {
+                std::thread::sleep(socket::ASK_EVERY);
+                once()
+            }
+            heard => heard,
+        }
+    };
+    match ask(true) {
+        Err(why) if why.starts_with(socket::WONT_READ) => {
+            if roots.iter().all(|root| root.to_str().is_some()) {
+                ask(false)
+            } else {
+                Err(OLDER.to_owned())
+            }
+        }
+        heard => heard,
+    }
+}
 
 /// Whether `uid` owns `path` or a directory it lies in, and so whether
 /// it's theirs to hear of. A root-owned file a `sudo cargo` left in the

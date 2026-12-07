@@ -92,6 +92,7 @@ fn a_failure_told_ahead_of_the_clock_is_told_an_hour_from_the_look_after_the_ste
         "at its hour it fails and is told, since the look after the step read the line as \
          told then, not as told an hour before this try: {again:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 /// Keeps under `state` a wait for a room gone, whose resume of `C1` last
@@ -134,6 +135,7 @@ fn a_wait_read_as_now_is_kept_before_any_lot_runs() {
         "the room's wait, read as now by a carrier running, is on disk before the Mac is \
          asked, so a restart while a lot runs takes it up where it stood"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -189,6 +191,7 @@ fn a_wait_that_cant_be_kept_is_told_once_while_it_fails_the_same_way() {
         1,
         "and a failure for another reason is told as it changes: {changed:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -230,6 +233,7 @@ fn a_wait_that_cant_be_kept_is_told_before_the_lots_which_still_give_their_stops
         "why the waits couldn't be kept is journalled before the Mac is asked, so a restart \
          while a lot runs can't lose it"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -241,6 +245,7 @@ fn waits_that_cant_be_read_are_told() {
         torn.is_some_and(|line| line.starts_with("<4>couldn't read how long each machine")),
         "waits that can't be read are told"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -262,6 +267,7 @@ fn a_wait_a_lot_changes_that_cant_be_kept_is_told_after_the_lots() {
         "the wait the Mac's failure starts can't be kept once the lots answer, and that is \
          told after the failure: {lines:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -295,6 +301,7 @@ fn the_waits_a_lot_changes_are_kept_before_any_line_about_the_lots_is_told() {
         "the Mac's wait is on disk by the time the first line about the lots is told, the \
          listing's, so a caller stalled on any of them can't keep it from disk: {first:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 /// The lines of `lines` telling that the machines couldn't all be listed.
@@ -357,6 +364,7 @@ fn a_listing_that_fails_is_told_once_ahead_of_the_gives_and_an_hour_from_a_step(
         "a failure that lasts is told again an hour from that look, not an hour from the \
          stamp ahead of the clock, the first of its new hour"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -382,6 +390,7 @@ fn a_listing_that_fails_again_after_a_look_that_listed_is_told_again() {
         "a listing that fails in the same words after one that worked is told again, as on \
          main, as the second of its hour: {first:?} {listed:?} {again:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -411,6 +420,7 @@ fn a_listing_that_fails_for_a_new_stop_after_none_stood_is_told_again() {
          stood and none was listed, is told it, as on main: {first:?} {none_stood:?} \
          {listings:?} {new_stop:?}"
     );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -461,4 +471,5 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
         [unlisted_line(" in b", 1, "down")],
         "and another realm's failure is told at once, though the first's four are spent"
     );
+    let _ = fs::remove_dir_all(&state);
 }

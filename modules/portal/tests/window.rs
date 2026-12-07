@@ -38,6 +38,12 @@ const READ: Duration = Duration::from_millis(700);
 /// shell the portal is run from as a person's shell sets one.
 const ITS_OWN: &str = "before the portal";
 
+/// Whether the portal's line names Normal, alone or before what else
+/// it says.
+fn names_normal(line: &str) -> bool {
+    line == " NOR" || line.starts_with(" NOR ")
+}
+
 /// The portal running in a terminal of the test's own.
 struct Running {
     terminal: Joined,
@@ -90,8 +96,20 @@ fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> R
 }
 
 /// Runs `portal` with `named` for the cell it's to open, against a node
-/// that holds `cells` and says `session` of each one's session.
+/// that holds `cells` and says `session` of each one's session, in a
+/// terminal that names itself as Joel's does.
 fn asked(
+    named: &[&str],
+    cells: serde_json::Value,
+    session: serde_json::Value,
+    theme: Option<&serde_json::Value>,
+) -> Running {
+    asked_in("xterm-kitty", named, cells, session, theme)
+}
+
+/// Runs it in a terminal that names itself `term`.
+fn asked_in(
+    term: &str,
     named: &[&str],
     cells: serde_json::Value,
     session: serde_json::Value,
@@ -140,6 +158,7 @@ fn asked(
         &format!("SOCKET_GIVEN={}", node.socket.display()),
         "MYCELIUM_REALM=harbour",
         "XDG_CONFIG_HOME=",
+        &format!("TERM={term}"),
         PORTAL,
         "--socket",
         &node.socket.display().to_string(),
@@ -310,12 +329,33 @@ impl Running {
 }
 
 #[test]
+fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
+    let cells = json!([cell("GATE01", "π - Gate on a Room - core.nix", "moving")]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let running = asked_in("xterm-256color", &["gate", "room"], cells, session, None);
+    let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
+    assert_eq!(
+        rows[23], " Ctrl+\\ Ctrl+N normal",
+        "the line under the cell"
+    );
+    // And the chord it names is one it takes.
+    running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+    running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    running.until("the line naming Normal", |rows| names_normal(&rows[23]));
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0));
+}
+
+#[test]
 fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
-    // At rest, with no cell needing him, the line says nothing: the
-    // cell's own program says which it is and how it stands.
-    assert_eq!(rows[23], "", "the line under the cell");
+    // At rest, with no cell needing him, the line says only the chord
+    // that gives Normal: the cell's own program says which it is and
+    // how it stands.
+    assert_eq!(rows[23], " Shift+Esc normal", "the line under the cell");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -328,9 +368,10 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .say
         .send(json!({"changed": [{"key": "cell:MIRROR", "standing": "needs-you"}]}))
         .expect("the stand-in hears");
-    // The whole line: nothing of the cell shown is said beside it.
+    // All of the line's right side, after the squares that part its
+    // two: nothing of the cell shown is said beside it.
     running.until("a cell elsewhere needing him, and the key to it", |rows| {
-        rows[23].trim_start() == "\u{25cf} 1 needs you \u{b7} Alt+n next"
+        rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
     });
 
     // Escape is the cell's, which says it back as a terminal draws it;
@@ -350,8 +391,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named, and the cell with it", |rows| {
-        rows[23].starts_with(" NOR \u{2192} Gate on a Room \u{b7} moving")
+    running.until("normal mode named, and no cell with it", |rows| {
+        names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
     });
     running.type_in(":q");
     running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
@@ -383,13 +424,13 @@ fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_int
     ]);
     let running = asked(&["gate", "room"], cells, sessions, None);
     running.until("the gate at rest, and the key to the mirror", |rows| {
-        rows[0] == "the gate" && rows[23].trim_start() == "\u{25cf} 1 needs you \u{b7} Alt+n next"
+        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
     });
     // The chord as the terminal sends it in the modes the portal
     // asked for, read back by the portal's own reader of its keys.
     running.press(KeyCode::Char('n'), KeyModifiers::ALT);
     let rows = running.until("the mirror, the keys the window's", |rows| {
-        rows[0] == "the mirror" && rows[23].starts_with(" NOR ")
+        rows[0] == "the mirror" && names_normal(&rows[23])
     });
     assert_eq!(rows[1], "", "the chord was typed into the cell it opened");
     // Given the keys, the mirror hears what's typed and nothing from
@@ -511,7 +552,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     ]));
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(" f");
     running.until("the finder over the cell", |rows| {
         rows.iter()
@@ -526,8 +567,8 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     });
     assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
     assert!(
-        !rows[23].starts_with(" NOR ") && rows[23].contains("Gate on a Room \u{b7} moving"),
-        "the line names a mode under the finder: {:?}",
+        !names_normal(&rows[23]) && !rows[23].contains("Shift+Esc"),
+        "the line names a mode under the finder, or a chord that is the finder's: {:?}",
         rows[23]
     );
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -586,7 +627,7 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
     // gone before it, and names no key to the next: the one other
     // that needs him is the one that couldn't be joined.
     let rows = running.until("the cell that needs him", |rows| {
-        rows[0] == "the mirror" && rows[23].trim_start() == "\u{25cf} 2 of 2 need you"
+        rows[0] == "the mirror" && rows[23].ends_with("  \u{25cf} 2 of 2 need you")
     });
     assert!(
         !rows
@@ -595,7 +636,7 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
         "a finder floats over the cell that needs him: {rows:?}"
     );
     assert!(
-        !rows[23].starts_with(" NOR "),
+        !names_normal(&rows[23]),
         "the keys aren't the cell's: {:?}",
         rows[23]
     );
@@ -642,6 +683,37 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the gate"
+    });
+}
+
+#[test]
+fn with_no_cell_named_it_opens_on_the_one_whose_turn_was_last_of_those_that_stand_alike() {
+    let turned = |address: &str, title: &str, at: &str| {
+        let mut said = cell(address, title, "moving");
+        said["usage"] = json!({ "last_turn": at });
+        said
+    };
+    // By name the gate would be first, and by the letters of what each
+    // said too, a whole second sorting after its parts; the mirror's
+    // turn was the later.
+    let cells = json!([
+        turned(
+            "GATE01",
+            "π - Gate on a Room - core.nix",
+            "2026-12-07T04:10:00Z"
+        ),
+        turned(
+            "MIRROR",
+            "π - The Mirror Builds - world",
+            "2026-12-07T04:10:00.500Z"
+        ),
+    ]);
+    let running = asked(&[], cells, two_sessions_and_one_gone(), None);
+    running.until("the finder over the cell whose turn was last", |rows| {
+        rows[0] == "the mirror"
+            && rows
+                .iter()
+                .any(|row| row.trim_start().starts_with("Cells "))
     });
 }
 
@@ -796,7 +868,7 @@ fn asked_to_hold_a_window_he_closed_goes_at_once() {
     let running = held("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0));
@@ -845,7 +917,7 @@ fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
     let running = running("trap '' HUP; echo deaf; sleep 300");
     running.until("the cell", |rows| rows[0] == "deaf");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0));
@@ -856,7 +928,7 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
     let running = running("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(" ");
     // No key follows the leader, so only the window waking itself
     // draws them.

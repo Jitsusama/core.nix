@@ -194,9 +194,10 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     let mut unknocked = BTreeMap::new();
     let mut looked: Option<Vec<(String, u64, u128)>> = None;
     let mut made = Instant::now();
+    let mut tending = pause::Tending::default();
     loop {
         if let Some(plan) = pause.as_ref() {
-            hold_paused(plan, &state, &host);
+            hold_paused(plan, &state, &host, &mut tending);
         }
         let mark = mark(&state);
         // Looked at each time while a notice is to be sent again, so its
@@ -229,20 +230,17 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     }
 }
 
-/// While a stop on everything stands, freezes agents' work started since;
-/// once it's resumed, undoes what it paused. Each is journalled.
-fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
+/// While a stop on everything stands, freezes agents' work started since
+/// and refuses agents' starts found open; once it's resumed, undoes what
+/// it paused. Each is journalled, a failure that lasts as `tending`
+/// rations it.
+fn hold_paused(plan: &pause::Plan, state: &Path, host: &str, tending: &mut pause::Tending) {
     let mut runs = pause::System { limit: STEP };
-    match pause::tend(plan, state, host, now_ms(), &mut runs) {
+    let at = now_ms();
+    match pause::tend(plan, state, host, at, &mut runs) {
         Ok(tended) => {
-            if !tended.froze.is_empty() {
-                eprintln!(
-                    "paused agents' work started since: {}",
-                    tended.froze.join(", ")
-                );
-            }
-            if !tended.took.is_empty() {
-                eprintln!("{}", pause::said("resuming", &tended.took, None));
+            for line in tending.lines(&tended, at) {
+                eprintln!("{line}");
             }
         }
         Err(error) => eprintln!("<4>couldn't tend what a stop paused: {error}"),
@@ -686,6 +684,13 @@ fn dm(row: &Value) -> String {
     })
 }
 
+// The file every test binary names, so one hand writes each stand-in.
+// It is named out here since a path inside `mod tests` would start in
+// a folder of that module's own, which this crate has none of.
+#[cfg(test)]
+#[path = "../tests/shell_written/mod.rs"]
+mod shell_written;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -837,21 +842,6 @@ mod tests {
         fs::remove_dir_all(&state).expect("the state folder goes");
     }
 
-    /// Writes `script` as the program `path` by a shell's hand, so this
-    /// process never holds it open to write: a test beside this one
-    /// that starts a program meanwhile would carry that hold into it
-    /// until it runs, and running the stand-in then fails as a file
-    /// busy, as it did on 6 and 7 December 2026.
-    fn stand_in(path: &Path, script: &str) {
-        let written = Command::new("/bin/sh")
-            .args(["-c", r#"printf %s "$1" > "$0" && chmod 755 "$0""#])
-            .arg(path)
-            .arg(script)
-            .status()
-            .expect("a shell runs");
-        assert!(written.success(), "a stand-in is written");
-    }
-
     #[test]
     fn a_look_writes_every_new_row_down_before_it_knocks_any() {
         let state =
@@ -866,7 +856,7 @@ mod tests {
             "#!/bin/sh\ncase $(cat {}) in *slack:C5:1.0*slack:C6:1.0*) exit 0 ;; esac\nexit 1\n",
             would.display()
         );
-        stand_in(&notify, &script);
+        shell_written::program(&notify, &script);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: None,

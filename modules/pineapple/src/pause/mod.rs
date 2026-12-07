@@ -25,11 +25,13 @@
 pub mod carry;
 mod cgroup;
 mod reach;
+mod standing;
 mod system;
+mod tending;
 mod units;
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -37,6 +39,7 @@ use serde_json::{Value, json};
 pub use cgroup::agents_cgroup;
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
+pub use tending::Tending;
 
 use reach::Reached;
 
@@ -111,14 +114,42 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
-/// What [`tend`] did: the work it froze, and how each machine took a
-/// resume it finished.
+/// What a stop standing couldn't hold again at a look, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unheld {
+    /// What it is of: a realm's starts, one way agents' work or timers
+    /// couldn't be held or the stop's record, so the journal rations each
+    /// apart.
+    pub what: String,
+    /// What Joel is told of it, with what it leaves open and when it is
+    /// tried again.
+    pub why: String,
+}
+
+/// What [`tend`] did: the work it froze, the starts it refused again,
+/// and how each machine took a resume it finished.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tended {
+    /// Whether the look was passed over, a stop or a resume under way
+    /// holding the pause folder: nothing here says what stands.
+    pub skipped: bool,
     /// Agents' work started since the stop, frozen now.
     pub froze: Vec<String>,
-    /// How each machine took a resume.
-    pub took: Vec<Took>,
+    /// The realms whose agents' starts, open while a stop stands, are
+    /// refused now; mycelium's own realm is the empty name.
+    pub refused: Vec<String>,
+    /// What a stop standing couldn't hold again: agents' starts open
+    /// that couldn't be refused, or work and timers that couldn't be
+    /// listed, written down, frozen or stopped.
+    pub unheld: Vec<Unheld>,
+    /// Whether agents' starts were listed this time, as they are each
+    /// minute, so none refused and none failing says they stand refused.
+    pub asked_starts: bool,
+    /// Each stop standing, by its id, so a failure of one that wasn't at
+    /// the last look is told afresh.
+    pub stood: Vec<String>,
+    /// How each machine took each resume, by its stop's id.
+    pub took: Vec<(String, Vec<Took>)>,
 }
 
 /// A stop on everything said by Joel at `host`, at `at` in milliseconds.
@@ -171,6 +202,7 @@ pub fn stop(
         "froze": [],
         "machines": [],
         "starts": [],
+        "starts_asked": at,
         "undone": Value::Null,
         "retry_at": Value::Null,
     });
@@ -202,7 +234,15 @@ pub fn stop(
         .collect();
     paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
     write_paused(state, id, &paused)?;
-    paused["starts"] = json!(reach::stop_starts(plan, runs, &mut failed));
+    // Kept as refused before each is too, and those whose node said it
+    // refused nothing forgotten after.
+    let open = reach::open_starts(plan, runs);
+    paused["starts"] = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
+    write_paused(state, id, &paused)?;
+    let mut unrefused = Vec::new();
+    let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
+    failed.extend(unrefused.into_iter().map(|(_, why)| why));
+    paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
     write_paused(state, id, &paused)?;
     if !timers.is_empty() {
         let asked = units::user(&["stop"], &timers);
@@ -338,10 +378,13 @@ fn undo(
 
 /// What `pineapple serve` does each time it looks, unless a stop or a
 /// resume is under way: while a stop-all stands, freezes agents' work and
-/// stops agents' timers started since, adding them to what it paused so
-/// its resume undoes them too; once its record is resumed, however that
-/// was, undoes what it paused, as [`settle`] does, but never while a
-/// newer stop-all stands, whose hold that undo would let go.
+/// stops agents' timers started since, and each minute refuses agents'
+/// starts found open, adding each to what it paused so its resume undoes
+/// them too; once its record is resumed, however that was, undoes what
+/// it paused, as [`settle`] does, but never while a newer stop-all
+/// stands, whose hold that undo would let go. It holds this machine
+/// alone: one the stop reached keeps nothing a look there reads, so
+/// its starts are asked refused at the stop and by nothing after.
 ///
 /// # Errors
 ///
@@ -354,7 +397,10 @@ pub fn tend(
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
-        return Ok(Tended::default());
+        return Ok(Tended {
+            skipped: true,
+            ..Tended::default()
+        });
     };
     let standing = standing_ids(state);
     let held = stands(state).is_some();
@@ -365,65 +411,25 @@ pub fn tend(
             continue;
         }
         if standing.contains(&id) {
-            tended.froze.extend(hold(plan, state, &mut paused, runs)?);
+            // Frozen first, so nothing asked of mycelium holds that up
+            // in this look. A node that never answers still holds up the
+            // look after it, and a resume waiting on the pause folder,
+            // by up to three asks' wait once a minute, as it does a stop.
+            let again = standing::hold(plan, state, &mut paused, runs);
+            tended.froze.extend(again.paused);
+            tended.unheld.extend(again.unheld);
+            if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
+                tended.refused.extend(asked.refused);
+                tended.unheld.extend(asked.failed);
+                tended.asked_starts |= asked.listed;
+            }
+            tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
-            tended
-                .took
-                .extend(undo(plan, state, &mut paused, host, at, runs)?);
+            let took = undo(plan, state, &mut paused, host, at, runs)?;
+            tended.took.push((id, took));
         }
     }
     Ok(tended)
-}
-
-/// Freezes agents' work and stops agents' timers running again since the
-/// stop `paused`, which a restart of the user's manager or a switch may
-/// have started, and adds them to what it paused; answers those that are
-/// new to it.
-///
-/// Every unit of agents' work is frozen again each time, not only those
-/// systemd says run: the jobs sorter thaws a scope by writing its cgroup
-/// itself, and systemd goes on saying it is frozen.
-fn hold(
-    plan: &Plan,
-    state: &Path,
-    paused: &mut Value,
-    runs: &mut dyn Runs,
-) -> io::Result<Vec<String>> {
-    let listed: Vec<String> = units::agents_work(plan, runs)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|unit| unit.id)
-        .collect();
-    let froze = names(paused, "froze");
-    let work: Vec<String> = listed
-        .iter()
-        .filter(|unit| !froze.contains(unit))
-        .cloned()
-        .collect();
-    let timers = units::active_timers(plan, runs).unwrap_or_default();
-    if work.is_empty() && timers.is_empty() {
-        // What still runs is looked at again next time.
-        let _ = units::settle(plan, runs, "freeze", &listed);
-        return Ok(Vec::new());
-    }
-    let id = paused["id"].as_str().unwrap_or_default().to_owned();
-    for (key, more) in [("froze", &work), ("timers", &timers)] {
-        let mut all = names(paused, key);
-        all.extend(
-            more.iter()
-                .filter(|one| !all.contains(one))
-                .cloned()
-                .collect::<Vec<_>>(),
-        );
-        paused[key] = json!(all);
-    }
-    write_paused(state, &id, paused)?;
-    if !timers.is_empty() {
-        let _ = runs.run(&plan.systemctl, &units::user(&["stop"], &timers));
-    }
-    // Written down first, so a resume thaws whatever this freezes.
-    let _ = units::settle(plan, runs, "freeze", &listed);
-    Ok(work.into_iter().chain(timers).collect())
 }
 
 /// Undoes what each stop-all under `state` paused once its record is
@@ -541,6 +547,25 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
     }
     cut(line, LINE_MOST)
+}
+
+/// The line Joel is told when agents' starts in `realms`, found open
+/// while a stop stands, were refused again.
+#[must_use]
+pub fn refused_again(realms: &[String]) -> String {
+    let named: Vec<&str> = realms
+        .iter()
+        .map(String::as_str)
+        .filter(|realm| !realm.is_empty())
+        .collect();
+    if named.is_empty() {
+        "refused agents' starts again, open while a stop stands".to_owned()
+    } else {
+        format!(
+            "refused agents' starts again in {}, open while a stop stands",
+            and(&named)
+        )
+    }
 }
 
 fn and(names: &[&str]) -> String {
@@ -724,8 +749,22 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     let written = path.with_extension("new");
-    fs::write(&written, format!("{paused:#}\n"))?;
-    fs::rename(&written, &path)
+    let mut file = File::create(&written)?;
+    file.write_all(format!("{paused:#}\n").as_bytes())?;
+    // Synced before it takes the record's place, as a tend writes it each
+    // minute: a machine that loses power keeps the old record or the new,
+    // never an empty one that no resume could undo.
+    file.sync_all()?;
+    fs::rename(&written, &path)?;
+    // And its folder, so a realm written down before it is asked is still
+    // written down after a power loss that its node's hold outlasts. A
+    // sync that fails isn't a record unwritten: it is in place, where each
+    // look reads it, so answering that it failed would have its caller
+    // act on the old one.
+    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
+        let _ = folder.sync_all();
+    }
+    Ok(())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.
