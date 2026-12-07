@@ -4685,7 +4685,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't take a lend saying a prefix alone as that prefix or lend a machine by the longest prefix that starts its name, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and by none where no prefix or more than one lend's does, the scan of those lines takes them out of order or apart, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -4902,24 +4902,91 @@ onLinux {
               "    fn written(&self) -> Result<Written, Refusal> {"
               "        self.read().map_err(|why| {"
             ];
+          # Whether LINES hold WANTED as one run, no line between.
+          runsIn = lines: wanted: readsIn lines (lib.length wanted - 1) wanted;
+          # What the lender makes of a lend serde read, whole, so a line
+          # added to it, as a refusal of what core writes would be, fails
+          # here: one saying a prefix alone is for that prefix, and every
+          # other field is kept as said.
+          converts = [
+            "    fn try_from(said: VmSaid) -> Result<Self, Self::Error> {"
+            "        let whom = match (said.prefix, said.name) {"
+            "            (Some(prefix), None) => Whom::Prefix(prefix),"
+            "            (None, Some(name)) if !name.is_empty() => Whom::Name(name),"
+            "            (None, Some(_)) => return Err(\"a lend's name is a machine's whole name, never empty\"),"
+            "            (Some(_), Some(_)) => return Err(\"a lend says a prefix or a name, never both\"),"
+            "            (None, None) => return Err(\"a lend says a prefix or a name\"),"
+            "        };"
+            "        Ok(Self {"
+            "            whom,"
+            "            budget: said.budget,"
+            "            also: said.also,"
+            "            requests_a_day: said.requests_a_day,"
+            "            usd_a_day: said.usd_a_day,"
+            "            hands: said.hands,"
+            "        })"
+            "    }"
+          ];
+          # Which lend is a machine's where none names it whole, to the
+          # end of the function: of the prefixes that start its name, none
+          # where there is none, the longest where one lend says it, and
+          # none where more than one does. The lines before these choose
+          # among lends naming a machine whole, which core never writes.
+          chooses = [
+            "        let starting = || {"
+            "            self.vms.iter().filter_map(|vm| match &vm.whom {"
+            "                Whom::Prefix(prefix) if machine.starts_with(prefix.as_str()) => Some((prefix, vm)),"
+            "                Whom::Prefix(_) | Whom::Name(_) => None,"
+            "            })"
+            "        };"
+            "        let Some(longest) = starting().map(|(prefix, _)| prefix.len()).max() else {"
+            "            return Named::ByNone;"
+            "        };"
+            "        let mut longest = starting().filter(|(prefix, _)| prefix.len() == longest);"
+            "        match (longest.next(), longest.count()) {"
+            "            (None, _) => Named::ByNone,"
+            "            (Some((_, vm)), 0) => Named::By(vm),"
+            "            (Some((prefix, _)), more) => Named::BySeveral(Doubled {"
+            "                lends: more + 1,"
+            "                prefix: Some(prefix),"
+            "            }),"
+            "        }"
+            "    }"
+          ];
           # The lender reads each lend as VmSaid, the struct the scan
-          # reads, takes one saying a prefix alone as that prefix, and
-          # lends a machine by the longest prefix that starts its name:
-          # the rule lend.nix's words and home.nix's assertion say.
+          # reads, and its Written holds the Vm made of it, the one this
+          # file says and no other. The rule lend.nix's words and
+          # home.nix's assertion say is the one these lines hold.
           says =
-            readsIn saying 1 [
+            lib.elem "use named::{Named, Vm, Whom};" lines
+            && runsIn saying [
               "#[serde(try_from = \"VmSaid\")]"
               "pub(super) struct Vm {"
             ]
-            && readsIn saying 3 [
-              "    fn try_from(said: VmSaid) -> Result<Self, Self::Error> {"
-              "            (Some(prefix), None) => Whom::Prefix(prefix),"
-            ]
-            && readsIn saying 24 [
+            && runsIn saying converts
+            && readsIn saying 16 [
               "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
-              "                Whom::Prefix(prefix) if machine.starts_with(prefix.as_str()) => Some((prefix, vm)),"
-              "        let Some(longest) = starting().map(|(prefix, _)| prefix.len()).max() else {"
-            ];
+              (lib.head chooses)
+            ]
+            && runsIn saying chooses;
+          # Lines read in order within their reach, and refused past it,
+          # out of order, with a line between a run's, or with no first.
+          spaced = [
+            "one"
+            "between"
+            "other"
+          ];
+          pair = [
+            "one"
+            "other"
+          ];
+          reaches =
+            readsIn spaced 2 pair
+            && !readsIn spaced 1 pair
+            && !runsIn spaced pair
+            && runsIn pair pair
+            && !readsIn (lib.reverseList pair) 2 pair
+            && !readsIn (lib.tail spaced) 2 pair;
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
           # Deserialize with nothing but deny_unknown_fields over it, and no
@@ -5584,6 +5651,7 @@ onLinux {
         && lib.all (refusedFor (lines: structScan lines "Vm")) unread
         && named "Written" == lib.attrNames lending
         && says
+        && reaches
         # Core writes every field of a lend but `name`: it lends by prefix.
         && named "VmSaid" == lib.sort lib.lessThan (lib.attrNames vm ++ [ "name" ])
         && named "Budget" == lib.attrNames lending.budgets.models
