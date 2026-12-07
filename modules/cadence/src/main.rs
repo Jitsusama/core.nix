@@ -807,7 +807,9 @@ fn gather(
         last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
-        net_hold: records::net_hold(&fs::read_to_string(net.join("hold.json")).unwrap_or_default()),
+        net_holds: records::net_holds(
+            &fs::read_to_string(net.join("hold.json")).unwrap_or_default(),
+        ),
         net_held: records::net_held(&held),
         net_held_since: watch::held::read(&held),
         budgets_unwatched: budgets.as_ref().err().cloned(),
