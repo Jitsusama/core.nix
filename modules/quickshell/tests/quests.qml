@@ -1108,6 +1108,21 @@ ShellRoot {
             expect("asked again with nothing told since, it's the row it was, none made",
                 theQuests.moved()[0] === row && theQuests.tally.rows === madeBy,
                 `${theQuests.tally.rows - madeBy} rows: ${theQuests.tally.lately.join(", ")}`);
+            // A next date is worded as the row is made, so a kept row is
+            // made anew once its side would say another day, as a night
+            // passing makes it: its date moved here in the array it was
+            // served in, which is all a turned day changes of it.
+            const told = theQuests.searchedThrough.held["moved:quests"].moved[0];
+            const aDay = 86400000;
+            told.side.push({ at: Date.now() + 2 * aDay, as: "moment", said: "next {time}" });
+            const dated = theQuests.moved()[0];
+            expect("one whose side would say a day is made anew, saying it",
+                dated !== row && dated.side.startsWith("next "), dated.side);
+            told.side[told.side.length - 1].at += 40 * aDay;
+            const later = theQuests.moved()[0];
+            expect("and again once that day reads otherwise, its array the one it was",
+                later !== dated && later.side !== dated.side, `${dated.side}, ${later.side}`);
+            told.side.pop();
             // What What Moved's drawer counts, as the daemon served it: the
             // two asks that moved since the start, one of them landed.
             expect("its asks counted as the daemon served them",

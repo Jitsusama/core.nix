@@ -231,8 +231,13 @@ Provider {
             const served = ready.served(`row:quests:${one.held?.id}`);
             const { landed, moved } = one.held ?? {};
             const day = ready.timeSaid({ at: served?.held?.touched, as: "day" });
+            // Its side by what it says now, not by the array served: a
+            // next date is worded as the row is made, "next tomorrow
+            // 09:00", so a row kept past midnight would say the day wrong,
+            // and the array is another at every telling, whatever moved.
+            const side = JSON.stringify(ready.itemsOf(one));
             return !served ? null : keptAlike(movedKept, one.key,
-                [served, one.note, one.side, landed, moved, day], () => movedMade(one, served));
+                [served, one.note, side, landed, moved, day], () => movedMade(one, served));
         }).filter(row => row !== null);
         keptOnly(movedKept);
         return rows;
