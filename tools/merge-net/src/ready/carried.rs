@@ -260,6 +260,12 @@ mod tests {
                 two,
                 "a derivation for each",
             ),
+            (
+                "off-store",
+                r#"echo '["/nix/store/a.drv","/tmp/b.drv"]'"#,
+                two,
+                "a derivation for each",
+            ),
             ("no-json", "echo /nix/store/a.drv", two, "doesn't read"),
             (
                 "odd-name",
