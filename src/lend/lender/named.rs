@@ -7,8 +7,10 @@
 //! that starts its name; where more than one lend says that, none is
 //! its own, and it is lent by none.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 
+use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use super::{Budget, LENT_BY_NONE, Written, unparsed};
@@ -28,22 +30,39 @@ impl Written {
     /// What `text`, a lend file's, lends, beside the JSON it is. Where
     /// it isn't JSON, or the JSON is no lend, why says the kind of
     /// fault and the line and column it is at, never the words found
-    /// there; where one of its lends says no prefix or name it can be
-    /// held to, which lend and what it says wrong ([`Self::of`]).
+    /// there; where the JSON is no lend and the text says a key twice,
+    /// the line and column of that key instead, the fault's own place
+    /// being untold until it is said once; where one of its lends says
+    /// no prefix or name it can be held to, which lend and what it
+    /// says wrong ([`Self::of`]).
     pub(super) fn of_text(text: &[u8]) -> Result<(serde_json::Value, Self), String> {
         let raw: serde_json::Value =
             serde_json::from_slice(text).map_err(|error| unparsed(&error))?;
         // A lend is read of the JSON, as it always was, so what is
         // taken is unchanged; what is read so has no place in the text,
         // so a fault is found again in the text for where it is. The
-        // text is read in its own order and stops at a key said twice,
-        // which the JSON keeps the last of, so its place is said only
-        // where it stops at a fault that reads as this one does.
+        // JSON keeps the last of a key said twice, where the text is
+        // read with each as it comes: so the text holds what the lend
+        // was read of only where no object in it says a key twice.
+        // There the first fault the text's reading meets is one of the
+        // lend's, whichever the JSON's reading met first, and its
+        // place is said; past a key said twice it may be a fault of
+        // what the lend was never read with, so that key's place is
+        // said in its stead.
         let said = Said::deserialize(&raw).map_err(|unplaced| {
-            let placed = serde_json::from_slice::<Said>(text)
-                .err()
-                .filter(|placed| reads_alike(placed, &unplaced));
-            unparsed(placed.as_ref().unwrap_or(&unplaced))
+            let fault = unparsed(&unplaced);
+            let (also, at) = match serde_json::from_slice::<SaidOnce>(text) {
+                Err(twice) => (", and a key is said twice", Some(twice)),
+                Ok(SaidOnce) => ("", serde_json::from_slice::<Said>(text).err()),
+            };
+            match at.filter(|at| at.line() > 0) {
+                Some(at) => format!(
+                    "{fault}{also} at line {}, column {}",
+                    at.line(),
+                    at.column()
+                ),
+                None => fault,
+            }
         })?;
         Self::held(said).map(|written| (raw, written))
     }
@@ -93,9 +112,11 @@ impl Written {
                 .filter(|other| other.whom == vm.whom)
                 .count();
             (lends > 1).then(|| match &vm.whom {
-                Whom::Name(name) => {
-                    format!("{lends} lends here name {name:?} whole{LENT_BY_NONE}")
+                Whom::Name(name) => Doubled {
+                    lends,
+                    prefix: None,
                 }
+                .why(name),
                 Whom::Prefix(prefix) => format!(
                     "{lends} lends here say the prefix {prefix:?}, so a machine it is the \
                      longest for is lent by none"
@@ -190,20 +211,68 @@ impl Doubled<'_> {
                 "{lends} lends here say the prefix {prefix:?}, the longest that starts \
                  {machine}{LENT_BY_NONE}"
             ),
-            None => format!("{lends} lends here name {machine} whole{LENT_BY_NONE}"),
+            None => format!("{lends} lends here name {machine:?} whole{LENT_BY_NONE}"),
         }
     }
 }
 
-/// Whether `placed`, a fault found reading a lend's text, reads as
-/// `unplaced` does, the fault that reading its JSON found: the words
-/// a parser says of each are compared and never kept or said.
-fn reads_alike(placed: &serde_json::Error, unplaced: &serde_json::Error) -> bool {
-    let place = format!(" at line {} column {}", placed.line(), placed.column());
-    placed
-        .to_string()
-        .strip_suffix(&place)
-        .is_some_and(|said| said == unplaced.to_string())
+/// Any JSON, read of a lend's text only for whether an object in it,
+/// however deep, says a key twice: reading it fails at the second
+/// saying, and holds nothing of what it read.
+struct SaidOnce;
+
+impl<'de> Deserialize<'de> for SaidOnce {
+    fn deserialize<D: Deserializer<'de>>(reading: D) -> Result<Self, D::Error> {
+        reading.deserialize_any(Self)
+    }
+}
+
+impl<'de> Visitor<'de> for SaidOnce {
+    type Value = Self;
+
+    fn expecting(&self, saying: &mut fmt::Formatter<'_>) -> fmt::Result {
+        saying.write_str("JSON")
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_unit<E>(self) -> Result<Self, E> {
+        Ok(self)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {
+        while each.next_element::<Self>()?.is_some() {}
+        Ok(self)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {
+        let mut keys = HashSet::new();
+        while let Some(key) = each.next_key::<String>()? {
+            if !keys.insert(key) {
+                return Err(serde::de::Error::custom("a key said twice"));
+            }
+            each.next_value::<Self>()?;
+        }
+        Ok(self)
+    }
 }
 
 /// Which machines a lend is for, as it says them.

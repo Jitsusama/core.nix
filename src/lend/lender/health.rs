@@ -8,12 +8,13 @@ use super::{EVERY, Lender, Source, Whom, Written, cuts};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
-    /// source: `refused` with why while its file isn't taken, a machine
-    /// it lends to names a budget it doesn't keep, more than one of its
-    /// lends names one machine whole or says one prefix, its cuts can't
-    /// be read or every machine is cut off, and `answering` otherwise.
-    /// What stops every machine is said before what stops some, so
-    /// whoever mends it mends the wider fault first. Read
+    /// source: `refused` with why while its file isn't taken, its cuts
+    /// can't be read, every machine is cut off, a machine it lends to
+    /// names a budget it doesn't keep, or more than one of its lends
+    /// names one machine whole or says one prefix, the first of them
+    /// that holds, and `answering` otherwise. What stops every machine
+    /// is so said before what stops some, and whoever mends it mends
+    /// the wider fault first. Read
     /// afresh at each ask and said nowhere else, since health is asked
     /// often and the log already has each lend's why.
     #[must_use]

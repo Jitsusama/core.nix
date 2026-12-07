@@ -32,7 +32,7 @@ use tokio::sync::{mpsc, watch};
 use super::runs::RunSaid;
 use crate::client::Client;
 use crate::lend::Hands;
-use crate::lend::lender::{Hand, Handed, Lender, Looked, Unhanded};
+use crate::lend::lender::{HANDED_LASTS, Hand, Handed, Lender, Looked, Unhanded};
 use crate::wire::{Request, Response};
 
 /// How often a lend is handed again over a link that stays up: soon
@@ -180,6 +180,13 @@ impl Said {
             handed,
         }
     }
+
+    /// Whether it handed a budget that may stand yet: a handing lives
+    /// as long as its link, and with a link a hand ends
+    /// [`HANDED_LASTS`] after it was made.
+    fn may_stand(&self) -> bool {
+        self.handed && self.at.elapsed() < HANDED_LASTS
+    }
 }
 
 /// What takes back what was handed: where nothing was said yet, a budget
@@ -255,15 +262,17 @@ impl Noted {
     /// its lend can't be read, or more than one names it, or its key
     /// can't be had. So nobody reads a hand as taken back that its
     /// sessions still call with until it lapses. Only a link that
-    /// `said_last` a budget knows the machine holds one: after a
-    /// take-back, or before this link said anything, it may hold none
-    /// or what another link handed, so the log says only that nothing
-    /// is taken back.
+    /// `said_last` a budget, less than a hand lasts with a link ago
+    /// ([`HANDED_LASTS`]), knows it sent one that may stand yet: after
+    /// a take-back, before this link said anything, or once its hand
+    /// has lapsed as a fault outlasts it, the machine may hold none or
+    /// what another link handed, so the log says only that nothing is
+    /// taken back.
     fn note_standing(&mut self, why: &str, said_last: Option<&Said>) {
         if !self.anew(why) {
             return;
         }
-        if said_last.is_some_and(|said| said.handed) {
+        if said_last.is_some_and(Said::may_stand) {
             said!(
                 "mycelium: {} is handed nothing new, and what it holds stands until it \
                  lapses: {why}",
