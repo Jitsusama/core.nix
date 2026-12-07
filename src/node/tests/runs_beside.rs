@@ -551,6 +551,39 @@ fn keep(folder: &Path, mode: u32) {
     assert_eq!(open_to(folder), mode, "{} is kept so", folder.display());
 }
 
+/// What asking a folder of this account's own group to hand its
+/// group down showed: nothing where the asking was taken and the
+/// folder reads back kept whole, and otherwise why no shared scratch
+/// can be stood here, by a refusal's own words or by how the folder
+/// was kept with no word of it.
+fn handed_down(asked: &io::Result<()>, kept: u32) -> Result<(), String> {
+    match asked {
+        Err(why) => Err(format!("the asking was refused: {why}")),
+        Ok(()) if kept != 0o2770 => Err(format!("it was kept {kept:04o} with no word")),
+        Ok(()) => Ok(()),
+    }
+}
+
+// A Mac's build at main's 473rd (CGFUHT, 7 December 2026) took the
+// group and the mode with no error and kept the folder `0770`, though
+// the folder was this account's own group's; the same hour, as the
+// person's own account there, a fresh folder set `2770` read back
+// `2770`. So whether a shared scratch can be stood is what the kernel
+// keeps, never what it answers, and this holds each way that reads.
+#[test]
+fn a_folder_hands_its_group_down_only_where_it_reads_back_kept_whole() {
+    let refusal = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    assert_eq!(handed_down(&Ok(()), 0o2770), Ok(()), "kept whole");
+    let dropped = handed_down(&Ok(()), 0o770).expect_err("dropped with no word");
+    assert!(dropped.contains("kept 0770 with no word"), "{dropped}");
+    let wider = handed_down(&Ok(()), 0o2775).expect_err("not as asked");
+    assert!(wider.contains("kept 2775"), "{wider}");
+    let refused = handed_down(&refusal(), 0o700).expect_err("refused outright");
+    assert!(refused.contains("the asking was refused"), "{refused}");
+    let unread = handed_down(&refusal(), 0o2770).expect_err("a refusal wins");
+    assert!(unread.contains("the asking was refused"), "{unread}");
+}
+
 /// Whether a folder may be asked here to hand its group down at all.
 /// A sandbox a Linux build runs its tests in refuses the asking
 /// outright, whoever asks, so no shared scratch can be stood there
