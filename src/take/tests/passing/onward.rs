@@ -117,6 +117,32 @@ async fn a_take_says_beside_the_link_that_it_goes_onward_only_where_it_asked() {
     );
 }
 
+// Our council 000133, F8, 7 December 2026: each half of the word's way
+// was shown, the take laying it and the proof reading it, and nothing
+// showed one take carry it from the one to the other.
+#[tokio::test]
+async fn a_take_that_asked_onward_is_told_to_its_node_once_its_build_proves() {
+    let mut tern = stood();
+    let before = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
+    let path = tern.build("bbb-mycelium", true);
+    let said = here(&tern.given, &onward(&path)).await;
+    assert_eq!(said.expect("it is taken")["ended"], "restarting");
+
+    // The node that starts as the build taken.
+    tern.given.runs = path.join("bin/mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    let taken = started::settle(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(taken.ended, "took", "the build stands");
+    assert_eq!(
+        told(&tern.given).await,
+        Some(onward(&path)),
+        "its node is told of the take as it was asked"
+    );
+}
+
 // Our council 000131, F1, 7 December 2026: the word was an empty
 // file, so it named no build. A node of a build older than the word
 // neither lays it nor takes it away: one asked onward onto such a
@@ -167,6 +193,26 @@ async fn a_trial_that_fails_takes_its_word_with_it() {
     let taken = started::settle(&tern.given, &was, failed).await;
     assert_eq!(taken.ended, "pointed back");
     assert_eq!(told(&tern.given).await, None, "its node is told nothing");
+    assert!(
+        !beside(&tern, "mycelium.onward"),
+        "and the word goes with the trial it was said of"
+    );
+}
+
+// Our council 000133, F9: and so does one a second start ends, which
+// points back before any health is asked.
+#[test]
+fn a_trial_started_twice_takes_its_word_with_it() {
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    word_of(&tern, &path);
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "its first start proves it"
+    );
+    assert!(
+        matches!(started::started(&tern.given), Started::PointedBack(_)),
+        "its second points back"
+    );
     assert!(
         !beside(&tern, "mycelium.onward"),
         "and the word goes with the trial it was said of"

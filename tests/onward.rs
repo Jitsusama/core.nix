@@ -5,13 +5,15 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
+use std::sync::mpsc;
 use std::time::Duration;
 
 use process::{made, mycelium};
 
 mod process;
 
-/// How long the node has to start, to answer, and then to end.
+/// How long the node has to start and to answer its watch, and then
+/// how long it has to answer its take and to end.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// A node that is stopped when the test is done with it, however it
@@ -24,6 +26,20 @@ impl Drop for Running {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+/// Kills the node `pid` where the test isn't done with it within
+/// [`PATIENCE`], which it says by what this answers, sent to or let
+/// go. A node that never answers a take, or doesn't end when told, so
+/// fails the test with what it said, where it would hang it.
+fn bounded(pid: rustix::process::Pid) -> mpsc::Sender<()> {
+    let (done, waited) = mpsc::channel();
+    std::thread::spawn(move || {
+        if waited.recv_timeout(PATIENCE) == Err(mpsc::RecvTimeoutError::Timeout) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+    });
+    done
 }
 
 // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to go
@@ -62,6 +78,10 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
         .expect("the watch answered");
     assert!(first.contains("Watching"), "it serves: {first}");
 
+    // Our council 000133, F16: the take and the node's end had no
+    // bound, so either could hang the test with the node alive.
+    let pid = rustix::process::Pid::from_child(&node.0);
+    let done = bounded(pid);
     let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-harness";
     let asked = mycelium(home, &["take", "tern", "harness", build, "--onward"])
         .output()
@@ -71,13 +91,13 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
         String::from_utf8_lossy(&asked.stdout),
         String::from_utf8_lossy(&asked.stderr)
     );
-    let pid = rustix::process::Pid::from_child(&node.0);
     rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
     let status = node.0.wait().expect("the node ends");
+    drop(done);
     let said = fs::read_to_string(&said).unwrap_or_default();
     assert!(
         answered.contains("a harness goes onward to no machine"),
-        "the node heard that the take asks for a passing: {answered}"
+        "the node heard that the take asks for a passing: {answered}; it said: {said}"
     );
     assert!(status.success(), "the node ended {status}: {said}");
 }
