@@ -424,8 +424,11 @@ impl Joined {
         }
         // Following asks no count of lines: whatever the cell cleared
         // and however little it drew again, its newest is what's
-        // wanted.
-        if was.follows(screen) {
+        // wanted. A search being typed is of lines being read, as a
+        // selection is, and counts where it began from where he's
+        // kept: what's shown is held from its first key, from the
+        // last line too.
+        if was.follows(screen) && !self.seeking().typed() {
             was.follow(screen);
             *stood = Some(Stood::on(screen));
             return false;
@@ -570,7 +573,7 @@ impl Joined {
         }
         let found = match seek {
             Seek::Tries { said, back } => {
-                seeking.tries(&mut screen, said, *back);
+                seeking.tries(&mut screen, said, *back, owed);
                 None
             }
             Seek::Drops => {
@@ -2219,6 +2222,140 @@ mod tests {
             (stood(&joined), joined.back()),
             (((0, 4), "line 30".into()), 10)
         );
+    }
+
+    #[test]
+    fn a_search_typed_holds_what_s_shown_from_the_cell_s_last_line_too() {
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        // Begun on the last line, where he'd follow the cell's newest.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        let was = stood(&joined);
+        assert_eq!(was, ((2, 5), "end".into()));
+        joined.seek(&tries(""));
+        told_until(&joined, "more");
+        assert_eq!((stood(&joined), joined.back()), (was.clone(), 5));
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
+        // And with its match on the last line: a cursor that followed
+        // from there would take where the search began with it.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        joined.seek(&tries("end"));
+        assert_eq!(stood(&joined), ((0, 5), "end".into()));
+        told_until(&joined, "more");
+        assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 5));
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
+    }
+
+    #[test]
+    fn a_search_typed_while_a_cell_draws_its_lines_again_is_given_up_where_it_began() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((3, 3), "line 29".into()));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries("line 30"));
+        assert_eq!(stood(&joined), ((0, 4), "line 30".into()));
+        // A letter typed over the twenty lines the cell has drawn so
+        // far goes where it goes among them.
+        told_until(&joined, "again");
+        joined.seek(&tries("line 3"));
+        told_until(&joined, "grown");
+        // Drawn again, the lines he was on are other lines here: as
+        // far down the cell's talk as line 30 and line 29 were.
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 10".into()), 30)
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "line 9".into()), 30)
+        );
+    }
+
+    #[test]
+    fn a_search_typed_over_a_screen_the_cell_gives_back_is_given_up_on_the_cell_s_newest() {
+        // No count of lines on a full-screen program's screen finds
+        // one on the cell's own.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf 'end\\033[?1049h\\033[Hother'; read -r go; \
+                      printf '\\033[?1049l'; sleep 30";
+        let (joined, _, _) = shown(script, "other");
+        joined.stand(true);
+        joined.seek(&Seek::Tries {
+            said: String::new(),
+            back: false,
+        });
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's own screen", |joined| {
+            !joined.mode().contains(TermMode::ALT_SCREEN)
+        });
+        joined.seek(&Seek::Drops);
+        assert_eq!((row(&joined, 5), joined.back()), ("end".into(), 0));
+    }
+
+    #[test]
+    fn a_search_typed_in_a_window_made_wider_is_given_up_where_the_screen_wrapped_it_to() {
+        // Half as many lines have scrolled off, and the cell wrote
+        // none of them.
+        let script = "i=1; while [ $i -le 30 ]; do \
+                      echo line $i is as long as a row and half of another, to wrap; \
+                      i=$((i+1)); done; printf end; sleep 30";
+        let (mut joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 40);
+        assert_eq!(joined.back(), 35, "the view isn't back");
+        joined.seek(&Seek::Tries {
+            said: String::new(),
+            back: false,
+        });
+        joined.resize(Size {
+            columns: 80,
+            ..SIZE
+        });
+        joined.keep(Instant::now());
+        let wrapped = (stood(&joined), joined.back());
+        assert_eq!(wrapped.1, 18, "the screen wrapped the view elsewhere");
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), wrapped);
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_search_typed_on_a_view_that_s_back_begins_on_its_line() {
+        // The screen holds such a view on its lines itself, and says
+        // of no line more that it has scrolled off.
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((3, 0), "line 10003".into()), 3));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries(""));
+        told_until(&joined, "last");
+        joined.seek(&tries("line 10004"));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 1), "line 10004".into()), 5)
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
     }
 
     /// The squares given the selection's ground.
