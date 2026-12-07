@@ -150,6 +150,12 @@ pub fn kept_clear(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
             age / 60_000
         ));
     }
+    meeting_near(calendar, now, run)
+}
+
+/// The meeting within ten minutes of a call that starts at `now` and lasts
+/// `run` ms, if there is one, however long ago the calendar was read.
+fn meeting_near(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
     calendar
         .meetings
         .iter()
@@ -164,17 +170,42 @@ pub fn kept_clear(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
 /// a pause to read or think, a quarter hour at most, doesn't end that.
 pub const AT_THE_KEYS: u64 = 15 * 60;
 
+/// How far apart the timer's ticks are, in seconds.
+pub const HOUR: u64 = 60 * 60;
+
 /// How old the last hour measured may be while Joel is at the keys and
 /// the call still keeps off. An hour is stamped after its tick, as its
-/// call ends, so the tick after it finds it under an hour old and every
-/// later tick finds it older, however late the timer or a hand ran it:
-/// the call keeps off one hour in two while he works, at half the load,
-/// and cadence, which reads an hour for two, still has one. What that
-/// costs: cadence judges his apps over the hour before each call, so it
-/// judges every other hour of them while he works, though lag-watch
-/// keeps every minute; and a meeting or a call of his on the tick that
-/// runs leaves cadence an hour with none, unless the calendar shows it.
-pub const MEASURED_WITHIN: u64 = 60 * 60;
+/// call ends, so the tick after it finds it under an hour old and the
+/// tick after that finds it older: the call keeps off one hour in two
+/// while he works, at half the load, and cadence, which reads an hour for
+/// two, still has one. A tick that fires later than the measured one did
+/// by more than that call's length, about three minutes, finds it over an
+/// hour old and runs where it was meant to skip. That costs one call and
+/// is accepted, since a wider bar would let an hour run by hand just
+/// before a tick keep off the two after it, leaving cadence none. What
+/// keeping off costs: cadence judges his apps over the hour before each
+/// call, so it judges every other hour of them while he works, though
+/// lag-watch keeps every minute; and a call of his on the tick that runs
+/// leaves cadence an hour with none.
+pub const MEASURED_WITHIN: u64 = HOUR;
+
+/// Why the call starting at `now`, in seconds, and lasting `run` ms keeps
+/// off for Joel at the keys, if it does: as `keeps_off` says, unless a
+/// meeting near the next tick keeps that one off too, which would leave
+/// cadence two hours with none, so the call runs now rather than at
+/// neither. The calendar's age is `kept_clear`'s to judge, for this tick.
+pub fn kept_off(
+    calendar: &Calendar,
+    runtime: &Path,
+    state: &Path,
+    now: u64,
+    run: u64,
+) -> Option<String> {
+    if meeting_near(calendar, (now + HOUR) * 1000, run).is_some() {
+        return None;
+    }
+    keeps_off(runtime, state, now)
+}
 
 /// Why the call keeps off for Joel at the keys at `now`, in seconds, if it
 /// does, from the watcher's mark in `runtime` and rhythm's minutes and the
@@ -326,6 +357,12 @@ mod tests {
                 "minutes of {seen:?} kept the call off though they say nothing"
             );
         }
+        let just_before = format!("{{\"at\": {}}}", tick - 2 * 60);
+        assert_eq!(
+            at_the_keys(true, "", &just_before, tick + 3600),
+            None,
+            "an hour run by hand just before a tick kept off the two after it"
+        );
         let skipped = stamped(tick, 2);
         let ahead = format!("{{\"at\": {}}}", tick + 60);
         for hour in [skipped.as_str(), ahead.as_str(), "", "{\"at\": \"soon\"}"] {
@@ -335,6 +372,47 @@ mod tests {
                 "an hour of {hour:?} kept the call off though the one before was skipped"
             );
         }
+    }
+
+    #[test]
+    fn the_call_keeps_off_at_the_keys_unless_a_meeting_takes_the_next_tick() {
+        let root = std::env::temp_dir().join(format!("cul-tick-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (runtime, state) = (root.join("runtime"), root.join("state"));
+        std::fs::create_dir_all(&runtime).expect("a runtime folder");
+        std::fs::write(runtime.join("someone-at-the-machine"), "").expect("the mark");
+        let tick = 1_000_000;
+        crate::hour::write(
+            &state.join("apps-under-load"),
+            tick - 3600 + 200,
+            &[],
+            &json!({}),
+        )
+        .expect("the hour is written");
+        let run = 10 * MIN;
+        let clear = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: Vec::new(),
+        };
+        let kept = kept_off(&clear, &runtime, &state, tick, run);
+        let busy = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: vec![Meeting {
+                title: "Standup".into(),
+                start: (tick + 65 * 60) * 1000,
+                end: (tick + 80 * 60) * 1000,
+            }],
+        };
+        let next_taken = kept_off(&busy, &runtime, &state, tick, run);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            kept.is_some(),
+            "a calendar read a minute ago with nothing on it ran the call at the keys"
+        );
+        assert_eq!(
+            next_taken, None,
+            "a meeting taking the next tick kept this one off too, leaving cadence none"
+        );
     }
 
     #[test]

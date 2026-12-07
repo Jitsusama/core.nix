@@ -62,9 +62,6 @@ const SECONDS: u64 = 150;
 /// take minutes before the call's own 150 s.
 const LONGEST: u64 = 10 * 60;
 
-/// How far apart the timer's ticks are, in seconds.
-const HOUR: u64 = 60 * 60;
-
 fn env_dir(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var).map_or_else(
         || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(fallback),
@@ -471,13 +468,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     if let Some(why) = gate::kept_clear(&calendar, started * 1000, LONGEST * 1000) {
         return skip(why);
     }
-    // A meeting by the next tick keeps that one off too, which with this
-    // one kept off for Joel at the keys leaves cadence two hours with none,
-    // so the call runs now while he works rather than at neither.
-    let next = (started + HOUR) * 1000;
-    if gate::kept_clear(&calendar, next, LONGEST * 1000).is_none()
-        && let Some(why) = gate::keeps_off(&runtime, &state(), started)
-    {
+    if let Some(why) = gate::kept_off(&calendar, &runtime, &state(), started, LONGEST * 1000) {
         return skip(why);
     }
     // Chromium, never Google Chrome, which a managed machine enrols with
