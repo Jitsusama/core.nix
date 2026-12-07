@@ -28,6 +28,13 @@ use crate::{daemon, forage, networks};
 /// The kind of a subject's hubs' record.
 pub const KIND: &str = "hub";
 
+#[cfg(test)]
+thread_local! {
+    /// How many records this thread asked [`heard`] of, for the test
+    /// that holds a fold to the cells' own.
+    pub static HEARD_ASKED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// The fields of a subject's hubs that change while it lives.
 pub const LIVE: [&str; 3] = ["hub", "fits", "hubs"];
 
@@ -43,6 +50,8 @@ const MOST_FITS: usize = 5;
 /// its cell. None for a tie between two, or a record it can't read.
 #[must_use]
 pub fn heard(talk: &serde_json::Value) -> Option<(String, f64)> {
+    #[cfg(test)]
+    HEARD_ASKED.set(HEARD_ASKED.get() + 1);
     let cell = talk["key"].as_str()?.strip_prefix("tie:")?;
     if cell.contains('~') {
         return None;

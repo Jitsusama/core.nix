@@ -91,6 +91,9 @@ impl Folded {
 mod tests {
     use std::cell::Cell;
 
+    use serde_json::json;
+
+    use super::super::KIND;
     use super::*;
 
     /// What [`Folded::at`] is asked at `now`, by the counts `told` holds,
@@ -155,5 +158,36 @@ mod tests {
         );
         ask(&folded, &told, 999 + KEPT, fold);
         assert_eq!(folds.get(), 3, "and no longer");
+    }
+
+    // The council's round on the change that kept the fold: every fold
+    // then parsed every tie record to read how much a cell was heard,
+    // the pairs' too, which are the many and say nothing of it, where
+    // before only an ask for the hubs did.
+    #[test]
+    fn a_fold_reads_how_much_a_cell_was_heard_of_the_cells_own_records_alone() {
+        let talk = |id: &str, hour: u32, today: u32| {
+            let fields = json!({"hour": hour, "today": today});
+            let record = daemon::Record::from(daemon::record(KIND, id, 1, fields));
+            (daemon::key(KIND, id), record)
+        };
+        let ties = BTreeMap::from([
+            talk("KELP01", 2, 24),
+            talk("KELP01~TERN01", 2, 24),
+            talk("TERN01", 0, 12),
+        ]);
+        let who = Who::from([("KELP01".to_owned(), "KELP01".to_owned())]);
+        let before = hub::HEARD_ASKED.get();
+        let fold = Folded::default().at(|| [7, 0], (&who, 1_000), || ties);
+        assert_eq!(
+            fold.heard,
+            HashMap::from([("KELP01".to_owned(), 3.0), ("TERN01".to_owned(), 0.5)]),
+            "each cell is heard as its own record says, an hour's whole and a day's by 24"
+        );
+        assert_eq!(
+            hub::HEARD_ASKED.get() - before,
+            2,
+            "and no pair's record is parsed to find it says nothing of one"
+        );
     }
 }
