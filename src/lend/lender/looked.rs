@@ -81,7 +81,8 @@ impl Looked {
     /// hand: only where the lender feeds, its lend file read and one
     /// lend in it was the machine's, and it wasn't cut off, so a cut
     /// stops its tokens as it stops its model calls, and a machine the
-    /// file doesn't lend to is fed nothing.
+    /// file doesn't lend to is fed nothing. Read by a link, it is that
+    /// and the link feeding its far end too ([`Self::over_a_link`]).
     #[must_use]
     pub const fn is_fed(&self) -> bool {
         self.fed
