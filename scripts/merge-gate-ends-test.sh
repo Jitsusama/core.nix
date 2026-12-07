@@ -30,11 +30,14 @@ ends() {
   local want=$1 words=$2 why=$3 said code=0
   shift 3
   said=$(bash "${gate}" "$@" 2>&1) || code=$?
+  said_last=${said}
   if ((code != want)) || [[ ${said} != *"${words}"* ]]; then
     echo "FAIL ${why}: it ended ${code}, saying: ${said}" >&2
     failed=1
   fi
 }
+# What the gate said when last asked so.
+said_last=""
 
 # Its yes ends 0, of a head and of a main, and so does the naming of
 # its checks.
@@ -70,11 +73,22 @@ ends 3 "so no pass at it carries" \
 # with that end and git's words: 2 is no answer of the gate's.
 real_git=$(command -v git)
 mkdir "${work}/failing-git"
+# The stand-in fails where its words hold the one GIT_FAILS_AT names,
+# the listing of a tree where it names none, ending as GIT_ENDS says:
+# every time, or the first alone where GIT_FAILS_ONCE names a file not
+# yet there. Where GIT_KILLS names a process, it kills that instead.
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ \$1 == ls-tree ]]; then
-  echo "fatal: the tree can't be listed" >&2
-  exit "\${GIT_ENDS}"
+if [[ " \$* " == *" \${GIT_FAILS_AT:-ls-tree} "* ]]; then
+  if [[ -n \${GIT_KILLS:-} ]]; then
+    kill -TERM "\${GIT_KILLS}"
+    exit 0
+  fi
+  if [[ -z \${GIT_FAILS_ONCE:-} || ! -e \${GIT_FAILS_ONCE} ]]; then
+    [[ -z \${GIT_FAILS_ONCE:-} ]] || : > "\${GIT_FAILS_ONCE}"
+    echo "fatal: the tree can't be listed" >&2
+    exit "\${GIT_ENDS}"
+  fi
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
@@ -87,12 +101,38 @@ PATH="${work}/failing-git:${PATH}" GIT_ENDS=2 ends 2 "the tree can't be listed" 
 # gate's: it ends 4, saying it judged nothing, under git's words.
 # Until the change after 7 December 2026 it ended as git did, and the
 # train read a git that ended 1 as the gate's considered no.
+# The gate's scratch folder is made under the folder named here, so a
+# case can see that none is left.
+mkdir "${work}/scratch"
 for as_git in 1 3; do
-  PATH="${work}/failing-git:${PATH}" GIT_ENDS=${as_git} ends 4 "so it judged nothing" \
+  TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" GIT_ENDS=${as_git} \
+    ends 4 "so it judged nothing" \
     "a git that ends ${as_git} under the gate is no refusal of the gate's" "${remade}"
-  PATH="${work}/failing-git:${PATH}" GIT_ENDS=${as_git} ends 4 "the tree can't be listed" \
-    "and git's own words stand above the gate's" "${remade}"
+  # In that one run, and above: what failed is read before the gate's
+  # word that something did.
+  above=${said_last%%merge-gate: the gate ended*}
+  if [[ ${above} == "${said_last}" || ${above} != *"the tree can't be listed"* ]]; then
+    echo "FAIL and git's own words stand above the gate's, not: ${said_last}" >&2
+    failed=1
+  fi
+  left=$(ls -A "${work}/scratch")
+  if [[ -n ${left} ]]; then
+    echo "FAIL and the gate's scratch folder is gone after an end it didn't" \
+      "choose, not left as ${left}" >&2
+    failed=1
+  fi
 done
+# The same after an end it chose, a head refused once its tree was
+# written out.
+unpassed=$(commit unpassed)
+TMPDIR="${work}/scratch" ends 1 "nothing kept in" \
+  "a head on main no check passed at is refused, its tree written out" "${unpassed}"
+left=$(ls -A "${work}/scratch")
+if [[ -n ${left} ]]; then
+  echo "FAIL and the gate's scratch folder is gone after a refusal, not left" \
+    "as ${left}" >&2
+  failed=1
+fi
 # Nor is the end of a copy cut short, which runs out having said
 # nothing and, until that change, ended well.
 sed '/^# The lists themselves, asked for by name/q' "${gate}" > "${work}/cut-short.sh"
@@ -103,6 +143,78 @@ if cmp -s "${gate}" "${work}/cut-short.sh"; then
 fi
 gate="${work}/cut-short.sh" ends 4 "so it judged nothing" \
   "a copy of the gate cut short ends 4, not well" --asks
+# The same read off a pipe, as the train reads main's copy.
+code=0
+said=$(bash -s -- --asks < "${work}/cut-short.sh" 2>&1) || code=$?
+if ((code != 4)) || [[ ${said} != *"so it judged nothing"* ]]; then
+  echo "FAIL a copy cut short and read off a pipe ends 4, not well: it ended" \
+    "${code}, saying: ${said}" >&2
+  failed=1
+fi
+# A name never set stops the gate as bash stops it, which ends 1 and is
+# no refusal either.
+sed "/^# The lists themselves, asked for by name/i\\
+: \"\${never_named}\"" "${gate}" > "${work}/unnamed.sh"
+gate="${work}/unnamed.sh" ends 4 "so it judged nothing" \
+  "a name never set under the gate ends 4, not as a refusal does" --asks
+if [[ ${said_last} != *"never_named"* ]]; then
+  echo "FAIL and bash's own words name it above the gate's, not: ${said_last}" >&2
+  failed=1
+fi
+# A gate that is killed ends as whatever killed it left it, which is no
+# answer of its own, and leaves no scratch folder. The stand-in git
+# kills the gate that runs it, where the gate lists a tree. It says
+# what stopped it, where until the change after 7 December 2026 it
+# said it had ended 0.
+code=0
+said=$(TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" \
+  bash -c 'GIT_KILLS=$$ exec bash "$@"' killed "${gate}" "${remade}" 2>&1) || code=$?
+if ((code == 0 || code == 1 || code == 3)); then
+  echo "FAIL a gate that is killed ends as no answer of its own: it ended" \
+    "${code}, saying: ${said}" >&2
+  failed=1
+fi
+if ((code != 143)) || [[ ${said} != *"stopped by SIGTERM, having judged nothing"* \
+  || ${said} == *"by no choice of its own"* ]]; then
+  echo "FAIL and it says the signal that stopped it and ends as that one" \
+    "does: it ended ${code}, saying: ${said}" >&2
+  failed=1
+fi
+left=$(ls -A "${work}/scratch")
+if [[ -n ${left} ]]; then
+  echo "FAIL and a gate that is killed leaves no scratch folder, not ${left}" >&2
+  failed=1
+fi
+# A copy cut short in its opening comment ends 4 too: until that
+# change the trap was set below the comment, and such a copy ended
+# well having said nothing.
+sed -n '1,60p' "${gate}" > "${work}/cut-early.sh"
+gate="${work}/cut-early.sh" ends 4 "so it judged nothing" \
+  "a copy of the gate cut short in its opening comment ends 4, not well" --asks
+# Asking again is said once, since an end that comes twice is no chance.
+gate="${work}/cut-short.sh" ends 4 "Ask once more" \
+  "an end not chosen says to ask once more, not without end" --asks
+# What the trap itself runs can fail, and under `set -e` that ended the
+# gate 1 before it said anything: a remover that fails leaves an end
+# not chosen 4, and a yes a yes.
+mkdir "${work}/no-rm" "${work}/unremoved"
+printf '#!%s\nexit 1\n' "${BASH}" > "${work}/no-rm/rm"
+chmod +x "${work}/no-rm/rm"
+TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${work}/failing-git:${PATH}" GIT_ENDS=1 \
+  ends 4 "so it judged nothing" \
+  "an end not chosen is 4 though the scratch folder can't be removed" "${remade}"
+TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${PATH}" \
+  ends 0 "holds main and every check a merge waits for passed there" \
+  "a yes stays a yes though the scratch folder can't be removed" "${remade}"
+# A git that can't say whether one commit holds another has said
+# neither yes nor no: until that change its failing was read as a no,
+# and the head told it didn't hold main.
+PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=--is-ancestor GIT_ENDS=128 \
+  ends 4 "git couldn't say whether ${remade:0:12} holds" \
+  "a git that fails asked whether a head holds main is no refusal" "${remade}"
+PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=--is-ancestor GIT_ENDS=128 \
+  ends 4 "holds ${first:0:12}" \
+  "nor is one that fails asked whether main holds a landing" --after "${first}"
 # A head whose tree git can't write out is refused, as no asking again
 # would change it: until that change the gate ended as git did, and
 # the train told its writer to land it again, each time.
@@ -116,5 +228,25 @@ unwritable=$(git commit-tree "${tree}" -p "${remade}" -m "a name too long to wri
 pass "${unwritable}"
 ends 1 "git can't write ${unwritable:0:12}'s tree out" \
   "a head whose tree can't be written out is refused by the gate itself" "${unwritable}"
+# That is the head's only where main's own tree writes out beside it:
+# a git that can write neither, on a full disk or a scratch folder
+# gone, says nothing of the head. Until the change after 7 December
+# 2026 the gate refused the head there, which the train reads as one
+# no asking again would change.
+for stage in read-tree checkout-index; do
+  PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=${stage} GIT_ENDS=1 \
+    ends 4 "nor main's own" \
+    "a git that fails at ${stage} for main's tree too is no refusal of the head" "${remade}"
+done
+# Nor is a git stopped by a signal as it wrote the head's, though it
+# would write main's.
+PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=checkout-index GIT_ENDS=137 \
+  GIT_FAILS_ONCE="${work}/stopped-once" ends 4 "git was stopped writing" \
+  "a git killed as it wrote the head's tree out is no refusal of the head" "${remade}"
+# One that fails for the head's alone, by a path of the head's, is.
+rm "${work}/stopped-once"
+PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=checkout-index GIT_ENDS=1 \
+  GIT_FAILS_ONCE="${work}/stopped-once" ends 1 "where it wrote main's own" \
+  "a git that fails for the head's tree alone refuses the head" "${remade}"
 
 finish

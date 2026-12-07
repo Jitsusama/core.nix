@@ -1,4 +1,24 @@
 #!/usr/bin/env bash
+set -euo pipefail
+chosen=""
+scratch=""
+ended=0
+trap '
+  ended=$?
+  set +e
+  [[ -z ${scratch} ]] || rm -rf "${scratch}"
+  if [[ -z ${chosen} ]] && ((ended == 0 || ended == 1 || ended == 3)); then
+    echo "merge-gate: the gate ended ${ended} by no choice of its own, a command" \
+      "under it having failed or its copy being cut short, so it judged" \
+      "nothing: what failed is said above. Ask once more: an end that" \
+      "comes twice is this machine'"'"'s or git'"'"'s to mend, and no chance." >&2
+    exit 4
+  fi
+  exit "${ended}"
+' EXIT
+# The lines above are said where the gate's ends are, below: they come
+# first so that a copy cut short anywhere past them ends 4.
+#
 # Whether a head may merge into main: it holds main as it is now, and every
 # check a merge waits for passed at that very commit. Long because it
 # is read whole, as one file of main's, before any of it runs: what it
@@ -109,12 +129,15 @@
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     bash -c "${gate}" merge-gate.sh SHA
 #
+# The train reads main's copy off a pipe instead, and so takes as the
+# yes only the line said of its tip, that it holds main, whatever the
+# end: the words `SHA holds main` open every yes to a merge, below.
+#
 # Only what nix-offload's keeper kept as passed counts, since only the
 # keeper writes it: its folder where the machine runs a keeper, else the
 # account's own. MERGE_GATE_PASSED names another folder, for this gate's
 # tests. A Mac's build is said, never asked: where no Mac answered, the
 # merge says so, and a Mac builds it before a Mac takes it (AGENTS.md).
-set -euo pipefail
 
 # How the gate ends is its answer to whatever asked, so an end it
 # didn't choose is never read as one it did: 0 is its yes, 1 and 3 its
@@ -122,24 +145,37 @@ set -euo pipefail
 # or a copy of it cut short, ends 0, 1 or 3 as well, having judged
 # nothing, and until the change after 7 December 2026 the train read
 # a git that ended 1 as the gate's considered no. Such an end is made
-# 4 and says so; any other is left as it came, under the words of
-# whatever ended it.
-chosen=""
-scratch=""
-ended=0
-trap '
-  ended=$?
-  [[ -z ${scratch} ]] || rm -rf "${scratch}"
-  if [[ -z ${chosen} ]] && ((ended == 0 || ended == 1 || ended == 3)); then
-    echo "merge-gate: the gate ended ${ended} by no choice of its own, a command" \
-      "under it having failed or its copy being cut short, so it judged" \
-      "nothing: what failed is said above. Ask again." >&2
-    exit 4
-  fi
-' EXIT
+# 4 and says so, by the trap set in the gate's first lines; any other
+# is left as it came, under the words of whatever ended it. The trap
+# stops heeding what fails under it, since until the second change
+# after that day a remover that failed there ended the gate 1, a yes
+# among them. A copy cut short above the trap, or an empty one, still
+# ends well: the yes is the line the gate says, which the train reads.
 end_as() {
   chosen=yes
   exit "$1"
+}
+# A signal that stops the gate ends it as that signal does, saying so:
+# left to bash, the trap read such an end as 0 and said the gate had
+# ended 0 by no choice of its own.
+trap 'echo "merge-gate: stopped by SIGHUP, having judged nothing." >&2; exit 129' HUP
+trap 'echo "merge-gate: stopped by SIGINT, having judged nothing." >&2; exit 130' INT
+trap 'echo "merge-gate: stopped by SIGTERM, having judged nothing." >&2; exit 143' TERM
+# Whether the second commit named holds the first, as git says it,
+# left in `held`: ending 0 it does, 1 it doesn't. Any other end is git
+# failing, which says neither, so the gate judges nothing: until the
+# second change after 7 December 2026 it was read as a no, and a head
+# told it didn't hold main.
+held=0
+holds() {
+  local code=0
+  git merge-base --is-ancestor "$1" "$2" || code=$?
+  if ((code > 1)); then
+    echo "merge-gate: git couldn't say whether ${2:0:12} holds ${1:0:12}, ending" \
+      "${code} as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  held=$((code == 0))
 }
 
 # What is asked is said one way only: a word out of place, or a commit not
@@ -281,7 +317,8 @@ if grep -qF '"check":"checks.aarch64-darwin.mycelium"' <<< "${kept}"; then
 fi
 
 if ((after_landing)); then
-  if ! git merge-base --is-ancestor "${sha}" "${main}"; then
+  holds "${sha}" "${main}"
+  if ((!held)); then
     echo "merge-gate: ${sha:0:12} isn't on main, ${main:0:12}, so it's no landing" \
       "to take: name a commit main holds." >&2
     end_as 1
@@ -314,7 +351,8 @@ if ((after_landing)); then
   fi
   end_as 0
 fi
-if ! git merge-base --is-ancestor "${main}" "${sha}"; then
+holds "${main}" "${sha}"
+if ((!held)); then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
     "so what it merges into was never built. A train's tip whose checks" \
     "passed lands by merge-train.sh land, which lays its heads onto main" \
@@ -350,15 +388,44 @@ if ! printf '%s\n' 2.42 "${version}" | sort -C -t . -k 1,1n -k 2,2n; then
 fi
 scratch=$(mktemp -d)
 empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+# A commit's tree written out under the scratch folder, by an index
+# of its own there, and how the git that couldn't ended left in
+# `unwritten`.
+unwritten=0
+write_out() {
+  local commit=$1 index=${scratch}/$2 under=${scratch}/$3/
+  unwritten=0
+  GIT_INDEX_FILE="${index}" git read-tree "${commit}" || unwritten=$?
+  if ((!unwritten)); then
+    GIT_INDEX_FILE="${index}" GIT_ATTR_SOURCE="${empty_tree}" \
+      git -c core.symlinks=false checkout-index -a --prefix="${under}" || unwritten=$?
+  fi
+}
 # A tree git can't write out is the head's to mend, and no asking
-# again would change it: until the change after 7 December 2026 the
-# gate ended there as git did, which the train reads as no verdict.
-if ! GIT_INDEX_FILE="${scratch}/index" git read-tree "${sha}" \
-  || ! GIT_INDEX_FILE="${scratch}/index" GIT_ATTR_SOURCE="${empty_tree}" \
-    git -c core.symlinks=false checkout-index -a --prefix="${scratch}/tree/"; then
-  echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above, so" \
-    "main's rule can't read its counts and it doesn't merge: mend the path" \
-    "git names." >&2
+# again would change it, only where git writes main's own out beside
+# it: a disk that is full or a scratch folder gone fails for both and
+# says nothing of the head, nor does a git a signal stopped. Until
+# the change after 7 December 2026 the gate ended there as git did,
+# and until the one after that it refused the head whatever had
+# failed.
+write_out "${sha}" index tree
+if ((unwritten > 128)); then
+  echo "merge-gate: git was stopped writing ${sha:0:12}'s tree out, ending" \
+    "${unwritten}, so the gate judged nothing. Ask once more." >&2
+  exit 4
+fi
+if ((unwritten)); then
+  write_out "${main}" main-index main-tree
+  if ((unwritten)); then
+    echo "merge-gate: git can't write ${sha:0:12}'s tree out, nor main's own," \
+      "${main:0:12}, beside it, as it says above: that is this machine's to" \
+      "mend, the folder its scratch is made in first, and says nothing of" \
+      "the head, so the gate judged nothing." >&2
+    exit 4
+  fi
+  echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above," \
+    "where it wrote main's own, so main's rule can't read its counts and it" \
+    "doesn't merge: mend the path git names." >&2
   end_as 1
 fi
 rule=nix/counts.sh

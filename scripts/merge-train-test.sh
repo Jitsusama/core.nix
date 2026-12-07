@@ -1357,4 +1357,78 @@ if [[ ${said} != *"none of its 1 merges signed." ]]; then
   failed=1
 fi
 
+# Main carrying the gate itself, as mycelium's does, with no stand-in
+# around it: the train reads it off a pipe, and an end the gate didn't
+# choose is said as no verdict there too, where the cases above ran
+# the gate as a file under a stand-in.
+git checkout -q -b carried "${plain}"
+cp "${gate}" scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "the gate itself"
+carried=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+piped=$(adds "${carried}" piped)
+rode goes "riding ${piped:0:12}" "a train is made on a main that carries the gate itself" \
+  make "${piped}"
+off_a_pipe=$(made)
+pass "${off_a_pipe}"
+PATH="${work}/listless:${PATH}" rode refuses \
+  "the gate ended 4 without judging ${off_a_pipe:0:12}" \
+  "a tip git ended 1 for under the gate read off a pipe is said as not judged" \
+  land "${off_a_pipe}"
+if [[ ${said} != *"the tree can't be listed"*"so it judged nothing"* ]]; then
+  echo "FAIL and git's words stand above the gate's, and those above the" \
+    "train's: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${carried}" "and nothing lands"
+rode goes "main is now ${off_a_pipe:0:12}" \
+  "and it lands once git answers, on the yes the gate says off the pipe" land "${off_a_pipe}"
+if [[ ${said} != *"merge-gate: ${off_a_pipe:0:12} holds main"* ]]; then
+  echo "FAIL and the gate's yes of the tip is said as it lands: ${said}" >&2
+  failed=1
+fi
+
+# The yes is the line the gate says of the tip, not that it ended
+# well: a copy of main's gate that is empty, or cut short above its
+# first command, ends well having judged nothing, and until the change
+# after 7 December 2026 the train landed on that.
+git checkout -q -b voided "${off_a_pipe}"
+: > scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "no gate at all"
+voided=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+silent=$(adds "${voided}" silent)
+rode goes "riding ${silent:0:12}" "a train is made on a main whose gate is empty" \
+  make "${silent}"
+unsaid=$(made)
+pass "${unsaid}"
+rode refuses "the gate ended well without its yes of ${unsaid:0:12}" \
+  "a tip an empty gate ended well over doesn't land" land "${unsaid}"
+if [[ ${said} != *"land ${unsaid} again"* ]]; then
+  echo "FAIL and it is told to land the tip again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${voided}" "and nothing lands"
+# Nor is a yes said of another commit a yes of the tip. Made on main
+# as it is, which is where the empty gate left it.
+git fetch -q origin main
+git checkout -q -b misnamed FETCH_HEAD
+printf '%s\n' '#!/usr/bin/env bash' \
+  'echo "merge-gate: 000000000000 holds main and every check a merge waits for passed there."' \
+  > scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "a gate that says yes of another commit"
+misnamed=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+other=$(adds "${misnamed}" other-tip)
+rode goes "riding ${other:0:12}" "a train is made on a main whose gate names another commit" \
+  make "${other}"
+unnamed=$(made)
+pass "${unnamed}"
+rode refuses "the gate ended well without its yes of ${unnamed:0:12}" \
+  "a tip the gate said yes of another commit over doesn't land" land "${unnamed}"
+points refs/heads/main "${misnamed}" "and nothing lands"
+
 finish

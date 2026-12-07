@@ -116,7 +116,7 @@ asked_as() {
   local why=$1 said code=0
   shift
   said=$(bash "${gate}" "$@" 2>&1) || code=$?
-  if ((code == 0)) ||
+  if ((code != 1)) ||
     [[ ${said} != *"merge-gate.sh SHA, or merge-gate.sh --after SHA; or ask for the checks by"* ]]; then
     echo "FAIL ${why}: it said, with ${code}: ${said}" >&2
     failed=1
@@ -168,7 +168,7 @@ asked_as "--asks behind its own --after is refused" --asks --after --asks
 sed '/^after=(/,/^)/{/^  /d;}' "${gate}" > "${work}/emptied.sh"
 code=0
 said=$(bash "${work}/emptied.sh" --asks --after 2>&1) || code=$?
-if ((code == 0)) || [[ ${said} != *"merge-gate: the gate names no check"* ]]; then
+if ((code != 1)) || [[ ${said} != *"merge-gate: the gate names no check"* ]]; then
   echo "FAIL a gate whose list is empty says so rather than name nothing:" \
     "it said, with ${code}: ${said}" >&2
   failed=1
@@ -509,10 +509,10 @@ adds() {
 remade() {
   local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
   said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
-  said_last=${said}
-  ended_last=${code}
+  said_last=${said} ended_last=${code}
   local did=merges
   ((code == 0)) || did=refuses
+  ((code == 0 || code == 1 || code == 3)) || did="ends ${code}"
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
     echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
     failed=1

@@ -539,14 +539,17 @@ land_train() {
     only+=" knows of those merges is their headers, which anyone who can"
     only+=" push a branch can write."
   fi
-  local refused=0
+  # What the gate says of the tip is kept as well as how it ended, and
+  # said on as it was.
+  local refused=0 gate_said=""
   if [[ -n ${passed_at} ]]; then
-    git show "${main_ref}:scripts/merge-gate.sh" |
-      bash -s -- --remade "${passed_at}" "${tip}" || refused=$?
+    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" |
+      bash -s -- --remade "${passed_at}" "${tip}") || refused=$?
   else
-    git show "${main_ref}:scripts/merge-gate.sh" | bash -s -- "${tip}" ||
+    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" | bash -s -- "${tip}") ||
       refused=$?
   fi
+  [[ -z ${gate_said} ]] || printf '%s\n' "${gate_said}"
   # The gate's refusals end 1 or 3. Any other end is no verdict: git
   # failed under it, or it was stopped, or main's copy of it couldn't
   # be read. Until the change after 7 December 2026 that was read as
@@ -557,6 +560,19 @@ land_train() {
     echo "merge-train: the gate ended ${refused} without judging ${tip:0:12}," \
       "so nothing landed, and nothing is said of its checks. What stopped" \
       "it is said above: land ${passed_at:-${tip}} again." >&2
+    exit 1
+  fi
+  # The gate's yes is the line it says of the tip, that it holds main,
+  # and ending well is no yes without it: a copy of main's gate that
+  # is empty, or cut short above its first command, ends well having
+  # judged nothing, and until the second change after 7 December 2026
+  # the train landed on that.
+  if ((!refused)) && ! grep -q "^merge-gate: ${tip:0:12} holds main" <<< "${gate_said}"; then
+    echo "merge-train: the gate ended well without its yes of ${tip:0:12}, the" \
+      "line saying it holds main, so nothing landed, and nothing is said of" \
+      "its checks: land ${passed_at:-${tip}} again. Where it says so twice," \
+      "main's copy of scripts/merge-gate.sh is no gate, and main is mended" \
+      "first." >&2
     exit 1
   fi
   if ((refused)); then
