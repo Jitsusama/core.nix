@@ -830,6 +830,14 @@ fn a_folder_the_kernel_didnt_keep_as_set_is_put_back_and_refused() {
     let why = kept_shared(&folder, group, unset).expect_err("refused");
     assert_eq!(why, rustix::io::Errno::PERM.to_string());
     assert_eq!(open_to(&below), 0o700, "and nothing of it changed");
+    // One the guards leave is never set at all.
+    let asked = std::cell::Cell::new(false);
+    let never = |_: Mode| {
+        asked.set(true);
+        Ok(())
+    };
+    assert_eq!(kept_shared(&folder, group + 1, never), Ok(()));
+    assert!(!asked.get(), "a folder of another group is left unasked");
 }
 
 /// What skiff says in its own facts of the runs it takes for the
