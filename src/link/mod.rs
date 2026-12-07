@@ -29111,9 +29111,9 @@ mod tests {
             handed_next(&mut said).await.is_taken_back(),
             "hands dropped from a lend that reads takes it back"
         );
-        // The looks go on and the machine links again: why is the
-        // lender's to say once, not each look's nor each link-up's.
-        tokio::time::sleep(Duration::from_millis(60)).await;
+        // The machine links again beside the first, whose looks go on:
+        // why is the lender's to say once, not each look's nor each
+        // link-up's.
         let (saying, mut said_again) = mpsc::unbounded_channel();
         let _again = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
         assert!(

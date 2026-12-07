@@ -1602,7 +1602,7 @@ fn a_hand_answers_what_it_changed_of_what_stood() {
     assert_eq!(
         taken_back(),
         Heard::NoneAgain,
-        "which its node says, so a take-back after adds no word"
+        "which it says, so a take-back after adds no word"
     );
     let reads_a_file = Lender::new(
         folder.path().join("lend.json"),
@@ -1616,6 +1616,71 @@ fn a_hand_answers_what_it_changed_of_what_stood() {
             Heard::NoLend { stood: false, .. }
         ),
         "one that reads its file is handed nothing"
+    );
+    // It says each in the log itself, in the hand's turn: a lender no
+    // node told who hands it names nobody.
+    let said = |words: &str| said_of(words).len();
+    assert_eq!(
+        (
+            said("its lender handed this machine a lend of its own, so its sessions' calls go"),
+            said("its lender took back the lend it handed this machine, so it holds none and"),
+            said("its lender hands this machine no lend of its own, so it borrows each from"),
+            said("what its lender handed this machine isn't a lend, so it holds none and"),
+        ),
+        (2, 1, 1, 1),
+        "{:?}",
+        crate::lines::said()
+    );
+}
+
+// A hand that found its lend lapsed said, as it took the word, that no
+// word of it had come since.
+#[test]
+fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(Duration::ZERO);
+    handed.sees("osprey", || true);
+    let lend = || hands(&relay, "Bearer handed-key");
+    let (anew, lapsed) = ("handed this machine a lend of its own", "had lapsed");
+    let until_now = || {
+        said_of(
+            "had lapsed, with no word of it from osprey until now, so it held none and \
+             borrowed each from osprey",
+        )
+        .len()
+    };
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    assert_eq!(
+        handed.heard(lend()),
+        Heard::Lend,
+        "one that stands no time has lapsed as the next comes, which is a lend anew"
+    );
+    assert_eq!(until_now(), 1, "said by the hand that found it");
+    assert_eq!(
+        handed.heard(Hands::taken_back()),
+        Heard::NoneAgain,
+        "a take-back that finds it lapsed says that, and no more"
+    );
+    assert_eq!(until_now(), 2);
+    assert!(
+        said_of("has lapsed, with no word of it from osprey since").is_empty(),
+        "no hand says there was no word since: it is the word"
+    );
+    let said = crate::lines::said();
+    let order: Vec<&str> = said
+        .iter()
+        .filter_map(|line| [anew, lapsed].into_iter().find(|words| line.contains(words)))
+        .collect();
+    assert_eq!(
+        order,
+        [anew, lapsed, anew, lapsed],
+        "each said before the word of what the hand changed"
     );
 }
 
