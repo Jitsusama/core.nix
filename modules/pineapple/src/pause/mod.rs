@@ -218,12 +218,12 @@ pub fn stop(
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
     let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
-        failed.push(couldnt("list agents' timers", &why));
+        failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
     let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
         |why| {
-            failed.push(couldnt("list agents' work", why.why()));
+            failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
         },
         |work| work.into_iter().map(|unit| unit.id).collect(),

@@ -612,8 +612,9 @@ fn a_stop_that_cannot_list_agents_work_says_so() {
     assert_eq!(
         pause::said("stopping", &took, Some(3)),
         "stopping 3 sessions on here and mac; here couldn't list agents' timers: refused \
-         here, couldn't list agents' work: refused here",
-        "Joel is told what wasn't paused"
+         here, so none is stopped until a look lists them, couldn't list agents' work: \
+         refused here, so none is frozen until a look lists it",
+        "Joel is told what wasn't paused, and that none of it is"
     );
     let _ = fs::remove_dir_all(&state);
 }

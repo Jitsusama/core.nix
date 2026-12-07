@@ -166,9 +166,10 @@ fn a_look_after_a_stop_that_listed_nothing_says_nothing_of_theirs_is_held() {
         took[0].failed,
         [
             "couldn't list agents' work: systemd named the running units, and showing them \
-          all got no answer in 6 s"
+          all got no answer in 6 s, so none is frozen until a look lists it"
         ],
-        "the stop says it couldn't list agents' work, in words that count no units"
+        "the stop says it couldn't list agents' work, in words that count no units, and \
+         that it froze none"
     );
     here.units.push(running("work-9-9.scope", "jobs.slice"));
     let look = tended(&plan(), &state, 2, &mut here);
@@ -208,6 +209,27 @@ fn a_look_after_a_stop_that_listed_nothing_says_nothing_of_theirs_is_held() {
         "and so it is told of timers, where the record names none of those either"
     );
     let _ = fs::remove_dir_all(&state);
+    // A systemd that gives neither list an answer, at the stop and after.
+    let state = scratch("unanswered-both-at-stop");
+    let mut here = machine();
+    here.refusal = Some("no answer in 6 s");
+    here.refusing = Some("list-units");
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        whys(&look),
+        [
+            "couldn't list agents' work: no answer in 6 s, so agents' work, if any, runs \
+             on, the stop's record naming none to freeze again; it is listed again at each \
+             look",
+            "couldn't list agents' timers: no answer in 6 s, so agents' timers, if any, \
+             run on, the stop's record naming none to stop again; they are listed again at \
+             each look"
+        ],
+        "and so it is where systemd gave the lists no answer: nothing is told as what \
+         the stop froze or stopped and isn't held again, since it held nothing"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -233,9 +255,9 @@ fn a_freeze_refused_whose_show_fails_is_told_with_what_each_said() {
     let _ = fs::remove_dir_all(&state);
 }
 
-/// The fake machine, with `unit` shown as it was before each freeze or
-/// thaw of it, though systemctl said nothing of it: as a unit the jobs
-/// sorter thawed, which systemd goes on showing as it last set it.
+/// The fake machine, with `unit` shown after each freeze or thaw as
+/// what wasn't asked of it, though systemctl said nothing of it: work
+/// systemd doesn't show as asked and gave no word of.
 struct Unmoved {
     machine: Machine,
     unit: &'static str,
