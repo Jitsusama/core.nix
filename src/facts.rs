@@ -209,6 +209,7 @@ pub struct Machine {
     /// When it was measured, as an RFC 3339 time.
     pub measured_at: String,
     /// Whether it takes work.
+    #[serde(deserialize_with = "state_known_here")]
     pub state: Readiness,
     /// Its operating system, as it names itself, such as "NixOS 26.11
     /// (Zokor)" or "macOS 26.1".
@@ -695,6 +696,46 @@ pub enum Readiness {
     /// but nothing is wrong, so it is never read as lost. Its machine's
     /// [`Machine::stopped`] says since when and what said so.
     Stopped,
+}
+
+/// How many states unknown to this build are said in one run
+/// ([`state_known_here`]), so another machine's words can't fill the log.
+const UNKNOWN_STATES_SAID: usize = 8;
+
+/// The state a machine says, where this build knows the word. One it
+/// doesn't reads as out of reach, the nearest a reader can act on: no
+/// work goes there and nothing is read as lost. It is said once a word
+/// in a run, for at most [`UNKNOWN_STATES_SAID`] words, each cut to
+/// 32 characters.
+///
+/// A node and the program beside it differ by days on every machine,
+/// since a take moves the node and a switch moves the program. Read
+/// strictly, one machine in a state the older of the two didn't know
+/// cost it every machine in the answer: on 7 December a program older
+/// than `stopped` read none once one read so, and run asks were placed
+/// blind for 55 minutes.
+fn state_known_here<'de, D>(from: D) -> Result<Readiness, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let word = String::deserialize(from)?;
+    let known: Result<Readiness, serde::de::value::Error> =
+        Readiness::deserialize(serde::de::value::StrDeserializer::new(&word));
+    Ok(known.unwrap_or_else(|_| {
+        let word: String = word.chars().take(32).collect();
+        let mut said = SAID
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if said.len() < UNKNOWN_STATES_SAID && !said.contains(&word) {
+            said!(
+                "a machine's state reads `{word}`, which this build doesn't know, so it is \
+                 taken as out of reach"
+            );
+            said.push(word);
+        }
+        Readiness::Unreachable
+    }))
 }
 
 /// Since when, and on whose word, a machine reads [`Readiness::Stopped`]:
