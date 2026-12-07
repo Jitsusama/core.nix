@@ -11,7 +11,7 @@ use pineapple::pause::{self, Plan, Runs, Tending};
 
 use super::reach::joining;
 use super::standing::{Blocked, tended};
-use super::{FORKS, Machine, json, machine, plan, running, scratch};
+use super::{FORKS, Machine, asked_with, json, machine, plan, running, scratch};
 
 const FROZEN_AGAIN: &str = "none of agents' work systemd lists as running is left unfrozen";
 const TIMERS_STOPPED: &str = "none of agents' timers is left running";
@@ -229,6 +229,13 @@ fn two_stops_asking_in_one_look_never_tell_a_realm_as_refused_and_as_open() {
                     .all(|(line, says)| line.starts_with(says)),
             "both stops ask in the one look, and the journal says of the realm only \
              {says:?}: {told:?}"
+        );
+        let asks = |of: &str| asked_with(&here, &format!("mycelium starts {of}")).len();
+        assert!(
+            asks("list") >= lists.len() && asks("stop") >= holds.len(),
+            "each answer the row gives its node is one an ask of the look read, so the \
+             later stop's ask is among them: {:?}",
+            here.asked
         );
         let kept = ["stop-all-1", "stop-all-2"].iter().any(|id| {
             let starts = &json(&state.join(format!("paused/{id}.json")))["starts"];
