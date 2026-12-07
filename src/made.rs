@@ -144,7 +144,7 @@ impl Via {
                      sandbox-1={{\"reach\":[\"world\"]}}"
                 )
             })?;
-        let said: ViaSaid = serde_json::from_str(marks)
+        let said: ViaSaid = crate::declared::whole(|| serde_json::from_str(marks))
             .map_err(|error| format!("the marks of {place} don't read: {error}"))?;
         if let Some(why) = said.costs.as_ref().and_then(Costs::unsound) {
             return Err(format!("the costs of {place} don't read: {why}"));

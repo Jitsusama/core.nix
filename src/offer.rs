@@ -166,7 +166,7 @@ pub async fn asked(program: &str) -> Result<Vec<Offer>, String> {
 pub fn read(program: &str, text: &str) -> Result<Vec<Offer>, String> {
     let mut offers: Vec<Offer> = Vec::new();
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let said: Said = serde_json::from_str(line)
+        let said: Said = crate::declared::whole(|| serde_json::from_str(line))
             .map_err(|error| format!("{program} offered {line}, which isn't an offer: {error}"))?;
         if let Some(why) = unsound(&said) {
             return Err(format!("{program} offered {line}, but {why}"));

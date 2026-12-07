@@ -10318,7 +10318,9 @@ impl<S: Store> Shared<S> {
             }
             Err(error) => return unread(error.to_string()),
         };
-        match serde_json::from_slice(&text) {
+        // Whole or not at all, as every read of a machine's own file
+        // is ([`crate::declared::whole`]).
+        match crate::declared::whole(|| serde_json::from_slice(&text)) {
             Ok(declared) => Ok(Some(declared)),
             Err(_) => unread("it stands, and a read of it gave no declaration".to_owned()),
         }

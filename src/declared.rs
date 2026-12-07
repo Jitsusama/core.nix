@@ -944,7 +944,7 @@ where
         let known = Outlives::deserialize(word).ok();
         if known.is_none() {
             let reads = "is left out, so it reads as not outliving it";
-            crate::facts::passed_over("what a machine outlives", word, reads);
+            pass_over("what a machine outlives", word, reads);
         }
         known
     };
@@ -962,7 +962,7 @@ where
 {
     let said = serde_json::Value::deserialize(said)?;
     Ok(Effect::deserialize(&said).unwrap_or_else(|_| {
-        crate::facts::passed_over("how hard a taint refuses", &said, "reads as never");
+        pass_over("how hard a taint refuses", &said, "reads as never");
         Effect::Never
     }))
 }
@@ -980,7 +980,7 @@ where
     for probe in said.values() {
         if let Probe::Other(probe) = probe {
             let reads = "is kept as said, so its network reads as its machine says it reached";
-            crate::facts::passed_over("a network's probe", &kind_of(probe), reads);
+            pass_over("a network's probe", &kind_of(probe), reads);
         }
     }
     Ok(said)
@@ -994,31 +994,74 @@ fn kind_of(probe: &serde_json::Value) -> serde_json::Value {
         .map_or_else(|| probe.clone(), |kind| kind.as_str().into())
 }
 
-/// What a machine's own configuration `said` holds that a reader
-/// elsewhere would pass over, and the word it is said in: something it
-/// outlives, how hard a taint refuses, or a network's probe by its
-/// kind, the first this build doesn't know.
-fn passed_over_elsewhere(said: &serde_json::Value) -> Option<(&'static str, serde_json::Value)> {
-    let listed = |key: &str| said[key].as_array().into_iter().flatten();
-    let outlived = |word: &&serde_json::Value| Outlives::deserialize(*word).is_err();
-    if let Some(word) = listed("outlives").find(outlived) {
-        return Some(("something it outlives", word.clone()));
+/// Whether the read under way on this thread is one made whole
+/// ([`whole`]), and the first word it came to that a reader elsewhere
+/// passes over.
+#[derive(Default)]
+enum Whole {
+    /// It isn't: such a word is passed over.
+    #[default]
+    Not,
+    /// It is, and has come to no such word.
+    Clean,
+    /// It is, and came to this, said in this word.
+    Came(&'static str, serde_json::Value),
+}
+
+thread_local! {
+    /// What the read under way on this thread is.
+    static WHOLE: std::cell::RefCell<Whole> = const { std::cell::RefCell::new(Whole::Not) };
+}
+
+/// Reads with `read` what is this machine's own to say, whole or not
+/// at all: its configuration file, a word of its person's, what a
+/// provider's program offers. A word of what a machine declares that
+/// a reader of another machine's passes over (something it outlives,
+/// how hard a taint refuses, a network's probe) refuses the read
+/// here, since whoever wrote it can mend it once told which word, and
+/// a machine that half reads its own configuration runs on what
+/// nobody wrote. It is the one read asked, so no shape the read takes
+/// is missed by it.
+///
+/// # Errors
+///
+/// When `read` fails, saying why, or came to such a word, naming it.
+pub fn whole<T, E: std::fmt::Display>(read: impl FnOnce() -> Result<T, E>) -> Result<T, String> {
+    /// Puts back what was under way before, however the read ends.
+    struct Before(Whole);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            WHOLE.with(|whole| *whole.borrow_mut() = std::mem::take(&mut self.0));
+        }
     }
-    let refuses = |effect: &&serde_json::Value| Effect::deserialize(*effect).is_err();
-    let mut effects = listed("taints").filter_map(|taint| taint.get("effect"));
-    if let Some(effect) = effects.find(refuses) {
-        return Some(("how hard a taint refuses", effect.clone()));
+    let before = Before(WHOLE.with(|whole| whole.replace(Whole::Clean)));
+    let answer = read();
+    let came = WHOLE.with(std::cell::RefCell::take);
+    drop(before);
+    match came {
+        Whole::Came(what, word) => Err(format!(
+            "this build doesn't read {what} said as {}",
+            crate::facts::shown(&word)
+        )),
+        Whole::Not | Whole::Clean => answer.map_err(|error| error.to_string()),
     }
-    let mut probes = (said["probes"].as_object().into_iter().flatten()).map(|(_, probe)| probe);
-    let read = |probe: &&serde_json::Value| {
-        matches!(
-            Probe::deserialize(*probe),
-            Ok(Probe::Connect(_) | Probe::Run(_))
-        )
-    };
-    probes
-        .find(|probe| !read(probe))
-        .map(|probe| ("a network's probe", kind_of(probe)))
+}
+
+/// Passes over `word`, said for `what`, which this build doesn't know
+/// and `reads` so: told to the whole read under way on this thread,
+/// which it refuses ([`whole`]), and to the log otherwise
+/// ([`crate::facts::passed_over`]).
+fn pass_over(what: &'static str, word: &serde_json::Value, reads: &str) {
+    let whole = WHOLE.with(|whole| {
+        let mut whole = whole.borrow_mut();
+        if matches!(*whole, Whole::Clean) {
+            *whole = Whole::Came(what, word.clone());
+        }
+        !matches!(*whole, Whole::Not)
+    });
+    if !whole {
+        crate::facts::passed_over(what, word, reads);
+    }
 }
 
 /// What the configuration at `file` declares, or nothing known where it
@@ -1026,8 +1069,7 @@ fn passed_over_elsewhere(said: &serde_json::Value) -> Option<(&'static str, serd
 /// of, since its configuration meant to say something, as is each part
 /// of its ceiling that isn't ([`Lively::misshapen`]), naming the file.
 /// A word a reader elsewhere passes over is such a shape here
-/// ([`passed_over_elsewhere`]): a machine's own file is read whole or
-/// not at all.
+/// ([`whole`]): a machine's own file is read whole or not at all.
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
     let text = match fs::read(file) {
@@ -1038,18 +1080,9 @@ pub fn read(file: &Path) -> Option<Declared> {
             return None;
         }
     };
-    let whole = serde_json::from_slice::<serde_json::Value>(&text).ok();
-    if let Some((what, word)) = whole.as_ref().and_then(passed_over_elsewhere) {
-        said!(
-            "what {} declares isn't read: this build doesn't know {what} said as {}",
-            file.display(),
-            crate::facts::shown(&word)
-        );
-        return None;
-    }
-    let declared: Declared = serde_json::from_slice(&text)
-        .inspect_err(|error| {
-            said!("what {} declares isn't read: {error}", file.display());
+    let declared: Declared = whole(|| serde_json::from_slice(&text))
+        .inspect_err(|why| {
+            said!("what {} declares isn't read: {why}", file.display());
         })
         .ok()?;
     for line in declared
