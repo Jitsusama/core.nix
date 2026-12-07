@@ -2429,6 +2429,8 @@ mod tests {
             (r#""lacks":"tool_gateway""#, "names that aren't plain"),
             (r#""lacks":["delta"]"#, "a list"),
             (r#""lacks":7"#, "a number"),
+            (r#""lacks":true"#, "a yes or no"),
+            (r#""lacks":{"names":"delta"}"#, "a map"),
             (r#""lacks":"delta delta""#, "a name twice"),
             (r#""lacks":"a b c d e f g h i""#, "more than eight names"),
             (long.as_str(), "a name of more than twenty-four letters"),
@@ -2466,6 +2468,78 @@ mod tests {
             lines_of_what_a_room_lacks(),
             told,
             "a way already told is told no more"
+        );
+    }
+
+    // Our council on what a room lacks (2026-12-07): telling each way
+    // apart made sixteen of them, ten of a record and six heard, over
+    // one list of eight lines an hour, so the ninth told in an hour
+    // was dropped unsaid, and an unread `lacks` has no other sign.
+    // Each has its line, whatever was told before it.
+    #[test]
+    fn every_way_a_lacks_goes_unread_has_its_line_in_the_one_hour() {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let hears = |lacks: serde_json::Value| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks"] = lacks;
+            let heard: Room = serde_json::from_value(told).expect("a room still");
+            heard.lacks
+        };
+        let long = "d".repeat(25);
+        let mut told = Vec::new();
+        for (heard, how) in [
+            (
+                serde_json::json!(["delta", "Git Hub"]),
+                "names that aren't plain",
+            ),
+            (serde_json::json!(7), "what is no list of names"),
+            (serde_json::json!(["delta", "delta"]), "a name twice"),
+            (
+                serde_json::json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]),
+                "more than eight names",
+            ),
+            (
+                serde_json::json!([long]),
+                "a name of more than twenty-four letters",
+            ),
+            (
+                serde_json::json!(["folder"]),
+                "a name kept for a key of the node's own",
+            ),
+        ] {
+            assert_eq!(hears(heard), None);
+            told.push(unread_as(&format!("heard from another node as {how}")));
+        }
+        let long = format!(r#""lacks":"{long}""#);
+        for (written, how) in [
+            (r#""lacks":"tool_gateway""#, "names that aren't plain"),
+            (r#""lacks":["delta"]"#, "a list"),
+            (r#""lacks":7"#, "a number"),
+            (r#""lacks":true"#, "a yes or no"),
+            (r#""lacks":{"names":"delta"}"#, "a map"),
+            (r#""lacks":"delta delta""#, "a name twice"),
+            (r#""lacks":"a b c d e f g h i""#, "more than eight names"),
+            (long.as_str(), "a name of more than twenty-four letters"),
+            (
+                r#""lacks":"github folder""#,
+                "a name kept for a key of the node's own",
+            ),
+            (
+                r#""lacks":"delta","lacks":"delta""#,
+                "a part that doesn't read",
+            ),
+        ] {
+            assert_eq!(
+                room_with("lacks", written).and_then(|room| room.lacks),
+                None
+            );
+            told.push(unread_as(&format!("said as {how}")));
+        }
+        assert_eq!(told.len(), 16, "the ways there are");
+        assert_eq!(
+            lines_of_what_a_room_lacks(),
+            told,
+            "each way is told, the sixteenth as the first"
         );
     }
 

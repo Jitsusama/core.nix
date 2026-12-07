@@ -2289,7 +2289,7 @@ mod tests {
 
     #[test]
     fn states_unknown_here_are_said_once_each_eight_an_hour_and_again_the_next() {
-        let mut said = UnknownStates::new();
+        let mut said = UnknownStates::new(UNKNOWN_STATES_SAID);
         let began = std::time::Instant::now();
         let within = began + std::time::Duration::from_secs(3599);
         let shown: Vec<String> = (0..=UNKNOWN_STATES_SAID)
@@ -2321,10 +2321,12 @@ mod tests {
     // writes in its queue's record can go unread in more ways than
     // the hour's eight lines, and it spent them from the list a
     // machine's unknown state is told by, so a record cycling its
-    // shapes left none for the line that list is for.
+    // shapes left none for the line that list is for. Its own list
+    // then held eight lines for sixteen ways, so the ninth way went
+    // unsaid: it holds as many as the ways there are.
     #[test]
     fn what_is_said_unread_spends_none_of_the_lines_an_unknown_state_has() {
-        for way in 0..UNKNOWN_STATES_SAID + 2 {
+        for way in 0..UNREAD_WAYS_SAID + 2 {
             unread(
                 "what a room lacks",
                 &format!("was said as way {way}"),
@@ -2343,8 +2345,8 @@ mod tests {
                 of("what a room lacks"),
                 of("a machine's state was said as `resting`")
             ),
-            (UNKNOWN_STATES_SAID, 1),
-            "what is unread has eight lines an hour of its own, and a state unknown \
+            (UNREAD_WAYS_SAID, 1),
+            "what is unread has sixteen lines an hour of its own, and a state unknown \
              here is still told: {said:?}"
         );
     }

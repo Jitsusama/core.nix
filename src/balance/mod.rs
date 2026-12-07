@@ -931,8 +931,8 @@ mod tests {
             (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
             (
                 &json!(
-                    "its room says a session there would lack delta (tolerate \
-                     lacks-delta; no run is kept off)"
+                    "its room says a session there would lack delta (key lacks-delta); \
+                     no run is kept off"
                 ),
                 &json!("lacks-delta"),
                 &json!(true)

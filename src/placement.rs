@@ -3448,11 +3448,12 @@ pub(crate) mod tests {
             vec![Taint {
                 key: "lacks-github".to_owned(),
                 effect: Effect::Never,
-                why: "its room says a session there would lack github (tolerate \
-                      lacks-github; no run is kept off)"
+                why: "its room says a session there would lack github (key \
+                      lacks-github); no run is kept off"
                     .to_owned(),
             }],
-            "one thing lacked is said alone"
+            "one thing lacked is said alone, its key named and nothing urged: an agent \
+             told to tolerate the key would land a session that fails"
         );
         let lone = [skiff.clone()];
         assert_eq!(
@@ -3515,14 +3516,80 @@ pub(crate) mod tests {
                 .max()
         };
         let eight: Vec<String> = (0..8).map(|at| format!("{at}{}", "x".repeat(23))).collect();
+        let most = crate::balance::MOST_WHY_CHARS;
+        // A fixture that laid no taint would say none, which is under
+        // any bound.
         assert!(
-            longest(&eight) <= Some(crate::balance::MOST_WHY_CHARS),
+            longest(&eight).is_some_and(|longest| longest <= most),
             "eight names of twenty-four letters each say a why kept whole: {:?}",
             longest(&eight)
         );
+        assert_eq!(
+            longest(&["x".repeat(23)]),
+            Some(most),
+            "and one name of twenty-three letters does alone, to the letter"
+        );
+        assert_eq!(
+            longest(&["x".repeat(24)]),
+            Some(most + 2),
+            "one of twenty-four is cut, by its last two letters"
+        );
+    }
+
+    // Our council on what a room lacks (2026-12-07): a start a room was
+    // woken for waited for the room to be handed what it lacks though
+    // something no feed mends refused it too, so it waited a quarter of
+    // an hour for a refusal that was certain.
+    #[test]
+    fn only_what_a_room_lacks_alone_is_worth_a_starts_wait() {
+        let mut skiff = machine("skiff", "linux", 30, &[]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let work = needing(vec![Need::Machine("skiff".to_owned())]);
+        let misses = |work: &Work, skiff: &Machine| match place(work, std::slice::from_ref(skiff)) {
+            Placement::Pending { misses } | Placement::Refused { misses } => misses,
+            Placement::Placed { .. } => Vec::new(),
+        };
+        let alone = |work: &Work, skiff: &Machine| {
+            kept_off_by_its_lacks_alone(work, skiff, &misses(work, skiff))
+        };
         assert!(
-            longest(&["x".repeat(20)]) <= Some(crate::balance::MOST_WHY_CHARS),
-            "and one name of twenty letters does alone"
+            alone(&work, &skiff),
+            "a room that lacks a thing, and refuses for nothing else, is worth waiting for"
+        );
+        let mut tolerant = work.clone();
+        tolerant.tolerates = vec!["lacks-delta".to_owned()];
+        assert!(
+            !alone(&tolerant, &skiff),
+            "work that tolerates the lack is kept off by nothing"
+        );
+        let mut needy = work.clone();
+        needy.needs.push(Need::Tool("a-tool-it-hasnt".to_owned()));
+        assert!(
+            !alone(&needy, &skiff),
+            "a need the room doesn't meet is mended by no feed"
+        );
+        let declares = |key: &str| {
+            let mut skiff = skiff.clone();
+            skiff.declared.as_mut().expect("declared").taints = vec![Taint {
+                key: key.to_owned(),
+                effect: Effect::Never,
+                why: "its own word".to_owned(),
+            }];
+            skiff
+        };
+        assert!(
+            !alone(&work, &declares(CORDONED)),
+            "nor is a taint it declares beside the lack"
+        );
+        assert!(
+            !alone(&work, &declares("lacks-delta")),
+            "nor one it declares under the room's own key: by source, never by key"
+        );
+        let mut fed = skiff.clone();
+        fed.room.as_mut().expect("a room").lacks = Some(Vec::new());
+        assert!(
+            !alone(&work, &fed),
+            "and a room that lacks nothing keeps nothing off"
         );
     }
 
