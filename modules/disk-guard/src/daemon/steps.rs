@@ -2,8 +2,8 @@
 //! it asks the rest, and what it resumes after a sleep.
 
 use super::hearing::spoken_for;
-use super::nix_garbage::Relist;
 use super::passes::{healthy_ends_rest, survey_spacing};
+use super::relist::Relist;
 use super::{Explained, Guard, Places, Rest, Senses, held_off, loaded, predicates};
 use crate::anchor::Dir;
 use crate::band::{Band, Thresholds};
@@ -97,7 +97,7 @@ impl Guard {
             collected_on: BTreeSet::new(),
             running: places.running.clone(),
             system_heard: false,
-            relist: Relist::No,
+            relist: Relist::default(),
             tried: BTreeSet::new(),
             stale_listing: false,
             refused: BTreeSet::new(),

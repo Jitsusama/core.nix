@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
-    attempt_confirming, breaks_at, clear_hold_of, fixed_forward, last_failed,
+    attempt_confirming, breaks_at, clear_hold_of, failed_while_held, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
     search, searches_in, settle, stands_unplaced, tell,
 };
@@ -997,7 +997,7 @@ impl<'a> Settler<'a> {
         }
         let unsettled = match attempt(world, state, newest, test) {
             Outcome::Passed => return self.let_go(test, || self.passed(test, newest)),
-            Outcome::Failed => return self.let_go(test, || self.failed_again(test, newest)),
+            Outcome::Failed => return self.failed_at_newest(test, newest),
             Outcome::Flaky => "it failed there and then passed",
             Outcome::Unsent => "no builder took it",
             Outcome::Stalled => "it was stopped twice before it ended",
@@ -1014,6 +1014,19 @@ impl<'a> Settler<'a> {
             ),
         );
         self.let_go(test, || Ok(()))
+    }
+
+    /// Keep that `test`, held, failed at `newest`, and let its job go.
+    /// The failure is written to the hold, or owed where the write is
+    /// taken or the net leaves, as a round's is (`failed_while_held`).
+    /// Until 7 December the run waited for the write, half an hour or
+    /// more behind a settle, with its failure kept nowhere but its job:
+    /// a round's pass at an older head could take the write first and
+    /// clear the hold, and a net that left meanwhile owed nothing. One
+    /// whose write fails keeps its job, to be taken up again.
+    fn failed_at_newest(&self, test: &str, newest: &str) -> Result<(), String> {
+        failed_while_held(self.state, self, test, newest)?;
+        self.state.settled(test)
     }
 
     /// Clear the hold on `test`, whose run at `newest` passed, as the
