@@ -819,7 +819,7 @@ impl Modes {
             }
             (_, KeyCode::Char(':')) if plain => {
                 self.mode = Mode::Command(String::new());
-                self.note = Some(menu(""));
+                self.note = Some(menu("", false));
                 vec![]
             }
             (_, KeyCode::Char(sought @ ('/' | '?' | 'n' | 'N'))) if plain => {
@@ -877,7 +877,7 @@ impl Modes {
             _ => {}
         }
         self.note = match &self.mode {
-            Mode::Command(typed) => Some(menu(typed)),
+            Mode::Command(typed) => Some(menu(typed, self.over.is_some())),
             _ => None,
         };
         vec![]
@@ -1020,7 +1020,12 @@ impl Modes {
             // nothing, ever.
             (_, KeyCode::Esc) => return vec![],
             (Some('g'), KeyCode::Char('g')) if plain => row(i32::MIN),
-            (Some('Z'), KeyCode::Char('Z')) if plain => return self.unlisted(Mode::Normal),
+            (Some('Z'), KeyCode::Char('Z')) if plain => {
+                // Held, it would go on to close the window, which the
+                // same pair closes once no finder floats.
+                self.asked = Some((KeyCode::Char('Z'), now, Pressed::Once));
+                return self.unlisted(Mode::Normal);
+            }
             (Some(pair), code) => {
                 let not_here = format!("{pair} {} not here", named(code, control, plain));
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
@@ -1086,7 +1091,7 @@ impl Modes {
         match key {
             ':' => {
                 self.over = Some(typed);
-                self.note = Some(menu(""));
+                self.note = Some(menu("", true));
                 self.unlisted(Mode::Command(String::new()))
             }
             '/' | '?' => {
@@ -1129,15 +1134,22 @@ fn parts(words: &[&str]) -> Vec<String> {
 /// The commands that could finish what's typed, each by what it does:
 /// the command line's menu, said at the line's right. A command with
 /// two names is listed by the shorter that still could, so the menu
-/// says each thing the line can do once.
-fn menu(typed: &str) -> Vec<String> {
+/// says each thing the line can do once. Over the finder's list the
+/// one that closes says it closes the finder, since the same words in
+/// normal close the window.
+fn menu(typed: &str, over: bool) -> Vec<String> {
     let typed = typed.trim();
     let mut listed: Vec<&Does> = Vec::new();
     let mut offered = Vec::new();
     for (name, does, done) in &COMMANDS {
         if name.starts_with(typed) && !listed.contains(&done) {
             listed.push(done);
-            offered.push(format!("{name} {does}"));
+            let the_finder = if over && *done == Does::Leave {
+                " the finder"
+            } else {
+                ""
+            };
+            offered.push(format!("{name} {does}{the_finder}"));
         }
     }
     if offered.is_empty() {
@@ -2015,6 +2027,20 @@ mod tests {
         ];
         let steps = [Step::By(3), Step::By(-3), Step::Pages(6), Step::Pages(-6)];
         assert_eq!(pressed(&mut modes, &counted), steps.map(Does::Choose));
+        // One before a key that goes a row, or round the list, goes
+        // that many.
+        let by_count = [
+            (letter('n'), Step::Round(2)),
+            (letter('N'), Step::Round(-2)),
+            (key(KeyCode::Down, NONE), Step::By(2)),
+            (key(KeyCode::Up, NONE), Step::By(-2)),
+            (key(KeyCode::Char('n'), CONTROL), Step::By(2)),
+            (key(KeyCode::Char('k'), CONTROL), Step::By(-2)),
+        ];
+        for (moves, step) in by_count {
+            let twice = [letter('2'), moves];
+            assert_eq!(pressed(&mut modes, &twice), [Does::Choose(step)]);
+        }
         // A count before G or g g names a row, and waits with the g.
         assert_eq!(
             pressed(&mut modes, &[letter('4'), letter('G')]),
@@ -2102,11 +2128,16 @@ mod tests {
         assert_eq!(noted(&modes), ["Z"]);
         assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
-        // So does :q, where the same line in normal closes the window.
+        // So does :q, where the same line in normal closes the window,
+        // and the line says which of the two it closes here.
         let mut modes = list();
         assert_eq!(pressed(&mut modes, &[letter(':')]), []);
         assert_eq!(modes.under(), Some("ga"), "the list left with the line");
-        assert_eq!(noted(&modes), ["q closes", "noh unlights"]);
+        assert_eq!(noted(&modes), ["q closes the finder", "noh unlights"]);
+        pressed(&mut modes, &[letter('q'), letter('u')]);
+        assert_eq!(noted(&modes), ["quit closes the finder"]);
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         let quit = [letter('q'), key(KeyCode::Enter, NONE)];
         assert_eq!(pressed(&mut modes, &quit), [], ":q closed the window");
         assert_eq!(modes.mode, Mode::Normal, ":q left the finder up");
@@ -2132,6 +2163,71 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
         assert_eq!(noted(&modes), ["no command x", ":q closes"]);
         assert_eq!(modes.mode, listed, "a command nobody knows left the list");
+    }
+
+    #[test]
+    fn a_key_that_closed_the_finder_or_ran_a_command_over_it_does_no_more_held() {
+        let list = || {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+            modes
+        };
+        let enter = key(KeyCode::Enter, NONE);
+        // Z Z closes the finder, and the same pair in normal closes
+        // the window; Return runs a command over the list, and in the
+        // list opens the cell chosen, or in normal gives the cell the
+        // keys. Held, each repeats a fifth of a second on, then fast.
+        let closes = [("Z", letter('Z')), (":q", enter.clone()), (":noh", enter)];
+        for (typed, last) in closes {
+            let mut modes = list();
+            let before: Vec<Event> = typed.chars().map(letter).collect();
+            pressed(&mut modes, &before);
+            let done = Instant::now();
+            modes.take(&last, pi(), done);
+            let rests = if typed == ":noh" {
+                Mode::Listed("g".to_owned())
+            } else {
+                Mode::Normal
+            };
+            assert_eq!(modes.mode, rests, "{typed}");
+            let mut at = done;
+            for wait in [200, 25, 25] {
+                at += Duration::from_millis(wait);
+                assert!(modes.still_held(&last, at), "{typed} held went on");
+            }
+            // Pressed anew, it's a key like any.
+            let anew = at + Duration::from_secs(1);
+            assert!(!modes.still_held(&last, anew), "{typed} anew was held");
+        }
+        // And Z Z pressed anew closes the window, as it does in normal.
+        let mut modes = list();
+        pressed(&mut modes, &[letter('Z'), letter('Z')]);
+        let anew = Instant::now() + Duration::from_secs(1);
+        let pair = [letter('Z'), letter('Z')];
+        let held: Vec<bool> = pair.iter().map(|key| modes.still_held(key, anew)).collect();
+        assert_eq!(held, [false, false], "Z Z pressed anew was nobody's");
+        assert_eq!(pressed(&mut modes, &pair), [Does::Leave]);
+    }
+
+    #[test]
+    fn a_command_line_the_window_stood_down_over_the_list_forgets_the_list() {
+        // A window shrunk too small to float a finder stands him on
+        // the cell, whatever line was open over the list: the finder
+        // is gone, so the next :q is the window's.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter(':')]);
+        assert_eq!(modes.under(), Some("g"), "the list left with the line");
+        modes.stand(&["no room to find"]);
+        let quit = [letter(':'), letter('q'), key(KeyCode::Enter, NONE)];
+        assert_eq!(pressed(&mut modes, &quit[..1]), [], "the line didn't open");
+        assert_eq!(noted(&modes), ["q closes", "noh unlights"]);
+        assert_eq!(
+            pressed(&mut modes, &quit[1..]),
+            [Does::Leave],
+            ":q closed a finder that had gone"
+        );
     }
 
     #[test]

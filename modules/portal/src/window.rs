@@ -1243,7 +1243,7 @@ mod tests {
     }
 
     #[test]
-    fn the_leader_s_f_floats_the_finder_over_the_cell_and_escape_takes_it_away() {
+    fn the_leader_s_f_floats_the_finder_over_the_cell_and_colon_q_takes_it_away() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
@@ -1363,13 +1363,65 @@ mod tests {
         opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
         assert_eq!(opened.asked(), ["look MIRROR"], "half a page up");
         // A count before half a page is that many rows, and before a
-        // page that many pages.
-        opened.type_in("3");
+        // page that many pages. Two rows are fewer than half of any
+        // page here, so a count that was dropped would show.
+        opened.type_in("2");
         opened.press(KeyCode::Char('d'), KeyModifiers::CONTROL);
-        assert_eq!(opened.asked(), at(3), "three rows down");
+        assert_eq!(opened.asked(), at(2), "two rows down");
         opened.type_in("2");
         opened.press(KeyCode::PageDown, KeyModifiers::NONE);
-        assert_eq!(opened.asked(), at(3 + 2 * page), "two pages down");
+        assert_eq!(opened.asked(), at(2 + 2 * page), "two pages down");
+    }
+
+    #[test]
+    fn z_held_past_closing_the_finder_leaves_the_window_open_until_pressed_anew() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Z Z closes the finder, and in normal the same pair closes
+        // the window: held, the key repeats a fifth of a second on and
+        // then fast, and none of that is taken for a second pair.
+        let mut at = Instant::now();
+        for wait in [0, 0, 200, 25, 25, 25] {
+            at += Duration::from_millis(wait);
+            opened.pressed_at(KeyCode::Char('Z'), at);
+        }
+        assert_eq!(opened.rows()[2], "", "Z Z left the float up");
+        let anew = at + Duration::from_secs(1);
+        let pressed = || {
+            let key = KeyEvent::new(KeyCode::Char('Z'), KeyModifiers::NONE);
+            Told::Terminal(Event::Key(key), anew)
+        };
+        assert_eq!(opened.window.hear(pressed()).expect("it hears"), None);
+        assert_eq!(
+            opened.window.hear(pressed()).expect("it hears"),
+            Some(Ended::Left),
+            "Z Z pressed anew didn't close the window"
+        );
+    }
+
+    #[test]
+    fn a_command_line_over_the_list_is_gone_with_a_finder_the_window_shrank_away() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(":");
+        for rows in [6, 14] {
+            let sized = Told::Terminal(Event::Resize(60, rows), Instant::now());
+            opened.window.hear(sized).expect("it hears");
+        }
+        let rows = opened.rows();
+        assert_eq!(rows[2], "", "a finder floats that had no room");
+        assert!(rows[13].starts_with(" NOR "), "{:?}", rows[13]);
+        // The finder is gone, so this :q is the window's.
+        opened.type_in(":q");
+        assert_eq!(
+            opened.press(KeyCode::Enter, KeyModifiers::NONE),
+            Some(Ended::Left),
+            ":q closed a finder that had gone"
+        );
     }
 
     #[test]
@@ -2383,7 +2435,19 @@ mod tests {
             floated,
             "moving along the list laid it anew"
         );
+        // Nor do the list's own keys lay it anew: the row he counted
+        // to is the cell Return then opens.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        for keys in ["n", "N", "2G", "1gg"] {
+            opened.type_in(keys);
+            assert_eq!(listed(&opened), floated, "{keys} laid the list anew");
+        }
+        for pages in ['d', 'f', 'b', 'u'] {
+            opened.press(KeyCode::Char(pages), KeyModifiers::CONTROL);
+            assert_eq!(listed(&opened), floated, "Ctrl+{pages} laid it anew");
+        }
         // Typed into, it is laid by the turns taken since.
+        opened.type_in("i");
         opened.press(KeyCode::Char('o'), KeyModifiers::NONE);
         assert_eq!(listed(&opened), ["The M", "Gate ", "Rooms"]);
         // And a list floated again is laid as the cells now stand.
