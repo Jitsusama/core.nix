@@ -16,6 +16,7 @@ import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Asked.js" as Asked
 
 Provider {
     id: provider
@@ -33,20 +34,9 @@ Provider {
         title: "Open With",
         searched: false,
         glyph: Theme.glyph.below,
-        ask: asking.what === "" ? "open it with?" : `open ${named(asking.what)} with?`,
+        ask: asking.what === "" ? "open it with?" : `open ${Asked.named(asking.what)} with?`,
         empty: "Nothing here opens it."
     })
-
-    // A link or a path, said by what ends it, so the ask stays short.
-    function named(what) {
-        const plain = what.replace(/^file:\/\//, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
-        const last = plain.slice(plain.lastIndexOf("/") + 1);
-        try {
-            return decodeURIComponent(last) || what;
-        } catch (error) {
-            return last || what;
-        }
-    }
 
     // The apps offered, the last one picked first, each as its desktop entry
     // names it; one with no entry left out, since nothing could open it.

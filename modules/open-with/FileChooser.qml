@@ -82,6 +82,7 @@ import QtQuick
 import Qt.labs.folderlistmodel
 import "../Fuzzy.js" as Fuzzy
 import "../FileFacts.js" as FileFacts
+import "Asked.js" as Asked
 import "FileKinds.js" as FileKinds
 import "Recents.js" as Recents
 
@@ -207,15 +208,15 @@ Provider {
     }
 
     // The folder to start in: the program's, else the one holding the file
-    // it saves over, else home.
+    // it saves over, else home. A program's path is taken only where the
+    // chooser could stand in it (Asked.stands, Asked.holding), and said
+    // as the folders on the way to it are (Asked.tidy), so the one it
+    // opens in is one of them.
     function startOf(asked) {
         const folder = String(asked.folder ?? "");
-        if (folder.startsWith("/"))
-            return folder.replace(/(.)\/+$/, "$1");
-        const current = String(asked.current ?? "");
-        if (current.startsWith("/"))
-            return parentOf(current);
-        return Files.home;
+        if (Asked.stands(folder))
+            return Asked.tidy(folder);
+        return Asked.holding(String(asked.current ?? "")) || Files.home;
     }
 
     function parentOf(path) {
@@ -1422,7 +1423,7 @@ Provider {
     function resolved(path, typed) {
         const text = typed.startsWith("~") ? `${Files.home}${typed.slice(1)}` : typed;
         const whole = text.startsWith("/") ? text : `${path === "/" ? "" : path}/${text}`;
-        return whole.length > 1 ? whole.replace(/\/+$/, "") : whole;
+        return Asked.tidy(whole);
     }
 
     // What a path typed so far could go on to, from the folders already
