@@ -4,219 +4,141 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::{Command, Stdio};
+use std::sync::PoisonError;
 
 use pineapple::pause;
-use serde_json::Value;
 
-use super::realms::{READ, Read};
+use super::realms::{MIDDLE_OPEN, READ, Read};
+use super::shell::{
+    SHELL, answering, listing, script_against, script_answered, script_bare, script_ends,
+    script_in, script_run, starts_stand,
+};
 use super::{FORKS, json, scratch};
 
-/// Runs the script a machine runs for `act` of `said`, with a fake
-/// mycelium on its path that writes down what it's asked and says starts
-/// are already refused when `refused` is set, and answers what it asked.
-fn script_run(home: &Path, said: &Value, act: &str, refused: bool) -> String {
-    let (asked, ended) = script_ends(home, said, act, refused, 0);
-    assert_eq!(ended, Some(0), "the script runs");
-    asked
-}
+/// Names each other shell the script's cases are to pass under, as a
+/// path is written. The package names dash, which reads sh as it is
+/// written down and little more, where its build's own sh is bash.
+const SHELLS: &str = "PINEAPPLE_SCRIPT_SHELLS";
 
-/// As [`script_run`], with the fake mycelium's refusing or letting go of
-/// starts ending as `starts_end` says, answering what it asked and how
-/// the script ended.
-fn script_ends(
-    home: &Path,
-    said: &Value,
-    act: &str,
-    refused: bool,
-    starts_end: u8,
-) -> (String, Option<i32>) {
-    let ran = script_in(home, said, act, None, refused, starts_end);
-    (ran.asked, ran.ended)
-}
-
-/// What a run of the script asked of the fake mycelium, how it ended and
-/// what it said on its error output.
-struct Ran {
-    asked: String,
-    ended: Option<i32>,
-    said: String,
-}
-
-impl Ran {
-    /// What Joel is told of a run that failed: the first line it said on
-    /// its error output after the one saying it began, since a failure
-    /// there is told by its first line and no later one.
-    fn told(&self) -> Option<&str> {
-        self.said
-            .lines()
-            .find(|line| *line != "pineapple: begun there")
-    }
-}
-
-/// mycelium's answer to a stop or a resume of starts that took, as its
-/// node answers each act with how the starts now stand.
-fn starts_stand(stopped: bool) -> String {
-    format!(r#"{{"Ok":{{"Starts":{{"stopped":{stopped},"newest":[]}}}}}}"#)
-}
-
-/// As [`script_ends`], for the stop's `realm`, answering what it said on
-/// its error output too.
-fn script_in(
-    home: &Path,
-    said: &Value,
-    act: &str,
-    realm: Option<&str>,
-    refused: bool,
-    starts_end: u8,
-) -> Ran {
-    let answer = starts_stand(act == "stop");
-    script_answered(home, said, act, realm, refused, &answer, starts_end)
-}
-
-/// As [`script_in`], with the fake mycelium printing `answer` to a stop
-/// or a resume of starts, then ending with its code.
-fn script_answered(
-    home: &Path,
-    said: &Value,
-    act: &str,
-    realm: Option<&str>,
-    refused: bool,
-    answer: &str,
-    starts_end: u8,
-) -> Ran {
-    let list = format!(r#"{{"Ok":{{"Starts":{{"stopped":{refused}}}}}}}"#);
-    script_against(
-        home,
-        said,
-        act,
-        realm,
-        &answering(&list, answer, starts_end),
+/// Runs the script's cases again with `shell` named as theirs, answering
+/// whether they passed and what the run printed.
+fn cases_under(shell: &Path) -> (bool, String) {
+    let cases = {
+        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+        Command::new(std::env::current_exe().expect("these cases' own program"))
+            .arg("script::")
+            .env(SHELL, shell)
+            .env_remove(SHELLS)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the cases start")
+    };
+    let ran = cases.wait_with_output().expect("the cases end");
+    (
+        ran.status.success(),
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
     )
 }
 
-/// What a fake mycelium prints to each act on starts, and the status it
-/// ends each with: to a list, each of `lists` in turn and the last to
-/// every list after, and `answer` to a stop or a resume.
-struct Fake {
-    lists: Vec<(String, u8)>,
-    answer: (String, u8),
-}
-
-/// A fake mycelium that prints `list` to a list of starts and ends well,
-/// and `answer` to a stop or a resume of them, ending with `starts_end`.
-fn answering(list: &str, answer: &str, starts_end: u8) -> Fake {
-    listing(&[(list, 0)], answer, starts_end)
-}
-
-/// As [`answering`], with each of `lists` printed in turn to a list of
-/// starts, ending as it says.
-fn listing(lists: &[(&str, u8)], answer: &str, starts_end: u8) -> Fake {
-    Fake {
-        lists: lists
-            .iter()
-            .map(|(list, ends)| ((*list).to_owned(), *ends))
-            .collect(),
-        answer: (answer.to_owned(), starts_end),
+#[test]
+fn the_cases_pass_under_each_other_shell_named() {
+    // The cases run again under a shell named run this one too, which
+    // names no more.
+    if std::env::var_os(SHELL).is_some() {
+        return;
+    }
+    let (_, said) = cases_under(Path::new("/no/such/shell"));
+    for case in [
+        "the_script_says_it_began_before_anything_else",
+        "a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on",
+    ] {
+        assert!(
+            said.contains(&format!("script::{case} ... FAILED")),
+            "a case run with a shell named that isn't there fails, on a whole path and on \
+             a bare one, so the shell named is the one each runs the script under: {said}"
+        );
+    }
+    let shells = std::env::var_os(SHELLS).unwrap_or_default();
+    for shell in std::env::split_paths(&shells).filter(|shell| !shell.as_os_str().is_empty()) {
+        let (passed, said) = cases_under(&shell);
+        assert!(
+            passed && said.contains("script::the_script_says_it_began_before_anything_else ... ok"),
+            "the script's cases don't pass under {}: {said}",
+            shell.display()
+        );
     }
 }
 
-/// The fake mycelium's own script: it writes down what it's asked, then
-/// prints the file that holds its answer and ends with the status kept
-/// beside it, so no answer's own quotes are read as the script's. One
-/// that ends badly says so on its error output first, as mycelium's
-/// client does.
-const FAKE: &str = "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
-    f=\"$HOME/says/act\"\n\
-    if [ \"$1 $2\" = 'starts list' ]; then\n\
-    f=\"$HOME/says/list.$(grep -c '^starts list' \"$HOME/asked\")\"\n\
-    [ -e \"$f\" ] || f=\"$HOME/says/list\"\n\
-    fi\n\
-    cat \"$f\"\n\
-    e=$(cat \"$f.ends\")\n\
-    [ \"$e\" = 0 ] || echo 'mycelium: its node is gone' >&2\n\
-    exit \"$e\"\n";
-
-/// Runs the script a machine runs for `act` of `said` in `realm`, with
-/// `fake` as the mycelium on its path, answering what it asked of it, how
-/// it ended and what it said on its error output.
-fn script_against(home: &Path, said: &Value, act: &str, realm: Option<&str>, fake: &Fake) -> Ran {
-    let _held = FORKS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let bin = home.join("bin");
-    fs::create_dir_all(&bin).expect("a bin folder");
-    let says = home.join("says");
-    let _ = fs::remove_dir_all(&says);
-    fs::create_dir_all(&says).expect("a folder of answers");
-    let nth = (1..).map(|nth| format!("list.{nth}"));
-    let last = fake.lists.last().map(|list| ("list".to_owned(), list));
-    let lists = nth.zip(&fake.lists).chain(last);
-    for (name, (text, ends)) in lists.chain([("act".to_owned(), &fake.answer)]) {
-        fs::write(says.join(&name), format!("{text}\n")).expect("an answer");
-        fs::write(says.join(format!("{name}.ends")), ends.to_string()).expect("its end");
-    }
-    let mycelium = bin.join("mycelium");
-    crate::shell_written::program(&mycelium, FAKE);
-    let ran = std::process::Command::new("sh")
-        .arg("-c")
-        .arg(pause::script(said, act, realm))
-        .env("HOME", home)
-        .env_remove("XDG_STATE_HOME")
-        .env(
-            "PATH",
-            format!(
-                "{}:{}",
-                bin.to_string_lossy(),
-                std::env::var("PATH").unwrap_or_default()
-            ),
+#[test]
+fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
+    let said = pause::record("stop-all-1", "here", 1);
+    let fake = |ends: u8| {
+        format!(
+            "#!/bin/sh\ncase \"$2\" in\n\
+             list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
+             *) echo 'mycelium: its node answered late' >&2\n\
+             printf 'and was asked again' >&2\n\
+             echo '{{\"Err\":\"read-only\"}}'\nexit {ends};;\nesac\n"
         )
-        .output()
-        .expect("sh runs");
-    let asked = fs::read_to_string(home.join("asked")).unwrap_or_default();
-    let _ = fs::remove_file(home.join("asked"));
-    Ran {
-        asked,
-        ended: ran.status.code(),
-        said: String::from_utf8_lossy(&ran.stderr).into_owned(),
+    };
+    let well = scratch("script-complaint-well");
+    let stop = script_bare(&well, &said, "stop", Some(&fake(0)));
+    assert_eq!(
+        (stop.ended, stop.told()),
+        (
+            Some(70),
+            Some(r#"agents' starts weren't refused: mycelium answered {"Err":"read-only"}"#)
+        ),
+        "where mycelium ends well Joel is told what became of its answer, not what it \
+         said beside it: {:?}",
+        stop.said
+    );
+    let badly = scratch("script-complaint-badly");
+    let stop = script_bare(&badly, &said, "stop", Some(&fake(3)));
+    assert_eq!(
+        (stop.ended, stop.said.as_str()),
+        (
+            Some(70),
+            "pineapple: begun there\nmycelium: its node answered late\nand was asked again\n"
+        ),
+        "where it ends badly what it said is the cause, told whole and in its order with \
+         only what sh itself does"
+    );
+    for home in [&well, &badly] {
+        assert!(
+            !home
+                .join(".local/state/pineapple/stops/stop-all-1.complaint")
+                .exists(),
+            "and what it said is kept no longer than the ask"
+        );
+        let _ = fs::remove_dir_all(home);
     }
 }
 
-/// Runs the script for `act` of `said` on a machine whose path holds
-/// only the few programs it needs, and a login whose profile doesn't
-/// exist, so the real mycelium is never found: with none anywhere it
-/// looks, or with `mycelium` as one on that path, written with nothing
-/// but what sh itself does.
-fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option<&str>) -> Ran {
-    let _held = FORKS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let bin = home.join("bare");
-    fs::create_dir_all(&bin).expect("a bare bin folder");
-    let mut made = vec![("id", "#!/bin/sh\necho nobody-here\n")];
-    made.extend(mycelium.map(|fake| ("mycelium", fake)));
-    for program in ["sh", "mkdir", "mv", "tr", "rm"] {
-        let found = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-            .map(|dir| dir.join(program))
-            .find(|path| path.exists())
-            .expect("the program on the path");
-        let _ = std::os::unix::fs::symlink(found, bin.join(program));
-    }
-    for (name, script) in made {
-        crate::shell_written::program(&bin.join(name), script);
-    }
-    let ran = std::process::Command::new(bin.join("sh"))
-        .arg("-c")
-        .arg(pause::script(said, act, None))
-        .env("HOME", home)
-        .env_remove("XDG_STATE_HOME")
-        .env("PATH", &bin)
-        .output()
-        .expect("sh runs");
-    Ran {
-        asked: String::new(),
-        ended: ran.status.code(),
-        said: String::from_utf8_lossy(&ran.stderr).into_owned(),
-    }
+#[test]
+fn a_refusal_after_a_list_that_said_open_oddly_is_forgotten_unasked() {
+    let home = scratch("script-middle-open");
+    let said = pause::record("stop-all-1", "here", 1);
+    let fake = answering(MIDDLE_OPEN, REFUSAL, 0);
+    let stop = script_against(&home, &said, "stop", None, &fake);
+    let told = format!(
+        "agents' starts weren't refused, nor listed before, so a resume leaves them: \
+         mycelium answered {REFUSAL}"
+    );
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended, stop.told()),
+        ("starts list\nstarts stop\n", Some(70), Some(told.as_str())),
+        "a list read here as not saying, which pineapple reads on its own machine as \
+         open, isn't asked again after a refusal"
+    );
+    assert_eq!(
+        script_run(&home, &said, "resume", false),
+        "",
+        "and the hold is forgotten, as it is there"
+    );
+    let _ = fs::remove_dir_all(&home);
 }
 
 #[test]

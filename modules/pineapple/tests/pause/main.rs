@@ -18,6 +18,7 @@ mod look;
 mod reach;
 mod realms;
 mod script;
+mod shell;
 #[path = "../shell_written/mod.rs"]
 mod shell_written;
 mod since;
@@ -339,8 +340,8 @@ fn a_stop_says_everything_stops_and_pauses_only_agents_work() {
     let mac = asked_with(&here, "mycelium run --need machine=mac -- sh -c");
     assert_eq!(mac.len(), 1, "the Mac is asked to stop: {:?}", here.asked);
     assert!(
-        mac[0].contains("starts stop") && mac[0].contains("stop-all-1.json"),
-        "the Mac writes the same stop and refuses its starts: {}",
+        mac[0].contains("act='stop'\n") && mac[0].contains("file='stop-all-1'\n"),
+        "the Mac is sent the script for a stop, of the same stop: {}",
         mac[0]
     );
     assert_eq!(
@@ -404,8 +405,8 @@ fn a_resume_undoes_exactly_what_its_stop_paused_and_only_once() {
     );
     let mac = asked_with(&here, "mycelium run --need machine=mac");
     assert!(
-        mac.len() == 1 && mac[0].contains("starts resume") && mac[0].contains("\"by\":\"joel\""),
-        "the Mac is given the resumed record and lets its agents start: {mac:?}"
+        mac.len() == 1 && mac[0].contains("act='resume'\n") && mac[0].contains("\"by\":\"joel\""),
+        "the Mac is given the resumed record, in the script for a resume: {mac:?}"
     );
     assert_eq!(took.len(), 2, "both machines are said: {took:?}");
     assert!(
@@ -644,7 +645,9 @@ fn a_stop_reaches_every_realm_this_machine_joins() {
         "mycelium run --realm personal --need machine=builder",
     );
     assert!(
-        builder.len() == 1 && builder[0].contains("starts stop --realm 'personal'"),
+        builder.len() == 1
+            && builder[0].contains("act='stop'\n")
+            && builder[0].contains("realm='personal'\n"),
         "a machine running a session in the other realm is asked there: {:?}",
         here.asked
     );
