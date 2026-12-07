@@ -394,6 +394,65 @@ mod tests {
         );
     }
 
+    // A link woke a parked session for any message answering one it
+    // had sent. Its harness starts it for an answer only where what is
+    // answered is a question it asked, or the answer is itself a
+    // question: any other answer waits for its next start.
+    #[test]
+    fn an_answer_gives_a_turn_only_to_a_question_it_asked_or_as_a_question() {
+        let answer =
+            |intent: &str| json!({"from": "WCJQSG", "to": ["#all"], "intent": intent, "re": "m1"});
+        let sent = |intent: &str| json!({"from": "SAK9FZ", "intent": intent});
+        for with in ["fyi", "finding", "hold", "question"] {
+            assert!(
+                turn(&answer(with), &[], Some(&sent("question"))),
+                "a {with} answering a question it asked: it waits on that"
+            );
+        }
+        for to in ["fyi", "finding", "hold", "pivot"] {
+            assert!(
+                turn(&answer("question"), &[], Some(&sent(to))),
+                "a question answering a {to} it sent asks it something"
+            );
+            for with in ["fyi", "finding", "hold"] {
+                assert!(
+                    !turn(&answer(with), &[], Some(&sent(to))),
+                    "a {with} answering a {to} it sent waits for its next start"
+                );
+            }
+        }
+        assert!(
+            !turn(&answer("fyi"), &[], Some(&json!({"from": "SAK9FZ"}))),
+            "nor one answering a message of its own that says no intent"
+        );
+        let anothers = json!({"from": "OSPREY", "intent": "question"});
+        for with in ["fyi", "question"] {
+            assert!(
+                !turn(&answer(with), &[], Some(&anothers)),
+                "nor a {with} answering a question another asked"
+            );
+        }
+    }
+
+    // The same from a worker machine, which wakes for less still.
+    #[test]
+    fn a_worker_wakes_a_session_for_an_answer_only_to_a_question_it_asked() {
+        let parked = Parked {
+            session: "s1".to_owned(),
+            addresses: vec!["SAK9FZ".to_owned()],
+            wake: PathBuf::from("/nowhere/s1.wake"),
+        };
+        let groups = ["#harness".to_owned()];
+        let answer = json!({"from": "KESTREL", "to": ["#harness"], "intent": "fyi", "re": "m1"});
+        let worker = |sent: &str| {
+            let sent = json!({"from": "SAK9FZ", "intent": sent});
+            worker_gives_turn(&answer, &parked, &groups, |_| Some(sent.clone()))
+        };
+        assert!(worker("question"), "news answering a question it asked");
+        assert!(!worker("fyi"), "never news answering news it sent");
+        assert!(!worker("hold"), "nor news answering a hold it sent");
+    }
+
     #[test]
     fn a_parked_session_given_a_turn_is_woken_through_its_own_file() {
         let dir = tempfile::tempdir().expect("a temporary folder");
