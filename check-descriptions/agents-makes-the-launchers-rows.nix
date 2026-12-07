@@ -7,5 +7,6 @@
   it makes them again only once what a source holds reads otherwise, a file, the inboxes or
   the windows at rest as they were making none, what the fleet moves by itself made at most
   once a second and none of it lost, what Joel does made at once and the fleet's with it for
-  the seconds after, and tells the journal each hour what the makings took of its thread
+  the seconds after, the launcher opening on it heard as his, and tells the journal each hour
+  what the makings took of its thread
 ''

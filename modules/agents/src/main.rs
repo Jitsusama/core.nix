@@ -426,6 +426,20 @@ fn sprouts_for_the_shell(
     ]);
 }
 
+/// The launcher opening on Agents asks the daemon nothing: its watch,
+/// paced while it's shut, is kept on with no pace. That's Joel looking,
+/// so the loop hears it as his and makes what the floor still owed
+/// (floor.rs): the rows he reads and acts on are then a making old, not
+/// up to a second. What the watch held back is told before this making,
+/// and the launcher takes only a source's first change after an opening
+/// as its rows being made (Steady.js's making), so a session that ended
+/// since the last making still dims where it stood.
+fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
+    shared.on_unpaced(Box::new(move || {
+        let _ = told.send(Heard::Asked);
+    }));
+}
+
 /// Follows the node: every kind of record it holds that Agents reads.
 fn follow_node(node: &Path, to: &mpsc::Sender<Heard>) {
     sources::follow(node.to_owned(), "session", Heard::Sessions, to.clone());
@@ -577,6 +591,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
     );
+    openings_for_the_shell(&shared, to.clone());
     match serve::listen(&args.socket) {
         Ok(listener) => serve::accept(Arc::clone(&shared), listener),
         Err(why) => {

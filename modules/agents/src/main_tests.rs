@@ -28,6 +28,48 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
     );
 }
 
+/// The launcher opening on Agents is heard by the loop as Joel's, so the
+/// floor holds nothing back from it: its watch, paced while shut, is kept
+/// on with no pace, and only that is heard, not the watch beginning.
+#[test]
+fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
+    let folder = std::env::temp_dir().join(format!("agents-opening-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the socket");
+    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    let (told, heard) = mpsc::channel();
+    openings_for_the_shell(&shared, told);
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
+    // Asks are answered in turn, so once health is, the watch before it
+    // was taken.
+    let mut asked = |watch: &Value| {
+        writeln!(asking, "{watch}").expect("the watch is asked");
+        writeln!(asking, "{}", json!({"id": "after", "ask": "health"})).expect("health is");
+        let mut line = String::new();
+        while !line.contains("\"after\"") {
+            line.clear();
+            reading.read_line(&mut line).expect("an answer");
+        }
+    };
+    let open = json!({"id": "rows", "ask": "watch", "kind": "row", "place": "agents"});
+    let mut shut = open.clone();
+    shut["every"] = json!(10_000);
+    asked(&shut);
+    let begun = heard.try_recv().is_err();
+    asked(&open);
+    let opened = heard.try_recv().map(|said| !said.of_the_fleet());
+    assert_eq!(
+        (begun, opened.ok(), heard.try_recv().is_err()),
+        (true, Some(true), true),
+        "nothing heard as the shut launcher's watch began, then the opening, his, once"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// The daemon's own socket, served as `serve` serves it, refuses a
 /// sprout from a process that isn't the shell's, this test's, asks
 /// the node nothing, and keeps nothing of a start it names, nor takes
