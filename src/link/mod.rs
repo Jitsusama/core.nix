@@ -13645,6 +13645,117 @@ mod tests {
         assert_eq!(heard[18], run_for(3, None), "the run keeps its place");
     }
 
+    // What an end says by itself, of its sessions and their words,
+    // comes as often as those move, and holds no share back: called
+    // an answer, a stream of presence would hold every share as far
+    // as an ask may.
+    #[tokio::test]
+    async fn what_an_end_says_by_itself_holds_no_share_back() {
+        let said_by_itself = |frame: &Frame| {
+            matches!(
+                frame,
+                Frame::Message { .. }
+                    | Frame::Presence { .. }
+                    | Frame::Patch { .. }
+                    | Frame::Replies(_)
+            )
+        };
+        let by_itself: Vec<_> = every_answer().into_iter().filter(said_by_itself).collect();
+        assert_eq!(by_itself.len(), 4, "one of each");
+        for one in by_itself {
+            let (sender, mut frames) = mpsc::unbounded_channel();
+            let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
+            for frame in said.chain([one.clone()]) {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            let (turns, heard) = turns_of_the_passed(&mut frames, 22, false).await;
+            assert_eq!(
+                turns,
+                [16],
+                "the share is heard in its turn with {one:?} in view: {heard:?}"
+            );
+        }
+    }
+
+    // An ask, an answer's head and its end each come once for an
+    // ask, and someone waits for each: the share whose turn came
+    // waits for every such kind.
+    #[tokio::test]
+    async fn an_ask_a_head_and_an_end_each_hold_back_the_share_whose_turn_came() {
+        let waited_for = [
+            Frame::Stood { ask: 7 },
+            Frame::Update { ask: 7 },
+            Frame::Unrun { ask: 7 },
+            Frame::Unlend { ask: 7 },
+            Frame::Started {
+                ask: 7,
+                reply: Err("refused".to_owned()),
+            },
+            Frame::Ran {
+                ask: 7,
+                ran: Ran::Exited(0),
+            },
+            Frame::Ran {
+                ask: 7,
+                ran: Ran::Failed("refused".to_owned()),
+            },
+            Frame::Lent {
+                ask: 7,
+                lent: Lent::Head {
+                    status: 200,
+                    headers: Vec::new(),
+                },
+            },
+            Frame::Lent {
+                ask: 7,
+                lent: Lent::Done,
+            },
+            Frame::Lent {
+                ask: 7,
+                lent: Lent::Refused {
+                    status: 503,
+                    why: "no link".to_owned(),
+                },
+            },
+        ];
+        for one in waited_for {
+            let (sender, mut frames) = mpsc::unbounded_channel();
+            let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
+            for frame in said.chain([one.clone()]) {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            let (turns, heard) = turns_of_the_passed(&mut frames, 22, false).await;
+            assert_eq!(heard[20], one, "it keeps its place: {heard:?}");
+            assert_eq!(
+                turns,
+                [21],
+                "the share is heard as soon as {one:?} was: {heard:?}"
+            );
+        }
+    }
+
+    // Facts whose turn came wait for an answer in view as a share
+    // does, and so does the share of an end that has yet to say its
+    // machine.
+    #[tokio::test]
+    async fn facts_and_an_unheard_ends_share_wait_for_an_answer_in_view_too() {
+        let tern = facts::measure("tern", &facts::Sources::nowhere());
+        let facts = Frame::Machine(Box::new(tern));
+        for (first, unheard) in [(facts, false), (wanting("one"), true)] {
+            let (sender, mut frames) = mpsc::unbounded_channel();
+            let said = [first].into_iter().chain((0..20).map(ended_at));
+            for frame in said.chain([Frame::Stood { ask: 7 }]) {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            let (turns, heard) = turns_of_the_passed(&mut frames, 22, unheard).await;
+            assert_eq!(
+                turns,
+                [21],
+                "what waited first is heard as soon as the answer was: {heard:?}"
+            );
+        }
+    }
+
     // A look's time is set as the loop asks for it and not as its wait
     // is first polled: a wait the loop got to late is due when it was.
     #[tokio::test(start_paused = true)]
