@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use super::standing::{each_look, held_again, rests_on, starts_of};
+use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of};
 use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -32,7 +32,8 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// one look to the next: each stop's failing resume by its id, each thing
 /// a standing stop couldn't hold by what it is of, a realm's starts
 /// among them, and each realm whose starts keep being let go, with
-/// when they were last refused again. So one
+/// when they were last refused again, as each timer the stop had noted
+/// that a look found running, with when it last was. So one
 /// stop's or one realm's failing words hold back none of another's, and
 /// one realm failing in two ways spends one ration. It holds too a tend
 /// that fails whole, and since when each look has been passed over.
@@ -43,9 +44,21 @@ pub struct Tending {
     unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
     undone: BTreeMap<String, Hourly>,
+    found_running: BTreeMap<String, u64>,
+    calm: Option<Calm>,
+    starting: Lasting,
     failing: Lasting,
     passed: Option<Passed>,
     unlooked: Lasting,
+}
+
+/// Looks on end that held agents' timers and found none the stop had
+/// noted running: when they began, at the last look that stopped one or
+/// the first after a break, and the last of them.
+#[derive(Clone, Copy)]
+struct Calm {
+    since: u64,
+    last: u64,
 }
 
 /// Looks passed over on end: when the first was, and the last.
@@ -89,8 +102,20 @@ const TENDED: &str = "what a stop paused is tended again";
 /// How long after a realm's starts were refused again another refusal of
 /// them reads as something that keeps letting them go, in milliseconds:
 /// some minutes, so that two stops standing, each asking in its own
-/// minute, read as one stop's asks do.
+/// minute, read as one stop's asks do. A timer the stop had noted,
+/// found running and stopped, reads the same way where it is found so
+/// again that soon, and looks must find none so for longer than this on
+/// end before that is said to have ended.
 const LET_GO_MS: u64 = 5 * 60_000;
+
+/// What is said of timers the stop had noted that a look found running
+/// and stopped: no more than the look knows, since one the stop noted
+/// and systemd wouldn't stop is found so too, with nothing having
+/// started it again.
+const FOUND_RUNNING: &str = "stopped agents' timers the stop had noted, found running";
+
+/// What is said once timers something was starting are found so no more.
+const STAY_STOPPED: &str = "agents' timers the stop had noted are no longer found running";
 
 impl Tending {
     /// Tends what a stop paused on `host` at `at`, in milliseconds, as
@@ -148,14 +173,16 @@ impl Tending {
     }
 
     /// The journal lines for what a tend at `at`, in milliseconds, did:
-    /// the work it froze, the starts it refused again, what it couldn't
+    /// the work it froze, the timers a stop had noted that it found
+    /// running, the starts it refused again, what it couldn't
     /// hold, and how each machine took each stop's resume. A resume that
     /// finished and starts refused are told each time; a failure of
     /// either is told as [`Hourly`] rations it, saying so, and so are
     /// starts refused again within [`LET_GO_MS`] of the last time, which
     /// something keeps letting go. A stop's resume starts over once it
     /// finishes, starts let go once that long passes without them, and
-    /// what couldn't be held once none of the last look's stops still
+    /// what couldn't be held, with what was told of timers found
+    /// running, once none of the last look's stops still
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once; while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
@@ -211,8 +238,11 @@ impl Tending {
             self.unheld.clear();
             self.undone.clear();
             self.refused.clear();
+            self.found_running.clear();
+            self.starting = Lasting::default();
         }
         self.stood.clone_from(&tended.stood);
+        lines.extend(self.tells_found(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let mut over = Vec::new();
         self.unheld.retain(|what, told| {
@@ -278,6 +308,58 @@ impl Tending {
                 let told = self.resuming.entry(stop.clone()).or_default();
                 lines.extend(told.tells(line, at));
             }
+        }
+        lines
+    }
+
+    /// The lines for agents' timers the stop had noted that this look
+    /// found running and stopped: a plain one for those not found so
+    /// within [`LET_GO_MS`], as a switch starts each timer once, and
+    /// for those that were a warning rationed hourly, since something
+    /// is starting them and each look would otherwise tell it. That
+    /// warning's end is said where it was told, once looks on end have
+    /// held agents' timers for longer than that time and found none
+    /// running. A look that couldn't list them, note them or stop them
+    /// starts those looks over, as does more than [`PASSED_GAP_MS`]
+    /// without one or a clock stepped back, since a timer started
+    /// every few seconds is found stopped by most looks and one such
+    /// look after minutes unwatched shows nothing. A daemon looking
+    /// less often than that therefore never says the end, and one
+    /// looking less often than [`LET_GO_MS`] tells no warning either,
+    /// only the plain line at each look that finds one running.
+    fn tells_found(&mut self, tended: &Tended, at: u64) -> Vec<String> {
+        self.found_running
+            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
+        let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
+        let held = !fails(TIMERS) && !rests_on(TIMERS).iter().any(|on| fails(on));
+        let on_end = |calm: &Calm| at >= calm.last && at - calm.last <= PASSED_GAP_MS;
+        let calm = self.calm.filter(on_end);
+        let since = calm
+            .filter(|_| tended.found_running.is_empty())
+            .map_or(at, |calm| calm.since);
+        self.calm = held.then_some(Calm { since, last: at });
+        let mut lines = Vec::new();
+        if held && at - since > LET_GO_MS {
+            lines.extend(self.starting.ends(STAY_STOPPED, "their starting", at));
+        }
+        let (again, first): (Vec<String>, Vec<String>) = tended
+            .found_running
+            .iter()
+            .cloned()
+            .partition(|timer| self.found_running.contains_key(timer));
+        if !first.is_empty() {
+            lines.push(format!("{FOUND_RUNNING}: {}", first.join(", ")));
+        }
+        if !again.is_empty() {
+            let line = format!(
+                "<4>{FOUND_RUNNING}, as within the five minutes before: {}; something is \
+                 starting what the stop stops, so a timer may fire between looks",
+                again.join(", ")
+            );
+            lines.extend(self.starting.tells(line, at));
+        }
+        for timer in &tended.found_running {
+            self.found_running.insert(timer.clone(), at);
         }
         lines
     }

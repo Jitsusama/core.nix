@@ -643,17 +643,19 @@ fn refusals_the_road_gives_no_why_for_are_no_one_why() {
 
 // The road's words are another's and go into a line a session reads:
 // a control character in them would redraw that session's screen, so
-// each is told as a space, in the asker's line and the lead's.
+// each is told as a space, in the asker's line and the lead's, and so
+// is a mark that breaks a line, in the ask's name as in its why.
 #[test]
 fn a_control_character_in_the_roads_words_is_told_as_a_space() {
     let scene = Scene::new();
     let why = "no\u{1b}[2Jbundle";
-    let road = [("s", "WORK01"), ("t", "WORK02"), ("u", "WORK03")]
+    let road = [("s\u{2028}x", "WORK01"), ("t", "WORK02"), ("u", "WORK03")]
         .map(|(tag, asker)| ask(tag, asker, "refused", 180, why));
     let due = lines(&scene.look(NOW), &asked(&road), &mut State::default());
     assert_eq!(told(&due), ["HUBAAA", "LEAD01"], "{due:?}");
     assert!(
         due[0].text.contains("was refused (no [2Jbundle)")
+            && due[0].text.contains("ask-000001-s x, asked by WORK01")
             && due[1]
                 .text
                 .contains("for one why (no [2Jbundle): WORK01, WORK02, WORK03")

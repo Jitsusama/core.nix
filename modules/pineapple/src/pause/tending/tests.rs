@@ -5,6 +5,7 @@ use super::*;
 use crate::pause::{Took, Unheld};
 
 mod held;
+mod timers;
 mod whole;
 
 const MINUTE: u64 = 60_000;
