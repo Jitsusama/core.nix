@@ -59,6 +59,9 @@ impl Drop for Running {
 /// address, it says them once answered, asks a start so as to know
 /// they were read, keeps what the node answers it and stays on the
 /// link.
+///
+/// Asked how its take went, it keeps that it was asked and answers
+/// what a file beside it holds, under its own name.
 const STAND_IN: &str = r#"#!/bin/sh
 while [ "$1" != -- ]; do shift; done
 at=${2#*@}
@@ -79,6 +82,14 @@ while IFS= read -r line; do
             printf '%s\n' '{"Start":{"ask":1,"start":{"work":{},"command":["/none"]}}}'
             printf '%s\n' '{"Hypha":{"ask":3,"quest":"QEST-20261206-TERN01","by":"5e551011"}}'
         fi
+        ;;
+    *'"Stood":{"ask":'*)
+        ask=${line#*'"ask":'}
+        ask=${ask%%\}*}
+        printf '%s\n' "$line" > "$dir/standing-$at"
+        mv "$dir/standing-$at" "$dir/stood-$at"
+        printf '{"Started":{"ask":%s,"reply":{"Ok":{"Stood":%s}}}}\n' \
+            "$ask" "$(sed "s/kestrel/$name/" "$dir/stands")"
         ;;
     *'"Started":{"ask":3,'*)
         printf '%s\n' "$line" > "$dir/asking-$at"
@@ -921,5 +932,202 @@ fn a_home_dialling_a_room_it_made_keeps_and_says_ways_whatever_way_it_keeps() {
     assert!(
         told.contains(&way("tern", "192.0.2.7")),
         "the node says the room no way it holds: {told}"
+    );
+}
+
+/// How a stand-in's take went, as it answers it once its own name
+/// is written over kestrel's.
+const STANDS: &str = "{\"machine\":\"kestrel\",\"at\":\"2026-12-07T06:20:00Z\",\
+    \"path\":\"/nix/store/cccccccccccccccccccccccccccccccc-mycelium\",\
+    \"commit\":\"3333333333333333333333333333333333333333\",\"revision\":1796609000,\
+    \"since\":\"2026-12-07T06:00:00Z\",\"took\":null,\"passed_on\":null,\"proved\":null,\
+    \"restarts\":null,\"went_back\":null,\"before\":null,\"now\":2,\"lender\":null,\
+    \"kept\":null}";
+
+/// What `mycelium stood MACHINE` asked of kestrel's node in `home`
+/// came to: whether it ended well, what it printed, and what it
+/// said of why not.
+fn stood(home: &Path, machine: &str) -> (bool, String, String) {
+    let ended = mycelium(home, &["stood", machine])
+        .output()
+        .expect("the command runs");
+    (
+        ended.status.success(),
+        String::from_utf8_lossy(&ended.stdout).into_owned(),
+        String::from_utf8_lossy(&ended.stderr).into_owned(),
+    )
+}
+
+// Whoever judges a build good for every room asks each how its take
+// went, and rests on the answer as that room's own word. A line of
+// the SSH file pins whatever name is first said over it, afresh at
+// each start of its node, so the line holds its far end to that
+// end's hello and no more (council 000158, 7 December 2026). Nor
+// does a way kept under the name at the address dialled: a line's
+// far end says its own way over that very link, and it is kept as
+// said (council 000162). So a room asks how a take went of no line,
+// whatever way it keeps, and says what the line lacks.
+#[test]
+fn a_room_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    // The machine at each address, as it says its name: the one the
+    // way kept at that address names; one no way is kept for, at an
+    // address none is kept at; and one no way is kept for, where
+    // another's is kept at that address.
+    furnished(
+        home,
+        &[("tern", "192.0.2.7"), ("wren", "192.0.2.8")],
+        &[
+            ("192.0.2.7", "tern"),
+            ("192.0.2.8", "skiff"),
+            ("192.0.2.11", "osprey"),
+        ],
+    );
+    fs::write(home.join("bin").join("stands"), STANDS).expect("what each answers");
+    let _node = started(home);
+    for address in ["192.0.2.7", "192.0.2.8", "192.0.2.11"] {
+        answered(home, address);
+    }
+
+    let pins = "which pins the first name said over it and nothing before it";
+    for (machine, address, lacking) in [
+        ("tern", "192.0.2.7", pins),
+        ("osprey", "192.0.2.11", pins),
+        (
+            "skiff",
+            "192.0.2.8",
+            "the ways it keeps speak against that name at the address dialled",
+        ),
+    ] {
+        let (ended, printed, failed) = stood(home, machine);
+        assert!(
+            !ended && printed.is_empty() && failed.contains(lacking),
+            "{machine}, a line's far end, is taken at its word (ended well: {ended}, printed \
+             {printed:?}, said {failed:?})"
+        );
+        assert!(
+            !home.join("bin").join(format!("stood-{address}")).exists(),
+            "{machine} was asked how its take went all the same"
+        );
+    }
+}
+
+/// Stands in for a provider's program, and for the machine at the
+/// place it is asked to link: it says the node's own hello back as
+/// the machine that place's first word names, one that releases
+/// nobody, declares what the node's machine does, asks a start so as
+/// to know it is linked, and marks its answer. Asked how its take
+/// went, it keeps that it was asked and answers what a file beside
+/// it holds, under its own name.
+const PLACES: &str = r#"#!/bin/sh
+[ "$1" = link ] || exit 0
+dir=${0%/*}
+name=${4%%.*}
+IFS= read -r hello || exit 1
+printf '%s\n' "$hello" | sed -e "s/kestrel/$name/g" -e 's/"releases":true/"releases":false/'
+asked=
+while IFS= read -r line; do
+    case $line in
+    *'"declared":{'*)
+        if [ -z "$asked" ]; then
+            asked=1
+            printf '%s\n' "$line" | sed "s/kestrel/$name/g"
+            printf '%s\n' '{"Start":{"ask":2,"start":{"work":{},"command":["/none"]}}}'
+        fi
+        ;;
+    *'"Started":{"ask":2,'*)
+        : > "$dir/linked-$name"
+        ;;
+    *'"Stood":{"ask":'*)
+        ask=${line#*'"ask":'}
+        ask=${ask%%\}*}
+        printf '%s\n' "$line" > "$dir/standing-$name"
+        mv "$dir/standing-$name" "$dir/stood-$name"
+        printf '{"Started":{"ask":%s,"reply":{"Ok":{"Stood":%s}}}}\n' \
+            "$ask" "$(sed "s/kestrel/$name/" "$dir/stands")"
+        ;;
+    esac
+done
+"#;
+
+/// Kestrel's node, a home's, kept in `home`: it made neither room,
+/// and dials each by a provider's program at a place it was told of,
+/// skiff at the place named skiff and tern at a place that is a
+/// host's name.
+fn keeper(home: &Path) -> Running {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r").join("mycelium"))
+        .expect("its runtime folder is made");
+    let config = home.join("c").join("mycelium");
+    fs::create_dir_all(&config).expect("its configuration's folder is made");
+    let fence = json!({"builders": [], "forges": [], "secrets": []});
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        "fence": {"none": fence, "fence": fence, "strict": fence},
+    });
+    fs::write(config.join("declared.json"), declared.to_string())
+        .expect("what it declares is written");
+    let bin = home.join("bin");
+    fs::create_dir(&bin).expect("a folder of programs");
+    let program = bin.join("lender");
+    fs::write(&program, PLACES).expect("the stand-in is written");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it may run");
+    fs::write(bin.join("stands"), STANDS).expect("what each answers");
+
+    Running(
+        mycelium(home, &["node"])
+            .args(["--machine", "kestrel", "--via"])
+            .arg(format!("{}:skiff", program.display()))
+            .arg("--via")
+            .arg(format!("{}:tern.rooms.example", program.display()))
+            .current_dir(home)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    )
+}
+
+// The machine that keeps the rooms reaches each by a provider's
+// program, at a place a file names it, and made none of them by its
+// own book (read at home, 7 December 2026: fifty places, each the
+// very name its room says). A program's dial pins the first name
+// said over it too, so what holds a room to its name there is the
+// place: whoever wrote the file wrote the name, and the provider
+// carried the link to that place, before the room said anything. So
+// home asks how a take went of the room at the place it names itself
+// as, and of no machine that says another name than its place.
+#[test]
+fn a_home_asks_how_a_take_went_only_of_a_room_at_the_place_it_names_itself_as() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = keeper(home);
+    let bin = home.join("bin");
+    made(home, &bin.join("linked-skiff"), PATIENCE);
+    made(home, &bin.join("linked-tern"), PATIENCE);
+
+    let (ended, printed, failed) = stood(home, "skiff");
+    assert!(
+        ended,
+        "the room at the place it names itself as isn't asked how its take went: {failed}"
+    );
+    assert_eq!(
+        printed,
+        format!("{}\n", STANDS.replace("kestrel", "skiff")),
+        "what that room answered isn't what is printed"
+    );
+    let (ended, printed, failed) = stood(home, "tern");
+    assert!(
+        !ended
+            && printed.is_empty()
+            && failed.contains("by a provider's program, at a place that isn't named tern"),
+        "a machine that says another name than its place is taken at its word (ended well: \
+         {ended}, printed {printed:?}, said {failed:?})"
+    );
+    assert!(
+        !bin.join("stood-tern").exists(),
+        "tern was asked how its take went all the same"
     );
 }
