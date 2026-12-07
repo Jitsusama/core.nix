@@ -31351,6 +31351,63 @@ mod tests {
         );
     }
 
+    // The refusal is of a worker's README alone. A machine that is no
+    // worker is the person's own, and its README is taken as ever,
+    // the mark off with it where it took the mark off.
+    #[test]
+    fn a_readme_without_the_home_mark_from_a_machine_that_is_no_worker_is_taken() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let marked = readme_marked("documents: home\n", "");
+        shared(&skiff, QUEST, &marked);
+        let mut near = skiff.exchange(&kestrel);
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the other machine holds this end's README"
+        );
+        let dropped = readme_marked("", "more\n");
+        kestrel.write("README.md", &dropped);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(dropped.as_str()),
+            "a lasting machine's README is the person's word"
+        );
+    }
+
+    // And of the README alone: another file of the quest is weighed
+    // for no mark, whatever its own front matter says, and crosses in
+    // the same talk in which the worker's README is put beside.
+    #[test]
+    fn a_workers_other_file_of_a_quest_kept_home_crosses_whatever_it_says() {
+        const PLAN: &str = "plans/PLAN-20261026-IZH11J.md";
+        let marked = readme_marked("documents: home\n", "");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, &marked);
+        skiff.write(PLAN, "---\ndocuments: home\n---\n# A Plan\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert!(kestrel.read(PLAN).is_some(), "the worker holds the plan");
+
+        kestrel.write(PLAN, "# A Plan\nmore\n");
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(PLAN).as_deref(),
+            Some("# A Plan\nmore\n"),
+            "the worker's plan is taken"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
