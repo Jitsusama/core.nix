@@ -3017,6 +3017,17 @@ fn apply(s: &mut Shaped, most: u64) {
     }
 }
 
+/// Why agents' downloads go uncapped, so one switched off is told from
+/// one that couldn't be put on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Uncapped {
+    /// `UNCAPPED` is there.
+    SwitchedOff,
+    /// The cap's filter wouldn't go on, and is tried again each second.
+    Failed,
+}
+
 #[derive(Serialize, Deserialize)]
 struct LinkStatus {
     name: String,
@@ -3044,10 +3055,10 @@ struct LinkStatus {
     /// shaper before it.
     #[serde(default)]
     capped: Option<bool>,
-    /// Whether the cap is switched off (`UNCAPPED`), so one that isn't
-    /// held is told from one that couldn't be put on.
+    /// Why agents' downloads go uncapped, or none while they're held or
+    /// from a shaper before the cap.
     #[serde(default)]
-    cap_switched_off: bool,
+    uncapped: Option<Uncapped>,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
     #[serde(default)]
@@ -3092,7 +3103,11 @@ fn write_status(
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: !s.way.turned || s.way.passing,
             capped: Some(s.way.capped),
-            cap_switched_off: !capped(),
+            uncapped: match (s.way.capped, capped()) {
+                (true, _) => None,
+                (false, false) => Some(Uncapped::SwitchedOff),
+                (false, true) => Some(Uncapped::Failed),
+            },
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),

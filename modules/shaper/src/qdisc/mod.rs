@@ -249,16 +249,9 @@ impl Way {
 /// replaces, so one that took before a later move failed takes again;
 /// the passing one is `basic` rather than matchall, which refuses to
 /// replace its one filter. The turn comes last of all that's put on.
-pub fn moves(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<Vec<String>> {
-    steps(dev, ifb, was, now)
-        .into_iter()
-        .flat_map(|(_, commands)| commands)
-        .collect()
-}
-
-/// `moves`, a step at a time, each with the way it leaves once all of its
-/// commands took, so a move that fails part way is known to have left
-/// what arrives where the last whole step put it.
+/// The commands come a step at a time, each with the way it leaves once
+/// all of its commands took, so a move that fails part way is known to
+/// have left what arrives where the last whole step put it.
 pub fn steps(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<(Way, Vec<Vec<String>>)> {
     let mut all: Vec<(Way, Vec<Vec<String>>)> = Vec::new();
     let mut at = was;
@@ -382,7 +375,7 @@ fn vpn_ingress_cake(kbit: u64) -> String {
 /// so it needs no local class. Every command replaces rather than adds,
 /// but for the IFB's, which says it exists when run again; a root from
 /// before this layout is taken away first, by whoever calls this. The
-/// turn to it is the way's (`moves`).
+/// turn to it is the way's (`steps`).
 pub fn vpn_ingress(ifb: &str, kbit: u64) -> Vec<Vec<String>> {
     let mut all = vec![
         cmd(&format!("ip link add {ifb} type ifb")),

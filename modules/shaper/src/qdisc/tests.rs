@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// Every command of a move from `was` to `now`, its steps run together.
+fn moves(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<Vec<String>> {
+    steps(dev, ifb, was, now)
+        .into_iter()
+        .flat_map(|(_, commands)| commands)
+        .collect()
+}
+
 #[test]
 fn each_tin_s_rate_is_what_it_sent_over_a_second() {
     let mut rates = TinRates::default();

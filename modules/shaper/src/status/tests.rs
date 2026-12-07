@@ -180,7 +180,7 @@ fn held() -> LinkStatus {
         live_typed: false,
         straight: false,
         capped: Some(true),
-        cap_switched_off: false,
+        uncapped: None,
         heard: Some(crate::live::Heard {
             why: Some(
                 "Upload 10.8 Mb/s: the VPN waited 89 ms inside its tunnel, so its own \
@@ -230,10 +230,10 @@ fn a_download_held_for_a_call_says_so() {
 
 #[test]
 fn agents_download_cap_is_said_as_it_stands() {
-    let said_of = |capped, cap_switched_off| {
+    let said_of = |capped, uncapped| {
         let link = LinkStatus {
             capped,
-            cap_switched_off,
+            uncapped,
             ..held()
         };
         said(&link, Room::Unbounded)
@@ -242,17 +242,17 @@ fn agents_download_cap_is_said_as_it_stands() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        said_of(Some(true), false),
+        said_of(Some(true), None),
         ["  agents' downloads here are held to 13.3 Mb/s, a cap shared with any link holding it"],
         "the cap holding"
     );
     assert_eq!(
-        said_of(Some(false), true),
+        said_of(Some(false), Some(Uncapped::SwitchedOff)),
         ["  agents' downloads go uncapped: the cap is switched off"],
         "the cap switched off"
     );
     assert_eq!(
-        said_of(Some(false), false),
+        said_of(Some(false), Some(Uncapped::Failed)),
         [
             "  agents' downloads go uncapped: the cap couldn't be put on here, and is tried again \
              each second"
