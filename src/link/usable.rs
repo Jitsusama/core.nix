@@ -347,6 +347,8 @@ impl Known {
     /// again.
     #[must_use]
     pub fn of(presences: &[Presence], now: i64) -> Self {
+        #[cfg(test)]
+        super::built::one("lives");
         let mut known = Self {
             from: now,
             until: i64::MAX,
@@ -396,8 +398,6 @@ pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
         {
             return Arc::clone(known);
         }
-        #[cfg(test)]
-        super::built::one("lives");
         let known = Arc::new(Known::of(&reading.presences, now));
         *built = Some((reading.id, Arc::clone(&known)));
         known
