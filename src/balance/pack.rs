@@ -1092,6 +1092,8 @@ mod tests {
                 memory: None,
                 waiting_memory: None,
             }),
+            lent: None,
+            store_main_age: None,
         });
         machine
     }
