@@ -20237,7 +20237,9 @@ async fn be_present<S: Store>(
 /// Whether `request` only reads what the node keeps and is answered
 /// whole in [`Shared::answer`], so its answer is made apart from the
 /// node's thread ([`Shared::line_apart`]): the asks a person's view and
-/// every session's harness make over and over.
+/// every session's harness make over and over. The worker socket
+/// answers its sessions' and machines' asks so too
+/// ([`worker::reads::keep`]).
 fn read_apart(request: &Request) -> bool {
     matches!(
         request,
