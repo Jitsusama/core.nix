@@ -142,31 +142,53 @@ pub(super) fn asked(act: &[&str], realm: Option<&str>) -> Vec<String> {
     args
 }
 
-/// The realms whose agents' starts here this stop refuses: each not
+/// The realms whose agents' starts here a stop refuses, mycelium's own
+/// as the empty name, each with how mycelium listed them: every one not
 /// already refused, as Joel may have refused them himself. A realm whose
-/// starts mycelium can't say is refused, which is harmless twice.
-pub fn stop_starts(plan: &Plan, runs: &mut dyn Runs, failed: &mut Vec<String>) -> Vec<String> {
+/// starts mycelium can't say is among them, listed as none, since
+/// refusing is harmless twice.
+pub(super) fn open_starts(plan: &Plan, runs: &mut dyn Runs) -> Vec<(String, Option<bool>)> {
+    let Some(mycelium) = &plan.mycelium else {
+        return Vec::new();
+    };
+    realms(plan)
+        .into_iter()
+        .map(|realm| {
+            let listed = listed_stopped(runs, mycelium, realm.as_deref());
+            (realm.unwrap_or_default(), listed)
+        })
+        .filter(|(_, listed)| *listed != Some(true))
+        .collect()
+}
+
+/// Refuses agents' starts in each of `open`, as [`open_starts`] named
+/// them, answering with each realm kept whether mycelium said its starts
+/// stand refused; where it didn't, the realm is one kept because the
+/// hold may have landed, and `failed` says why.
+pub(super) fn refuse_starts(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    open: &[(String, Option<bool>)],
+    failed: &mut Vec<String>,
+) -> Vec<(String, bool)> {
     let Some(mycelium) = &plan.mycelium else {
         return Vec::new();
     };
     let mut stopped = Vec::new();
-    for realm in realms(plan) {
-        let before = listed_stopped(runs, mycelium, realm.as_deref());
-        if before == Some(true) {
-            continue;
-        }
-        let args = asked(&["starts", "stop"], realm.as_deref());
+    for (named, before) in open {
+        let realm = Some(named.as_str()).filter(|realm| !realm.is_empty());
+        let args = asked(&["starts", "stop"], realm);
         // Kept to be let go when refusing failed in a way that may have
         // landed, since letting go what was never refused does no harm.
         // A hold the node said it refused is kept or forgotten as
         // `after_refusal` reads it, since a resume the node goes on
         // refusing would never end.
-        let what = in_realm("refuse agents' starts", realm.as_deref());
-        match asks(runs, mycelium, &args, true) {
-            Starts::Stand => {}
+        let what = in_realm("refuse agents' starts", realm);
+        let stands = match asks(runs, mycelium, &args, true) {
+            Starts::Stand => true,
             Starts::Refused(why) => {
                 let told = couldnt(&what, &why);
-                match after_refusal(runs, mycelium, realm.as_deref(), before) {
+                match after_refusal(runs, mycelium, realm, *before) {
                     Some(false) if before.is_none() => {
                         failed.push(format!(
                             "{told}, and mycelium didn't say how they stood before, so the \
@@ -179,16 +201,22 @@ pub fn stop_starts(plan: &Plan, runs: &mut dyn Runs, failed: &mut Vec<String>) -
                         continue;
                     }
                     // The starts stand refused, so the stop took.
-                    Some(true) => {}
-                    None => failed.push(format!(
-                        "{told}, and mycelium no longer says how they stand, so they are let \
-                         go at the resume"
-                    )),
+                    Some(true) => true,
+                    None => {
+                        failed.push(format!(
+                            "{told}, and mycelium no longer says how they stand, so they are \
+                             let go at the resume"
+                        ));
+                        false
+                    }
                 }
             }
-            Starts::Untold(why) => failed.push(couldnt(&what, &why)),
-        }
-        stopped.push(realm.unwrap_or_default());
+            Starts::Untold(why) => {
+                failed.push(couldnt(&what, &why));
+                false
+            }
+        };
+        stopped.push((named.clone(), stands));
     }
     stopped
 }
@@ -243,7 +271,7 @@ fn in_realm(what: &str, realm: Option<&str>) -> String {
     realm.map_or_else(|| what.to_owned(), |realm| format!("{what} in {realm}"))
 }
 
-/// Lets agents start again in each of `realms`, as [`stop_starts`] named
+/// Lets agents start again in each of `realms`, as [`refuse_starts`] named
 /// them, and answers those it couldn't.
 pub fn resume_starts(
     plan: &Plan,

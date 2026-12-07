@@ -8,7 +8,8 @@
 //! a machine that couldn't take one is tried again in again.rs, how
 //! one that went no further than here is held in held.rs, and what each
 //! look of the carrier journals and keeps in look.rs. What the machine's
-//! mycelium answers in each realm is in realms.rs.
+//! mycelium answers in each realm is in realms.rs, and how agents' starts
+//! are held while a stop stands in standing.rs.
 
 mod again;
 mod carry;
@@ -17,6 +18,7 @@ mod look;
 mod reach;
 mod realms;
 mod script;
+mod standing;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -44,10 +46,11 @@ struct Unit {
 /// file, what it holds as the Mac is asked is kept in `peeked`, and when
 /// `block` names one, a folder is made there as the Mac is asked, so no
 /// file can be written in its place. How many
-/// programs each batch run together held is kept in `batches`. Whether
-/// the realm `lands` holds its starts, which its node refuses to say it
-/// did, is kept in `landed`, and what the realm `reads` answers each act
-/// on its starts, where a case says, in `says`.
+/// programs each batch run together held is kept in `batches`. The realms
+/// whose starts its mycelium holds refused are kept in `held`, its own
+/// realm as the empty name, whether the realm `late` takes a stop of its
+/// starts yet in `late_takes`, and what the realm `reads` answers each
+/// act on its starts, where a case says, in `says`.
 #[derive(Default)]
 struct Machine {
     asked: Vec<String>,
@@ -63,7 +66,8 @@ struct Machine {
     peeked: Option<String>,
     block: Option<PathBuf>,
     starts_stopped: bool,
-    landed: bool,
+    held: BTreeSet<String>,
+    late_takes: bool,
     says: BTreeMap<&'static str, Vec<String>>,
 }
 

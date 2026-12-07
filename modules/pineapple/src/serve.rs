@@ -194,9 +194,10 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     let mut unknocked = BTreeMap::new();
     let mut looked: Option<Vec<(String, u64, u128)>> = None;
     let mut made = Instant::now();
+    let mut tending = pause::Tending::default();
     loop {
         if let Some(plan) = pause.as_ref() {
-            hold_paused(plan, &state, &host);
+            hold_paused(plan, &state, &host, &mut tending);
         }
         let mark = mark(&state);
         // Looked at each time while a notice is to be sent again, so its
@@ -229,20 +230,17 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     }
 }
 
-/// While a stop on everything stands, freezes agents' work started since;
-/// once it's resumed, undoes what it paused. Each is journalled.
-fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
+/// While a stop on everything stands, freezes agents' work started since
+/// and refuses agents' starts found open; once it's resumed, undoes what
+/// it paused. Each is journalled, a failure that lasts as `tending`
+/// rations it.
+fn hold_paused(plan: &pause::Plan, state: &Path, host: &str, tending: &mut pause::Tending) {
     let mut runs = pause::System { limit: STEP };
-    match pause::tend(plan, state, host, now_ms(), &mut runs) {
+    let at = now_ms();
+    match pause::tend(plan, state, host, at, &mut runs) {
         Ok(tended) => {
-            if !tended.froze.is_empty() {
-                eprintln!(
-                    "paused agents' work started since: {}",
-                    tended.froze.join(", ")
-                );
-            }
-            if !tended.took.is_empty() {
-                eprintln!("{}", pause::said("resuming", &tended.took, None));
+            for line in tending.lines(&tended, at) {
+                eprintln!("{line}");
             }
         }
         Err(error) => eprintln!("<4>couldn't tend what a stop paused: {error}"),
