@@ -8656,7 +8656,9 @@ impl<S: Store> End<S> {
         let taken_back = places.taken_back(room, quest).map_err(|error| {
             format!(
                 "when {here} last took {quest} back from {room} can't be read: {error}; \
-                 `mycelium unshare {quest} --from {room}` on {here} writes it anew"
+                 taking {quest} back from {room} again on {here} (`mycelium unshare {quest} \
+                 --from {room}`) writes it anew, and passes over each carry ordered before \
+                 then"
             )
         })?;
         let Some(at) = taken_back else {

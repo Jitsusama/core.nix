@@ -3223,11 +3223,11 @@ Three seams shape a link:
   by a person (`mycelium unshare --from`) keeps when that was,
   in `siblings/<machine>/<quest>/taken-back`, whether or not the
   mark stood: written before the marks go, and put in place
-  whole. A carry's own taking back of a seat it gave keeps none,
-  and nor does a machine no other made, which starts no such
-  arrival: one with no record of its maker at all, so a quest
-  taken back before a machine first keeps which end made it
-  keeps none. A carry ordered no later than that time is passed
+  whole. A carry's own taking back of a seat it gave keeps none.
+  Every machine keeps it, one no other made too, though it
+  starts no such arrival, so none is missing on a machine that
+  first keeps which end made it after. A carry ordered no later
+  than that time is passed
   over as told no more, since the word that took the quest back
   is the newer: it lets no arrival, and no mark is made on its
   word. Where nothing else lets the arrival, the refusal says
@@ -3239,16 +3239,23 @@ Three seams shape a link:
   after, or let one ordered just before. A carry ordered after
   it lets its arrival and makes the mark as before; a time kept
   there that can't be read refuses each, until the quest is
-  taken back again, which writes it anew, as the refusal says.
+  taken back again, which writes it anew and passes over each
+  carry ordered before then, as the refusal says.
   Where the time can't be kept the quest is taken back all the
-  same, and the command fails saying so. The mark is made
+  same, and the command fails saying so and where the time is
+  kept. The mark is made
   holding the lock a person's taking back holds (`given.lock`,
   see A Carry an Orchestrator Orders), and only where the time
   kept is still the one the arrival was judged against, so a
-  taking back that comes between refuses that arrival, which is
-  judged anew at the room's next ask. The link's end waits for
-  that lock not at all: where another holds it the arrival is
-  refused, to be asked again. Nothing removes the time;
+  taking back that comes between refuses that arrival. The
+  link's end waits a tenth of a second for that lock and no
+  longer, since an end a node dials answers where that node
+  serves every link and client: that outlasts the few writes a
+  person's word holds it for, and where another holds it still,
+  as a command stopped does, the arrival is refused. A room
+  asks an arrival once, so one refused either way is judged
+  anew only when it is carried again, as each refusal says.
+  Nothing removes the time;
   it goes with the machine. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower.
@@ -6559,9 +6566,9 @@ for five seconds and no longer, by the node and by a person's word
 alike, since the node asks for it holding a quest's ledger and its
 count of the carry's asks. Where the lock can't be had the
 seat is left, and the refusal says how it is taken back by hand.
-A link's end holds it too as it marks a quest's handover as taken
-from a room beside for a carry (see A Link), and waits for it not
-at all.
+A link's end, the one holder that waits less, holds it too as it
+marks a quest's handover as taken from a room beside for a carry
+(see A Link), and waits for it a tenth of a second at most.
 Whoever holds a quest's ledger too takes that first; reading a mark
 holds nothing, nor does a quest's end, nor a node's start as it
 says what a carry left. A seat an earlier ask gave, and
