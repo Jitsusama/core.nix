@@ -314,10 +314,21 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
         .expect("mkfifo runs");
     assert!(made.success(), "a fifo is made");
     let path = tern.build_at("tardy-mycelium", true, Some("2001\n"));
-    let (given, take) = (tern.given.clone(), mycelium_at(&path));
-    let taking = tokio::spawn(async move { passed_here(&given, &take).await });
+    let passed = || {
+        let (given, take) = (tern.given.clone(), mycelium_at(&path));
+        tokio::spawn(async move { passed_here(&given, &take).await })
+    };
+    let taking = passed();
 
     let holding = fetching(&held, &taking).await;
+    // Our council 000137, F8: nothing said the root of the build
+    // before had moved, so its being put back rested on the order nix
+    // is asked in.
+    assert_eq!(
+        std::fs::read_link(tern.links().join(pointed::BEFORE)).ok(),
+        Some(ran.clone()),
+        "the root of the build before had moved by then"
+    );
     // No file, so the words are those of a hold that can't be read.
     let mark = tern.links().join("mycelium.stays");
     std::fs::create_dir(&mark).expect("the mark is laid");
@@ -333,11 +344,59 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
     );
     assert_eq!(names(&tern), stood_as, "its link and roots are put back");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
-    assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
-    assert!(
-        std::fs::symlink_metadata(tern.links().join(pointed::FETCHED)).is_err(),
-        "nix holds nothing apart for a build held off"
+    // The same council, F9: a read that came after the pointing and
+    // left the record of a take would refuse every take after it.
+    assert_eq!(pointed::read(&tern.given.links), None, "and no take waits");
+
+    // F3: and the room is left as it was found. The mark lifted, the
+    // same build passed on again is taken, and nix holds it and the
+    // build before it.
+    std::fs::remove_dir(&mark).expect("the mark is lifted");
+    let taking = passed();
+    drop(fetching(&held, &taking).await);
+    let said = taking
+        .await
+        .expect("the take ends")
+        .expect("it is answered");
+    assert_eq!(said["ended"], "restarting");
+    assert_eq!(
+        names(&tern),
+        [Some(path.clone()), Some(path.clone()), Some(ran)],
+        "its link and the root of the build taken name it, the other the build it ran"
     );
+}
+
+// Our council 000137, F3: the same on a room's first passed build,
+// which has no link and no root to put back, so both roots go.
+#[tokio::test]
+async fn a_mark_laid_while_nix_holds_a_rooms_first_passed_build_leaves_none_held() {
+    let tern = stood();
+    let held = tern.dir.path().join("held");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&held)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "a fifo is made");
+    let path = tern.build("tardy-mycelium", true);
+    let (given, take) = (tern.given.clone(), mycelium_at(&path));
+    let taking = tokio::spawn(async move { passed_here(&given, &take).await });
+
+    let holding = fetching(&held, &taking).await;
+    let mark = marked(&tern.given);
+    drop(holding);
+    assert_eq!(
+        taking.await.expect("the take ends"),
+        Err(format!(
+            "{} is passed on and not taken: {} stands, and keeps this room on the build it \
+             runs until one is asked of it by name; nothing held the build before nix was \
+             asked to keep it",
+            path.display(),
+            mark.display()
+        ))
+    );
+    assert_eq!(names(&tern), [None, None, None], "nothing is left held");
+    assert_eq!(pointed::read(&tern.given.links), None, "and no take waits");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
 }
 
 // The same council: there is always a last read, and a room that
@@ -349,7 +408,10 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     let path = tern.build("kkk-mycelium", true);
     let mark = tern.links().join("mycelium.stays");
     let laid = mark.clone();
-    // Asked between the last read and the pointing of the link.
+    // Asked between the last read and the pointing of the link, so
+    // this is the hook that gets a mark in there: a change that asks
+    // it ahead of the last read has this take refused, and wants
+    // another way in, not this test gone.
     tern.given.linked = Arc::new(move |_| {
         std::fs::write(&laid, "").expect("the mark is laid");
         false
