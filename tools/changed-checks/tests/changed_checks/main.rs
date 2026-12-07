@@ -12,6 +12,7 @@ mod beside;
 mod building;
 mod carrying;
 mod command;
+mod costing;
 mod evaluating;
 mod holding;
 mod keeping;

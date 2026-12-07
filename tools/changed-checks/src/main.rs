@@ -87,6 +87,7 @@ mod by_tree;
 mod carry;
 mod checks;
 mod command;
+mod costs;
 mod evaluating;
 mod first;
 mod gathered;
