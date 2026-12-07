@@ -27,7 +27,7 @@ through kitty to the desktop's clipboard both times.
 | `09-ctrl-c`                 | Ctrl+C                     | NOR, "5 lines yanked" at the right; the block at the start of what was copied. |
 | `10-dollar-v-j`             | `$` `v` `j`                | VIS 2 lines; the block on the shorter line's last letter, not past it.         |
 | `11-i`                      | `i`                        | "i not here · y yanks · Esc ends"; the selection stands, the cell got no key.  |
-| `12-escape`                 | Escape                     | NOR; nothing lit.                                                              |
+| `12-escape`                 | Escape                     | NOR; the selection gone, the block where it ended, the search's matches lit.   |
 
 The run ends with Shift+Escape, `:q`, Return, which closes the window.
 

@@ -26,3 +26,10 @@ row opened on the finder, as it does where none does.
 7. `7-finder-over-a-cell`: Space f.
 8. `8-finder-typed`: "launcher" typed.
 9. `9-command`: Escape, then `:`.
+
+## visual-1
+
+The portal's branch `jitsusama/portal-visual` at ae49458097fa (pull
+request 8608): v, V and y. Twelve screens and what the desktop's
+clipboard held after each copy; its own README has the key-by-key
+table.
