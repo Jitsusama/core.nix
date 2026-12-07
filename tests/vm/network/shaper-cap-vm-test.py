@@ -122,7 +122,7 @@ class Rig:
         """Give the bytes agents' policer has seen, kept or dropped, none before it's made."""
         listed: list[Json] = json.loads(self.client.succeed("tc -s -j actions show action police"))
         actions = [action for entry in listed for action in entry.get("actions", [])]
-        ours = next((a for a in actions if a.get("index") == POLICER), {})
+        ours: Json = next((a for a in actions if a.get("index") == POLICER), {})
         return int(ours.get("stats", {}).get("bytes", 0))
 
     def straight(self) -> None:

@@ -1704,13 +1704,8 @@ fn run(options: &Options) -> Result<(), Failure> {
             h.up_tins_kbit = up_tins.kbit();
             (link, h)
         });
-        let ridden = (primary.as_deref(), &vpns.0);
-        write_status(
-            &options.runtime,
-            (&shaped, ridden),
-            heard.as_ref(),
-            seen.said(),
-        );
+        let links = (&shaped, (primary.as_deref(), &vpns.0));
+        write_status(&options.runtime, links, heard.as_ref(), seen.said());
         if let Some(second) = live.traced() {
             traces.write(&traced(second, &shaped, &house));
         }
