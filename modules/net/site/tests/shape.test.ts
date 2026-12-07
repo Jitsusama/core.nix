@@ -112,12 +112,14 @@ it("a name in a command is quoted so pasting it runs nothing else", () => {
     ["`reboot`", "'`reboot`'"],
     ["Joel's | sh", "'Joel'\\''s | sh'"],
     ["=ls", "'=ls'"],
+    ["%self", "'%self'"],
     ["a&b", "'a&b'"],
     ["*?", "'*?'"],
     ["~", "'~'"],
     ["hi!", "'hi!'"],
     ["<in >out", "'<in >out'"],
-    ["back\\slash", "'back\\slash'"],
+    ["back\\slash", "'back'\\\\'slash'"],
+    ["a\\';id;#", "'a'\\\\''\\'';id;#'"],
     ["", "''"],
   ]) {
     assert.equal(

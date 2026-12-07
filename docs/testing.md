@@ -271,12 +271,16 @@ pass of its own, where a gate goes in the tree asked from or a run
 wasn't heard or named a VM test for a head
 behind main that the merge builds otherwise than the head does or
 that nix didn't answer for, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
-file among those that left it stale, where the
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
 change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. A check main added since, or one
-renamed or first made to read the change's files in a nix file outside
-the crates the change shares with main, isn't built, and the net runs it
+run named a check nix can't be handed. Where a nix file is among those
+main moved that left the pass stale, `ready` asks nix for the names of
+the checks at the commit that passed and at what the head lands as, and
+builds each the merge has that the pass lacked too, wherever main made
+it, VM tests apart. A check main first made to read the change's files
+under the name it had isn't built, nor, where main moved no such nix
+file, one it added or renamed outside the crates the change shares with
+main, and the net runs it
 after the merge, as it does for a head whose files main left alone. A
 head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what

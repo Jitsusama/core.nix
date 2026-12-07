@@ -598,14 +598,18 @@ impl Owed {
 }
 
 /// The lines kept as owed, each that reads as one. A line kept in an
-/// earlier form, or one torn, is left out, and so is a list that
-/// reads as none: the whole state set aside for it would say every
-/// standing spell again, for a line too old to send.
+/// earlier form, or one torn, is left out and said on stderr, and so
+/// is a list that reads as none: the whole state set aside for it
+/// would say every standing spell again, for a line too old to send.
 fn owed_lines<'de, D: Deserializer<'de>>(kept: D) -> Result<Vec<Owed>, D::Error> {
     let Value::Array(lines) = Value::deserialize(kept)? else {
         return Ok(Vec::new());
     };
-    let as_owed = |line: Value| serde_json::from_value::<Owed>(line).ok();
+    let as_owed = |line: Value| {
+        let read = serde_json::from_value::<Owed>(line);
+        read.inspect_err(|why| eprintln!("cadence fan-out: a line kept as owed is left out: {why}"))
+            .ok()
+    };
     Ok(lines.into_iter().filter_map(as_owed).collect())
 }
 
@@ -751,8 +755,22 @@ fn further(
     (due, read_as)
 }
 
+/// The most of the node's last words the keeper is asked with.
+const FAULT_AT_MOST: usize = 300;
+
+/// What the keeper is asked once the node's read has failed
+/// [`FAILED_RUNNING`] runs running. The node's last words are
+/// another's: cleaned as every line's are, and cut to [`FAULT_AT_MOST`].
+fn failing(why: &str) -> String {
+    let last: String = clean(why).chars().take(FAULT_AT_MOST).collect();
+    format!(
+        "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
+         it says nothing of any room until it reads again. The last: {last}"
+    )
+}
+
 /// A read of the node that failed: said on stderr, counted, and the
-/// keeper asked once it has failed [`FAILED_RUNNING`] runs running.
+/// keeper asked ([`failing`]) once it has failed that many running.
 fn unread(
     asked: &Asked,
     state: &mut State,
@@ -765,17 +783,10 @@ fn unread(
         return Err(failed(why));
     }
     state.failed += 1;
-    if state.failed == FAILED_RUNNING {
-        // What the node's command said on its way down is another's
-        // words, cleaned as every line's are.
-        let text = format!(
-            "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
-             it says nothing of any room until it reads again. The last: {}",
-            clean(why)
-        );
-        if let Err(unsent) = mesh.send(&message(KEEPER, "question", text)) {
-            eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
-        }
+    if state.failed == FAILED_RUNNING
+        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
+    {
+        eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
     }
     keep(kept_at, state)?;
     Err(failed(why))

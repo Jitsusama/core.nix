@@ -139,6 +139,12 @@ fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
             && !owed("never", i64::MIN).fresh(NOW),
         "a line owed inside its bound wasn't to be tried, or one outside it was"
     );
+    // The reads are ten minutes apart: a line is tried at the third
+    // after its own, and not at the fourth.
+    assert!(
+        owed("third", NOW - 1800).fresh(NOW) && !owed("fourth", NOW - 2400).fresh(NOW),
+        "a line wasn't to be tried at the third read after its own, or was at the fourth"
+    );
     let due = [Line::new("LEAD01", "new".to_owned())];
     let (before, moved) = read(&was);
     // No folder of the mesh's yet, so nothing goes.
@@ -167,6 +173,23 @@ fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
         keep(&kept_at, &owing).is_ok()
             && kept(&kept_at, false).is_ok_and(|state| state.unsent == was),
         "the lines owed weren't read back as they were kept"
+    );
+}
+
+// The keeper is asked with the node's last words cleaned and cut: a
+// failure's words are another's, and can run to a screenful.
+#[test]
+fn the_keeper_is_asked_with_the_nodes_last_words_cleaned_and_cut() {
+    let asked = failing("no\u{1b}[2Jnode\u{2028}here");
+    assert!(
+        asked.ends_with("The last: no [2Jnode here") && !asked.contains(char::is_control),
+        "the node's words reached the keeper's question uncleaned: {asked:?}"
+    );
+    let long = failing(&"w".repeat(FAULT_AT_MOST + 40));
+    let said = long.rsplit(": ").next().map_or(0, str::len);
+    assert_eq!(
+        said, FAULT_AT_MOST,
+        "the node's words weren't cut for the keeper's question"
     );
 }
 
