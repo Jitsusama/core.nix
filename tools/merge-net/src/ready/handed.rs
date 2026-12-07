@@ -7,14 +7,22 @@
 //! it, each a build by hand and a second ask minutes after the first.
 //!
 //! So an older merge-net now does those steps itself: it builds main's
-//! with nix, asks it `needs` where the commit asked of is the one
-//! checked out, and hands it the ask, ending as it ends. What main's
-//! prints of `ready` is the answer, and its last line is still the one
-//! line a caller keeps. The merge-net handed to is told so
-//! ([`HANDED`]), and where it finds itself older too, as when main moved
-//! again while it was built, it refuses as before rather than build a
-//! third: one ask builds at most once. Where nix can't build it, the
-//! refusal is the old one, with why.
+//! with nix, asks it `needs` where that answers from what a passed run
+//! kept ([`unasked`]), and hands it the ask, ending as it ends. What
+//! main's prints of `ready` is the answer, never read here, and its
+//! last line is still the one line a caller keeps. The merge-net handed
+//! to is told so ([`HANDED`]), and where it finds itself older too, as
+//! when main moved again while it was built, it refuses as before
+//! rather than build a third: one ask builds at most once. Where nix
+//! can't build it, the refusal is the old one, with why.
+//!
+//! The program run is one nix built from what the checkout calls
+//! origin's main, so the hand-over is made only where origin is the
+//! repository merge-net watches ([`elsewhere`]): in a clone of
+//! another's, an older merge-net refuses as before and a person reads
+//! the step before running it. The build is a pure evaluation, the
+//! system said by this program, and the program is run by the path in
+//! nix's store that nix printed.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -32,35 +40,41 @@ pub const HANDED: &str = "MERGE_NET_HANDED";
 /// store already held it.
 const WITHIN: &str = "900";
 
-/// What nix is given to build the merge-net `main` holds from the
-/// repository at `root`, for this machine, and print where it is.
-fn build_args(root: &str, main: &str) -> Vec<String> {
-    let expression = format!(
-        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
-         f.inputs.nixpkgs.legacyPackages.${{builtins.currentSystem}}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
-    );
-    [
-        "build",
-        "--impure",
-        "--no-link",
-        "--print-out-paths",
-        "--expr",
-    ]
-    .map(str::to_owned)
-    .into_iter()
-    .chain([expression])
-    .collect()
+/// Where nix keeps what it builds.
+const STORE: &str = "/nix/store/";
+
+/// The system nix names this machine by. It is said here rather than
+/// read by nix from the machine, which takes an evaluation that isn't
+/// pure, one main's flake could read the asker's files in.
+fn system() -> String {
+    use std::env::consts::{ARCH, OS};
+    let os = if OS == "macos" { "darwin" } else { OS };
+    format!("{ARCH}-{os}")
 }
 
-/// The merge-net nix built, by the path it `printed` last, or why none
-/// is there.
-fn program(printed: &str) -> Result<PathBuf, String> {
+/// What nix is given to build the merge-net `main` holds from the
+/// repository at `root`, for `system`, and print where it is.
+fn build_args(root: &str, main: &str, system: &str) -> Vec<String> {
+    let expression = format!(
+        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
+         f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
+    );
+    ["build", "--no-link", "--print-out-paths", "--expr"]
+        .map(str::to_owned)
+        .into_iter()
+        .chain([expression])
+        .collect()
+}
+
+/// The merge-net nix built, by the path under `store` it `printed`
+/// last, or why none is there.
+fn program(printed: &str, store: &str) -> Result<PathBuf, String> {
     let path = printed
         .lines()
         .map(str::trim)
-        .rfind(|line| line.starts_with('/'))
-        .ok_or_else(|| "nix built it and printed no path".to_owned())?;
+        .rfind(|line| line.starts_with(store))
+        .ok_or_else(|| format!("nix built it and printed no path under {store}"))?;
     let program = Path::new(path).join("bin/merge-net");
     if program.is_file() {
         Ok(program)
@@ -72,14 +86,21 @@ fn program(printed: &str) -> Result<PathBuf, String> {
 /// Build the merge-net `main` holds with `nix`, which says what it does
 /// as it goes, and give its program.
 fn built(nix: &mut Command, root: &str, main: &str) -> Result<PathBuf, String> {
+    // The path is written into what nix reads as its own language.
+    if root.contains(['"', '\\', '$', '\n']) {
+        return Err(format!(
+            "the checkout's path ({root:?}) holds a quote, a backslash, a dollar or a line's \
+             end, which nix would read as its own"
+        ));
+    }
     let ran = nix
-        .args(build_args(root, main))
+        .args(build_args(root, main, &system()))
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()
         .map_err(|error| format!("nix couldn't be run: {error}"))?;
     match ran.status.code() {
-        Some(0) => program(&String::from_utf8_lossy(&ran.stdout)),
+        Some(0) => program(&String::from_utf8_lossy(&ran.stdout), STORE),
         Some(code) if STOPPED.contains(&code) => {
             Err(format!("nix was stopped, not done within {WITHIN} seconds"))
         }
@@ -91,9 +112,12 @@ fn built(nix: &mut Command, root: &str, main: &str) -> Result<PathBuf, String> {
 pub struct Hand<'a> {
     /// Whether this merge-net was itself handed the ask.
     pub handed: bool,
-    /// Whether the commit asked of is the one checked out, which is the
-    /// one `needs` speaks of.
-    pub checked_out: bool,
+    /// Why the ask isn't handed on from this checkout, where it isn't
+    /// ([`elsewhere`]).
+    pub elsewhere: Option<String>,
+    /// Why `needs` isn't asked of the commit, where it isn't
+    /// ([`unasked`]).
+    pub unasked: Option<String>,
     /// Builds main's merge-net and gives its program.
     pub build: &'a dyn Fn() -> Result<PathBuf, String>,
     /// The command that runs a program.
@@ -115,6 +139,9 @@ fn needs(program: &Path, hand: &Hand) {
     match asked {
         Ok(ran) => {
             for line in String::from_utf8_lossy(&ran.stdout).lines() {
+                // Its words are said as its words, with nothing in them
+                // a terminal would take as an order.
+                let line = line.replace(char::is_control, "?");
                 (hand.say)(&format!("main's merge-net needs: {line}"));
             }
             if !ran.status.success() {
@@ -131,11 +158,91 @@ fn needs(program: &Path, hand: &Hand) {
     }
 }
 
+/// A repository's address with what git lets one write differently
+/// taken off: `https`, `ssh` or `file` before it, a user before the
+/// host, the colon of ssh's short form, the host's capitals, and `.git`
+/// or a slash after it. Any other is given as it is, so it is the same
+/// as nothing but itself.
+fn plain(url: &str) -> String {
+    let url = url.trim().trim_end_matches('/');
+    let url = url.strip_suffix(".git").unwrap_or(url);
+    let (host, path) = match url.split_once("://") {
+        Some(("https" | "ssh" | "file", rest)) => rest.split_once('/').unwrap_or((rest, "")),
+        Some(_) => return url.to_owned(),
+        None => match url.split_once(':') {
+            Some((host, path)) if !host.contains('/') => (host, path),
+            _ => return url.to_owned(),
+        },
+    };
+    let host = host.rsplit('@').next().unwrap_or(host);
+    format!(
+        "{}/{}",
+        host.to_ascii_lowercase(),
+        path.trim_start_matches('/')
+    )
+}
+
+/// Why an ask isn't handed on from a checkout whose own config names
+/// `origin` as its origin, or nothing where that is the repository
+/// merge-net watches (`watched`), compared whole. What the checkout
+/// calls origin's main is built and run, and a clone of another's
+/// repository would have another's program run by asking `ready`.
+fn elsewhere(origin: Option<&str>, watched: &str) -> Option<String> {
+    match origin {
+        Some(origin) if plain(origin) == plain(watched) => None,
+        Some(origin) => Some(format!(
+            "origin here is {origin:?}, not the repository merge-net watches ({watched}), so \
+             its main's merge-net isn't built and run in this one's place"
+        )),
+        None => Some(format!(
+            "this checkout's own config names no origin, so nothing says it is the \
+             repository merge-net watches ({watched}), and its main's merge-net isn't built \
+             and run in this one's place"
+        )),
+    }
+}
+
+/// Why main's `needs` isn't asked of `commit`, or nothing where it is.
+/// `needs` speaks of the commit checked out, keeps its names only for a
+/// tree with no edits, and answers from what was kept only where a run
+/// passed at the commit (`record` holds its lines). Asked elsewhere it
+/// would keep an answer with no names over one that has them, or
+/// evaluate the tree, with no limit, ahead of a refusal `ready` gives
+/// at once.
+fn unasked(commit: &str, checked_out: bool, clean: bool, record: &str) -> Option<String> {
+    let name = short(commit);
+    if !checked_out {
+        return Some(format!(
+            "{name} isn't the commit checked out, which is the one needs speaks of"
+        ));
+    }
+    if !clean {
+        return Some(
+            "the tree holds edits or files of its own, which no run at the commit saw, and \
+             needs keeps no names for such a tree"
+                .to_owned(),
+        );
+    }
+    if record.trim().is_empty() {
+        return Some(format!(
+            "no run is kept as passed at {name} here, so needs would evaluate the tree \
+             ahead of what ready says at once"
+        ));
+    }
+    None
+}
+
 /// Hand the ask of `commit` to the merge-net `main` builds, this one
 /// being older, and give how it ended: 1 with the `refusal` where this
-/// one was handed the ask itself or main's can't be built.
+/// one was handed the ask itself, the checkout is another repository's
+/// or main's can't be built.
 pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
     if hand.handed {
+        (hand.say)(refusal);
+        return 1;
+    }
+    if let Some(why) = &hand.elsewhere {
+        (hand.say)(why);
         (hand.say)(refusal);
         return 1;
     }
@@ -152,25 +259,29 @@ pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
             return 1;
         }
     };
-    if hand.checked_out {
-        needs(&program, hand);
-    } else {
-        (hand.say)(&format!(
-            "{} isn't the commit checked out, which is the one needs speaks of, so needs \
-             isn't asked again",
-            short(commit)
-        ));
+    match &hand.unasked {
+        None => needs(&program, hand),
+        Some(why) => (hand.say)(&format!("main's merge-net isn't asked needs, as {why}")),
     }
     let ended = (hand.run)(&program)
         .args(["ready", commit])
         .env(HANDED, "1")
         .status();
     match ended {
-        // An end no exit code says, as by a signal, is no yes.
-        Ok(status) => status
-            .code()
-            .and_then(|code| u8::try_from(code).ok())
-            .unwrap_or(1),
+        Ok(status) => {
+            let code = status.code().and_then(|code| u8::try_from(code).ok());
+            // An end no exit code says, as by a signal, is no yes, and
+            // the last line says so, since main's own last line then
+            // speaks of whatever it was doing.
+            code.unwrap_or_else(|| {
+                (hand.say)(&format!(
+                    "main's merge-net ended with no answer ({status}), so nothing is known \
+                     of {}: ask again",
+                    short(commit)
+                ));
+                1
+            })
+        }
         Err(error) => {
             (hand.say)(&format!("main's merge-net couldn't be run: {error}"));
             (hand.say)(refusal);
@@ -186,9 +297,18 @@ pub fn on(commit: &str, main: &str, refusal: &str) -> ExitCode {
         let root = git(&["rev-parse", "--show-toplevel"])?;
         built(&mut stopped_within(WITHIN), &root, main)
     };
+    let watched =
+        std::env::var("MERGE_NET_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
+    let origin = git(&["config", "--local", "--get", "remote.origin.url"]);
     let hand = Hand {
         handed: std::env::var_os(HANDED).is_some(),
-        checked_out: git(&["rev-parse", "HEAD"]).is_ok_and(|head| head == commit),
+        elsewhere: elsewhere(origin.as_deref().ok(), &watched),
+        unasked: unasked(
+            commit,
+            git(&["rev-parse", "HEAD"]).is_ok_and(|head| head == commit),
+            git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty()),
+            &super::record(commit),
+        ),
         build: &build,
         run: &|program| Command::new(program),
         say: &|line| eprintln!("merge-net: {line}"),
@@ -242,7 +362,8 @@ mod tests {
         let said = RefCell::new(Vec::new());
         let hand = Hand {
             handed: handed_here,
-            checked_out,
+            elsewhere: None,
+            unasked: unasked("abc", checked_out, true, "a run"),
             build: &|| Ok(folder.join("bin/merge-net")),
             run: &|program| {
                 let mut sh = Command::new("sh");
@@ -280,7 +401,119 @@ mod tests {
                 !said.iter().any(|line| line == REFUSAL),
                 "an ask handed on was refused too: {said:?}"
             );
+            assert_eq!(
+                said.last().map(String::as_str),
+                Some("main's merge-net needs: vm-one"),
+                "something is said after main's ready ends, over the one line a caller keeps"
+            );
             let _ = fs::remove_dir_all(&folder);
+        }
+    }
+
+    #[test]
+    fn a_mains_ready_ended_by_a_signal_is_a_no_that_says_so_last() {
+        let folder = mains("signalled", 0, 0);
+        let script = "case \"$1\" in needs) printf 'a\\033b\\n' ;; *) kill -9 $$ ;; esac\n";
+        fs::write(folder.join("bin/merge-net"), script).expect("the stand-in");
+        let (ended, said) = hand_on(&folder, false, true);
+        assert_eq!(
+            ended, 1,
+            "a ready a signal ended was taken as its answer: {said:?}"
+        );
+        assert!(
+            said.last().is_some_and(|line| {
+                line.contains("ended with no answer") && line.ends_with("abc: ask again")
+            }),
+            "the last line doesn't say main's ended with no answer: {said:?}"
+        );
+        assert!(
+            said.iter()
+                .any(|line| line == "main's merge-net needs: a?b"),
+            "what needs answered reached the terminal with its escape: {said:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_checkout_of_another_repository_is_refused_as_before_and_builds_nothing() {
+        const WATCHED: &str = "https://github.com/Owner/core.nix";
+        for same in [
+            "https://github.com/Owner/core.nix",
+            "https://GitHub.com/Owner/core.nix.git",
+            "https://github.com/Owner/core.nix/",
+            "git@github.com:Owner/core.nix.git",
+            "ssh://git@github.com/Owner/core.nix",
+        ] {
+            assert_eq!(
+                elsewhere(Some(same), WATCHED),
+                None,
+                "{same} isn't taken as the repository watched"
+            );
+        }
+        assert_eq!(
+            elsewhere(Some("/kept/core"), "file:///kept/core.git"),
+            None,
+            "a folder isn't taken as itself said as an address"
+        );
+        for other in [
+            "https://github.com/Other/core.nix",
+            "https://github.com/Owner/core.nix.fork",
+            "https://github.com/Owner/core.nix/fork",
+            "https://github.com.elsewhere.example/Owner/core.nix",
+            "https://elsewhere.example/github.com/Owner/core.nix",
+            "http://github.com/Owner/core.nix",
+            "git://github.com/Owner/core.nix",
+            "/kept/github.com/Owner/core.nix",
+            "",
+        ] {
+            assert!(
+                elsewhere(Some(other), WATCHED).is_some_and(|why| why.contains(WATCHED)),
+                "{other:?} is taken as the repository watched"
+            );
+        }
+        assert!(
+            elsewhere(None, WATCHED).is_some_and(|why| why.contains("names no origin")),
+            "a checkout with no origin is taken as the repository watched"
+        );
+        let said = RefCell::new(Vec::new());
+        let hand = Hand {
+            handed: false,
+            elsewhere: Some("origin here is another's".to_owned()),
+            unasked: None,
+            build: &|| panic!("another repository's merge-net was built"),
+            run: &|_| panic!("another repository's merge-net was run"),
+            say: &|line| said.borrow_mut().push(line.to_owned()),
+        };
+        assert_eq!(
+            (
+                handed("abc", "0123456789abcdef", REFUSAL, &hand),
+                said.take()
+            ),
+            (
+                1,
+                vec!["origin here is another's".to_owned(), REFUSAL.to_owned()]
+            ),
+            "a checkout of another repository isn't refused as before, with why first"
+        );
+    }
+
+    #[test]
+    fn needs_is_asked_only_where_it_answers_from_what_a_passed_run_kept() {
+        assert_eq!(
+            unasked("abc", true, true, "{\"run\": []}\n"),
+            None,
+            "needs isn't asked of a clean, checked-out commit a run passed at"
+        );
+        for (checked_out, clean, record, why) in [
+            (false, true, "a run", "abc isn't the commit checked out"),
+            (true, false, "a run", "holds edits or files of its own"),
+            (true, true, " \n", "no run is kept as passed at abc"),
+        ] {
+            let said = unasked("abc", checked_out, clean, record);
+            assert!(
+                said.as_ref().is_some_and(|said| said.contains(why)),
+                "needs would be asked, or not for {why:?}: {said:?}"
+            );
         }
     }
 
@@ -339,7 +572,8 @@ mod tests {
         let said = RefCell::new(Vec::new());
         let unbuilt = Hand {
             handed: false,
-            checked_out: true,
+            elsewhere: None,
+            unasked: None,
             build: &|| Err("nix ended with exit status: 1".to_owned()),
             run: &|_| panic!("nothing was built to run"),
             say: &|line| said.borrow_mut().push(line.to_owned()),
@@ -378,47 +612,71 @@ mod tests {
 
     #[test]
     fn nix_builds_mains_package_for_this_machine_and_its_program_is_found() {
-        let args = build_args("/repo", "0123456789abcdef");
+        let args = build_args("/repo", "0123456789abcdef", "a-system");
         assert_eq!(
-            args[..5],
-            [
-                "build",
-                "--impure",
-                "--no-link",
-                "--print-out-paths",
-                "--expr"
-            ],
-            "nix isn't asked to build and print the path, leaving no link in the tree"
+            args[..4],
+            ["build", "--no-link", "--print-out-paths", "--expr"],
+            "nix isn't asked to build purely and print the path, leaving no link in the tree"
         );
         for part in [
             "git+file:///repo?rev=0123456789abcdef",
             "/tools/merge-net/package.nix",
-            "${builtins.currentSystem}",
+            "legacyPackages.a-system.callPackage",
         ] {
             assert!(
-                args[5].contains(part),
+                args[4].contains(part),
                 "the build lacks {part:?}: {}",
-                args[5]
+                args[4]
             );
         }
+        assert!(
+            [
+                "x86_64-linux",
+                "aarch64-linux",
+                "aarch64-darwin",
+                "x86_64-darwin"
+            ]
+            .contains(&system().as_str()),
+            "{} is no system nix builds for",
+            system()
+        );
         let folder = mains("built", 0, 0);
-        let printed = format!("/nix/store/another\n{}\n", folder.display());
+        let store = format!("{}/", std::env::temp_dir().display());
+        let printed = format!("{store}another\n{}\n/elsewhere\n", folder.display());
+        assert_eq!(
+            program(&printed, &store),
+            Ok(folder.join("bin/merge-net")),
+            "the program isn't the one in the last path of the store nix printed"
+        );
         let nix = |script: &str| built(&mut stand_in(script), "/repo", "0123456789abcdef");
         assert_eq!(
-            nix(&format!("printf '%s' '{printed}'")),
-            Ok(folder.join("bin/merge-net")),
-            "the program isn't the one in the last path nix printed"
+            nix(&format!("echo '{}'", folder.display())),
+            Err("nix built it and printed no path under /nix/store/".to_owned()),
+            "a program outside nix's store was taken as the one built"
         );
         assert_eq!(
-            nix("echo /nowhere"),
-            Err("nix built no program at /nowhere/bin/merge-net".to_owned()),
+            nix("echo /nix/store/nowhere"),
+            Err("nix built no program at /nix/store/nowhere/bin/merge-net".to_owned()),
             "a path holding no merge-net was taken as built"
         );
         assert_eq!(
             nix("exit 0"),
-            Err("nix built it and printed no path".to_owned()),
+            Err("nix built it and printed no path under /nix/store/".to_owned()),
             "a nix that printed nothing was taken as built"
         );
+        for root in ["/re\"po", "/re$po", "/re\\po", "/re\npo"] {
+            let refused = built(
+                &mut stand_in("echo ran > /dev/null"),
+                root,
+                "0123456789abcdef",
+            );
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|why| why.contains("nix would read as its own")),
+                "a checkout at {root:?} was written into what nix evaluates: {refused:?}"
+            );
+        }
         assert_eq!(
             nix("echo /nowhere; exit 124"),
             Err(format!("nix was stopped, not done within {WITHIN} seconds")),
