@@ -462,7 +462,10 @@ impl Aside {
 
 impl Drop for Aside {
     /// Ask the aside's group to end, kill it once the aside has or the
-    /// grace is up, and reap the aside.
+    /// grace is up, and reap the aside. What the aside started in its
+    /// group is killed and not waited for: it runs none of its own code
+    /// again, and is gone once the kernel has ended it. What left the
+    /// group isn't reached.
     fn drop(&mut self) {
         let group = format!("-{}", self.child.id());
         let signal = |name: &str| {

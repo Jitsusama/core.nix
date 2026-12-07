@@ -10,8 +10,14 @@
   then in History, and gathers what other sources give it, as Passwords' one to-do, into what
   waits, weighed beside the rest, and what's done, keeps one of those he took out out while
   it says what it did and lets it back once it says something new, keeps a row that holds
-  rows out by the names of what it held, what it holds left out of the bands, until it holds
-  one that wasn't there, a session's ask the same ask whenever it was raised until he has been
+  rows out by the names of what it held, what it holds left out of the bands, a kind's back
+  holding only what wasn't there, the rest out still, taken out again beside what it kept,
+  u putting back only what its d took, a session been to since staying been to, and a link
+  one thing alone, of what it holds no more the newest two hundred names kept however much
+  it holds, a session's ask he was never seen at out twelve hours from his d, one back after
+  them left in as he's at its session, a d clearing a session's ask where it keeps one of
+  its it didn't keep, u after links leaving no record that keeps nothing, and one that is a
+  single thing back whole, a session's ask the same ask whenever it was raised until he has been
   to that session and from then only the one that stood as he went, a window with the keys
   being a session's only where no other is placed in it, and he having been at one only as
   the keys leave it for another after staying, a layer taking them no leaving and its time

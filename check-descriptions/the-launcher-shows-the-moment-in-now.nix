@@ -39,15 +39,20 @@
   source gives with none being Clear It, which keeps it out while it says the same, u putting
   it back; and Agents and To Look At there go on d too, by Clear It alone, read with none of
   the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
-  every step, an ask answered meanwhile taken off once, the row back whole on an ask of a
-  session that wasn't there or on
-  u, out still as a session it held asks again, as the launcher takes him on from the
+  every step, an ask answered meanwhile taken off once, the row back on an ask of a
+  session that wasn't there holding that one alone, what he cleared out still and home's
+  row naming none of it, d taking that one out beside the rest and u putting it back
+  alone, two d's undone newest first each giving back their own, a link to a look putting
+  that look back alone,
+  out still as a session it held asks again, as the launcher takes him on from the
   window he cleared from or shuts over it, through a stay too short without the launcher's
   time over it, after a stay in a window two sessions share, and while no window has the
   keys, back on what that session asks after the keys stayed in its own window, parked or
   not, and left, another row taken out from over that window leaving the stay counted, on
-  an ask raised after they left, or after a Go To from here, what's let go with For You's
-  rows unasked reading the same once they're asked, a filter finding
+  an ask raised after they left, or after a Go To from here, Agents' own d that cleared
+  only another session leaving the stay counted too, an ask back after its twelve hours
+  and cleared from its own window out as it asks again, the counts saying the same
+  with For You's rows unasked, a filter finding
   what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For

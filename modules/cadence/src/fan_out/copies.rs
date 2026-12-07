@@ -128,7 +128,9 @@ pub fn there(path: &Path) -> Result<Option<String>, String> {
 /// # Errors
 ///
 /// When the stamp beside it names no time or one more than
-/// [`TOO_OLD`] seconds before `now`, or the copy is no table.
+/// [`TOO_OLD`] seconds before `now` or after it, or the copy is no
+/// table. A stamp that far ahead would else read as fresh for as long
+/// as the copier had stopped.
 pub fn copied(
     folder: &Path,
     name: &str,
@@ -148,6 +150,10 @@ pub fn copied(
             "it was last copied {} min ago",
             (now - read_at) / 60
         ));
+    }
+    if read_at - now > TOO_OLD {
+        let ahead = (read_at - now) / 60;
+        return Err(format!("its stamp says it was copied {ahead} min from now"));
     }
     let Some(text) = there(&folder.join(name))? else {
         return Ok(None);

@@ -9,16 +9,20 @@ use serde_json::Value;
 use super::*;
 use crate::fan_out::owed::{OWED_FOR, UNSENT_AT_MOST, as_owed, to_keep};
 
-/// The words of each message laid in the mesh's `folder`.
-fn laid_in(folder: &Path) -> Vec<String> {
+/// One `part` of each message laid in the mesh's `folder`, its words
+/// (`text`) or how it goes (`intent`), sorted, since a folder lists
+/// in no order a test can count on.
+fn laid_in(folder: &Path, part: &str) -> Vec<String> {
     let files = fs::read_dir(folder).expect("the mesh's folder lists");
-    files
+    let mut parts: Vec<String> = files
         .map(|file| {
             let text = fs::read_to_string(file.expect("a message").path()).expect("it reads");
             let message: Value = serde_json::from_str(&text).expect("a message is JSON");
-            message["text"].as_str().unwrap_or_default().to_owned()
+            message[part].as_str().unwrap_or_default().to_owned()
         })
-        .collect()
+        .collect();
+    parts.sort();
+    parts
 }
 
 /// A line to the hub saying `text`, owed since `since`.
@@ -196,29 +200,32 @@ fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
 // failure's words are another's, and can run to a screenful.
 #[test]
 fn the_keeper_is_asked_with_the_nodes_last_words_cleaned_and_cut() {
-    let asked = failing("no\u{1b}[2Jnode\u{2028}here");
+    let asked = failing(3, "no\u{1b}[2Jnode\u{2028}here");
     assert!(
-        asked.ends_with("The last: no [2Jnode here") && !asked.contains(char::is_control),
+        asked.ends_with("That read's last words: no [2Jnode here")
+            && !asked.contains(char::is_control),
         "the node's words reached the keeper's question uncleaned: {asked:?}"
     );
     // Cut by its characters, with a mark that more followed; words
     // that fit go whole and unmarked.
-    let long = failing(&"é".repeat(FAULT_AT_MOST + 40));
-    let cut = format!("The last: {}…", "é".repeat(FAULT_AT_MOST));
+    let long = failing(3, &"é".repeat(FAULT_AT_MOST + 40));
+    let cut = format!("last words: {}…", "é".repeat(FAULT_AT_MOST));
     assert!(
         long.ends_with(&cut),
         "the node's words weren't cut to their bound and marked: {long:?}"
     );
     let whole = "é".repeat(FAULT_AT_MOST);
     assert!(
-        failing(&whole).ends_with(&format!("The last: {whole}")),
+        failing(3, &whole).ends_with(&format!("last words: {whole}")),
         "the node's words that fit were cut or marked"
     );
 }
 
 // The third read of the node to fail running asks the keeper, in the
-// words cut for it. A question the mesh's folder won't take leaves
-// that failure uncounted, so the next read that fails asks again.
+// words cut for it, and the sixth asks again with the count as it
+// then stands: an outage let lie is asked of again, at how long it
+// has run. A question the mesh's folder won't take leaves that
+// failure uncounted, so the next read that fails asks again.
 #[test]
 fn the_third_failed_read_asks_the_keeper_and_asks_again_where_that_went_unsent() {
     let home = tempfile::tempdir().expect("a folder for the mesh");
@@ -243,20 +250,38 @@ fn the_third_failed_read_asks_the_keeper_and_asks_again_where_that_went_unsent()
     fs::create_dir_all(&folder).expect("the mesh's folder");
     let third = unread(&asked, &mut state, &kept_at, &mesh, &why);
     let fourth = unread(&asked, &mut state, &kept_at, &mesh, &why);
-    let questions = laid_in(&folder);
-    let cut = format!("The last: {}…", "n".repeat(FAULT_AT_MOST));
+    let questions = laid_in(&folder, "text");
+    let cut = format!("That read's last words: {}…", "n".repeat(FAULT_AT_MOST));
     assert!(
         third.is_err() && fourth.is_err() && state.failed == FAILED_RUNNING + 1,
         "the reads that failed weren't each counted once the question went: {}",
         state.failed
     );
     assert!(
-        questions.len() == 1 && questions[0].ends_with(&cut),
+        questions.len() == 1
+            && questions[0].contains("has failed 3 reads running")
+            && questions[0].ends_with(&cut),
         "the keeper wasn't asked once, in the words cut for it: {questions:?}"
     );
     assert!(
         kept(&kept_at, false).is_ok_and(|state| state.failed == FAILED_RUNNING + 1),
         "the count of reads failed wasn't kept"
+    );
+    // The fifth says nothing more; the sixth asks again.
+    for _ in 0..2 {
+        // Each fails as the read it stands for did, which is all it gives.
+        let _ = unread(&asked, &mut state, &kept_at, &mesh, &why);
+    }
+    let questions = laid_in(&folder, "text");
+    assert!(
+        questions.len() == 2 && questions[1].contains("has failed 6 reads running"),
+        "the keeper wasn't asked again at the sixth read alone, with its count: {questions:?}"
+    );
+    let asked_at: Vec<u32> = (1..=24).filter(|running| asks_at(*running)).collect();
+    assert_eq!(
+        asked_at,
+        [3, 6, 12, 24],
+        "the keeper isn't asked at the third read and each doubling of it alone"
     );
 }
 
@@ -299,6 +324,61 @@ fn a_line_owed_left_out_is_said_with_whom_it_was_for() {
             "a line owed to {to:?}, which is no address, was kept: {got:?}"
         );
     }
+}
+
+// A line that asks goes as a question, which starts the turn of a
+// session doing nothing, and any other as word read with a next turn.
+// One owed is read back asking as it was kept, and one kept before
+// lines could ask reads as one that doesn't.
+#[test]
+fn a_line_that_asks_goes_as_a_question_and_is_owed_as_one() {
+    let home = tempfile::tempdir().expect("a folder for the mesh");
+    let mesh = Mesh {
+        root: home.path().to_owned(),
+    };
+    let folder = home.path().join("mesh-workflow/messages");
+    fs::create_dir_all(&folder).expect("the mesh's folder");
+    let to_keeper = Line::asking(KEEPER, "a record went\u{1b} unread".to_owned());
+    assert!(
+        to_keeper.asks && to_keeper.text == "a record went  unread",
+        "a line that asks wasn't cleaned as every line is: {to_keeper:?}"
+    );
+    let (before, moved) = read(&[]);
+    let went = sends(&mesh, before, moved, std::slice::from_ref(&to_keeper), NOW);
+    assert!(
+        went.unsent.is_empty() && laid_in(&folder, "intent") == ["question"],
+        "a line that asks didn't go as a question: {:?}",
+        laid_in(&folder, "intent")
+    );
+    let plain = [Line::new("HUBAAA", "3 rooms over".to_owned())];
+    let (before, moved) = read(&[]);
+    let went = sends(&mesh, before, moved, &plain, NOW);
+    assert!(
+        went.unsent.is_empty() && laid_in(&folder, "intent") == ["fyi", "question"],
+        "a line that doesn't ask went as one that does: {:?}",
+        laid_in(&folder, "intent")
+    );
+    let kept_asking = Owed {
+        since: NOW,
+        line: to_keeper,
+    };
+    let as_kept = serde_json::to_value(&kept_asking).expect("a line owed is JSON");
+    assert_eq!(
+        as_owed(as_kept),
+        Ok(kept_asking),
+        "a line owed that asks wasn't read back asking"
+    );
+    let earlier = serde_json::json!({"since": NOW, "line": {"to": "HUBAAA", "text": "old"}});
+    assert_eq!(
+        as_owed(earlier),
+        Ok(owed("old", NOW)),
+        "a line owed from before lines could ask didn't read as one that doesn't"
+    );
+    let as_json = serde_json::to_value(&plain[0]).expect("a line is JSON");
+    assert!(
+        as_json.get("asks").is_none(),
+        "a line that doesn't ask was kept saying so, where it is kept as it was before: {as_json}"
+    );
 }
 
 // A state kept with a line owed in an earlier form, a bare line, reads

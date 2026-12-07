@@ -4274,16 +4274,14 @@ mod tests {
         opened.type_in("/tw");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(stands(&opened), (4, 0));
-        // The line's left as far as the place it says, and its right.
-        let line = |opened: &Opened| {
-            let row = opened.rows().swap_remove(7);
-            (row[..12].to_owned(), at_right(&row).to_owned())
-        };
+        // The line's right: the place it says, as his editor's line
+        // says it there, and then what it notes.
+        let line = |opened: &Opened| at_right(&opened.rows()[7]).to_owned();
         let round = "search hit BOTTOM, continuing at TOP";
-        assert_eq!(line(&opened), (" NOR 1 of 2 ".into(), round.into()));
+        assert_eq!(line(&opened), format!("1 of 2 \u{b7} {round}"));
         opened.type_in("n");
         assert_eq!(stands(&opened), (0, 1));
-        assert_eq!(line(&opened).0, " NOR 2 of 2 ");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "2 of 2"));
         assert_eq!(
             opened.rows()[7].find("search hit"),
             None,
@@ -4293,13 +4291,13 @@ mod tests {
         assert_eq!(stands(&opened), (4, 0));
         opened.type_in("N");
         let round = "search hit TOP, continuing at BOTTOM";
-        assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
+        assert_eq!(line(&opened), format!("2 of 2 \u{b7} {round}"));
         // A count goes that many matches on, and says the end a step
         // of it went round.
         opened.type_in("2n");
         assert_eq!(stands(&opened), (0, 1));
         let round = "search hit BOTTOM, continuing at TOP";
-        assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
+        assert_eq!(line(&opened), format!("2 of 2 \u{b7} {round}"), "a count");
         // What matches nothing leaves the cursor and says so.
         opened.type_in("?zz");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -4362,40 +4360,53 @@ mod tests {
         line.split_once("  ").map_or(line, |(left, _)| left)
     }
 
+    /// The mode at the line's left and what's first at its right, before
+    /// the counts: how much is selected or which match the cursor is on,
+    /// where his editor's line says them.
+    fn sides(line: &str) -> (&str, &str) {
+        let right = at_right(line);
+        let first = right
+            .split_once(" \u{b7} ")
+            .map_or(right, |(first, _)| first);
+        (at_left(line), first)
+    }
+
     #[test]
     fn v_and_capital_v_select_on_the_cell_as_vim_s_visual_mode_and_the_line_says_how_much() {
         let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         opened.type_in("2k0v");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 1 character");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"));
         assert_eq!(lit(&opened), [(0, 0)]);
         opened.type_in("e");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 3 characters");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
         assert_eq!(lit(&opened), [(0, 0), (1, 0), (2, 0)]);
         // Onto the next line it's counted in lines, and the first is
         // lit to its end and the square after, as his editor's.
         opened.type_in("j");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 2 lines");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"), "by lines");
         assert_eq!(lit(&opened).len(), 8 + 3);
         // The other key makes it the other kind where it stands, a
         // search takes its end on, and its own key ends it.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(at_left(&opened.rows()[7]), " V-L 2 lines");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
         assert_eq!(lit(&opened).len(), 8 + 11);
         opened.type_in("/five");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(at_left(&opened.rows()[7]), " V-L 3 lines");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "3 lines"));
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(at_left(&opened.rows()[7]), " NOR 1 of 1");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "1 of 1"));
         opened.type_in(":noh");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // Escape ends one too, and leaves the keys the window's.
         opened.type_in("vk");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 2 lines");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"), "begun again");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        assert_eq!((at_left(&opened.rows()[7]), lit(&opened)), (" NOR", vec![]));
+        // Nothing of it is left on the line: the counts are first again.
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "W 1 needs you"));
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // The keys that type are refused while one stands, so `viw`
         // hands the cell no w; and the command line takes it away.
         opened.type_in("viw");
@@ -4418,7 +4429,7 @@ mod tests {
         // letter: selected, it holds nothing, and his clipboard is
         // left as it was.
         opened.type_in("v");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 0 characters");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
@@ -4439,7 +4450,7 @@ mod tests {
         // Under three lines nothing is said of it, as his editor says
         // nothing, and the cursor is back where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(at_left(&line), " NOR");
+        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
         assert_eq!(line.find("yanked"), None, "a copy of a word is said");
         assert_eq!(stands(&opened), (1, 1), "the cursor isn't at its start");
         // What was copied stays lit for the language's moment.
@@ -4468,7 +4479,7 @@ mod tests {
         // A key puts it out sooner, and does what it does: v within
         // the moment selects from the cursor, and not what was copied.
         opened.type_in("v");
-        assert_eq!(at_left(&opened.rows()[7]), " VIS 1 character");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
     }
 
@@ -4479,7 +4490,7 @@ mod tests {
         opened.until("three");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(at_left(&opened.rows()[7]), " V-L 1 line");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
         opened.window.joined.write(b"\n".to_vec());
         // The screen shows what the cell drew a moment before the
         // window hears that it did, so the line's word is waited for.
