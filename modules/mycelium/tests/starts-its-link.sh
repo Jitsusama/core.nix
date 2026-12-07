@@ -237,40 +237,108 @@ kept=$(readlink "$links/mycelium.before" || true)
 [ "$kept" = "$before" ] ||
 	fail "the second start on trial let go of the root of the build it went back to"
 
-# A count that is a link naming nothing, which no node lays, is no
-# count: it is taken away and said, the start is counted as a first
-# one in a file of its own, and nothing is written through the link
-# to wherever it named. So a build is never pointed back unstarted.
-fresh
-ln -s "$taken" "$links/mycelium"
-ln -s "$before" "$links/mycelium.was"
-ln -s "$work/through" "$links/mycelium.started"
-said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
-	fail "a count that is a link naming nothing started no node"
-ran=$(cat "$work/ran")
-[[ $ran == "taken "*" counted=1 "* ]] ||
-	fail "with a count that is a link naming nothing it ran: $ran"
-[ ! -e "$work/through" ] || fail "a count that is a link was written through"
-[ -f "$links/mycelium.started" ] && [ ! -L "$links/mycelium.started" ] ||
-	fail "a first start over a count that was a link left no count of its own"
-[[ $said == *"a count that is a link naming nothing is taken away"* ]] ||
-	fail "a count that was a link went unsaid: $said"
-
-# What the link named is said plain as it points back too, a byte
-# that steers a terminal as much as one that ends a line, and in a
-# locale that reads text as more than bytes as in one that doesn't,
-# after a byte that is no text in either.
-for locale in C C.UTF-8; do
+# A count that is a link, which no node lays, is no count, whether it
+# names nothing, a file or a folder: it is taken away and said with
+# what it named, the only word of who laid it, the start is counted
+# as a first one in a file of its own, and nothing is written through
+# the link to wherever it named. So a build is never pointed back
+# unstarted.
+echo kept >"$work/named-file"
+mkdir -p "$work/named-folder"
+for named in "$work/through" "$work/named-file" "$work/named-folder"; do
 	fresh
-	ln -s $'z\xff\n<2>forged\e[2J' "$links/mycelium"
+	ln -s "$taken" "$links/mycelium"
 	ln -s "$before" "$links/mycelium.was"
-	: >"$links/mycelium.started"
-	said=$(LC_ALL=$locale "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
-		fail "a point-back from a link naming a line of its own started no node"
-	[[ $said != *$'\n<2>'* && $said != *$'\e'* ]] ||
-		fail "under $locale a link's target reached the journal as it stood: $said"
-	[[ $said == *"the link points back from z"$'\xff'"?<2>forged?[2J"* ]] ||
-		fail "under $locale a point-back from a link naming a line went unsaid: $said"
+	ln -s "$named" "$links/mycelium.started"
+	said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+		fail "a count that is a link to $named started no node"
+	ran=$(cat "$work/ran")
+	[[ $ran == "taken "*" counted=1 "* ]] ||
+		fail "with a count that is a link to $named it ran: $ran"
+	[ -f "$links/mycelium.started" ] && [ ! -L "$links/mycelium.started" ] ||
+		fail "a first start over a count that was a link to $named left no count of its own"
+	[[ $said == *"a count that is a link, naming $named, is taken away"* ]] ||
+		fail "a count that was a link to $named went unsaid: $said"
+done
+[ ! -e "$work/through" ] || fail "a count that is a link was written through"
+held=$(cat "$work/named-file")
+[ "$held" = kept ] || fail "a count that is a link to a file was written through: $held"
+
+# Whatever else stands where the count goes is a count, as the node
+# reads it, which asks only whether something stands there. A folder
+# or a pipe is never opened to find out: a pipe would hold the start
+# for as long as nothing read it.
+for stands in folder pipe; do
+	fresh
+	ln -s "$taken" "$links/mycelium"
+	ln -s "$before" "$links/mycelium.was"
+	if [ "$stands" = folder ]; then
+		mkdir "$links/mycelium.started"
+	else
+		mkfifo "$links/mycelium.started"
+	fi
+	said=$(timeout 30 "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+		fail "a $stands where the count goes started no node, or held its start"
+	ran=$(cat "$work/ran")
+	[[ $ran == "before "* ]] || fail "with a $stands where the count goes it ran: $ran"
+	[[ $said == *"a build on trial started twice, so the link points back from $taken"* ]] ||
+		fail "a point-back over a $stands where the count goes went unsaid: $said"
+done
+
+# A link the script can't take away is no count either, whatever it
+# names, and is never written through or so much as opened, which a
+# pipe it named would hold: the count is made only where nothing
+# stands. It holds whoever runs this but root, whom a folder's mode
+# doesn't stop.
+runs_as=$(id -u)
+if [ "$runs_as" != 0 ]; then
+	mkfifo "$work/named-pipe"
+	for named in "$work/through" "$work/named-file" "$work/named-pipe"; do
+		fresh
+		ln -s "$taken" "$links/mycelium"
+		ln -s "$before" "$links/mycelium.was"
+		ln -s "$named" "$links/mycelium.started"
+		chmod a-w "$links"
+		said=$(timeout 30 "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) || {
+			chmod u+w "$links"
+			fail "a count that is a link to $named it can't take away started no node, or held it"
+		}
+		chmod u+w "$links"
+		ran=$(cat "$work/ran")
+		[[ $ran == "taken "* && $ran != *" counted=1 "* ]] ||
+			fail "with a count that is a link to $named it can't take away it ran: $ran"
+		[[ $said == *"couldn't take away a count that is a link, naming $named"* ]] ||
+			fail "a count that is a link to $named it can't take away went unsaid: $said"
+		[[ $said == *"couldn't count a start on trial, so the node counts it itself"* ]] ||
+			fail "a start not counted past a link to $named went unsaid: $said"
+	done
+	[ ! -e "$work/through" ] || fail "a count it couldn't take away was written through"
+	held=$(cat "$work/named-file")
+	[ "$held" = kept ] || fail "a count it couldn't take away was written through: $held"
+fi
+
+# What the link named is said plain as it points back too: a byte
+# that steers a terminal as much as one that ends a line, and every
+# byte past plain text with them, since a terminal reading UTF-8
+# takes two of those as one that steers it. The same goes in a locale
+# that reads text as more than bytes as in one that doesn't.
+# The second target is text whole in the locale that reads more than
+# bytes, so it is said plain only where the line is read as bytes.
+targets=($'z\xff\xc2\x9b2J\n<2>forged\e[2J' $'caf\xc3\xa9\xc2\x9b2J')
+plain=('z???2J?<2>forged?[2J' 'caf????2J')
+for locale in C C.UTF-8; do
+	for each in 0 1; do
+		fresh
+		ln -s "${targets[each]}" "$links/mycelium"
+		ln -s "$before" "$links/mycelium.was"
+		: >"$links/mycelium.started"
+		said=$(LC_ALL=$locale "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+			fail "a point-back from a link naming a line of its own started no node"
+		[[ $said != *$'\n<2>'* && $said != *$'\e'* && $said != *$'\x9b'* ]] ||
+			fail "under $locale a link's target reached the journal as it stood: $said"
+		[[ $said == *"the link points back from ${plain[each]}"* ]] ||
+			fail "under $locale a point-back from a link naming a line went unsaid: $said"
+	done
 done
 
 # A second start on trial over no build to go back to: the link goes,

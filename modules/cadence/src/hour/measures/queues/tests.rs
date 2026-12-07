@@ -327,10 +327,12 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread() {
         "the sends' words answered another queue's ask"
     );
     // The merge train's row is made no more, so an ask left open for it
-    // is answered by the hour that first holds no such row.
+    // is answered as any queue gone from the hour is, though others stand.
+    let others = [worded, queue("x", 300.0, Some(120.0))];
     assert!(
-        answered("queue:trains", &[queue("x", 300.0, Some(120.0))]),
-        "an ask for the merge train, which no hour reads now, stayed open"
+        answered("queue:trains", &others) && !answered(key, &others),
+        "an ask for the merge train, which no hour reads now, stayed open, or a queue \
+         still past its target was answered beside it"
     );
 }
 
