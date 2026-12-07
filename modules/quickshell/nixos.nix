@@ -200,7 +200,9 @@ let
   # cache held and two rebuilds each gave different libraries
   # (qtdeclarative-qml-compiled-after-what-it-imports.patch, held by
   # qt-compiles-qml-after-what-it-imports, which names any wait a newer Qt
-  # lacks in the words the patch takes).
+  # lacks in the words the patch takes, while
+  # qt-as-it-comes-is-refused-for-its-waits fails once Qt needs it no
+  # longer).
   # Its Wayland client focuses the window a sync asks for even while an
   # earlier change is still queued, since a leave and an enter close
   # together left the launcher holding the keys yet never active
