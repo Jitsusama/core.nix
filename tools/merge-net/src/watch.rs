@@ -7278,17 +7278,7 @@ mod tests {
         // written to no hold and owed to none, so nothing kept a pass
         // at a head before it from clearing the hold.
         let state = state("round-fails-with-the-rest");
-        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
-        state.set_hold(&hold).unwrap();
-        let mut exits = vec![UNSENT; SENDS as usize];
-        exits.extend([1, 1]);
-        let world = Stand {
-            head: "k".into(),
-            merges: names("m k"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("k", "vm-a", &exits);
+        let world = untaken_before_the_rest(&state, "vm-a", None);
         let round = round(&world, &state, "s");
         assert_eq!(
             (round, state.hold().map(|hold| hold["fails_at"].clone())),
@@ -7298,11 +7288,63 @@ mod tests {
         );
     }
 
+    /// A hold on vm-a, and a world at k where no builder takes vm-a's
+    /// run before the round's other tests and it fails twice among them,
+    /// the tests that changed being `moved`.
+    fn untaken_before_the_rest(
+        state: &State,
+        moved: &str,
+        as_it_builds: Option<Box<dyn Fn() + Send + Sync>>,
+    ) -> Stand {
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let mut exits = vec![UNSENT; SENDS as usize];
+        exits.extend([1, 1]);
+        Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed(moved),
+            as_it_builds,
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &exits)
+    }
+
     #[test]
-    fn a_round_that_owes_a_failure_twice_says_it_is_kept_once() {
-        // The round hears a held test fail before the rest and again
-        // with them, and a settle can hold the write through both.
-        let state = state("round-owes-once");
+    fn a_held_test_failing_with_the_rest_is_kept_before_the_rest_end() {
+        // The round kept the failure once every test of it had ended,
+        // an hour or more after hearing it, and a run handed earlier and
+        // taken up late could clear the hold with a pass in between.
+        let state = state("round-keeps-as-heard").at_once(1);
+        let file = state.root.join("hold.json");
+        let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let notes = std::sync::Arc::clone(&seen);
+        // What the hold says as each build begins: vm-b's is the last.
+        let looks = move || {
+            let hold = fs::read_to_string(&file).unwrap_or_default();
+            let hold: Value = serde_json::from_str(&hold).unwrap_or_default();
+            notes.lock().unwrap().push(hold["fails_at"].clone());
+        };
+        let world = untaken_before_the_rest(&state, "vm-a vm-b", Some(Box::new(looks))).exits(
+            "k",
+            "vm-b",
+            &[0],
+        );
+        let round = round(&world, &state, "s");
+        let last = seen.lock().unwrap().last().cloned();
+        assert_eq!(
+            (round, last),
+            (Ok(Round::Failed("k".into())), Some(json!("k"))),
+            "vm-b began with vm-a's failure at k not yet written to its hold: {}",
+            said(&state)
+        );
+    }
+
+    /// How often a round says vm-a's failure at k is kept, and what is
+    /// owed after, having heard it twice while a settle writes: `written`
+    /// has it heard once before that, with the write free.
+    fn kept_heard_twice(name: &str, written: bool) -> (usize, Vec<(String, String)>) {
+        let state = state(name);
         let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
         state.set_hold(&hold).unwrap();
         let world = Stand {
@@ -7311,21 +7353,38 @@ mod tests {
             ..Stand::default()
         };
         let settler = Settler::new(&world, &state);
+        if written {
+            failed_while_held(&state, &settler, "vm-a", "k").unwrap();
+        }
         while_a_settle_writes(&settler, || {
             for _ in 0..2 {
                 failed_while_held(&state, &settler, "vm-a", "k").unwrap();
             }
         });
+        let kept = "that vm-a failed again at k is kept";
+        (said(&state).matches(kept).count(), owed(&state))
+    }
+
+    #[test]
+    fn a_round_that_owes_a_failure_twice_says_it_is_kept_once() {
+        // The round hears a held test fail before the rest and again
+        // with them, and a settle can hold the write through both.
         assert_eq!(
-            (
-                said(&state)
-                    .matches("that vm-a failed again at k is kept")
-                    .count(),
-                owed(&state)
-            ),
+            kept_heard_twice("round-owes-once", false),
             (1, vec![("vm-a".to_owned(), "k".to_owned())]),
-            "a failure owed twice by one round was said twice, or not owed: {}",
-            said(&state)
+            "a failure owed twice by one round was said twice, or not owed"
+        );
+    }
+
+    #[test]
+    fn a_failure_its_hold_says_already_is_owed_no_more_when_heard_again() {
+        // The round's first run wrote it, and a settle holds the write
+        // as the round meets it again: it was owed, and said as kept,
+        // though the hold said it.
+        assert_eq!(
+            kept_heard_twice("round-written-once", true),
+            (0, Vec::new()),
+            "a failure the hold says already was said as kept, or owed again"
         );
     }
 
