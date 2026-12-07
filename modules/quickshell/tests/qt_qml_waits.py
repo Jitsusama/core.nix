@@ -10,7 +10,8 @@ in one build and not in the next, and the libraries built differed from build to
 (NixOS/nixpkgs issue 463706).
 
 For each step this follows the file's own module, by the qmldir its step names, whether that
-is among Qt's modules or beside a tool, and the module every file imports unasked. A module
+is among Qt's modules or kept beside a tool, where no import finds it and the step compiling
+its files still reads it, and the module every file imports unasked. A module
 is followed through its qmldir as qmlcachegen's importer does (its `import`, `depends` and
 `default import` lines, never an `optional import`), and through the imports written in its
 own QML files, the compiled file among them, which the importer reads with a file once a type
@@ -29,18 +30,26 @@ as one in order: one with no step, a step compiling other than one file or namin
 compiled file its own module's copy step doesn't name, no module's type file or copied files
 found, a module with no qmldir written, a module imported that nothing found makes the type
 file or the QML files of, the module of the language among those, a wait lacked in a folder
-holding other than one module, a file importing a folder by its path, its own folder aside
-while every file in it is some module's, a file named that can't be read, and, given ninja's
-order, a count of compiles that differs from the steps read here.
+holding other than one module, a qmldir naming QML files no command found copies, a file
+importing a folder by its path, its own folder aside while every file in it is its own
+module's, an import written as neither a name nor a path in quotes, a file named that can't be
+read, and, given ninja's order, compiles in it other than the steps read here. The order and
+the steps are both found by the name of what a compile writes, so one Qt came to write under
+another name is in neither; what holds the reader then is Qt as it comes, which it must refuse
+for each wait the patch names (qt-as-it-comes.sh).
 """
 
 from __future__ import annotations
 
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import product
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # Where Qt's build puts each module: its qmldir, its type file and its copied QML files.
 MODULES = "lib/qt-6/qml/"
@@ -57,12 +66,15 @@ BUILTIN = "QML"
 # The words a qmldir line the importer follows opens with, the module coming after them. A
 # line opening with `optional` is one the importer passes by.
 FOLLOWED = {"import", "depends", "default"}
-# A QML file's import of a module by name and of a file or folder by its path, either at the
-# start of a line or after the `;` that ends another.
-NAMED = re.compile(r"(?:^|;)\s*import\s+([A-Za-z][\w.]*)", re.MULTILINE)
-QUOTED = re.compile(r'(?:^|;)\s*import\s+"([^"]*)"', re.MULTILINE)
+# Where a QML file's import opens: at the start of a line, or after the `;` or the comment
+# that ends what came before it.
+OPENS = r"(?:^|;|\*/)\s*import\b"
+IMPORT = re.compile(OPENS, re.MULTILINE)
+# Its import of a module by name, and of a file or folder by its path in either kind of quote.
+NAMED = re.compile(OPENS + r"\s*([A-Za-z][\w.]*)", re.MULTILINE)
+QUOTED = re.compile(OPENS + r"""\s*(?:"([^"]*)"|'([^']*)')""", re.MULTILINE)
 # How ninja's order names a compile it would run: by what the step writes first.
-RUN = re.compile(r"Generating \S*\.rcc/qmlcache/\S*_qml\.cpp(?:,|$)")
+RUN = re.compile(r"Generating (\S*\.rcc/qmlcache/\S*_qml\.cpp)(?:,|$)")
 
 type Graph = dict[str, set[str]]
 type Things = dict[tuple[str, str], tuple[str, str]]
@@ -128,13 +140,13 @@ def made(before: Graph) -> Things:
 
     A type file is waited for itself, since a module linking another waits for the file and
     never for the target that only names it. A target naming other than one type file is passed
-    by here, and refused once a step imports the module nothing was then found to make.
+    by here, and refused once a step reads the module nothing was then found to make.
     """
     things = {}
     for target, inputs in before.items():
         if not target.endswith(TYPES) or "/CMakeFiles/" in target:
             continue
-        files = [one for one in inputs if one.startswith(MODULES) and one.endswith(".qmltypes")]
+        files = [one for one in inputs if one.endswith(".qmltypes")]
         if len(files) != 1:
             continue
         module = module_of(files[0])
@@ -155,8 +167,21 @@ def owners(before: Graph) -> dict[str, list[str]]:
 
 
 def module_of(file: str) -> str:
-    """Give the module whose folder of the build a file is in, as an import names it."""
-    return str(Path(file).parent)[len(MODULES) :].replace("/", ".")
+    """Give the module whose folder of the build a file is in.
+
+    One among Qt's modules is named as an import names it. A tool's own QML files are a module
+    kept beside the tool, which no import finds, and is named by the path of its qmldir.
+    """
+    folder = str(Path(file).parent)
+    if file.startswith(MODULES):
+        return folder[len(MODULES) :].replace("/", ".")
+    return f"{folder}/qmldir"
+
+
+def where(build: Path, module: str) -> Path:
+    """Give where a module's qmldir is written, however the module is named."""
+    path = module if module.endswith("/qmldir") else f"{MODULES}{module.replace('.', '/')}/qmldir"
+    return build / path
 
 
 def named(source: Path) -> list[str]:
@@ -164,29 +189,42 @@ def named(source: Path) -> list[str]:
     return NAMED.findall(text(source))
 
 
-def beside(build: Path, files: set[str]) -> list[str]:
-    """Say each import by a path, among the files given, that brings files nothing follows.
+def quoted(source: Path) -> tuple[list[str], list[str]]:
+    """Give the paths a QML file imports, and say when it holds an import written another way."""
+    said = text(source)
+    paths = [one or other for one, other in QUOTED.findall(said)]
+    if len(IMPORT.findall(said)) == len(NAMED.findall(said)) + len(paths):
+        return paths, []
+    return paths, [f"{source.name} holds an import that is neither a name nor a path in quotes"]
+
+
+def beside(build: Path, modules: Iterable[set[str]]) -> list[str]:
+    """Say each import by a path, among each module's files, that brings files nothing follows.
 
     A script brings no module. A file's own folder, imported as ".", brings the QML files in
-    it, each followed already when it is among the files given, which are all the graph
-    compiles or copies. Any other folder is refused, since its files are read from where no
-    module of the graph says.
+    it, each followed already when it is a file of the same module, since a module's files are
+    all followed for each of them. Any other folder is refused, since its files are read from
+    where no module of the graph says.
     """
-    known = {(build / one).resolve() for one in files}
     unread = []
-    for source in sorted(build / one for one in files):
-        for path in QUOTED.findall(text(source)):
-            if path.endswith((".js", ".mjs")):
-                continue
-            if path != ".":
-                said = f'{source.name} imports the folder "{path}", which nothing here follows'
-                unread.append(said)
-                continue
-            unread += [
-                f"{source.name} imports its own folder, where {other.name} is no module's file"
-                for other in sorted(source.parent.glob("*.qml"))
-                if other.resolve() not in known
-            ]
+    for files in modules:
+        known = {(build / one).resolve() for one in files}
+        for source in sorted(build / one for one in files):
+            paths, odd = quoted(source)
+            unread += odd
+            for path in paths:
+                if path.endswith((".js", ".mjs")):
+                    continue
+                if path != ".":
+                    said = f'{source.name} imports the folder "{path}", which nothing here follows'
+                    unread.append(said)
+                    continue
+                unread += [
+                    f"{source.name} imports its own folder, where {other.name} is no file of "
+                    "its module"
+                    for other in sorted(source.parent.glob("*.qml"))
+                    if other.resolve() not in known
+                ]
     return unread
 
 
@@ -209,14 +247,6 @@ def copiers(before: Graph, copies: str) -> set[str]:
 def copied(before: Graph, copies: str) -> set[str]:
     """Give the QML files the commands under a copy target name as theirs to copy."""
     return {one for node in copiers(before, copies) for one in before[node] if one.endswith(".qml")}
-
-
-def every(before: Graph, holders: dict[str, list[str]], steps: list[Step]) -> set[str]:
-    """Give every QML file the graph compiles or copies."""
-    files = {source for _, source, _ in steps}
-    for folder, names in holders.items():
-        files.update(*(copied(before, f"{folder}/{name}{COPIES}") for name in names))
-    return files
 
 
 def kept(before: Graph, things: Things) -> dict[str, set[str]]:
@@ -246,45 +276,11 @@ def strays(steps: list[Step], files: dict[str, set[str]]) -> list[str]:
         f"{Path(source).name} isn't among the QML files {module_of(one)} copies"
         for _, source, qmldirs in steps
         for one in qmldirs
-        if one.startswith(MODULES) and source not in files.get(module_of(one), ())
+        if source not in files.get(module_of(one), ())
     ]
 
 
-def apart(
-    build: Path, before: Graph, holders: dict[str, list[str]], steps: list[Step]
-) -> tuple[list[str], dict[str, list[str]]]:
-    """Say what can't be read of each qmldir kept apart from Qt's modules, and what it brings.
-
-    A tool's QML files are a module written beside the tool, where no import finds it, so
-    nothing waits for it; its own files are still compiled with what its qmldir imports and
-    what each of them imports, as a module's are. Its files are those the one copy target of
-    the step's folder names.
-    """
-    unread, brings = [], {}
-    for output, source, qmldirs in steps:
-        folder = output.split(COMPILED)[0]
-        held = holders.get(folder, [])
-        for one in qmldirs:
-            if one.startswith(MODULES):
-                continue
-            if not (build / one).exists():
-                unread.append(f"{one} isn't written yet")
-            elif len(held) != 1:
-                unread.append(
-                    f"{folder} holds {len(held)} modules, so which copies the files of {one} "
-                    "can't be told"
-                )
-            else:
-                files = copied(before, f"{folder}/{held[0]}{COPIES}")
-                if source not in files:
-                    said = f"{Path(source).name} isn't among the QML files copied for {one}"
-                    unread.append(said)
-                names = {name for file in files for name in named(build / file)}
-                brings[one] = [*brought(build / one), *sorted(names)]
-    return unread, brings
-
-
-def imported(build: Path, first: list[str], files: dict[str, list[str]]) -> set[str]:
+def imported(build: Path, first: Iterable[str], files: dict[str, list[str]]) -> set[str]:
     """Give each of the modules named first that this tree holds, and each module those bring.
 
     A module brings what its qmldir imports and what its own QML files import.
@@ -293,7 +289,7 @@ def imported(build: Path, first: list[str], files: dict[str, list[str]]) -> set[
     seen: set[str] = set()
     while names:
         name = names.pop()
-        qmldir = build / MODULES / name.replace(".", "/") / "qmldir"
+        qmldir = where(build, name)
         if name in seen or not qmldir.exists():
             continue
         seen.add(name)
@@ -320,27 +316,31 @@ def compiles(before: Graph) -> tuple[list[str], list[Step]]:
     return unread, steps
 
 
-def unfound(build: Path, things: Things) -> list[str]:
+def unfound(build: Path, things: Things, files: dict[str, set[str]]) -> list[str]:
     """Say what of the modules this tree builds wasn't found, before any step is asked of them.
 
     The module of the language is asked for by name, since every file imports it and one this
     looked for in the wrong place would be passed by for every file at once. A module is
-    followed by its qmldir, so one not written by now would be passed by unseen.
+    followed by its qmldir, so one not written by now would be passed by unseen. A module's
+    files are those its copy commands name, so a qmldir naming QML files where no such command
+    was found is a module whose files, and what they import, would go unfollowed.
     """
     found = {thing for _, thing in things}
-    return [
+    unread = [
         *(f"no module's {thing} found" for thing in KINDS if thing not in found),
         *(
             f"nothing found makes the {thing} of {BUILTIN}"
             for thing in KINDS
             if (BUILTIN, thing) not in things
         ),
-        *(
-            f"{module} has no qmldir yet"
-            for module, _ in things
-            if not (build / MODULES / module.replace(".", "/") / "qmldir").exists()
-        ),
     ]
+    for module in sorted({module for module, _ in things}):
+        qmldir = where(build, module)
+        if not qmldir.exists():
+            unread.append(f"{qmldir.relative_to(build)} isn't written yet")
+        elif files.get(module) == set() and re.search(r"\.qml(?:\s|$)", text(qmldir)):
+            unread.append(f"{qmldir.relative_to(build)} names QML files no command found copies")
+    return unread
 
 
 def settled(before: Graph, things: Things) -> dict[str, set[str]]:
@@ -365,27 +365,26 @@ def settled(before: Graph, things: Things) -> dict[str, set[str]]:
     return found
 
 
-def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[str]]]:
-    """Say what of the graph can't be read, count its steps, and give each wait they lack."""
+def unwaited(build: Path) -> tuple[list[str], list[str], dict[tuple[str, str], list[str]]]:
+    """Say what of the graph can't be read, what each step writes, and each wait they lack."""
     before = graph(build)
     things = made(before)
     holders = owners(before)
     own = kept(before, things)
     odd, steps = compiles(before)
-    more, brings = apart(build, before, holders, steps)
-    unread = [*odd, *more, *unfound(build, things), *strays(steps, own)]
-    unread += beside(build, every(before, holders, steps))
+    unread = [*odd, *unfound(build, things, own), *strays(steps, own), *beside(build, own.values())]
     files = written(build, own)
     done = settled(before, things)
     lacking = defaultdict(list)
     for output, source, qmldirs in steps:
         folder = output.split(COMPILED)[0]
         held = holders.get(folder, [])
-        # What the file itself imports comes with its own module, whose files it is among.
-        first = [BUILTIN]
-        for one in qmldirs:
-            first += [module_of(one)] if one.startswith(MODULES) else brings.get(one, [])
-        for module, thing in product(sorted(imported(build, first, files)), KINDS):
+        # What the file itself imports comes with its own module, whose files it is among. Its
+        # own module is asked of whether its qmldir is found or not, so one this looked for in
+        # the wrong place is refused for the things nothing was found to make.
+        first = {module_of(one) for one in qmldirs}
+        asked = imported(build, [BUILTIN, *first], files) | first
+        for module, thing in product(sorted(asked), KINDS):
             read, target = things.get((module, thing), ("", ""))
             if not read:
                 unread.append(f"nothing found makes the {thing} of {module}")
@@ -398,23 +397,30 @@ def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[st
                     f"{folder} holds {len(held)} modules, so which must wait for {target} "
                     "can't be named"
                 )
-    return sorted(set(unread)), len(steps), lacking
+    return sorted(set(unread)), [output for output, _, _ in steps], lacking
 
 
-def disorder(order: Path, steps: int) -> list[str]:
+def disorder(order: Path, outputs: list[str]) -> list[str]:
     """Say when ninja's order, as `ninja -n` printed it, runs other than the compiles read.
 
     The graph is read here by its lines and by ninja as it would build it, so a compile either
-    missed is said. With none in the order its opening lines are said as well, since ninja
-    asked for the order of a graph it would first write again gives none and fails nothing,
-    and the lines tell that from compiles named some other way.
+    missed is said, by the name of what it writes. With none in the order its opening lines
+    are said instead, since ninja asked for the order of a graph it would first write again
+    gives none and fails nothing, and the lines tell that from compiles named some other way.
     """
     lines = text(order, errors="replace").splitlines()
-    run = sum(1 for line in lines if RUN.search(line))
-    if run == steps:
+    run = Counter(Path(found[1]).name for found in map(RUN.search, lines) if found)
+    read = Counter(Path(output).name for output in outputs)
+    if run == read:
         return []
-    said = [f"ninja would run {run} compiles of a QML file, and its graph read here has {steps}"]
-    return said if run else [*said, "ninja's order began:", *lines[:20]]
+    counts = f"{run.total()} compiles of a QML file, and its graph read here has {read.total()}"
+    if not run:
+        return [f"ninja would run {counts}", "ninja's order began:", *lines[:20]]
+    return [
+        f"ninja would run {counts}",
+        *(f"ninja alone would write {name}" for name in sorted((run - read).elements())),
+        *(f"the graph read here alone writes {name}" for name in sorted((read - run).elements())),
+    ]
 
 
 def main() -> int:
@@ -428,12 +434,12 @@ def main() -> int:
         for order in sys.argv[2:3]:
             unread += disorder(Path(order), steps)
     except UnreadError as error:
-        unread, steps, lacking = [str(error)], 0, {}
+        unread, steps, lacking = [str(error)], [], {}
     if unread:
         print("\n".join(["Qt's build graph isn't as this reads it:", *unread]), file=sys.stderr)
         return 1
     if not lacking:
-        print(f"each of Qt's {steps} QML files is compiled after what it imports")
+        print(f"each of Qt's {len(steps)} QML files is compiled after what it imports")
         return 0
     for (owner, target), files in sorted(lacking.items()):
         print(f"{owner} never waits for {target}: {min(files)}, as do {len(files) - 1} more")
