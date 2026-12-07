@@ -443,6 +443,14 @@ pub struct Doors {
     /// run (`launcher`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<String>,
+    /// The words a command a room beside asked is put after to run in
+    /// this fence there, held to all `runs` is, so its launcher is
+    /// told what it runs and refuses what no room beside starts; none
+    /// where such a run goes through `runs` as every other does
+    /// (`launcher_beside`). Words given as none at all are words, and
+    /// unfit ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_beside: Option<Vec<String>>,
     /// The doors another machine, by its name, may open beyond these for
     /// a session in this fence carried from here, or run or started there
     /// by an agent here, each allowed by the person; none where every door
@@ -920,6 +928,45 @@ const SHARED_TREE: &str = "--shared-tree";
 /// program outside the store, doesn't end with `--`, or says
 /// `--shared-tree`.
 pub fn launcher(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
+    launcher_of(file, kind, declarers, |doors| doors.runs)
+}
+
+/// The words a command a room beside asked is put after to run in the
+/// `kind` fence here: its `runs_beside` where `file` declares any,
+/// read and held as [`launcher`] holds `runs`, and never `runs` in
+/// their place where they are unfit, since they tell the launcher what
+/// it is to refuse; `runs` where it declares none, as a machine from
+/// before a launcher took the word does.
+///
+/// # Errors
+///
+/// As [`launcher`], of the words it reads, naming `runs_beside` where
+/// those were the ones.
+pub fn launcher_beside(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
+    let mut beside = false;
+    let words = launcher_of(file, kind, declarers, |doors| {
+        beside = doors.runs_beside.is_some();
+        doors.runs_beside.unwrap_or(doors.runs)
+    });
+    words.map_err(|why| {
+        if beside {
+            format!(
+                "{why} (these are its `runs_beside`, the words a room beside's run goes through)"
+            )
+        } else {
+            why
+        }
+    })
+}
+
+/// The words `of` picks of what the `kind` fence declares in `file`,
+/// held as [`launcher`] says.
+fn launcher_of(
+    file: &Path,
+    kind: Kind,
+    declarers: &[u32],
+    of: impl FnOnce(Doors) -> Vec<String>,
+) -> Result<Vec<String>, String> {
     sealed(file, declarers).map_err(|why| {
         format!(
             "what {} declares can't say how a {kind} command runs: {why}",
@@ -929,7 +976,7 @@ pub fn launcher(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String
     let runs = read(file)
         .and_then(|declared| declared.fence)
         .and_then(|mut fences| fences.remove(&kind))
-        .map(|doors| doors.runs)
+        .map(of)
         .unwrap_or_default();
     let declares_none =
         || format!("this machine declares no way to run a command as its {kind} sessions run");
@@ -1850,6 +1897,7 @@ mod tests {
             forges: BTreeSet::new(),
             secrets: BTreeSet::new(),
             runs: Vec::new(),
+            runs_beside: None,
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         };
