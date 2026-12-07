@@ -25,19 +25,24 @@
   longest that starts its name, and none where no prefix starts it or more than one lend
   says that prefix, by its function read whole from its first line; the lender's
   main file and the file that looks at what a machine is handed each name that function in
-  one line and read the lends it holds in none, the first refusing the request, and the
-  second handing the machine nothing or saying the file unread, where no one lend is the
-  machine's, by lines read whole, and the function's own file names it once and says the
+  one line, asking it of the name the function that line stands in is given, and read the
+  lends it holds in none and no lend's prefix or name in any, the first refusing the request,
+  and the second handing the machine nothing or saying the file unread, where no one lend is
+  the machine's, by lines read whole from that function's first, and the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
   from the name it holds it under in one line, for a budget; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and
-  its tests' file and folder, which its main file takes only under test; the seven name the
-  function in no line and say the lends' word in none, but one, above its own tests, which
-  run to its last line and are not counted, in the one line that reads the lends, in a
-  function read whole, to say a file unhealthy; what those seven do otherwise, and a reading
-  of the file's JSON that neither says that word nor goes by that name, not being read; a reading shown to say which
+  its tests' file and folder, which its main file takes only under test, and none of the ten takes a file by a path or
+  includes one; the seven name the
+  function in no line and say the lends' word and a lend's prefix or name in none, but one,
+  above its own tests, which run to its last line and are not counted, in the one line that
+  reads the lends and the lines that read each one's prefix or name, in a function read
+  whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
+  look do otherwise with the one lend chosen, where their callers have the name they ask by, what lies
+  in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
+  by that name, not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, and how
   many it found where a count is off; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds

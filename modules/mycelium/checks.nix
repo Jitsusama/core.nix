@@ -5112,30 +5112,35 @@ onLinux {
           # its tests' file and their folder, and nothing else of any
           # kind, so a file, a folder or a link added beside them, which
           # may ask the choosing function or read the lends unseen, fails
-          # here by name.
+          # here by name. What lies in the tests' folder is not read.
+          folderWanted =
+            lib.genAttrs (
+              lib.attrNames besideCounts
+              ++ [
+                "looked.rs"
+                "mod.rs"
+                "named.rs"
+                "tests.rs"
+              ]
+            ) (_: "regular")
+            // {
+              tests = "directory";
+            };
           folderScan =
+            found:
             let
-              found = builtins.readDir lenderFolder;
-              wanted =
-                lib.genAttrs (
-                  lib.attrNames besideCounts
-                  ++ [
-                    "looked.rs"
-                    "mod.rs"
-                    "named.rs"
-                    "tests.rs"
-                  ]
-                ) (_: "regular")
-                // {
-                  tests = "directory";
-                };
-              said = held: lib.concatStringsSep ", " (lib.mapAttrsToList (name: kind: "${name} (${kind})") held);
+              kindIn = held: name: held.${name} or "nothing";
+              differs = lib.filter (name: kindIn found name != kindIn folderWanted name) (
+                lib.attrNames (found // folderWanted)
+              );
+              differing =
+                name: "${name} (${kindIn found name} where this check reads ${kindIn folderWanted name})";
             in
-            if found == wanted then
+            if differs == [ ] then
               { read = true; }
             else
               {
-                failed = "lender's folder holds ${said found} where this check reads ${said wanted}";
+                failed = "lender's folder holds ${lib.concatMapStringsSep ", " differing differs}";
               };
           # FILE's HELD lines above its tests, where its one test module
           # runs to the file's last line, so that no line under those
@@ -5172,7 +5177,7 @@ onLinux {
             else
               { read = shipped; };
           besides =
-            reading folderScan
+            reading (folderScan (builtins.readDir lenderFolder))
             # The tests' file and folder are the lender's only under test.
             && runsIn "mod.rs" lines [
               "#[cfg(test)]"
@@ -5190,6 +5195,11 @@ onLinux {
               reading (countScan label counted "names(" 0)
               && reading (countScan label counted "raw[" 0)
               && reading (countScan label counted "vms" besideCounts.${file})
+              # A lend's prefix or name, which health.rs alone reads, in
+              # `unkept` and the line that takes its type.
+              && reading (countScan label counted "whom" (if above then 1 else 0))
+              && reading (countScan label counted "Whom" (if above then 3 else 0))
+              && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
           # How serde reads a lend's prefix and name: a string as said and
@@ -5297,8 +5307,21 @@ onLinux {
           # What the lender does with that answer, each place it asks: a
           # request is refused where no lend or more than one is the
           # machine's, and in its look at a hand a machine is handed
-          # nothing, or the file said unread, there too.
+          # nothing, or the file said unread, there too. Each run is read
+          # from its function's first line, so the name asked of is the
+          # one the function is given, as given. Where its caller has
+          # that name from is not read.
           lends = [
+            "fn allowed("
+            "    lender: &Lender,"
+            "    machine: &str,"
+            "    lend: &Lend,"
+            "    used: &mut Used,"
+            ") -> Result<(Asking, Budget, Limits), Refusal> {"
+            "    let mut written = lender.written()?;"
+            "    if let Some(why) = lender.cut_off_why(machine) {"
+            "        return Err(refused(403, why));"
+            "    }"
             "    let vm = match written.names(machine) {"
             "        Named::By(vm) => vm,"
             "        Named::ByNone => return Err(refused(403, format!(\"{LENDS_NOTHING_TO}{machine}\"))),"
@@ -5306,6 +5329,21 @@ onLinux {
             "    };"
           ];
           hands = [
+            "    pub fn looks_at(&self, machine: &str) -> Looked {"
+            "        let Source::File(file, declarers) = &self.source else {"
+            "            return Looked::unfed(Ok(ToHand::Nothing(None)));"
+            "        };"
+            "        if let Some(why) = self.cut_off_why(machine) {"
+            "            return Looked::unfed(Ok(ToHand::Nothing(Some(why))));"
+            "        }"
+            "        let (raw, written) = match lend_of(file, declarers) {"
+            "            Ok(read) => read,"
+            "            Err(why) => return Looked::unfed(Err(Unhanded::Unread(why))),"
+            "        };"
+            "        // A lend that reads and names no lend for the machine hands it"
+            "        // nothing; one where more than one names it whole, or says the"
+            "        // longest prefix that starts its name, can't say which is its"
+            "        // own, so it says why."
             "        match written.names(machine) {"
             "            Named::ByNone => Looked::unfed(Ok(ToHand::Nothing(Some(format!("
             "                \"{LENDS_NOTHING_TO}{machine}\""
@@ -5368,7 +5406,20 @@ onLinux {
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
             && reading (countScan "named.rs" saying "impl Vm {" 1)
+            # A lend's prefix or name is read by neither, past the line
+            # of the main file that takes its type.
+            && reading (countScan "mod.rs" lines "whom" 0)
+            && reading (countScan "mod.rs" lines "Whom" 1)
+            && reading (countScan "looked.rs" looking "whom" 0)
+            && reading (countScan "looked.rs" looking "Whom" 0)
+            && unmounted "mod.rs" lines
+            && unmounted "looked.rs" looking
+            && unmounted "named.rs" saying
             && besides;
+          # No file of the lender's takes another by a path or includes
+          # one, so the folder's entries are the files its modules are.
+          unmounted =
+            file: held: reading (countScan file held "#[path" 0) && reading (countScan file held "include" 0);
           # Lines read in order within their reach, and refused past it,
           # out of order or with no first; a run read whole where it
           # first stands, and refused, saying which line and what stands
@@ -5431,6 +5482,31 @@ onLinux {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
             }
+            && folderScan folderWanted == { read = true; }
+            && lib.all (refusedFor folderScan) [
+              {
+                lines = folderWanted // {
+                  "sneak.rs" = "regular";
+                };
+                why = "folder holds sneak.rs (regular where this check reads nothing)";
+              }
+              {
+                lines = folderWanted // {
+                  "named.rs" = "symlink";
+                };
+                why = "folder holds named.rs (symlink where this check reads regular)";
+              }
+              {
+                lines = folderWanted // {
+                  more = "directory";
+                };
+                why = "folder holds more (directory where this check reads nothing)";
+              }
+              {
+                lines = builtins.removeAttrs folderWanted [ "kept.rs" ];
+                why = "folder holds kept.rs (nothing where this check reads regular)";
+              }
+            ]
             && shippedScan "file" tested == { read = [ "fn shipped() {}" ]; }
             && lib.all (refusedFor (lines: countScan "file" (shippedScan "file" lines).read "vms" 0)) [
               {
