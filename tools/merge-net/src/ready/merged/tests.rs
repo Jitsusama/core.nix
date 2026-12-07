@@ -52,7 +52,7 @@ fn weighed_with(
     build: &Result<(), String>,
 ) -> (Result<(), String>, Asked) {
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(repo, head, main, &|lands, checks| {
+    let weighed = weighed_by(repo, head, main, &[], &|lands, checks| {
         if lands == main {
             return Ok(());
         }
@@ -356,7 +356,7 @@ fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
     // refused, and each was told to mend it in its own branch.
     let (repo, main, head) = apart("main-red", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         asked.borrow_mut().push(lands.to_owned());
         Err(Unbuilt {
             said: "red".to_owned(),
@@ -387,7 +387,7 @@ fn a_head_that_passes_is_built_once_and_main_not_at_all() {
     // Main's build is the price of a refusal alone.
     let (repo, main, head) = apart("passes-once", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         asked.borrow_mut().push(lands.to_owned());
         Ok(())
     });
@@ -406,7 +406,7 @@ fn a_build_stopped_at_its_limit_isnt_built_again_at_main() {
     // head then told that main fails the checks too.
     let (repo, main, head) = apart("stopped", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         asked.borrow_mut().push(lands.to_owned());
         built(&|| stand_in("exit 124"), "/a", lands, &["one"])
     });
@@ -425,7 +425,7 @@ fn a_build_stopped_at_its_limit_isnt_built_again_at_main() {
 fn weighed_running(name: &str, at_merge: &str, at_main: &str) -> (String, usize, String) {
     let (repo, main, head) = apart(name, ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(0);
-    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         *asked.borrow_mut() += 1;
         let script = if lands == main { at_main } else { at_merge };
         built(&|| stand_in(script), "/a", lands, &["one"])
@@ -511,7 +511,7 @@ fn a_nix_that_doesnt_run_isnt_asked_for_again_at_main() {
     // refusal then said main fails the checks.
     let (repo, main, head) = apart("unrun", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(0);
-    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         *asked.borrow_mut() += 1;
         built(&|| Command::new("/nonexistent/nix"), "/a", lands, &["one"])
     });
@@ -551,7 +551,7 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
     // failing on the machine.
     let (repo, main, head) = apart("main-quoted", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &|lands, checks| {
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, checks| {
         asked.borrow_mut().push(checks.join(" "));
         let script = if lands == main {
             "echo \"main's own words\" >&2; exit 1"
@@ -573,6 +573,42 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
             short(&main)
         )),
         "the refusal doesn't say what main's build said, after the merge's: {said}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() {
+    // A pass main's moves left stale sent its head to take main in and
+    // run everything again: the checks it named are built here instead,
+    // at what the head lands as, and at main once that fails.
+    let (repo, main, head) = apart("also", ("m", "main's\n"), ("h", "the head's\n"));
+    let also = [
+        "a-crates-own".to_owned(),
+        "every-long-file-says-why".to_owned(),
+    ];
+    let asked = RefCell::new(Vec::new());
+    let weighed = weighed_by(&repo, &head, &main, &also, &|lands, checks| {
+        asked.borrow_mut().push((lands == main, checks.join(" ")));
+        Err(Unbuilt {
+            said: "a-crates-own failed".to_owned(),
+            ended: Ended::Itself,
+        })
+    });
+    let said = weighed.expect_err("a merge whose named check fails passed");
+    let listed = [checks(), vec!["a-crates-own"]].concat().join(" ");
+    assert_eq!(
+        asked.into_inner(),
+        [(false, listed.clone()), (true, listed)],
+        "what an earlier pass named wasn't built beside the whole tree's checks, each \
+         once, at the merge and then at main"
+    );
+    assert!(
+        said.starts_with(
+            "the checks that judge the whole tree, and those this change's earlier pass \
+             named, weren't built at what "
+        ),
+        "the refusal doesn't say whose checks weren't built: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }

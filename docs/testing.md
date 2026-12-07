@@ -254,8 +254,13 @@ through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. A head behind origin's main merges as it stands where
-main has moved none of its files since, and one whose files main has
-moved takes main in and is gated again. It
+main has moved none of its files since. Where main has moved one, or one
+in a crate the change's crates read or are read by, `ready` builds again,
+at what the head lands as, each check the earlier pass named, VM tests
+apart: one main's moves don't reach builds nothing, and nothing is taken
+in. A check main added since isn't among them, and the net runs it after
+the merge. On a machine that doesn't build the checks' system, or where
+the pass kept no names, such a head takes main in and is gated again. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
@@ -412,8 +417,10 @@ louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
 shared, and formatting went red on main. `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
-head behind main that shares files with what main moved takes main in,
-and on the head that makes `ready` starts the run again itself. Until
+head that shares files with what main moved has the checks its pass
+named built again at the merge, by `ready` itself; where that can't be
+done it takes main in, and on the head that makes `ready` starts the run
+again itself. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
@@ -424,7 +431,8 @@ main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
 pass merge. `ready` holds no head for another's gate: a writer
 merges the minute its own checks pass at its head, and one whose pass a
-merge then left stale takes main in and runs again for what main moved.
+merge then left stale has `ready` build again what that pass named, at
+the merge.
 Until 2026-12-07 two changes sharing a file merged in the order their
 gates started: `ready` held the later one while the earlier gate ran and
 for ten minutes after, and `ready --wait` waited that out. It was a queue

@@ -32,6 +32,13 @@
 //! of the checks: it isn't followed by one at main, which would end
 //! the same way, and a main whose own build ends so is said as unknown,
 //! not as failing them.
+//!
+//! Where an earlier pass speaks for the head and main has since moved
+//! what it read, the checks that pass named are built in the same
+//! build, in place of a run at a head that took main in (`overlap.rs`).
+//! They are what the change moves, so most build nothing, but one
+//! main's moves reach can take minutes: a build stopped at its limit
+//! keeps what it finished, and asking again goes on from there.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -83,9 +90,27 @@ fn named_in(list: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Refuses `commit` where a check judging the whole tree doesn't pass at
+/// Whether this machine builds the checks' system, so weighs a merge.
+pub fn builds_here() -> bool {
+    use std::env::consts::{ARCH, OS};
+    built_elsewhere(OS, ARCH).is_none()
+}
+
+/// The checks a refusal or a build's line speaks of: those that judge
+/// the whole tree, and with them those an earlier pass named where
+/// `also` holds any.
+fn which(also: &[String]) -> &'static str {
+    if also.is_empty() {
+        "the checks that judge the whole tree"
+    } else {
+        "the checks that judge the whole tree, and those this change's earlier pass named,"
+    }
+}
+
+/// Refuses `commit` where a check judging the whole tree, or one of
+/// `also`, which an earlier pass of its change named, doesn't pass at
 /// what it lands on `main` as, saying what nix said.
-pub fn weighed(commit: &str, main: &str) -> Result<(), String> {
+pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> {
     use std::env::consts::{ARCH, OS};
     if let Some(unweighed) = built_elsewhere(OS, ARCH) {
         eprintln!(
@@ -95,9 +120,10 @@ pub fn weighed(commit: &str, main: &str) -> Result<(), String> {
         return Ok(());
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
-    weighed_by(Path::new("."), commit, main, &|lands, checks| {
+    weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
         eprintln!(
-            "merge-net: building the {} checks that judge the whole tree at {}, here",
+            "merge-net: building {}, {} in all, at {}, here",
+            which(also).trim_end_matches(','),
             checks.len(),
             short(lands)
         );
@@ -153,16 +179,28 @@ enum Ended {
 type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), Unbuilt>;
 
 /// [`weighed`] in the repository at `repo`, by `build`.
-fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(), String> {
+fn weighed_by(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    also: &[String],
+    build: Build,
+) -> Result<(), String> {
     let lands = lands_as(repo, main, commit)?;
-    build(&lands, &checks()).map_err(|unbuilt| {
+    let mut checks: Vec<&str> = checks();
+    for check in also {
+        if !checks.contains(&check.as_str()) {
+            checks.push(check);
+        }
+    }
+    build(&lands, &checks).map_err(|unbuilt| {
         // Main is asked only once the head is refused, so a head that
         // passes pays nothing for it, and not after a build stopped at
         // its limit or never begun: one at main would wait as long
         // again or fail to begin as well, and then say main fails for
         // what was the machine's fault.
         let mains = match unbuilt.ended {
-            Ended::Itself => build(main, &checks()).err(),
+            Ended::Itself => build(main, &checks).err(),
             Ended::Stopped | Ended::Killed | Ended::Unrun => None,
         };
         let (what, mend) = if lands == commit {
@@ -187,8 +225,9 @@ fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(),
             )
         });
         format!(
-            "the checks that judge the whole tree weren't built at what {what} lands as: \
-             {}{at_main}\n{} can't merge as it stands{}",
+            "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
+             stands{}",
+            which(also),
             unbuilt.said,
             short(commit),
             way_out(

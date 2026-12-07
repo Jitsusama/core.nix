@@ -19,6 +19,7 @@
 
 pub mod built;
 pub mod merged;
+pub mod overlap;
 pub mod own;
 pub mod passes;
 pub mod stale;
