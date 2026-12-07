@@ -8564,7 +8564,7 @@ impl<S: Store> End<S> {
                     .ok_or_else(|| format!("{here} keeps no end as the one that made it"))?;
                 let mut told = self.store.told_carries();
                 told.retain(|teller, _| *teller == made);
-                let spent = self.spent_by_a_take_back(places, &mut told, &asked)?;
+                let (taken_back, spent) = self.spent_by_a_take_back(places, &mut told, &asked)?;
                 let now = jiff::Timestamp::now();
                 let told_of = crate::carry::told_by_its_maker(&told, &asked, here, now);
                 let word = match told_of.map_err(|untold| spent.unwrap_or(untold)) {
@@ -8587,7 +8587,7 @@ impl<S: Store> End<S> {
                     Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                let marked = places.take_for_a_carry(room, quest);
+                let marked = places.take_for_a_carry_as_judged(room, quest, taken_back);
                 marked.map_err(|error| {
                     format!(
                         "its quest's handover can't be marked here as taken from {room} \
@@ -8628,29 +8628,30 @@ impl<S: Store> End<S> {
     /// told it, each of `asked`'s quest from the room at the other end
     /// that was ordered no later than this machine last took that
     /// quest back from that room ([`Places::taken_back`]), and answers
-    /// why none of those lets the arrival, where any was taken out.
+    /// when that was, as it was read, and why none of those lets the
+    /// arrival, where any was taken out.
     fn spent_by_a_take_back(
         &self,
         places: &Places,
         told: &mut BTreeMap<String, Vec<Value>>,
         asked: &crate::carry::SiblingArrival<'_>,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<(Option<jiff::Timestamp>, Option<String>), String> {
         let (room, here) = (&self.other, &self.here);
         let quest = asked.arrives.quest;
         let taken_back = places.taken_back(room, quest).map_err(|error| {
             format!("when {here} last took {quest} back from {room} can't be read: {error}")
         })?;
         let Some(at) = taken_back else {
-            return Ok(None);
+            return Ok((None, None));
         };
-        let spent = crate::carry::told_after(told, quest, room, at);
-        Ok((spent > 0).then(|| {
+        let spent = crate::carry::told_after(told, quest, room, at).map(|_| {
             format!(
                 "the carry of {quest} from {room} that the end that made {here} told of was \
                  ordered before {here} took that quest back from {room} at {at} (mycelium \
                  unshare --from)"
             )
-        }))
+        });
+        Ok((taken_back, spent))
     }
 
     /// The word that lets `asked` start as the arrival of a seat that

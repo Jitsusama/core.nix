@@ -390,6 +390,25 @@ impl Places {
         fs::write(carry.join(CARRY), "")
     }
 
+    /// Marks quest `id`'s handover as taken from `from` for a carry
+    /// ([`Self::take_for_a_carry`]), as one judged against `judged`:
+    /// when this machine last took that quest back from `from`, as
+    /// the judging read it ([`Self::taken_back`]). Marked whatever
+    /// that was, for now.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::take_for_a_carry`].
+    pub fn take_for_a_carry_as_judged(
+        &self,
+        from: &str,
+        id: &str,
+        judged: Option<jiff::Timestamp>,
+    ) -> io::Result<()> {
+        let _ = judged;
+        self.take_for_a_carry(from, id)
+    }
+
     /// Whether quest `id`'s handover is taken from `from` for a carry
     /// ([`Self::take_for_a_carry`]): never where the names can't be a
     /// quest's and a machine's, so no mark is read outside their folder.
