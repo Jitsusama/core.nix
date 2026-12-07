@@ -1116,6 +1116,114 @@ mod tests {
         assert!((reached.waited - 10.0).abs() < f64::EPSILON, "{reached:?}");
     }
 
+    /// A worker is sent no file that only carries started on other
+    /// machines name, so a wait for it that counted one would read
+    /// behind for as long as it was let. It counts none, judged as the
+    /// ledger stands at each look of the wait, since a carry may start
+    /// while it runs, and names none as withheld, which says a size. A
+    /// machine that is no worker is sent each, and waited for.
+    #[test]
+    fn a_wait_for_a_worker_counts_no_file_only_carries_started_elsewhere_name() {
+        const DONE: &str = "scratch/handover/kestrel/away.done.json";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        places
+            .give_to_write("skiff", QUEST)
+            .expect("given to write");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let handover = places.scratch.join(QUEST).join("handover/kestrel");
+        let says = r#"{"sessionFile":"away.jsonl","trees":[{"bundle":"away.bundle"}]}"#;
+        put(handover.join("away.done.json"), says);
+        put(handover.join("away.jsonl"), "a log\n");
+        put(handover.join("away.bundle"), "a bundle\n");
+        // As a link's look enters what it finds.
+        let looked = || {
+            let mut held = places.ledgers().hold(QUEST).expect("held");
+            let quest = places.quest(QUEST, &held.ledger);
+            held.ledger.scan(&quest, "kestrel").expect("scanned");
+            held.keep().expect("kept");
+        };
+        looked();
+        let mut to_worker = clock(true);
+        to_worker.worker = true;
+        let waited = Duration::from_secs(10);
+        let reached = reach(&places, QUEST, ("kestrel", "skiff"), waited, &mut to_worker);
+        let reached = reached.expect("waited");
+        assert_eq!(
+            (reached.reason, reached.lacking.len()),
+            (Some(Reason::Behind), 3),
+            "a carry yet to start is waited for: {:?}",
+            reached.lacking
+        );
+
+        // The carry starts on another machine.
+        let held = places.ledgers().hold(QUEST).expect("held");
+        let done = held
+            .ledger
+            .files
+            .get(DONE)
+            .and_then(|entry| entry.hash.clone());
+        drop(held);
+        let done = done.expect("the done file's hash");
+        put(
+            handover.join("away.started"),
+            &format!("away\ngull\n{done}\n"),
+        );
+        looked();
+        let mut to_worker = clock(true);
+        to_worker.worker = true;
+        let reached = reach(&places, QUEST, ("kestrel", "skiff"), waited, &mut to_worker);
+        let reached = reached.expect("waited");
+        assert!(reached.held, "held without them: {reached:?}");
+        assert_eq!(
+            (reached.files, reached.holding),
+            (2, 2),
+            "none of the carry's is counted: {reached:?}"
+        );
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert!(
+            line.get("withheld").is_none() && line.get("larger_than").is_none(),
+            "and none is named as withheld for its size: {line}"
+        );
+
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            waited,
+            &mut clock(true),
+        );
+        let reached = reached.expect("waited");
+        assert_eq!(
+            (reached.reason, reached.lacking.len()),
+            (Some(Reason::Behind), 4),
+            "a machine of the person's is sent each: {:?}",
+            reached.lacking
+        );
+
+        // Behind for a file no carry names: the wait's own sentence
+        // counts as its fields do, without the carry's.
+        put(handover.join("note.md"), "a note\n");
+        looked();
+        let mut to_worker = clock(true);
+        to_worker.worker = true;
+        let reached = reach(&places, QUEST, ("kestrel", "skiff"), waited, &mut to_worker);
+        let reached = reached.expect("waited");
+        assert_eq!(
+            (reached.reason, reached.files, reached.holding),
+            (Some(Reason::Behind), 3, 2),
+            "behind by the note alone: {reached:?}"
+        );
+        let why = reached.why.unwrap_or_default();
+        assert!(
+            why.contains("holds 2 of") && why.contains("'s 3 files"),
+            "and says so in the same numbers: {why}"
+        );
+    }
+
     /// A worker is never sent a large scratch file no carry names, so a
     /// wait for it that counted one would read behind for as long as it
     /// was let: it counts none, and says which it left out and the size

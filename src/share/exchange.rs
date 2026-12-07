@@ -21027,8 +21027,8 @@ mod tests {
 
         let said = holds_said(&mut near);
         assert!(
-            said.contains(&format!("scratch/{HANDOVER}/skiff/away.done.json")),
-            "a done file is said, as any small file: {said:?}"
+            said.contains(&format!("scratch/{HANDOVER}/skiff/here.done.json")),
+            "the done file of a carry that started on this worker is said: {said:?}"
         );
         assert!(
             !said.contains(&bundle("away")),
@@ -21046,6 +21046,337 @@ mod tests {
             said.contains(&bundle("early")),
             "one whose mark names no machine, as an older build left it, is sent: {said:?}"
         );
+    }
+
+    /// Skiff's folder of [`QUEST`]'s handover, made, with what writes
+    /// a file there an hour old, long enough past to stand as read.
+    fn handed_long_since(skiff: &Machine) -> (PathBuf, impl Fn(&str, &str) + use<>) {
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        let folder = handover.clone();
+        let written = move |name: &str, text: &str| {
+            let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
+            let path = folder.join(name);
+            fs::write(&path, text).expect("written");
+            let file = fs::File::options().write(true).open(path).expect("opened");
+            file.set_modified(long_since).expect("timed");
+        };
+        (handover, written)
+    }
+
+    /// What the done file of a carry of `session` says: its log, its
+    /// tree's bundle and one two carries share.
+    fn done_of(session: &str) -> String {
+        let trees = format!(r#"[{{"bundle":"{session}.bundle"}},{{"bundle":"both.bundle"}}]"#);
+        format!(r#"{{"sessionFile":"{session}.jsonl","trees":{trees}}}"#)
+    }
+
+    // A handover keeps every carry made through it, and only the files
+    // past 16 MiB of those that had started elsewhere stayed home, so
+    // on 7 December a room given a quest was sent each earlier carry's
+    // log, bundles, done file and cell before its own carry's, and the
+    // machine keeping the handover served them to every room. No worker
+    // is sent what only carries started on other machines name; what a
+    // carry yet to start or started there names, and what no done file
+    // names, goes as it did.
+    #[test]
+    fn a_worker_is_sent_nothing_only_carries_started_elsewhere_name() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let (_, written) = handed_long_since(&skiff);
+        let carried = |session: &str, on: &str| {
+            written(&format!("{session}.jsonl"), "a log\n");
+            written(&format!("{session}.bundle"), "a bundle\n");
+            written(&format!("{session}.cell.json"), "{}\n");
+            let says = done_of(session);
+            written(&format!("{session}.done.json"), &says);
+            if !on.is_empty() {
+                let done = content(says.as_bytes()).hash;
+                written(
+                    &format!("{session}.started"),
+                    &format!("{session}\n{on}\n{done}\n"),
+                );
+            }
+        };
+        written("both.bundle", "of two trees\n");
+        written("note.md", "no carry names it\n");
+        carried("away", "gull");
+        carried("here", "tern");
+        carried("soon", "");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        let away = [
+            "away.jsonl",
+            "away.bundle",
+            "away.done.json",
+            "away.cell.json",
+            "away.started",
+        ];
+        for name in away {
+            assert!(
+                !said.contains(&key(name)),
+                "{name}, of a carry that started on another machine, stays home: {said:?}"
+            );
+        }
+        let sent = [
+            "here.jsonl",
+            "here.bundle",
+            "here.done.json",
+            "here.cell.json",
+            "soon.jsonl",
+            "soon.bundle",
+            "soon.done.json",
+            "soon.cell.json",
+            "both.bundle",
+            "note.md",
+        ];
+        for name in sent {
+            assert!(
+                said.contains(&key(name)),
+                "{name}, of a carry the worker may need or of none, is said: {said:?}"
+            );
+        }
+        let lines = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("(spent)"))
+            .count();
+        assert_eq!(lines, 1, "said once for the quest, not a line a file");
+        let asked = near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: key("away.bundle"),
+            at: None,
+        });
+        assert!(
+            asked.expect("skiff hears it asked").is_empty(),
+            "and none of it is sent when asked"
+        );
+    }
+
+    // A session carried there and back, then carried again, writes its
+    // done file afresh, which the mark of its start before is older
+    // than, byte for byte the same or not: what it names is the
+    // worker's to take once more, said at the look that finds it.
+    #[test]
+    fn what_a_carry_taken_again_names_is_said_once_its_done_file_is_written_afresh() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let (handover, written) = handed_long_since(&skiff);
+        let says = done_of("away");
+        written("away.jsonl", "a log\n");
+        written("away.bundle", "a bundle\n");
+        written("both.bundle", "of two trees\n");
+        written("away.done.json", &says);
+        let done = content(says.as_bytes()).hash;
+        written("away.started", &format!("away\ngull\n{done}\n"));
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let said = holds_said(&mut near);
+        for name in ["away.jsonl", "away.bundle", "both.bundle", "away.done.json"] {
+            assert!(
+                !said.contains(&key(name)),
+                "{name} stays home while its carry is one started elsewhere: {said:?}"
+            );
+        }
+
+        // Written afresh, the same bytes: newer than the mark now.
+        fs::write(handover.join("away.done.json"), &says).expect("written");
+        let said = holds_said(&mut near);
+        for name in ["away.jsonl", "away.bundle", "both.bundle", "away.done.json"] {
+            assert!(
+                said.contains(&key(name)),
+                "{name} is said once its carry is taken again: {said:?}"
+            );
+        }
+    }
+
+    /// Skiff, sharing [`QUEST`] with tern, given it to write, with a
+    /// carry of session `away` in skiff's folder of the handover
+    /// that started on gull an hour since: its log, its bundle, its
+    /// done file and the mark of its start.
+    fn carried_away() -> (Machine, Machine, PathBuf) {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let (handover, written) = handed_long_since(&skiff);
+        let says = done_of("away");
+        written("away.jsonl", "a log\n");
+        written("away.bundle", "a bundle\n");
+        written("both.bundle", "of two trees\n");
+        written("away.done.json", &says);
+        let done = content(says.as_bytes()).hash;
+        written("away.started", &format!("away\ngull\n{done}\n"));
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        (skiff, tern, handover)
+    }
+
+    /// What `near` answers an ask for `name` of skiff's folder of
+    /// [`QUEST`]'s handover.
+    fn asked_of_handover(near: &mut Exchange, name: &str) -> Vec<Say> {
+        let asked = near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: format!("scratch/{HANDOVER}/skiff/{name}"),
+            at: None,
+        });
+        asked.expect("skiff hears it asked")
+    }
+
+    // Council 000062, 7 December 2026: a file said while its carry
+    // was yet to start and asked once the start elsewhere was marked
+    // was refused and remembered nowhere, so the carry taken again
+    // never said it, and a session arriving on the worker would have
+    // waited on a file it was never sent. The mark itself went to
+    // every worker, one small file for each carry there ever was.
+    #[test]
+    fn a_file_refused_once_its_carry_started_elsewhere_is_said_as_it_is_taken_again() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let (handover, written) = handed_long_since(&skiff);
+        let says = done_of("soon");
+        written("soon.jsonl", "a log\n");
+        written("soon.bundle", "a bundle\n");
+        // Written now, so the ledger keeps no time of it at any look
+        // here: it is judged by its time on the disk.
+        fs::write(handover.join("soon.done.json"), &says).expect("written");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let said = holds_said(&mut near);
+        assert!(said.contains(&key("soon.bundle")), "said, yet to start");
+
+        // It starts on another machine before tern asked for any.
+        let done = content(says.as_bytes()).hash;
+        let mark = format!("soon\ngull\n{done}\n");
+        fs::write(handover.join("soon.started"), mark).expect("marked");
+        let said = holds_said(&mut near);
+        assert!(
+            !said.contains(&key("soon.started")),
+            "the mark of a start elsewhere stays home: {said:?}"
+        );
+        assert!(
+            asked_of_handover(&mut near, "soon.bundle").is_empty(),
+            "and what was said before it is sent no longer"
+        );
+
+        // Taken again: its done file written afresh, the same bytes,
+        // at a time past the mark's whatever the clock's grain.
+        let again = handover.join("soon.done.json");
+        fs::write(&again, &says).expect("written");
+        let marked = fs::metadata(handover.join("soon.started")).expect("the mark");
+        let later = marked.modified().expect("its time") + Duration::from_secs(1);
+        let file = fs::File::options().write(true).open(&again);
+        file.expect("opened").set_modified(later).expect("timed");
+        let said = holds_said(&mut near);
+        for name in ["soon.jsonl", "soon.bundle"] {
+            assert!(
+                said.contains(&key(name)),
+                "{name} is said again once its carry is taken again: {said:?}"
+            );
+        }
+        assert!(
+            !asked_of_handover(&mut near, "soon.bundle").is_empty(),
+            "and sent when asked"
+        );
+    }
+
+    // The same council: nothing held either way a worker is sent a
+    // spent file all the same, the one it asks for by name and the
+    // one it holds as this end does.
+    #[test]
+    fn a_spent_file_a_worker_names_or_holds_as_this_end_does_is_sent_it() {
+        let (skiff, tern, _) = carried_away();
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&key("away.bundle")), "kept home: {said:?}");
+        for name in ["away.bundle", "away.jsonl"] {
+            assert!(
+                asked_of_handover(&mut near, name).is_empty(),
+                "{name} is sent for no plain ask"
+            );
+        }
+
+        near.hear(asks_by_name(&key("away.bundle"))).expect("heard");
+        assert!(
+            !asked_of_handover(&mut near, "away.bundle").is_empty(),
+            "one asked for by name is sent"
+        );
+        let holds = State {
+            hash: Some(content(b"a log\n").hash),
+            ..State::default()
+        };
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key("away.jsonl"), holds)]),
+        })
+        .expect("heard");
+        assert!(
+            !asked_of_handover(&mut near, "away.jsonl").is_empty(),
+            "and so is one tern holds as skiff does"
+        );
+    }
+
+    // The same council: a spent file taken away here was kept from a
+    // worker deleted as it was kept from it whole, so a room that
+    // held one from before kept it for good.
+    #[test]
+    fn a_spent_file_taken_away_is_said_so_to_a_worker() {
+        let (skiff, tern, handover) = carried_away();
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&key("away.bundle")), "kept home: {said:?}");
+
+        fs::remove_file(handover.join("away.bundle")).expect("taken away");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&key("away.bundle")),
+            "its deletion is said as any is: {said:?}"
+        );
+    }
+
+    // The same council: what each done file names is remembered by
+    // where it lies, its length and its time, and nothing showed that
+    // one written again is read again.
+    #[test]
+    fn a_done_file_written_again_is_read_again_for_what_it_names() {
+        let (skiff, tern, _) = carried_away();
+        let (_, written) = handed_long_since(&skiff);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&key("away.bundle")), "kept home: {said:?}");
+
+        // The carry is written again with another bundle in the place
+        // of its two, and starts on gull again.
+        let says = r#"{"sessionFile":"away.jsonl","trees":[{"bundle":"other.bundle"}]}"#;
+        written("other.bundle", "another bundle\n");
+        written("away.done.json", says);
+        let done = content(says.as_bytes()).hash;
+        written("away.started", &format!("away\ngull\n{done}\n"));
+        let said = holds_said(&mut near);
+        assert!(
+            !said.contains(&key("other.bundle")),
+            "what it names now stays home: {said:?}"
+        );
+        for name in ["away.bundle", "both.bundle"] {
+            assert!(
+                said.contains(&key(name)),
+                "{name}, which no done file names now, goes as any: {said:?}"
+            );
+        }
     }
 
     // The Mac's round, 5 December: the mark was read by its name,
