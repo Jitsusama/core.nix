@@ -2143,7 +2143,9 @@ The lines are:
     Where `document` is a view's word, `open`, the answer is the
     quest's open view ([A Quest's Open View](#a-quests-open-view)),
     which the other end answers of any quest its node holds, asking
-    no mark of what this end reaches.
+    no mark of what this end reaches: one a person stopped sharing
+    is answered as a view as one never shared is, and a quest is
+    kept from a view by keeping its documents home.
     The other end answers where this end is its worker, or a
     machine its node made which its way in releases, as for a lend.
     A machine that declares itself a worker refuses it, as it does
@@ -12321,7 +12323,9 @@ a machine asks that machine for a view, even of a quest its own
 index holds, since that machine holds the quest whole and knows who
 works on it; its refusal, or why it couldn't be asked, is said as
 what came of asking it, and what it answers is remembered as no
-quest read elsewhere.
+quest read elsewhere. It asks that machine alone, never one beside
+it, and takes its answer only where that is a view. A room that
+hangs from no machine answers a view from its own store alone.
 
 A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
@@ -15971,6 +15975,9 @@ quest's record as ever and a view of these fields:
   Neither is when the session was last heard, which says nothing of
   whether it works. A node knows the sessions of the machines it
   hears, so the machine a room hangs from names more than a room.
+  A session writes its own presence, so each time is said as the
+  node reads it, a session whose address is no address isn't named,
+  and one that names a quest is said to work on it on its own word.
 - `home`: whether the quest keeps its documents home.
 - `more`: whether more stood open than the answer says.
 
@@ -15998,8 +16005,8 @@ every way one is asked (HBZALA, 7 December 2026):
   heading. The document that reaches the bound counts its remaining
   items in `dropped`, no document after it is read, and `more` is
   true. It is true too where the quest holds more documents than its
-  record names, and where one the record names couldn't be read,
-  which fails no view.
+  record names, and where one the record names is gone, isn't text
+  or couldn't be read, which fails no view.
 - The log says who asked for which quest's open view and how it was
   answered, as it says a document asked for, and never a word of
   what the view held.
@@ -16010,9 +16017,10 @@ may ask this machine for a quest at all is answered a view of any
 quest this machine's node holds, with no mark asked whether it
 reaches the quest ([A Link](#a-link)); every other ask keeps that
 reach. Since no mark was asked, the link lets only a view cross for
-a view's word, or why the quest has none: a node that answered one
-with a document's words, or with a record alone, has that refused at
-the link and never written to the end. The quest's record rides
+a view's word: a node that answered one with a document's words,
+with a record alone, or with a record beside why a document is
+kept, has that refused at the link and never written to the end. The
+quest's record rides
 with its view, as it rides with a document, so such an end learns of
 any quest what a record says: its id, title, status, priority and
 parent, and the names and sizes of its documents. Of a quest kept
@@ -16026,7 +16034,9 @@ answering machine's words, `read from MACHINE`, and never as its own
 quest's text.
 
 A node from before this view refuses the ask as a document its
-record doesn't name, or as a name no record lists, in those words.
+record doesn't name, or as a name no record lists, in those words;
+of a quest kept home it answers the record and that the documents
+stay home, which a link of this build lets cross to no end.
 `mycelium hyphae show ID --open` prints a view, and with `-o json`
 the answer as the node gave it.
 
