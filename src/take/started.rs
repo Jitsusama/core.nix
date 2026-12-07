@@ -293,13 +293,17 @@ pub async fn settle(
     was: &pointed::Was,
     health: impl Future<Output = Result<(), String>>,
 ) -> Taken {
+    // Read before the proof lets it go with the trial.
+    let stray = (!was.onward)
+        .then(|| pointed::stray(&given.links))
+        .flatten();
     let taken = prove(given, was, health).await;
     let path = taken.path.display();
     let why = taken.why.as_deref().unwrap_or_default();
     match taken.ended.as_str() {
         TOOK => {
             said!("mycelium: took {path}, its health passed");
-            super::passed::proved(given, &take_of(was));
+            super::passed::proved(given, &take_of(was), stray.as_deref());
         }
         POINTED_BACK => {
             said!("mycelium: pointing back from {path} and restarting: {why}");

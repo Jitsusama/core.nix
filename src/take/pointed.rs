@@ -69,8 +69,9 @@ const STARTED: &str = "mycelium.started";
 /// another machine as it took the build on trial.
 const LINKED: &str = "mycelium.linked";
 
-/// The name beside it of the file that says the take of the build on
-/// trial asked for it to go onward.
+/// The name beside it of the link to the build on trial that says its
+/// take asked for it to go onward. It counts only where it names that
+/// build, and goes with the trial however that ends.
 const ONWARD: &str = "mycelium.onward";
 
 /// The name beside it of the link to a build pointed back from by what
@@ -235,11 +236,23 @@ pub fn point(
     if onward {
         std::os::unix::fs::symlink(path, links.join(ONWARD))?;
     }
-    link(links, WAS, was)?;
-    link(links, LINK, path).inspect_err(|_| {
-        // Nothing was taken, so nothing waits to be proved.
+    let pointed = link(links, WAS, was).and_then(|()| link(links, LINK, path));
+    pointed.inspect_err(|_| {
+        // Nothing was taken, so no word of a take outlives it, and
+        // nothing waits to be proved.
+        let _ = gone(&links.join(ONWARD));
         let _ = proven(links);
     })
+}
+
+/// What stands in `links` where a take's word would, if anything
+/// does: asked of a trial whose take the word doesn't name
+/// ([`Was::onward`]), it is another take's, or one written by a node
+/// from before the word named its build.
+#[must_use]
+pub fn stray(links: &Path) -> Option<PathBuf> {
+    let word = links.join(ONWARD);
+    std::fs::symlink_metadata(&word).is_ok().then_some(word)
 }
 
 /// Counts a start on the build on trial in `links`.
@@ -390,6 +403,9 @@ pub fn pointed_back(links: &Path) -> Option<PathBuf> {
             left.display()
         );
     }
+    // What starts the node takes away what says a take waits, and
+    // not the word that take said, which is nobody's from then.
+    let _ = gone(&links.join(ONWARD));
     Some(trial)
 }
 

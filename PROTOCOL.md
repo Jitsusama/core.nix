@@ -10012,8 +10012,9 @@ minutes a silent link is kept, it leaves the empty file
 `links/mycelium.linked`, and removes it where none has. It leaves
 `links/mycelium.onward`, a link to the path, where the take asked for
 the build to go onward, and removes what stands there where it didn't.
-Then it
-points the link at the path, by a sibling link moved over it,
+Then it points the link at the path, by a sibling link moved over it,
+taking the word away again where that or the record before it can't be
+written,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
 `links/mycelium.was` is there the build the link names is on trial,
@@ -10059,7 +10060,9 @@ anything, so even a build that dies at once is pointed back; it sets
 `MYCELIUM_START_COUNTED` for the node it starts, which then counts
 nothing, and leaves `links/mycelium.pointed-back`, a link to the
 build it pointed back from, for the node it starts next to say as
-`pointed back` and remove. A node started without that variable
+`pointed back` and remove, with any `links/mycelium.onward` the take
+left, which is the word of no trial from then. A node started without
+that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
 a build that dies before it counts is started again on itself. A
@@ -10172,8 +10175,17 @@ room asked a take that says `onward` too, so each passes it on in its
 turn. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
 at PATH, which this node proved: its take asked for no passing, and a
-build goes onward only where its take asks`. A take that says nothing of
-a passing is so a take of the one machine, whoever asked it, and a room
+build goes onward only where its take asks`. Where something stands at
+`links/mycelium.onward` that doesn't name the build, the reason said is
+that instead: `FILE stands and doesn't name it, so its take is read as
+asking for no passing; one that did ask was heard by a node from before
+the word named its build, and each room is then asked by name`. That is
+how a take `--onward` ends where the node asked ran a build that wrote
+the word as an empty file, the builds from the word's first to the one
+before it named its build: the build is taken and proved, goes to no
+room, and asked again is answered `took` and passes nothing, so each
+room is asked. A take that says nothing of a passing is so a take of the
+one machine, whoever asked it, and a room
 no take reaches so gets its builds from the machine that made it, which
 asks each, or by following its records (`mycelium follow`).
 
