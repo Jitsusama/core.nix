@@ -792,7 +792,7 @@ mod tests {
         };
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
         own.declared.get_or_insert_with(Default::default).taints = vec![
-            taint("fleets", Effect::Never, "no fleets here"),
+            taint("fleets", Effect::PreferNot, "no fleets here"),
             taint(
                 placement::CORDONED,
                 Effect::PreferNot,
