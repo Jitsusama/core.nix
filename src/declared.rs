@@ -2579,6 +2579,58 @@ mod tests {
         );
     }
 
+    // Memory is a run's need as cores are, so a rule naming it would
+    // have every sprout it matches refused the same way.
+    #[test]
+    fn memory_is_left_out_of_a_rule_as_it_is_read_and_the_rest_of_it_stands() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let declared = r#"{"reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "needs_in": [
+                {"folders": ["build"], "needs": [{"memory": 64}, {"reach": "inner"}, {"cores": 12}]},
+                {"folders": ["repo"], "needs": [{"system": "linux"}]}],
+            "prefers_in": [
+                {"folders": ["build"], "prefers": [{"memory": 64}]},
+                {"folders": ["repo"], "prefers": ["cloud", {"memory": 8}]}]}"#;
+        fs::write(&file, declared).expect("written");
+        let before = crate::lines::said().len();
+        let read = read(&file).expect("a rule naming memory spoils nothing beside it");
+        let needs: Vec<_> = read.needs_in.iter().map(|rule| &rule.needs).collect();
+        assert_eq!(
+            needs,
+            [
+                &vec![Need::Reach("inner".to_owned())],
+                &vec![Need::System("linux".to_owned())]
+            ],
+            "a rule needing memory keeps what else it needs, its cores left out besides"
+        );
+        let prefers: Vec<_> = read.prefers_in.iter().map(|rule| &rule.prefers).collect();
+        assert_eq!(
+            prefers,
+            [&vec![Need::Cloud]],
+            "a rule preferring memory prefers what else it names, and one naming it \
+             alone prefers nothing, so it is left out as such a rule is"
+        );
+        let said = crate::lines::said();
+        let why = |rule: &str, words: &str| {
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(rule) && line.contains(words))
+                .count()
+        };
+        let memory = "names memory, and memory is a run's need, never a start's";
+        assert_eq!(
+            (
+                why("needs_in rule 0", memory),
+                why("prefers_in rule 0", memory),
+                why("prefers_in rule 1", memory),
+                why("needs_in rule 0", "cores are a run's need")
+            ),
+            (1, 1, 1, 1),
+            "each is said once with its place in the list and why: {said:?}"
+        );
+    }
+
     #[test]
     fn what_work_needs_reads_as_written_and_a_misshapen_rule_spoils_only_it() {
         let folder = tempfile::tempdir().expect("a temporary folder");

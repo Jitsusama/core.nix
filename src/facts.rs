@@ -3295,6 +3295,8 @@ mod tests {
                 },
                 waiting_cores: None,
                 turned_away: None,
+                memory: None,
+                waiting_memory: None,
             }),
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };

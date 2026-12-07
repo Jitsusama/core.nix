@@ -9869,6 +9869,82 @@ mod tests {
     }
 
     #[test]
+    fn memory_is_a_need_said_in_whole_gib() {
+        let sixty_four = std::num::NonZeroU32::new(64).expect("more than none");
+        assert_eq!(need("memory=64"), Ok(Need::Memory(sixty_four)));
+        for said in [
+            "memory=0",
+            "memory=-1",
+            "memory=1.5",
+            "memory=64G",
+            "memory=",
+            "memory",
+            "memory=+64",
+            "memory= 64",
+            "memory=64 ",
+            "memory=4294967296",
+        ] {
+            assert!(
+                need(said).is_err_and(|why| why.contains("memory=64")),
+                "{said} names no GiB of memory, and is told how they are said"
+            );
+        }
+        assert!(
+            need("clouds").is_err_and(|why| why.contains("memory")),
+            "a word that isn't a need names memory among those that are"
+        );
+    }
+
+    /// Work needing `gib` GiB of memory free and nothing else.
+    fn holding(gib: u32) -> Work {
+        let asked = std::num::NonZeroU32::new(gib).expect("more than none");
+        Work {
+            needs: vec![Need::Memory(asked)],
+            ..working(&[])
+        }
+    }
+
+    // A run naming memory is sent where it is free, as one naming cores
+    // is, so its machine's queue turning it away says the same of it.
+    #[test]
+    fn a_run_naming_memory_that_a_machine_turned_away_is_asked_of_another() {
+        let (code, asked, said) = taken(holding(64), &[ended("tern", 75), ended("osprey", 3)]);
+        assert_eq!(code, 3, "it ends as the run the second machine took ended");
+        let needed = holding(64).needs;
+        assert_eq!(
+            asked,
+            [
+                needed.clone(),
+                [needed, vec![Need::Other("tern".to_owned())]].concat()
+            ],
+            "asked again needing another machine than the one that turned it away"
+        );
+        assert_eq!(
+            said,
+            ["tern turned the run away; asking for another machine"]
+        );
+    }
+
+    #[test]
+    fn a_first_refusal_for_memory_held_now_ends_75() {
+        let nowhere = "nowhere: osprey lacks 64 GiB of memory free";
+        let held_now = format!("{}{nowhere}", mycelium::node::MEMORY_HELD_NOW);
+        let (code, asked, said) = taken(holding(64), &[Went::Refused(held_now.clone())]);
+        assert_eq!(
+            (code, asked.len()),
+            (75, 1),
+            "its asker may ask again later, and nothing asks again here"
+        );
+        assert_eq!(said, [held_now.clone()], "in the node's words, whole");
+        let further_in = format!("osprey says: {held_now}");
+        let (code, ..) = taken(holding(64), &[Went::Refused(further_in)]);
+        assert_eq!(
+            code, 255,
+            "the words are read where a refusal opens, never further in"
+        );
+    }
+
+    #[test]
     fn a_held_program_starts_within_its_fence_outside_the_login_shell() {
         let fence = ["pi-fence", "--kind", "strict", "--"].map(str::to_owned);
         let through = held_through(&fence, true, "harbour", None);

@@ -1089,6 +1089,8 @@ mod tests {
                 cores: Cores { said, unsaid: 0 },
                 waiting_cores: None,
                 turned_away: None,
+                memory: None,
+                waiting_memory: None,
             }),
         });
         machine

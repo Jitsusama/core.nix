@@ -19103,6 +19103,13 @@ fn awaiting_redial(placement: Placement, awaited: Option<&str>) -> Placement {
 /// from before them never says them, and its refusal ends 255 still.
 pub const CORES_TAKEN_NOW: &str = "the cores it needs are taken now, so ask again later; ";
 
+/// What a run's refusal opens with where the node sent it nowhere for
+/// memory held now and nothing else, as [`CORES_TAKEN_NOW`] is of its
+/// cores: some machine in reach missed it for nothing but memory it has
+/// in all and hasn't free, and none missed it for cores alone. Read by
+/// `mycelium run` to end 75 as those words are.
+pub const MEMORY_HELD_NOW: &str = "the memory it needs is held now, so ask again later; ";
+
 /// A run placed nowhere.
 struct Nowhere {
     /// Each machine, and why not.
@@ -47473,6 +47480,166 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    /// As many GiB of memory free as a run names, as a need.
+    fn memory_free(asked: u32) -> Need {
+        Need::Memory(std::num::NonZeroU32::new(asked).expect("more than none"))
+    }
+
+    // Memory is a run's need alone, as cores are, so an ask of where
+    // naming it asks where a run would go, and is weighed as one.
+    #[tokio::test]
+    async fn an_ask_of_where_naming_memory_is_weighed_as_the_run_it_is() {
+        use placement::Because;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let wren = || vec![Need::Machine("wren".to_owned())];
+        let needed = work([wren(), vec![memory_free(4)]].concat());
+        let preferred = Work {
+            prefers: vec![memory_free(4)],
+            ..work(wren())
+        };
+        shared.lock().promised.insert("wren".to_owned(), 0);
+        // Whether it keeps to a room being filled, and whether wren is
+        // passed for holding all the sessions it holds.
+        let asked = |work: &Work, counts: Counts| {
+            let (decision, _) = shared.decided(work, counts, None, Screen::Ground, &person);
+            let misses = match decision.placement {
+                Placement::Placed { passed, .. } => passed,
+                Placement::Pending { misses } | Placement::Refused { misses } => misses,
+            };
+            let full = |miss: &Miss| {
+                let full = |because: &Because| matches!(because, Because::Full(_));
+                miss.machine == "wren" && miss.because.iter().any(full)
+            };
+            (decision.weights.keeps.is_some(), misses.iter().any(full))
+        };
+        for (what, work) in [("needed", &needed), ("preferred", &preferred)] {
+            assert_eq!(
+                asked(work, Counts::Never),
+                (false, false),
+                "memory {what}: weighed to fill no room, and refused no machine for its sessions"
+            );
+            assert_eq!(
+                asked(work, Counts::Always),
+                (true, true),
+                "memory {what}: only an ask of where is weighed as a run"
+            );
+        }
+    }
+
+    // As its cores are: a run placed holds the memory it names against
+    // its machine while its room doesn't yet show it, an ask of where
+    // holds none, and it holds none once it has ended.
+    #[tokio::test]
+    async fn a_run_placed_is_counted_the_memory_it_was_read_to_have() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        // Sixty-four GiB with thirty-two used, so nineteen are free of
+        // the fifth kept back.
+        shared
+            .store
+            .put_machine(&saying_two_of_eight("wren"))
+            .expect("kept");
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let on_wren = |needs: &[u32], prefers: &[u32]| Work {
+            prefers: prefers.iter().copied().map(memory_free).collect(),
+            ..work(
+                std::iter::once(Need::Machine("wren".to_owned()))
+                    .chain(needs.iter().copied().map(memory_free))
+                    .collect(),
+            )
+        };
+        // Whether it was placed on wren, what wren held as it was
+        // weighed and holds after, and when it was placed.
+        let asked = |counts: Counts, work: &Work| {
+            let (record, at) = shared.weigh(work, counts, (None, Screen::Ground, &person), &[]);
+            let placed = matches!(
+                record.decision.placement,
+                Placement::Placed { ref machine, .. } if machine == "wren"
+            );
+            let machines = shared.machines();
+            let after = shared.lock().starts.loads(&machines, [], at)["wren"];
+            (placed, record.loads["wren"].memory, after.memory, at)
+        };
+        let told = |counts: Counts, work: &Work| {
+            let (placed, before, after, _) = asked(counts, work);
+            (placed, before, after)
+        };
+        let (twelve, six) = (on_wren(&[], &[12]), on_wren(&[], &[6]));
+        assert_eq!(
+            told(Counts::Never, &twelve),
+            (true, 0, 0),
+            "an ask of where places nothing, so it holds nothing"
+        );
+        let (placed, before, after, first) = asked(Counts::Run, &twelve);
+        assert_eq!(
+            (placed, before, after),
+            (true, 0, 12),
+            "a run holds the memory it prefers, which wren was read to have"
+        );
+        assert_eq!(
+            told(Counts::Run, &six),
+            (true, 12, 18),
+            "a second fits beside the first, and holds its own"
+        );
+        assert_eq!(
+            told(Counts::Run, &twelve),
+            (true, 18, 18),
+            "a third prefers memory wren hasn't free of those, so holds none"
+        );
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[16], &[])),
+            (true, 18, 34),
+            "one that needs what wren's room says free goes there whatever is counted"
+        );
+        shared.lock().starts.ended("wren", first);
+        assert_eq!(
+            told(Counts::Run, &on_wren(&[], &[])),
+            (true, 22, 22),
+            "one that ended holds no longer, and a run naming no memory holds none"
+        );
+    }
+
+    // A run sent nowhere only because the memory it needs is held now
+    // was refused in the words of a run no machine can ever take.
+    #[test]
+    fn a_run_every_machine_holds_the_memory_of_now_is_told_to_ask_again() {
+        // Each has sixty-four GiB and uses thirty-two, and a fifth kept
+        // back leaves fifty-one in all.
+        let full = [saying_two_of_eight("osprey"), saying_two_of_eight("tern")];
+        assert_eq!(
+            told_first(&full, vec![memory_free(20)]),
+            MEMORY_HELD_NOW,
+            "thirty-two used leave nineteen, so twenty are only held now"
+        );
+        assert_eq!(
+            told_first(&full, vec![memory_free(52)]),
+            "",
+            "fifty-two is more than either ever has free, so no later asking finds them"
+        );
+        let harbour = Need::Reach("harbour".to_owned());
+        assert_eq!(
+            told_first(&full, vec![memory_free(20), harbour]),
+            "",
+            "its memory freed, it still reaches no harbour"
+        );
+        assert_eq!(
+            told_first(&full, vec![cores_free(7), memory_free(20)]),
+            CORES_TAKEN_NOW,
+            "short of both, each of which runs ending give back, it is told of its cores"
+        );
+        let mut away = saying_two_of_eight("osprey");
+        away.state = Readiness::Unreachable;
+        let mut unsaid = saying_two_of_eight("tern");
+        unsaid.room.as_mut().expect("a room").in_hand = None;
+        assert_eq!(
+            told_first(&[away, unsaid], vec![memory_free(20)]),
+            "",
+            "one out of reach and one that says no runs in hand say nothing of memory to come"
+        );
+    }
+
     /// `name`, a machine of eight cores whose room, said now, says its
     /// runs in hand said two of them.
     fn saying_two_of_eight(name: &str) -> facts::Machine {
@@ -47634,8 +47801,8 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     /// What a run needing `needs`, which none of `realm` takes, is told
-    /// first: [`CORES_TAKEN_NOW`] or nothing. Judged as a run and read
-    /// by one clock, as its node does.
+    /// first: [`CORES_TAKEN_NOW`], [`MEMORY_HELD_NOW`] or nothing.
+    /// Judged as a run and read by one clock, as its node does.
     fn told_first(realm: &[facts::Machine], needs: Vec<Need>) -> &'static str {
         let now = jiff::Timestamp::now();
         let (loads, weights) = (placement::Loads::new(), placement::Weights::for_a_run());
@@ -53731,6 +53898,64 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             link.starts.newest(1).is_empty(),
             "none is counted as a start placed here"
+        );
+    }
+
+    // Memory is read of the same record a session writes, so it is a
+    // run's need alone at every door a start comes by, as cores are.
+    #[tokio::test]
+    async fn no_door_places_a_session_by_memory() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        link.client = Some(1);
+        let four = Need::Memory(std::num::NonZeroU32::new(4).expect("more than none"));
+        let preferred = Work {
+            prefers: vec![four.clone()],
+            ..work(Vec::new())
+        };
+        for naming in [work(vec![four]), preferred] {
+            let asked = Start {
+                title: None,
+                owner: None,
+                work: naming.clone(),
+                folder: Some(dir.path().to_owned()),
+                strict: false,
+                command: vec!["true".to_owned()],
+                may_cost: false,
+                carries: false,
+                once: None,
+                zone: None,
+                made_by: None,
+            };
+            let taking = Taking {
+                starts: vec![asked.clone()],
+                ordered: false,
+                proven: false,
+            };
+            for (door, refused) in [
+                ("asked", link.started(asked.clone(), 0).await.map(|_| ())),
+                (
+                    "placed to start",
+                    link.place_asked(&naming, Counts::Here).await.map(|_| ()),
+                ),
+                ("weighed ahead", link.would_take(&taking).await.map(|_| ())),
+                (
+                    "relayed",
+                    link.relayed_over("tern", asked, true).await.map(|_| ()),
+                ),
+            ] {
+                let refused = refused.expect_err("it is refused");
+                assert!(
+                    refused.starts_with("memory is a run's need")
+                        && refused.ends_with("names none"),
+                    "{door}: {refused}"
+                );
+            }
+        }
+        assert!(
+            link.starts.newest(1).is_empty(),
+            "none is kept or counted as a start placed here"
         );
     }
 

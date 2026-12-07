@@ -318,6 +318,7 @@ mod tests {
                 sessions: 0,
                 placed: 4,
                 cores: 0,
+                memory: 0,
             },
         )]);
         (machines, loads)
@@ -334,6 +335,7 @@ mod tests {
             sessions,
             placed: 0,
             cores: 0,
+            memory: 0,
         };
         let loads = Loads::from([
             ("kestrel".to_owned(), load(48)),
