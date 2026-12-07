@@ -30,6 +30,11 @@ pub enum How {
     Exited(i32),
     /// It parked, to start again once woken.
     Parked,
+    /// It exited as one that parks does having written its own wake,
+    /// as a pi following a newly laid harness does, so its holder
+    /// started it again at once and it never stood parked. Its holder
+    /// says so, since its exit alone reads as a park's.
+    Again,
     /// It quit though nobody asked it to, by its own code or, as a pi
     /// whose exit a name lookup held does, by [`UNASKED_SIGNAL`], and is
     /// started again unless it has quit so too often.
@@ -93,6 +98,7 @@ impl Ended {
         let how = match self.how {
             How::Exited(code) => format!("exited {code}"),
             How::Parked => format!("parked (exit {PARKED})"),
+            How::Again => format!("quit to start again at once (exit {PARKED})"),
             How::Unasked { by_signal: false } => format!("quit unasked (exit {UNASKED})"),
             How::Unasked { by_signal: true } => format!(
                 "quit unasked (signal {UNASKED_SIGNAL}, {})",
@@ -128,7 +134,7 @@ impl Ended {
         let fine = |code| code == 0 || code == i32::from(RELEASED);
         let (code, status, priority) = match self.how {
             How::Exited(code) => ("exited", code.to_string(), if fine(code) { 6 } else { 4 }),
-            How::Parked => ("exited", PARKED.to_string(), 6),
+            How::Parked | How::Again => ("exited", PARKED.to_string(), 6),
             // A program quitting unasked gave up on something, so it warns,
             // whether or not it is started again.
             How::Unasked { by_signal: false } => ("exited", UNASKED.to_string(), 4),

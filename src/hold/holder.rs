@@ -621,8 +621,8 @@ fn on_end(
 /// [`UNASKED_SIGNAL`], until it has quit so too often. One exiting with
 /// [`GONE`] having written its gone file, its pi host away, is kept as a
 /// parked one is and also starts
-/// again by itself after [`gone_pause`]. How each run ended, parked or
-/// not, is said to the holding's journal.
+/// again by itself after [`gone_pause`]. How each run ended, parked,
+/// restarting or neither, is said to the holding's journal.
 #[expect(
     clippy::too_many_lines,
     reason = "a holder's one life, its first start to its end, reads best whole"
@@ -773,7 +773,6 @@ pub async fn hold(
                 Some(status) => (status?, false),
                 None => (ends(&mut child, pid).await?, true),
             };
-            ended(holding, pid, &command, status);
             terminal.runs(0);
             // Taken whatever the code, so none is left to a later run; a
             // program exiting so with none written ends, as any other, and
@@ -813,6 +812,7 @@ pub async fn hold(
             let telling = marked || telling;
             // Told to end, a program that parked as it saved stays down.
             if telling || (!gone && !parking && !quit_unasked) {
+                ended(holding, pid, &command, How::of(status));
                 break (status, marked);
             }
             // One quitting as it starts is parked, saying why, rather than
@@ -824,6 +824,14 @@ pub async fn hold(
             // later park as a restart; but one left beside a quit too often
             // doesn't start it, or a program writing its own would spin.
             let wakes_itself = !gone && restarting(&files.waking);
+            // Said only now, since a park and a start made again at once
+            // end with the one code, told apart by that wake alone.
+            let end = if wakes_itself && status.code() == Some(PARKED) {
+                How::Again
+            } else {
+                How::of(status)
+            };
+            ended(holding, pid, &command, end);
             let mut restarting = !gone && !too_often && (wakes_itself || quit_unasked);
             // Parked before any window is told so, so a key typed the
             // moment it is told wakes it rather than going to no program.
@@ -1179,14 +1187,14 @@ async fn woken_within(
 }
 
 /// Says to the holding's journal that the run of `command` as `pid` ended
-/// as `status`.
-fn ended(holding: &Holding<'_>, pid: u32, command: &[String], status: ExitStatus) {
+/// as `how` says.
+fn ended(holding: &Holding<'_>, pid: u32, command: &[String], how: How) {
     holding.journal.ended(&Ended {
         id: holding.id.to_owned(),
         realm: holding.realm.to_owned(),
         pid,
         program: command.join(" "),
-        how: How::of(status),
+        how,
     });
 }
 
@@ -4996,6 +5004,66 @@ mod tests {
         window.types("\r").await;
         let ended = exited(holder).await;
         assert_eq!(ended, Some(3), "the named command ran");
+    }
+
+    // A seat following a newly laid harness writes its own wake and
+    // quits as one that parks does, to be started again at once. The
+    // journal said it parked all the same, so a room's log read as a
+    // park nobody had asked for (7 December).
+    #[tokio::test]
+    async fn a_program_started_again_at_once_is_journalled_so_and_one_woken_later_as_parked() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let journal =
+            std::os::unix::net::UnixDatagram::bind(root.path().join("journal")).expect("a journal");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh"]' > "$MYCELIUM_AGAIN"; "#,
+                "printf '{}' > \"$MYCELIUM_WAKE\"; exit 75\r",
+            ))
+            .await;
+        window.types("echo again $((6 * 7))\r").await;
+        window.sees("again 42").await;
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh","-c","exit 3"]'"#,
+                " > \"$MYCELIUM_AGAIN\"; exit 75\r",
+            ))
+            .await;
+        listed_parked(&dir, &mut changes, true).await;
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        assert_eq!(exited(holder).await, Some(3), "the named command ran");
+
+        journal
+            .set_nonblocking(true)
+            .expect("a journal read at once");
+        let mut entry = vec![0; 4096];
+        let mut ends = Vec::new();
+        while let Ok(read) = journal.recv(&mut entry) {
+            ends.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        let [again, parked, ended] = &ends[..] else {
+            panic!("each of its three runs' ends is said: {ends:?}");
+        };
+        assert!(
+            again.contains(") quit to start again at once (exit 75)\n")
+                && !again.contains("parked"),
+            "one that wrote its own wake is said to start again at once: {again:?}"
+        );
+        assert!(
+            again.contains("PRIORITY=6\n") && again.contains("EXIT_CODE=exited\nEXIT_STATUS=75\n"),
+            "in the words of the exit it was, which is no failure: {again:?}"
+        );
+        assert!(
+            parked.contains(") parked (exit 75)\n"),
+            "one that waited to be woken is said to have parked: {parked:?}"
+        );
+        assert!(
+            ended.contains(") exited 3\n"),
+            "and the last run's end is its own: {ended:?}"
+        );
     }
 
     /// The names of what is left in `dir` of the hold `id`, but the word

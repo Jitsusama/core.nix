@@ -16369,6 +16369,12 @@ start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.
 
+A program that wrote `<id>.wake` itself before it exited with 75
+restarts: its holder starts it again at once and it never stands
+parked. Its run's end reads in the journal as `quit to start again at
+once (exit 75)`, where a park's reads `parked (exit 75)`, since the
+code alone doesn't tell the two apart.
+
 A program that exits with 79 quit though nobody asked it to, as a pi
 whose own code gave up does, and is started again at once on the same
 terminal, as one that restarts is, never shown as parked: its window
