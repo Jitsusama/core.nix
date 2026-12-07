@@ -2926,7 +2926,8 @@ struct ReceptorSaid {
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
     /// for each; its owner must be named with `--owner`. GitHub's
-    /// receptor may say who wrote it, as `owner/name#N@LOGIN`.
+    /// receptor may say who wrote it, as `owner/name#N@LOGIN`, and
+    /// the reviews receptor as `owner/name#N@ADDRESS`.
     #[arg(long = "item", value_name = "CHANGE", requires = "owners")]
     items: Vec<String>,
     /// A calendar event a call's summary is written for, by its id,

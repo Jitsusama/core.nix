@@ -56,8 +56,8 @@ pub struct Table {
 pub struct Desk {
     quest: String,
     reason: Reason,
-    /// Its authors' logins, in lower case, of which it names one at
-    /// least.
+    /// Its authors, in lower case, of which it names one at least:
+    /// each a GitHub login or another host's address.
     by: BTreeSet<String>,
     /// The repositories it keeps to, in lower case, where it names any.
     within: Option<BTreeSet<String>>,
@@ -76,11 +76,11 @@ impl Desk {
         self.reason
     }
 
-    /// Whether `login` is an author it names, ASCII case aside, as
-    /// GitHub holds a login.
+    /// Whether `author` is one it names, ASCII case aside, as GitHub
+    /// holds a login and a host an address.
     #[must_use]
-    pub fn by(&self, login: &str) -> bool {
-        self.by.contains(&login.to_ascii_lowercase())
+    pub fn by(&self, author: &str) -> bool {
+        self.by.contains(&author.to_ascii_lowercase())
     }
 
     /// Whether a change of `repo` is in what it keeps to, ASCII case
@@ -299,8 +299,13 @@ fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
              the authors it names"
         ));
     }
-    if !by.iter().all(|login| feed::is_login(login)) {
-        return Err(format!("{of} names an author that is no GitHub login"));
+    if !by
+        .iter()
+        .all(|author| feed::is_login(author) || feed::is_address(author))
+    {
+        return Err(format!(
+            "{of} names an author that is no GitHub login and no address"
+        ));
     }
     let within = match field("in") {
         None => None,
