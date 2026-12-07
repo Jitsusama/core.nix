@@ -67,9 +67,10 @@ use crate::client::Client;
 use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
-use crate::share::ledger::{Ledger, Ledgers, is_quest};
+use crate::share::ledger::{Ledgers, is_quest};
 use crate::wire::{AskedBy, Reply, Request, Response, View};
 use crosses::crossing;
+use reads::{Reads, Stood};
 
 /// How many quests a link answers at once. A turn is held from the ask
 /// until the answer's line is written ([`Answering::crossed`]), or
@@ -632,14 +633,14 @@ pub(super) enum Unreached {
 ///   still in its own right: one a person stopped sharing is answered
 ///   nothing, whatever mark stands and whatever is shared under it,
 ///   and nor is one whose ledger is kept for its README alone, as the
-///   quest above another ([`Ledger::above`]);
+///   quest above another ([`Stood::above`]);
 /// - one under such a quest that no worker began ([`Places::begun`]),
 ///   as the READMEs here name each one's parent ([`Places::above`]).
 ///   A quest a worker began is here by that worker's word alone, so it
 ///   anchors nothing under it. The walk up reads no README this
 ///   machine knows may be a worker's word: none of a quest `other` was
 ///   given, which it may write, none of a quest any worker began, none
-///   its quest's ledger says a worker wrote ([`Ledger::written`]), and
+///   its quest's ledger says a worker wrote ([`Stood::wrote_readme`]), and
 ///   none of a quest a person stopped sharing here. Nor is a quest
 ///   reached this way that keeps its documents home, or whose README
 ///   can't be read to say it doesn't ([`kept_home`]), and nor is one
@@ -679,23 +680,34 @@ pub(super) enum Unreached {
 ///
 /// When `other` doesn't reach `quest`, or this machine can't say.
 pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
+    reaches_reading(places, other, quest, &Reads::default())
+}
+
+/// Whether the end `other` reaches the quest `quest` ([`reaches`]),
+/// reading this machine's quests through `reads`.
+fn reaches_reading(
+    places: &Places,
+    other: &str,
+    quest: &str,
+    reads: &Reads,
+) -> Result<(), Unreached> {
     if !is_quest(quest) {
         return Err(Unreached::ByMarks);
     }
     let ledgers = places.ledgers();
     let unread = RefCell::new(None);
-    let stands = |id: &str, right: fn(&Ledger) -> bool| {
+    let stands = |id: &str, right: fn(Stood) -> bool| {
         !ledgers.unshared(id)
-            && match ledgers.look(id) {
-                Ok(ledger) => right(&ledger),
-                Err(error) => {
-                    unread.replace(Some(format!("{id}'s ledger can't be read: {error}")));
+            && match reads.ledger(&ledgers, id) {
+                Ok(stood) => right(stood),
+                Err(why) => {
+                    unread.replace(Some(why));
                     false
                 }
             }
     };
     let given = |id: &str| {
-        places.given(other, id) && ledgers.shares(id) && stands(id, |ledger| !ledger.above)
+        places.given(other, id) && ledgers.shares(id) && stands(id, |stood| !stood.above)
     };
     // A mark that can't be looked at is read as a mark: a quest a
     // worker began anchors nothing, so reading it as none would
@@ -712,7 +724,7 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
         })
     };
     let walked = |id: &str| {
-        !places.given(other, id) && !begun(id) && stands(id, |ledger| !wrote_readme(ledger))
+        !places.given(other, id) && !begun(id) && stands(id, |stood| !stood.wrote_readme)
     };
     let reached = || {
         if given(quest) {
@@ -722,10 +734,10 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
             return false;
         }
         let mut under = vec![quest.to_owned()];
-        let (above, ended) = places.above_read(quest);
+        let (above, ended) = reads.above(places, quest);
         for above in above {
             if given(&above) && !begun(&above) {
-                return !under.iter().any(|id| kept_home(&places.quests, id));
+                return !under.iter().any(|id| reads.kept_home(places, id));
             }
             if !walked(&above) {
                 return false;
@@ -736,8 +748,8 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
         // it, or at one whose README couldn't be read for the name,
         // which the walk says with why. One that isn't there is a
         // quest this machine doesn't hold.
-        if let Some((top, error)) = ended {
-            unread.replace(Some(format!("{top}'s README can't be read: {error}")));
+        if let Some(why) = ended {
+            unread.replace(Some(why));
         }
         false
     };
@@ -747,33 +759,25 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
     Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
-/// Whether `machine` reaches `quest` by this machine's marks
-/// ([`reaches`]), for the share to say to the machines this one made
+/// Whether each of `asked`, a machine and a quest, reaches by this
+/// machine's marks ([`reaches`]), in the order asked, for the share
+/// to say to the machines this one made
 /// ([`crate::share::exchange::Exchange::judged_by`]). What can't be
 /// read reaches nothing, and nothing is logged of it here: the ask
-/// that meets the same fault says so.
-pub(super) fn reaches_by_marks(places: &Places, machine: &str, quest: &str) -> bool {
-    reaches(places, machine, quest).is_ok()
+/// that meets the same fault says so. One look's are asked as one,
+/// and read this machine's quests through one [`Reads`], let go as
+/// the last is answered.
+pub(super) fn reaches_by_marks(places: &Places, asked: &[&(String, String)]) -> Vec<bool> {
+    let reads = Reads::default();
+    let reaches = |(machine, quest): &&(String, String)| {
+        reaches_reading(places, machine, quest, &reads).is_ok()
+    };
+    asked.iter().map(reaches).collect()
 }
 
-/// Whether `ledger` says a worker wrote its quest's README, which is
-/// then that worker's word, the parent it names with it.
-///
-/// The share writes a README it takes from a worker and then keeps the
-/// ledger that says so, both under the ledger's hold, so between the
-/// two the README is walked as the person's: for a moment, or, where
-/// the node stops or the ledger can't be kept just then, until that
-/// worker next writes it. It gives an asker nothing its writer
-/// couldn't hand it: a worker's write is taken only of a quest it is
-/// given to write, so the README's quest is one its writer holds
-/// whole at that moment and reaches with all under it, and the quest
-/// the README names above it is answered to nobody by the name. It
-/// closes when the store keeps its word of a worker's README before
-/// the README lands.
-fn wrote_readme(ledger: &Ledger) -> bool {
-    (ledger.written.values()).any(|written| written.contains_key("README.md"))
-}
-
+#[cfg(test)]
+mod counted;
 mod crosses;
+mod reads;
 #[cfg(test)]
 mod tests;

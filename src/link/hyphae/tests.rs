@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, watch};
 use super::*;
 use crate::wire::{Document, Hypha, Kept};
 
+mod once;
 mod reach;
 mod unread;
 mod unsaid;
@@ -77,8 +78,7 @@ fn shared(places: &Places, id: &str) {
 /// Skiff's quests: a top quest, one under it, and under that one the
 /// quest given to tern to read, a sibling of it, and two under the
 /// given one, each under the last; a quest apart from them all, and
-/// one given to osprey. Only the given ones, and those above tern's,
-/// are shared.
+/// one given to osprey. Those given and those above tern's are shared.
 fn kept(dir: &Path) -> Places {
     let places = places(dir);
     for (id, parent) in [
