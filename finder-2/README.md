@@ -1,7 +1,7 @@
 # Moving Through the Finder as Vim Moves Through a List
 
 Sixteen screens from one real run of the portal built from the branch
-`jitsusama/portal-finder-modal` at `ed8f0460a23c`, in kitty under niri
+`jitsusama/portal-finder-modal` at `9db9c6bbc4c7`, in kitty under niri
 at scale 1.5, each taken after the keys named beside it. The node is a
 stand-in fed the realm's cells, a hundred and ninety of them; the cell
 under the finder is a stand-in script.
@@ -28,7 +28,7 @@ closes nothing of his: `:q` and `ZZ` close the finder.
 | `12-2-j`           | `2j`                   | Two cells down in the narrowed list.                                       |
 | `13-x`             | `x`                    | A key that isn't the list's: "x not here", "i types", ":q closes".         |
 | `14-escape`        | Escape                 | Nothing closes: the list as it was, the note gone.                         |
-| `15-colon-q`       | `:q`                   | The command line over the list, which stays beneath it: "q closes".        |
+| `15-colon-q`       | `:q`                   | The command line over the list, still beneath it: "q closes the finder".   |
 | `16-return`        | Return                 | The finder gone, the window still on its cell; the line says `NOR`.        |
 
 The run ends with Shift+Escape, `:q`, Return, which closes the window.
