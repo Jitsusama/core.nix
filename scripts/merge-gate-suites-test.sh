@@ -157,4 +157,118 @@ if [[ ${asked} != *"checks.x86_64-linux.${suite}"* ]]; then
 fi
 git push -q -f origin "${main}:main"
 
+# A tip that changes src/share and has the tests kept nowhere is
+# refused, naming the head to build them at and the command: on 7
+# December 2026 such a change landed on the checks every merge waits
+# for, and main failed seven tests that ask a second process.
+owed="says checks.x86_64-linux.${suite} passed at the head that brings it"
+unkept "${share}" "${share_tip}"
+pass "${share_tip}"
+expect refuses "${share_tip}" "${share_tip:0:12} changes src/share, and nothing kept in" \
+  "a tip that changes src/share with the tests kept nowhere is refused"
+expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
+  "and the refusal names the head that brings the change"
+expect refuses "${share_tip}" \
+  "nix-offload there github:Jitsusama/mycelium/${share} checks.x86_64-linux.${suite}" \
+  "and the command that builds them there"
+# It ends 1, as a refusal no asking again would change: a build at
+# the head answers it.
+code=0
+bash "${gate}" "${share_tip}" > /dev/null 2>&1 || code=$?
+if ((code != 1)); then
+  echo "FAIL a tip refused for its tests ends 1, not ${code}" >&2
+  failed=1
+fi
+# Tests kept at another commit answer nothing: at main, or at a head
+# laid beside that changes nothing there.
+tested "${main}"
+expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
+  "tests kept at main are none kept at the head"
+unkept "${main}" "${both_tip}" "${share}" "${other}"
+pass "${both_tip}"
+tested "${other}"
+expect refuses "${both_tip}" "${owed}, ${share:0:12}" \
+  "nor are tests kept at a head laid beside it"
+# Each head that changes the folder owes them, and each one lacking
+# them is named.
+second=$(head_that second writes src/share/exchange.rs "more")
+two_tip=$(laid "${share_tip}" "${second}")
+unkept "${share}" "${second}"
+pass "${two_tip}"
+expect refuses "${two_tip}" "${owed}, ${share:0:12}, nor at ${second:0:12}" \
+  "of two heads that change src/share and lack the tests, both are named"
+each="mycelium/${share} checks.x86_64-linux.${suite}; and nix-offload there"
+each+=" github:Jitsusama/mycelium/${second} checks.x86_64-linux.${suite}"
+expect refuses "${two_tip}" "${each}" \
+  "and the command that builds them at each"
+tested "${share}"
+expect refuses "${two_tip}" "${owed}, ${second:0:12}" \
+  "of two heads that change src/share, the one lacking the tests is named"
+said=$(bash "${gate}" "${two_tip}" 2>&1) || true
+if [[ ${said} == *"${share:0:12},"* ]]; then
+  echo "FAIL and the head whose tests are kept isn't named beside it" >&2
+  failed=1
+fi
+tested "${second}"
+expect merges "${two_tip}" "${yes}" \
+  "and with the tests kept at both it merges"
+# A file added there, one taken away and one moved out are changes
+# there as much as a line is.
+for change in adds removes moves; do
+  git checkout -q -B "${change}" "${main}"
+  case ${change} in
+    adds) echo "new" > src/share/new.rs ;;
+    removes) git rm -q src/share/exchange.rs ;;
+    *) git mv src/share/exchange.rs src/exchange.rs ;;
+  esac
+  git add -A
+  git commit -q -m "${change} one"
+  head=$(git rev-parse HEAD)
+  tip=$(laid "${main}" "${head}")
+  pass "${tip}"
+  expect refuses "${tip}" "${owed}, ${head:0:12}" \
+    "a head that ${change} a file under src/share owes the tests"
+done
+# A head that is no merge onto main brings its change itself, so the
+# tests are owed at it: a plain commit on main, and a merge whose
+# first parent isn't main.
+pass "${share}"
+expect refuses "${share}" "${owed}, ${share:0:12}" \
+  "a plain head on main that changes src/share owes the tests at itself"
+tested "${share}"
+expect merges "${share}" "${yes}" \
+  "and merges once they are kept there"
+tree=$(git rev-parse "${share}^{tree}")
+turned=$(git commit-tree "${tree}" -p "${share}" -p "${main}" -m "main merged under a head")
+unkept "${share}"
+pass "${turned}"
+tested "${main}"
+expect refuses "${turned}" "${owed}, ${turned:0:12}" \
+  "a merge whose first parent isn't main owes the tests at itself, not at what it merged in"
+# A tip made again whose head lacks the tests carries no pass: the
+# gate ends 3, as where checks built would answer, and names the head.
+git push -q origin "${onward}:main"
+unkept "${share}" "${share_tip}" "${main}"
+pass "${share_tip}"
+remade "ends 3" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
+  "a tip made again whose head lacks the tests carries no pass"
+git push -q -f origin "${main}:main"
+# A git that can't say whether the tip changes the folder has said
+# neither yes nor no, so the gate judges nothing.
+real_git=$(command -v git)
+mkdir "${work}/failing-git"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" diff-tree "* ]]; then
+  echo "fatal: the trees can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+chmod +x "${work}/failing-git/git"
+pass "${other_tip}"
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${other_tip}" \
+  "git couldn't say whether ${other_tip:0:12} changes src/share" \
+  "a git that fails asked what a tip changes is no yes and no refusal"
+
 finish
