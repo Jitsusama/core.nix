@@ -38116,6 +38116,63 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    // Council 000177 (F20), 7 December 2026, and HBZALA 413ef2a9: a
+    // take a room beside this machine asked by name is held as one
+    // passed on, and was kept as one too, so `mycelium stood` said a
+    // room had passed on a build that no room had proved. The end
+    // that hands a take says what it knows of whether a room beside
+    // this machine vouched for the build, and the node keeps that
+    // beside the word a node from before it reads: that the take was
+    // held as one passed on (councils 000187, F13 and F16, and
+    // 000190, F14 and F17).
+    #[tokio::test]
+    async fn a_node_keeps_what_the_end_said_of_who_vouched_for_a_take_it_holds() {
+        // The take's `passed` and `vouched`; what is kept as
+        // `passed_on` and `vouched`. A take by name alone is kept
+        // as none passed on, which a node from before `vouched`
+        // answers as it stands (council 000192, F16), and `vouched`
+        // without `passed` says nothing (F10).
+        let rows = [
+            (true, json!(null), true, json!(null)),
+            (true, json!(false), false, json!(false)),
+            (true, json!(true), true, json!(true)),
+            (false, json!(true), false, json!(false)),
+        ];
+        for (passed, vouched, kept_passed_on, kept_vouched) in rows {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (_, nodes) = linked_to_kestrel(dir.path(), true).await;
+            let kestrel = dir.path().join("kestrel").join("work.sock");
+            let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+            fs::create_dir_all(build.join("bin")).expect("a build");
+            crate::stand_in::program(
+                &build.join("bin/mycelium"),
+                "#!/bin/sh\necho 'frame Take'\n",
+            );
+            fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+            fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+            let said = json!({"machine": "kestrel", "kind": "mycelium", "path": build,
+                "from": "tern", "passed": passed, "vouched": vouched,
+                "to": ["kestrel", "wren"]});
+            let handed = serde_json::from_value::<Request>(json!({"Take": said}));
+            let taken = ask(kestrel.clone(), handed.expect("a take reads")).await;
+            assert!(
+                matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+                "passed {passed}, vouched {vouched}: kestrel takes the build: {taken:?}"
+            );
+            let kept = kestrel
+                .with_file_name("links")
+                .join(crate::take::stood::KEPT);
+            let kept = fs::read_to_string(kept).expect("it keeps how the take went");
+            let kept: Value = serde_json::from_str(&kept).expect("as JSON");
+            assert_eq!(
+                (&kept["passed_on"], &kept["vouched"]),
+                (&json!(kept_passed_on), &kept_vouched),
+                "passed {passed}, vouched {vouched}: what the end said is kept: {kept}"
+            );
+            stop(nodes).await;
+        }
+    }
+
     // Our council 000127 (F15): the end of a link tells a room beside
     // this one by the key its link came in by, and a worker this
     // machine made that came in by a pinned key too would read as

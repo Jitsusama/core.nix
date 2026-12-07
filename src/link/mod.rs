@@ -54620,6 +54620,53 @@ mod tests {
         );
     }
 
+    // Council 000177 (F20), 7 December 2026, and HBZALA 413ef2a9: a
+    // room handed its node a take that only names it as one passed
+    // on, the one word its node had for a take its mark holds, so
+    // what the room kept of the take said a room beside it had passed
+    // the build on, of a build no room had proved. The end says, of
+    // each take it has held, what it knows of whether a room beside
+    // it vouched for the build: one did, where it holds the asker as
+    // such a room and heard it say its node proved the build; none
+    // did, where the take only names this room; and nothing where it
+    // heard that said by one it holds as no room, which a room heard
+    // ahead of its facts is too (council 000190, F2, F19).
+    #[tokio::test]
+    async fn a_room_tells_its_node_what_it_knows_of_who_vouched_for_a_take() {
+        let by_name = json!({"to": ["skiff", "wren"]});
+        let proved = json!({"passed": true});
+        let proved_for_these = json!({"passed": true, "to": ["skiff", "wren"]});
+        // Whether tern says it is a room; the take's word; what the
+        // end says of whether a room vouched for it.
+        let rows = [
+            (true, &by_name, Some(json!(false))),
+            (false, &by_name, Some(json!(false))),
+            (true, &proved, Some(json!(true))),
+            (false, &proved, None),
+            (true, &proved_for_these, Some(json!(true))),
+            (false, &proved_for_these, None),
+        ];
+        for (costs, word, vouched) in rows {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let take = a_take_tern_was_asked(word);
+            let (_, taken) = a_room_asked_to_take(keyed, |end| end, (costs, false), take).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(
+                told.pointer("/Take/passed"),
+                Some(&json!(true)),
+                "tern a room {costs}, {word}: its mark holds it: {told}"
+            );
+            assert_eq!(
+                told.pointer("/Take/vouched"),
+                vouched.as_ref(),
+                "tern a room {costs}, {word}: {told}"
+            );
+        }
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.
