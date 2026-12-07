@@ -2912,7 +2912,18 @@ Three seams shape a link:
   let NAME's link in was pinned from a way passed on to HERE, which
   is the word of whichever machine passed it on`. A build from before
   the variable reads past it, and one that went back to such a build
-  holds none of this. That link
+  holds none of this. Nor is a session on another machine opened
+  through HERE for it ([A Held Session](#a-held-session)): `attach
+  --on` is served to the machine that made this one, which a way's
+  key isn't, so it is told what any key not the maker's is, and why
+  is kept among the keys refused, `this machine opens a session on
+  another only for the machine that made it, and NAME's key here was
+  pinned from a way passed on to this machine, which is the word of
+  whichever machine passed it on: it is read as that one only over a
+  key a hand pinned`. An attach by a hold's id, or within a pi host,
+  is answered over such a line as over any: a room joins a session on
+  the room beside it by those, under its own link key, where its
+  maker asks through it. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.

@@ -5316,6 +5316,14 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
             // refused for what it is (round
             // council-20261206T224446246-000069, F3, F11, F24).
             let (maker, state) = maker_kept(&socket).map_err(io::Error::other)?;
+            // A line that says its key came from a way, in any word
+            // or in none, is no maker's whatever name it gives.
+            let maker = match maker {
+                Ok(maker) if maker == from && std::env::var_os(FROM_A_WAY).is_some() => {
+                    Err(format!("{from}{WAY_IS_NO_MAKERS}"))
+                }
+                maker => maker,
+            };
             match through_here(&socket, &realm, (maker, &from), (&machine, &id)) {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
@@ -5339,6 +5347,19 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
         }
     }
 }
+
+/// Why a key a way pinned under the maker's name is opened no session
+/// on another machine, after the name its line gives it: such a key
+/// is the word of whichever machine passed the way on, under whatever
+/// name that machine chose ([`Keyed::FromAWay`]), and the maker's own
+/// is pinned by a hand. It is kept among the keys refused and told to
+/// no key. An attach by a hold's id or within a pi host is answered
+/// over such a line as over any: a room joins a session on the room
+/// beside it by those, under its own link key, where its maker asks
+/// through it ([`join_through`]).
+const WAY_IS_NO_MAKERS: &str = "'s key here was pinned from a way passed on to this machine, \
+    which is the word of whichever machine passed it on: it is read as that one only over a \
+    key a hand pinned";
 
 /// What this machine opens a session on another for.
 const OPENS_ONLY_FOR: &str =
