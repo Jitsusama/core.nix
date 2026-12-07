@@ -10155,9 +10155,11 @@ impl<S: Store> End<S> {
         // so what the opening held back of this machine's own goes
         // now and not a minute on.
         self.send_its_own_held(false, writing).await?;
-        // The stubs told it are chosen anew at once: one of a machine
-        // it links now ends there, and one of a machine it links no
-        // longer is told, rather than at the next change in presence.
+        // The stubs told it are chosen anew at once, rather than at
+        // the next change in presence: one of a machine it links now
+        // ends there, and a machine it links no longer starts its
+        // hold, its sessions told once that is spent
+        // ([`stubs::Spared`]).
         if relinked && self.unstubbed.is_some() {
             return self.send_presence(writing).await;
         }
@@ -10413,13 +10415,14 @@ impl<S: Store> End<S> {
     /// that tell it their sessions themselves moved in `reading`
     /// ([`stubs::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
-    /// it links, or none of one it links no longer. One that left
-    /// them while this machine's own link with it stands is said
-    /// still for as long as an end is held ([`ENDS_AFTER`]), since a
-    /// session that ends and returns within it moved them twice
-    /// ([`stubs::Linked::saying`]). An end whose node tells stubs
-    /// itself says none, and one that has yet to say its machine says
-    /// them with it.
+    /// it links, or started no hold on one it links no longer, whose
+    /// sessions it tells once that is spent ([`stubs::Spared`]). One
+    /// that left them while this machine's own link with it stands
+    /// is said still for as long as an end is held ([`ENDS_AFTER`]),
+    /// since a session that ends and returns within it moved them
+    /// twice ([`stubs::Linked::saying`]). An end whose node tells
+    /// stubs itself says none, and one that has yet to say its
+    /// machine says them with it.
     async fn relink(
         &mut self,
         reading: &Reading,

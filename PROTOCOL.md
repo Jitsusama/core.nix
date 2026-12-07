@@ -3482,7 +3482,12 @@ Three seams shape a link:
   each other lost their link and made it again every few seconds,
   each saying the other gone and back, and each turn told a room all
   that machine's sessions and ended them again. One found such again
-  inside that costs neither. An end that truly links a machine no
+  inside that costs neither, and nothing else bounds it while the
+  link stands: one found such again inside every 20 seconds is told
+  of by no stub while that lasts, with no line in the log, which by
+  the count leaves the end with what that machine tells it of its
+  sessions itself. The hold is kept with the link, so a link made
+  again starts with none. An end that truly links a machine no
   longer is told its sessions those 20 seconds later, and knows them
   until then by that machine's own word, out of reach, which a stub
   told sooner would have waited behind. What an end says it links

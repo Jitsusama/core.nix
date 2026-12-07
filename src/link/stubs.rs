@@ -393,7 +393,13 @@ pub struct Linked {
 /// the longest a link between two rooms was read to stay down on 7
 /// December 2026. Longer leaves an end that let a machine's own word
 /// go, as when that machine's node takes a build, knowing none of its
-/// sessions for as long.
+/// sessions for as long. It is sized by those gaps and not by that
+/// hold of an end, which it equals: neither waits on the other. Nor
+/// does it cover a node slow to start again, whose sessions say
+/// their presence again 31 seconds after they went: an end that
+/// links it is told its sessions as they return and has them ended
+/// as it says it links their machine, once, as before there was a
+/// hold.
 pub const SPARED_FOR: Duration = Duration::from_secs(20);
 
 /// The machines a link's other end is told no stub of, as ones it
@@ -420,6 +426,19 @@ pub const SPARED_FOR: Duration = Duration::from_secs(20);
 /// before too, since a stub of a session it holds by its machine's
 /// own word waits there unkept; only where that word was let go
 /// meanwhile does it know nothing of them for as long as the hold.
+///
+/// Nothing else bounds the hold while its link stands: a machine
+/// found such again inside every [`SPARED_FOR`] is told of here for
+/// as long as that lasts by no stub, and no line of the log says
+/// so. It is kept with the link, in memory, so a link made again
+/// holds none and tells each stub until the end says what it
+/// links. Where the end says it links a machine by turns, the end
+/// hears of it by its own word at each. Where it crosses
+/// [`MOST_FROM`] and back so often, the end links it throughout and
+/// goes without those of its sessions that machine doesn't tell it
+/// itself: none where both say they tell `many`, each then telling
+/// the other [`MOST`], and those past [`MOST_FROM`] with an older
+/// end.
 #[derive(Debug, Default)]
 pub struct Spared(BTreeMap<String, Option<Instant>>);
 
@@ -552,7 +571,10 @@ impl Linked {
     /// to be told a stub of. One whose link stands no more is said
     /// gone at once, whether or not a presence is held through it,
     /// since for as long as it is said the node that tells stubs tells
-    /// this machine none of its sessions.
+    /// this machine none of its sessions, and holds them back a
+    /// while more from the choosing that first finds it said no
+    /// longer ([`Spared`]): a wait here would be added to that one,
+    /// so there is none.
     pub fn saying(
         &mut self,
         found: Vec<String>,
