@@ -57,6 +57,11 @@ pub use shown::said;
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
 
+/// How many characters of why new work is kept off a machine are kept
+/// and drawn at most ([`Load::cordoned`]): a machine may say it of
+/// itself, so it is free text.
+pub const MOST_WHY_CHARS: usize = 120;
+
 /// Processor pressure, in percent, at which a machine is over: the
 /// harness queue's own line, past which it starts no build beside a VM
 /// test.
@@ -181,13 +186,14 @@ pub struct Load {
     /// since the person at it feels it before the queue does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lively: Option<String>,
-    /// Why new work is kept off it while another machine fits, where
-    /// the node asked cordons it: what the taint it gives by the
-    /// cordon's key ([`placement::CORDONED`]) says, which only prefers
-    /// not. A machine that refuses by that key says so of itself, so
-    /// it isn't said here; and a node given no cordon file cordons
-    /// none, so only a reading of the node that reads the file says
-    /// it.
+    /// Why new work is kept off it while another machine fits as
+    /// well: what its first taint by the cordon's key
+    /// ([`placement::CORDONED`]) that only prefers not says, cut at
+    /// [`MOST_WHY_CHARS`] characters. The node asked gives that taint
+    /// to the machine its cordon file names, and only a node given
+    /// such a file does; a machine may also say it of itself, which
+    /// placement orders alike, so it is said alike and the why tells
+    /// the two apart. One that refuses by that key isn't said here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
     /// Whether it has room for more: not over, stalling under
@@ -323,7 +329,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
             taint.key == placement::CORDONED && taint.effect == crate::declared::Effect::PreferNot
         };
         let taint = declared.taints.iter().find(cordons);
-        taint.map(|taint| taint.why.clone())
+        taint.map(|taint| taint.why.chars().take(MOST_WHY_CHARS).collect())
     });
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
@@ -720,6 +726,63 @@ mod tests {
         for other in ["kestrel", "osprey", "wren"] {
             assert_eq!(row(other), None, "{other} says nothing of a cordon");
         }
+    }
+
+    // Council 000119: the row can't tell a node's cordon from a
+    // machine's own word by the cordon's key, and placement orders
+    // both alike, so both are said and the why tells them apart. With
+    // other taints beside it, or two by the key, the first by the key
+    // that prefers not is the one said.
+    #[test]
+    fn a_machine_that_prefers_not_by_the_cordons_key_in_its_own_word_is_said_too() {
+        use crate::declared::{Effect, Taint};
+        let taint = |key: &str, effect: Effect, why: &str| Taint {
+            key: key.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+        own.declared.get_or_insert_with(Default::default).taints = vec![
+            taint("fleets", Effect::Never, "no fleets here"),
+            taint(placement::CORDONED, Effect::Never, "never by the key"),
+            taint(
+                placement::CORDONED,
+                Effect::PreferNot,
+                "its person is at it",
+            ),
+            taint(placement::CORDONED, Effect::PreferNot, "a second word"),
+        ];
+        let reading = read(&[own], &[], now());
+        assert_eq!(
+            of(&reading, "tern").cordoned.as_deref(),
+            Some("its person is at it"),
+            "the first by the key that prefers not, among its other taints"
+        );
+    }
+
+    // Council 000119: the why is a machine's own free text where it
+    // says the taint of itself, so the row keeps a bounded part of it.
+    #[test]
+    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_at_most() {
+        use crate::declared::{Effect, Taint};
+        let kept = |why: String| {
+            let mut one = machine("tern", 16, 64, 40, 4.6, 20);
+            one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: placement::CORDONED.to_owned(),
+                effect: Effect::PreferNot,
+                why,
+            }];
+            let reading = read(&[one], &[], now());
+            of(&reading, "tern").cordoned.clone()
+        };
+        // Counted in characters, so none is cut through.
+        let most = "\u{e9}".repeat(120);
+        assert_eq!(
+            kept("\u{e9}".repeat(121)),
+            Some(most.clone()),
+            "one past is cut"
+        );
+        assert_eq!(kept(most.clone()), Some(most), "one at the bound is whole");
     }
 
     #[test]
