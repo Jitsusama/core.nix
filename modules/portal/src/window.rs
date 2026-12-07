@@ -1869,8 +1869,9 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_note_s_first_part_is_short_enough_for_a_line_that_sheds_the_rest() {
+    /// A window 50 columns wide that has asked, through the finder,
+    /// for a cell whose name runs longer than a note keeps of it.
+    fn asked_for_a_long_name() -> Opened {
         let mut opened = opened_in("echo ready; sleep 30", (50, 14));
         opened.until("ready");
         let long = json!({"changed": [{"key": "cell:MIRROR",
@@ -1882,6 +1883,12 @@ mod tests {
         opened.finds();
         opened.type_in("mirror");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened
+    }
+
+    #[test]
+    fn a_note_s_first_part_is_short_enough_for_a_line_that_sheds_the_rest() {
+        let mut opened = asked_for_a_long_name();
         let line = &opened.rows()[13];
         assert!(
             line.starts_with(" NOR ") && line.ends_with("opening The Mirror Builds Each\u{2026}"),
@@ -1909,17 +1916,7 @@ mod tests {
 
     #[test]
     fn a_failed_open_cut_by_a_narrow_line_says_it_failed_before_it_names_the_cell() {
-        let mut opened = opened_in("echo ready; sleep 30", (50, 14));
-        opened.until("ready");
-        let long = json!({"changed": [{"key": "cell:MIRROR",
-            "title": "\u{3c0} - The Mirror Builds Each Night And Polishes Itself - world"}]});
-        opened
-            .window
-            .hear(Told::Node(Heard::Answer(long)))
-            .expect("it hears");
-        opened.finds();
-        opened.type_in("mirror");
-        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let mut opened = asked_for_a_long_name();
         let cell = cells::at(&opened.window.held, "MIRROR").expect("it's held");
         let failure = Failure::new(Exit::Unavailable, "").because("it said nothing");
         let refused = Answered::Words(Box::new(cell), Err(failure));
