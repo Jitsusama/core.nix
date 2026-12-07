@@ -22204,6 +22204,8 @@ mod tests {
         /// Kestrel is kept as this one's maker on its own first word,
         /// which a room beside may say before the maker does.
         MakerSaidFirst,
+        /// Wren is kept as this one's maker on its own first word.
+        ItsMakerSaidFirst,
         /// Wren has yet to say what it declares, though another
         /// machine kept here, gull, declares itself a worker.
         Undeclared,
@@ -22296,7 +22298,7 @@ mod tests {
         }
         let maker = match wren {
             Wren::NoMaker | Wren::MakerUnread => None,
-            Wren::ItsMaker => Some("wren"),
+            Wren::ItsMaker | Wren::ItsMakerSaidFirst => Some("wren"),
             _ => Some("kestrel"),
         };
         if let Some(maker) = maker {
@@ -22305,8 +22307,9 @@ mod tests {
         if wren == Wren::MakerUnread {
             fs::create_dir(shares.state.join("made-by")).expect("a folder stands for it");
         }
-        if wren == Wren::MakerSaidFirst {
-            fs::write(shares.state.join("said-made-by"), "kestrel").expect("its mark is kept");
+        if matches!(wren, Wren::MakerSaidFirst | Wren::ItsMakerSaidFirst) {
+            let said = maker.expect("a record kept on a first word names its end");
+            fs::write(shares.state.join("said-made-by"), said).expect("its mark is kept");
         }
         let mut own = fenced(here, &[]);
         own.declared = Some(declares(wren != Wren::LastingHere));
@@ -22463,6 +22466,20 @@ mod tests {
             room.dialled_within(Duration::from_millis(1500)).await,
             1,
             "wren is dialled within a second of its own link dropping"
+        );
+    }
+
+    // The maker a record names is never rested on, whether the record
+    // was laid as this machine was made or kept on that end's own
+    // first word: a maker always dials its room, and its room it.
+    #[tokio::test(start_paused = true)]
+    async fn the_machine_a_record_names_on_its_own_first_word_is_dialled_as_a_maker_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::ItsMakerSaidFirst);
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(1)).await,
+            1,
+            "wren is the maker this room keeps, so it is dialled though its claim is held"
         );
     }
 
