@@ -175,6 +175,30 @@ function run(failures) {
         machine(`the find's keys in ${room}`, Standing.keysFitted(findKeys, keysWide, room,
             ["complete", "next time"]).map(key => key[0]).join(" "), kept);
     }
+    // At rest Tab in gives way first, then d and y, so - up and the colon
+    // outlast them; a d that lasts, as For You's Clear It does, gives way
+    // after the colon instead, and still before - up.
+    const restKeys = verb => [["\u21b5", "open"], ["Tab", "in"], ["-", "up"], ["d", verb],
+        ["y", "copy"], [":", "commands"], ["Space ?", "keys"]];
+    const resting = (verb, lasting, room) => Standing.keysFitted(restKeys(verb), keysWide, room,
+        Standing.restYielding("in", [verb, "copy"], "commands", lasting))
+        .map(key => key[0]).join(" ");
+    for (const [room, closing, clearing] of [
+        [63, "\u21b5 Tab - d y : Space ?", "\u21b5 Tab - d y : Space ?"],
+        [55, "\u21b5 - d y : Space ?", "\u21b5 - d y : Space ?"],
+        [47, "\u21b5 - y : Space ?", "\u21b5 - d : Space ?"],
+        [38, "\u21b5 - : Space ?", "\u21b5 - d Space ?"],
+        [32, "\u21b5 : Space ?", "\u21b5 - Space ?"],
+        [20, "\u21b5 Space ?", "\u21b5 Space ?"]
+    ]) {
+        machine(`a row's keys at rest in ${room}`, resting("close", "", room), closing);
+        machine(`and with a d that lasts in ${room}`, resting("clear", "clear", room), clearing);
+    }
+    machine("a d that lasts gives way after y and the colon",
+        Standing.restYielding("in", ["clear", "copy"], "commands", "clear"),
+        ["in", "copy", "commands", "clear"]);
+    machine("and words a place leaves unsaid are left out",
+        Standing.restYielding(undefined, ["close"], undefined, ""), ["close"]);
     // The foot is told the selected row's d and y again only where
     // they'd say something new.
     const notes = { name: "Notes" };

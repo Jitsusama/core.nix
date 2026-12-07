@@ -1809,6 +1809,7 @@ Provider {
             now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
+        // Its d lasts on a foot short of room, as every Clear It's does (clearIt).
         })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -1816,6 +1817,7 @@ Provider {
             glyph: Words.glyph("verb:on:look:clear"),
             hue: "action",
             stays: true,
+            lasts: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : []);
         return member(Object.assign({
@@ -2349,6 +2351,9 @@ Provider {
     // and u puts it back.
     // `moved`, where given, is told once it's out (true) or back (false),
     // as one of Lately's rows changes where it stands at once.
+    // Its d lasts on a foot short of room, the colon giving way before it
+    // (Standing.restYielding), since taking a row out is what For You's
+    // rows are for beside opening them.
     function clearIt(key, taking, moved) {
         return thing(Object.assign({
             key: `verb:on:look:clear:given:${key}`,
@@ -2357,6 +2362,7 @@ Provider {
             glyph: Words.glyph("verb:on:look:clear"),
             hue: "action",
             stays: true,
+            lasts: true,
             run: () => {
                 provider.givenLeaves(taking(provider.givenGone));
                 moved?.(true);

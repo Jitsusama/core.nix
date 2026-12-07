@@ -3934,6 +3934,10 @@ ShellRoot {
             `${act.name} ${typeof act.undo}`)));
         expect("Agents and To Look At say Clear It alone for d, with a way back for u",
             dReads === '[["Clear It function"],["Clear It function"]]', dReads);
+        // The foot keeps their d past the colon, short of room (Standing.restYielding).
+        const lasting = [agentsRow(), looksRow()].map(row => clear(row).lasts);
+        expect("and each one's d lasts on a foot short of room",
+            lasting.every(lasts => lasts === true), JSON.stringify(lasting));
         cleared.run();
         steps.push(says());
         tray.push(trayAt());

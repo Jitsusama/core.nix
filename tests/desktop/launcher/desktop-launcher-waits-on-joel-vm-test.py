@@ -1501,6 +1501,11 @@ def draws_nothing_held_still(desktop: Desktop, who: str, on: str) -> None:
     )
 
 
+def d_outlasts_the_colon(shown: Json) -> bool:
+    """Say whether the foot names no colon where a d that clears the row gave way."""
+    return ": commands" not in shown["hints"] or "d clear" in shown["hints"]
+
+
 def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desktop) -> None:
     """In For You, To Look At holds a look and :filter look steps into it, shot at 1.5 and 2.
 
@@ -1570,7 +1575,11 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
             desktop.machine.send_chars("-")
             desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
             desktop.normal()
-            whole = desktop.showing()["hints"]
+            # To Look At's d clears it, the one act beside Return it stands in For You for, so
+            # short of room the colon gives way before it: a look at 1440 by 900 read "- up",
+            # ": commands" and never the d (Y2YBTS, 2026-12-07). Waited on, since d is read as
+            # the row is selected, a frame after normal's other keys.
+            whole = desktop.launcher_until(d_outlasts_the_colon)["hints"]
             desktop.machine.send_chars(":filter ")
             desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter ")
             if scale != "1":
@@ -1583,14 +1592,14 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                 )
             )
             # - is the one way back out of a filter, so its foot keeps - up and : wherever
-            # For You's own does, the look's d and y giving way first (VKCF3Z, 2026-11-08): at 1.5
-            # those are - up and : commands, which the six keys' 505 against 413 of room
-            # had cut; at 2 the test's screen, 636 across, leaves room for neither, there
-            # or in For You.
-            hints = desktop.showing()["hints"]
+            # For You's own does, the look's y giving way first (VKCF3Z, 2026-11-08), then
+            # the colon, and the d that clears it only after: at 1.5 those are - up and
+            # d clear, the six keys being 505 against 413 of room; at 2 the test's screen,
+            # 636 across, leaves room for neither, there or in For You.
+            hints = desktop.launcher_until(d_outlasts_the_colon)["hints"]
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
             if scale == "1.5":
-                assert {"- up", ": commands"} <= set(hints), (scale, hints)
+                assert {"- up", "d clear"} <= set(hints), (scale, hints)
             if scale != "1":
                 desktop.shoot(f"launcher-for-you-filtered-at-{named}")
             else:
