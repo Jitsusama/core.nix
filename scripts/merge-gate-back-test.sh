@@ -423,8 +423,19 @@ if ! git diff --quiet "${hurt}" "${relaid}" -- src/share; then
   echo "FAIL the main of the case below holds src/share as the break did" >&2
   failed=1
 fi
-worse=$(head_on "${relaid}" src/share/exchange.rs)
-worst=$(lands "${relaid}" "${worse}")
+# Not what it was laid over, though: main left that for a folder it
+# held before, and the newest time main came to a folder is the one
+# that says whether it stands.
+swing=$(taken_back "${relaid}" "${relaid}")
+swing_tip=$(laid "${relaid}" "${swing}")
+pass "${swing_tip}"
+expect refuses "${swing_tip}" \
+  "${swing:0:12} says it takes back ${relaid:0:12}, ${other} ${healed:0:12}" \
+  "a taking back to a folder main last left for one it held before owes the tests"
+quiet=$(head_on "${relaid}" src/other.rs)
+still=$(lands "${relaid}" "${quiet}")
+worse=$(head_on "${still}" src/share/exchange.rs)
+worst=$(lands "${still}" "${worse}")
 remedy=$(taken_back "${worst}" "${worst}")
 remedy_tip=$(laid "${worst}" "${remedy}")
 pass "${remedy_tip}"
@@ -450,6 +461,22 @@ unrun=${unrun/${healed:0:12}/${joined:0:12}}
 expect refuses "${rise_tip}" \
   "${rise:0:12} says it takes back ${fell:0:12}, ${unrun} ${first:0:12}" \
   "a taking back to a folder a merge joined, which no head brought whole, owes the tests"
+# Nor one a merge of more than two brought, which this gate never
+# lets land, so nothing asked the tests of it.
+git push -q -f origin "${first}:main"
+calm=$(head_on "${first}" src/other.rs)
+tree=$(git merge-tree --write-tree --no-messages "${calm}" "${whole}")
+three=$(git commit-tree "${tree%%$'\n'*}" -p "${first}" -p "${whole}" -p "${calm}" -m three)
+git push -q -f origin "${three}:main"
+sore=$(head_on "${three}" src/share/ledger.rs)
+ache=$(lands "${three}" "${sore}")
+ease=$(taken_back "${ache}" "${ache}")
+ease_tip=$(laid "${ache}" "${ease}")
+pass "${ease_tip}"
+unrun=${unrun/${joined:0:12}/${three:0:12}}
+expect refuses "${ease_tip}" \
+  "${ease:0:12} says it takes back ${ache:0:12}, ${unrun} ${first:0:12}" \
+  "a taking back to a folder a merge of three brought owes the tests"
 # Nor a folder main held only under green, though a head that main
 # holds off its own line since green holds the same.
 git push -q -f origin "${hurt}:main"
