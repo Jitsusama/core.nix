@@ -749,9 +749,10 @@ impl Writing {
     }
 
     /// Writes what `hand` feeds at `now`, as [`Folders::write`] does,
-    /// saying each feed written or taken away in the log. So a hand taken
-    /// back, as one to a machine cut off, takes away every feed written,
-    /// and one lacking a feed leaves it till its token runs out.
+    /// saying each feed written or taken away in the log. So a take-back
+    /// that feeds nothing, as one to a machine cut off, takes away every
+    /// feed written, and a hand lacking a feed leaves it till its token
+    /// runs out.
     pub fn take(&self, hand: Hand<'_>, now: i64) {
         let mut unwritten = self
             .unwritten

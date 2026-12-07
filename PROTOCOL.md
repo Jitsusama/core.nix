@@ -12277,8 +12277,14 @@ lend names does, has them written as a budget's are and takes none
 away, so a machine whose budget is refused or whose entry hands it
 nothing keeps what it is fed. One that carries none, as one to a
 machine cut off or named by no lend does, takes away every token
-fed before it; so does one from a lender none of whose mints came
-through, which can't be told from a cut. A node takes its hands and its
+fed before it; so does one from a lender that holds no token
+standing, which can't be told from a cut: none of its mints came
+through since its node started, its feeds file names none now, or
+each it held ran out. A lender says a take-back anew at its next
+look where whether the machine is fed changed since it said one, so
+a machine handed nothing and then cut off, or named by no lend, has
+its tokens taken away within that look, and one whose cut is lifted
+is fed again then. A node takes its hands and its
 looks on one thread, and a hand's turn waits on nothing, so no
 look comes between a lend
 past its time ending and the lend that takes its place; the turn
@@ -12671,8 +12677,9 @@ least 600, how often a hand carries it, and is minted again once the
 `every_s` it is never fed, so no time is made up for it. One run out
 is never fed. A file not taken, as one opened to others' writes a
 while, mints nothing and feeds only the tokens held still standing,
-so a worker keeps what it was fed till it runs out, and says why in
-the log once a change. Feeds ride a lend, so
+so a worker keeps what it was fed till it runs out, unless a
+take-back tells it and the lender holds none standing, and says why
+in the log once a change. Feeds ride a lend, so
 a node given `--feeds` and no `--lend` feeds nothing and says so as
 it starts, and nothing is fed while the lend file can't be read.
 
@@ -12731,11 +12738,14 @@ any token is, so a token is never put where it can't be recorded.
 Only what a record names is ever taken away, with the `.NAME.new` a
 write left beside it, so another's files in a folder, or one there
 before the node, are left as they are; a folder or a link never is.
-A feed recorded is taken away at once where a hand takes the lend
-back, as one to a machine cut off does, or where it goes into
+A feed recorded is taken away at once where a take-back carries no
+token, as one to a machine cut off does, or where it goes into
 another folder now, and otherwise only once its token runs out: a
-hand lacking it, as one from a lender whose file or mint failed,
-leaves it standing. Each minute the node takes away what ran out,
+hand that carries a token and lacks this one, or a budget's that
+carries none, as one from a lender whose file or mint failed,
+leaves it standing. So a feed dropped from a lender's file is taken
+from no worker before its time, unless it was the last and a
+take-back tells the worker. Each minute the node takes away what ran out,
 so a worker its lender no longer reaches keeps no token past its
 end. The log says each taken away, its folder and why. A folder no
 longer given is out of the node's reach, so what it wrote there is
