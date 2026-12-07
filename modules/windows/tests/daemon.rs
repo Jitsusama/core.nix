@@ -6,7 +6,9 @@
 //! nothing but a watch naming layouts; a watch of when windows were used
 //! hears no retitle, and only that of each window; a window closed is
 //! told gone; an entry added names its
-//! windows' program; niri gone and back describes the desktop again;
+//! windows' program; a terminal the portal titles is told as Portal's
+//! until its title is its own again; niri gone and back describes the
+//! desktop again;
 //! an ask or kind it doesn't know is refused; and, handed the launcher's
 //! words, a watch of Screens is served each screen's row and Turn Every
 //! Screen Off, told only the rows a screen turned off changed; and a
@@ -211,6 +213,10 @@ impl Running {
                 "far/applications/google-chrome.desktop",
                 "[Desktop Entry]\nType=Application\nName=Google Chrome\n",
             ),
+            (
+                "far/applications/portal.desktop",
+                "[Desktop Entry]\nType=Application\nName=Portal\n",
+            ),
         ] {
             let file = folder.join(path);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -239,6 +245,7 @@ impl Running {
             None => Command::new(program),
         };
         command.arg(&socket);
+        command.arg("--portal").arg(PORTALS_MARK);
         if outputs.is_some() {
             command.arg("--words").arg(&words);
             command.arg("--machine").arg(folder.join("machine.sock"));
@@ -282,6 +289,10 @@ impl Running {
         }
     }
 }
+
+/// The mark the daemon is told opens the title of a terminal the portal
+/// runs in, as a theme might name one.
+const PORTALS_MARK: &str = "\u{2302}";
 
 /// The launcher's words for its Screens, as words.json says them, which
 /// screens.rs's own tests read too.
@@ -539,6 +550,27 @@ fn an_entry_added_names_its_windows_program() {
     let foot = client.changed("window:13");
     assert_eq!(foot["entry"], "foot");
     assert_eq!(foot["program"], "Foot");
+}
+
+#[test]
+fn a_terminal_the_portal_titles_is_told_as_portal_s_until_its_title_is_its_own() {
+    let running = Running::new("portal");
+    let (mut client, _) = running.watching();
+    let title = format!("{PORTALS_MARK} Gate on a Room");
+    running.niri.says(&window(20, &title, "kitty", 1, 3, 800));
+    let opened = client.changed("window:20");
+    assert_eq!(opened["owner"], "portal");
+    // To every other reader it's the terminal's window still.
+    assert_eq!(opened["app_id"], "kitty");
+    assert_eq!(opened["entry"], "kitty");
+    // The portal ends, and the terminal's title is its shell's again.
+    running.niri.says(&window(20, "~/src", "kitty", 1, 3, 800));
+    assert_eq!(client.changed("window:20")["owner"], "kitty");
+    // A session's window is classed apart, and never Portal's.
+    running
+        .niri
+        .says(&window(21, &title, "pi-session.4", 1, 4, 700));
+    assert_eq!(client.changed("window:21")["owner"], "kitty");
 }
 
 #[test]

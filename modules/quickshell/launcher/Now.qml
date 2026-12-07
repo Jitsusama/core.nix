@@ -344,6 +344,9 @@ Provider {
         Qt.callLater(looksHeard);
         Qt.callLater(armLift);
         replaceLately();
+        // The window that has the keys as this is made, which niri tells
+        // no change of until they move.
+        keysFollowed();
     }
     onLauncherChanged: Qt.callLater(retime)
 
@@ -2760,9 +2763,10 @@ Provider {
         .map(session => ({
             // Gathered in Agents once two ask (ForYou.js).
             kind: "agent",
-            // Its session and the ask itself, so a new ask is another (heldIn).
-            is: ["want", String(session.address).toUpperCase(), session.presence?.wants?.kind ?? "",
-                session.presence?.wants?.since ?? ""].join(":"),
+            // Its session and the ask itself (heldIn); which is the same
+            // ask once he took Agents out is ForYouGone.js's to say.
+            is: ForYouGone.wantNamed(session.address, session.presence?.wants?.kind,
+                session.presence?.wants?.since),
             thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
             cell: () => session,
             make: () => {
@@ -2953,6 +2957,64 @@ Provider {
     // one let-go that runs with the launcher shut, where the tray alone
     // says the count.
     onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
+    // A session whose ask Agents held as he took it out stays out however
+    // often it asks again, until he has been to it (ForYouGone.js's
+    // visited): by Go To, Deal With It, an answer or a line told it from
+    // here, or the keys having stayed in its own window. Where he was
+    // there until `at`, what it has asked since is none he saw. Nothing
+    // is read while Agents isn't out.
+    function cellVisited(address, at) {
+        const gone = givenGone;
+        const key = ForYouGone.agentsKey();
+        if (!(key in gone))
+            return;
+        const held = heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone)[key] ?? [];
+        givenLeaves(ForYouGone.visited(gone, key, address,
+            at === undefined ? held : ForYouGone.stoodBy(held, at)));
+    }
+    Connections {
+        target: Sessions
+        function onVisited(address) {
+            provider.cellVisited(address);
+        }
+    }
+    // The keys in a window count only where it's one session's own, the
+    // one Go To would raise, running or parked: a session with no window
+    // here, or one of several the shell places in the same window, is
+    // not known to be where he is. And only as they leave it for another
+    // having stayed (ForYouGone.js's keysMoved): while they're in it he
+    // sees all it asks, so nothing it asks then is new to him, and the
+    // pointer crossing a window is no being there. A stay begins again
+    // as he takes a row out (keysRestart), so the window he pressed d
+    // from counts only if he stays on after. Only the sessions he
+    // cleared and hasn't been to are looked for.
+    property var keysAt: ForYouGone.keysNowhere()
+    // The time the keys are followed by: now, but for a case that says
+    // its own times.
+    property var keysClock: () => Date.now()
+    function keysFollowed() {
+        const moved = ForYouGone.keysMoved(keysAt, Niri.focused ?? null, keysClock());
+        keysAt = moved.keys;
+        return moved;
+    }
+    function keysRestart(out) {
+        if (out)
+            keysAt = ForYouGone.keysCleared(keysAt, keysClock());
+    }
+    Connections {
+        target: Niri
+        function onFocusedChanged() {
+            const moved = provider.keysFollowed();
+            const cells = moved.left === null ? []
+                : ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
+            if (cells.length === 0)
+                return;
+            const there = ForYouGone.windowsOwner(
+                Sessions.running.concat(Sessions.parked), moved.left);
+            if (cells.includes(there))
+                provider.cellVisited(there, moved.at);
+        }
+    }
     // How many things the tray counts sit inside rows he took out, which
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
@@ -3161,7 +3223,8 @@ Provider {
             // arrives inside that wasn't there, and u puts it back (Joel,
             // 2026-12-06: every row at the top goes on one key).
             operands: () => [provider.clearIt(key, gone => ForYouGone.heldTaken(gone, key,
-                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []))],
+                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []),
+                provider.keysRestart)],
             verbs: () => rows,
             targets: () => rows,
             run: () => provider.launcher?.enter(row)

@@ -116,9 +116,23 @@ function endsItself(row, actions) {
 // key with the names of what it held then, it stays out while it holds
 // nothing that wasn't there, and is back whole once a row arrives inside
 // that was not (Joel, 2026-12-06: every row at the top goes on one key
-// "and stays gone"). A session's ask is named by its session and the ask
-// itself, so a new ask from the same session is one that wasn't there.
+// "and stays gone").
 const HELD = "on:waitingOnYou:kind:";
+
+// A session's ask among those names says its session, the kind of ask
+// and since when it has stood (wantNamed). The since is no part of what
+// makes it the same ask: pi's harness stamps a new one each time a
+// session takes a turn and ends wanting him again, the same need in new
+// words, so held to it the row he took out was back at every such turn
+// (four times in 106 minutes from one session, 2026-12-07). A session he
+// cleared stays out through those, until he has been to it: from then
+// its name is marked, and only the ask that stood as he was last there
+// is the one he cleared, so what it asks after is one that wasn't.
+const WANT = "want:";
+const VISITED = "visited ";
+// How many parts of a want's name come before its since, which holds
+// colons of its own.
+const WANT_PARTS = 3;
 
 // One of Lately's rows, Desktop's or Slack's, stands in For You while
 // its source holds a critical notice unread, and is taken out the same
@@ -196,11 +210,159 @@ function heldThen(gone, key) {
     return Array.isArray(names) ? names.map(String) : null;
 }
 
+// The name a session's ask is kept by: its address, the kind of ask and
+// since when.
+function wantNamed(address, kind, since) {
+    return [`${WANT}${String(address).toUpperCase()}`, kind ?? "", since ?? ""].join(":");
+}
+
+// What a name says of a session's ask, or null where it's no such name:
+// the session and kind it's the same ask by (`cell`), its `address`,
+// `since` when, and whether he has been to it since he took it out.
+function wantOf(name) {
+    const been = name.startsWith(VISITED);
+    const bare = been ? name.slice(VISITED.length) : name;
+    if (!bare.startsWith(WANT)) {
+        return null;
+    }
+    const parts = bare.split(":");
+    const [, address] = parts;
+    return {
+        cell: parts.slice(0, WANT_PARTS).join(":"),
+        address,
+        since: parts.slice(WANT_PARTS).join(":"),
+        visited: been
+    };
+}
+
+// Whether a row's name was among `then`, those it held as he took it
+// out: the same name, or a session's ask of the same kind, whenever it
+// was raised, until he has been to that session, and after that only
+// the one that stood as he went.
+function wasThere(then, name) {
+    if (then.includes(name)) {
+        return true;
+    }
+    const now = wantOf(name);
+    return now !== null && then.some(kept => {
+        const was = wantOf(kept);
+        return was !== null && was.cell === now.cell && (!was.visited || was.since === now.since);
+    });
+}
+
 // Whether a row holding `names` is out: it holds something, and nothing
 // that wasn't there when he took it out.
 function holdsOnly(gone, key, names) {
     const then = holdsRows(key) ? heldThen(gone, key) : null;
-    return then !== null && names.length > 0 && names.every(name => then.includes(name));
+    return then !== null && names.length > 0 && names.every(name => wasThere(then, name));
+}
+
+// Those taken out once he has been to the session at `address`, the row
+// `key` holding `names` now: each ask of that session's the row held as
+// he took it out is marked, with the since it stands by now, or its own
+// where it asks nothing now. So going there never brings back the ask
+// that stands as he goes, and the next it raises does. One marked
+// already keeps its mark, or a second look would take in the ask raised
+// since the first. The same where the row isn't out or held nothing of
+// that session's he hadn't been to.
+function visited(gone, key, address, names) {
+    const then = heldThen(gone, key);
+    const cell = String(address).toUpperCase();
+    const asking = {};
+    for (const name of names ?? []) {
+        const now = wantOf(name);
+        if (now !== null && now.address === cell) {
+            asking[now.cell] = now.since;
+        }
+    }
+    let moved = false;
+    const next = (then ?? []).map(kept => {
+        const was = wantOf(kept);
+        if (was === null || was.visited || was.address !== cell) {
+            return kept;
+        }
+        const marked = `${VISITED}${was.cell}:${asking[was.cell] ?? was.since}`;
+        moved = moved || marked !== kept;
+        return marked;
+    });
+    return moved ? heldTaken(gone, key, next) : gone;
+}
+
+// The key Agents' row is kept out of For You by.
+function agentsKey() {
+    return `${HELD}agent`;
+}
+
+// The address of the one session whose own window has the keys, `focused`
+// its id as niri says it: none where no session's window is that one, or
+// where several are placed in it, which nothing here can tell apart.
+function windowsOwner(sessions, focused) {
+    const there = (sessions ?? [])
+        .filter(one => one?.window && String(one.window.id) === String(focused));
+    return there.length === 1 ? String(there[0].address ?? "").toUpperCase() : "";
+}
+
+// How long the keys stay in a window before he counts as having been at
+// it, in milliseconds: the pointer crossing a window gives it the keys
+// here, and so does each column a walk passes, for less than this.
+const STAYED = 3000;
+
+// Where the keys are, before any window is known to have had them:
+// which `window`, `since` when, and from when a layer has had them
+// (`awayAt`), null while none does.
+function keysNowhere() {
+    return { window: null, since: 0, awayAt: null };
+}
+
+// Where the keys are once niri says `focused` has them at `now`, none
+// while a layer does; the window they `left` having stayed in it, or
+// null; and `at` when they left it. He was at a window until the keys
+// left it for another, so it's as they leave that he has been, to all
+// it asked while he was there. A layer taking them is no leaving, the
+// launcher's own among those, and the time it has them is none in the
+// window: the stay goes on as they come back, and where they go on to
+// another window it ended as the layer took them.
+function keysMoved(keys, focused, now) {
+    if (focused === null) {
+        const awayAt = keys.awayAt ?? now;
+        return { keys: { window: keys.window, since: keys.since, awayAt }, left: null, at: now };
+    }
+    const until = keys.awayAt ?? now;
+    if (keys.window !== null && String(keys.window) === String(focused)) {
+        const since = keys.since + (now - until);
+        return { keys: { window: keys.window, since, awayAt: null }, left: null, at: now };
+    }
+    const stayed = keys.window !== null && until - keys.since >= STAYED;
+    const left = stayed ? keys.window : null;
+    return { keys: { window: focused, since: now, awayAt: null }, left, at: until };
+}
+
+// Where the keys are once he took a row out at `now`: the stay in the
+// window he pressed d from begins again, so that window counts only if
+// he stays on after, whether the launcher shuts over it or takes him on.
+function keysCleared(keys, now) {
+    return { window: keys.window, since: now, awayAt: keys.awayAt === null ? null : now };
+}
+
+// Those of `names` that stood by `at`, in milliseconds: a session's ask
+// raised after the keys left its window is none he saw there. A since
+// that says no time stood always.
+function stoodBy(names, at) {
+    return names.filter(name => !(Date.parse(wantOf(name)?.since ?? "") > at));
+}
+
+// The addresses of the sessions whose asks the row `key` held as he took
+// it out and that he hasn't been to since, for what watches where he goes
+// to ask of those alone.
+function unvisited(gone, key) {
+    const cells = {};
+    for (const kept of heldThen(gone, key) ?? []) {
+        const was = wantOf(kept);
+        if (was !== null && !was.visited) {
+            cells[was.address] = true;
+        }
+    }
+    return Object.keys(cells);
 }
 
 // Whether a key is a row's that holds rows, a kind's or one of Lately's,
