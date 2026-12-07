@@ -625,8 +625,11 @@ fn command_device(path: &Path, names: &[&str], world: &World) -> Option<u64> {
         .ok()
 }
 
-/// How the reason of a command a keep holds off begins.
+/// How the reason of a command one keep holds off begins.
 const HELD_BY: &str = "held by the keep on ";
+
+/// What follows the count in the reason of a command several hold off.
+const HELD_BY_MANY: &str = " keeps, first the one on ";
 
 /// What the status says of a command a keep held and none holds now,
 /// until the survey that offers it again.
@@ -636,7 +639,11 @@ pub(crate) const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its nex
 /// holds it: the one reason that changes between surveys, as a person
 /// lets the keep go.
 pub(crate) fn says_a_keep(why: &str) -> bool {
-    why.starts_with(HELD_BY)
+    let counted = || {
+        let (count, _) = why.strip_prefix("held by ")?.split_once(HELD_BY_MANY)?;
+        count.parse::<usize>().ok()
+    };
+    why.starts_with(HELD_BY) || counted().is_some()
 }
 
 /// Why a command is held off by the keep on `kept`, a folder its own
@@ -644,19 +651,21 @@ pub(crate) fn says_a_keep(why: &str) -> bool {
 /// first for it to run. A person names a kept folder, and the log and
 /// the status say this to a terminal, so the name is said on one line
 /// that names that folder alone: a backslash doubled, and escaped each
-/// control, each mark that turns text about or breaks its line, and
-/// each byte that isn't UTF-8.
+/// byte that isn't UTF-8 and each character the terminal kit wouldn't
+/// draw as it is, a control, a mark that turns text about or breaks its
+/// line, or one that draws nothing, by the kit's own word of which
+/// those are. How many keeps is said before the name, which could
+/// otherwise say it.
 pub fn held_by(kept: &Path, more: usize) -> String {
-    let turns = |character| {
-        matches!(
-            character,
-            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-        )
+    let undrawn = |character: char| {
+        let mut bytes = [0; 4];
+        let alone = &*character.encode_utf8(&mut bytes);
+        terminal_kit::layout::one_line(alone) != alone
     };
     let mut name = String::new();
     for chunk in kept.as_os_str().as_encoded_bytes().utf8_chunks() {
         for character in chunk.valid().chars() {
-            if character == '\\' || character.is_control() || turns(character) {
+            if character == '\\' || undrawn(character) {
                 name.extend(character.escape_default());
             } else {
                 name.push(character);
@@ -670,7 +679,7 @@ pub fn held_by(kept: &Path, more: usize) -> String {
     if more == 0 {
         format!("{HELD_BY}{name}")
     } else {
-        format!("{HELD_BY}{name} and {more} more")
+        format!("held by {}{HELD_BY_MANY}{name}", more + 1)
     }
 }
 
