@@ -5,11 +5,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pineapple::pause::{self, Plan, Runs, Tended};
+use pineapple::pause::{self, Plan, Runs, Tended, Tending, Unheld};
 use serde_json::Value;
 
 use super::reach::joining;
-use super::{FORKS, Machine, asked_with, json, machine, plan, resumed, scratch};
+use super::{FORKS, Machine, asked_with, json, machine, plan, resumed, running, scratch};
 
 /// Tends `realms`' stop at `at`, as `pineapple serve` does each look.
 fn tended(realms: &Plan, state: &Path, at: u64, here: &mut Machine) -> Tended {
@@ -18,6 +18,11 @@ fn tended(realms: &Plan, state: &Path, at: u64, here: &mut Machine) -> Tended {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     here.asked.clear();
     pause::tend(realms, state, "here", at, here).expect("tends")
+}
+
+/// What Joel is told of each thing a tend couldn't hold.
+fn whys(tended: &Tended) -> Vec<&str> {
+    tended.unheld.iter().map(|one| one.why.as_str()).collect()
 }
 
 #[test]
@@ -35,10 +40,16 @@ fn a_hold_on_starts_refused_at_the_stop_is_asked_again_each_minute_while_it_stan
     let soon = tended(&realms, &state, 60_000, &mut here);
     assert!(
         asked_with(&here, "mycelium starts").is_empty()
-            && soon.unrefused.is_empty()
+            && soon.unheld.is_empty()
             && !soon.asked_starts,
         "within the minute nothing is asked of the starts again, and the tend says so: {:?}",
         here.asked
+    );
+    assert_eq!(
+        soon.stood,
+        ["stop-all-1"],
+        "a look between two asks still names the stop standing, or each would start \
+         what the journal is told afresh"
     );
     let refused = tended(&realms, &state, 60_001, &mut here);
     assert_eq!(
@@ -53,16 +64,18 @@ fn a_hold_on_starts_refused_at_the_stop_is_asked_again_each_minute_while_it_stan
          refused again"
     );
     assert_eq!(
-        (refused.refused.len(), refused.unrefused),
+        (refused.refused.len(), refused.unheld),
         (
             0,
-            vec![
-                "couldn't refuse agents' starts in late: the starts' stop couldn't be \
-                 changed: read-only"
+            vec![Unheld {
+                what: "starts in late".to_owned(),
+                why: "couldn't refuse agents' starts in late: the starts' stop couldn't be \
+                      changed: read-only; agents may start there through the stop, and they \
+                      are asked again each minute"
                     .to_owned()
-            ]
+            }]
         ),
-        "a node that still refuses is told"
+        "a node that still refuses is told, with what that leaves open"
     );
     assert!(
         refused.asked_starts,
@@ -82,7 +95,7 @@ fn a_hold_on_starts_refused_at_the_stop_is_asked_again_each_minute_while_it_stan
     );
     let took = tended(&realms, &state, 120_001, &mut here);
     assert_eq!(
-        (took.refused, took.unrefused.len()),
+        (took.refused, took.unheld.len()),
         (vec!["late".to_owned()], 0),
         "once its node takes the hold the realm is refused, and said to be"
     );
@@ -151,7 +164,7 @@ fn a_stop_kept_before_stops_noted_when_starts_were_asked_is_asked_at_once() {
     let path = state.join("paused/stop-all-1.json");
     let ahead = tended(&realms, &state, 5, &mut here);
     assert_eq!(
-        ahead.unrefused.len(),
+        ahead.unheld.len(),
         1,
         "a stop that noted its ask ahead of a clock since stepped back is asked now, not \
          once the clock catches up"
@@ -165,7 +178,7 @@ fn a_stop_kept_before_stops_noted_when_starts_were_asked_is_asked_at_once() {
     fs::write(&path, paused.to_string()).expect("rewritten");
     let older = tended(&realms, &state, 6, &mut here);
     assert_eq!(
-        older.unrefused.len(),
+        older.unheld.len(),
         1,
         "and one kept before stops noted it is asked at once too"
     );
@@ -189,7 +202,7 @@ fn starts_a_tend_couldnt_be_told_of_are_kept_to_let_go_and_not_said_refused() {
     );
     let untold = tended(&realms, &state, 60_001, &mut here);
     assert_eq!(
-        (untold.refused, untold.unrefused.len()),
+        (untold.refused, untold.unheld.len()),
         (Vec::<String>::new(), 1),
         "a hold mycelium answers nothing to is told as one that couldn't be placed, never as \
          starts refused"
@@ -215,7 +228,7 @@ fn starts_found_refused_each_minute_are_noted_as_asked_and_left() {
         "starts the stop refused are only listed a minute on"
     );
     assert!(
-        steady.asked_starts && steady.refused.is_empty() && steady.unrefused.is_empty(),
+        steady.asked_starts && steady.refused.is_empty() && steady.unheld.is_empty(),
         "and the tend says it asked and found none open, so a failure told before reads \
          as over: {steady:?}"
     );
@@ -226,7 +239,10 @@ fn starts_found_refused_each_minute_are_noted_as_asked_and_left() {
     );
     let nth = |what: &str| here.asked.iter().position(|asked| asked.contains(what));
     assert!(
-        nth("systemctl --user freeze") < nth("mycelium starts list"),
+        matches!(
+            (nth("systemctl --user freeze"), nth("mycelium starts list")),
+            (Some(froze), Some(listed)) if froze < listed
+        ),
         "agents' work is frozen again before anything is asked of mycelium: {:?}",
         here.asked
     );
@@ -238,8 +254,10 @@ fn starts_found_refused_each_minute_are_noted_as_asked_and_left() {
     );
     let soon = tended(&plan(), &state, 120_000, &mut here);
     assert!(
-        asked_with(&here, "mycelium starts").is_empty() && !soon.asked_starts,
-        "so the next list waits a minute from this one: {:?}",
+        asked_with(&here, "mycelium starts").is_empty()
+            && !soon.asked_starts
+            && soon.stood == ["stop-all-1"],
+        "so the next list waits a minute from this one, the stop named meanwhile: {:?}",
         here.asked
     );
     let _ = fs::remove_dir_all(&state);
@@ -258,20 +276,22 @@ fn starts_whose_list_doesnt_say_while_a_stop_stands_are_told_and_left_as_they_ar
     assert_eq!(
         (
             unsaid.refused,
-            unsaid.unrefused,
+            unsaid.unheld,
             asked_with(&here, "mycelium starts stop").len()
         ),
         (
             Vec::<String>::new(),
-            vec![
-                "couldn't list agents' starts: mycelium didn't say how they stand, so they \
-                 aren't asked refused"
+            vec![Unheld {
+                what: "starts".to_owned(),
+                why: "couldn't list agents' starts: refused here; unlisted they aren't \
+                      asked refused, so where they stand open agents may start through the \
+                      stop, and they are listed again each minute"
                     .to_owned()
-            ],
+            }],
             0
         ),
-        "a list that fails once while the stop stands is told, and its starts aren't asked \
-         refused"
+        "a list that fails once while the stop stands is told, with why it failed, and its \
+         starts aren't asked refused"
     );
     here.refusing = None;
     resumed(&state, 200_000);
@@ -280,6 +300,39 @@ fn starts_whose_list_doesnt_say_while_a_stop_stands_are_told_and_left_as_they_ar
         asked_with(&here, "mycelium starts resume").is_empty(),
         "so starts Joel refused before the stop aren't made the stop's to let go: {:?}",
         here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_list_its_node_refuses_while_a_stop_stands_is_told_in_the_nodes_words() {
+    let state = scratch("starts-list-refused");
+    let mut here = machine();
+    here.says.insert(
+        "list",
+        vec![
+            r#"{"Ok":{"Starts":{"stopped":true}}}"#.to_owned(),
+            r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned(),
+        ],
+    );
+    let realms = joining(&["reads"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let refused = tended(&realms, &state, 60_001, &mut here);
+    assert_eq!(
+        (
+            whys(&refused),
+            asked_with(&here, "mycelium starts stop").len()
+        ),
+        (
+            vec![
+                "couldn't list agents' starts in reads: who asks couldn't be told: gone; \
+                 unlisted they aren't asked refused, so where they stand open agents may \
+                 start through the stop, and they are listed again each minute"
+            ],
+            0
+        ),
+        "a list the node refuses says so in the node's words, so it reads apart from a \
+         node that is down"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -298,19 +351,162 @@ fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_o
             "agents' work is frozen again whatever becomes of the starts: {:?}",
             here.asked
         );
+        let told = whys(&unwritten);
         assert!(
             asked_with(&here, "mycelium starts").is_empty()
-                && unwritten.unrefused.len() == 1
-                && unwritten.unrefused[0].starts_with(
+                && told.len() == 1
+                && told[0].starts_with(
                     "couldn't note that agents' starts are asked refused again, so they \
                      aren't asked: "
-                ),
+                )
+                && told[0].ends_with(
+                    "; where they stand open agents may start through the stop, and the \
+                     note is tried again at each look"
+                )
+                && !unwritten.asked_starts,
             "and starts that couldn't be kept aren't asked, at {at} as at each look, but \
-             told: {:?} {:?}",
-            here.asked,
-            unwritten.unrefused
+             told, the tend not saying it listed them: {:?} {told:?}",
+            here.asked
         );
     }
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
+    let state = scratch("work-unwritable");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the way");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    // The jobs sorter thaws one the stop froze.
+    here.unit("work-1-2.scope")
+        .expect("frozen at the stop")
+        .frozen = false;
+    let unwritten = tended(&plan(), &state, 60_001, &mut here);
+    let froze = asked_with(&here, "systemctl --user freeze").join(" ");
+    assert!(
+        froze.contains("work-1-2.scope") && !froze.contains("work-9-9.scope"),
+        "what the stop wrote down is frozen again, and work it couldn't write down runs \
+         on, since nothing would thaw it at the resume: {froze}"
+    );
+    let told = whys(&unwritten);
+    assert!(
+        unwritten.froze.is_empty()
+            && told.len() == 2
+            && unwritten.unheld[0].what == "work"
+            && told[0].starts_with(
+                "couldn't note agents' work or timers started since the stop, so they run \
+                 on, as a pause nothing wrote down is one no resume undoes: "
+            )
+            && told[0].ends_with("; the note is tried again at each look")
+            && told[1].starts_with("couldn't note that agents' starts are asked refused"),
+        "which is told, and the look goes on to agents' starts, told too: {told:?}"
+    );
+    fs::remove_dir(&way).expect("the way cleared");
+    let written = tended(&plan(), &state, 60_003, &mut here);
+    assert_eq!(
+        (written.froze, written.unheld.len(), written.asked_starts),
+        (vec!["work-9-9.scope".to_owned()], 0, true),
+        "once the record can be written the work is frozen and the starts listed"
+    );
+    assert_eq!(
+        json(&state.join("paused/stop-all-1.json"))["froze"]
+            .as_array()
+            .map(|froze| froze.iter().filter(|one| *one == "work-9-9.scope").count()),
+        Some(1),
+        "and it is written down once, for the resume to thaw"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() {
+    let state = scratch("tend-passed-over");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let lock = fs::File::options()
+        .write(true)
+        .open(state.join("paused/.lock"))
+        .expect("the pause folder's lock");
+    lock.lock().expect("held, as by a resume under way");
+    let passed = tended(&plan(), &state, 60_001, &mut here);
+    assert!(
+        passed.skipped && passed.stood.is_empty() && here.asked.is_empty(),
+        "a look that found the folder held says it was passed over, so naming no stop \
+         isn't read as none standing: {passed:?}"
+    );
+    lock.unlock().expect("let go");
+    let looked = tended(&plan(), &state, 60_002, &mut here);
+    assert!(
+        !looked.skipped && looked.stood == ["stop-all-1"],
+        "and the next look names the stop: {looked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn starts_a_node_keeps_refusing_are_journalled_once_through_the_looks_of_two_minutes() {
+    let state = scratch("starts-journalled");
+    let mut here = machine();
+    let realms = joining(&["late"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let mut tending = Tending::default();
+    let lines: Vec<String> = [60_001, 90_000, 120_001, 150_000]
+        .into_iter()
+        .flat_map(|at| tending.lines(&tended(&realms, &state, at, &mut here), at))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "<4>couldn't refuse agents' starts in late: the starts' stop couldn't be changed: \
+             read-only; agents may start there through the stop, and they are asked again \
+             each minute; told again hourly while it fails the same way, line 1 of at most \
+             4 in the last hour"
+        ],
+        "two asks and the looks between them cost the journal one warning, which says \
+         what stands open and when it is tried again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn starts_open_in_two_realms_are_asked_refused_together_and_then_listed_together() {
+    let state = scratch("starts-together");
+    let mut here = machine();
+    let realms = joining(&["work", "late", "refuses"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // Joel lets the one realm the stop refused go by hand.
+    here.held.clear();
+    here.batches.clear();
+    let together = tended(&realms, &state, 60_001, &mut here);
+    assert_eq!(
+        (asked_with(&here, "mycelium starts"), &here.batches),
+        (
+            [
+                "list --realm work",
+                "list --realm late",
+                "list --realm refuses",
+                "stop --realm work",
+                "stop --realm late",
+                "stop --realm refuses",
+                "list --realm late",
+                "list --realm refuses",
+            ]
+            .map(|ask| format!("mycelium starts {ask}"))
+            .to_vec(),
+            &vec![3, 3, 2]
+        ),
+        "the lists go together, then every hold, then the second list of each realm \
+         that refused, so a node that doesn't answer costs a look three asks' wait and \
+         not two for each realm"
+    );
+    assert_eq!(
+        (together.refused, together.unheld.len()),
+        (vec!["work".to_owned()], 2),
+        "and each realm is read as it would be asked alone"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -324,8 +520,8 @@ fn a_hold_that_lands_behind_a_refusal_while_a_stop_stands_is_said_refused_again(
     here.held.clear();
     let landed = tended(&realms, &state, 60_001, &mut here);
     assert_eq!(
-        (landed.refused, landed.unrefused),
-        (vec!["lands".to_owned()], Vec::<String>::new()),
+        (landed.refused, landed.unheld),
+        (vec!["lands".to_owned()], Vec::new()),
         "starts the list says stand refused after a refusal are refused again, and said so"
     );
     let _ = fs::remove_dir_all(&state);
@@ -370,26 +566,32 @@ fn starts_are_asked_refused_only_once_they_are_kept_and_a_keeping_lost_after_is_
     assert!(
         asked_with(&here.machine, "mycelium starts stop").is_empty()
             && unkept.refused.is_empty()
-            && unkept.unrefused.len() == 1
-            && unkept.unrefused[0]
-                .starts_with("couldn't note that agents' starts are asked refused again"),
+            && unkept.unheld.len() == 1
+            && unkept.unheld[0]
+                .why
+                .starts_with("couldn't note that agents' starts are asked refused again")
+            && unkept.unheld[0]
+                .why
+                .ends_with("and they are listed again in a minute"),
         "a realm found open that can't be written down first isn't asked refused, or a \
          hold that lands would be one no resume lets go: {:?} {:?}",
         here.machine.asked,
-        unkept.unrefused
+        unkept.unheld
     );
     fs::remove_dir(&here.way).expect("the way cleared");
     here.at = "starts stop";
     let kept = tend(&mut here, 120_002);
     assert!(
         kept.refused == ["late"]
-            && kept.unrefused.len() == 1
-            && kept.unrefused[0].starts_with(
+            && kept.unheld.len() == 1
+            && kept.unheld[0].why.starts_with(
                 "couldn't note which agents' starts the stop refused, so its resume lets go \
                  each it asked: "
-            ),
-        "a record that can't be written once the hold is placed is told: {:?}",
-        kept.unrefused
+            )
+            && !kept.unheld[0].why.contains("may start"),
+        "a record that can't be written once the hold is placed is told, and not as \
+         starts left open: {:?}",
+        kept.unheld
     );
     fs::remove_dir(&here.way).expect("the way cleared again");
     assert_eq!(
@@ -412,13 +614,13 @@ fn a_realm_a_tend_cut_off_had_kept_is_forgotten_once_its_node_says_it_refused_no
     let mut paused = json(&path);
     paused["starts"] = serde_json::json!(["work", "late"]);
     fs::write(&path, paused.to_string()).expect("rewritten");
+    here.batches.clear();
     tended(&realms, &state, 60_001, &mut here);
     assert_eq!(
-        here.batches.last(),
-        Some(&2),
-        "each realm's starts are listed together, so a node that doesn't answer holds up \
-         no other's: {:?}",
-        here.batches
+        here.batches,
+        [2, 1, 1],
+        "the tend lists each realm's starts together, so a node that doesn't answer holds \
+         up no other's, then asks the one open and lists it once more"
     );
     assert_eq!(
         json(&path)["starts"],

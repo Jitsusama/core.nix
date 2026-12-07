@@ -31,7 +31,7 @@ mod tending;
 mod units;
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -114,18 +114,34 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
+/// What a stop standing couldn't hold again at a look, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unheld {
+    /// What it is of: a realm's starts, work started since or the stop's
+    /// record, so the journal rations each apart.
+    pub what: String,
+    /// What Joel is told of it, with what it leaves open and when it is
+    /// tried again.
+    pub why: String,
+}
+
 /// What [`tend`] did: the work it froze, the starts it refused again,
 /// and how each machine took a resume it finished.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tended {
+    /// Whether the look was passed over, a stop or a resume under way
+    /// holding the pause folder: nothing here says what stands.
+    pub skipped: bool,
     /// Agents' work started since the stop, frozen now.
     pub froze: Vec<String>,
     /// The realms whose agents' starts, open while a stop stands, are
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
-    /// Why agents' starts open while a stop stands couldn't be refused.
-    pub unrefused: Vec<String>,
-    /// Whether agents' starts were looked at this time, as they are each
+    /// What a stop standing couldn't hold again: agents' starts open
+    /// that couldn't be refused, or work started since that couldn't be
+    /// written down.
+    pub unheld: Vec<Unheld>,
+    /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
     /// Each stop standing, by its id, so a failure of one that wasn't at
@@ -222,7 +238,9 @@ pub fn stop(
     let open = reach::open_starts(plan, runs);
     paused["starts"] = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
     write_paused(state, id, &paused)?;
-    let refused = reach::refuse_starts(plan, runs, &open, &mut failed);
+    let mut unrefused = Vec::new();
+    let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
+    failed.extend(unrefused.into_iter().map(|(_, why)| why));
     paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
     write_paused(state, id, &paused)?;
     if !timers.is_empty() {
@@ -376,7 +394,10 @@ pub fn tend(
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
-        return Ok(Tended::default());
+        return Ok(Tended {
+            skipped: true,
+            ..Tended::default()
+        });
     };
     let standing = standing_ids(state);
     let held = stands(state).is_some();
@@ -388,15 +409,14 @@ pub fn tend(
         }
         if standing.contains(&id) {
             // Frozen first, so nothing asked of mycelium holds that up.
-            tended
-                .froze
-                .extend(standing::hold(plan, state, &mut paused, runs)?);
-            if let Some((refused, unrefused)) =
-                standing::hold_starts(plan, state, &mut paused, at, runs)
-            {
-                tended.refused.extend(refused);
-                tended.unrefused.extend(unrefused);
-                tended.asked_starts = true;
+            match standing::hold(plan, state, &mut paused, runs) {
+                Ok(froze) => tended.froze.extend(froze),
+                Err(unheld) => tended.unheld.push(unheld),
+            }
+            if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
+                tended.refused.extend(asked.refused);
+                tended.unheld.extend(asked.failed);
+                tended.asked_starts |= asked.listed;
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
@@ -724,7 +744,12 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     let written = path.with_extension("new");
-    fs::write(&written, format!("{paused:#}\n"))?;
+    let mut file = File::create(&written)?;
+    file.write_all(format!("{paused:#}\n").as_bytes())?;
+    // Synced before it takes the record's place, as a tend writes it each
+    // minute: a machine that loses power keeps the old record or the new,
+    // never an empty one that no resume could undo.
+    file.sync_all()?;
     fs::rename(&written, &path)
 }
 

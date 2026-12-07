@@ -23,55 +23,78 @@ pub(super) const TELL_AGAIN_MS: u64 = 3_600_000;
 pub(super) const TELLS_AN_HOUR: usize = 4;
 
 /// What the journal was told of each tend, as the daemon holds it from
-/// one look to the next: each stop's failing resume by its id, and each
-/// realm's starts that couldn't be refused by what couldn't be done, the
-/// words of its reason before their first ": ", which name the realm. So
-/// one stop's or one realm's failing words hold back none of another's.
+/// one look to the next: each stop's failing resume by its id, each thing
+/// a standing stop couldn't hold by what it is of, a realm's starts
+/// among them, and each realm whose starts keep being let go. So one
+/// stop's or one realm's failing words hold back none of another's, and
+/// one realm failing in two ways spends one ration.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
-    unrefused: BTreeMap<String, Hourly>,
+    unheld: BTreeMap<String, Hourly>,
+    refused: Vec<String>,
+    undone: BTreeMap<String, Hourly>,
 }
 
 impl Tending {
     /// The journal lines for what a tend at `at`, in milliseconds, did:
-    /// the work it froze, the starts it refused again, why it couldn't
-    /// refuse others, and how each machine took each stop's resume. A
-    /// resume that finished and starts refused are told each time; a
-    /// failure of either is told as [`Hourly`] rations it, saying so.
-    /// A stop's resume starts over once it finishes, and a realm's
-    /// starts once they are asked and it isn't among those failing, or
-    /// the stops standing aren't those of the last look, so the same
-    /// failure after any of those, a new stop's among them, is told at
-    /// once.
+    /// the work it froze, the starts it refused again, what it couldn't
+    /// hold, and how each machine took each stop's resume. A resume that
+    /// finished and starts refused are told each time; a failure of
+    /// either is told as [`Hourly`] rations it, saying so, and so are
+    /// starts refused again at one ask after another, which something
+    /// keeps letting go. A stop's resume starts over once it finishes,
+    /// and what couldn't be held once starts are listed and it isn't
+    /// among what fails, or the stops standing aren't those of the last
+    /// look, so the same failure after any of those, a new stop's among
+    /// them, is told at once. A look passed over says nothing of what
+    /// stands, so it changes nothing here.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
+        if tended.skipped {
+            return lines;
+        }
         if !tended.froze.is_empty() {
             lines.push(format!(
                 "paused agents' work started since: {}",
                 tended.froze.join(", ")
             ));
         }
-        if !tended.refused.is_empty() {
-            lines.push(refused_again(&tended.refused));
-        }
         if tended.stood != self.stood {
-            self.unrefused.clear();
+            self.unheld.clear();
+            self.undone.clear();
+            self.refused.clear();
             self.stood.clone_from(&tended.stood);
         }
         if tended.asked_starts {
-            let failing: Vec<&str> = tended.unrefused.iter().map(|why| what_of(why)).collect();
-            self.unrefused
-                .retain(|what, _| failing.contains(&what.as_str()));
+            let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
+            self.unheld.retain(|what, _| fails(what));
+            self.undone
+                .retain(|realm, _| tended.refused.contains(realm));
         }
-        for why in &tended.unrefused {
+        let (again, first): (Vec<String>, Vec<String>) = tended
+            .refused
+            .iter()
+            .cloned()
+            .partition(|realm| self.refused.contains(realm));
+        if !first.is_empty() {
+            lines.push(refused_again(&first));
+        }
+        for realm in again {
             let line = format!(
-                "<4>{why}; where starts stand open agents may start through the stop, and they \
-                 are asked again each minute"
+                "<4>{}, as at the last ask: something keeps letting them go, so agents may \
+                 start in between",
+                refused_again(std::slice::from_ref(&realm))
             );
-            let told = self.unrefused.entry(what_of(why).to_owned()).or_default();
-            lines.extend(told.tells(line, at));
+            lines.extend(self.undone.entry(realm).or_default().tells(line, at));
+        }
+        if tended.asked_starts {
+            self.refused.clone_from(&tended.refused);
+        }
+        for unheld in &tended.unheld {
+            let told = self.unheld.entry(unheld.what.clone()).or_default();
+            lines.extend(told.tells(format!("<4>{}", unheld.why), at));
         }
         for (stop, took) in &tended.took {
             let line = said("resuming", took, None);
@@ -85,12 +108,6 @@ impl Tending {
         }
         lines
     }
-}
-
-/// What a reason says couldn't be done: its words before their first
-/// ": ", or all of them where it has none.
-fn what_of(why: &str) -> &str {
-    why.split_once(": ").map_or(why, |(what, _)| what)
 }
 
 /// Each line told within the hour of one thing that keeps failing, with
@@ -132,7 +149,7 @@ impl Hourly {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pause::Took;
+    use crate::pause::{Took, Unheld};
 
     const MINUTE: u64 = 60_000;
 
@@ -231,7 +248,7 @@ mod tests {
         assert_eq!(
             tending.lines(&stuck("nowhere"), 2 * MINUTE).len(),
             1,
-            "and the same failure after it, another stop's, is told at once"
+            "and the same failure after it is told at once, not held back as before"
         );
     }
 
@@ -251,37 +268,77 @@ mod tests {
         );
     }
 
+    /// What a tend couldn't hold of `realm`'s starts, for `why`.
+    fn unheld(realm: &str, why: &str) -> Unheld {
+        Unheld {
+            what: format!("starts in {realm}"),
+            why: format!("couldn't refuse agents' starts in {realm}: {why}; asked again"),
+        }
+    }
+
+    /// A tend that listed agents' starts while `stop` stood and couldn't
+    /// refuse `realm`'s, for `why`.
+    fn open_in(stop: &str, realm: &str, why: &str) -> Tended {
+        Tended {
+            unheld: vec![unheld(realm, why)],
+            ..asked(stop, &[])
+        }
+    }
+
+    /// A tend that listed agents' starts while `stop` stood, and refused
+    /// those of `refused` again.
+    fn asked(stop: &str, refused: &[&str]) -> Tended {
+        Tended {
+            refused: refused.iter().map(|realm| (*realm).to_owned()).collect(),
+            asked_starts: true,
+            ..waiting(stop)
+        }
+    }
+
+    /// A tend between two asks, as all but one look a minute are: `stop`
+    /// stands and nothing was asked of agents' starts.
+    fn waiting(stop: &str) -> Tended {
+        Tended {
+            stood: vec![stop.to_owned()],
+            ..Tended::default()
+        }
+    }
+
     #[test]
     fn starts_refused_again_are_told_and_those_that_couldnt_be_are_rationed() {
         let mut tending = Tending::default();
-        let open = Tended {
-            unrefused: vec!["couldn't refuse agents' starts in work: read-only".to_owned()],
-            ..Tended::default()
-        };
-        let line = "<4>couldn't refuse agents' starts in work: read-only; where starts stand \
-                    open agents may start through the stop, and they are asked again each minute";
+        let open = open_in("stop-all-1", "work", "read-only");
+        let line = "<4>couldn't refuse agents' starts in work: read-only; asked again";
         assert_eq!(
             tending.lines(&open, 0),
             vec![rationed(line, 1)],
-            "starts that couldn't be refused again are told as a warning"
+            "starts that couldn't be refused again are told as a warning, in the words \
+             they came in and no others"
         );
         assert!(
             tending.lines(&open, MINUTE).is_empty(),
             "and not at each minute's ask"
         );
         assert!(
-            tending.lines(&Tended::default(), MINUTE + 1).is_empty()
+            tending.lines(&waiting("stop-all-1"), MINUTE + 1).is_empty()
                 && tending.lines(&open, 2 * MINUTE).is_empty(),
             "nor after a look that asked nothing of them"
         );
-        let refused = Tended {
-            froze: vec!["work-9.scope".to_owned()],
-            refused: vec!["work".to_owned(), "personal".to_owned()],
-            asked_starts: true,
+        let passed = Tended {
+            skipped: true,
             ..Tended::default()
         };
+        assert!(
+            tending.lines(&passed, 2 * MINUTE + 1).is_empty()
+                && tending.lines(&open, 3 * MINUTE).is_empty(),
+            "nor after a look passed over, which names no stop and says none stands"
+        );
+        let refused = Tended {
+            froze: vec!["work-9.scope".to_owned()],
+            ..asked("stop-all-1", &["work", "personal"])
+        };
         assert_eq!(
-            tending.lines(&refused, 3 * MINUTE),
+            tending.lines(&refused, 4 * MINUTE),
             vec![
                 "paused agents' work started since: work-9.scope".to_owned(),
                 "refused agents' starts again in work and personal, open while a stop stands"
@@ -290,39 +347,66 @@ mod tests {
             "starts refused again are told beside the work frozen"
         );
         assert_eq!(
-            tending.lines(&open, 4 * MINUTE).len(),
+            tending.lines(&open, 5 * MINUTE).len(),
             1,
             "and a failure after they were refused is told afresh"
         );
-        let stand = Tended {
-            asked_starts: true,
-            ..Tended::default()
-        };
         assert!(
-            tending.lines(&stand, 5 * MINUTE).is_empty()
-                && tending.lines(&open, 6 * MINUTE).len() == 1,
+            tending
+                .lines(&asked("stop-all-1", &[]), 6 * MINUTE)
+                .is_empty()
+                && tending.lines(&open, 7 * MINUTE).len() == 1,
             "as is one after an ask that found them refused already"
         );
-        let own = Tended {
-            refused: vec![String::new()],
-            ..Tended::default()
-        };
         assert_eq!(
-            tending.lines(&own, 7 * MINUTE),
+            tending.lines(&asked("stop-all-1", &[""]), 8 * MINUTE),
             vec!["refused agents' starts again, open while a stop stands".to_owned()],
             "mycelium's own realm goes unnamed"
         );
     }
 
-    /// A tend that couldn't refuse `realm`'s starts, for `why`, while
-    /// `stop` stood.
-    fn open_in(stop: &str, realm: &str, why: &str) -> Tended {
-        Tended {
-            unrefused: vec![format!("couldn't refuse agents' starts in {realm}: {why}")],
-            asked_starts: true,
-            stood: vec![stop.to_owned()],
-            ..Tended::default()
-        }
+    #[test]
+    fn starts_let_go_after_each_ask_are_a_warning_told_hourly() {
+        let mut tending = Tending::default();
+        let again = asked("stop-all-1", &["work"]);
+        let plain = "refused agents' starts again in work, open while a stop stands";
+        assert_eq!(
+            tending.lines(&again, 0),
+            vec![plain.to_owned()],
+            "starts found open once are told plainly"
+        );
+        let warned = format!(
+            "<4>{plain}, as at the last ask: something keeps letting them go, so agents may \
+             start in between"
+        );
+        assert_eq!(
+            tending.lines(&again, MINUTE),
+            vec![rationed(&warned, 1)],
+            "found open at the next ask too, they are a warning that says what it means"
+        );
+        let stand = asked("stop-all-1", &[]);
+        assert!(
+            tending.lines(&waiting("stop-all-1"), MINUTE + 1).is_empty()
+                && tending.lines(&again, 2 * MINUTE).is_empty(),
+            "which the looks between asks don't start afresh"
+        );
+        assert!(
+            tending.lines(&stand, 3 * MINUTE).is_empty()
+                && tending.lines(&again, 4 * MINUTE) == [plain.to_owned()]
+                && tending.lines(&again, 5 * MINUTE) == [rationed(&warned, 1)],
+            "starts that stayed refused through an ask start over: told plainly, then as \
+             a warning told at once"
+        );
+        let quiet: usize = (6..60)
+            .map(|minute| tending.lines(&again, minute * MINUTE).len())
+            .sum();
+        assert_eq!(quiet, 0, "and not sixty lines an hour");
+        let other = asked("stop-all-2", &["work"]);
+        assert!(
+            tending.lines(&other, 60 * MINUTE) == [plain.to_owned()]
+                && tending.lines(&other, 61 * MINUTE) == [rationed(&warned, 1)],
+            "another stop's are told for themselves, plainly and then as its own warning"
+        );
     }
 
     #[test]
@@ -336,15 +420,12 @@ mod tests {
             .collect();
         assert_eq!(told.len(), 4, "one realm's changing words spend its four");
         let both = Tended {
-            unrefused: vec![
-                "couldn't refuse agents' starts in work: try 6".to_owned(),
-                "couldn't refuse agents' starts in late: read-only".to_owned(),
-            ],
-            ..open_in("stop-all-1", "work", "")
+            unheld: vec![unheld("work", "try 6"), unheld("late", "read-only")],
+            ..asked("stop-all-1", &[])
         };
         let told = tending.lines(&both, 6 * MINUTE);
         assert!(
-            told.len() == 1 && told[0].contains("in late: read-only; where starts stand open"),
+            told.len() == 1 && told[0].contains("in late: read-only; asked again"),
             "and another realm, open through the stop since, is still warned of at once: \
              {told:?}"
         );
@@ -352,8 +433,55 @@ mod tests {
         assert!(
             tending.lines(&late, 7 * MINUTE).is_empty()
                 && tending.lines(&both, 8 * MINUTE).len() == 1,
-            "a realm asked and no longer among those failing starts over, so its failing \
+            "a realm listed and no longer among those failing starts over, so its failing \
              again is told: the other's line stays held back"
+        );
+    }
+
+    #[test]
+    fn a_realm_failing_now_one_way_and_now_another_spends_one_ration() {
+        let mut tending = Tending::default();
+        let unlisted = Tended {
+            unheld: vec![Unheld {
+                what: "starts in work".to_owned(),
+                why: "couldn't list agents' starts in work: no answer; listed again".to_owned(),
+            }],
+            ..asked("stop-all-1", &[])
+        };
+        let unrefused = open_in("stop-all-1", "work", "read-only");
+        let told: Vec<String> = (0..60)
+            .flat_map(|minute| {
+                let tended = if minute % 2 == 0 {
+                    &unlisted
+                } else {
+                    &unrefused
+                };
+                tending.lines(tended, minute * MINUTE)
+            })
+            .collect();
+        assert!(
+            told.len() == 2 && told[1].ends_with("line 2 of at most 4 in the last hour"),
+            "a node whose list fails one minute and whose hold fails the next is told \
+             once for each, not at every ask: {told:?}"
+        );
+    }
+
+    #[test]
+    fn work_that_couldnt_be_held_is_rationed_through_the_looks_between_asks() {
+        let mut tending = Tending::default();
+        let unwritable = Tended {
+            unheld: vec![Unheld {
+                what: "work".to_owned(),
+                why: "couldn't note agents' work: read-only".to_owned(),
+            }],
+            ..waiting("stop-all-1")
+        };
+        let told: usize = (0..1_800)
+            .map(|look| tending.lines(&unwritable, look * 2_000).len())
+            .sum();
+        assert_eq!(
+            told, 1,
+            "a record that can't be written, found so at every look, is told once an hour"
         );
     }
 

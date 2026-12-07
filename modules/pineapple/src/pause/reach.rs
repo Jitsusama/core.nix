@@ -81,6 +81,16 @@ enum Starts {
     Untold(String),
 }
 
+impl Starts {
+    /// Why the starts don't stand as asked, or nothing where they do.
+    fn why(self) -> String {
+        match self {
+            Self::Stand => String::new(),
+            Self::Refused(why) | Self::Untold(why) => why,
+        }
+    }
+}
+
 /// What `mycelium` is asked to run `script` on `machine`, in `realm` or
 /// its own, for a stop given there and for `pineapple stop` alike.
 ///
@@ -142,119 +152,82 @@ pub(super) fn asked(act: &[&str], realm: Option<&str>) -> Vec<String> {
     args
 }
 
+/// How mycelium listed a realm's starts: refused or open, or why its
+/// list didn't say.
+pub(super) type Listed = Result<bool, String>;
+
 /// The realms whose agents' starts here a stop refuses, mycelium's own
 /// as the empty name, each with how mycelium listed them: every one not
 /// already refused, as Joel may have refused them himself. A realm whose
-/// starts mycelium can't say is among them, listed as none, since
-/// refusing is harmless twice at a stop; while one stands, such a realm
-/// isn't asked ([`unlisted`]). The realms are listed together, so a
-/// node that doesn't answer holds up no other's list.
-pub(super) fn open_starts(plan: &Plan, runs: &mut dyn Runs) -> Vec<(String, Option<bool>)> {
+/// starts mycelium can't say is among them, with why, since refusing is
+/// harmless twice at a stop; while one stands, such a realm isn't asked
+/// ([`unlisted`]). The realms are listed together, so a node that
+/// doesn't answer holds up no other's list.
+pub(super) fn open_starts(plan: &Plan, runs: &mut dyn Runs) -> Vec<(String, Listed)> {
     let Some(mycelium) = &plan.mycelium else {
         return Vec::new();
     };
     let realms = realms(plan);
-    let lists: Vec<Vec<String>> = realms
+    let lists = realms
         .iter()
-        .map(|realm| asked(&["starts", "list"], realm.as_deref()))
-        .collect();
-    let asks: Vec<(&Path, &[String])> = lists
-        .iter()
-        .map(|args| (mycelium.as_path(), args.as_slice()))
-        .collect();
-    let answers = runs.run_all(&asks);
+        .map(|realm| asked(&["starts", "list"], realm.as_deref()));
+    let answers = together(runs, mycelium, lists);
     realms
         .into_iter()
         .zip(answers)
         .map(|(realm, answer)| {
-            let listed = answer.ok().as_deref().and_then(stopped_in);
+            let listed = answer.and_then(|text| stands(&text).map_err(Starts::why));
             (realm.unwrap_or_default(), listed)
         })
-        .filter(|(_, listed)| *listed != Some(true))
+        .filter(|(_, listed)| *listed != Ok(true))
         .collect()
+}
+
+/// Asks `mycelium` each of `asks` together, answering each in the order
+/// given, so a node that doesn't answer holds up no other realm's ask.
+fn together(
+    runs: &mut dyn Runs,
+    mycelium: &Path,
+    asks: impl Iterator<Item = Vec<String>>,
+) -> Vec<Result<String, String>> {
+    let asks: Vec<Vec<String>> = asks.collect();
+    let each: Vec<(&Path, &[String])> = asks
+        .iter()
+        .map(|args| (mycelium, args.as_slice()))
+        .collect();
+    runs.run_all(&each)
 }
 
 /// What Joel is told of `realm`, named as [`open_starts`] names it, when
 /// its starts aren't asked refused again while a stop stands because
-/// mycelium didn't say how they stand: asked all the same, a hold Joel
-/// placed before the stop would become the stop's to let go.
-pub(super) fn unlisted(realm: &str) -> String {
+/// mycelium's list didn't say how they stand, for `why`: asked all the
+/// same, a hold Joel placed before the stop would become the stop's to
+/// let go.
+pub(super) fn unlisted(realm: &str, why: &str) -> String {
     let realm = Some(realm).filter(|realm| !realm.is_empty());
-    couldnt(
-        &in_realm("list agents' starts", realm),
-        "mycelium didn't say how they stand, so they aren't asked refused",
+    format!(
+        "{}; unlisted they aren't asked refused, so where they stand open agents may start \
+         through the stop, and they are listed again each minute",
+        couldnt(&in_realm("list agents' starts", realm), why)
     )
 }
 
 /// Refuses agents' starts in each of `open`, as [`open_starts`] named
 /// them, answering with each realm kept whether mycelium said its starts
 /// stand refused; where it didn't, the realm is one kept because the
-/// hold may have landed, and `failed` says why.
-pub(super) fn refuse_starts(
-    plan: &Plan,
-    runs: &mut dyn Runs,
-    open: &[(String, Option<bool>)],
-    failed: &mut Vec<String>,
-) -> Vec<(String, bool)> {
-    let Some(mycelium) = &plan.mycelium else {
-        return Vec::new();
-    };
-    let mut stopped = Vec::new();
-    for (named, before) in open {
-        let realm = Some(named.as_str()).filter(|realm| !realm.is_empty());
-        let args = asked(&["starts", "stop"], realm);
-        // Kept to be let go when refusing failed in a way that may have
-        // landed, since letting go what was never refused does no harm.
-        // A hold the node said it refused is kept or forgotten as
-        // `after_refusal` reads it, since a resume the node goes on
-        // refusing would never end.
-        let what = in_realm("refuse agents' starts", realm);
-        let stands = match asks(runs, mycelium, &args, true) {
-            Starts::Stand => true,
-            Starts::Refused(why) => {
-                let told = couldnt(&what, &why);
-                match after_refusal(runs, mycelium, realm, *before) {
-                    Some(false) if before.is_none() => {
-                        failed.push(format!(
-                            "{told}, and mycelium didn't say how they stood before, so the \
-                             resume leaves them as they are"
-                        ));
-                        continue;
-                    }
-                    Some(false) => {
-                        failed.push(told);
-                        continue;
-                    }
-                    // The starts stand refused, so the stop took.
-                    Some(true) => true,
-                    None => {
-                        failed.push(format!(
-                            "{told}, and mycelium no longer says how they stand, so they are \
-                             let go at the resume"
-                        ));
-                        false
-                    }
-                }
-            }
-            Starts::Untold(why) => {
-                failed.push(couldnt(&what, &why));
-                false
-            }
-        };
-        stopped.push((named.clone(), stands));
-    }
-    stopped
-}
-
-/// How agents' starts in `realm` stand once its node refused to hold
-/// them, having listed them as `before`: its saying it refused nothing
-/// isn't taken alone, since a refusal may follow a hold that landed. So
-/// where the list said they stood open, it is asked once more: refused
-/// now is this stop's hold, kept to be let go, open is a hold that never
-/// landed, forgotten, and a list that no longer says is none, kept, since
-/// only a hold forgotten can outlast its resume untold. Where the first
-/// list couldn't say, nothing tells a hold of this stop's from one of
-/// Joel's own, and the node refuses a list as it does a hold wherever no
+/// hold may have landed, and `failed` says why of each realm by name.
+/// A realm is kept to be let go when refusing failed in a way that may
+/// have landed, since letting go what was never refused does no harm.
+///
+/// A hold the node said it refused isn't taken as not made on its word
+/// alone, since a refusal may follow a hold that landed. So where the
+/// list said the starts stood open, it is asked once more: refused now
+/// is this stop's hold, kept to be let go, open is a hold that never
+/// landed, forgotten, since a resume the node goes on refusing would
+/// never end, and a list that no longer says is kept, since only a hold
+/// forgotten can outlast its resume untold. Where the first list
+/// couldn't say, nothing tells a hold of this stop's from one of Joel's
+/// own, and the node refuses a list as it does a hold wherever no
 /// person's login asks, so there the realm is forgotten unasked, as
 /// open, and Joel is told the resume leaves its starts as they are. The
 /// node refused a hold only before writing one when this was written,
@@ -263,37 +236,79 @@ pub(super) fn refuse_starts(
 /// Nothing ties a hold the second list shows to this stop: one Joel or
 /// another stop placed between the two lists reads the same, is kept,
 /// and is let go by this stop's resume. Starts that stand refused are a
-/// stop that took, so that isn't told as a failure, here or there. The
-/// second list is one more ask inside the step a stop is given.
-fn after_refusal(
+/// stop that took, so that isn't told as a failure, here or there.
+///
+/// Every realm's hold is asked together, and then every second list, so
+/// a node that doesn't answer costs a stop or a look two asks' wait and
+/// not two for each realm.
+pub(super) fn refuse_starts(
+    plan: &Plan,
     runs: &mut dyn Runs,
-    mycelium: &Path,
-    realm: Option<&str>,
-    before: Option<bool>,
-) -> Option<bool> {
-    if before.is_none() {
-        return Some(false);
+    open: &[(String, Listed)],
+    failed: &mut Vec<(String, String)>,
+) -> Vec<(String, bool)> {
+    let Some(mycelium) = &plan.mycelium else {
+        return Vec::new();
+    };
+    let holds = open
+        .iter()
+        .map(|(realm, _)| asked(&["starts", "stop"], asked_in(realm)));
+    let took: Vec<Starts> = together(runs, mycelium, holds)
+        .into_iter()
+        .map(|answer| answer.map_or_else(Starts::Untold, |text| answered(&text, true)))
+        .collect();
+    let again = open
+        .iter()
+        .zip(&took)
+        .filter(|((_, before), took)| before.is_ok() && matches!(took, Starts::Refused(_)))
+        .map(|((realm, _), _)| asked(&["starts", "list"], asked_in(realm)));
+    let mut after = together(runs, mycelium, again)
+        .into_iter()
+        .map(|answer| answer.ok().and_then(|text| stands(&text).ok()));
+    let mut stopped = Vec::new();
+    for ((realm, before), took) in open.iter().zip(took) {
+        let what = in_realm("refuse agents' starts", asked_in(realm));
+        let (stands, why) = match took {
+            Starts::Stand => (true, None),
+            Starts::Untold(why) => (false, Some(couldnt(&what, &why))),
+            Starts::Refused(why) if before.is_err() => {
+                let told = couldnt(&what, &why);
+                failed.push((
+                    realm.clone(),
+                    format!(
+                        "{told}, and mycelium didn't say how they stood before, so the resume \
+                         leaves them as they are"
+                    ),
+                ));
+                continue;
+            }
+            Starts::Refused(why) => match after.next().flatten() {
+                Some(false) => {
+                    failed.push((realm.clone(), couldnt(&what, &why)));
+                    continue;
+                }
+                // The starts stand refused, so the stop took.
+                Some(true) => (true, None),
+                None => (
+                    false,
+                    Some(format!(
+                        "{}, and mycelium no longer says how they stand, so they are let go \
+                         at the resume",
+                        couldnt(&what, &why)
+                    )),
+                ),
+            },
+        };
+        failed.extend(why.map(|why| (realm.clone(), why)));
+        stopped.push((realm.clone(), stands));
     }
-    listed_stopped(runs, mycelium, realm)
+    stopped
 }
 
-/// Whether agents' starts stand refused in `realm`, as mycelium lists
-/// them, or none where it doesn't say: its run failed, or its answer
-/// says nothing of how they stand.
-fn listed_stopped(runs: &mut dyn Runs, mycelium: &Path, realm: Option<&str>) -> Option<bool> {
-    let text = runs
-        .run(mycelium, &asked(&["starts", "list"], realm))
-        .ok()?;
-    stopped_in(&text)
-}
-
-/// Whether mycelium's answer `text` says agents' starts stand refused,
-/// or none where it says nothing of how they stand.
-fn stopped_in(text: &str) -> Option<bool> {
-    serde_json::from_str::<Value>(text)
-        .ok()?
-        .pointer("/Ok/Starts/stopped")
-        .and_then(Value::as_bool)
+/// The realm named `realm` as mycelium is asked of it: none for its own,
+/// the empty name.
+fn asked_in(realm: &str) -> Option<&str> {
+    Some(realm).filter(|realm| !realm.is_empty())
 }
 
 /// `what` is done, in `realm` where one is named, so a machine joining
@@ -398,34 +413,44 @@ fn start_of(text: &str) -> String {
 /// refusal: the node took it, so the hold may land yet, and is kept to be
 /// let go, which costs one resume that ends at once.
 fn asks(runs: &mut dyn Runs, mycelium: &Path, args: &[String], stopped: bool) -> Starts {
-    let text = match runs.run(mycelium, args) {
-        Ok(text) => text,
-        Err(why) => return Starts::Untold(why),
-    };
-    if text.trim().is_empty() {
-        return Starts::Untold("mycelium answered nothing".to_owned());
+    runs.run(mycelium, args)
+        .map_or_else(Starts::Untold, |text| answered(&text, stopped))
+}
+
+/// How mycelium's answer `text` to an act on agents' starts went, as
+/// [`asks`] reads it, the starts meant to stand `stopped` or not.
+fn answered(text: &str, stopped: bool) -> Starts {
+    match stands(text) {
+        Err(unsaid) => unsaid,
+        Ok(stand) if stand == stopped => Starts::Stand,
+        Ok(true) => Starts::Refused("mycelium says they are still refused".to_owned()),
+        Ok(false) => Starts::Untold("mycelium says agents may still start".to_owned()),
     }
-    let Ok(answer) = serde_json::from_str::<Value>(&text) else {
-        return Starts::Untold(format!(
+}
+
+/// Whether mycelium's answer `text`, to a list of agents' starts or an
+/// act on them, says they stand refused, or how it says nothing of that:
+/// a refusal, or an answer nothing can be told from.
+fn stands(text: &str) -> Result<bool, Starts> {
+    if text.trim().is_empty() {
+        return Err(Starts::Untold("mycelium answered nothing".to_owned()));
+    }
+    let Ok(answer) = serde_json::from_str::<Value>(text) else {
+        return Err(Starts::Untold(format!(
             "mycelium's answer couldn't be read: {}",
-            start_of(&text)
-        ));
+            start_of(text)
+        )));
     };
     if let Some(why) = refused(&answer) {
-        return Starts::Refused(why);
+        return Err(Starts::Refused(why));
     }
-    match answer
-        .pointer("/Ok/Starts/stopped")
-        .and_then(Value::as_bool)
-    {
-        Some(stand) if stand == stopped => Starts::Stand,
-        Some(true) => Starts::Refused("mycelium says they are still refused".to_owned()),
-        Some(false) => Starts::Untold("mycelium says agents may still start".to_owned()),
-        None => Starts::Untold(format!(
+    let stand = answer.pointer("/Ok/Starts/stopped");
+    stand.and_then(Value::as_bool).ok_or_else(|| {
+        Starts::Untold(format!(
             "mycelium answered without how they stand: {}",
-            start_of(&text)
-        )),
-    }
+            start_of(text)
+        ))
+    })
 }
 
 /// The sessions in mycelium's answer, or why it holds none: a refusal, as
@@ -550,7 +575,7 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
     // trusts mycelium to print one answer, `Starts` alone in its `Ok`,
     // and nothing after it, as its node's one reply is printed.
     // A hold the node there refused is kept or forgotten as here
-    // (`after_refusal`): its mark goes, so its resume has nothing to ask
+    // (`refuse_starts`): its mark goes, so its resume has nothing to ask
     // of a node that would go on refusing, unless the list said the
     // starts stood open and, asked once more, doesn't say they still do.
     // Where it says they stand refused after all the stop took, and the
