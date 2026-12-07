@@ -10,7 +10,7 @@ use std::fs;
 use std::time::Duration;
 
 use super::super::reads;
-use super::rouse::{kept, looked, more_parked, parked_room};
+use super::rouse::{kept, looked, more_parked, parked_room, timed};
 use super::roused::{floor_kept, sent, started_again};
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -59,11 +59,58 @@ async fn a_seat_the_count_left_after_a_long_stop_is_woken_by_the_node_started_ne
     let second = started_again(apart.path(), &before).await;
     assert_eq!(woken(), 6, "a minute's count is six");
     let later = tempfile::tempdir().expect("a temporary folder");
-    let _third = started_again(later.path(), &second).await;
+    let third = started_again(later.path(), &second).await;
+    // The minute's count outlasts the start, so it is woken as the
+    // count next allows.
+    tokio::time::advance(Duration::from_secs(60)).await;
+    timed(&third).await;
     assert_eq!(
         woken(),
         7,
         "the seat the count left is passed over by the node started next"
+    );
+}
+
+// Round council-20261207T035951752-000089 (F24), and the desk's
+// word on it: the count of seats woken in a minute bounds how fast
+// seats start on a room, each start spending the person's budget
+// and the room's load on a line any sender may lay. It was kept in
+// the node's memory alone, so each start began it at nought: a node
+// started again and again woke six more seats at every start. The
+// wakes of the last minute are kept beside the holds with what was
+// settled, and a node started within that minute counts them.
+#[tokio::test(start_paused = true)]
+async fn the_count_of_seats_woken_in_a_minute_outlasts_a_start() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let before = reads::room(room.path(), None);
+    let wakes = more_parked(&before, 7);
+    before.read_sessions();
+    looked(&before).await;
+    // The node before left its floor ten minutes back, and a line
+    // landed for each of seven parked seats while none ran.
+    floor_left(&before, 600_000);
+    for n in 0..7 {
+        let seat = format!("@SEAT{n}");
+        kept(&before, &sent(300_000 - n * 1_000, &[seat.as_str()]));
+    }
+    let woken = || wakes.iter().filter(|wake| wake.exists()).count();
+
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let second = started_again(apart.path(), &before).await;
+    assert_eq!(woken(), 6, "a minute's count is six");
+    let later = tempfile::tempdir().expect("a temporary folder");
+    let third = started_again(later.path(), &second).await;
+    assert_eq!(
+        woken(),
+        6,
+        "a node started within the minute began its count of wakes at nought"
+    );
+    tokio::time::advance(Duration::from_secs(60)).await;
+    timed(&third).await;
+    assert_eq!(
+        woken(),
+        7,
+        "the seat the count left is woken once the minute is out"
     );
 }
 

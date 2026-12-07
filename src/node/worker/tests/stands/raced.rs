@@ -232,6 +232,13 @@ async fn woken_as_it_parks(again: &Shared<Memory>, hold: &Path) -> Option<String
 /// sent `others` milliseconds before now and each after it `step`
 /// more; they are read from the store as that node starts where
 /// `stored`, and land one by one after it started where not.
+///
+/// Round council-20261207T035951752-000089 (F14): a test's line is
+/// named by its stamp alone, and the store refuses a second of one
+/// name, so no ladder here steps back from now by whole seconds:
+/// the line the seat was first woken for is stamped three seconds
+/// before an earlier now. Each ladder climbs, and stays within
+/// those three seconds or ahead of now.
 async fn woken_for_the_last_to_land(
     stamped: i64,
     (others, step): (i64, i64),
@@ -277,7 +284,7 @@ async fn woken_for_the_last_to_land(
 #[tokio::test(start_paused = true)]
 async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_room() {
     for (stamped, others, stored, what) in [
-        (300_000, (1_000, 1_000), false, "stamped before all it held"),
+        (300_000, (2_900, -1), false, "stamped before all it held"),
         (1_000, (-1_000, -1_000), false, "behind 256 stamped ahead"),
         (
             1_000,
@@ -389,7 +396,7 @@ async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_he
     let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
     again.read_sessions();
     for earlier in 1..=256 {
-        kept(&again, &sent(1_000 + earlier * 1_000, &["@9WRKR9"]));
+        kept(&again, &sent(2_900 - earlier, &["@9WRKR9"]));
     }
     let missed = lands(&again, &sent(1_000, &["@3WRKR5"])).await;
     again.read_messages();
@@ -398,5 +405,63 @@ async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_he
         woken_as_it_parks(&again, &hold).await,
         Some(missed),
         "a line that landed as the store was read was let go for landing first"
+    );
+}
+
+// Round council-20261207T035951752-000089 (F1, F8, F16, F21): a
+// line read from the store was held to have reached the room no
+// later than the END of that read, which on a full store takes
+// minutes, while lines land. So 256 lines the store held, each
+// stamped ahead of the node's clock, outlasted a line that landed
+// while they were read, though every one of them was in the room
+// before it. A line the store held as its node started reached the
+// room before any line that node saw land, whatever its id says.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_stamped_ahead() {
+    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    again.read_sessions();
+    for ahead in 0..256 {
+        kept(&again, &sent(-30_000 - ahead * 100, &["@9WRKR9"]));
+    }
+    let missed = lands(&again, &sent(1_000, &["@3WRKR5"])).await;
+    again.read_messages();
+    looked(&again).await;
+    assert_eq!(
+        woken_as_it_parks(&again, &hold).await,
+        Some(missed),
+        "a line that landed as the store was read was let go for 256 it held, stamped ahead"
+    );
+}
+
+// Round council-20261207T035951752-000089 (F2, F9, F17, F22): a
+// line the watch of a running node lost, found when it next read
+// its store whole, was held to have reached the room when its id
+// says it was sent. So one long on its way, or from a sender whose
+// clock runs slow, was the first let go where 256 others waited,
+// though it reached the room after every one of them. It landed
+// while this node ran, so it reached the room no earlier than the
+// node learned of it: at that read.
+#[tokio::test(start_paused = true)]
+async fn a_line_a_running_nodes_watch_lost_is_as_new_as_the_read_that_found_it() {
+    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    again.read_sessions();
+    again.read_messages();
+    looked(&again).await;
+    for landed in 0..256 {
+        lands(&again, &sent(2_900 - landed, &["@9WRKR9"])).await;
+    }
+    // Its watch lost this one, sent eleven minutes back: the store
+    // holds it, and the node reads it only as it reads them all.
+    let lost = kept(&again, &sent(660_000, &["@3WRKR5"]));
+    again.read_messages();
+    looked(&again).await;
+    assert_eq!(
+        woken_as_it_parks(&again, &hold).await,
+        Some(lost),
+        "a line the watch lost was let go for when its id says it was sent"
     );
 }
