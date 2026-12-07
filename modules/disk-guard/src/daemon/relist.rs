@@ -251,6 +251,14 @@ mod tests {
             (rest(false, 2), false, true, false, 2, "one that waited"),
             (rest(false, 5), true, true, false, 5, "one past the five"),
             (
+                rest(false, 2),
+                true,
+                false,
+                true,
+                2,
+                "one that emptied it mid-row",
+            ),
+            (
                 rest(false, 5),
                 true,
                 false,
