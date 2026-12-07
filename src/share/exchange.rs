@@ -3059,6 +3059,14 @@ pub struct Exchange {
     /// still beside isn't asked again though its text, read back, names
     /// places otherwise.
     beside_as: BTreeMap<(String, String), (Option<String>, String)>,
+    /// What the other end, a node, last said it holds of each file
+    /// of which a copy of its stands beside where this machine holds
+    /// the file no longer, by quest and file. No entry is made of
+    /// such a copy, so the ledger keeps nothing of what the other
+    /// end holds, and that end says it again only as it changes: it
+    /// is heard again once this machine holds the file
+    /// ([`Self::hears_beside_again`]).
+    apart_beside: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest of which the log was told, on this link, that a copy
     /// the other end holds is behind what this machine last held of a
     /// file it holds no longer, so it is told once a quest.
@@ -3067,9 +3075,9 @@ pub struct Exchange {
     /// of the quest having ended, and when its record had last been
     /// heard of as the README was read ([`Watch::record_heard_at`]):
     /// kept only of a README read while its record was watched, and
-    /// good only while the record reads as heard then
-    /// ([`Self::ended_as_looked`]).
-    readme_ended: BTreeMap<String, (u64, bool)>,
+    /// good only while the record reads as heard then, for as many
+    /// looks more as are kept with it ([`Self::ended_as_looked`]).
+    readme_ended: BTreeMap<String, (u64, bool, u8)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -3506,6 +3514,28 @@ const MOST_JUDGED: usize = 4096;
 /// ([`MOST_JUDGED`]), the other end's own first and then each
 /// machine's by name; the rest are never judged, and the log says so.
 const MOST_WANTED: usize = 4 * MOST_JUDGED;
+
+/// How many looks in a row answer whether a quest has ended by what
+/// its README last said, nothing heard of its record
+/// ([`Exchange::ended_as_looked`]), before one reads it again: a
+/// README changed where no watch of its record tells of it is read
+/// within these, a minute where looks are a second apart and longer
+/// where a look takes long, at a sixtieth of the reads.
+const ENDED_KEPT_FOR: u8 = 60;
+
+/// How many looks the word of quest `id`'s README answers where it
+/// is kept for any reason but that the last ran out, as when first
+/// kept or once something was heard of the quest's record: a count
+/// of the quest's own, from one to [`ENDED_KEPT_FOR`], by the bytes
+/// of its id. A link's first look keeps the word of every quest it
+/// serves, and a watch that lost its place has every record read
+/// as heard of at once: kept alike then, the words would all run
+/// out at one look, time after time, each reading every README as
+/// each look did before any was kept.
+fn kept_anew_for(id: &str) -> u8 {
+    let sum: u32 = id.bytes().map(u32::from).sum();
+    1 + u8::try_from(sum % u32::from(ENDED_KEPT_FOR)).unwrap_or_default()
+}
 
 /// How many looks pass between two at which machines were given each
 /// quest an end shares to a machine it made: every folder of marks
@@ -4034,8 +4064,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        // Boxed, so the talk a link holds is no larger for it.
-        let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -4047,6 +4075,8 @@ impl Exchange {
             places,
             machine,
             deleted_whole: SentDeleted::at_the_word_of(&other),
+            // Boxed, so the talk a link holds is no larger for it.
+            no_body: Box::new(SentNoBody::by(&other)),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4078,6 +4108,7 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            apart_beside: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
             readme_ended: BTreeMap::new(),
             stands_over: BTreeMap::new(),
@@ -4100,7 +4131,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            no_body,
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -4257,21 +4287,38 @@ impl Exchange {
     /// watch of the record hears ([`Places::ended_by_readme`]). What
     /// it said is kept with when the record had last been heard of,
     /// asked before the README was read, so a change the read may
-    /// have missed is heard after and read again. What a look then
-    /// does by the answer, stopping a quest ended at both ends or
-    /// scanning its files with its ledger held, reads the README
-    /// afresh as it did. On 7 December 2026 a node read the README of
-    /// every quest it served, whole, at each look of each link, a
-    /// second apart, and again to name where the quest is kept.
+    /// have missed is heard after and read again, and it is read
+    /// again whatever was heard once [`ENDED_KEPT_FOR`] looks have
+    /// answered by it, or a count of the quest's own where it was
+    /// kept for another reason than that the last ran out
+    /// ([`kept_anew_for`]), since a change may be one no watch of
+    /// the record tells of: a file given another name after it was
+    /// read, or a folder above the record put in another's place.
+    /// What a look then does by the answer, stopping a quest ended at
+    /// both ends or scanning its files with its ledger held, reads
+    /// the README afresh as it did. On 7 December 2026 a node read
+    /// the README of every quest it served, whole, at each look of
+    /// each link, a second apart, and again to name where the quest
+    /// is kept.
     fn ended_as_looked(&mut self, id: &str) -> bool {
         let heard = self.watch.record_heard_at(id);
-        let kept = self.readme_ended.get(id).copied();
-        let says = match (heard, kept) {
-            (Some(heard), Some((at, says))) if heard == at => says,
-            (heard, _) => {
+        let says = match (heard, self.readme_ended.get_mut(id)) {
+            (Some(heard), Some((at, says, left))) if heard == *at && *left > 0 => {
+                *left -= 1;
+                *says
+            }
+            (heard, kept) => {
+                // One that ran out is the one kept, nothing heard since.
+                let ran_out = kept.is_some_and(|(at, _, _)| heard == Some(*at));
+                let lasts_for = if ran_out {
+                    ENDED_KEPT_FOR
+                } else {
+                    kept_anew_for(id)
+                };
                 let (says, lasts) = self.places.ended_by_readme(id);
-                match heard.filter(|_| lasts) {
-                    Some(heard) => self.readme_ended.insert(id.to_owned(), (heard, says)),
+                let kept = heard.filter(|_| lasts).map(|at| (at, says, lasts_for));
+                match kept {
+                    Some(kept) => self.readme_ended.insert(id.to_owned(), kept),
                     None => self.readme_ended.remove(id),
                 };
                 says
@@ -6044,15 +6091,27 @@ impl Exchange {
     /// Tells the sessions on quest `id` that its file `key` was written
     /// on the other machine apart from what this one last held of it,
     /// where this machine holds no copy of the file, as of one it holds
-    /// no longer, and where the other's now is.
+    /// no longer, where the other's now is, and what would make it
+    /// the file, said as a choice and never as an order: copied into
+    /// place as the other machine holds it, it has that machine's
+    /// bytes, which makes the two one file, and being newer than
+    /// what this machine last held it is taken over that by every
+    /// machine that still keeps it; written otherwise, the two are
+    /// written apart as any two are, and no end is promised to keep
+    /// its own. Each later write there is told so too, naming its
+    /// own copy, so the one to copy is the last told of.
     fn came_beside(&mut self, id: &str, key: &str, beside: &str) {
         self.tell(
             id,
             &format!(
                 "{key} of {id} was written on {other} apart from what {here} last held of it, \
                  and {here} holds no copy of it now. {other}'s is on {here} as {beside}, \
-                 beside where the file would be: read it, and write the file again on {here} \
-                 if it should stand there.",
+                 beside where the file would be: read it. If it should be the file, copy it \
+                 into place on {here} as {other} holds it now: it is then the file on both \
+                 machines, over what {here} last held wherever another machine still keeps \
+                 that. If the file is written on {here} otherwise, the two settle as any two \
+                 written apart do. What {other} writes of it meanwhile goes beside in its \
+                 turn, and is told as this is.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -6382,12 +6441,24 @@ impl Exchange {
         (quest, shared): (&Quest, &Shared),
         theirs: &State,
     ) -> bool {
+        // The copy this link put it under, or found it held by, is
+        // asked for by its name alone. Only a link with no word of
+        // one reads each copy beside, whole, for its content.
         let put = self.beside_as.get(&(id.to_owned(), key.to_owned()));
+        let stands = |at: &String| {
+            let at = Shared {
+                place: shared.place,
+                path: at.clone(),
+            };
+            matches!(quest.seen_of(&at), Ok(Some(_)))
+        };
+        if put.is_some_and(|(hash, at)| *hash == theirs.hash && stands(at)) {
+            return true;
+        }
         let there = quest.copies_beside(shared, &self.other);
-        there.iter().any(|(name, held)| {
-            Some(&held.hash) == theirs.hash.as_ref()
-                || put.is_some_and(|(hash, at)| *hash == theirs.hash && at == name)
-        })
+        there
+            .iter()
+            .any(|(_, held)| Some(&held.hash) == theirs.hash.as_ref())
     }
 
     /// Whether file `key` of quest `id`, held here no longer, is passed
@@ -6409,7 +6480,13 @@ impl Exchange {
     ) -> bool {
         match ledger.kept_unseen(key, theirs) {
             None => false,
-            Some(Unseen::Apart) => self.beside_holds((id, key), (quest, shared), theirs),
+            Some(Unseen::Apart) => {
+                let held = self.beside_holds((id, key), (quest, shared), theirs);
+                if held {
+                    self.keeps_apart(id, key, theirs);
+                }
+                held
+            }
             Some(Unseen::Behind) => {
                 if self.unseen_said.insert(id.to_owned()) {
                     said!(
@@ -7243,10 +7320,106 @@ impl Exchange {
         // A quest shared no longer is looked at no longer. The look
         // said all it took in, of every quest it walked.
         self.unread.retain(|id, _| shares.contains_key(id));
+        self.apart_beside.retain(|id, _| shares.contains_key(id));
         self.took_in.clear();
         self.unlooked.clear();
         // Each quest this look said was said what was owed it.
         self.spent_owed.clear();
+    }
+
+    /// Keeps that the other end, a node, holds file `key` of quest
+    /// `id` at `theirs`, a copy of which stands beside where this
+    /// machine holds the file no longer
+    /// ([`Self::hears_beside_again`]). Nothing is kept of a worker's,
+    /// made by this machine or beside it: what one says it holds is
+    /// heard by other rules, and never settled so.
+    fn keeps_apart(&mut self, id: &str, key: &str, theirs: &State) {
+        if self.worker || self.sibling() {
+            return;
+        }
+        let apart = self.apart_beside.entry(id.to_owned()).or_default();
+        apart.insert(key.to_owned(), theirs.clone());
+    }
+
+    /// Hears again what the other end last said it holds of each file
+    /// of quest `id` of which a copy of its stands beside where this
+    /// machine held the file no longer, once this machine holds the
+    /// file again, written here or taken from another machine. Until
+    /// then the two don't settle, and no entry is made of the copy;
+    /// held again, the file stands apart from the other end's, which
+    /// leaves the two to the end that settles and says its own no
+    /// more. Where that end is this one, nothing else has it settle
+    /// them while the link stands. It is heard as that end's Holds
+    /// is, by every rule one said then would be, what it asks for
+    /// said with the look.
+    fn hears_beside_again(&mut self, id: &str) {
+        let Some(apart) = self.apart_beside.get_mut(id) else {
+            return;
+        };
+        let Ok(ledger) = self.places.ledgers().look(id) else {
+            return;
+        };
+        let held = |key: &String| ledger.files.contains_key(key);
+        let files: BTreeMap<String, State> = apart
+            .iter()
+            .filter(|(key, _)| held(key))
+            .map(|(key, theirs)| (key.clone(), theirs.clone()))
+            .collect();
+        apart.retain(|key, _| !files.contains_key(key));
+        if apart.is_empty() {
+            self.apart_beside.remove(id);
+        }
+        // Let go before the Holds is heard, which holds the ledger.
+        drop(ledger);
+        if files.is_empty() {
+            return;
+        }
+        let holds = Say::Holds {
+            quest: id.to_owned(),
+            files: files.clone(),
+        };
+        match self.heard(holds) {
+            Ok(wants) => self.owed.extend(wants),
+            // Kept on, so it is heard at the next look.
+            Err(error) => {
+                said!("hearing what {} holds of {id}: {error}", self.other);
+                let apart = self.apart_beside.entry(id.to_owned()).or_default();
+                apart.extend(files);
+            }
+        }
+    }
+
+    /// Takes what the other end says anew of quest `id`'s `files` as
+    /// what it holds of each with a copy of its beside where this
+    /// machine holds the file no longer, so what is heard again of
+    /// one is what it last said ([`Self::hears_beside_again`]). Of
+    /// one this machine holds again by now nothing is kept on: this
+    /// word of it is settled as it is heard, and the same word heard
+    /// again at the next look would ask a second time for a file
+    /// whose ask is out.
+    fn said_anew_beside(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        let Some(apart) = self.apart_beside.get_mut(id) else {
+            return;
+        };
+        if !files.keys().any(|key| apart.contains_key(key)) {
+            return;
+        }
+        let ledger = self.places.ledgers().look(id).ok();
+        let held = |key: &String| {
+            ledger
+                .as_ref()
+                .is_some_and(|ledger| ledger.files.contains_key(key))
+        };
+        for (key, theirs) in files {
+            if held(key) {
+                apart.remove(key);
+            } else if let Some(kept) = apart.get_mut(key) {
+                kept.clone_from(theirs);
+            }
+        }
+        if apart.is_empty() {
+            self.apart_beside.remove(id);
+        }
     }
 
     /// Hears again what the other end said it holds of quest `id` at
@@ -7256,6 +7429,7 @@ impl Exchange {
     /// Holds is, what it asks for said with the look, and what still
     /// can't is kept on.
     fn hears_again(&mut self, id: &str) {
+        self.hears_beside_again(id);
         let Some(unread) = self.unread.get_mut(id) else {
             return;
         };
@@ -8046,6 +8220,7 @@ impl Exchange {
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.apart_beside.remove(id);
         self.unseen_said.remove(id);
         self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
@@ -8914,6 +9089,7 @@ impl Exchange {
     /// Hears what the other end holds of `quest`, as a Holds says,
     /// returning what this end asks for of it.
     fn hear_holds(&mut self, quest: String, files: BTreeMap<String, State>) -> Vec<Say> {
+        self.said_anew_beside(&quest, &files);
         // Kept for when a refused quest is taken up again.
         if self.refused.contains(&quest) {
             self.refused_holds
@@ -9816,7 +9992,16 @@ impl Exchange {
     /// here are those. Said back at the next look, so a wait there for
     /// the quest to reach this machine reads the file held, and what
     /// this end changes next is a change to that copy, not one written
-    /// apart from it. A worker's word raises no version here.
+    /// apart from it. So too where the two were written apart and
+    /// hold the same bytes: this end's is entered at the version
+    /// joining the two, as the other end's is as it hears this one's,
+    /// so the two are one file. Left apart, what the end that settles
+    /// wrote next was never taken by the other, which leaves two
+    /// written apart to it, and what the other wrote next was put
+    /// beside on the end that settles and written over where it was
+    /// written by the bytes both had held. A worker's word raises no
+    /// version here, and one beside this machine joins none written
+    /// apart.
     fn held_newer(
         &mut self,
         (id, key): (&str, &str),
@@ -9825,10 +10010,16 @@ impl Exchange {
         theirs: &State,
     ) -> bool {
         let alike = ours.hash.is_some() && ours.hash == theirs.hash;
-        if self.worker || !alike || ours.version.against(&theirs.version) != Standing::Older {
+        let joins = match ours.version.against(&theirs.version) {
+            Standing::Older => true,
+            Standing::Apart => !self.sibling(),
+            Standing::Same | Standing::Newer => false,
+        };
+        if self.worker || !alike || !joins {
             return false;
         }
-        let entry = standing_at(ledger, key, theirs.version.clone());
+        // Of one behind theirs, the join is theirs.
+        let entry = standing_at(ledger, key, ours.version.joined(&theirs.version));
         ledger.enter(key.to_owned(), entry);
         self.unsay(id, key);
         true
@@ -11185,6 +11376,10 @@ impl Exchange {
                 crate::declared::controls_escaped(&at),
             );
         }
+        // Beside no file of this machine's, no entry is made of it.
+        if matches!(quest.seen_of(shared), Ok(None)) {
+            self.keeps_apart(id, key, theirs);
+        }
         let file = (id.to_owned(), key.to_owned());
         self.beside_as
             .insert(file, (theirs.hash.clone(), at.clone()));
@@ -12241,8 +12436,8 @@ fn says_held_no_longer(id: &str, away: &[String]) {
     said!(
         "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
          was taken away whole from this machine, so none is said deleted, and each comes \
-         back as a machine that may write it here, which a worker may not, next says it \
-         holds it as it was held here, or newer",
+         back as a machine that may write it here, which a worker this machine gave the \
+         quest may not, next says it holds it as it was held here, or newer",
         away.len(),
         folders_of(away),
     );
@@ -26004,6 +26199,302 @@ mod tests {
         a_copy_written_apart_goes_beside("skiff", "kestrel");
     }
 
+    /// `lost`, holding kept.md no longer, and `other`, whose copy
+    /// written apart of it was put beside on `lost` over a link
+    /// between them ([`a_copy_written_apart_goes_beside`] holds that
+    /// it is): the two machines, the ends of that link, and the name
+    /// the copy is beside under.
+    fn with_a_copy_beside(
+        lost: &'static str,
+        other: &'static str,
+    ) -> ((Machine, Machine), (Exchange, Exchange), String) {
+        let (lost, other) = kept_unseen_by(lost, other, &["kept, and gone on with\n"]);
+        put_in_scratch(&other, "notes/kept.md", WRITTEN_APART);
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let mut names = notes_of(&lost).into_iter().map(|(name, _)| name);
+        let beside = names.find(|name| name != "kept.md" && name.starts_with("kept"));
+        ((lost, other), (near, far), beside.expect("put beside"))
+    }
+
+    /// What the other machine wrote of kept.md apart from the one
+    /// that holds it no longer ([`with_a_copy_beside`]).
+    const WRITTEN_APART: &str = "kept, and written apart\n";
+
+    /// What `near`'s sessions were told that names kept.md, since
+    /// they were last asked for.
+    fn told_of_kept(near: &mut Exchange) -> Vec<String> {
+        let told = near.findings().into_iter().map(|told| told.text);
+        told.filter(|text| text.contains("notes/kept.md")).collect()
+    }
+
+    // The two don't settle while the file is held no longer, so each
+    // later write on the other machine is put beside in its turn,
+    // and told as the first was, naming where it is: a copy that
+    // came untold would stand where no session knew to look.
+    #[test]
+    fn each_later_write_of_a_copy_beside_is_put_beside_and_told_where() {
+        const LATER: &str = "written apart, and then again\n";
+        let ((lost, other), (mut near, mut far), first) = with_a_copy_beside("skiff", "kestrel");
+        assert_eq!(told_of_kept(&mut near).len(), 1, "told of the first");
+        put_in_scratch(&other, "notes/kept.md", LATER);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let notes = notes_of(&lost);
+        let later = notes.iter().find(|(_, text)| text == LATER);
+        let (later, _) = later.expect("the later write is beside too");
+        assert!(later != "kept.md" && *later != first, "{notes:?}");
+        let told = told_of_kept(&mut near);
+        assert_eq!(told.len(), 1, "told of it once: {told:?}");
+        assert!(told[0].contains(later.as_str()), "and where: {told:?}");
+    }
+
+    // What the sessions are told to do with a copy beside a file
+    // held no longer: copied into place as it is, it is the file on
+    // both machines, and nothing more goes beside.
+    #[test]
+    fn a_copy_beside_copied_into_place_as_it_is_stands_on_both() {
+        let key = "scratch/notes/kept.md";
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            let before = (notes_of(&lost).len(), notes_of(&other).len());
+            put_in_scratch(&lost, "notes/kept.md", WRITTEN_APART);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&lost, &other] {
+                assert_eq!(
+                    note_of(machine, "kept.md").as_deref(),
+                    Some(WRITTEN_APART),
+                    "the file on {}",
+                    machine.name
+                );
+            }
+            assert_eq!(
+                (notes_of(&lost).len(), notes_of(&other).len()),
+                (before.0 + 1, before.1),
+                "with nothing more put beside on either"
+            );
+            let ledger = lost.places.ledgers().read(QUEST).expect("its ledger");
+            assert!(
+                ledger.files.contains_key(key) && !ledger.away.contains_key(key),
+                "held again on {}, and kept as taken away no longer",
+                lost.name
+            );
+        }
+    }
+
+    // The other machine deletes its file after its copy went beside
+    // here, and the file is then written here: a deletion gives way
+    // to a write, so that write is the file on both machines.
+    #[test]
+    fn a_file_written_here_after_the_other_machine_deleted_its_own_stands_on_both() {
+        const AFTER: &str = "written after it was deleted there\n";
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            fs::remove_file(scratch_of(&other, "notes/kept.md")).expect("deleted there");
+            talk(&mut near, &mut far);
+            put_in_scratch(&lost, "notes/kept.md", AFTER);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&lost, &other] {
+                assert_eq!(
+                    note_of(machine, "kept.md").as_deref(),
+                    Some(AFTER),
+                    "the file on {}, {} having held it no longer",
+                    machine.name,
+                    lost.name
+                );
+            }
+        }
+    }
+
+    // Council 000084: the sentence fed to a quest's sessions said to
+    // write the file again here "if it should stand there", where a
+    // file written otherwise than the copy beside settles with the
+    // other machine's as any two written apart do, and may not stand.
+    #[test]
+    fn the_sessions_are_told_what_a_copy_beside_a_file_held_no_longer_asks() {
+        let ((_lost, _other), (mut near, _far), beside) = with_a_copy_beside("skiff", "kestrel");
+        let told = told_of_kept(&mut near);
+        assert_eq!(told.len(), 1, "told of it once: {told:?}");
+        assert!(
+            told[0].contains("skiff holds no copy of it now") && told[0].contains(&beside),
+            "that this machine holds none, and where the other's is: {told:?}"
+        );
+        assert!(
+            told[0].contains("copy it into place on skiff as kestrel holds it now")
+                && !told[0].contains("if it should stand there"),
+            "and what would make it the file, promising nothing of one written otherwise: {told:?}"
+        );
+    }
+
+    /// Holds that a file `lost` held no longer, with `other`'s copy
+    /// written apart beside it ([`with_a_copy_beside`]), and then
+    /// written on `lost` otherwise than that copy, settles as two
+    /// written apart do: kestrel, which settles them, keeps its own
+    /// as the file on both machines and holds skiff's beside it.
+    /// Over the link that put the copy beside, or one made `anew`.
+    fn written_otherwise_settles(lost: &'static str, other: &'static str, anew: bool) {
+        const OTHERWISE: &str = "written here otherwise\n";
+        let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+        if anew {
+            (near, far) = (lost.exchange(&other), other.exchange(&lost));
+            talk(&mut near, &mut far);
+        }
+        put_in_scratch(&lost, "notes/kept.md", OTHERWISE);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let (settles, stands, beside) = if lost.name == "kestrel" {
+            (&lost, OTHERWISE, WRITTEN_APART)
+        } else {
+            (&other, WRITTEN_APART, OTHERWISE)
+        };
+        for machine in [&lost, &other] {
+            assert_eq!(
+                note_of(machine, "kept.md").as_deref(),
+                Some(stands),
+                "the file on {}, {} having held it no longer",
+                machine.name,
+                lost.name
+            );
+        }
+        let notes = notes_of(settles);
+        let copies: Vec<_> = notes
+            .iter()
+            .filter(|(name, _)| name.starts_with("kept.md.from-"))
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert_eq!(
+            copies,
+            [beside],
+            "and skiff's alone stands beside it on kestrel"
+        );
+        // What the machine that held the file no longer keeps of the
+        // other's is what that one holds: a wait for the quest to
+        // reach it reads by this.
+        let key = "scratch/notes/kept.md";
+        let kept = lost.places.ledgers().read(QUEST).expect("its ledger");
+        let there = other.places.ledgers().read(QUEST).expect("the other's");
+        assert_eq!(
+            kept.theirs
+                .get(other.name)
+                .and_then(|theirs| theirs.get(key)),
+            there.files.get(key).map(Entry::state).as_ref(),
+            "{} keeps what {} holds of it",
+            lost.name,
+            other.name
+        );
+    }
+
+    // 7 December 2026: written again otherwise than the copy beside,
+    // on the end that settles copies written apart, the file stood
+    // apart from the other machine's through eight more rounds of a
+    // link's talk, with nothing left to settle the two on it. No
+    // entry is made of a copy put beside a file held no longer, so
+    // that end kept nothing of what the other holds; the other, told
+    // of the file written again, leaves it to the end that settles
+    // and says its own no more.
+    #[test]
+    fn a_file_held_no_longer_written_otherwise_settles_as_two_written_apart_do() {
+        written_otherwise_settles("skiff", "kestrel", false);
+        written_otherwise_settles("kestrel", "skiff", false);
+    }
+
+    // What a link kept of the other end's copy goes with the link.
+    // One made again hears the other end say the file anew, with a
+    // copy beside holding it already, and keeps that.
+    #[test]
+    fn a_file_held_no_longer_written_otherwise_settles_over_a_link_made_again() {
+        written_otherwise_settles("skiff", "kestrel", true);
+        written_otherwise_settles("kestrel", "skiff", true);
+    }
+
+    // 7 December 2026: two machines that each wrote the same text to
+    // a file, apart, kept it at versions apart, since neither took
+    // anything of the other's. What the end that settles wrote next
+    // was then never taken by the other, which left the two to it;
+    // and what the other wrote next was put beside on the end that
+    // settles and written over, on the machine that wrote it, by the
+    // text both had held.
+    #[test]
+    fn the_same_text_written_apart_is_one_file_that_either_end_then_changes() {
+        const SAME: &str = "the same\n";
+        const MORE: &str = "the same, and more\n";
+        for writes in ["kestrel", "skiff"] {
+            let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+            put_in_scratch(&skiff, "notes/new.md", SAME);
+            put_in_scratch(&kestrel, "notes/new.md", SAME);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            let writer = if writes == "skiff" { &skiff } else { &kestrel };
+            put_in_scratch(writer, "notes/new.md", MORE);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&skiff, &kestrel] {
+                assert_eq!(
+                    note_of(machine, "new.md").as_deref(),
+                    Some(MORE),
+                    "what {writes} wrote next is the file on {}",
+                    machine.name
+                );
+                let names: Vec<String> = notes_of(machine)
+                    .into_iter()
+                    .map(|(name, _)| name)
+                    .collect();
+                assert_eq!(
+                    names,
+                    ["kept.md", "new.md", "plan.md"],
+                    "and nothing is put beside on {}",
+                    machine.name
+                );
+            }
+        }
+    }
+
+    // Council 000087: a copy beside put in place as it is held the
+    // other machine's bytes at a version apart from that machine's,
+    // so it was the file on both only until either wrote again.
+    #[test]
+    fn a_copy_beside_put_in_place_is_one_file_that_either_end_then_changes() {
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            put_in_scratch(&lost, "notes/kept.md", WRITTEN_APART);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            let before = (notes_of(&lost).len(), notes_of(&other).len());
+            for (writer, text) in [(&other, "written on\n"), (&lost, "and on again\n")] {
+                put_in_scratch(writer, "notes/kept.md", text);
+                for _ in 0..3 {
+                    talk(&mut near, &mut far);
+                }
+                for machine in [&lost, &other] {
+                    assert_eq!(
+                        note_of(machine, "kept.md").as_deref(),
+                        Some(text),
+                        "what {} wrote next is the file on {}, {} having held it no longer",
+                        writer.name,
+                        machine.name,
+                        lost.name
+                    );
+                }
+            }
+            assert_eq!(
+                (notes_of(&lost).len(), notes_of(&other).len()),
+                before,
+                "and nothing more is put beside on either"
+            );
+        }
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
@@ -26939,8 +27430,10 @@ mod tests {
         share(skiff, QUEST);
         let mut near = skiff.exchange(kestrel);
         near.look().expect("skiff looks");
-        skiff.write("mark.md", "heard\n");
-        let mark = skiff.places.quests.join(QUEST).join("mark.md");
+        // A folder made, which is one change of one telling, where a
+        // file written is told of twice and the wait ends at the first.
+        let mark = skiff.places.quests.join(QUEST).join("mark");
+        fs::create_dir(&mark).expect("the mark is made");
         assert!(
             near.watch.wait_for(&mark, HEARD_WITHIN),
             "the watcher hears the mark"
@@ -27055,8 +27548,10 @@ mod tests {
         fs::create_dir_all(&skiff.places.home).expect("made");
         fs::rename(&record, skiff.places.home.join("moved-away")).expect("moved away");
         skiff.write("README.md", &concluded());
-        // Whatever the watcher tells of it, if anything.
-        near.watch.wait(HEARD_WITHIN);
+        assert!(
+            near.watch.wait(HEARD_WITHIN),
+            "the watcher tells of the record moved, or of the one made"
+        );
         let says = near.look().expect("skiff looks");
         assert_eq!(
             said_ended_in(&says),
@@ -27081,6 +27576,61 @@ mod tests {
             Vec::<String>::new(),
             "nothing was heard of the record, so its README is read by no look"
         );
+    }
+
+    // Council 000086: a README's word kept while nothing is heard of
+    // its record had no age, so a change no watch of the record
+    // tells of stood unread for as long as the link did. Here the
+    // folder that holds every record is put aside and another made
+    // in its place, the quest's record in it saying it has ended: a
+    // watch that goes by the folder it was given, as Linux's does,
+    // hears nothing of it, and one that goes by the path hears it
+    // and has the README read the sooner.
+    #[test]
+    fn a_readme_changed_where_no_watch_tells_is_read_within_a_minute_of_looks() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let records = &skiff.places.quests;
+        fs::rename(records, records.with_file_name("records-before")).expect("put aside");
+        skiff.write("README.md", &concluded());
+        let ended = |_| said_ended_in(&near.look().expect("skiff looks")) == Some(true);
+        assert!(
+            (0..61).any(ended),
+            "the quest is said ended within sixty-one looks of its README saying so"
+        );
+    }
+
+    // How long a kept word answers. Kept as something was heard of
+    // the record, it answers a count of its quest's own, seventeen of
+    // this quest, so the words of many quests heard of at one look
+    // don't all run out at one look after; kept again as it ran out,
+    // it answers sixty.
+    #[test]
+    fn a_kept_readme_word_answers_a_count_of_its_quests_own_and_then_sixty() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let mut read_in = |looks: usize| {
+            ended_read_here();
+            for _ in 0..looks {
+                near.look().expect("skiff looks");
+            }
+            ended_read_here()
+        };
+        let none = Vec::<String>::new();
+        // The word was kept at the look that took in the mark, and
+        // the two looks after it answered by it.
+        assert_eq!(
+            read_in(15),
+            none,
+            "fifteen more answer by it, seventeen in all"
+        );
+        assert_eq!(read_in(1), [QUEST], "and the next reads the README");
+        assert_eq!(
+            read_in(60),
+            none,
+            "kept again as it ran out, it answers sixty"
+        );
+        assert_eq!(read_in(1), [QUEST], "and the next reads the README");
     }
 
     // 7 December 2026: a node sharing 710 quests asked its disk, at

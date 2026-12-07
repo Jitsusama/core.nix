@@ -5624,9 +5624,14 @@ or made anew, and while the watcher's stream isn't running; where
 the README couldn't be read; and where it is a link, or a file of
 more names than one, written where no watch of the record hears.
 What a look then does by the answer, stopping a quest that ended
-at both ends or walking its files, reads the README afresh. So a
-README written with nothing heard of it has the quest said as it
-was until something is heard of its record.
+at both ends or walking its files, reads the README afresh. A
+kept word answers sixty looks in a row at most, and then the
+README is read whatever was heard; one kept for any other reason
+than that the last ran out answers a count of its quest's own,
+one to sixty, so the words of many quests don't run out at one
+look. So a README written with nothing heard of it has the quest
+said as it was until something is heard of its record, or for
+sixty looks, a minute where looks are a second apart.
 
 A look passes over a file it may not read and a folder it may not
 list, as one a session made for its own account alone is to a node
@@ -6052,7 +6057,11 @@ A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
 each other: the journey and the log keep both ends' entries, and any
 other file keeps the far end's beside it as `<file>.from-<machine>`,
-written and told once for each copy that comes. Where one copy only
+written and told once for each copy that comes. Two copies written
+apart that hold the same bytes are one file: between two nodes
+each holds it from then at the version that has seen both, said
+back, so what either changes next is a change to it. Where one
+copy only
 begins the other, both holding something, the shorter is behind the
 longer and not apart from it, as a room's copy of a day's journal is
 that home has added to since: the longer stands on both ends, nothing
@@ -6084,9 +6093,11 @@ each was last held at. An ask for one is answered under that hash
 with no body, as before. One there again is taken up from that
 state, so the same file is no change and one written anew is newer
 than the copies other machines kept. Each comes back from a machine
-that may write it here, which a worker never is of a scratch file,
-and that holds it as it was held here, or newer, as that machine
-next says so, as it does when a link to it is next made. A copy of
+that may write it here and that holds it as it was held here, or
+newer, as that machine next says so, as it does when a link to it
+is next made. A worker this machine gave the quest never may, of a
+scratch file; a worker beside this one may, of its own folder of a
+handover. A copy of
 the very content last held here is taken whatever its version, and
 whatever is entered of the file has seen what was last held. A
 copy older than that, or a deletion made apart from it, is not
@@ -6094,10 +6105,20 @@ taken, and the log says so once a quest a link. A copy written
 apart from it is asked for and put beside where the file would be,
 by the end that holds the file no longer, whichever end settles
 copies written apart: no entry is made of the file, and the copy
-isn't asked again while one beside holds it. The two don't settle
+isn't asked again while one beside holds it. The quest's sessions
+are told where it is, that this machine holds no copy of its own,
+and that if it is copied into place as the other machine holds
+it, it becomes the file on both, over what this machine last held
+wherever another still keeps that, where one written otherwise
+settles with the other machine's as any two written apart do. The
+two don't settle
 while the file is held here no longer: each later write of that
 copy is asked for and put beside in its turn, as copies beside
-are, and the quest's sessions are told of each. A worker beside
+are, and the quest's sessions are told of each. Once this machine
+holds the file again, written here or taken from another machine,
+what the other end, a node, last said it holds of it is heard
+again as if said then, so the two are settled on that link
+whichever end settles copies written apart. A worker beside
 this one's copy written apart is taken as the file. A file
 deleted while the folder was there stays deleted,
 and a folder that can't be told to be there or not keeps its files
