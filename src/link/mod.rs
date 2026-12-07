@@ -28734,6 +28734,90 @@ mod tests {
         );
     }
 
+    // A line under the name of the node a link reaches is one only
+    // that node says, so one carried in from another machine is none
+    // it said. The node refuses it as it reads it; a link that woke a
+    // parked session for it first gave a forged question a turn.
+    #[tokio::test]
+    async fn a_message_carried_in_under_this_nodes_name_wakes_no_parked_session() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = steering(dir.path());
+        let parked = starting.parked.clone();
+        let wakes = dir.path().join("wakes");
+        std::fs::create_dir_all(&parked).expect("the parked folder");
+        std::fs::create_dir_all(&wakes).expect("the wakes' folder");
+        std::fs::write(
+            parked.join("s1.json"),
+            json!({"session": "s1", "addresses": ["SAK9FZ"], "wake": wakes.join("s1.wake")})
+                .to_string(),
+        )
+        .expect("a marker");
+        let skiff = Memory::default();
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, intent: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@SAK9FZ"],
+                         "intent": intent, "text": "go"}),
+            path: Vec::new(),
+        };
+        let (plain, spelled) = (recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2));
+        let after = recent(0, "WCJQSG", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&plain, "mycelium@skiff", "question"),
+                carried(&spelled, "My-Celium.1@SKIFF", "question"),
+                carried(&after, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it has woken whom it would.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&plain).is_some() && skiff.message(&spelled).is_some(),
+            "each is kept, as any line carried in is, for the node to judge"
+        );
+        assert!(
+            !wakes.join("s1.wake").exists(),
+            "a question under this node's name, however spelled, wakes nobody"
+        );
+
+        let (asked, later) = (recent(0, "WCJQSG", 4), recent(0, "WCJQSG", 5));
+        says(
+            &mut far_writing,
+            &[
+                carried(&asked, "WCJQSG", "question"),
+                carried(&later, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&later).is_some()).await;
+        let said: Value = serde_json::from_slice(
+            &std::fs::read(wakes.join("s1.wake")).expect("a session's question wakes it still"),
+        )
+        .expect("json");
+        assert_eq!(said["messageId"].as_str(), Some(asked.as_str()));
+    }
+
     /// Skiff's end of a link a worker dialled, carrying steers into the
     /// inboxes in `dir`, and the worker's end of it.
     fn a_worker_steering(
