@@ -1495,8 +1495,18 @@ pub fn round_beside(
                     "at": now(),
                 }))?;
             }
-            // Its merge was found as it failed, above.
-            Outcome::Failed => failed = true,
+            // Its merge was found as it failed, above. A held test's
+            // failure is written to its hold or owed: its run before
+            // the rest (`clear_what_mended`) did that where it was the
+            // run that failed, and not where no builder took that run,
+            // or where git couldn't place the head against the hold's
+            // mark.
+            Outcome::Failed => {
+                failed = true;
+                if on_hold(test) {
+                    failed_while_held(state, settler, test, &head)?;
+                }
+            }
             Outcome::Unsent => unfinished = true,
             // A test that stalls twice at the head is held like one that
             // fails there, so it runs again only once its inputs change,
@@ -1862,13 +1872,18 @@ fn holds_the_break(world: &dyn World, state: &State, hold: &Value, head: &str) -
 /// the hold's mark, and `why`, so a hold that outstays its mend has a
 /// line to be found by.
 fn unplaced(state: &State, hold: &Value, head: &str, why: &str) {
-    state.say(&format!(
+    state.say(&stands_unplaced(hold, head, why));
+}
+
+/// The line `unplaced` says.
+fn stands_unplaced(hold: &Value, head: &str, why: &str) -> String {
+    format!(
         "the hold on {} stands at {}, since git doesn't say whether that comes before its \
          break {}: {why}",
         hold["test"].as_str().unwrap_or("a test"),
         short(head),
         short(mark_of(hold).unwrap_or_default())
-    ));
+    )
 }
 
 /// The commit `hold`'s break is placed by: where its test last failed,
@@ -1965,21 +1980,7 @@ fn clear_what_mended(
             match attempt(world, state, head, &test) {
                 Outcome::Passed => PASSES,
                 Outcome::Failed => {
-                    // The round waits on no settle's write for this, half
-                    // an hour or more at most heads a hold stands at. It
-                    // guards every clear of the hold, so it is owed, and
-                    // whatever writes the hold next writes it first.
-                    let wrote = settler.write_unless_busy(|| settler.failed_again(&test, head));
-                    if wrote.is_none() {
-                        settler.owe(&test, head);
-                        state.say(&format!(
-                            "the hold can't be written now, as a settle writes it or the net \
-                             leaves, so that {test} failed again at {} is kept, and written \
-                             with the hold's next write",
-                            short(head)
-                        ));
-                    }
-                    wrote.transpose()?;
+                    failed_while_held(state, settler, &test, head)?;
                     continue;
                 }
                 _ => continue,
@@ -2012,6 +2013,29 @@ fn clear_what_mended(
         })?;
     }
     Ok(state.holds())
+}
+
+/// Write down that `test`, held, failed again at a round's `head`. The
+/// round waits on no settle's write for this, half an hour or more at
+/// most heads a hold stands at. It guards every clear of the hold, so
+/// where the write is taken it is owed, which is said the once, and
+/// whatever writes the hold next writes it first.
+fn failed_while_held(
+    state: &State,
+    settler: &Settler,
+    test: &str,
+    head: &str,
+) -> Result<(), String> {
+    let wrote = settler.write_unless_busy(|| settler.failed_again(test, head));
+    if wrote.is_none() && settler.owe(test, head) {
+        state.say(&format!(
+            "the hold can't be written now, as a settle writes it or the net leaves, so \
+             that {test} failed again at {} is kept, and written with the hold's next write",
+            short(head)
+        ));
+    }
+    wrote.transpose()?;
+    Ok(())
 }
 
 /// How a held test that passes at a round's head is said to clear.
@@ -2692,6 +2716,11 @@ mod tests {
         changed: Changed,
         exits: Mutex<HashMap<(String, String), Vec<i32>>>,
         built: Mutex<Vec<(String, String)>>,
+        /// Each commit and check a derivation was asked for.
+        derived: Mutex<Vec<(String, String)>>,
+        /// What happens as each run begins, as a round's write does
+        /// while a run goes.
+        as_it_builds: Option<Box<dyn Fn() + Send + Sync>>,
         /// How many runs are under way, and the most that were at once.
         going: Mutex<(usize, usize)>,
         missing: Vec<(String, String)>,
@@ -2905,6 +2934,10 @@ mod tests {
         /// A merge in `same`, or in `still` with this check, builds what
         /// the merge before it built.
         fn drv(&self, commit: &str, check: &str) -> Result<String, String> {
+            self.derived
+                .lock()
+                .unwrap()
+                .push((commit.to_owned(), check.to_owned()));
             if self
                 .unprovided
                 .contains(&(commit.to_owned(), check.to_owned()))
@@ -2931,6 +2964,9 @@ mod tests {
                 .unwrap()
                 .push((commit.to_owned(), check.to_owned()));
             self.build_seen.notify_all();
+            if let Some(happens) = &self.as_it_builds {
+                happens();
+            }
             {
                 let mut going = self.going.lock().unwrap();
                 going.0 += 1;
@@ -7235,6 +7271,92 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_held_test_that_fails_with_the_rest_of_a_round_is_written_to_its_hold() {
+        // A round runs a held test first, and where no builder took
+        // that run it runs again with the rest. Failing there, it was
+        // written to no hold and owed to none, so nothing kept a pass
+        // at a head before it from clearing the hold.
+        let state = state("round-fails-with-the-rest");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let mut exits = vec![UNSENT; SENDS as usize];
+        exits.extend([1, 1]);
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &exits);
+        let round = round(&world, &state, "s");
+        assert_eq!(
+            (round, state.hold().map(|hold| hold["fails_at"].clone())),
+            (Ok(Round::Failed("k".into())), Some(json!("k"))),
+            "a held test's failure among a round's other tests wasn't written: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_round_that_owes_a_failure_twice_says_it_is_kept_once() {
+        // The round hears a held test fail before the rest and again
+        // with them, and a settle can hold the write through both.
+        let state = state("round-owes-once");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || {
+            for _ in 0..2 {
+                failed_while_held(&state, &settler, "vm-a", "k").unwrap();
+            }
+        });
+        assert_eq!(
+            (
+                said(&state)
+                    .matches("that vm-a failed again at k is kept")
+                    .count(),
+                owed(&state)
+            ),
+            (1, vec![("vm-a".to_owned(), "k".to_owned())]),
+            "a failure owed twice by one round was said twice, or not owed: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_held_test_failing_in_a_round_at_a_head_git_cant_place_is_owed() {
+        // The round's first run of a held test is left out where git
+        // can't place the head against the hold's mark, so its failure
+        // is heard only with the rest.
+        let state = state("round-fails-unplaced");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a"),
+            unplaced: names("m"),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &[1, 1]);
+        let round = round(&world, &state, "s");
+        assert_eq!(
+            (round, owed(&state)),
+            (
+                Ok(Round::Failed("k".into())),
+                vec![("vm-a".to_owned(), "k".to_owned())]
+            ),
+            "a held test's failure at a head git can't place wasn't owed: {}",
+            said(&state)
+        );
+    }
+
     /// A hold on vm-a whose test first failed at `m`, a main of `m k n`
     /// where it fails at `n` and passes at `k`, and a round at `n` that
     /// found the hold's write taken, so left that failure unwritten.
@@ -7783,11 +7905,12 @@ mod tests {
         let Some(shut) = unwritable(&state) else {
             return;
         };
-        let wrote = settler.write_unless_busy(|| settler.failed_again("vm-a", "n"));
+        // As a round hears it, which ends on the write's failure.
+        let wrote = failed_while_held(&state, &settler, "vm-a", "n");
         drop(shut);
         assert!(
-            matches!(wrote, Some(Err(_))),
-            "the hold's write didn't fail in a folder shut to it: {wrote:?}"
+            wrote.is_err(),
+            "the hold's write didn't fail in a folder shut to it, or the round wasn't told"
         );
         settler.write(|| ());
         assert_eq!(
@@ -7980,9 +8103,14 @@ mod tests {
         // too, so the line sending its reader to wait for one misled.
         let line = said(&state);
         let line = line.lines().find(|line| line.contains(UNASKED));
+        // Written, the failure says where the test fails since, and no
+        // run is asked for it.
         assert!(
             line.is_some_and(|line| {
-                line.ends_with("; it is asked of again once that failure is written or given up")
+                line.ends_with(
+                    "; it is asked of again once that failure is given up, and needs no ask \
+                     once it is written",
+                )
             }),
             "a hold another failure owed guards was said to wait on a round's run, which \
              that failure lets go as well: {line:?}"
@@ -8019,17 +8147,7 @@ mod tests {
         // as the one before did: said each time, the line filled the
         // log with one fact. The head named is where the test last
         // failed, which isn't the head the job was handed with.
-        let state = state("forward-same-drv-twice");
-        let hold = json!({
-            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
-        });
-        state.set_hold(&hold).unwrap();
-        let world = Stand {
-            head: "k".into(),
-            merges: names("m f h k"),
-            newest_builds_as: Some("f".into()),
-            ..Stand::default()
-        };
+        let (state, world) = builds_as_it_failed("forward-same-drv-twice");
         handed_twice(&world, &state, "h", "k");
         let log = said(&state);
         assert_eq!(
@@ -8042,6 +8160,286 @@ mod tests {
             (1, 1, Vec::new()),
             "a run let go twice at one head was said other than once, named another head \
              than where the test last failed, or ran: {log}"
+        );
+    }
+
+    /// A hold on vm-a that last failed at `f`, and a main at `k` that
+    /// builds it as `f` does, so its run there is let go unrun.
+    fn builds_as_it_failed(name: &str) -> (Scratch, Stand) {
+        let state = state(name);
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m f h k"),
+            newest_builds_as: Some("f".into()),
+            ..Stand::default()
+        };
+        (state, world)
+    }
+
+    const UNRUN_AT_K: &str = "vm-a's run at k is let go unrun, as k builds it as f does";
+
+    #[test]
+    fn a_run_taken_up_again_says_how_it_ends_though_it_said_so_before() {
+        // "taking up vm-a again" says a run begins. Followed by nothing,
+        // where the line was the last said, it sent its reader to look
+        // for a run, as the line this memory was made for once did.
+        let (state, world) = builds_as_it_failed("forward-taken-up");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        let kept = json!({ "kind": "forward", "head": "h", "newest": "k", "test": "vm-a" });
+        state.keep_settling("vm-a", &kept).unwrap();
+        settler.take_up();
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("taking up vm-a again").count(),
+                log.matches(UNRUN_AT_K).count()
+            ),
+            (1, 2),
+            "a run said to be taken up again ended with no word: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_asked_again_says_how_it_ends_though_it_said_so_before() {
+        // A failure first owed long ago is given up by a write, which
+        // says the test runs at main's head: the head a round's run
+        // was let go at before the failure was heard.
+        let (state, world) = builds_as_it_failed("forward-asked-again");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        settler.owe_since("vm-a", "n", 5);
+        // The write hands the run before a worker starts: one started
+        // on a settler closed before, with no job yet, leaves at once.
+        settler.write(|| ());
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches(ASKED_AGAIN).count(),
+                log.matches(UNRUN_AT_K).count()
+            ),
+            (1, 2),
+            "a run said to be asked again ended with no word: {log}"
+        );
+    }
+
+    #[test]
+    fn a_hold_left_unasked_for_a_job_in_hand_has_that_jobs_end_said() {
+        // The job in hand is the one whose own write gives the failure
+        // up: the line that points at it was followed by no word where
+        // its end was what was last said of the test.
+        let (state, world) = builds_as_it_failed("forward-in-hand");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "m", "m");
+        settler.owe_since("vm-a", "n", 5);
+        handed(&settler, "m", "m");
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("a job for the test is in hand already").count(),
+                log.matches("vm-a's run at m is let go unrun, as its hold says it failed at f")
+                    .count()
+            ),
+            (1, 2),
+            "a hold left unasked for a job in hand didn't have that job's end said: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_taken_up_again_whose_hold_is_gone_says_so() {
+        // A round clears a hold and leaves the job kept for its run,
+        // which a restart then takes up again.
+        let state = state("forward-hold-gone");
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            ..Stand::default()
+        };
+        let kept = json!({ "kind": "forward", "head": "m", "newest": "k", "test": "vm-a" });
+        state.keep_settling("vm-a", &kept).unwrap();
+        let settler = Settler::new(&world, &state);
+        settler.take_up();
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let log = said(&state);
+        assert!(
+            log.contains("taking up vm-a again\n")
+                && log.contains("vm-a's run at k is let go unrun, as no hold on it stands now"),
+            "a run taken up again with its hold gone ended with no word: {log}"
+        );
+    }
+
+    #[test]
+    fn a_pass_that_clears_nothing_says_so() {
+        // While a run goes a round can write that its test failed at a
+        // later head, or clear the hold: the pass then cleared nothing,
+        // and the run said to begin ended with no word.
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "j",
+        });
+        let ends = [
+            (
+                "moved",
+                hold.to_string(),
+                "its hold says it failed at j since",
+            ),
+            ("gone", "null".to_owned(), "no hold on it stands now"),
+        ];
+        for (name, written, why) in ends {
+            let state = state(&format!("forward-pass-{name}"));
+            let before = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+            state.set_hold(&before).unwrap();
+            let file = state.root.join("hold.json");
+            let world = Stand {
+                head: "j".into(),
+                merges: names("m k j"),
+                as_it_builds: Some(Box::new(move || fs::write(&file, &written).unwrap())),
+                ..Stand::default()
+            }
+            .exits("k", "vm-a", &[0]);
+            handed(&Settler::new(&world, &state), "m", "k");
+            let log = said(&state);
+            assert!(
+                log.contains(&format!("vm-a passed at k, which clears nothing, as {why}"))
+                    && !log.contains("cleared"),
+                "a pass that cleared nothing, its hold {name}, went unsaid: {log}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_line_is_remembered_and_forgotten_for_its_own_test_alone() {
+        // Several holds stand at once, and each is handed its run by
+        // every round whose head isn't main's.
+        let (state, world) = builds_as_it_failed("forward-two-held");
+        let other = json!({
+            "test": "vm-b", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        let both = state.hold().into_iter().chain([other]).collect();
+        state.set_holds(both).unwrap();
+        let settler = Settler::new(&world, &state);
+        let hand = |test: &str| {
+            settler.hand(Job::Forward {
+                head: "h".into(),
+                newest: "k".into(),
+                test: test.into(),
+            });
+            std::thread::scope(|scope| {
+                settler.start(scope);
+                settler.close();
+            });
+        };
+        for test in ["vm-a", "vm-b", "vm-a", "vm-b"] {
+            hand(test);
+        }
+        let kept = json!({ "kind": "forward", "head": "h", "newest": "k", "test": "vm-a" });
+        state.keep_settling("vm-a", &kept).unwrap();
+        settler.take_up();
+        hand("vm-b");
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches(UNRUN_AT_K).count(),
+                log.matches("vm-b's run at k is let go unrun").count()
+            ),
+            (2, 1),
+            "one test's line was said or forgotten for another's: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_let_go_before_its_mark_or_unplaced_twice_says_so_once() {
+        // Each is the steady state of a hold that stands, as the others
+        // are: a run taken up at a head from before the hold's mark,
+        // and one at a head git can't place against it.
+        let (state, world) = builds_as_it_failed("forward-before-twice");
+        let settler = Settler::new(&world, &state);
+        for _ in 0..2 {
+            handed(&settler, "m", "m");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches("vm-a's run at m is let go unrun, as its hold says it failed at f since")
+                .count(),
+            1,
+            "a run let go twice at one head before its hold's mark was said twice: {log}"
+        );
+
+        let (state, world) = builds_as_it_failed("forward-unplaced-twice");
+        let world = Stand {
+            unplaced: names("f"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        for _ in 0..2 {
+            handed(&settler, "h", "k");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches("the hold on vm-a stands at k, since git doesn't say")
+                .count(),
+            1,
+            "a run let go twice at one head git can't place was said twice: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_let_go_for_a_failure_owed_twice_at_one_head_says_so_once() {
+        // A failure stays owed for up to a day, and every round whose
+        // head isn't main's hands the run again meanwhile.
+        let (state, world) = builds_as_it_failed("forward-owed-twice");
+        let world = Stand {
+            unplaced: names("n"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        settler.owe("vm-a", "n");
+        for _ in 0..2 {
+            handed(&settler, "h", "k");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches("vm-a's run at k is let go unrun, as a failure at n is owed")
+                .count(),
+            1,
+            "a run let go twice at one head for a failure owed was said twice: {log}"
+        );
+    }
+
+    #[test]
+    fn a_line_said_of_a_hold_is_said_again_of_the_hold_made_after() {
+        // The memory is of a hold's run: a hold cleared and made again
+        // on the same test is another break, whose first run let go in
+        // silence would read as never handed.
+        let (state, world) = builds_as_it_failed("forward-hold-remade");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        let anew = json!({
+            "test": "vm-a", "bad": "f", "since": "m", "failed_at": "f", "fails_at": "f",
+        });
+        state.set_hold(&anew).unwrap();
+        for _ in 0..2 {
+            handed(&settler, "h", "k");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches(UNRUN_AT_K).count(),
+            2,
+            "a line said of one hold wasn't said once more of the hold made after: {log}"
         );
     }
 
@@ -8085,6 +8483,8 @@ mod tests {
         let state = state("forward-where-it-failed");
         let hold = json!({ "test": "vm-a", "bad": "k", "since": "s", "failed_at": "k" });
         state.set_hold(&hold).unwrap();
+        // Nix isn't asked what the one head builds against itself,
+        // which costs an evaluation at each handing.
         let world = Stand {
             head: "k".into(),
             merges: names("m k"),
@@ -8098,9 +8498,11 @@ mod tests {
                     .count(),
                 log.matches("vm-a").count(),
                 world.built(),
+                world.derived.into_inner().unwrap(),
             ),
-            (1, 1, Vec::new()),
-            "a run at the head its test last failed at wasn't let go as that, once: {log}"
+            (1, 1, Vec::new(), Vec::new()),
+            "a run at the head its test last failed at wasn't let go as that, once, or \
+             nix was asked of it: {log}"
         );
     }
 
@@ -8109,15 +8511,24 @@ mod tests {
         // A run that stalled twice, or failed and then passed, is read
         // back from the record when its head is handed again, with
         // nothing run: said again, it read as a second run stopped.
-        let ends: [(&str, &[i32], &str); 2] = [
+        // One no builder took is sent again each time, and its sends
+        // say so themselves; that it changed nothing is said the once.
+        let ends: [(&str, &[i32], &str, usize); 3] = [
             (
                 "stalled",
                 &[STALL, STALL],
                 "it was stopped twice before it ended",
+                2,
             ),
-            ("flaky", &[1, 0], "it failed there and then passed"),
+            ("flaky", &[1, 0], "it failed there and then passed", 2),
+            (
+                "unsent",
+                &[UNSENT],
+                "no builder took it",
+                2 * SENDS as usize,
+            ),
         ];
-        for (name, exits, how) in ends {
+        for (name, exits, how, runs) in ends {
             let state = state(&format!("forward-{name}-twice"));
             let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
             state.set_hold(&hold).unwrap();
@@ -8130,9 +8541,13 @@ mod tests {
             handed_twice(&world, &state, "m", "k");
             let log = said(&state);
             assert_eq!(
-                log.matches("came to neither a pass nor a failure").count(),
-                1,
-                "a run that ended {name}, handed again at its head, was said twice: {log}"
+                (
+                    log.matches("came to neither a pass nor a failure").count(),
+                    world.built().len()
+                ),
+                (1, runs),
+                "a run that ended {name}, handed again at its head, was said twice, or \
+                 ran other than {runs} times: {log}"
             );
             // A round can clear the hold while the run waits, and a move
             // of main seen as a round begins hands nothing: the line
@@ -8278,6 +8693,10 @@ mod tests {
         );
     }
 
+    /// What a hold left unasked is said to wait on, where a round's run
+    /// isn't let go by what left it so.
+    const HANDS: &str = "; a round whose head isn't main's newest hands its run\n";
+
     #[test]
     fn a_hold_isnt_asked_of_again_where_no_run_can_be_handed_and_each_says_why() {
         let (state, world) = owed_unplaced("owed-leaves-no-head");
@@ -8287,7 +8706,7 @@ mod tests {
         };
         let said = said_once_given_up(&world, &state, |_| ());
         assert!(
-            said.contains(&format!("{UNASKED}main's head isn't known here yet;"))
+            said.contains(&format!("{UNASKED}main's head isn't known here yet{HANDS}"))
                 && !said.contains(ASKED_AGAIN),
             "a hold left unasked for want of main's head was left so in silence: {said}"
         );
@@ -8303,8 +8722,9 @@ mod tests {
             });
         });
         assert!(
-            said.contains(&format!("{UNASKED}a job for the test is in hand already;"))
-                && !said.contains(ASKED_AGAIN),
+            said.contains(&format!(
+                "{UNASKED}a job for the test is in hand already{HANDS}"
+            )) && !said.contains(ASKED_AGAIN),
             "a run was said to be handed where one for the test was in hand: {said}"
         );
 
@@ -8316,7 +8736,7 @@ mod tests {
         let said = said_once_given_up(&world, &state, |_| ());
         assert!(
             said.contains(&format!(
-                "{UNASKED}its hold names no head its test failed at;"
+                "{UNASKED}its hold names no head its test failed at{HANDS}"
             )) && !said.contains(ASKED_AGAIN),
             "a run that can only be let go was said to be handed: {said}"
         );

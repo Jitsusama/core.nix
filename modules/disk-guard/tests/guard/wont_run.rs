@@ -220,7 +220,7 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
     fs::remove_file(&link).unwrap();
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
     // Each try fails, the folder gone; the folder is back for one step
-    // just inside the span the try stands, which mustn't judge it.
+    // a second inside the span the try stands, which mustn't judge it.
     let spans = [60.0, 120.0, 240.0, 480.0, 960.0, 1800.0, 1800.0];
     let mut tried = 80.0;
     let mut inside = Vec::new();
@@ -232,7 +232,9 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
             _ = guard.status(start + seconds);
         }
         std::os::unix::fs::symlink(&cache, &link).unwrap();
-        guard.step(&after(start, tried + span), &CALM).unwrap();
+        guard
+            .step(&after(start, tried + 4.0 + span), &CALM)
+            .unwrap();
         inside.push(told(&home));
         fs::remove_file(&link).unwrap();
         tried += 5.0 + span;
@@ -253,6 +255,95 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
         ),
         "a hold that couldn't be judged wasn't tried at spans of {spans:?} seconds, each from \
          the step after its try, or a survey judged it"
+    );
+}
+
+/// A survey of other commands keeps how long a hold that can't be
+/// judged stands: each survey that rests what it didn't offer dropped
+/// what the status had judged, the span with it, so on a machine whose
+/// producers are heard through the day a folder on a mount that fails
+/// only by timing out was tried from a minute again after each. The
+/// status still judges at the survey's step, which may have changed
+/// what holds; a try that fails then stands twice as long as the last.
+#[test]
+fn a_survey_of_other_commands_keeps_how_long_an_unjudged_hold_stands() {
+    use disk_guard::config::Source;
+    use disk_guard::units::Span;
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("other")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    // A producer beside it, heard once what it watches says something.
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let tidied = home.root.join("tidied");
+    config.sources.insert(
+        "tidy".to_owned(),
+        Source::Producer {
+            command: crate::daemon::echo_ran(&tidied),
+            path: home.root.join("other"),
+            every: Some(Span(std::time::Duration::from_hours(6))),
+            from: None,
+            watch: vec![stamp.clone()],
+            leaves_files: false,
+            timeout: Span(std::time::Duration::from_secs(10)),
+        },
+    );
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    // Two surveys that take nothing rest the disk six hours, so no
+    // whole survey judges the command in what follows.
+    for seconds in [0.0, 70.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
+    fs::remove_file(&link).unwrap();
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    // Six tries fail, each at its span's end with the step after it,
+    // the last standing half an hour from 1970.
+    for seconds in [80.0, 145.0, 270.0, 515.0, 1000.0, 1965.0] {
+        for seconds in [seconds, seconds + 5.0] {
+            guard.step(&after(start, seconds), &CALM).unwrap();
+        }
+    }
+    // The other producer is heard an hour on from its run and surveyed,
+    // the folder still gone: the try at its survey's step fails too.
+    fs::write(&stamp, "a version").unwrap();
+    let before = runs(&tidied);
+    for seconds in [3700.0, 3705.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    let surveyed = runs(&tidied) - before;
+    // The folder back: a try from a minute again judged it by 3800.
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    guard.step(&after(start, 3800.0), &CALM).unwrap();
+    let inside = told(&home);
+    guard.step(&after(start, 5505.0), &CALM).unwrap();
+    let held = held_by(&kept);
+    assert_eq!(
+        (
+            (before, surveyed),
+            inside,
+            told(&home),
+            home.memory()["unrun_why"]["gc"].as_str()
+        ),
+        (
+            (1, 1),
+            Some(held.clone()),
+            Some(NO_KEEP_NOW.to_owned()),
+            Some(held.as_str())
+        ),
+        "a survey of another command began an unjudged hold's spans again, never ran, or \
+         the hold was never judged after it or was judged by a survey"
     );
 }
 

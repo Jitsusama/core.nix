@@ -4,7 +4,7 @@
 //! what they had just kept went, or a command ran over it.
 
 use super::Guard;
-use super::surveying::{what_a_keep_holds, why_held};
+use super::surveying::{held_where_it_points, what_a_keep_holds, why_held};
 use crate::keeps::{Keeps, Stamp};
 use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
@@ -100,9 +100,14 @@ impl<R> KeptNow<R> {
         // With nothing kept no folder is resolved, a pass taking
         // thousands of files.
         let (_, keeps) = self.read.as_ref().filter(|(_, keeps)| !keeps.is_empty())?;
-        folders
-            .iter()
-            .find_map(|folder| why_held(keeps, folder, *podman))
+        // What was offered is judged as its survey judged it, where it
+        // lies too; a command's folder by its name, where it points.
+        let (offered, named) = folders.split_first()?;
+        why_held(keeps, offered, *podman).or_else(|| {
+            named
+                .iter()
+                .find_map(|folder| held_where_it_points(keeps, folder, *podman))
+        })
     }
 }
 

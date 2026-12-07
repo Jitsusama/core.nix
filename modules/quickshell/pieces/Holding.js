@@ -66,9 +66,14 @@ function lookFiles(records) {
         .map(look => ({ file: `${look.id}.json`, text: JSON.stringify(look) }));
 }
 
-// How many things For You holds, of every kind.
-function count(holds) {
-    return holds.wanting.length + holds.toDo.length + holds.looks.length
+// How many things For You holds, of every kind, without the `out` of
+// them that sit inside rows Joel took out of For You (launcher/Now.qml's
+// takenOut), none where it isn't said. Never under none: the two are
+// read from the sources at different moments, so `out` may for a moment
+// count one already answered.
+function count(holds, out) {
+    const all = holds.wanting.length + holds.toDo.length + holds.looks.length
         + holds.given.length + holds.reopen.length + holds.notices.length
         + holds.joined.length;
+    return Math.max(0, all - (out ?? 0));
 }
