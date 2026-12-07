@@ -547,6 +547,9 @@ import ./host-checks.nix args
   # is the one it drives, and there is no pi-claude beside it. The Ask row
   # follows, on the machine's own login. A work machine has none of this.
   # The plan's model is said once, so naming another moves both pis to it.
+  # The provider's file is read as the check builds and never as it's
+  # evaluated: a built path read at evaluation is built there, inside
+  # every evaluation of the tree's checks after it moved.
   pi-runs-on-the-machines-plan =
     let
       onClaude = account (
@@ -568,21 +571,29 @@ import ./host-checks.nix args
         }
       );
       names = home: map lib.getName home.home.packages;
-      provider = onClaude.home.file.".pi/agent/extensions/claude-code".source;
-    in
-    holds "pi-runs-on-the-machines-plan"
-      "A machine's pi isn't on the plan it names, or a work machine's pi changed."
-      (
-        builtins.pathExists "${provider}/index.ts"
+      extension = ".pi/agent/extensions/claude-code";
+      message = "A machine's pi isn't on the plan it names, or a work machine's pi changed.";
+      planned =
+        onClaude.home.file ? ${extension}
         && onClaude.jitsusama.pi.settings.defaultProvider == "claude-code"
         && onClaude.jitsusama.pi.settings.defaultModel == "claude-sonnet-5"
         && onAnother.jitsusama.pi.settings.defaultModel == "a-model"
         && onClaude.home.sessionVariables ? PI_CLAUDE_CODE_COMMAND
         && !(lib.elem "pi-claude" (names onClaude))
         && onClaude.jitsusama.pi.ask.plan == "claude"
-        && !(onPi.home.file ? ".pi/agent/extensions/claude-code")
+        && !(onPi.home.file ? ${extension})
         && onPi.jitsusama.pi.settings.defaultProvider != "claude-code"
         && lib.elem "pi-claude" (names onPi)
-        && onPi.jitsusama.pi.ask.plan == "pi"
-      );
+        && onPi.jitsusama.pi.ask.plan == "pi";
+    in
+    if planned then
+      pkgs.runCommandLocal "pi-runs-on-the-machines-plan" { } ''
+        test -f ${onClaude.home.file.${extension}.source}/index.ts || {
+          echo ${lib.escapeShellArg message}
+          exit 1
+        }
+        touch $out
+      ''
+    else
+      holds "pi-runs-on-the-machines-plan" message false;
 }
