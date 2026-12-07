@@ -62,6 +62,13 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
         answered.contains("a harness goes onward to no machine"),
         "the node heard that the take asks for a passing: {answered}{ended}"
     );
+    // Our council 000150 (F1, F9, F25), 7 December 2026: the refusal
+    // is the same whichever word was said, so nothing told the rooms
+    // named from every room. The node's log says the word it heard.
+    assert!(
+        ended.contains(", to go onward to osprey, wren, by "),
+        "and heard the rooms it names, and no others: {ended}"
+    );
 }
 
 // KP0L6A a64e853f, 7 December 2026: the word went to every room in
@@ -73,7 +80,11 @@ fn a_take_asked_onward_to_all_says_so_to_its_node() {
     let (answered, ended) = asked_of_a_node(&["--onward-to-all"]);
     assert!(
         answered.contains("a harness goes onward to no machine"),
-        "the node heard that the take asks for a passing to every room: {answered}{ended}"
+        "the node heard that the take asks for a passing: {answered}{ended}"
+    );
+    assert!(
+        ended.contains(", to go onward to every room, by "),
+        "and heard that every room is meant, which only these words say: {ended}"
     );
 }
 
@@ -113,6 +124,28 @@ fn a_bare_onward_is_refused_where_it_is_typed_and_says_to_name_the_rooms() {
             "rooms named and every room are two words, and one take says one: {said}"
         );
     }
+}
+
+// Our council 000150 (F5, F27), 7 December 2026: `--onward` takes the
+// word after it as its rooms, so said before the machine it takes
+// the machine's name. The take then names no build it can read, and
+// ends where it is typed, before any node is asked: no node runs here.
+#[test]
+fn onward_said_before_the_machine_ends_where_it_is_typed() {
+    let home = tempfile::tempdir().expect("a home");
+    let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium";
+    let asked = mycelium(
+        home.path(),
+        &["take", "--onward", "tern", "mycelium", build],
+    )
+    .output()
+    .expect("a take is asked");
+    let said = String::from_utf8_lossy(&asked.stderr);
+    assert!(
+        !asked.status.success() && said.contains("invalid value") && said.contains("<KIND>"),
+        "it ends {} and says: {said}",
+        asked.status
+    );
 }
 
 /// What a take of a harness asked of a node with `word` after it is

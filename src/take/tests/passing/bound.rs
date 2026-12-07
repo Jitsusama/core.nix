@@ -495,3 +495,37 @@ fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
         "a name past the longest a machine's is, is none"
     );
 }
+
+// Our council 000150 (F4, F10), 7 December 2026: nothing held that a
+// link let go takes the rooms a take named with it, so a build
+// taken after it could have been read as asking for them.
+#[test]
+fn a_link_let_go_takes_the_rooms_a_take_named_with_it() {
+    let (tern, path) = about_to_take();
+    keep_word_of(&tern, &to(&path, &["wren"]));
+    let left = pointed::let_go(&tern.given.links).expect("the link is let go");
+    assert!(
+        left.is_empty() && !beside(&tern, NAMED),
+        "the word goes with the link it stood beside: {left:?}"
+    );
+}
+
+// Our council 000150 (F7, F11), 7 December 2026: the bounds were
+// tried one past each, and never at them.
+#[test]
+fn rooms_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse() {
+    let path = a_build().path;
+    let many: Vec<String> = (0..64).map(|room| format!("room-{room}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let longest = "r".repeat(64);
+    let spelled: &[&str] = &[longest.as_str(), "a-b_c.d", "Wren9"];
+    for rooms in [many.as_slice(), spelled] {
+        assert_eq!(
+            word::refused(&to(&path, rooms), false),
+            None,
+            "a take that names {} rooms, the longest in {} bytes",
+            rooms.len(),
+            rooms.iter().map(|room| room.len()).max().unwrap_or(0)
+        );
+    }
+}

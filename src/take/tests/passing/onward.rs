@@ -383,6 +383,28 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
     }
 }
 
+// Our council 000150, F12, 7 December 2026: and what a write that
+// ended early left under the name a word is written as first is
+// taken away by a pointing that fails, which nothing held.
+#[test]
+fn a_pointing_that_fails_takes_away_what_was_left_where_a_word_is_written_first() {
+    let tern = stood();
+    let path = tern.build("bbb-mycelium", true);
+    let was = tern.links().join("mycelium.was");
+    std::fs::create_dir_all(was.join("kept")).expect("a folder in the record's place");
+    let first = ".mycelium.onward-to.new";
+    std::fs::write(tern.links().join(first), "half a word").expect("half a word is left");
+
+    // A take of the one machine keeps no word, so nothing moves what
+    // was left into the word's place before the record is tried.
+    pointed::point(&tern.given.links, &path, None, (true, &Onward::No))
+        .expect_err("its record can't be written");
+    assert!(
+        !beside(&tern, first) && !beside(&tern, "mycelium.onward-to"),
+        "nothing is left that a later write would find in its way"
+    );
+}
+
 // Core's council 000138, F19, 7 December 2026, on the script that
 // starts a node: a word left with no build on trial was looked at by
 // nothing. A node from before the word leaves one under a take, and a
