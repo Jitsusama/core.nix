@@ -335,7 +335,8 @@ fn over_finding(
         |at| format!("back {}", picture.zone.clock(at, now)),
     );
     f.note = format!("{} of {}", whole(view.spent), whole(allowance));
-    f.dollars = view.spent - allowance;
+    // A cap its feed last read as refused may have fallen under since.
+    f.dollars = (view.spent - allowance).max(0.0);
     f.surprise = 3.0;
     f.cap = true;
     f.action = ask;

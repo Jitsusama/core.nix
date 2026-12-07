@@ -41,5 +41,7 @@
   the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
   every step, an ask answered meanwhile taken off once, the row back whole on a new ask or on
   u, a filter finding what it holds all the while, and the margin's in-tray saying that count
-  and dark at none
+  and dark at none; and Desktop standing there for a critical notice unread goes on d by
+  Clear It, out of For You at once and back among Now's own rows with nothing read, off For
+  You's count and the in-tray's, back on a critical notice that wasn't there or on u
 ''

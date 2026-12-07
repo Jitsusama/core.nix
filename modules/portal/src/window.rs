@@ -347,14 +347,14 @@ impl<Out: Write> Window<Out> {
                 // only while he does nothing else between: any other
                 // key of his, one the window does nothing with
                 // included, and the leader he presses before its n
-                // left out.
+                // or the bracket before its b left out.
                 // Nor is a command being typed anything else: `:bn`
                 // run again goes on as the leader's n pressed again.
                 let goes_on = does
                     .iter()
                     .any(|does| matches!(does, Does::Next | Does::Along { .. }));
                 let naming = matches!(self.modes.mode, Mode::Command(_));
-                if his && !goes_on && !naming && !self.modes.leads() {
+                if his && !goes_on && !naming && !self.modes.goes() {
                     self.passed.clear();
                 }
                 for does in does {
@@ -372,6 +372,7 @@ impl<Out: Write> Window<Out> {
                         Does::Next => self.next(),
                         Does::Along { back } => self.along(back),
                         Does::Named(said) => self.named(&said),
+                        Does::Complete { said, back } => self.completes(&said, back),
                     }
                 }
                 self.settled();
@@ -2065,10 +2066,51 @@ mod tests {
         runs(&mut opened, "b zebra");
         said_in_normal(&opened, "no word of the cells");
         assert_eq!(opened.asked(), [""; 0], "a name no cell has asked");
+        // Tab says the same where it finds none to write, and still
+        // writes one the node last told of.
+        opened.type_in(":b zebra");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b zebra", "no word of the cells");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(":b mir");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b MIRROR", "1 of 1");
     }
 
     #[test]
-    fn b_opens_the_cell_at_an_address_or_the_one_cell_a_name_fits() {
+    fn a_bracket_and_b_pressed_again_go_on_past_a_cell_that_can_t_be_opened() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("]b");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.hears_refused("NEARBY");
+        // The bracket is no other key of his between the two: the
+        // second goes on from the lanes to the mirror, as `:bn` run
+        // again does.
+        let later = Instant::now() + Duration::from_secs(2);
+        opened.struck_at(KeyCode::Char(']'), KeyModifiers::NONE, later);
+        opened.struck_at(KeyCode::Char('b'), KeyModifiers::NONE, later);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_refused("MIRROR");
+        // And the other bracket goes back from the mirror the same
+        // way, round to none: both others are refused.
+        let last = later + Duration::from_secs(2);
+        opened.struck_at(KeyCode::Char('['), KeyModifiers::NONE, last);
+        opened.struck_at(KeyCode::Char('b'), KeyModifiers::NONE, last);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a cell refused was asked for again"
+        );
+        said_in_normal(&opened, "no other cell can be opened");
+    }
+
+    /// A window with the keys its own, the node holding three cells
+    /// more than the gate and the mirror: two whose names begin alike,
+    /// and one whose name begins with a word the gate's ends with.
+    fn among_lanes() -> Opened {
         let mut opened = opened_in("echo ready; sleep 30", (60, 14));
         opened.until("ready");
         let more = [
@@ -2078,6 +2120,12 @@ mod tests {
         ];
         node_says(&mut opened, &more);
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened
+    }
+
+    #[test]
+    fn b_opens_the_cell_at_an_address_or_the_one_cell_a_name_fits() {
+        let mut opened = among_lanes();
         // A figure is a buffer's number to his hands, and no cell has
         // one: it opens no cell for having it in its name.
         runs(&mut opened, "b7");
@@ -2086,6 +2134,12 @@ mod tests {
         // An address, whatever its case.
         runs(&mut opened, "b nearby");
         asked_for_and_shown(&mut opened, "NEARBY");
+        // The one name that starts with what's said, though another
+        // holds it further in: Gate on a Room does.
+        runs(&mut opened, "b room");
+        asked_for_and_shown(&mut opened, "ROOM07");
+        runs(&mut opened, "b la");
+        said_in_normal(&opened, "more than one cell matches la");
         // A part of a name that no other cell's name holds.
         runs(&mut opened, "b builds");
         asked_for_and_shown(&mut opened, "MIRROR");
@@ -2109,6 +2163,90 @@ mod tests {
         // And Vim's name for the buffer he was in before this one.
         runs(&mut opened, "b#");
         asked_for_and_shown(&mut opened, "MIRROR");
+    }
+
+    /// Holds the command line to what's written on it and to what its
+    /// right says.
+    fn written_and_said(opened: &Opened, written: &str, said: &str) {
+        let line = &opened.rows()[13];
+        assert!(
+            line.contains(&format!(":{written}")) && line.trim_end().ends_with(said),
+            "{line:?} isn't :{written} with {said:?} at its right"
+        );
+    }
+
+    #[test]
+    fn tab_after_b_writes_each_cell_that_could_be_meant_and_return_opens_the_one_written() {
+        let mut opened = among_lanes();
+        // The cells whose names hold what's typed, by name, each
+        // written by its address with its name at the line's right.
+        opened.type_in(":b LA");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b LANES2", "Lanes \u{b7} 1 of 2");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Woven \u{b7} 2 of 2");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b LANES2", "Lanes \u{b7} 1 of 2");
+        opened.press(KeyCode::BackTab, KeyModifiers::SHIFT);
+        written_and_said(&opened, "b NEARBY", "lanes Are Woven \u{b7} 2 of 2");
+        assert_eq!(opened.asked(), [""; 0], "going through the cells asked");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        asked_for_and_shown(&mut opened, "NEARBY");
+        // An address begun is finished, whatever its case, and back
+        // from what's typed is the last that fits.
+        opened.type_in(":b mir");
+        opened.press(KeyCode::BackTab, KeyModifiers::SHIFT);
+        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 1 of 1");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // With nothing said every cell could be meant, the one shown
+        // among them.
+        opened.type_in(":b ");
+        opened.press(KeyCode::BackTab, KeyModifiers::SHIFT);
+        written_and_said(&opened, "b MIRROR", "The Mirror Builds \u{b7} 5 of 5");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // What no cell fits is said, and the line is left as typed.
+        opened.type_in(":b zebra");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b zebra", "no cell matches zebra");
+        opened.type_in("s");
+        written_and_said(&opened, "b zebras", "b opens");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // An address is begun from its start: letters from inside one
+        // are no part of a name.
+        opened.type_in(":b ate0");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b ate0", "no cell matches ate0");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // An address begun fits its cell though no name holds it.
+        opened.type_in(":b nea");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Woven \u{b7} 1 of 1");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // A cell whose address starts with what's typed comes before
+        // one whose name holds it, so Tab's first is the cell Return
+        // alone would open.
+        opened.type_in(":b room");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b ROOM07", "Room 7 Holds \u{b7} 1 of 2");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b GATE01", "Gate on a Room \u{b7} 2 of 2");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // And the cell at an address comes before one whose name
+        // holds that address, though by name it's the later.
+        node_says(&mut opened, &[says("HEIR01", "Heir of LANES2", "quiet")]);
+        opened.type_in(":b lanes2");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b LANES2", "Lanes \u{b7} 1 of 2");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Then a name that starts with what's typed, and last one
+        // that holds it further in, though by name that's the first.
+        opened.type_in(":b lanes");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b LANES2", "Lanes \u{b7} 1 of 3");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b NEARBY", "lanes Are Woven \u{b7} 2 of 3");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        written_and_said(&opened, "b HEIR01", "Heir of LANES2 \u{b7} 3 of 3");
     }
 
     #[test]

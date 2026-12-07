@@ -518,8 +518,9 @@ or launchd, and [`home.nix`][2] the account's.
   `disk-guard status` says it under `won't run`, for as long as the
   memory holds it: the log says it once, and a person asking why a
   command never runs reads the status. A keep's hold is judged again
-  for the status whenever the keeps file or the memory's reasons
-  change, since a keep is let go between surveys hours apart: a
+  for the status whenever the keeps file or what the memory says of
+  that command changes, since a keep is let go between surveys hours
+  apart: a
   command no keep holds any more says so, and that it waits for its
   next survey, which alone runs it, and one another holds names that
   one. The keeps are read and resolved only then, a status being made
@@ -529,15 +530,18 @@ or launchd, and [`home.nix`][2] the account's.
   word, which is no answer, so it is judged again a minute on, and
   twice as long on after each try in a row that can't, up to half an
   hour, since a mount that fails only by timing out stalls the step
-  that tries it. Each
+  that tries it; a wall clock set back counts that span again from
+  the step that finds it so. Each
   survey that says why a command is unoffered drops what the status
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. It keeps how long a hold that
-  couldn't be judged stood, so the try at its step, failing, stands
-  twice as long: each survey of other commands began the tries from
-  a minute again. A kept folder's name is said
+  pointed elsewhere stood past it. A hold that couldn't be judged is
+  left as it stands, what's told of it being the memory's word, which
+  such a survey leaves: tried at every survey's step, a folder on a
+  mount that fails by timing out stalled each one, and stood twice as
+  long after each however little of its span it had waited. A kept
+  folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal
@@ -784,7 +788,12 @@ or launchd, and [`home.nix`][2] the account's.
   until the last has rested nine times its own length, a rest a restart
   keeps, so listing takes at most a tenth of its time. Its length counts
   at most the half hour a listing may run, since it is heard only at the
-  step after it ends, and a pass between may have taken hours. A listing
+  step after it ends, and a pass between may have taken hours. The one
+  listing that owes no rest is one under way while generations expired,
+  which may have begun before what they kept was garbage: once it's kept
+  the next begins at once. On 7 December the next rested nine times the
+  first one's length while a pass reached with the first, freed nothing
+  and rested the store six hours. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without

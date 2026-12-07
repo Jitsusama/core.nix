@@ -1498,10 +1498,12 @@ pub fn round_beside(
             // Its merge was found as it failed, above. A held test's
             // failure was written to its hold or owed as it was heard
             // (`Breaking::heard`); asked again here, a write that
-            // failed then ends the round.
+            // failed then ends the round. The hold is read as it
+            // stands now: a settle can make one after its test was
+            // heard, and the holds the round began with missed it.
             Outcome::Failed => {
                 failed = true;
-                if on_hold(test) {
+                if state.hold_of(test).is_some() {
                     failed_while_held(state, settler, test, &head)?;
                 }
             }
@@ -1582,10 +1584,11 @@ fn looks_on(done: &AtomicBool, settler: &Settler) -> bool {
 /// hold cleared, as a round clears one: a check the look held and a
 /// plain revert then mended builds at the next round's head what it built
 /// at the round's base, so no round runs it, and one that fails there
-/// again has that written to its hold (`failed_again`). It gives the
-/// head it looked at, or none when there was nothing new, it was held, a
-/// check wasn't taken, or a settle was writing the hold, so the next
-/// look asks again from the same base.
+/// again has that written to its hold, or owed, as a round's does
+/// (`failed_while_held`). It gives the head it looked at, or none when
+/// there was nothing new, it was held, a check wasn't taken, or a settle
+/// was writing a hold its pass would clear, so the next look asks again
+/// from the same base.
 pub fn quick_beside(
     world: &dyn World,
     state: &State,
@@ -1628,12 +1631,14 @@ pub fn quick_beside(
                 let how = format!("passes again at {}", short(&head));
                 settler.write_unless_busy(|| settler.clear(check, &head, &how))
             }
+            // Written to its hold or owed as it was heard
+            // (`Breaking::heard`), so the look has nothing to ask again
+            // for. Until 7 December it owed the failure a second time
+            // here, said a second line, and kept its base. Asked again
+            // here, a write that failed then ends the look.
             Outcome::Failed => {
-                let wrote = settler.write_unless_busy(|| settler.failed_again(check, &head));
-                if wrote.is_none() {
-                    settler.owe(check, &head);
-                }
-                wrote
+                failed_while_held(state, settler, check, &head)?;
+                continue;
             }
             _ => continue,
         };
@@ -1641,7 +1646,7 @@ pub fn quick_beside(
         // or more, and the look would wait on it with main unwatched. A
         // net that leaves takes no write either. The look goes on to the
         // held checks after this one: ended here, it left a later one's
-        // failure neither written nor owed.
+        // failure unasked of.
         let Some(wrote) = wrote else {
             state.say(&format!(
                 "the hold can't be written now, as a settle writes it or the net leaves, so \
@@ -2047,11 +2052,13 @@ fn failed_while_held(
     test: &str,
     head: &str,
 ) -> Result<(), String> {
-    // Heard before, as the test ended or in its run before the rest,
-    // and written then: nothing is owed for it.
+    // The hold says already that its test last failed here: heard
+    // before, as the test ended or in its run before the rest, and
+    // written then, or the hold was made at this head. Nothing is owed
+    // for it.
     if state
         .hold_of(test)
-        .is_some_and(|hold| hold["fails_at"] == head)
+        .is_some_and(|hold| last_failed(&hold) == Some(head))
     {
         return Ok(());
     }
@@ -7064,9 +7071,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_failure_a_look_left_unwritten_is_written_by_the_next_that_may_write() {
-        let state = state("quick-busy-owed");
+    /// A hold on check-c made at q, a look last at q, and a world at r
+    /// where check-c fails twice.
+    fn check_c_held_fails_at_r(name: &str) -> (Scratch, Stand) {
+        let state = state(name);
         state.set_heads("h", "h").unwrap();
         state.set_quick("q").unwrap();
         state
@@ -7079,9 +7087,40 @@ mod tests {
             ..Stand::default()
         }
         .exits("r", "check-c", &[1, 1]);
+        (state, world)
+    }
+
+    #[test]
+    fn a_look_that_owes_a_held_checks_failure_says_so_once_and_moves_on() {
+        // The look owed a held check's failure as it heard it, and said
+        // so. Its own end then owed it again with a second line, and
+        // asked again from the same base for a failure already kept.
+        let (state, world) = check_c_held_fails_at_r("quick-owes-once");
         let settler = Settler::new(&world, &state);
         let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
-        assert_eq!(looked, Ok(None), "a look that couldn't write kept its head");
+        let log = said(&state);
+        assert_eq!(
+            (
+                looked,
+                log.matches("that check-c failed again at r is kept")
+                    .count(),
+                log.matches("what check-c did at r").count()
+            ),
+            (Ok(Some("r".into())), 1, 0),
+            "a look said twice that a held check's failure is kept, or asks again for it: {log}"
+        );
+    }
+
+    #[test]
+    fn a_failure_a_look_left_unwritten_is_written_by_the_next_that_may_write() {
+        let (state, world) = check_c_held_fails_at_r("quick-busy-owed");
+        let settler = Settler::new(&world, &state);
+        let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
+        assert_eq!(
+            looked,
+            Ok(Some("r".into())),
+            "a look that owed a failure asks again for it"
+        );
         assert_eq!(
             state.hold().map(|hold| hold["fails_at"].clone()),
             Some(Value::Null),
@@ -7123,8 +7162,8 @@ mod tests {
         let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
         assert_eq!(
             (looked, state.quick()),
-            (Ok(None), Some("q".into())),
-            "a look that couldn't write kept its head"
+            (Ok(Some("r".into())), Some("r".into())),
+            "a look that owed two failures asks again for them"
         );
         assert_eq!(settler.write_unless_busy(|| ()), Some(()));
         let marks: Vec<Value> = state
@@ -7475,6 +7514,212 @@ mod tests {
             kept_heard_twice("round-written-once", true),
             (0, Vec::new()),
             "a failure the hold says already was said as kept, or owed again"
+        );
+    }
+
+    #[test]
+    fn a_failure_at_the_head_its_hold_was_made_at_is_owed_nothing() {
+        // A hold made at k says its test failed there, though it names
+        // no later failure: met again at k while a settle writes, that
+        // was owed and said as kept.
+        let (state, world) = held_since_m("round-held-at-this-head");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "k" });
+        state.set_hold(&hold).unwrap();
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || {
+            failed_while_held(&state, &settler, "vm-a", "k").unwrap();
+        });
+        assert_eq!(
+            (said(&state).matches("is kept").count(), owed(&state)),
+            (0, Vec::new()),
+            "a failure at the head its hold was made at was said as kept, or owed"
+        );
+    }
+
+    #[test]
+    fn a_failure_owed_as_heard_is_written_as_the_round_ends_once_the_write_is_free() {
+        // The write was taken as the round heard vm-a fail, and free
+        // again by the round's end: asked again there, the failure is
+        // written then and waits on no later write of the hold.
+        let state = state("round-end-asks-again").at_once(1);
+        let freed = FreedOnceOwed::new(&state, "vm-a");
+        let world = untaken_before_the_rest(&state, "vm-a vm-b", Some(freed.waits()));
+        let settler = Settler::new(&world, &state);
+        let round = freed.around(&settler, || round_beside(&world, &state, "s", &settler));
+        assert_eq!(
+            (
+                round,
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                owed(&state)
+            ),
+            (Ok(Round::Failed("k".into())), Some(json!("k")), Vec::new()),
+            "a failure owed as it was heard waited past its round's end to be written: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_failure_a_look_owed_as_heard_is_written_as_the_look_ends_once_the_write_is_free() {
+        let (state, world) = check_c_held_fails_at_r("quick-end-asks-again");
+        let state = state.at_once(1);
+        let freed = FreedOnceOwed::new(&state, "check-c");
+        let world = Stand {
+            changed: changed("check-c check-d"),
+            as_it_builds: Some(freed.waits()),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let looked = freed.around(&settler, || quick_beside(&world, &state, &settler));
+        assert_eq!(
+            (
+                looked,
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                owed(&state)
+            ),
+            (Ok(Some("r".into())), Some(json!("r")), Vec::new()),
+            "a failure owed as it was heard waited past its look's end to be written: {}",
+            said(&state)
+        );
+    }
+
+    /// A settle that holds the hold's write until a failure of `test`
+    /// is owed, and the wait a build after that makes for it to let
+    /// go: what hears the failure finds the write taken, and what comes
+    /// after the next build finds it free. The tests run one at a time.
+    struct FreedOnceOwed {
+        kept: std::path::PathBuf,
+        test: &'static str,
+        gone: std::sync::Arc<AtomicBool>,
+    }
+
+    impl FreedOnceOwed {
+        fn new(state: &State, test: &'static str) -> Self {
+            Self {
+                kept: state.root.join("unwritten.json"),
+                test,
+                gone: std::sync::Arc::default(),
+            }
+        }
+
+        /// Whether the state whose owed failures `kept` holds owes one
+        /// of `test`.
+        fn owes(kept: &Path, test: &str) -> bool {
+            fs::read_to_string(kept).is_ok_and(|kept| kept.contains(test))
+        }
+
+        /// What the world runs as each build begins: nothing until the
+        /// failure is owed, and from then a wait for the settle to let
+        /// the write go, ten seconds at most.
+        fn waits(&self) -> Box<dyn Fn() + Send + Sync> {
+            let (kept, test) = (self.kept.clone(), self.test);
+            let gone = std::sync::Arc::clone(&self.gone);
+            Box::new(move || {
+                let until = Instant::now() + Duration::from_secs(10);
+                while Self::owes(&kept, test)
+                    && !gone.load(Ordering::SeqCst)
+                    && Instant::now() < until
+                {
+                    // The settle's leaving wakes nothing here, so it
+                    // is asked each millisecond.
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            })
+        }
+
+        /// Run `asked` with the settle holding the write, which it lets
+        /// go once the failure is owed, or after ten seconds, so a case
+        /// that owes nothing fails by what was written and doesn't hang.
+        fn around<R>(&self, settler: &Settler, asked: impl FnOnce() -> R) -> R {
+            let (holds, held) = std::sync::mpsc::channel();
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    settler.write(|| {
+                        holds.send(()).unwrap();
+                        let until = Instant::now() + Duration::from_secs(10);
+                        while !Self::owes(&self.kept, self.test) && Instant::now() < until {
+                            // The file's change wakes nothing, so it is
+                            // read each millisecond.
+                            std::thread::sleep(Duration::from_millis(1));
+                        }
+                    });
+                    self.gone.store(true, Ordering::SeqCst);
+                });
+                held.recv().unwrap();
+                asked()
+            })
+        }
+    }
+
+    #[test]
+    fn a_held_test_main_lists_since_its_round_began_has_its_failure_kept() {
+        // Listed at main's newest head and not at the round's, a held
+        // test that fails with the round's others is filed as failing
+        // in quarantine as the round ends, which asks nothing of its
+        // hold: only what hears the test end keeps the failure.
+        let state = state("held-listed-since");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let mut exits = vec![UNSENT; SENDS as usize];
+        exits.extend([1, 1]);
+        let world = Stand {
+            head: "n".into(),
+            merges: names("m h"),
+            changed: changed("vm-a"),
+            listed_since: names("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &exits);
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            (
+                round,
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                findings(&state)[0]["kind"].clone()
+            ),
+            (
+                Ok(Round::Passed("h".into())),
+                Some(json!("h")),
+                json!("failed-in-quarantine")
+            ),
+            "a held test main lists since didn't have its failure at h kept: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_hold_made_after_its_test_was_heard_is_written_as_the_round_ends() {
+        // A settle of an earlier round's search can make a hold after
+        // this round heard its test fail and before the round ends: the
+        // round asked only of the holds it began with, so the failure
+        // at its head was written nowhere.
+        let state = state("round-hold-made-after").at_once(1);
+        let file = state.root.join("hold.json");
+        let made = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        let builds = std::sync::atomic::AtomicUsize::new(0);
+        // vm-a's two runs come first, so the third build is vm-b's.
+        let makes = move || {
+            if builds.fetch_add(1, Ordering::SeqCst) == 2 {
+                fs::write(&file, made.to_string()).unwrap();
+            }
+        };
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a vm-b"),
+            as_it_builds: Some(Box::new(makes)),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            (round, state.hold().map(|hold| hold["fails_at"].clone())),
+            (Ok(Round::Failed("k".into())), Some(json!("k"))),
+            "a failure at k wasn't written to a hold made after it was heard: {}",
+            said(&state)
         );
     }
 
