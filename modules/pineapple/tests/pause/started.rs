@@ -15,13 +15,20 @@ use super::{Machine, asked_with, machine, plan, resumed, scratch, tend};
 /// once cadence-day.timer is gone.
 const ALL: &str = "systemctl --user start -- cadence.timer cadence-day.timer pain-hear.timer";
 const REST: &str = "systemctl --user start -- cadence.timer pain-hear.timer";
-/// What is left of a resume that started none of the three; what Joel
-/// is told of one that undid everything, and of one that couldn't start
-/// agents' timers.
+/// The three as a line names them; what is left of a resume that
+/// started none of them; and what Joel is told of one that undid
+/// everything.
+const THREE: &str = "cadence.timer, cadence-day.timer, pain-hear.timer";
 const EVERY: &str = "cadence.timer, cadence-day.timer, pain-hear.timer stopped";
 const RESUMED: &str = "resuming every session on here and mac";
-const UNSTARTED: &str = "resuming every session on here and mac; here couldn't start agents' \
-                         timers: refused here, tried again each minute";
+
+/// What Joel is told of a resume that couldn't start `timers`, for
+/// `why`.
+fn unstarted(timers: &str, why: &str) -> String {
+    format!(
+        "{RESUMED}; here couldn't start agents' timers {timers}: {why}, tried again each minute"
+    )
+}
 
 /// A machine whose stop stopped three of agents' timers, resumed since,
 /// in a state folder named `name`.
@@ -78,15 +85,13 @@ fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
     assert_eq!(
         undone(&state, &mut here),
         (
-            "resuming every session on here and mac; here couldn't start agents' timers: \
-             cadence-day.timer is masked, tried again each minute"
-                .to_owned(),
+            unstarted("cadence-day.timer", "cadence-day.timer is masked"),
             vec![ALL.to_owned(), LAST.to_owned()]
         ),
         "the timer systemd won't start fails the start of them all, as the gone one \
          does, so the one it will is asked started once more without either, and Joel \
-         is told what systemd says of the masked one, not what the start said of the \
-         gone one"
+         is told the masked one by name with what systemd says of it, not what the \
+         start said of the gone one"
     );
     assert_eq!(
         (here.timers.as_slice(), pause::left(&state)),
@@ -126,10 +131,10 @@ fn each_timer_systemd_hasnt_loaded_is_told_with_what_its_unit_is() {
     assert_eq!(
         undone(&state, &mut here),
         (
-            "resuming every session on here and mac; here couldn't start agents' timers: \
-             cadence.timer is masked, cadence-day.timer is bad-setting, tried again each \
-             minute"
-                .to_owned(),
+            unstarted(
+                "cadence.timer, cadence-day.timer",
+                "cadence.timer is masked, cadence-day.timer is bad-setting"
+            ),
             vec![
                 ALL.to_owned(),
                 "systemctl --user start -- pain-hear.timer".to_owned()
@@ -172,9 +177,12 @@ fn only_the_timers_still_left_to_start_keep_a_resume_unfinished() {
     here.refusing = Some("start -- cadence.timer pain-hear.timer");
     assert_eq!(
         undone(&state, &mut here),
-        (UNSTARTED.to_owned(), vec![ALL.to_owned(), REST.to_owned()]),
-        "where the start of the rest is refused, Joel is told why that was, not what \
-         was said of the timer that is gone"
+        (
+            unstarted("cadence.timer, pain-hear.timer", "refused here"),
+            vec![ALL.to_owned(), REST.to_owned()]
+        ),
+        "where the start of the rest is refused, Joel is told the two left and why that \
+         was, not what was said of the timer that is gone"
     );
     assert_eq!(
         pause::left(&state),
@@ -198,7 +206,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
     // what Joel is told, what is left, and how many times systemd is
     // asked to start and to show the timers.
     type Staged = fn(&mut Machine);
-    type Came = (&'static str, &'static [&'static str], (usize, usize));
+    type Came = (String, &'static [&'static str], (usize, usize));
     let rows: [(&str, Staged, Came); 6] = [
         (
             "start-running-already",
@@ -206,9 +214,13 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 let ran = ["cadence.timer", "cadence-day.timer", "pain-hear.timer"];
                 here.timers.extend(ran.map(str::to_owned));
             },
-            (RESUMED, &[], (1, 1)),
+            (RESUMED.to_owned(), &[], (1, 1)),
         ),
-        ("start-all-refused", |_| {}, (UNSTARTED, &[EVERY], (1, 1))),
+        (
+            "start-all-refused",
+            |_| {},
+            (unstarted(THREE, "refused here"), &[EVERY], (1, 1)),
+        ),
         (
             "start-unshown",
             |here| {
@@ -216,12 +228,20 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 here.unshown.push("pain-hear.timer");
                 here.timers.push("cadence-day.timer".to_owned());
             },
-            (UNSTARTED, &["pain-hear.timer stopped"], (2, 1)),
+            (
+                unstarted("pain-hear.timer", "refused here"),
+                &["pain-hear.timer stopped"],
+                (2, 1),
+            ),
         ),
         (
             "start-unloaded-rest-refused",
             |here| here.unloaded.push(("cadence-day.timer", "bad-setting")),
-            (UNSTARTED, &[EVERY], (2, 1)),
+            (
+                unstarted(THREE, "refused here, and cadence-day.timer is bad-setting"),
+                &[EVERY],
+                (2, 1),
+            ),
         ),
         (
             "start-show-refused",
@@ -233,9 +253,11 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 here.refusing = Some("--user show");
             },
             (
-                "resuming every session on here and mac; here couldn't start agents' \
-                 timers: Failed to enqueue jobs: Unit cadence-day.timer not found. (exit \
-                 status: 5), tried again each minute",
+                unstarted(
+                    THREE,
+                    "Failed to enqueue jobs: Unit cadence-day.timer not found. (exit status: \
+                     5), and systemd wouldn't show which are left: refused here",
+                ),
                 &[EVERY],
                 (1, 1),
             ),
@@ -243,12 +265,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         (
             "start-unanswered",
             |here| here.refusal = Some("no answer in 6 s"),
-            (
-                "resuming every session on here and mac; here couldn't start agents' \
-                 timers: no answer in 6 s, tried again each minute",
-                &[EVERY],
-                (1, 0),
-            ),
+            (unstarted(THREE, "no answer in 6 s"), &[EVERY], (1, 0)),
         ),
     ];
     for (name, staged, (told, left, asked)) in rows {
@@ -258,7 +275,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         let (said, starts) = undone(&state, &mut here);
         let shows = asked_with(&here, "systemctl --user show").len();
         assert_eq!(
-            (said.as_str(), pause::left(&state), (starts.len(), shows)),
+            (said, pause::left(&state), (starts.len(), shows)),
             (
                 told,
                 left.iter().map(|one| (*one).to_owned()).collect::<Vec<_>>(),
@@ -266,8 +283,10 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
             ),
             "{name}: a timer that runs already or is gone has nothing left to start; \
              one systemd says nothing of is still left; where the start of the rest is \
-             refused one systemd hasn't loaded is left with them; and where it won't \
-             say of any, or gave the start no answer and so isn't asked, every one is"
+             refused one systemd hasn't loaded is left with them, and what its unit \
+             is is told beside why; where it won't say of any every one is, and why says \
+             it wouldn't show them; and where it gave the start no answer and so isn't \
+             asked, every one is. Each line names the timers left"
         );
         let _ = fs::remove_dir_all(&state);
     }

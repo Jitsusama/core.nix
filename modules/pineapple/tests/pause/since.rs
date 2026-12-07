@@ -425,7 +425,8 @@ fn systemd_that_refuses_every_ask_has_each_told_and_nothing_said_paused() {
                 WORK_UNLISTED,
                 TIMERS_UNLISTED,
                 "couldn't stop agents' timers cadence.timer, cadence-day.timer: refused \
-                 here; they are stopped again at each look",
+                 here, and systemd wouldn't show which are left: refused here; they are \
+                 stopped again at each look",
                 unfrozen.as_str()
             ]
         ),
