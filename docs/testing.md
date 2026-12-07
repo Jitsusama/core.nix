@@ -268,9 +268,9 @@ instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
 pass of its own, where a gate goes in the tree asked from or a run
 `ready` started at the head goes on or didn't pass, where `needs`
-wasn't heard or named a VM test for a head
-behind main that the merge builds otherwise than the head does or
-that nix didn't answer for, where
+wasn't heard or named a VM test that nix didn't answer for, or one
+the merge builds otherwise than the head does, for a head more than
+ninety minutes behind main, where
 main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
 change took a path away, which a file main moved may name, or where the
 run named a check nix can't be handed. Where a nix file is among those
@@ -287,7 +287,13 @@ for a pass there of each VM test `needs` named, as any head is, and what
 the earlier pass named is built all the same. So is a head behind main
 where nix gives each such test, at what the head lands as, the very
 derivation it has at the head: nothing main moved reaches it, so its pass
-at the head stands. A VM test main has since made read the change is not
+at the head stands. Where main's moves do reach one, its pass at the head
+stands all the same while the head is no more than ninety minutes behind
+main, counted from the first merge main made that the head lacks: a test
+of 26 minutes can't pass at the main of the minute while main moves every
+few, so the net runs it after the merge and holds a merge it fails at.
+Past ninety minutes it runs again at a head that holds main. A VM test
+main has since made read the change is not
 among those `needs` named there, and the net runs it after the merge, as
 for a head that named none. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
