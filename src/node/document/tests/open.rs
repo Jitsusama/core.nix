@@ -4,6 +4,9 @@
 //! nothing else a document says. The journey, a document shaped like a
 //! token and all of a quest that keeps its documents home stay unsaid.
 
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+
 use serde_json::{Value, json};
 
 use super::super::Documents;
@@ -149,10 +152,10 @@ fn past_the_most_a_view_says_the_rest_is_counted_and_no_later_document_is_read()
     let said = document(&view, "README.md");
     let items = said["items"].as_array().expect("its items").len();
     let dropped = said["dropped"].as_u64().expect("a count");
-    assert!(
-        (300..600).contains(&items),
-        "some 96 KiB of items are said: {items}"
-    );
+    // Each item counts its 160 letters said, the 22 of the heading
+    // over it and 64 for the words the wire says it in: 246 of the
+    // view's 96 KiB.
+    assert_eq!(items, 96 * 1024 / 246, "96 KiB of items are said");
     assert_eq!(
         u64::try_from(items).expect("a count") + dropped,
         700,
@@ -209,7 +212,8 @@ fn an_item_is_its_own_first_line_nested_or_cut_and_none_in_a_fence_still_open() 
         "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---\n\
          # Hover Over the Field\n\n## Steps\n\n- [x] lift\n- [ ] hold\n  steady, a while\n  \
          - [ ] a nested step\n- [ ] turn\n\n~~~~\n- [ ] in a fence\n~~~\n- [ ] in it still\n\
-         ~~~~\n\n### Later\n\n- [ ] land\n\n  apart from it\n- [ ] {long}\n"
+         ~~~~\n\n### Later\n\n- [ ] land\n\n  apart from it\n- [ ] {long}\n\n\
+         ```sh``` is code in a line\n- [ ] after it\n"
     );
     let (_dir, documents) = kept("---\nstatus: active\n---\n", plan);
     let view = open_view(&documents);
@@ -223,6 +227,7 @@ fn an_item_is_its_own_first_line_nested_or_cut_and_none_in_a_fence_still_open() 
             {"line": 14, "heading": "Steps", "text": "- [ ] turn", "cut": false},
             {"line": 24, "heading": "Later", "text": "- [ ] land", "cut": false},
             {"line": 27, "heading": "Later", "text": cut, "cut": true},
+            {"line": 30, "heading": "Later", "text": "- [ ] after it", "cut": false},
         ]),
         "no ticked item, no line under one and none in the fence: {said}"
     );
@@ -290,6 +295,32 @@ fn a_summary_is_one_paragraph_under_its_heading_cut_and_none_where_none_is_said(
     let long = summary_of(&format!("## Summary\n\n{}\n", "word ".repeat(600)));
     let said = long.as_str().expect("a long one is said, cut");
     assert_eq!(said.chars().count(), 600, "cut to the most: {said}");
+}
+
+// Our council 000099: one document that couldn't be read failed the
+// whole view. Our council 000101: nothing held the mend, and one that
+// isn't text went unsaid with nothing saying the view was short.
+#[test]
+fn a_document_that_cant_be_read_fails_no_view_which_says_more_stands_open() {
+    let short = |documents: &Documents| {
+        let view = open_view(documents);
+        let names: Vec<&str> = (view["documents"].as_array().into_iter().flatten())
+            .filter_map(|document| document["name"].as_str())
+            .collect();
+        assert_eq!(names, ["README.md"], "the rest is said: {view}");
+        assert_eq!(view["more"], json!(true), "and that more stands open");
+    };
+    let (_dir, documents) = kept("---\nstatus: active\n---\n", "- [ ] hold\n\0");
+    short(&documents);
+
+    if rustix::process::geteuid().is_root() {
+        // Nothing is closed to root.
+        return;
+    }
+    let (dir, documents) = kept("---\nstatus: active\n---\n", "- [ ] hold\n");
+    let plan = dir.path().join(KESTRL).join(PLAN);
+    fs::set_permissions(&plan, fs::Permissions::from_mode(0o000)).expect("closed");
+    short(&documents);
 }
 
 // Our council 000099: a quest of more documents than its record names
