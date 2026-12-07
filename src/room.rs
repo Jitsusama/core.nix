@@ -903,6 +903,37 @@ mod tests {
         assert_eq!(older.over, None, "as does nothing said in its place");
     }
 
+    // A later queue may name a limit this build doesn't know, and read
+    // strictly in another machine's word that cost a reader the
+    // machine, and with it every machine in the answer.
+    #[test]
+    fn a_limit_unknown_here_in_a_room_said_is_left_out_and_the_rest_read() {
+        let room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
+        let mut later = serde_json::to_value(&room).expect("a room is json");
+        later["over"] = serde_json::json!(["disk", "cpu", 7, "disk"]);
+        let read = serde_json::from_value::<Room>(later)
+            .map(|room| room.over)
+            .map_err(|refused| refused.to_string());
+        assert_eq!(
+            read,
+            Ok(Some(vec![Limit::Cpu])),
+            "the limit known here is kept"
+        );
+        let told: Vec<String> = (crate::lines::said().into_iter())
+            .filter(|line| line.contains("a limit a room is past"))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                "a limit a room is past was said as `disk`, which this build doesn't know and \
+                 is left out, so the room reads as under it",
+                "a limit a room is past was said as a number, which this build doesn't know \
+                 and is left out, so the room reads as under it",
+            ],
+            "and each left out is said once"
+        );
+    }
+
     #[test]
     fn a_rooms_verdict_on_saturation_crosses_the_wire_only_when_said() {
         let mut room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");

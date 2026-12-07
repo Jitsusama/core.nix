@@ -2224,6 +2224,96 @@ mod tests {
         }
     }
 
+    // A later build may name a kind of accelerator this one doesn't
+    // know, and read strictly that cost a reader the machine, and with
+    // it every machine in the answer, as an unknown state did.
+    #[test]
+    fn a_kind_of_accelerator_unknown_here_is_left_out_and_the_rest_read() {
+        let mut machine = in_state("kestrel", "ready".into());
+        machine["accelerators"] = serde_json::json!([
+            {"kind": "gpu", "driver": "xe"},
+            {"kind": "tpu", "driver": "tensor"},
+            {"kind": "npu", "driver": "intel_vpu"},
+            {"kind": "tpu", "driver": "tensor"},
+        ]);
+        let read = serde_json::from_value::<Machine>(machine)
+            .map(|machine| machine.accelerators)
+            .map_err(|refused| refused.to_string());
+        let known = |kind, driver: &str| Accelerator {
+            kind,
+            driver: driver.to_owned(),
+        };
+        assert_eq!(
+            read,
+            Ok(Some(vec![
+                known(AcceleratorKind::Gpu, "xe"),
+                known(AcceleratorKind::Npu, "intel_vpu"),
+            ])),
+            "those of a kind known here are kept, in their order"
+        );
+        assert_eq!(
+            lines_with("accelerator"),
+            [
+                "an accelerator's kind was said as `tpu`, which this build doesn't know and \
+                 is left out"
+            ],
+            "and the one left out is said, once however many are"
+        );
+    }
+
+    #[test]
+    fn whom_a_machine_is_held_for_in_a_word_unknown_here_reads_as_booked() {
+        for (said, shown) in [
+            (serde_json::json!("people"), "`people`"),
+            (serde_json::json!(3), "a number"),
+            (serde_json::Value::Null, "nothing"),
+        ] {
+            let mut machine = in_state("kestrel", "ready".into());
+            machine["held_for"] = said;
+            let read = serde_json::from_value::<Machine>(machine)
+                .map(|machine| machine.held_for)
+                .map_err(|refused| refused.to_string());
+            assert_eq!(read, Ok(HeldFor::AsBooked), "said as {shown}");
+            let told = lines_with(&format!("held for was said as {shown},"));
+            assert_eq!(
+                told,
+                [format!(
+                    "whom a machine is held for was said as {shown}, which this build \
+                     doesn't know and reads as held as it is booked"
+                )],
+                "and said in the log"
+            );
+        }
+    }
+
+    // The read of 7 December, a program's of the line its node
+    // answers, with each word a later node may say in a machine.
+    #[test]
+    fn a_programs_read_of_its_nodes_machines_passes_each_word_unknown_here() {
+        let mut later = in_state("osprey", "ready".into());
+        later["held_for"] = "people".into();
+        later["accelerators"] = serde_json::json!([{"kind": "tpu", "driver": "tensor"}]);
+        later["room"] = serde_json::json!({
+            "said_at": "2026-12-07T11:00:00Z",
+            "memory_available": 8_589_934_592_u64,
+            "pressure": {"cpu": 1.0, "memory": 0.0, "io": 0.0},
+            "takes": {"builds": 1, "vm_tests": 0},
+            "over": ["disk"],
+        });
+        let line = serde_json::json!({"Ok": {"Machines": [
+            in_state("kestrel", "ready".into()),
+            later,
+        ]}})
+        .to_string();
+        let names: Vec<String> = match serde_json::from_str(&line) {
+            Ok(crate::wire::Answer::Ok(crate::wire::Response::Machines(machines))) => {
+                machines.into_iter().map(|one| one.name).collect()
+            }
+            other => panic!("the answer reads as no machines: {other:?}"),
+        };
+        assert_eq!(names, ["kestrel", "osprey"], "each machine reads");
+    }
+
     #[test]
     fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
