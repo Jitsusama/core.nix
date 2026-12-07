@@ -11590,13 +11590,15 @@ whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. So an edit meant to
 stop a hand that leaves the file unread, or the machine named
-twice, stops it only at that lapse: 25 minutes past the last hand
-while a link reaches the machine, and up to a day where none does
-(below). The lender's log says `MACHINE is handed nothing new, and
-what it holds stands until it lapses: WHY` where that link's last
-word handed a budget, and `MACHINE is handed nothing, and nothing it
-may hold is taken back: WHY` after a take-back or before the link
-said anything, since the machine may then hold none, or what
+twice, stops it only at that lapse: 25 minutes past the later of
+the last hand and of when no link was last seen to reach the
+machine, and up to a day where none reaches it (below). The
+lender's log says `MACHINE is handed nothing new, and what it holds
+stands until it lapses: WHY` where that link's last word handed a
+budget less than 25 minutes before, and `MACHINE is handed nothing,
+and nothing it may hold is taken back: WHY` after a take-back,
+before the link said anything, or once those 25 minutes are out,
+since the machine may then hold none, or what
 another link handed it. `mycelium lend cut` takes it back at the
 next look whatever the file says, where a link reaches the machine.
 A take-back says why in the
@@ -11838,8 +11840,9 @@ an older one refuses the machines two entries start, or the whole
 file for the `name` it doesn't know, and a lender pointed back to
 one does so again. Refusing the whole file, it answers every lend
 503 at once and feeds nothing from its next look, while a budget
-already handed stands until it lapses, 25 minutes past its last
-hand with a link and up to a day with none, and
+already handed stands until it lapses, 25 minutes past the later
+of its last hand and of when no link was last seen to reach its
+machine, and up to a day with none, and
 its log says only `it isn't a lend at line 0, column 0`. So the
 file without a `name` is put back before a lender is pointed back,
 never after. A `prefix` or a `name` said as null is neither said
@@ -11887,18 +11890,23 @@ only the headers the shim hands on and `key`'s command's output in
 `auth_header`, where a key is named: the borrower's own credentials
 never leave it, and the key never crosses to it. A lend file that
 can't be read, which says why only in the lender's log, and there
-only what kind of fault, with the line and column where reading the
-text stops at that same fault, or which entry of its `vms` it is and
-what that entry says wrong, never the words found (a file with a
-key said twice before its fault, or that can't be opened, says no
-place), or an
+only what kind of fault, with the line and column of the first
+fault the text holds, or which entry of its `vms` it is and
+what that entry says wrong, never the words found (a lend is read
+with the last of a key one object says twice, so a file that is no
+lend and says one twice says that key's place in the fault's stead,
+as `it isn't a lend, and a key is said twice at line L, column C`,
+and the fault's own once the key is said once; a file that can't be
+opened says no place), or an
 upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
 asked, and its `health` names a source `lend`, read afresh at each
-ask: `refused` with that why while the file isn't taken, isn't a
-plain file, a machine it lends to names a budget it doesn't keep,
-more than one entry names one machine whole or says one `prefix`,
-its cuts can't be read or every machine is cut off, and `answering`
+ask: `refused` with that why while the file isn't taken or isn't a
+plain file, its cuts can't be read, every machine is cut off, a
+machine it lends to names a budget it doesn't keep, or more than
+one entry names one machine whole or says one `prefix`, the first
+of those that holds, so what stops every machine is said before
+what stops some; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
 a pipe or a device at one's name never holds the lender. A key that
