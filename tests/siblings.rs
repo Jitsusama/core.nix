@@ -3,7 +3,9 @@
 //! sixty-four as who they are alone, and keeps as many of the other's,
 //! so a seat past a room's first sixty-four is one a sibling's
 //! sessions can write to; and says to each end which machines tell it
-//! their sessions themselves, so home tells it no stub of one.
+//! their sessions themselves, so home tells it no stub of one. And
+//! which of them a room says it asks nothing of how a take went: one
+//! whose key was pinned from a way passed on, never one a hand pinned.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -165,14 +167,28 @@ impl Far {
 /// tells and keeps every session, each said whole rather than as what
 /// moved.
 fn linked(home: &Path, machine: &str) -> Far {
+    linked_as(home, machine, &[])
+}
+
+/// Where the end of `machine`'s link beside `home`'s node keeps what
+/// it says in its log ([`linked_as`]).
+fn said_by(home: &Path, machine: &str) -> PathBuf {
+    home.join(format!("{machine}.said"))
+}
+
+/// A link's end beside `home`'s node as [`linked`] has it, started
+/// with each of `told` in its environment besides, as the line of a
+/// file of keys that lets it in may set them.
+fn linked_as(home: &Path, machine: &str, told: &[(&str, &str)]) -> Far {
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
         mycelium(home, &["ssh", "--from", machine])
+            .envs(told.iter().copied())
             .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(fs::File::create(said_by(home, machine)).expect("its log is kept"))
             .spawn()
             .expect("the link starts"),
     );
@@ -361,4 +377,51 @@ fn a_room_says_which_machines_tell_it_their_sessions_themselves() {
 
     osprey.hangs_up();
     skiff.says_it_links(&Value::Null);
+}
+
+// KP0L6A a35e3554, 7 December 2026: what reads a room's ways lets in
+// a key for each machine a way names, pinned to that name by the line
+// it writes, and a way is the word of whichever machine passed it on.
+// A build, a quest and a lend between rooms are each held again at
+// the room that takes them. How a take went is one room's word,
+// rested on as said, so a room asks it only of an end a hand pinned:
+// the line that lets a way's key in says so of itself, by a variable
+// an older build reads past, and the end beside the node says as it
+// opens that it asks nothing over that link. Any word in the variable
+// marks it, so a line that says it another way fails closed; only
+// none, or an empty one, is a hand's pin.
+//
+// The ask itself isn't tried with the program: a node hands its asks
+// to no link a session's harness runs above, as one runs above every
+// link a test starts where a session runs the tests.
+#[test]
+fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    for (machine, word, marked) in [
+        ("tern", None, false),
+        ("wren", Some("1"), true),
+        ("osprey", Some("true"), true),
+        ("skiff", Some(""), false),
+    ] {
+        let told: Vec<(&str, &str)> = word
+            .map(|word| ("MYCELIUM_FROM_A_WAY", word))
+            .into_iter()
+            .collect();
+        // Linked once the end said its machine, which it says after
+        // whatever it says of the key that let the link in.
+        let _far = linked_as(home, machine, &told);
+        let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
+        let says = format!(
+            "{machine}'s link here came in by a key pinned to that name from a way passed on \
+             to kestrel, which is the word of whichever machine passed it on: {machine} is \
+             asked nothing of how its take went over it"
+        );
+        assert_eq!(
+            said.contains(&says),
+            marked,
+            "{machine}, let in by a line that says {word:?}, said: {said}"
+        );
+    }
 }

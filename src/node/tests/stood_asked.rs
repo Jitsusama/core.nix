@@ -522,6 +522,48 @@ async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_
     );
 }
 
+// Council 000164 (F23), 7 December 2026: what holds an ask of how a
+// take went to an end something held to its name is the end, and the
+// end of a link another machine dialled runs apart from its node: one
+// from a build before that hold stays up as its node takes a newer
+// build, says again that it carries the ask, and would ask any end.
+// So the node hands the ask only to a link that says `held` as it
+// connects, which only a build that holds it so says.
+#[tokio::test]
+async fn how_a_take_went_is_asked_only_over_a_link_that_says_it_asks_none_but_an_end_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let before = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "takes": true, "stood": true, "stays": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &before).await;
+    let of_tern = json!({"Stood": {"machine": "tern"}});
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link from before the hold was handed {handed}"),
+        refused = asks_to_carry(&shared, &of_tern) => refused,
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": "tern's link here is too old to be asked how a take went"}),
+        "the node answers the ask itself, and writes the link nothing"
+    );
+    // Another machine's link says it, and is handed the ask.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "takes": true, "stood": true, "stays": true, "held": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &newer).await;
+    let asked = json!({"Stood": {"machine": "wren"}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
+    assert_eq!(
+        handed(&mut lines, &mut asking).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "a link that says it holds the ask to an end held to its name is handed it"
+    );
+}
+
 // Council 000153, 7 December 2026: a room bounds what it says of its
 // take as it keeps it, and the node that asked passed every word of
 // another room's answer on unread but its name. Whoever judges a

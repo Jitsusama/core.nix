@@ -1225,6 +1225,14 @@ mod tests {
             (&json!("tern"), &json!(true)),
             "the link says it carries a take for tern: {first}"
         );
+        // Council 000164 (F23): and that its end asks how a take went
+        // only of an end something held to its name, which a link
+        // must say to be handed that ask at all.
+        assert_eq!(
+            said["Carry"]["held"],
+            json!(true),
+            "the link says its end holds that ask: {first}"
+        );
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
             .expect("the node answers");
