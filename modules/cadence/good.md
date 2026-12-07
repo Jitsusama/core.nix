@@ -485,6 +485,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
   between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
 
+## Open Work Nobody Carries
+
+- Measures: `open-work-uncarried`, `asks-uncarried`
+- Target: none, shown and never judged. The keeper of the open work counts them and holds
+  them to its own target.
+- Joel, 6 Dec 19:00: "we have to not drop any balls"
+- Over costs him: nothing judged. It shows the plan items and the asks of his that were left
+  open on quests no live session carries, which a count of idle sessions never names.
+
 ## Cells the Map Draws Wrongly
 
 - Measures: `map-cells`
