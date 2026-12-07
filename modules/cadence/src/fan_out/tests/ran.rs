@@ -7,8 +7,8 @@ use super::*;
 use crate::fan_out::copies::{self, table};
 use crate::fan_out::runs::{lines, record, unjudged_of};
 
-pub(super) const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
-                      room\tsince\ttold\thop\tdone\twhy";
+pub(super) const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\t\
+                                 asked\tstate\troom\tsince\ttold\thop\tdone\twhy";
 
 /// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
 /// with `taken` (its `asked`) and `since` as the table holds them, in

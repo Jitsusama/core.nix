@@ -602,6 +602,10 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
         // Only spaces is no session, as none given is.
         &["--lead", "  ", "--rooms-owner", "R"],
         &["--lead", "L", "--rooms-owner", " "],
+        // Nor is it a realm or a machine: a realm of nothing would go
+        // to the node as one, and a machine of nothing match none.
+        &["--lead", "L", "--rooms-owner", "R", "--realm", " "],
+        &["--lead", "L", "--rooms-owner", "R", "--no-room", ""],
     ] {
         assert!(
             asking(words(wrong).into_iter()).is_err(),
