@@ -48,6 +48,7 @@ use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 
 use super::{Given, Take, build_of, revision_of};
+use crate::declared::escaped;
 
 /// The name beside the node's link of the file that says how the
 /// take of the build it names went.
@@ -67,6 +68,10 @@ const WHY_MOST: usize = 600;
 
 /// The most bytes of a build's path a record is believed with.
 const PATH_MOST: usize = 4096;
+
+/// How many bytes the name of a room's lender is at most, as the
+/// node that asked another room believes one.
+const NAME_MOST: usize = 255;
 
 /// The shape of each time kept, as [`now`] writes it: a digit where
 /// this holds a nought, and its own byte elsewhere.
@@ -108,19 +113,23 @@ struct Record {
 
 impl Record {
     /// Whether every word of it that an answer says is shaped as
-    /// the node writes it: a path of no more than [`PATH_MOST`]
-    /// bytes that is text with no control character in it, a commit
+    /// the node writes it: a path as [`placed`] has one, a commit
     /// named in full, each time as [`now`] writes one, and a why
     /// that [`bounded`] would leave as it is.
     fn whole(&self) -> bool {
-        let path = (self.path.to_str())
-            .is_some_and(|path| path.len() <= PATH_MOST && !path.contains(char::is_control));
         let commit = self.commit.as_deref().is_none_or(named);
         let times = [self.took.as_deref(), self.proved.as_deref()];
         let back = (self.back.as_ref())
             .is_none_or(|back| timed(&back.at) && bounded(&back.why) == back.why);
-        path && commit && times.into_iter().flatten().all(timed) && back
+        placed(&self.path) && commit && times.into_iter().flatten().all(timed) && back
     }
+}
+
+/// Whether `path` is one an answer says: text of no more than
+/// [`PATH_MOST`] bytes, with no character in it that a log line
+/// would escape ([`escaped`]).
+fn placed(path: &Path) -> bool {
+    (path.to_str()).is_some_and(|path| path.len() <= PATH_MOST && !path.contains(escaped))
 }
 
 /// Whether `said` names a commit in full: forty hex digits, lower.
@@ -141,11 +150,13 @@ fn timed(said: &str) -> bool {
 }
 
 /// `why` as it is kept and said: its first [`WHY_MOST`] characters,
-/// each control character among them a space, so no more of what a
-/// health check printed leaves the room than that, and none of it
-/// moves a reader's terminal.
+/// a space for each among them that a log line would escape
+/// ([`escaped`]: a control character, a line or paragraph separator,
+/// a format character), so no more of what a health check printed
+/// leaves the room than that, and none of it moves a reader's
+/// terminal, ends its line or turns the way the line reads.
 fn bounded(why: &str) -> String {
-    let clean = |one: char| if one.is_control() { ' ' } else { one };
+    let clean = |one: char| if escaped(one) { ' ' } else { one };
     why.chars().take(WHY_MOST).map(clean).collect()
 }
 
@@ -219,6 +230,37 @@ pub struct Stood {
     /// once. A session that ends after says nothing here.
     #[serde(default)]
     pub kept: Option<bool>,
+}
+
+impl Stood {
+    /// Whether every word of it is shaped as a room's node says it
+    /// ([`answer`]): each path as [`placed`] has one, each commit
+    /// named in full, each time as [`now`] writes one, a lender's
+    /// name of no more than [`NAME_MOST`] bytes with no character a
+    /// log line would escape, and a why within its bound. A room
+    /// bounds what it keeps, and so what its own node says; this is
+    /// for the node that asked another, which reads words that
+    /// room's end chose and vouches for them to whoever asked it.
+    #[must_use]
+    pub fn whole(&self) -> bool {
+        let times = [Some(&self.at), Some(&self.since)];
+        let times = times
+            .into_iter()
+            .chain([self.took.as_ref(), self.proved.as_ref()]);
+        let back = self.went_back.as_ref().is_none_or(|back| {
+            placed(&back.from)
+                && back.commit.as_deref().is_none_or(named)
+                && timed(&back.at)
+                && bounded(&back.why) == back.why
+        });
+        let lender = (self.lender.as_deref())
+            .is_none_or(|lender| lender.len() <= NAME_MOST && !lender.contains(escaped));
+        self.path.as_deref().is_none_or(placed)
+            && self.commit.as_deref().is_none_or(named)
+            && times.flatten().all(|time| timed(time))
+            && lender
+            && back
+    }
 }
 
 /// A build a room went back from.
