@@ -4685,7 +4685,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and by none where no prefix or more than one lend's does, the scan of those lines takes them out of order or apart, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever it asks, the reading of those lines takes a run with a line added, moved or missing, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -4902,8 +4902,29 @@ onLinux {
               "    fn written(&self) -> Result<Written, Refusal> {"
               "        self.read().map_err(|why| {"
             ];
-          # Whether LINES hold WANTED as one run, no line between.
-          runsIn = lines: wanted: readsIn lines (lib.length wanted - 1) wanted;
+          # Whether LINES hold WANTED as one run from the first line that
+          # is its first, no line between; and where they don't, the first
+          # wanted line not in its place, so a lock that moves one says
+          # which.
+          runScan =
+            lines: wanted:
+            let
+              first = lib.head wanted;
+              at = lib.lists.findFirstIndex (line: line == first) null lines;
+              held = lib.take (lib.length wanted) (lib.drop at lines);
+              stray = lib.lists.findFirstIndex (
+                place: place >= lib.length held || lib.elemAt held place != lib.elemAt wanted place
+              ) null (lib.range 0 (lib.length wanted - 1));
+            in
+            if at == null then
+              { failed = "lender has no line '${first}'"; }
+            else if stray != null then
+              {
+                failed = "lender has, at line ${toString stray} after '${first}', other than '${lib.elemAt wanted stray}'";
+              }
+            else
+              { read = true; };
+          runsIn = lines: wanted: reading (runScan lines wanted);
           # What the lender makes of a lend serde read, whole, so a line
           # added to it, as a refusal of what core writes would be, fails
           # here: one saying a prefix alone is for that prefix, and every
@@ -4927,12 +4948,28 @@ onLinux {
             "        })"
             "    }"
           ];
-          # Which lend is a machine's where none names it whole, to the
-          # end of the function: of the prefixes that start its name, none
-          # where there is none, the longest where one lend says it, and
-          # none where more than one does. The lines before these choose
-          # among lends naming a machine whole, which core never writes.
+          # Which lend is a machine's, the function whole: the one naming
+          # it whole, which core never writes, and where none does, of the
+          # prefixes that start its name, none where there is none, the
+          # longest where one lend says it, and none where more than one
+          # does.
           chooses = [
+            "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
+            "        let whole = || {"
+            "            self.vms"
+            "                .iter()"
+            "                .filter(|vm| matches!(&vm.whom, Whom::Name(name) if name == machine))"
+            "        };"
+            "        match (whole().next(), whole().count()) {"
+            "            (Some(vm), 1) => return Named::By(vm),"
+            "            (Some(_), lends) => {"
+            "                return Named::BySeveral(Doubled {"
+            "                    lends,"
+            "                    prefix: None,"
+            "                });"
+            "            }"
+            "            (None, _) => {}"
+            "        }"
             "        let starting = || {"
             "            self.vms.iter().filter_map(|vm| match &vm.whom {"
             "                Whom::Prefix(prefix) if machine.starts_with(prefix.as_str()) => Some((prefix, vm)),"
@@ -4953,9 +4990,32 @@ onLinux {
             "        }"
             "    }"
           ];
+          # What the lender does with that answer, each place it asks: a
+          # request is refused where no lend or more than one is the
+          # machine's, and a machine is handed nothing, or the file said
+          # unread, there too.
+          lends = [
+            "    let vm = match written.names(machine) {"
+            "        Named::By(vm) => vm,"
+            "        Named::ByNone => return Err(refused(403, format!(\"{LENDS_NOTHING_TO}{machine}\"))),"
+            "        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),"
+            "    };"
+          ];
+          hands = [
+            "        let vm = match written.names(machine) {"
+            "            Named::ByNone => {"
+            "                return Ok(ToHand::Nothing(Some(format!("
+            "                    \"{LENDS_NOTHING_TO}{machine}\""
+            "                ))));"
+            "            }"
+            "            Named::By(vm) => vm,"
+            "            Named::BySeveral(doubled) => return Err(Unhanded::Unread(doubled.why(machine))),"
+            "        };"
+          ];
           # The lender reads each lend as VmSaid, the struct the scan
           # reads, and its Written holds the Vm made of it, the one this
-          # file says and no other. The rule lend.nix's words and
+          # file says and no other. It asks which lend is a machine's in
+          # three places and no fourth. The rule lend.nix's words and
           # home.nix's assertion say is the one these lines hold.
           says =
             lib.elem "use named::{Named, Vm, Whom};" lines
@@ -4963,15 +5023,25 @@ onLinux {
               "#[serde(try_from = \"VmSaid\")]"
               "pub(super) struct Vm {"
             ]
+            && readsIn saying 6 [
+              "impl TryFrom<VmSaid> for Vm {"
+              (lib.head converts)
+            ]
             && runsIn saying converts
-            && readsIn saying 16 [
-              "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
+            && readsIn saying 8 [
+              "impl Written {"
               (lib.head chooses)
             ]
-            && runsIn saying chooses;
+            && runsIn saying chooses
+            && runsIn lines lends
+            && runsIn lines hands
+            && lib.elem "        matches!(written.names(machine), Named::By(_))" lines
+            && lib.count (lib.hasInfix ".names(") lines == 3;
           # Lines read in order within their reach, and refused past it,
-          # out of order, with a line between a run's, or with no first.
-          spaced = [
+          # out of order or with no first; and a run read whole where it
+          # stands, and refused, saying which line, with a line added in
+          # it, two changing places, its end cut off or no first.
+          trio = [
             "one"
             "between"
             "other"
@@ -4981,12 +5051,39 @@ onLinux {
             "other"
           ];
           reaches =
-            readsIn spaced 2 pair
-            && !readsIn spaced 1 pair
-            && !runsIn spaced pair
-            && runsIn pair pair
+            readsIn trio 2 pair
+            && !readsIn trio 1 pair
             && !readsIn (lib.reverseList pair) 2 pair
-            && !readsIn (lib.tail spaced) 2 pair;
+            && !readsIn (lib.tail trio) 2 pair
+            && runScan trio trio == { read = true; }
+            && runScan ([ "before" ] ++ trio ++ [ "after" ]) trio == { read = true; }
+            && lib.all (refusedFor (lines: runScan lines trio)) [
+              {
+                lines = [
+                  "one"
+                  "between"
+                  "added"
+                  "other"
+                ];
+                why = "at line 2 after 'one', other than 'other'";
+              }
+              {
+                lines = [
+                  "one"
+                  "other"
+                  "between"
+                ];
+                why = "at line 1 after 'one', other than 'between'";
+              }
+              {
+                lines = lib.take 2 trio;
+                why = "at line 2 after 'one', other than 'other'";
+              }
+              {
+                lines = lib.tail trio;
+                why = "has no line 'one'";
+              }
+            ];
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
           # Deserialize with nothing but deny_unknown_fields over it, and no

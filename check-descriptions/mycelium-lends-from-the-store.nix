@@ -19,10 +19,13 @@
   them and no field attribute but default or skip, a skipped field left out as never read
   from the file, which a scan shown to refuse eleven other layouts reads; the lender makes of each lend it
   read the one its file holds by lines read whole, taking a prefix said alone as that prefix
-  and every other field as said, and lends a machine by the one lend whose prefix is the
-  longest that starts its name, and by none where no prefix starts it or more than one lend
-  says that prefix, by lines read whole to the function's end, a reading shown to refuse
-  lines out of order, apart or past their reach; and the lender joins a relative upstream
+  and every other field as said, and names as a machine's lend the one whose prefix is the
+  longest that starts its name, and none where no prefix starts it or more than one lend
+  says that prefix, by its function read whole; it asks that in three places and
+  no fourth, of which one asks only whether a lend is the machine's and the other two refuse
+  the request, or hand the machine nothing or say the file unread, where no one lend is, by
+  lines read whole, a reading shown to say
+  which line is out of place where one is added, moved or missing; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
   the lender's Kind and the one marked default, read from an enum that derives Deserialize
