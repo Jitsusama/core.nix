@@ -61714,6 +61714,136 @@ esac
         assert_eq!(made(), 3, "and the one that moved is the one made again");
     }
 
+    // Two hand mutants of the change that kept a session's record
+    // lived (7 December): the session itself left out of what a keep
+    // compares, every case moving a presence under a new time, and
+    // when it was heard left out, no case holding a time that reads
+    // as none.
+    #[tokio::test]
+    async fn a_session_moved_under_the_time_it_had_says_what_it_says_now() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let at = jiff::Timestamp::now().to_string();
+        let present = [
+            ("s-kelp", "KELP01", json!({"at": at}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let kelp = || {
+            let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+            sessions["session:s-kelp"].value()
+        };
+        let first = kelp();
+        assert_eq!(first["step"], Value::Null, "it says no step yet");
+        let stepped = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "step": "bash", "at": at});
+        store.start_here("s-kelp", stepped, true);
+        shared.read_sessions();
+        let moved = kelp();
+        assert_eq!(moved["heard"], first["heard"], "heard when it was");
+        assert_eq!(moved["step"], json!("bash"), "it says what it says now");
+    }
+
+    #[tokio::test]
+    async fn a_session_whose_time_reads_as_none_is_heard_anew_at_each_ask() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({"at": "no time at all"}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, _store) = skiff_woven(dir.path(), &present);
+        let heard = || {
+            let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+            sessions["session:s-kelp"].heard()
+        };
+        let (first, began) = (heard(), std::time::Instant::now());
+        // Asked until the clock's millisecond has moved, which it does
+        // within one; the bound is for a keep that never asks it again.
+        let later = loop {
+            let now = heard();
+            if now != first || began.elapsed() > Duration::from_secs(5) {
+                break now;
+            }
+        };
+        assert!(
+            later > first,
+            "one with no time of its own is heard as the ask finds the clock, not as first made"
+        );
+    }
+
+    // Two hand mutants of the change that kept a message's record
+    // lived (7 December): each kept by its sender in place of its id,
+    // the case asking again before a sender had two, and each heard
+    // at zero, no case reading when a message's record was heard.
+    #[tokio::test]
+    async fn two_messages_of_one_sender_are_each_made_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        talked(&store, "KELP01", "TERN01");
+        shared.read_messages();
+        let before = MESSAGES_MADE.get();
+        let messages = || daemon::Holds::records(&shared, "message").expect("the messages");
+        let first = messages();
+        assert_eq!(
+            (first.len(), MESSAGES_MADE.get() - before),
+            (4, 4),
+            "each of the four is made, two of each sender's"
+        );
+        assert_eq!(messages(), first, "asked again they say what they said");
+        assert_eq!(MESSAGES_MADE.get() - before, 4, "and none is made again");
+    }
+
+    #[tokio::test]
+    async fn a_messages_record_is_heard_when_it_was_sent() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [("s-kelp", "KELP01", json!({}), true)];
+        let (shared, _store) = skiff_woven(dir.path(), &present);
+        let messages = daemon::Holds::records(&shared, "message").expect("the messages");
+        assert_eq!(messages.len(), 2, "the two asked each other once");
+        for record in messages.values() {
+            let said = record.value();
+            let sent: jiff::Timestamp = (said["at"].as_str())
+                .and_then(|at| at.parse().ok())
+                .expect("a message says when it was sent");
+            assert_eq!(
+                (record.heard(), &said["heard"]),
+                (sent.as_millisecond(), &json!(sent.as_millisecond())),
+                "its record is heard at that time, as it says"
+            );
+        }
+    }
+
+    // Two more of those mutants lived: a fence shown of a session
+    // that runs elsewhere, and a fence of none shown.
+    #[tokio::test]
+    async fn a_fence_is_shown_of_a_session_here_seen_in_one_and_of_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (mut shared, store) = skiff_woven(dir.path(), &present);
+        // A file of its own, in a folder that stands, so what is seen
+        // is kept and told.
+        shared.fences = Arc::new(fences::Seen::at(dir.path().join("fences.json")));
+        store.start_elsewhere("s-wren", "wren", listening("s-wren", &["WREN01"]));
+        shared.read_sessions();
+        let fence = crate::declared::Kind::Fence;
+        let seen = [("s-kelp".to_owned(), fence), ("s-wren".to_owned(), fence)];
+        assert!(shared.fences.raise(&seen.into()), "both were seen fenced");
+        let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+        let shown =
+            |session: &str| sessions[&format!("session:{session}")].value()["fence_shown"].clone();
+        assert_eq!(
+            (shown("s-kelp"), shown("s-tern"), shown("s-wren")),
+            (json!("fence"), Value::Null, Value::Null),
+            "one here seen fenced shows it; one seen in none and one elsewhere show nothing"
+        );
+    }
+
     // K205V7's read of home's node, 7 December: a fifth of it made
     // records, and each ask for the ties or the hubs folded the day's
     // messages again, though none had come since the ask before.

@@ -27,7 +27,11 @@ struct Kept<Of> {
 
 /// A kind's records as last made, each by its id, held while the next
 /// are made, so two asking at once take turns and the second is
-/// handed what the first made.
+/// handed what the first made. What is kept is what the last to ask
+/// read, not the newest: one that read before another and asks after
+/// it has its older records made again and kept, and the next ask
+/// makes the newer once more. Each is still handed records of what it
+/// read; the cost is the makings.
 pub struct Made<Of>(Mutex<HashMap<String, Kept<Of>>>);
 
 impl<Of> Default for Made<Of> {
@@ -120,6 +124,21 @@ mod tests {
             (back, makes.get()),
             (first, 4),
             "one moved back is made again, of what it is made of now"
+        );
+    }
+
+    // Round 000148 on the change that kept the sessions' records, 7
+    // December: every ask still copied the bytes of each record kept,
+    // moved or not, for the build to compare and throw away.
+    #[test]
+    fn a_kept_record_is_handed_as_the_bytes_held_and_no_copy() {
+        let (made, makes) = (Made::default(), Cell::new(0));
+        let first = asked(&made, &[("a", "one")], &makes);
+        let again = asked(&made, &[("a", "one")], &makes);
+        assert_eq!(makes.get(), 1, "it is made once");
+        assert!(
+            std::ptr::eq(first["session:a"].as_str(), again["session:a"].as_str()),
+            "and each ask is handed the very bytes kept, copied for neither"
         );
     }
 

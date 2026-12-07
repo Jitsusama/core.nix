@@ -22,10 +22,15 @@ use super::split::{self, Field, Piece};
 /// Two records are the same record when their bytes are: a value's object
 /// keeps its keys sorted, however it was built, so equal values always
 /// serialize to equal bytes.
+///
+/// The bytes are shared: a copy of a record is the same bytes held once
+/// more, so a kind that keeps its records hands them to every build
+/// uncopied, and two that share them are the same record without
+/// either being read.
 #[derive(Clone, Debug)]
 pub struct Record {
     /// The record, serialized.
-    bytes: Box<RawValue>,
+    bytes: Arc<RawValue>,
     /// When it was heard, which a kind listed newest first sorts by.
     heard: i64,
 }
@@ -57,13 +62,16 @@ impl From<Value> for Record {
         let heard = record.get("heard").and_then(Value::as_i64).unwrap_or(0);
         let bytes =
             serde_json::value::to_raw_value(&record).unwrap_or_else(|_| RawValue::NULL.to_owned());
-        Self { bytes, heard }
+        Self {
+            bytes: Arc::from(bytes),
+            heard,
+        }
     }
 }
 
 impl PartialEq for Record {
     fn eq(&self, other: &Self) -> bool {
-        self.as_str() == other.as_str()
+        Arc::ptr_eq(&self.bytes, &other.bytes) || self.as_str() == other.as_str()
     }
 }
 
@@ -72,7 +80,7 @@ impl Eq for Record {}
 impl Serialize for Record {
     /// The record's bytes, written as they are.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.bytes.serialize(serializer)
+        (*self.bytes).serialize(serializer)
     }
 }
 
@@ -380,7 +388,7 @@ impl Change {
         Self {
             key: key.to_owned(),
             carries: split.or_else(parsed).unwrap_or_default(),
-            bytes: now.bytes.clone(),
+            bytes: now.bytes.as_ref().to_owned(),
         }
     }
 }
@@ -708,7 +716,7 @@ mod tests {
         // Held bytes are always serde_json's, keys sorted; these are not,
         // as they would be were serde_json's preserve_order turned on.
         let held = |json: &str| Record {
-            bytes: RawValue::from_string(json.to_owned()).expect("JSON"),
+            bytes: RawValue::from_string(json.to_owned()).expect("JSON").into(),
             heard: 0,
         };
         let was = held(r#"{"key":"session:a","step":"read","presence":{"b":1,"a":1}}"#);
