@@ -14,7 +14,7 @@ use crate::cell::Joined;
 use crate::cells::{self, Cell, Standing, Turns};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
-use crate::modes::{Mode, Move, Step};
+use crate::modes::{Mode, Move, NAMED, Step};
 use crate::reach::{Answered, Asked};
 
 /// What a window holds while its finder floats.
@@ -41,10 +41,6 @@ pub(super) struct Finding {
     /// again when Joel next moves or types, and not as the node talks.
     unanswered: bool,
 }
-
-/// The most squares of a cell's name a note says, so the note's first
-/// part fits a narrow line.
-const NAMED: usize = 24;
 
 /// The most squares of a cell's name the command line's right says
 /// beside the address Tab wrote, where the name is the whole note.

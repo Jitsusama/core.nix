@@ -4303,6 +4303,15 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(stands(&opened), (0, 1));
         assert_eq!(at_right(&opened.rows()[7]), "Pattern not found: zz");
+        // A long one is said as far as a name is, not left unsaid.
+        opened.type_in("/the gate that builds on a room was never here");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let cut = "Pattern not found: the gate that builds\u{2026}";
+        assert_eq!(at_right(&opened.rows()[7]), cut);
+        opened.type_in("/a(nd a pattern too long to be read as one");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let cut = "Not a pattern: a(nd a pattern too long\u{2026}";
+        assert_eq!(at_right(&opened.rows()[7]), cut);
         // `:noh` puts the matches out until the pattern is sought again.
         opened.type_in("?tw");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);

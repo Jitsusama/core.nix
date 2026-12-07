@@ -14,8 +14,9 @@
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use terminal_kit::layout::cut;
 
-use super::{Does, Mode, Modes, Pressed, Seek, Step, parts, word_back};
+use super::{Does, Mode, Modes, NAMED, Pressed, Seek, Step, parts, word_back};
 
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,7 +324,7 @@ impl Modes {
         match runs {
             _ if line.is_empty() => vec![],
             None => {
-                let unknown = format!("no command {line}");
+                let unknown = format!("no command {}", cut(line, NAMED));
                 self.note = Some(parts(&[&unknown, ":q closes"]));
                 vec![]
             }
@@ -340,6 +341,7 @@ impl Modes {
             }
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it, E488.
+                let after = cut(after, NAMED);
                 self.note = Some(vec![format!("trailing characters: {after}")]);
                 vec![]
             }
@@ -493,6 +495,15 @@ mod tests {
             let unknown = format!("no command {line}");
             assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
         }
+        // A long one is said as far as a name is, so that a narrow
+        // line still says it.
+        let mut modes = normal();
+        assert_eq!(
+            ran(&mut modes, "write the whole of this down somewhere"),
+            []
+        );
+        let unknown = "no command write the whole of this\u{2026}";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
     }
 
     #[test]
@@ -564,6 +575,10 @@ mod tests {
             let after = rest.strip_prefix('!').unwrap_or(rest).trim();
             assert_eq!(noted(&modes), [format!("trailing characters: {after}")]);
         }
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, "q and then a good deal more than fits"), []);
+        let long = "trailing characters: and then a good deal\u{2026}";
+        assert_eq!(noted(&modes), [long], "a long one is said as far as a name");
         // Vim's `!` alone forces what needs no forcing.
         assert_eq!(ran(&mut normal(), "q!"), [Does::Leave]);
     }
