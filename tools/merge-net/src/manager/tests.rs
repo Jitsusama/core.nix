@@ -6,9 +6,13 @@ use super::*;
 
 mod tried;
 
-/// An ask such as `ready` makes of a unit, by the name the merge
-/// train's had.
-const SHOW: [&str; 3] = ["show", "merge-net-train.service", "--property=ActiveState"];
+/// An ask such as `ready` makes of a unit, by the name a run again's
+/// has for a tree.
+const SHOW: [&str; 3] = [
+    "show",
+    "merge-net-rerun-a-tree.service",
+    "--property=ActiveState",
+];
 
 // The refusal a fenced command gets: the same ask is made again through
 // the machine's door, as the user merge-net runs as, and its answer is
@@ -24,8 +28,8 @@ fn a_manager_that_refuses_the_plain_door_is_asked_through_the_machines() {
     assert_eq!(
         stand_ins.asked(),
         [
-            "--user show merge-net-train.service --property=ActiveState",
-            "--user --machine=1001@.host show merge-net-train.service --property=ActiveState",
+            "--user show merge-net-rerun-a-tree.service --property=ActiveState",
+            "--user --machine=1001@.host show merge-net-rerun-a-tree.service --property=ActiveState",
         ],
         "the plain door wasn't asked first, or the machine's wasn't asked the same"
     );
@@ -44,7 +48,7 @@ fn a_manager_that_answers_the_plain_door_is_asked_through_no_other() {
     );
     assert_eq!(
         stand_ins.asked(),
-        ["--user show merge-net-train.service --property=ActiveState"],
+        ["--user show merge-net-rerun-a-tree.service --property=ActiveState"],
         "a manager that answered was asked again"
     );
 }
@@ -377,7 +381,7 @@ fn the_machines_door_is_tried_only_where_the_users_own_bus_is_named() {
 
 /// The words of a unit's start, after what it is told.
 fn unit() -> [String; 3] {
-    ["--unit=u.service", "/bin/merge-net", "ride"].map(str::to_owned)
+    ["--unit=u.service", "/bin/merge-net", "run-again"].map(str::to_owned)
 }
 
 // A unit goes through the door it is started through, told its asker's
@@ -419,7 +423,7 @@ fn a_unit_is_started_through_its_door_told_its_askers_own() {
             "--setenv=TMPDIR=/fenced/tmp",
             "--unit=u.service",
             "/bin/merge-net",
-            "ride",
+            "run-again",
         ],
         "the unit wasn't started through the machine's door, told its asker's own"
     );
@@ -430,15 +434,15 @@ fn a_unit_is_started_through_its_door_told_its_askers_own() {
             "--setenv=MERGE_NET_STATE=/fenced/net",
             "--unit=u.service",
             "/bin/merge-net",
-            "ride",
+            "run-again",
         ],
         "the plain door's start wasn't told the asker's state folder, and that alone"
     );
 }
 
 // A unit holds its manager's environment, and reads its state folder
-// from it: one told a folder named from where its asker stood would ride
-// another. What else the asker doesn't name, or names as nothing, is
+// from it: one told a folder named from where its asker stood would
+// write to another. What else the asker doesn't name, or names as nothing, is
 // left to the manager's own.
 #[test]
 fn a_unit_is_told_its_state_folder_whole_and_only_what_else_its_asker_names() {
@@ -461,7 +465,7 @@ fn a_unit_is_told_its_state_folder_whole_and_only_what_else_its_asker_names() {
             "--setenv=GIT_CONFIG_GLOBAL=/fenced/gitconfig".to_owned(),
             "--unit=u.service".to_owned(),
             "/bin/merge-net".to_owned(),
-            "ride".to_owned(),
+            "run-again".to_owned(),
         ],
         "a unit wasn't told its state folder whole, or was told of what its asker names \
          as nothing, or doesn't name"

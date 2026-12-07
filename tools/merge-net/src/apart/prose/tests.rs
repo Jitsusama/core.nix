@@ -108,6 +108,10 @@ fn a_heading_or_a_reference_either_side_touches_is_not_apart() {
             !prose_apart(NOTE, &ours, &theirs, &head),
             "another part of the note may read it:\n{ours}"
         );
+        assert!(
+            !prose_apart(NOTE, &theirs, &ours, &head),
+            "another part of the note may read what main's side touched:\n{ours}"
+        );
     }
 }
 

@@ -1,0 +1,183 @@
+//! What `ready` does with a head whose earlier pass main's moves left
+//! stale, in the order it does it, which no case drove once the train's
+//! went: the same steps ran from `main.rs` among calls to git, and four
+//! edits to them left every case passing.
+//!
+//! A critical finding a round left undecided is said first, alone. A
+//! head behind main is told to take main in, and nothing runs or is
+//! kept for it: a run there would check it against its old base. A head
+//! on main has its run started, after each step of its own that still
+//! stands before the merge is said, so needs, a VM test it names or a
+//! draft are its writer's to settle beside the run's 13 minutes, not
+//! found out after them. Those steps say to run things at the head, and
+//! the run's line to start nothing in its tree, so where one stands the
+//! writer is told last where each is done. A line saying it was sent to
+//! run again is kept only where this ask sent it (`rerun::Offered`).
+
+/// What a writer is told last where a step of the head's own stands
+/// beside its run: the steps said to run things, and the run's line to
+/// start nothing in its tree.
+const WHERE: &str = "what is said above of the head's own steps is no part of that run: where \
+    a run goes in this tree, do them in another tree at this head, or here once it has ended";
+
+/// What settling a stale head asks of `ready` and its machine.
+pub trait Asks {
+    /// What a review round left to decide before any merge, if it did.
+    fn round(&self) -> Result<(), String>;
+    /// What a head behind main is told.
+    fn take_main_in(&self) -> String;
+    /// Say each step of the head's own that stands before its merge:
+    /// whether none does.
+    fn own_steps(&self) -> bool;
+    /// Start or find the head's run again: whether this ask sent it to
+    /// run, and what its writer is told.
+    fn run_again(&self) -> (bool, String);
+    /// Keep the line that counts the head as sent to run again.
+    fn keep(&self);
+    /// Tell the writer `said`.
+    fn tell(&self, said: &str);
+}
+
+/// Settle a stale head, `behind` main or on it. It may not merge either
+/// way, so nothing is answered.
+pub fn settle(behind: bool, asks: &dyn Asks) {
+    if let Err(held) = asks.round() {
+        asks.tell(&held);
+        return;
+    }
+    if behind {
+        asks.tell(&asks.take_main_in());
+        return;
+    }
+    // The run starts whatever they say.
+    let done = asks.own_steps();
+    let (sent, said) = asks.run_again();
+    if sent {
+        asks.keep();
+    }
+    asks.tell(&said);
+    if !done {
+        asks.tell(WHERE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// A head whose round says `round`, whose run again was `sent` by
+    /// this ask or not, which `owes` a step of its own or not, and
+    /// which keeps each thing done in turn.
+    struct Head {
+        round: Result<(), String>,
+        sent: bool,
+        owes: bool,
+        did: RefCell<Vec<String>>,
+    }
+
+    impl Head {
+        fn new(round: Result<(), String>, sent: bool) -> Self {
+            Self {
+                round,
+                sent,
+                owes: false,
+                did: RefCell::default(),
+            }
+        }
+
+        fn does(&self, what: &str) {
+            self.did.borrow_mut().push(what.to_owned());
+        }
+
+        /// What settling it did, in turn.
+        fn settled(self, behind: bool) -> Vec<String> {
+            settle(behind, &self);
+            self.did.into_inner()
+        }
+    }
+
+    impl Asks for Head {
+        fn round(&self) -> Result<(), String> {
+            self.does("round");
+            self.round.clone()
+        }
+        fn take_main_in(&self) -> String {
+            "take main in".to_owned()
+        }
+        fn own_steps(&self) -> bool {
+            self.does("own steps");
+            !self.owes
+        }
+        fn run_again(&self) -> (bool, String) {
+            self.does("run again");
+            (self.sent, "it runs".to_owned())
+        }
+        fn keep(&self) {
+            self.does("keep");
+        }
+        fn tell(&self, said: &str) {
+            self.does(&format!("tell: {said}"));
+        }
+    }
+
+    #[test]
+    fn a_head_behind_main_is_told_to_take_main_in_and_nothing_runs_or_is_kept() {
+        assert_eq!(
+            Head::new(Ok(()), true).settled(true),
+            ["round", "tell: take main in"],
+            "a stale head behind main wasn't told to take main in, and that alone"
+        );
+    }
+
+    #[test]
+    fn a_head_on_main_hears_its_own_steps_then_has_its_run_started_and_counted() {
+        assert_eq!(
+            Head::new(Ok(()), true).settled(false),
+            ["round", "own steps", "run again", "keep", "tell: it runs"],
+            "a stale head on main wasn't told its own steps, run again and counted, in turn"
+        );
+    }
+
+    #[test]
+    fn a_head_whose_run_this_ask_didnt_send_keeps_no_line() {
+        assert_eq!(
+            Head::new(Ok(()), false).settled(false),
+            ["round", "own steps", "run again", "tell: it runs"],
+            "a head whose run was found going, or sent no start, was counted as sent again"
+        );
+    }
+
+    // The steps said tell the writer to run things at the head, and the
+    // run's line that follows to start no other run in its tree.
+    #[test]
+    fn a_head_owing_a_step_of_its_own_is_told_last_where_to_do_it() {
+        let head = Head {
+            owes: true,
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            head.settled(false),
+            [
+                "round",
+                "own steps",
+                "run again",
+                "keep",
+                "tell: it runs",
+                &format!("tell: {WHERE}")
+            ],
+            "a head owing a step beside its run wasn't told where the step is done, last"
+        );
+    }
+
+    #[test]
+    fn a_critical_finding_is_said_before_anything_runs_on_main_or_behind_it() {
+        for behind in [true, false] {
+            assert_eq!(
+                Head::new(Err("a finding stands".to_owned()), true).settled(behind),
+                ["round", "tell: a finding stands"],
+                "a head a round holds was told more than that, or had a run started"
+            );
+        }
+    }
+}
