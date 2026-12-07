@@ -2310,6 +2310,38 @@ mod tests {
         );
     }
 
+    // Whatever copy is entered of a file held no longer, this machine
+    // had seen what it last held of the file: an entry below that
+    // count would leave what is written here next no newer than the
+    // copies other machines kept.
+    #[test]
+    fn an_entry_made_of_a_file_held_no_longer_has_seen_what_was_kept() {
+        let key = "scratch/notes/plan.md";
+        let kept = Version::default().changed_on("skiff").changed_on("skiff");
+        let theirs = Version::default().changed_on("kestrel");
+        let mut ledger = Ledger::default();
+        let state = State {
+            hash: Some("one".to_owned()),
+            version: kept.clone(),
+        };
+        ledger.away.insert(key.to_owned(), state);
+        let entry = Entry {
+            hash: Some("two".to_owned()),
+            version: theirs.clone(),
+            seen: None,
+        };
+        ledger.enter(key.to_owned(), entry);
+        let held = ledger.files.get(key).map(Entry::state).expect("entered");
+        assert!(
+            held.version.holds(&kept) && held.version.holds(&theirs),
+            "the entry has seen what was kept and what came: {held:?}"
+        );
+        assert!(
+            !ledger.away.contains_key(key),
+            "and nothing is kept beside a file held again"
+        );
+    }
+
     // What a scan tells of as passed over keeps a leaving machine from
     // saying it has handed over, so a folder is told of only where a
     // file this machine carries could lie under it, and one in the

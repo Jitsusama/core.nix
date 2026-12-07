@@ -25490,6 +25490,197 @@ mod tests {
         );
     }
 
+    // A copy of the very content a machine last held of a file, under
+    // a version written apart, holds the file as it was held: refused
+    // for its version, the file came back from no machine that had
+    // not seen the last write made here, though each held those bytes.
+    #[test]
+    fn a_copy_of_the_very_content_last_held_is_taken_whatever_its_version() {
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["the same\n"]);
+        put_in_scratch(&kestrel, "notes/kept.md", "the same\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("the same\n"),
+            "the content skiff last held comes back from kestrel, which wrote it apart"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/kept.md");
+        let held = held.map(Entry::state).expect("held again");
+        let theirs = Version::default().changed_on("skiff").changed_on("kestrel");
+        assert!(
+            held.version.holds(&written_twice_on("skiff")) && held.version.holds(&theirs),
+            "at the two versions joined, so what skiff writes next is newer than both: {held:?}"
+        );
+    }
+
+    // The same content under a version older than the one last held,
+    // as of a file written over here and then written back.
+    #[test]
+    fn a_copy_of_the_content_last_held_is_taken_though_its_version_is_older() {
+        let again = ["kept, for a while\n", "kept\n"];
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &again);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the content skiff last held comes back from kestrel, which never saw it rewritten"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/kept.md");
+        let held = held.map(Entry::state).expect("held again");
+        assert!(
+            held.version
+                .holds(&written_twice_on("skiff").changed_on("skiff")),
+            "at the version skiff had reached, so what it writes next is newer: {held:?}"
+        );
+    }
+
+    /// The names and texts of what `machine` holds in the quest's
+    /// notes, in order.
+    fn notes_of(machine: &Machine) -> Vec<(String, String)> {
+        let named = |entry: fs::DirEntry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            (name, text)
+        };
+        let Ok(entries) = fs::read_dir(scratch_of(machine, "notes")) else {
+            return Vec::new();
+        };
+        let mut notes: Vec<_> = entries.filter_map(Result::ok).map(named).collect();
+        notes.sort();
+        notes
+    }
+
+    /// Holds that a copy `other` wrote apart from what `lost` last held
+    /// of a file, before the folder went from `lost`, is put beside
+    /// where the file would be on `lost`, once, and stands on `other`.
+    fn a_copy_written_apart_goes_beside(lost: &'static str, other: &'static str) {
+        const APART: &str = "kept, and written apart\n";
+        let key = "scratch/notes/kept.md";
+        let (lost, other) = kept_unseen_by(lost, other, &["kept, and gone on with\n"]);
+        put_in_scratch(&other, "notes/kept.md", APART);
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let notes = notes_of(&lost);
+        let beside: Vec<_> = notes.iter().filter(|(_, text)| text == APART).collect();
+        assert_eq!(
+            (beside.len(), notes.len()),
+            (1, 2),
+            "the copy written apart is put beside, once, with the file that came back: {notes:?}"
+        );
+        assert!(
+            beside[0].0 != "kept.md" && beside[0].0.starts_with("kept"),
+            "under a name beside the file's own, which it never takes: {notes:?}"
+        );
+        assert_eq!(
+            note_of(&other, "kept.md").as_deref(),
+            Some(APART),
+            "and stands where it was written"
+        );
+        let ledger = lost.places.ledgers().read(QUEST).expect("its ledger");
+        assert_eq!(
+            (
+                ledger.files.contains_key(key),
+                ledger.away.get(key).map(|kept| kept.version.clone())
+            ),
+            (false, Some(written_twice_on(lost.name))),
+            "nothing is entered of the file, and what was last held of it is kept"
+        );
+        drop(ledger);
+
+        // Said again on a link made again, it is asked no more: the
+        // copy beside holds it.
+        drop((near, far));
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            notes_of(&lost),
+            notes,
+            "a link made again writes nothing more"
+        );
+        let theirs = other.places.ledgers().read(QUEST).expect("its ledger");
+        let theirs = theirs.files.get(key).map(Entry::state).expect("held there");
+        let asked = near
+            .hear(holds_of_it(BTreeMap::from([(key.to_owned(), theirs)])))
+            .expect("heard");
+        let of_it = |say: &Say| matches!(say, Say::Want { file, .. } if file == key);
+        let file = (QUEST.to_owned(), key.to_owned());
+        assert!(
+            !asked.iter().any(of_it) && !near.wanted.contains_key(&file),
+            "a copy beside already holds what is said, so it isn't asked again: {asked:?}"
+        );
+    }
+
+    // A copy written apart from the last write a machine made of a
+    // file, before its folder was taken away whole, was passed over
+    // with nothing said: taken nowhere and waited on by nothing, so
+    // the machine that wrote it could be let go holding the only
+    // copy. The other end is told nothing of a file held no longer,
+    // so the end that holds it no longer puts the copy beside,
+    // whether or not it is the one that settles copies written apart.
+    #[test]
+    fn a_copy_written_apart_of_a_file_held_no_longer_is_put_beside() {
+        a_copy_written_apart_goes_beside("skiff", "kestrel");
+    }
+
+    #[test]
+    fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
+        a_copy_written_apart_goes_beside("kestrel", "skiff");
+    }
+
+    // A copy behind what a machine last held of a file is not taken,
+    // and nothing said so: the file came back from no machine, and
+    // no line told whoever looked for it why.
+    #[test]
+    fn a_copy_behind_what_was_last_held_is_said_passed_over_once_a_link() {
+        let key = "scratch/notes/kept.md";
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["kept on\n"]);
+        let before = crate::lines::said().len();
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        let theirs = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let theirs = theirs.files.get(key).map(Entry::state).expect("held there");
+        for _ in 0..2 {
+            near.hear(holds_of_it(BTreeMap::from([(
+                key.to_owned(),
+                theirs.clone(),
+            )])))
+            .expect("heard");
+        }
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("has not seen the one this machine last held"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            said.len(),
+            1,
+            "said once, however often it is heard: {said:?}"
+        );
+        assert!(
+            said[0].contains("kestrel") && said[0].contains(key) && said[0].contains(QUEST),
+            "by whose copy, of which file and quest: {said:?}"
+        );
+        assert_eq!(
+            note_of(&skiff, "kept.md"),
+            None,
+            "and the copy is taken no more than it was"
+        );
+    }
+
     // 7 December 2026: a named folder taken away whole is no word on
     // another machine's copy, and must stay none once the folder is
     // there again. The ledger kept each file of it as held, so the
