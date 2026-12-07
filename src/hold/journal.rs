@@ -30,10 +30,13 @@ pub enum How {
     Exited(i32),
     /// It parked, to start again once woken.
     Parked,
-    /// It exited as one that parks does having written its own wake,
-    /// as a pi following a newly laid harness does, so its holder
-    /// started it again at once and it never stood parked. Its holder
-    /// says so, since its exit alone reads as a park's.
+    /// It exited as one that parks does with its wake already
+    /// written, as a pi following a newly laid harness leaves it, so
+    /// its holder starts it again at once and it stands parked only
+    /// if that start fails. Its holder says so, since its exit alone
+    /// reads as a park's. The holder sees that a wake stood, not who
+    /// wrote it: one a steer or a link wrote reads the same, whenever
+    /// in the run it landed.
     Again,
     /// It quit though nobody asked it to, by its own code or, as a pi
     /// whose exit a name lookup held does, by [`UNASKED_SIGNAL`], and is
@@ -98,7 +101,9 @@ impl Ended {
         let how = match self.how {
             How::Exited(code) => format!("exited {code}"),
             How::Parked => format!("parked (exit {PARKED})"),
-            How::Again => format!("quit to start again at once (exit {PARKED})"),
+            How::Again => {
+                format!("quit with its wake written, to start again at once (exit {PARKED})")
+            }
             How::Unasked { by_signal: false } => format!("quit unasked (exit {UNASKED})"),
             How::Unasked { by_signal: true } => format!(
                 "quit unasked (signal {UNASKED_SIGNAL}, {})",
@@ -411,6 +416,11 @@ mod tests {
             ended(How::Parked).line().ends_with("parked (exit 75)"),
             "a park says it parked"
         );
+        let again = ended(How::Again).entry();
+        assert!(
+            again.contains("EXIT_CODE=exited\nEXIT_STATUS=75\n") && again.contains("PRIORITY=6\n"),
+            "a start made again at once is the exit a park is, and no failure"
+        );
         let unasked = ended(How::of(ExitStatus::from_raw(UNASKED << 8)));
         assert!(
             unasked.line().ends_with("quit unasked (exit 79)")
@@ -473,6 +483,20 @@ mod tests {
                 .starts_with("MESSAGE=held trial1 PRIORITY=0 in harbour X: pi (pid 42)"),
             "a name keeps to the message's line: {}",
             named.entry()
+        );
+    }
+
+    // The council after the line was first said (000079): a holder
+    // sees that a wake stood as its program quit, never who wrote it,
+    // and the line said the program quit meaning to start again. A
+    // steer or a link's wake that lands as a session parks stands
+    // there too, so the line says only what the holder saw.
+    #[test]
+    fn a_start_made_again_at_once_says_only_what_its_holder_saw() {
+        let line = ended(How::Again).line();
+        assert!(
+            line.ends_with("quit with its wake written, to start again at once (exit 75)"),
+            "{line:?}"
         );
     }
 
