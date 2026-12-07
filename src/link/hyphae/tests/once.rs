@@ -50,6 +50,60 @@ fn a_look_over_many_machines_reads_each_quest_once() {
     );
 }
 
+// What a look judged stands with the share for the looks that
+// follow, and the look may read a mark once for all it judges. An
+// end's own ask never rides on either: a gift taken back after a
+// look judged it given is refused by the very next ask, and so is
+// what hangs under it.
+#[test]
+fn a_gift_taken_back_after_a_look_judged_it_is_refused_by_the_ask_at_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    assert_eq!(
+        look(&places, &[("tern", GIVEN), ("tern", DEEPER)]),
+        [true, true],
+        "a look judges tern to reach the quest it was given and one under it"
+    );
+    places.take_back("tern", GIVEN).expect("taken back");
+    assert!(
+        !reaches(&places, "tern", GIVEN) && !reaches(&places, "tern", DEEPER),
+        "and the ask made next, the gift taken back, is refused both"
+    );
+    assert_eq!(
+        look(&places, &[("tern", GIVEN), ("tern", DEEPER)]),
+        [false, false],
+        "as the next look judges them"
+    );
+}
+
+// Marks that can be looked at one by one and not listed, as a folder
+// that may be searched and not read leaves them, are judged as they
+// stand: a look that lists a machine's marks asks each where it
+// can't.
+#[test]
+fn a_look_judges_by_marks_it_cant_list_as_each_stands() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let marks = dir.path().join("state/given/tern");
+    assert!(
+        marks.join(GIVEN).exists(),
+        "tern's marks are where the test reads them"
+    );
+    let moded = |bits: u32| std::fs::set_permissions(&marks, std::fs::Permissions::from_mode(bits));
+    moded(0o300).expect("searched and not read");
+    let judged = look(
+        &places,
+        &[("tern", GIVEN), ("tern", DEEPER), ("tern", SIBLING)],
+    );
+    moded(0o700).expect("as it was");
+    assert_eq!(
+        judged,
+        [true, true, false],
+        "tern reaches what its marks give it, listed or not"
+    );
+}
+
 /// The reads noted since last asked, in order, so two lists of them
 /// can be held against each other.
 fn noted() -> Vec<String> {
