@@ -15761,6 +15761,116 @@ mod tests {
         );
     }
 
+    /// A quest of skiff's that keeps its documents home, and one that
+    /// keeps nothing.
+    const KEPT_HOME: &str = "QEST-20261116-KEPTHM";
+    const KEPT_OPEN: &str = "QEST-20261116-OPENED";
+
+    /// Skiff's places under `dir`, holding [`KEPT_HOME`], marked to
+    /// keep its documents home, and [`KEPT_OPEN`], which isn't.
+    fn places_keeping_home(dir: &std::path::Path) -> Places {
+        let places = places_in(dir);
+        for (quest, front) in [(KEPT_HOME, "documents: home\n"), (KEPT_OPEN, "")] {
+            let folder = places.quests.join(quest);
+            std::fs::create_dir_all(&folder).expect("the quest's folder");
+            std::fs::write(
+                folder.join("README.md"),
+                format!("---\n{front}status: active\n---\n# Row\n"),
+            )
+            .expect("its README");
+        }
+        places
+    }
+
+    /// A session's row as the harness writes it of a session with the
+    /// quest `quest` loaded, which it calls `title`: who it is and
+    /// where a word reaches it, and, in its own words, its title,
+    /// what it works on, its subjects, what it asks its person and
+    /// the folder it runs in, each a field a stub keeps.
+    fn row_on(session: &str, quest: &str, title: &str) -> Value {
+        let mut row = kept_row(session, quest);
+        row["title"] = json!(title);
+        row["worksOn"] = json!(format!("{quest}: {title}"));
+        row["subjects"] = json!([title]);
+        row["wants"] = json!({
+            "kind": "question", "since": "2026-12-07T05:00:00Z",
+            "said": format!("which of {title}?"),
+        });
+        row["cwd"] = json!(format!("/work/{title}"));
+        row
+    }
+
+    /// What a worker is told of [`row_on`]'s session where its quest
+    /// is kept home: who it is and where a word reaches it, and
+    /// nothing it says in its own words.
+    fn kept_row(session: &str, quest: &str) -> Value {
+        json!({
+            "session": session, "addresses": [session.to_ascii_uppercase()], "groups": [],
+            "stops": [], "driven": false, "state": "idle", "since": "2026-12-07T05:00:00Z",
+            "quest": quest, "owns": ["mycelium"], "joined": ["#harness"],
+        })
+    }
+
+    /// What `heard` says, as it crossed, whatever frame said it.
+    fn crossed(heard: &[Frame]) -> String {
+        serde_json::to_string(heard).expect("frames are written")
+    }
+
+    // The person's steward, 7 December 2026 (13b69883): a quest marked
+    // to keep its documents home is named to no room, its title being
+    // the matter itself. A session's row says its quest's title, in
+    // its own title, in what it works on and in its subjects, and the
+    // stub of every session of this machine went to every worker with
+    // all three beside the quest's id, with what the session asks its
+    // person and the folder it runs in.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_is_told_no_name_of_a_quest_kept_home_by_a_sessions_row() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        skiff.start_here("open", row_on("open", KEPT_OPEN, "An Open Title"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            Some(places_keeping_home(dir.path())),
+        );
+        says(&mut far_writing, &opening("tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "open")).await;
+        let last_of = |id: &str| {
+            heard.iter().rev().find_map(|frame| match frame {
+                Frame::Presence { session, body, .. } if session == id => Some(body.clone()),
+                _ => None,
+            })
+        };
+        assert_eq!(
+            last_of("kept"),
+            Some(kept_row("kept", KEPT_HOME)),
+            "a session on a quest kept home, as a stub that names it by its id alone"
+        );
+        assert_eq!(
+            last_of("open"),
+            Some(row_on("open", KEPT_OPEN, "An Open Title")),
+            "a session on a quest that keeps nothing home, as a stub is"
+        );
+
+        // What is left out moving alone sends a worker nothing, once
+        // the pace would let a body that moved go. One started with
+        // the move sorts after it, so a pass that said the session
+        // again said it before this one.
+        tokio::time::advance(paced::PACE).await;
+        skiff.start_here("kept", row_on("kept", KEPT_HOME, "Another Title"), true);
+        skiff.start_here("zed", json!({"session": "zed"}), true);
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+        assert!(
+            !crossed(&heard).contains("\"kept\""),
+            "what is kept home moving alone sent a worker something: {heard:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
