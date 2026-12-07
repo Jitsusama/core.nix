@@ -96,3 +96,87 @@ impl Drop for SaidAgain {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Instant, SAID_EVERY, SaidAgain};
+
+    /// A line as a link would say it, whose words don't matter here.
+    fn line() -> String {
+        "a line".to_owned()
+    }
+
+    /// Whether `said` is the line with a count of `unsaid` after it.
+    fn counts(said: Option<&String>, unsaid: u64) -> bool {
+        let opens = format!("a line; {unsaid} more ");
+        let closes = "went unsaid before it, past a line each 10 minutes";
+        said.is_some_and(|said| said.starts_with(&opens) && said.ends_with(closes))
+    }
+
+    /// The lines said on this thread that say a link ended.
+    fn ended() -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains("link ended with"))
+            .collect()
+    }
+
+    // Hand mutants of the count that lived on its first tests: the
+    // edge of the time between two lines, a count read and not taken,
+    // a count of one, and a line as a link ends with none unsaid.
+    #[test]
+    fn a_line_is_said_again_at_the_time_between_two_and_not_a_moment_before() {
+        let (mut lately, start) = (SaidAgain::default(), Instant::now());
+        assert_eq!(lately.said("tern", line(), start), Some(line()));
+        let before = start + SAID_EVERY - std::time::Duration::from_nanos(1);
+        assert_eq!(lately.said("tern", line(), before), None, "a moment before");
+        let said = lately.said("tern", line(), start + SAID_EVERY);
+        assert!(
+            counts(said.as_ref(), 1),
+            "at the time, with a count of one: {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_count_said_is_said_no_more() {
+        let (mut lately, start) = (SaidAgain::default(), Instant::now());
+        assert_eq!(lately.said("tern", line(), start), Some(line()));
+        assert_eq!(lately.said("tern", line(), start), None);
+        assert_eq!(lately.said("tern", line(), start), None);
+        let said = lately.said("tern", line(), start + SAID_EVERY);
+        assert!(
+            counts(said.as_ref(), 2),
+            "the two are said with the next: {said:?}"
+        );
+        // The time between two lines runs from the last said, and what
+        // it counted is counted no more.
+        let within = start + SAID_EVERY + SAID_EVERY - std::time::Duration::from_nanos(1);
+        assert_eq!(lately.said("tern", line(), within), None, "within its time");
+        let said = lately.said("tern", line(), start + SAID_EVERY + SAID_EVERY);
+        assert!(counts(said.as_ref(), 1), "only the one since: {said:?}");
+        drop(lately);
+        assert_eq!(ended(), Vec::<String>::new(), "none is left as it ends");
+    }
+
+    #[test]
+    fn a_link_that_ends_says_those_unsaid_once_and_nothing_where_none_is() {
+        let (mut lately, start) = (SaidAgain::default(), Instant::now());
+        drop(SaidAgain::default());
+        assert_eq!(lately.said("tern", line(), start), Some(line()));
+        drop(std::mem::take(&mut lately));
+        assert_eq!(
+            ended(),
+            Vec::<String>::new(),
+            "one said whole leaves none unsaid"
+        );
+        assert_eq!(lately.said("tern", line(), start), Some(line()));
+        assert_eq!(lately.said("tern", line(), start), None);
+        drop(lately);
+        let said = ended();
+        assert!(
+            said.len() == 1
+                && said[0].contains("tern's link ended with 1 more of what it said ")
+                && said[0].ends_with("unsaid past a line each 10 minutes"),
+            "the one unsaid is said as the link ends, the once: {said:?}"
+        );
+    }
+}
