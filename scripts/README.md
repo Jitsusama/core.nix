@@ -124,5 +124,7 @@ Programs run beside the repository rather than built into the command:
   whatever asked reads the end as its answer, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share` waits for before it merges, run beside them
-- `gate-test-kit.sh`: what the five share, sourced by each: their folder,
+- `merge-gate-back-test.sh`: the gate's cases for a head that takes
+  back one merge of main's, run beside them
+- `gate-test-kit.sh`: what the six share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`
