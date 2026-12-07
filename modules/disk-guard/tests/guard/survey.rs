@@ -14,7 +14,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 const BOOT: Boot = Boot {
     wall: 0.0,
@@ -43,7 +42,7 @@ pub fn offers(
     offers_after(config, processes, finished, &BTreeMap::new())
 }
 
-fn offers_after(
+pub fn offers_after(
     config: &Config,
     processes: &[Process],
     finished: &dyn Fn(&Path) -> bool,
@@ -139,7 +138,7 @@ pub fn surveyed_pinned(
     uses: &Uses,
     (at, sizes, awake): (f64, Sizes, &Awake),
 ) -> (Vec<Offer>, usize, Sizes) {
-    let (found, walked, sizes, _) = surveyed_asking(
+    let (found, walked, sizes, ..) = surveyed_asking(
         config,
         processes,
         finished,
@@ -160,7 +159,7 @@ pub fn offers_stopping(
     stop: &dyn Fn() -> bool,
 ) -> (Vec<Offer>, Sizes) {
     let none = BTreeMap::new();
-    let (found, _, sizes, _) = surveyed_asking(
+    let (found, _, sizes, ..) = surveyed_asking(
         config,
         &[],
         &|_| false,
@@ -194,7 +193,8 @@ pub fn offers_within(config: &Config, only: &[PathBuf]) -> Vec<Offer> {
 }
 
 /// As `surveyed_pinned`, asking `stop` as it walks, within `only` when
-/// given, with what the survey noted of mycelium's ledgers.
+/// given, with what the survey noted of mycelium's ledgers and why it
+/// offered each command it offered nothing.
 pub fn surveyed_asking(
     config: &Config,
     processes: &[Process],
@@ -203,7 +203,13 @@ pub fn surveyed_asking(
     ran: &BTreeMap<String, f64>,
     uses: &Uses,
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-) -> (Vec<Offer>, usize, Sizes, LedgerNotes) {
+) -> (
+    Vec<Offer>,
+    usize,
+    Sizes,
+    LedgerNotes,
+    BTreeMap<String, String>,
+) {
     // As the daemon does before each survey.
     let mut sizes = sizes;
     sizes.began(at);
@@ -224,6 +230,7 @@ pub fn surveyed_asking(
         uses,
         kept: Vec::new(),
         ledger_notes: std::cell::RefCell::default(),
+        unoffered: std::cell::RefCell::default(),
         counted: std::cell::RefCell::default(),
         sizes: std::cell::RefCell::new(sizes),
         walked: 0,
@@ -234,12 +241,13 @@ pub fn surveyed_asking(
     let mut found = survey(config, &mut world);
     found.sort_by(|a, b| a.candidate.path.cmp(&b.candidate.path));
     let (walked, notes) = (world.walked, world.ledger_notes.take());
+    let unoffered = world.unoffered.take();
     // As the daemon does after each whole survey a stop didn't cut short.
     let mut sizes = world.sizes.take();
     if !stop() {
         sizes.ended();
     }
-    (found, walked, sizes, notes)
+    (found, walked, sizes, notes, unoffered)
 }
 
 pub fn find<'a>(offers: &'a [Offer], path: &Path) -> &'a Offer {
@@ -591,92 +599,6 @@ fn a_browser_profile_in_a_quest_at_works_scratch_is_spent_once_at_rest() {
     assert_eq!(spent.candidate.class, Class::Temp);
     assert!(spent.candidate.spent);
     assert_eq!(spent.action, Action::Entry { root: tmp.clone() });
-}
-
-#[test]
-fn producers_are_offered_where_they_free_idle_since_they_last_ran() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let trees = dir(&home.join("trees"));
-    let config = config(&format!(
-        r#""tec": {{ "kind": "producer", "command": ["/bin/tec", "cache", "gc"],
-                    "path": "{0}", "every": "6h", "timeout": "5m" }},
-           "fresh": {{ "kind": "producer", "command": ["/bin/fresh"],
-                      "path": "{0}", "from": "nearly-full", "timeout": "1m" }}"#,
-        trees.display()
-    ));
-    let ran = [("fresh".to_owned(), now() - 100.0)].into();
-    let found = offers_after(&config, &[], &|_| false, &ran);
-    assert_eq!(found.len(), 2);
-    let tec = find(&found, &PathBuf::from(format!("{}#tec", trees.display())));
-    assert_eq!(
-        tec.candidate.class,
-        Class::Producer {
-            every: Some(6.0 * 3600.0),
-            from: None
-        }
-    );
-    // It never ran.
-    crate::assert_exactly(tec.candidate.idle, f64::INFINITY);
-    assert_eq!(tec.candidate.size, 0, "what it frees is measured");
-    assert_eq!(
-        tec.action,
-        Action::Run {
-            root: trees.clone(),
-            source: "tec".to_owned(),
-            argv: vec!["/bin/tec".into(), "cache".into(), "gc".into()],
-            timeout: Duration::from_secs(300),
-        }
-    );
-    assert_eq!(tec.device, disk_guard::pool::pool(&trees).unwrap());
-    let fresh = find(&found, &PathBuf::from(format!("{}#fresh", trees.display())));
-    assert!(
-        (fresh.candidate.idle - 100.0).abs() < 5.0,
-        "{}",
-        fresh.candidate.idle
-    );
-}
-
-#[test]
-fn podmans_prunes_are_offered_where_its_storage_lies() {
-    let home = tempfile::tempdir().unwrap();
-    let home = real(home.path());
-    let storage = dir(&home.join("containers/storage"));
-    let config = config(&format!(
-        r#""podman": {{ "kind": "podman", "command": "/bin/podman", "path": "{}" }}"#,
-        storage.display()
-    ));
-    let ran = [("podman".to_owned(), now() - 100.0)].into();
-    let found = offers_after(&config, &[], &|_| false, &ran);
-    assert_eq!(found.len(), 2);
-    let named = |suffix: &str| PathBuf::from(format!("{}#{suffix}", storage.display()));
-    let dangling = find(&found, &named("podman"));
-    assert_eq!(dangling.candidate.class, Class::Podman { unused: false });
-    assert!((dangling.candidate.idle - 100.0).abs() < 5.0);
-    let argv = |args: &[&str]| -> Vec<String> {
-        std::iter::once("/bin/podman")
-            .chain(args.iter().copied())
-            .map(str::to_owned)
-            .collect()
-    };
-    let run = |source: &str, args: &[&str]| Action::Run {
-        root: storage.clone(),
-        source: source.to_owned(),
-        argv: argv(args),
-        timeout: Duration::from_secs(300),
-    };
-    assert_eq!(
-        dangling.action,
-        run("podman", &["image", "prune", "--force", "--build-cache"])
-    );
-    let unused = find(&found, &named("podman:unused"));
-    assert_eq!(unused.candidate.class, Class::Podman { unused: true });
-    // Its last run is remembered apart from the build cache's, so it never ran.
-    crate::assert_exactly(unused.candidate.idle, f64::INFINITY);
-    assert_eq!(
-        unused.action,
-        run("podman:unused", &["image", "prune", "--force", "--all"])
-    );
 }
 
 #[test]
