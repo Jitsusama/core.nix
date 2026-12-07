@@ -10063,7 +10063,17 @@ can't be read (WHY), so whether it is a room, which alone passes a build
 on, can't be said`. Such a look ends nothing, since a node out of
 descriptors just after it restarts reads so for seconds: each is read
 again at the next look, as the machines' facts move or an ask comes
-back.
+back. A room beside is passed the build only over a link whose far end
+something proved, by the key it came in by or by this node's dial of a
+line of its SSH file, as that room hears one only of an end something
+proved. To any other the link writes nothing, so an end that only says a
+room's name learns no path and holds no turn, and it answers its node
+`HERE passes no build on to ROOM: nothing proved it is ROOM, neither the
+key this link came in by nor this node's dial of a line of its SSH
+file`, which ends that room's turn as a refusal does. A take a client
+asked is held by none of that: the machine that made a room may dial it
+by a program, which proves no name, and the room judges that take
+itself.
 
 **A build goes to one room at a time.** The rooms are asked in the order
 of their names, each only once the one before it answered, and a room

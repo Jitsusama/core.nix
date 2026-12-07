@@ -29728,6 +29728,36 @@ esac
         }
     }
 
+    /// A dial as [`Played`] is, over a line of skiff's SSH file: the
+    /// line proves the place it reaches, so what first says a name
+    /// there is taken as that machine, as a room beside is.
+    #[derive(Clone)]
+    struct PlayedByLine(Played);
+
+    impl Dial for PlayedByLine {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let dialled = self.0.dial(realm);
+            async move {
+                Ok(Connection {
+                    named: Some(Arc::default()),
+                    ..dialled.await?
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.0.machine()
+        }
+    }
+
     /// What skiff's node says over a link it dials to a tern the test
     /// plays, up to its answer to a steer tern says after asking for
     /// HARBOR's README, which keeps its place behind whatever answers
@@ -35833,7 +35863,10 @@ exec sleep 30 >/dev/null 2>&1
         let given = given_beside(&socket, None, None);
         let builds = given.builds.clone();
         let (dialled, mut dials) = mpsc::unbounded_channel();
-        let node = node_given(store, "skiff", vec![Played(dialled)], &socket, given);
+        // By a line of its SSH file, as a room dials a room beside
+        // it: a build is passed on to no end that nothing proved.
+        let by_a_line = vec![PlayedByLine(Played(dialled))];
+        let node = node_given(store, "skiff", by_a_line, &socket, given);
         let far = tokio::time::timeout(PATIENCE, dials.recv())
             .await
             .expect("skiff dials tern")
