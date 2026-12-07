@@ -39,6 +39,16 @@
 //! at, and one this machine last kept with a fault, or whose maker's
 //! name it can't read, is no yes either.
 //!
+//! A view ([`View`]) is asked for by its word where a document's name
+//! would stand, and is no document: it is what this machine's node
+//! says of a quest in its own bounded words, to any cell of the realm,
+//! so a cell that has none of a quest's files can still learn what it
+//! leaves open (Joel, 6 December). No mark is asked whether the other
+//! end reaches the quest a view is asked of: an end that may ask this
+//! machine for a quest at all is answered a view of any quest its node
+//! holds, and what a view says of a quest that keeps its documents
+//! home is the node's to bound. Every other ask keeps the reach above.
+//!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
@@ -58,7 +68,7 @@ use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, Ledgers, is_quest};
-use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response};
+use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response, View};
 
 /// How many quests a link answers at once. A turn is held from the ask
 /// until the answer's line is written ([`Answering::crossed`]), or
@@ -226,8 +236,11 @@ impl Answering {
                 machine: end.clone(),
                 by: asked.by.clone(),
             });
+            // A view is the node's own bounded words of a quest, said
+            // to any end that may ask here at all.
+            let viewed = document.as_deref().and_then(View::named).is_some();
             let mut read = tokio::task::spawn_blocking(move || {
-                if let Err(unreached) = reach.judge(&places, &end, &quest) {
+                if !viewed && let Err(unreached) = reach.judge(&places, &end, &quest) {
                     return Ok(Err(unreached));
                 }
                 let ask = Request::Hypha {
@@ -241,7 +254,7 @@ impl Answering {
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
-                    let answered = answered(read, &between, reach);
+                    let answered = answered(read, &between, reach, viewed);
                     if answered.0.is_ok() {
                         // Its line is the link's to write, and its turn is
                         // held until that is done.
@@ -389,10 +402,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     } else {
         "a quest named as none is"
     };
-    let which = if asked.document.is_some() {
-        format!("a document of {quest}")
-    } else {
-        format!("{quest}'s record")
+    let which = match asked.document.as_deref().map(View::named) {
+        Some(Some(View::Open)) => format!("{quest}'s open view"),
+        Some(None) => format!("a document of {quest}"),
+        None => format!("{quest}'s record"),
     };
     let by: String = forage::one_line(&asked.by).chars().take(BY_SAID).collect();
     let went = match went {
@@ -416,9 +429,23 @@ fn answered(
     read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
     reach: Reach,
+    viewed: bool,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
+        // No mark was asked whether the end reaches the quest a view
+        // is asked of, so only a view crosses for one, or why it has
+        // none: never a document's words, nor a record alone.
+        Ok(Ok(Ok(Ok(Response::Hypha(hypha)))))
+            if viewed && !matches!(hypha.document, Some(Document::Open(_) | Document::Kept(_))) =>
+        {
+            (
+                Err(format!(
+                    "{here}'s node gave no view of the quest; ask again"
+                )),
+                Went::Gone("what it said is no view of a quest".to_owned()),
+            )
+        }
         Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match written(response) {
             Ok(response) => (Ok(response), Went::Answered),
             Err(why) => (Err(why), Went::Long),
