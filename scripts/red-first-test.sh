@@ -39,9 +39,11 @@ failed=0
 # passing namesake in another module. A test that fails is said to
 # have panicked as libtest says it: after every result, under
 # `failures:`, its name over the panic and thirteen lines more, or
-# the panic alone where `brief` lists it, with thirteen said before
-# the panic where `chatty` does, and an `Error:` for the panic where
-# `erring` does; then the failed are named again
+# as many as a file `steps` says, or the panic alone where `brief`
+# lists it, with thirteen said before the panic where `chatty` does,
+# an `Error:` for the panic where `erring` does, and where `located`
+# does the panic as a newer libtest says it, over two lines, and a
+# second one at the end; then the failed are named again
 # under a second `failures:`. It runs under the shell running this,
 # as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
@@ -86,16 +88,24 @@ for name in "$@"; do
         blocks+="  said ${step}"$'\n'
       done
     fi
+    again_at=""
     if [[ -e erring ]] && grep -qx "${name}" erring; then
       blocks+="Error: it held nothing here"$'\n'
+    elif [[ -e located ]] && grep -qx "${name}" located; then
+      blocks+="thread '${said%% *}' panicked at src/tests.rs:1:1:"$'\n'
+      blocks+="it held nothing here"$'\n'
+      again_at="thread '${said%% *}' panicked at src/tests.rs:2:2:"$'\n'"again as it fell"$'\n'
     else
       blocks+="thread '${said%% *}' panicked: it held nothing here"$'\n'
     fi
     if [[ ! -e brief ]] || ! grep -qx "${name}" brief; then
-      for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+      steps=13
+      [[ ! -e steps ]] || steps=$(< steps)
+      for ((step = 1; step <= steps; step++)); do
         blocks+="  at step ${step}"$'\n'
       done
     fi
+    blocks+=${again_at}
     blocks+=$'\n'
     again+="    ${said%% *}"$'\n'
     code=101
@@ -1571,8 +1581,8 @@ expect 1 main pin-wrapped-blank "isn't as that commit left it" \
 # A name with no string within its three lines names a file nobody
 # can say, so every pin is set aside and the line is said:
 git checkout -q -b named-far-base main
-printf '%s\n' 'const FAR: &str = include_str!(' '    // one' '    // two' '    // three' \
-  '    "far.txt"' ');' >> src/bare.rs
+printf '%s\n' 'const FAR: &str = include_str!(' '    // one' '    // two' '    "far.txt"' ');' \
+  >> src/bare.rs
 echo 'words' > src/far.txt
 commit 'feat(bare): read what is far'
 git checkout -q -b named-far named-far-base
@@ -1631,5 +1641,102 @@ expect 1 main pin-red-erring "  (The first 12 of the 27 lines the run said under
   "a failed pin that never panicked is told the first twelve"
 expect 1 main pin-red-erring "    said 12" "to the twelfth"
 silent main pin-red-erring "    said 13" "and no further"
+
+# Cases of 7 December 2026 that a changed line of the check asked
+# for, each written after changing the line and seeing none fail. A
+# `;` at a line's end inside a wrapped string, with no blank line
+# beside it, ends no code; nor does one in a comment after the line
+# the string closes on:
+git checkout -q -b pin-wrapped-semi main
+printf '%s\n' '// tests' '#[should_panic(expected = "first;' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic(expected = "other;' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): it says another thing'
+expect 1 main pin-wrapped-semi "isn't as that commit left it" \
+  "a pin whose wrapped attribute changed above a line's end alone is seen rewritten"
+git checkout -q -b pin-wrapped-noted main
+printf '%s\n' '// tests' '#[should_panic(expected = "first' 'second")] // why;' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic(expected = "other' 'second")] // why;' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): it says another thing'
+expect 1 main pin-wrapped-noted "isn't as that commit left it" \
+  "a pin whose wrapped attribute closes before a comment is seen rewritten"
+# While a line that closes a string and then ends its code parts a
+# pin from what stands above:
+git checkout -q -b pin-under-wrapped main
+printf '%s\n' '// tests' '#[doc = "first' 'second"] fn other() {}' '#[test]' 'fn plain() {}' \
+  > src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[doc = "other' 'second"] fn other() {}' '#[test]' 'fn plain() {}' \
+  > src/tests.rs
+commit 'test(src): the other says another thing'
+expect 0 main pin-under-wrapped "0 red first, 1 pin that passed before." \
+  "a pin under an item whose wrapped string changed is a pin still"
+# A file of tests is one under any `tests` folder or named
+# `tests.rs` wherever it lies, in what it names as in what it is:
+git checkout -q -b kit-deep-base kit-base
+mkdir src/link/tests
+echo 'const ROWS: &str = include_str!("../../../tests/rows.txt");' > src/link/tests/uses.rs
+echo 'const ROWS: &str = include_str!("tests/rows.txt");' > tests.rs
+commit 'feat(tests): more of them read the rows'
+git checkout -q -b kit-deep kit-deep-base
+echo 'more rows' > tests/rows.txt
+commit 'test(rows): more rows'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 kit-deep-base kit-deep "0 red first, 1 pin that passed before." \
+  "a file that tests in a deeper folder and at the top name is a test's still"
+# Only a `#[cfg(test)]` at the margin makes the line under it a
+# test's own; under one set in, the name is code's:
+git checkout -q -b borrowed-inner-base main
+mkdir tests
+echo 'rows' > tests/rows.txt
+printf '%s\n' 'mod inner {' '    #[cfg(test)]' \
+  '    const ROWS: &str = include_str!("../tests/rows.txt");' '}' >> src/bare.rs
+commit 'feat(bare): an inner module reads the rows'
+git checkout -q -b borrowed-inner borrowed-inner-base
+echo 'more rows' > tests/rows.txt
+commit 'test(rows): more rows'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 borrowed-inner-base borrowed-inner "touches tests/rows.txt, which isn't a test's alone" \
+  "a file named under a cfg(test) set in from the margin is code's"
+# A `test` commit that takes a test's file away touches no code:
+git checkout -q -b kit-gone kit-base
+git rm -q tests/uses.rs
+commit 'test(kit): nothing uses it that way'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 kit-base kit-gone "0 red first, 1 pin that passed before." \
+  "a test's file a test commit removed leaves a pin a pin"
+# Twelve lines said of a failed pin are said whole, and thirteen
+# are cut by one:
+git checkout -q -b pin-red-twelve pin-red
+echo 11 > steps
+commit 'test(src): it says twelve lines'
+expect 1 main pin-red-twelve "    at step 11" "a failed pin that said twelve lines is told all"
+silent main pin-red-twelve "lines the run said under it" "and of no cut"
+git checkout -q -b pin-red-thirteen pin-red
+echo 12 > steps
+commit 'test(src): it says thirteen lines'
+expect 1 main pin-red-thirteen \
+  "  (From the one it panicked on, 12 of the 13 lines the run said under it.)" \
+  "a failed pin that said thirteen lines is told twelve were kept"
+silent main pin-red-thirteen "    at step 12" "and not the thirteenth"
+# A panic said as a newer libtest says it is found, and the first
+# of two is the one told from:
+git checkout -q -b pin-red-located pin-red-chatty
+echo holds > located
+commit 'test(src): and it says where'
+expect 1 main pin-red-located \
+  "  (From the one it panicked on, 12 of the 30 lines the run said under it.)" \
+  "a failed pin whose panic names a place is told from it"
+expect 1 main pin-red-located "  thread 'tests::holds' panicked at src/tests.rs:1:1:" \
+  "the first panic first"
+silent main pin-red-located "again as it fell" "and nothing of the second"
 
 exit "${failed}"
