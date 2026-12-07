@@ -10158,9 +10158,11 @@ impl<S: Store> End<S> {
         // so what the opening held back of this machine's own goes
         // now and not a minute on.
         self.send_its_own_held(false, writing).await?;
-        // The stubs told it are chosen anew at once: one of a machine
-        // it links now ends there, and one of a machine it links no
-        // longer is told, rather than at the next change in presence.
+        // The stubs told it are chosen anew at once, rather than at
+        // the next change in presence: one of a machine it links now
+        // ends there, and a machine it links no longer starts its
+        // hold, its sessions told once that is spent
+        // ([`stubs::Spared`]).
         if relinked && self.unstubbed.is_some() {
             return self.send_presence(writing).await;
         }
@@ -10416,13 +10418,14 @@ impl<S: Store> End<S> {
     /// that tell it their sessions themselves moved in `reading`
     /// ([`stubs::linked`]): the next minute's keep would say it, and
     /// until then a node that tells stubs told this one of a machine
-    /// it links, or none of one it links no longer. One that left
-    /// them while this machine's own link with it stands is said
-    /// still for as long as an end is held ([`ENDS_AFTER`]), since a
-    /// session that ends and returns within it moved them twice
-    /// ([`stubs::Linked::saying`]). An end whose node tells stubs
-    /// itself says none, and one that has yet to say its machine says
-    /// them with it.
+    /// it links, or started no hold on one it links no longer, whose
+    /// sessions it tells once that is spent ([`stubs::Spared`]). One
+    /// that left them while this machine's own link with it stands
+    /// is said still for as long as an end is held ([`ENDS_AFTER`]),
+    /// since a session that ends and returns within it moved them
+    /// twice ([`stubs::Linked::saying`]). An end whose node tells
+    /// stubs itself says none, and one that has yet to say its
+    /// machine says them with it.
     async fn relink(
         &mut self,
         reading: &Reading,
@@ -20455,7 +20458,7 @@ mod tests {
         let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
         // Kestrel's machine as the wire says it, so this reads against
         // a build that doesn't know the word.
-        let linking = |links: &[&str]| {
+        let as_wired = |links: &[&str]| {
             let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
             let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
             machine["links"] = json!(links);
@@ -20464,9 +20467,9 @@ mod tests {
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
 
-        says(&mut far_writing, &[linking(&["tern", "wren"])]).await;
+        says(&mut far_writing, &[as_wired(&["tern", "wren"])]).await;
         heard.extend(heard_until(&mut lines, ended).await);
-        says(&mut far_writing, &[linking(&["wren"])]).await;
+        says(&mut far_writing, &[as_wired(&["wren"])]).await;
         time_passes(stubs::SPARED_FOR).await;
         heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
 
@@ -20511,17 +20514,12 @@ mod tests {
         // One measure said twice, as an end says its machine again
         // when only the machines it links moved.
         let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
-        let linking = |links: &[&str]| {
-            let mut machine = kestrel.clone();
-            machine.links = links.iter().map(|&one| one.to_owned()).collect();
-            Frame::Machine(Box::new(machine))
-        };
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
-        says(&mut far_writing, &[linking(&["tern"])]).await;
+        says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
         heard_until(&mut lines, ended).await;
         let mut changes = skiff.changes().expect("a memory store tells its changes");
-        says(&mut far_writing, &[linking(&[])]).await;
+        says(&mut far_writing, &[linking(&kestrel, &[])]).await;
         time_passes(stubs::SPARED_FOR).await;
         heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
         let mut written = 0;
@@ -20625,7 +20623,11 @@ mod tests {
         )
         .await;
 
-        for out in [1, 4, 4, 4, 4, 4] {
+        // A turn of two seconds, then turns of five until they have
+        // outlasted the hold together, whatever it comes to be past
+        // the four seconds a turn is out.
+        let fives = usize::try_from(stubs::SPARED_FOR.as_secs() / 5).expect("a count") + 1;
+        for out in [vec![1], vec![4; fives]].concat() {
             says(&mut far_writing, &[linking(&kestrel, &[])]).await;
             time_passes(Duration::from_secs(out)).await;
             says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
@@ -20686,18 +20688,7 @@ mod tests {
         let skiff = home_of_workers(stubs::MOST_FROM + 1);
         let (_skiff_end, mut far_writing, mut lines) =
             home_with_a_room(&skiff, dir.path(), "wren063").await;
-        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
-        says(&mut far_writing, &[linking(&kestrel, &["wren"])]).await;
-        skiff
-            .remove_presence("wren064", "wren")
-            .expect("a session ended");
-        let ended = Cell::new(0);
-        heard_until(&mut lines, |frame| {
-            let of_wren = matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
-            ended.set(ended.get() + usize::from(of_wren));
-            ended.get() == stubs::MOST_FROM
-        })
-        .await;
+        wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
 
         seated(&skiff, "wren065", "wren");
         time_passes(Duration::from_secs(4)).await;
@@ -20708,6 +20699,157 @@ mod tests {
             told_or_ended(&heard, "wren"),
             0,
             "a machine back over its most inside the hold is told of no session: {heard:?}"
+        );
+    }
+
+    // The hold ends with nothing moving in presence, so only a look
+    // can end it. The test of what the hold costs seats a session
+    // first, which brings a choosing by itself, and the two older
+    // tests that seat none hold only that the hold ends inside their
+    // patience (the rounds on the hold, 000084 F2, F12 and F15, and
+    // 000085 F23 and F30). Here is the window: the room is told at
+    // the first look once the hold is past, and no sooner.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_tells_a_machine_held_at_the_look_after_its_hold_by_time_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(0);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "tern01").await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "tern01"),
+        )
+        .await;
+
+        says(&mut far_writing, &[linking(&kestrel, &[])]).await;
+        let said = tokio::time::Instant::now();
+        // All but the hold's last look is let by first, so the wait
+        // after is short whatever the hold comes to be: a session
+        // told meanwhile is heard as that wait begins, too soon.
+        time_passes(stubs::SPARED_FOR.saturating_sub(LOOK_EVERY)).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
+        let took = said.elapsed();
+
+        assert!(
+            (stubs::SPARED_FOR..stubs::SPARED_FOR + 2 * LOOK_EVERY).contains(&took),
+            "its session is told by a look alone, within two of the hold's end: {took:?}"
+        );
+    }
+
+    // Nor did a test show the hold's end by the other way a machine
+    // comes to be told (000084 F4 and 000085 F25): one that went
+    // back over its most and stayed there is told, its most of them,
+    // from the first look once the hold is past, and none sooner.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_tells_a_machine_that_stayed_over_its_most_once_its_hold_is_past() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
+
+        seated(&skiff, "wren065", "wren");
+        let over = tokio::time::Instant::now();
+        time_passes(stubs::SPARED_FOR.saturating_sub(LOOK_EVERY)).await;
+        let (first, told) = (Cell::new(None), Cell::new(0));
+        heard_until(&mut lines, |frame| {
+            if matches!(frame, Frame::Presence { session, .. } if session.starts_with("wren")) {
+                first.set(first.get().or_else(|| Some(over.elapsed())));
+                told.set(told.get() + 1);
+            }
+            told.get() == stubs::MOST_FROM
+        })
+        .await;
+
+        let first = first.get().expect("a session of wren's was told");
+        assert!(
+            (stubs::SPARED_FOR..stubs::SPARED_FOR + 2 * LOOK_EVERY).contains(&first),
+            "the first of its most is told by a look alone, within two of the hold's \
+             end: {first:?}"
+        );
+    }
+
+    /// Has kestrel, the room `far_writing` speaks for, say it links
+    /// wren, which holds one session more than its most at skiff, and
+    /// ends that one: wren is at its most, so kestrel is spared its
+    /// stubs, each heard ended over `lines`.
+    async fn wren_falls_to_its_most(
+        skiff: &Memory,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(far_writing, &[linking(&kestrel, &["wren"])]).await;
+        skiff
+            .remove_presence("wren064", "wren")
+            .expect("a session ended");
+        let ended = Cell::new(0);
+        heard_until(lines, |frame| {
+            let of_wren = matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
+            ended.set(ended.get() + usize::from(of_wren));
+            ended.get() == stubs::MOST_FROM
+        })
+        .await;
+    }
+
+    // The hold is one link's own (the round on these pins, 000087
+    // F11): what a room says it links lessens only what that room is
+    // told. So a second room, which says nothing of tern, is told a
+    // session of tern's seated while the first room's hold on tern
+    // runs, and well inside it.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_holds_a_machine_off_one_rooms_stubs_and_no_other_rooms() {
+        let (dir, others) = (
+            tempfile::tempdir().expect("a temporary folder"),
+            tempfile::tempdir().expect("a temporary folder"),
+        );
+        let skiff = home_of_workers(0);
+        let (_skiff_end, mut far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "tern01").await;
+        let (_osprey_end, osprey_reading, mut osprey_writing) =
+            home_over(skiff.clone(), true, others.path());
+        says(
+            &mut osprey_writing,
+            &[
+                Frame::Hello(realm("osprey").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut osprey_lines = BufReader::new(osprey_reading).lines();
+        heard_until(&mut osprey_lines, |frame| presence_of(frame, "tern01")).await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "tern01"),
+        )
+        .await;
+        says(&mut far_writing, &[linking(&kestrel, &[])]).await;
+
+        seated(&skiff, "tern02", "tern");
+        let seated_at = tokio::time::Instant::now();
+        heard_until(&mut osprey_lines, |frame| presence_of(frame, "tern02")).await;
+        let took = seated_at.elapsed();
+
+        assert!(
+            took < stubs::SPARED_FOR / 2,
+            "a room that said nothing of tern is told its new session at once, whatever \
+             another room's link holds: {took:?}"
+        );
+        // And the hold did run on the first room's link meanwhile:
+        // it hears of that session only once its hold is past.
+        time_passes(stubs::SPARED_FOR.saturating_sub(2 * LOOK_EVERY)).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "tern02")).await;
+        let held = seated_at.elapsed();
+        assert!(
+            held >= stubs::SPARED_FOR,
+            "the room whose hold it is was told the session inside the hold: {held:?}"
         );
     }
 
