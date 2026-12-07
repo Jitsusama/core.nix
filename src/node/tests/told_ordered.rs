@@ -468,3 +468,119 @@ async fn an_address_a_session_woken_here_holds_is_no_orderers_to_be_told_at() {
         "and the log says whose it is too: {said:?}"
     );
 }
+
+// What a woken session's standing rests on: one a host woke that has
+// since said it ended reads nothing, so it keeps nobody from the
+// address.
+#[tokio::test]
+async fn a_session_woken_here_that_ended_since_keeps_nobody_from_an_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let wren: Beside<'_> = ("s-wren", "skiff", "ended", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[wren]);
+    let mut woken = woken_listing("s-wren", &["STWRD9"]);
+    woken["ended"] = json!(jiff::Timestamp::now().to_string());
+    shared.store.start_here("s-wren", woken, false);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        Some("STWRD9".to_owned()),
+        "it says it ended, so it reads no inbox"
+    );
+}
+
+// Our round on #1547 (2026-12-07, F2, F6, F7, F14, F20): every case
+// seated a session here in the store and in what the node judged
+// alike, and parked one here alone, so neither read was held apart.
+#[tokio::test]
+async fn an_address_a_session_parked_elsewhere_holds_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let wren: Beside<'_> = ("s-wren", "tern", "parked", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[wren]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "parked on tern, it reads its inbox as it wakes there"
+    );
+}
+
+#[tokio::test]
+async fn an_address_a_presence_here_lists_is_withheld_before_the_node_judged_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["STWRD9"], &[]);
+    let gull = json!({"session": "s-gull", "addresses": ["GULL01", "STWRD9"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string()});
+    shared.store.start_here("s-gull", gull, true);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "its presence stands here, though no session is judged of it yet"
+    );
+}
+
+// Our hand mutants on #1547: nothing held that a session elsewhere
+// saying the orderer's own id is another session than the orderer.
+#[tokio::test]
+async fn a_session_elsewhere_saying_the_orderers_id_withholds_its_address_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["STWRD9"], &[]);
+    let at = jiff::Timestamp::now().to_string();
+    let presence = json!({"session": "s-steward", "addresses": ["STWRD9"], "groups": [],
+                          "busy": false, "state": "listening", "at": at});
+    let far = json!({"id": "s-steward", "address": "STWRD9", "machine": "tern",
+                     "groups": [], "state": "idle", "at": at, "presence": presence});
+    let far = serde_json::from_value(far).expect("a session");
+    shared.lock().state.set_sessions(vec![far]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "the one the node judged runs on tern, and goes by it there"
+    );
+}
+
+// The same mutants, and the round (F4, F9, F15, F21): the cut of the
+// other session's id was held by no case.
+#[tokio::test]
+async fn a_session_named_where_an_address_is_withheld_is_cut_to_what_an_id_may_be() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let long = format!("{}b", "a".repeat(SESSION_SAID));
+    let tern: Beside<'_> = (&long, "tern", "idle", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[tern]);
+    assert_eq!(shared.asked_as("s-steward", "WCJQSG"), None);
+    let cut = format!("session {:?}'s too", "a".repeat(SESSION_SAID));
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.contains(&cut)),
+        "its id is said as its first {SESSION_SAID} characters: {said:?}"
+    );
+}
+
+// The round (F3, F8, F13, F19): what the quotes add is the bound of
+// each word, so a quote or a backslash inside one is escaped too.
+#[tokio::test]
+async fn a_quote_in_a_session_named_where_an_address_is_withheld_is_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tern: Beside<'_> = (r#"s-te"rn\x"#, "tern", "idle", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[tern]);
+    assert_eq!(shared.asked_as("s-steward", r#"WC"JQ\SG"#), None);
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| {
+            line.contains(r#"session "s-te\"rn\\x"'s too"#)
+                && line.contains(r#"carry as "WC\"JQ\\SG" is told"#)
+        }),
+        "neither word ends before its own last quote: {said:?}"
+    );
+}
+
+// The round (F10): the address claimed by was held in another case
+// only where it was the one address listed.
+#[tokio::test]
+async fn an_orderer_listing_the_address_it_claimed_by_in_another_case_is_told_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["STWRD9", "wcjqsg"], &[]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "listed second and in lower case, it is the address claimed by all the same"
+    );
+}
