@@ -42,7 +42,7 @@ mod trailing;
 mod unwatched;
 use settling::Job;
 pub use settling::Settler;
-pub use unwatched::Unended;
+pub use unwatched::heard as unended;
 
 /// What `nix-offload` exits with when no builder took the build.
 pub const UNSENT: i32 = 75;

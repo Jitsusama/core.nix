@@ -611,10 +611,14 @@ store that drops a connection mid-build says other
 words and fails as before.
 A round that fails before its tests run, as one does where main's checks
 can't be compared or main can't be fetched, blames no merge: it is said in the
-net's journal and tried again two minutes on. Three such rounds in a row over
-a quarter hour or more, or three whose tests no builder took, are a finding of
-kind `unwatched` for the net itself, written once for the head they stand at,
-since nothing watches main while they last.
+net's journal and tried again two minutes on. Two or more such rounds in a
+row, or rounds whose tests no builder took, are a finding of kind `unwatched`
+for the net itself once a quarter hour has gone by since the first began,
+since no round watches main while they last. It is written once for those
+rounds, and again if rounds stop ending again after one that ended. The rounds
+are counted in `~/.local/state/net/unwatched.json`, which is there for as long
+as they go on and so outlasts a net that restarts; a round a hold kept idle
+neither ends the count nor adds to it.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in

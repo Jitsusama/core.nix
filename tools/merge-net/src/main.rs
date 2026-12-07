@@ -210,8 +210,8 @@ fn rounds(
     settler: &watch::Settler,
     once: bool,
 ) -> Result<ExitCode, String> {
-    let mut unended = watch::Unended::default();
     loop {
+        let began = state::now();
         let round = watch::round_beside(world, state, start, settler);
         // A round another build replaced runs to its end, and what it
         // settles is the new build's, taken up from what was recorded.
@@ -227,7 +227,7 @@ fn rounds(
         }
         // A round that didn't end is said, and rounds that go on not
         // ending are told as main unwatched (`watch/unwatched.rs`).
-        let rest = unended.heard(state, &round, state::now());
+        let rest = watch::unended(state, &round, (began, state::now()));
         if once {
             return Ok(if matches!(round, Ok(Round::Passed(_) | Round::Idle)) {
                 ExitCode::SUCCESS
