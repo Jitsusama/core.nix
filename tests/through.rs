@@ -458,6 +458,82 @@ fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_lea
     );
 }
 
+// Round council-20261207T064420250-000068 (F1, F9, F18, F20; F6,
+// F23): a signal sent to the plain command itself ended it where it
+// stood, so the terminal it held raw stayed raw and the SSH it ran
+// went on with nothing waiting on it. Whoever lends the command its
+// terminal ends it so: a provider's program, a shell closing, a
+// person's `kill`. The signal is the join's to take, and the command
+// ends as a shell says one a signal ended, 128 and the signal.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_room_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_as_found() {
+    use rustix::termios::{InputModes, LocalModes, tcgetattr};
+    use std::os::fd::AsFd as _;
+    use std::time::{Duration, Instant};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, _) = stood(dir.path(), SKIFF);
+    // An SSH that says which process it is and then waits, as a join
+    // a person is working in does.
+    let pid = dir.path().join("ssh-pid");
+    let ssh = format!("echo $$ > '{}'\nexec sleep 600\n", pid.display());
+    program(dir.path(), "ssh", &ssh);
+    let cooked = LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
+    let steered = InputModes::IXON | InputModes::ICRNL;
+    let kill = |signal: &str, process: &str| {
+        Command::new("kill")
+            .args([signal, process])
+            .stderr(Stdio::null())
+            .status()
+            .expect("kill runs")
+            .success()
+    };
+    for (signal, ends) in [("-TERM", 143), ("-HUP", 129), ("-INT", 130)] {
+        let _ = fs::remove_file(&pid);
+        let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
+        let kept = pts
+            .as_fd()
+            .try_clone_to_owned()
+            .expect("the terminal, kept open");
+        let mut room = mycelium(dir.path(), &socket);
+        room.args(["attach", "--on", "tern", "5e55aaaa", "--through-here"]);
+        let mut room = pty_process::blocking::Command::from(room)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn(pts)
+            .expect("mycelium runs");
+        let by = Instant::now() + Duration::from_secs(30);
+        let join = loop {
+            let said = fs::read_to_string(&pid).unwrap_or_default();
+            if said.ends_with('\n') {
+                break said.trim().to_owned();
+            }
+            assert!(Instant::now() < by, "the join never started");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(
+            kill(signal, &room.id().to_string()),
+            "the room is signalled"
+        );
+        let ended = room.wait().expect("it ends");
+        let left = tcgetattr(&kept).expect("its modes");
+        // Read before anything is asserted, and the join ended here
+        // where the room left it, so a failure leaves none behind.
+        let went_on = kill("-0", &join);
+        let _ = kill("-KILL", &join);
+        assert_eq!(
+            ended.code(),
+            Some(ends),
+            "{signal}: the room ends as a shell says a join that signal ended"
+        );
+        assert!(!went_on, "{signal}: the join was ended and waited for");
+        assert!(
+            left.local_modes.contains(cooked) && left.input_modes.contains(steered),
+            "{signal}: the terminal is left as it was found: {left:?}"
+        );
+    }
+}
+
 // Round council-20261207T055706156-000066 (F6, F9, F17): no maker is
 // looked for on the plain path because no key can say its word, and
 // nothing held that: a pinned key saying it, the maker's own among
