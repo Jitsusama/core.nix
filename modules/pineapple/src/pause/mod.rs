@@ -145,8 +145,8 @@ pub struct Tended {
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
-    /// Each stop standing, by its id, so a failure of one that wasn't at
-    /// the last look is told afresh.
+    /// Each stop standing, by its id, so what was told is told afresh
+    /// once none of the last look's stands.
     pub stood: Vec<String>,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,

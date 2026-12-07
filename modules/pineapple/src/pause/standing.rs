@@ -169,6 +169,11 @@ pub(super) struct Asked {
     pub listed: bool,
     /// The realms mycelium says are refused now.
     pub refused: Vec<String>,
+    /// The realms whose list said their starts stood refused already.
+    pub stand: Vec<String>,
+    /// The realms listed open and left so: asked and not refused, or
+    /// never asked, as where the record couldn't keep them.
+    pub open: Vec<String>,
     /// Each thing that couldn't be done, with what it leaves open.
     pub failed: Vec<Unheld>,
 }
@@ -221,7 +226,15 @@ pub(super) fn hold_starts(
     asked.listed = true;
     let kept = names(paused, "starts");
     let mut open = Vec::new();
-    for (realm, listed) in reach::open_starts(plan, runs) {
+    let listed = reach::open_starts(plan, runs);
+    // A realm the list leaves out is one it said stands refused.
+    let unnamed = |realm: &String| !listed.iter().any(|(one, _)| one == realm);
+    let realms = reach::realms(plan).into_iter();
+    asked.stand = realms
+        .map(Option::unwrap_or_default)
+        .filter(unnamed)
+        .collect();
+    for (realm, listed) in listed {
         match &listed {
             Ok(_) => open.push((realm, listed)),
             Err(why) => asked
@@ -245,10 +258,12 @@ pub(super) fn hold_starts(
     if let Err(error) = write_paused(state, &id, paused) {
         let again = "they are listed again in a minute";
         asked.failed.push(unasked(&error, again));
+        asked.open = open.into_iter().map(|(realm, _)| realm).collect();
         return Some(asked);
     }
     let mut unrefused = Vec::new();
     let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
+    asked.open = unrefused.iter().map(|(realm, _)| realm.clone()).collect();
     asked
         .failed
         .extend(unrefused.into_iter().map(|(realm, why)| {
@@ -284,18 +299,21 @@ pub(super) fn hold_starts(
 
 /// Adds what one stop's ask of agents' starts came to, `asked`, to
 /// what the look `tended` so far, keeping each realm's last word where
-/// two stops ask in one look: starts refused after an ask of them
-/// failed are told as refused alone, since the failure told after
-/// would leave the journal's last word that they are open, and an ask
-/// of them that fails after they were refused, as where something let
-/// them go in between, is told as that alone.
+/// two stops ask in one look: starts this ask refused or listed as
+/// refused already, after an ask of them failed, are told as they
+/// stand alone, since the failure told after would leave the journal's
+/// last word that they are open, and starts this ask listed open and
+/// left so after they were refused, as where something let them go in
+/// between, are told as that alone. A list that didn't answer says
+/// nothing of how they stand, so it is told beside what came before.
 pub(super) fn gather(tended: &mut Tended, asked: Asked) {
-    let fails = |realm: &String| asked.failed.iter().any(|one| one.what == starts_of(realm));
-    tended
-        .refused
-        .retain(|realm| !fails(realm) && !asked.refused.contains(realm));
-    let refused = |what: &str| asked.refused.iter().any(|realm| starts_of(realm) == what);
-    tended.unheld.retain(|one| !refused(&one.what));
+    let open = |realm: &String| asked.open.contains(realm) || asked.refused.contains(realm);
+    tended.refused.retain(|realm| !open(realm));
+    let shut = |what: &str| {
+        let mut shut = asked.refused.iter().chain(&asked.stand);
+        shut.any(|realm| starts_of(realm) == what)
+    };
+    tended.unheld.retain(|one| !shut(&one.what));
     tended.refused.extend(asked.refused);
     tended.unheld.extend(asked.failed);
     tended.asked_starts |= asked.listed;
