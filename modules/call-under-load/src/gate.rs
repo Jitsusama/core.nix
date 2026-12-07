@@ -173,6 +173,32 @@ pub const AT_THE_KEYS: u64 = 15 * 60;
 /// How far apart the timer's ticks are, in seconds.
 pub const HOUR: u64 = 60 * 60;
 
+/// How far past its minute the timer's tick may be stamped and still be
+/// the hour's own, in seconds: the timer is a minute accurate, and a
+/// wake-up under the heaviest load comes seconds late.
+const ON_ITS_MINUTE: u64 = 2 * 60;
+
+/// Why a run its timer started isn't the hour's, if it isn't. The timer
+/// ticked `ticked` microseconds since 1970 and ticks at `minute` past
+/// each hour, UTC. A tick stamped off that minute is one systemd made
+/// at once as the timer started: it counts a started timer's next tick
+/// from its last, and finds it already past when the timer was stopped
+/// over its minute. A switch starts a timer it finds stopped, so on
+/// 7 December two switches each began a whole test call in their own
+/// minute, after the timer had been stopped by hand.
+pub fn off_its_minute(ticked: u64, minute: u64) -> Option<String> {
+    let past_the_hour = (ticked / 1_000_000) % HOUR;
+    let late = (past_the_hour + HOUR - (minute % 60) * 60) % HOUR;
+    (late >= ON_ITS_MINUTE).then(|| {
+        format!(
+            "its timer ticked at :{:02}, not at :{:02}, as one started after its minute \
+             passed does at once",
+            past_the_hour / 60,
+            minute % 60
+        )
+    })
+}
+
 /// How old the last hour measured may be while Joel is at the keys and
 /// the call still keeps off. An hour is stamped after its tick, as its
 /// call ends, so the tick after it finds it under an hour old and the
@@ -292,6 +318,43 @@ mod tests {
             started.elapsed() < Duration::from_secs(2),
             "a late ask was waited on for {:?}",
             started.elapsed()
+        );
+    }
+
+    // 17:00:00 UTC on 7 December 2026 is 1_796_662_800 s since 1970.
+    #[test]
+    fn a_tick_off_the_timer_s_minute_isn_t_the_hour_s() {
+        let at = |minute: u64, second: u64| (1_796_662_800 + minute * 60 + second) * 1_000_000;
+        assert_eq!(
+            off_its_minute(at(35, 0), 35),
+            None,
+            "a tick on its minute was kept from its hour"
+        );
+        assert_eq!(
+            off_its_minute(at(36, 59), 35),
+            None,
+            "a tick late by under two minutes was kept from its hour"
+        );
+        assert_eq!(
+            off_its_minute(at(48, 18), 35).as_deref(),
+            Some(
+                "its timer ticked at :48, not at :35, as one started after its minute passed \
+                 does at once"
+            ),
+            "a tick thirteen minutes late was taken for the hour's"
+        );
+        assert!(
+            off_its_minute(at(37, 0), 35).is_some(),
+            "a tick two minutes late was taken for the hour's"
+        );
+        assert!(
+            off_its_minute(at(34, 59), 35).is_some(),
+            "a tick a second before its minute was taken for the hour's"
+        );
+        assert_eq!(
+            off_its_minute(at(60, 30), 59),
+            None,
+            "a tick that ran into the next hour wasn't counted from its own minute"
         );
     }
 
