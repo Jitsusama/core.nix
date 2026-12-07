@@ -147,25 +147,34 @@ The harness mesh's messages and presence, carried between machines:
   other that isn't said, which is not that none is cordoned. A
   machine that says of itself that it would rather not, by the key
   `cordoned`, is ordered alike and so said alike on any node, with
-  its own why, which may be any words, the node's among them. One
-  that refuses by that key is said in a sentence `refuses` instead:
-  it takes only work that tolerates `cordoned`, which weighs a
-  cordoned machine as any other too. Where the least loaded machine
-  of an imbalanced realm is cordoned or refuses, the sentence
-  `imbalanced` says so in place of a lean to it. Beside a machine
-  that is over, `hot while cool` says of a cordoned machine with
-  room that new work goes there only where no other machine fits as
-  well, where one with room isn't cordoned, and that it should go
-  there still where none is, since a cordoned machine goes before
-  one that is over. In `pack`, `cordoned` and `refuses` alone, a
-  name that couldn't be a machine's, or
+  its own why, which may be any words, the node's among them. A
+  machine that refuses work, by a taint of any key that says never,
+  takes only work that tolerates that key: its row stands as
+  `refuses`, a sentence `refuses` names the machines of each such
+  key, three at most and the rest counted, with why where they
+  share one, and no sentence offers it as a place for new work,
+  though a flag in `-o json` still names it where it has room
+  beside a machine that is over.
+  Work that tolerates `cordoned` weighs a cordoned machine as any
+  other too. A machine that is over while others have room is one
+  sentence `hot while cool`, however many they are: how many have
+  room, how many of those are cordoned, and the one or two new work
+  should go to, the least loaded of those not cordoned, or of the
+  cordoned still where no machine that isn't cordoned is within
+  its limits, since a cordoned machine goes before one that is
+  over. The sentence `imbalanced` leans new work
+  to the least loaded machine that doesn't refuse, and says so
+  where that one is cordoned. In `pack`, `cordoned` and `refuses`
+  alone, a name that couldn't be a machine's, or
   that holds no letter or digit, is said in quotes as it was given,
   in plain ASCII with any other character as its escape, and cut
   short past 64 characters drawn.
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, why new work is kept off a machine
-  as that machine's `cordoned`, left out where it isn't, and whether
-  they could carry it on one fewer as its `pack`. That weighs those
+  as that machine's `cordoned`, left out where it isn't, why a
+  machine refuses as its `refuses` and by which key as its
+  `refuses_by`, both left out where it doesn't, and whether they
+  could carry it on one fewer as its `pack`. That weighs those
   that cost money and take
   work, how many as `machines` and how many of them with room as
   `roomy`, but for one that runs within another, whose cores and

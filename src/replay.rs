@@ -287,6 +287,7 @@ mod tests {
                     lively: None,
                     cordoned: None,
                     refuses: None,
+                    refuses_by: None,
                     room: true,
                     busy: 0,
                     idle: 0,

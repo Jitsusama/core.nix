@@ -3,7 +3,7 @@
 //! Long because each sentence under the table is said in cases of its
 //! own, and they share the readings and the widths its helpers make.
 
-use super::super::{Pack, Verdict, VerdictHeld};
+use super::super::{Flag, Pack, Verdict, VerdictHeld};
 use super::*;
 
 #[test]
@@ -29,6 +29,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         lively: None,
         cordoned: None,
         refuses: None,
+        refuses_by: None,
         room: false,
         busy,
         idle: 3,

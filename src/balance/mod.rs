@@ -178,7 +178,7 @@ pub struct Reading {
 }
 
 /// One machine's load.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Load {
     /// The machine.
     pub machine: String,
@@ -226,19 +226,27 @@ pub struct Load {
     /// file does; a machine may also say it of itself, which placement
     /// orders alike, so it is said alike. The row can't tell the two
     /// apart: the why is the machine's own free text there, and may be
-    /// the node's very words. One that refuses by that key, whatever
-    /// else it says by it, isn't said here but in [`Load::refuses`].
+    /// the node's very words. One that refuses, by that key or any
+    /// other, isn't said here but in [`Load::refuses`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
-    /// Why it takes only work that tolerates the cordon's key: what
-    /// its first taint by that key that refuses (`never`) says, as
-    /// [`why_kept`] keeps it. Without it the row of a machine placement
-    /// sends no other work to reads as one with room, and the
-    /// sentences lean new work to it. Of the cordon's key alone: a
-    /// refusal by any other key isn't read, and such a machine still
-    /// reads as any other.
+    /// Why it takes only work that tolerates a key: what its first
+    /// taint that refuses (`never`) says, the cordon's key before any
+    /// other, as [`why_kept`] keeps it. Read of every taint placement
+    /// holds it to ([`placement::taints`]): those its configuration
+    /// declares, its maker or the node asked gives it, and its
+    /// conditions set. Placement sends such a machine no work that
+    /// doesn't tolerate the key, so the sentences offer it as no place
+    /// for new work, though a flag still names it where it has room
+    /// beside one that is over: what reads the flags, a carry among
+    /// them, tries it and says its refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses: Option<String>,
+    /// The key [`refuses`](Self::refuses) is by, kept as a why is,
+    /// being the machine's own word. None in a row kept before it was
+    /// said, where it is the cordon's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuses_by: Option<String>,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -367,18 +375,21 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .zip(room)
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
-    let by_key = |effect: crate::declared::Effect| {
-        let declared = machine.declared.as_ref()?;
-        let taint = declared
-            .taints
+    let taints = placement::taints(machine);
+    let first = |effect: crate::declared::Effect, cordon: bool| {
+        taints
             .iter()
-            .find(|taint| taint.key == placement::CORDONED && taint.effect == effect)?;
-        Some(why_kept(&taint.why))
+            .find(|taint| taint.effect == effect && (!cordon || taint.key == placement::CORDONED))
     };
-    let refuses = by_key(crate::declared::Effect::Never);
-    // One that refuses by the key is said as that, whatever else it
-    // says by it: only work that tolerates the key goes there.
-    let cordoned = by_key(crate::declared::Effect::PreferNot).filter(|_| refuses.is_none());
+    let never = crate::declared::Effect::Never;
+    let refusal = first(never, true).or_else(|| first(never, false));
+    let refuses = refusal.map(|taint| why_kept(&taint.why));
+    let refuses_by = refusal.map(|taint| why_kept(&taint.key));
+    // One that refuses is said as that, whatever it would rather not:
+    // only work that tolerates the key goes there.
+    let cordoned = first(crate::declared::Effect::PreferNot, true)
+        .filter(|_| refusal.is_none())
+        .map(|taint| why_kept(&taint.why));
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
         && processor.is_some_and(|processor| processor < ROOM_PROCESSOR)
@@ -413,6 +424,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         lively,
         cordoned,
         refuses,
+        refuses_by,
         room: has_room,
         busy,
         idle: count(State::Idle),

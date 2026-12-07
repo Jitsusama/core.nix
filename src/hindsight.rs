@@ -501,16 +501,9 @@ mod tests {
                     stall: Some(0.0),
                     processor: Some(0.0),
                     load: Some(load),
-                    over: false,
-                    past: Vec::new(),
-                    lively: None,
-                    cordoned: None,
-                    refuses: None,
                     room: true,
-                    busy: 0,
-                    idle: 0,
-                    busy_per_core: None,
                     age: Some(0),
+                    ..Load::default()
                 })
                 .collect(),
             imbalance: None,
