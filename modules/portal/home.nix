@@ -23,7 +23,10 @@
 # or a join that ended by itself, and not a window he closed. A terminal
 # titled with the portal's mark counts for Portal among the windows
 # (modules/windows/src/entries.rs, `portal_titled`), so with one open the
-# row goes to it rather than opening another.
+# row goes to it rather than opening another. The row holds the portal's
+# keys as its Shortcuts, open or not, since the launcher's key map names
+# this entry among the programs that run inside the terminal
+# (modules/quickshell/launcher/KeyMap.qml, `terminalPrograms`).
 { lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
