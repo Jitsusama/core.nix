@@ -740,6 +740,7 @@ fn a_kept_folder_is_said_on_one_line_that_names_it_alone() {
             said(b"caf\xe9"),
             said(b"caf\xea"),
             said("caf\u{e9} d'\u{e9}t\u{e9}".as_bytes()),
+            said("a\u{200b}b\u{feff}c\u{e0001}".as_bytes()),
         ],
         [
             r"held by the keep on /k/a\nb",
@@ -748,7 +749,51 @@ fn a_kept_folder_is_said_on_one_line_that_names_it_alone() {
             r"held by the keep on /k/caf\xe9",
             r"held by the keep on /k/caf\xea",
             "held by the keep on /k/caf\u{e9} d'\u{e9}t\u{e9}",
+            r"held by the keep on /k/a\u{200b}b\u{feff}c\u{e0001}",
         ],
         "a kept folder's name wasn't said whole, or not on a line of its own"
+    );
+}
+
+/// A terminal shows a kept folder's name as the guard says it. `status`
+/// draws its words through the terminal kit, which drops each mark that
+/// draws nothing, a zero-width space among them, and the guard said
+/// those bare: two folders kept, one named with such a mark, read as
+/// one name. Every character there is is tried, in names of a few
+/// thousand each.
+#[test]
+fn a_terminal_shows_a_kept_folders_name_as_it_is_said() {
+    let every: Vec<char> = ('\u{1}'..=char::MAX).filter(|c| *c != '/').collect();
+    for name in every.chunks(4096) {
+        let name: String = name.iter().collect();
+        let said = disk_guard::survey::held_by(&Path::new("/k").join(&name), 0);
+        let drawn = terminal_kit::layout::one_line(&said);
+        let first = said
+            .chars()
+            .zip(drawn.chars())
+            .find(|(said, drawn)| said != drawn);
+        assert!(
+            drawn == said,
+            "a kept folder's name was said with a mark a terminal isn't shown, from {:?}: {first:?}",
+            name.chars().next()
+        );
+    }
+}
+
+/// How many keeps hold a command is said before the first one's name. It
+/// came after, as `and 3 more`, so a folder kept under a name that ends
+/// so read as four keeps where one held the command.
+#[test]
+fn a_kept_folders_name_cant_say_how_many_keeps_hold_a_command() {
+    let held_by = disk_guard::survey::held_by;
+    let named = held_by(Path::new("/k/a and 3 more"), 0);
+    let counted = held_by(Path::new("/k/a"), 3);
+    assert_ne!(
+        named, counted,
+        "one keep's name read as four keeps holding the command"
+    );
+    assert_eq!(
+        counted, "held by 4 keeps, first the one on /k/a",
+        "the count of keeps wasn't said before the first one's name"
     );
 }

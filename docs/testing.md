@@ -251,9 +251,11 @@ clean tree can't widen it for itself, and `merge-net needs` says why a
 lock it keeps runs first. A
 change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
-asked before a head merges, refuses one that doesn't sit on origin's main
-as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It
+asked before a head merges, refuses one at which no `changed-checks` run
+that built what it named passed, from nix-offload's record of what passed
+at each commit. A head behind origin's main merges as it stands where
+main has moved none of its files since, and one whose files main has
+moved takes main in and is gated again. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
@@ -272,7 +274,17 @@ the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left; the refusal gives the `nix build` that builds
-main's. And it refuses a head until each VM test `needs` named for it
+main's. Last, it builds the checks `tools/merge-net/at-the-merge.txt` names
+at what the head lands as, the head itself where it holds main and else
+the commit merging it into main makes, and refuses a head they fail at:
+each judges the whole tree, so two changes that touch no file of each
+other's can fail one together, as two did the held count of repeated
+lines on 7 December. They are built on the asking machine, in seconds
+and for at most fifteen minutes; a machine that isn't x86_64-linux
+weighs nothing and says so, and a check the merge no longer has is
+passed over. Two heads asked of at the same main still pass each
+other, and the net after the merge is what sees those. And it refuses
+a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test
 named to run whole is passed by
@@ -436,12 +448,22 @@ only fixes off it and the hold is kept apart and says so, and writes a finding
 for its owner in `~/.local/state/net/findings`, naming the merge, the head the
 round compared from, the head it fails at and every pull request merged between
 them. The net
-mends nothing: whoever merged the break fixes it forward or reverts it, and
-until 7 December 2026 the net reverted it itself through a PR merged on its own
-checks. Each held test runs first at a new head that
-moved it, and its hold clears the moment it passes there, with a finding that
-says it is mended since the same head. A hold clears too once main lists its
-test as quarantined or no longer has it, since no head would ever pass it. Two
+mends nothing: whoever merged the break fixes it forward or reverts it. Each
+held test runs first at a new head that moved it, and beside each round at
+main's newest head, and its hold clears the moment it passes, with a finding
+that says it is mended since that head. A pass clears a hold only at a head
+not before the one its test last failed at, which the hold keeps as
+`fails_at`, so a round taken up again at an older head can't clear it past a
+later failure. A failure the net heard while another write of the hold was
+under way is owed to the hold: it is kept in
+`~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
+it, and is written at the hold's next write. While git can't say whether a
+failure owed comes before where the test last failed, it stays owed and holds
+back every clear by a pass, for at most a day; given up, it sends the test to
+run at main's newest head, so no hold stands on a test that passes. Each
+failure owed is said in the net's log as it is written, dropped or given up.
+A hold clears too once main lists its test as quarantined or no longer has
+it, since no head would ever pass it, whatever is owed to it. Two
 breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
