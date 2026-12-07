@@ -366,23 +366,40 @@ impl State {
         )
     }
 
-    /// Each failure of a held test not yet written to its hold, a test
-    /// and the head it failed at (`Settler::owe`).
-    pub fn unwritten(&self) -> Vec<(String, String)> {
-        read_json(&self.root.join("unwritten.json"))
-            .and_then(|kept| kept.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
+    /// Each failure of a held test not yet written to its hold
+    /// (`Settler::owe`). One an earlier build kept with no time is owed
+    /// from now. A list that doesn't read is said, since nothing of it
+    /// is then written.
+    pub fn unwritten(&self) -> Vec<Owed> {
+        let unread = |why: &str| {
+            self.say(&format!(
+                "what was owed the holds doesn't read, so nothing of it is written: {why}"
+            ));
+            Vec::new()
+        };
+        let text = match fs::read_to_string(self.root.join("unwritten.json")) {
+            Ok(text) => text,
+            // No file is nothing owed.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+            Err(error) => return unread(&error.to_string()),
+        };
+        let Ok(Value::Array(kept)) = serde_json::from_str(&text) else {
+            return unread("it is no list");
+        };
+        kept.iter()
             .filter_map(|owed| {
-                let (test, head) = (owed["test"].as_str()?, owed["head"].as_str()?);
-                Some((test.to_owned(), head.to_owned()))
+                Some(Owed {
+                    test: owed["test"].as_str()?.to_owned(),
+                    head: owed["head"].as_str()?.to_owned(),
+                    at: owed["at"].as_u64().unwrap_or_else(now),
+                })
             })
             .collect()
     }
 
     /// Keep the failures not yet written to their holds for the build
     /// after this one, or no file once there are none.
-    pub fn set_unwritten(&self, owed: &[(String, String)]) -> Result<(), String> {
+    pub fn set_unwritten(&self, owed: &[Owed]) -> Result<(), String> {
         let path = self.root.join("unwritten.json");
         if owed.is_empty() {
             return match fs::remove_file(&path) {
@@ -394,7 +411,7 @@ impl State {
         }
         let owed: Vec<Value> = owed
             .iter()
-            .map(|(test, head)| json!({ "test": test, "head": head }))
+            .map(|owed| json!({ "test": owed.test, "head": owed.head, "at": owed.at }))
             .collect();
         write_json(&path, &json!(owed))
     }
@@ -768,6 +785,15 @@ pub struct Aged {
 /// A commit's first twelve characters, as names and logs give it.
 pub fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
+}
+
+/// A failure of a held test owed to its hold: the `test`, the `head` it
+/// failed at, and when it was first owed, `at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Owed {
+    pub test: String,
+    pub head: String,
+    pub at: u64,
 }
 
 /// Remove a file the hold is kept in, which may not be there.

@@ -90,6 +90,23 @@ pub fn onward() -> Option<(&'static str, &'static str)> {
         .map(|(chord, verb)| (chord.as_str(), verb.as_str()))
 }
 
+/// The first chord the file lists that takes the keys from the cell
+/// and does nothing more, with Escape said as its key's cap says it.
+fn taking(keys: &str) -> Option<String> {
+    listed(keys).iter().find_map(|key| {
+        let chord = said(key, "chord")?;
+        let takes = said(key, "when") == Some(CELL) && said(key, "goes").is_none();
+        takes.then(|| chord.replace("Escape", "Esc"))
+    })
+}
+
+/// The chord that gives Normal from inside a cell, as the portal's
+/// line names it at rest.
+pub fn leaving() -> Option<&'static str> {
+    static LEAVING: OnceLock<Option<String>> = OnceLock::new();
+    LEAVING.get_or_init(|| taking(KEYS)).as_deref()
+}
+
 #[cfg(test)]
 mod tests {
     use std::slice::from_ref;
@@ -98,7 +115,7 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Mode, Modes, Move, Step};
+    use crate::modes::{Does, Mode, Modes, Motion, Move, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
@@ -288,6 +305,7 @@ mod tests {
     /// from a mode: the one outcome every key that names the act has.
     fn meant(act: &str, from: &Mode) -> Outcome {
         let scrolled = |to: Move| (vec![Does::Scroll(to)], Mode::Normal);
+        let went = |by: Motion| (vec![Does::Go(by, 1)], Mode::Normal);
         let chose = |by: i32| (vec![Does::Choose(Step::By(by))], from.clone());
         // A line with only the first of its letters left on it.
         let left = |letters: fn(&str) -> usize| match from {
@@ -302,6 +320,15 @@ mod tests {
             "insert" | "append" => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
             "close" | "run" => (vec![Does::Leave], Mode::Normal),
             "back" | "leave" => (vec![], Mode::Normal),
+            "left" => went(Motion::Left),
+            "down" => went(Motion::Down),
+            "up" => went(Motion::Up),
+            "right" => went(Motion::Right),
+            "word-on" => went(Motion::WordOn),
+            "word-back" => went(Motion::WordBack),
+            "word-end" => went(Motion::WordEnd),
+            "line-start" => went(Motion::LineStart),
+            "line-end" => went(Motion::LineEnd),
             "scroll-down" => scrolled(Move::Lines(-1)),
             "scroll-up" => scrolled(Move::Lines(1)),
             "half-down" => scrolled(Move::Half { back: false }),
@@ -487,10 +514,14 @@ mod tests {
         for pressing in every_key() {
             let mut modes = normal();
             let did = pressed(&mut modes, from_ref(&pressing));
+            // A figure but 0 begins a count, which is no key's own
+            // work and so is listed by none: it does nothing yet, and
+            // isn't said not to be here.
+            let counts = ('1'..='9').any(|figure| pressing == key(KeyCode::Char(figure), NONE));
             let listed = starts.contains(&&pressing);
             assert_eq!(
                 refused(&modes),
-                !listed,
+                !listed && !counts,
                 "{pressing:?}: listed {listed}, and Normal said {:?}",
                 modes.note
             );
@@ -652,6 +683,33 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_line_names_the_first_chord_the_file_lists_as_only_taking_the_keys() {
+        assert_eq!(leaving(), Some("Shift+Esc"));
+        // A chord that does a verb as it takes them isn't the one, nor
+        // is one listed for Normal, nor a file that lists none.
+        let cell = "when = \"while the cell has the keys\"\n";
+        let onward = format!("[[key]]\nchord = \"Alt+n\"\n{cell}goes = \"next\"\n");
+        let normal = "[[key]]\nchord = \"Escape\"\nwhen = \"in normal mode\"\n";
+        assert_eq!(taking(&format!("{onward}{normal}")), None);
+        let both = format!("{onward}[[key]]\nchord = \"Ctrl+\\\\ Ctrl+N\"\n{cell}");
+        assert_eq!(taking(&both).as_deref(), Some("Ctrl+\\ Ctrl+N"));
+        // Whatever it names takes the keys from a cell and no more.
+        let named: Vec<Listed> = chords()
+            .into_iter()
+            .filter(|listed| listed.when == CELL && listed.goes.is_none())
+            .collect();
+        let first = named.first().expect("a chord takes the keys");
+        assert_eq!(first.chord.replace("Escape", "Esc"), "Shift+Esc");
+        let place = places(&first.when).remove(0);
+        assert_eq!(
+            outcome(place, &first.keys),
+            (vec![], Mode::Normal),
+            "{} does more than take the keys",
+            first.chord
+        );
     }
 
     #[test]
