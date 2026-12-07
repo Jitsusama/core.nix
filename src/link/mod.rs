@@ -54656,8 +54656,9 @@ mod tests {
             .expect("the ask ends");
         let too_old = "tern's end of its link with skiff is too old to be asked a build by a \
                        room beside it: it doesn't say it holds every take that names it as one \
-                       passed on, so one it heard before it heard what skiff is would pass its \
-                       mark. Ask at tern itself, or again once that end runs a newer build";
+                       passed on, so one it heard before it heard what skiff is could pass its \
+                       mark. Ask at tern itself, or again once tern's way in starts a newer \
+                       build and skiff dials it again";
         assert!(
             matches!(&heard, Ok(Err(why)) if why == too_old),
             "an end that doesn't say it holds a take by name is asked none: {heard:?}"

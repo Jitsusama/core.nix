@@ -45,7 +45,7 @@
 //! left out ([`named_by_no_room`], council 000173;
 //! [`passed_by_no_room`], council 000177).
 
-use super::{Asked, End, Here, Homed, There};
+use super::{Asked, End, Here, Homed, Housed, There};
 use crate::store::Store;
 
 /// Why a take of mycelium `other`, a room beside `here`, asked is
@@ -146,10 +146,13 @@ impl<S: Store> End<S> {
     /// lays is what holds a build a room beside asks, and a room
     /// from before it would take one with no hold but a hand at the
     /// room. And only for one that says it holds every take that
-    /// names it (`brakes`): an end from before that hands one it
-    /// heard ahead of this end's facts to its node as a plain take,
-    /// and a link's process outlives its node's restart, so which
-    /// ends hold is each end's to say (council 000177, F21). The
+    /// names it (`brakes`): an end from before that may hand one
+    /// it heard ahead of this end's facts to its node as a plain
+    /// take, and a link's process outlives its node's restart, so
+    /// which ends hold is each end's to say (council 000177, F21).
+    /// One from after the hold and before the word holds such a
+    /// take and can't say so, so the asker is told only that one
+    /// could pass (council 000191, F2, F17). The
     /// word is the end's alone: what holds the take is its node,
     /// and a node from before the mark, behind a newer end, holds
     /// nothing (council 000188, F3).
@@ -172,11 +175,21 @@ impl<S: Store> End<S> {
             ));
         }
         (!self.said.brakes).then(|| {
+            // What renews the other end goes by who dialled: one
+            // this node dialled is a process the other machine's way
+            // in started, which only a dial replaces, and one that
+            // dialled here is its node's own (council 000191, F15).
+            let renewed = match self.housed {
+                Housed::InItsNode => {
+                    format!("{other}'s way in starts a newer build and {here} dials it again")
+                }
+                Housed::ApartFromItsNode => format!("{other}'s node runs a newer build"),
+            };
             format!(
                 "{other}'s end of its link with {here} is too old to be asked a build by a \
                  room beside it: it doesn't say it holds every take that names it as one \
-                 passed on, so one it heard before it heard what {here} is would pass its \
-                 mark. Ask at {other} itself, or again once that end runs a newer build"
+                 passed on, so one it heard before it heard what {here} is could pass its \
+                 mark. Ask at {other} itself, or again once {renewed}"
             )
         })
     }

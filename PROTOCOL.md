@@ -1069,12 +1069,13 @@ The lines are:
    words, so no room parks a seat toward it. `brakes` says it tells
    its node of every take that names its machine, or says it is passed
    on, as one passed on, whoever asks it but the machine that made it
-   (`Take`, below); an end older than it hands one heard ahead of its
-   asker's facts on as a plain take, which no mark holds, so it is
+   (`Take`, below); an end older than it may hand one heard ahead of
+   its asker's facts on as a plain take, which no mark holds, so it is
    asked no build by name. A build a node proved is passed on to an
    end that doesn't say it, as before the word, so the mark of a room
-   whose end is older than it may not hold one heard that early. The
-   word is the
+   whose end is older than it may not hold one heard that early; and
+   that is so of each room a take by name names after its first, which
+   the first room's node passes the build on to. The word is the
    end's: its node is what reads the mark, and a node from before the
    mark behind a newer end holds nothing.
    `machine` is the name the end's machine goes by, one name for every
@@ -7937,12 +7938,16 @@ as it connects too: its end asks such a take only of an end that says
 beside. To a link that says `beside` and not `braked` the node answers
 such a take itself as `<machine>'s link here is too old to be handed a
 build asked of it by name: its end would ask one of a room that doesn't
-say it holds it. It runs the build this machine's way in starts, and is
-renewed once that is a newer build and <machine> dials again`, and
-hands it every other take as before. So between two rooms a build is
-asked by name, either way, only where the room that was dialled starts
-its ends as a build that says both words (see below, of a room whose
-link here is older than a carried take).
+say it holds it. It runs the build this machine's way in started it as
+when <machine> dialled, and is renewed as <machine> dials again once
+that way in starts a newer build`, and hands it every other take as
+before. So a room whose node is this build or newer asks a build by
+name of a room beside it, and is handed one to ask, only where the room
+that was dialled started its end as a build that says both words (see
+below, of a room whose link here is older than a carried take). A node
+from between `beside` and `brakes` holds to neither (A Link), so the
+mark of a room whose end is older than `brakes` is safe from a take by
+name only once no room beside it runs such a node.
 The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
@@ -11787,12 +11792,15 @@ take whatever it has heard of its asker: of one older than that the
 asker hears `MACHINE's end of its link with HERE is too old to be asked
 a build by a room beside it: it doesn't say it holds every take that
 names it as one passed on, so one it heard before it heard what HERE is
-would pass its mark. Ask at MACHINE itself, or again once that end runs
-a newer build`. Where MACHINE dialled this link its end is its node's
-own, and is newer as its node takes a newer build. Where HERE dialled
-it, the end is a process of the build MACHINE's way in starts (above),
-which may be from before the build MACHINE's node took, and gives way
-to a newer one as that way in starts one.
+could pass its mark. Ask at MACHINE itself, or again once MACHINE's way
+in starts a newer build and HERE dials it again`, where HERE dialled
+this link: MACHINE's end is then a process of the build its way in
+started as HERE dialled (above), which may be from before the build
+MACHINE's node took, and only a dial starts another. Where MACHINE
+dialled, its end is its node's own, and the refusal ends `or again once
+MACHINE's node runs a newer build`. An end from after the hold and
+before the word holds such a take and can't say so, which is why the
+asker is told only that one could pass.
 Of an end nothing proved it hears `HERE asks MACHINE, a room beside it,
 to take no build: nothing proved it is MACHINE, neither the key this
 link came in by nor this node's dial of a line of its SSH file`. In each
