@@ -328,7 +328,8 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
 
         // A folder one side lacks is no failure of git's to be said.
         let said = text(&ran.stderr);
-        assert!(ran.status.success() && !said.contains("fatal:"), "{said}");
+        let unsaid = !said.contains("git couldn't say");
+        assert!(ran.status.success() && unsaid, "{said}");
         assert_eq!(
             text(&ran.stdout),
             "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",

@@ -7,6 +7,9 @@ use std::fs;
 use super::keeping::kept_with_reads;
 use super::{GATING, text};
 
+/// The commit a clean tree is, as the stand-in git names it.
+const COMMIT: &str = "fedcba9876543210fedc";
+
 #[test]
 fn a_folder_git_cant_be_asked_of_is_taken_as_moved_and_gits_word_is_kept() {
     // tests/ went with tests/y.nix, its last file, and the VM test looked
@@ -27,8 +30,62 @@ fn a_folder_git_cant_be_asked_of_is_taken_as_moved_and_gits_word_is_kept() {
         "a folder git couldn't be asked of spared the VM test that looked it up: {said}"
     );
     assert!(
-        said.contains("fatal: not a valid object name"),
+        said.contains("fatal: not a tree object"),
         "git's word for why it couldn't say was dropped: {said}"
+    );
+}
+
+#[test]
+fn a_folder_the_tree_still_holds_is_taken_as_moved_where_git_cant_say() {
+    // The case above has the tree lack the folder, so a failure read as
+    // the base holding it passed it too. Here the tree holds it still:
+    // only a failure taken as the folder having moved evaluates.
+    let stand_in = kept_with_reads("probe-fails-held", "D\ttests/y.nix\n");
+    fs::create_dir_all(stand_in.path("repo/tests")).expect("made");
+    fs::write(stand_in.path("based"), "tests\n").expect("written");
+    fs::write(stand_in.path("probe-fails"), "").expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        text(&ran.stdout),
+        "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
+        "a folder git couldn't be asked of, which the tree holds, spared the VM test"
+    );
+}
+
+#[test]
+fn a_clean_trees_commit_is_asked_of_and_its_failure_is_taken_as_moved_too() {
+    // A tree that is its commit has both sides asked of git, and no case
+    // probed a folder there: reading the disk in the commit's place, or
+    // dropping a failure of that side alone, passed every case.
+    let named = |test: &str, failing: Option<&str>| {
+        let stand_in = kept_with_reads(test, "A\tlisted/came/new.nix\n");
+        fs::create_dir_all(stand_in.path("repo/listed/came")).expect("made");
+        fs::write(stand_in.path("based"), "listed/came\n").expect("written");
+        fs::write(stand_in.path("clean"), "").expect("written");
+        if let Some(commit) = failing {
+            fs::write(stand_in.path("probe-fails"), format!("{commit}\n")).expect("written");
+        }
+        let ran = stand_in.run(&GATING);
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        (text(&ran.stdout), text(&ran.stderr))
+    };
+
+    let (spared, _) = named("probe-clean", None);
+    assert!(
+        !spared.contains("vm-x"),
+        "a folder both commits hold was taken as having come or gone: {spared}"
+    );
+    let (evaluated, said) = named("probe-clean-fails", Some(COMMIT));
+    assert!(
+        evaluated.contains("changed  vm-x"),
+        "a failure to ask of the tree's own commit spared the VM test: {evaluated}\n{said}"
+    );
+    assert!(
+        said.contains("git couldn't say whether fedcba987654 holds listed/came,"),
+        "the line names another commit than the one git couldn't be asked of: {said}"
     );
 }
 
