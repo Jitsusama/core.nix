@@ -3,6 +3,7 @@
 # every other place's; its opening comment says why each place keeps its own.
 {
   account,
+  bareNixos,
   copied,
   graphical,
   holds,
@@ -14,6 +15,7 @@
   quickshellTypes,
   shellAsGiven,
   shellFolderLint,
+  self,
   shellOnNiri,
   ...
 }:
@@ -249,6 +251,28 @@
     holds "quickshell-allocates-from-one-arena"
       "Quickshell's unit doesn't hold jemalloc to one arena, so its threads keep freed memory apart."
       (lib.elem "MALLOC_CONF=narenas:1" (lib.toList environment));
+
+  # The shell's unit is told the pi its account names, which every session
+  # the shell starts here runs (Sessions.qml's piWord), and told nothing
+  # where the account has no pi to name, so those start pi by name as
+  # before. The one naming it is a machine of its own, since the shell
+  # comes with the graphical role and pi with the workstation's.
+  the-shell-is-told-the-machines-pi =
+    let
+      told =
+        home:
+        lib.filter (lib.hasPrefix "MACHINES_PI=") (
+          lib.toList (home.systemd.user.services.quickshell.Service.Environment or [ ])
+        );
+      naming = account (bareNixos [
+        self.nixosModules.workstation
+        self.nixosModules.graphical
+        { home-manager.users.someone.jitsusama.pi.program = "/a/machines/pi"; }
+      ]);
+    in
+    holds "the-shell-is-told-the-machines-pi"
+      "Quickshell's unit isn't told the pi its account names, or is told one where it names none, so a session the shell starts runs whichever pi a folder's PATH leads with."
+      (told naming == [ "MACHINES_PI=/a/machines/pi" ] && told (account graphical) == [ ]);
 
   # Qt gives each window's GL context a second one for drawing decorations,
   # which the shell's windows never have (the unit's Environment says what

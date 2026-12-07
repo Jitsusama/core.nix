@@ -902,7 +902,13 @@ let
     # the quest it says it runs under, read by its name alone, so the shell
     # never holds the secrets beside it (asker-says/src/main.rs).
     "POLKIT_ASKER_SAYS=${lib.getExe (pkgs.callPackage ./asker-says/package.nix { })}"
-  ];
+  ]
+  # The pi the machine's account names (modules/pi's program), which every
+  # session the shell starts on this machine runs (Sessions.qml's piWord).
+  # An account naming none, or with no pi, says nothing, and its sessions
+  # start pi by name.
+  ++ lib.optional (machinesPi != null) "MACHINES_PI=${machinesPi}";
+  machinesPi = config.jitsusama.pi.program or null;
   # What the shell's environment never holds, whatever sets it, each name's
   # reason given where the unit takes them (UnsetEnvironment, below).
   shellUnsets = [

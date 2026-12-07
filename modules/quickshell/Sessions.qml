@@ -39,6 +39,7 @@ import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionWindows.js" as SessionWindows
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "launcher/Order.js" as Order
@@ -183,11 +184,17 @@ Singleton {
         }
         startWindow(quest, folder, orchestrates);
     }
+    // The pi every session started on this machine runs, as a shell's
+    // word (SessionStarts.js's program): the one its account names, which
+    // the shell's unit says in MACHINES_PI, so no start of the shell's
+    // runs whichever `pi` a folder's PATH leads with.
+    property string machinesPi: Quickshell.env("MACHINES_PI") || ""
+    readonly property string piWord: SessionStarts.program(machinesPi)
     function startWindow(quest, folder, orchestrates) {
         const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         root.inSessions("pi-session", ["--directory", folder,
             "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(told,
-            ["zsh", "-lic", held("pi")]));
+            ["zsh", "-lic", held(piWord)]));
         Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`);
     }
 
@@ -197,7 +204,7 @@ Singleton {
     // shell's $0, so nothing in them is read as the shell's own.
     function tell(words, folder, program) {
         root.inSessions("pi-session", ["--directory", folder,
-            "zsh", "-lic", held(`${program ?? "pi"} -- "$0"`), words]);
+            "zsh", "-lic", held(`${program ?? piWord} -- "$0"`), words]);
     }
 
     // Opens a window of the sessions' own kitty, running `rest`, and
@@ -515,9 +522,8 @@ Singleton {
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         const assigned = quest.concat(root.startedWith(one), stayed);
         const named = root.modelSaid(one);
-        const model = named === "" ? "" : ` --model ${named}`;
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
-            pi: (fresh ? `pi --session-id ${one.id}` : `pi --session ${one.id}`) + model };
+            pi: SessionStarts.resuming(piWord, one.id, fresh, named) };
     }
     // Starts `one` again where it left off, held as every start is but
     // detached, so no window opens for it and Go To joins it, as Reopen
@@ -4775,6 +4781,8 @@ Singleton {
     // the machine it starts on, or that machine's home. With `quest` empty
     // it starts on none, as Machines' Start a Session Here does; `among`
     // names the realm whose node is asked, this machine's when left out.
+    // One started elsewhere runs `pi` by its name: the pi this machine's
+    // account names is this machine's, and the other's node finds its own.
     function startOn(on, quest, folder, among) {
         if (on === machine) {
             start(quest, folder);

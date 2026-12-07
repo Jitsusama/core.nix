@@ -402,6 +402,26 @@ ShellRoot {
         decided.reload();
         Expect.expect("and its decider is never asked", !decided.text().includes("QEST-QUIET"),
             decided.text());
+        // Where the account names the machine's pi, every start of a
+        // session here runs that path, quoted for the shell that reads it,
+        // and none the bare name: a window's first start, one told words,
+        // and one resumed with a window or without.
+        const before = Niri.spawns.length;
+        Sessions.machinesPi = "/a/machine's/pi";
+        Sessions.start("QEST-NAMED", root.folder, false);
+        Sessions.tell("say hi", root.folder);
+        Sessions.reopened({ id: "s-named" }, root.folder);
+        Sessions.reopenedHeld({ id: "s-named-held", fresh: true }, root.folder);
+        Sessions.machinesPi = "";
+        const byPath = Niri.spawns.slice(before);
+        const word = " '/a/machine'\\''s/pi'";
+        Expect.expect("each start of a session here runs the pi the machine names, none a "
+            + "bare pi",
+            byPath.length === 4 && byPath.every(one => `${one} `.includes(`${word} `)
+                && !`${one} `.includes(" pi "))
+            && byPath[2].endsWith(`${word} --session s-named`)
+            && byPath[3].includes(`${word} --session-id s-named-held `),
+            byPath.join("\n"));
         stage = "skipping";
         node.active = true;
     }
