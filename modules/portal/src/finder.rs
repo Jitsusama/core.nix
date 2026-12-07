@@ -98,23 +98,28 @@ pub fn matching(all: &[Cell], typed: &str, turns: &Turns) -> Vec<Cell> {
 /// a turn last is first, since the work Joel was at last is the work
 /// he most often comes back for (Joel's steward, 2026-12-07: "newest
 /// turn first"), and one that has said no turn comes after all that
-/// have. Two that say the same are placed by name, whatever its case,
-/// and then by address.
-pub fn place<'a>(cell: &'a Cell, turns: &'a Turns) -> (Reverse<&'a str>, String, &'a str) {
+/// have. Two that say the same are placed by name.
+pub fn place<'a>(cell: &'a Cell, turns: &'a Turns) -> (Reverse<&'a str>, (String, &'a str)) {
     let turned = turns.get(&cell.address).map_or("", String::as_str);
-    (Reverse(turned), cell.name.to_lowercase(), &cell.address)
+    (Reverse(turned), by_name(cell))
 }
 
-/// The cells that need Joel, in the order a list just floated shows
-/// them. Next goes through them in it and the line counts the cell
-/// shown's place and their number from it, so neither can say another
-/// order or another set than the other. A list that has floated a
-/// while keeps the order it floated in, so it can say an older one
-/// where a cell that needs him has taken a turn since.
+/// A cell's place by its name, whatever its case, and then its
+/// address: an order no turn taken changes.
+pub fn by_name(cell: &Cell) -> (String, &str) {
+    (cell.name.to_lowercase(), &cell.address)
+}
+
+/// The cells that need Joel, by name. Next goes through them in this
+/// order and the line counts the cell shown's place and their number
+/// from it, so neither can say another order or another set than the
+/// other. It isn't the order the list shows them in: a cell he answers
+/// takes a turn, and by turns that one would then be first, so Next
+/// would start over at each answer and two cells that kept asking
+/// could keep him from a third. By name it is a ring that holds still.
 pub fn needing(held: &Held) -> Vec<Cell> {
-    let turns = cells::turns(held);
     let mut needing = cells::needing(held);
-    needing.sort_by(|one, other| place(one, &turns).cmp(&place(other, &turns)));
+    needing.sort_by(|one, other| by_name(one).cmp(&by_name(other)));
     needing
 }
 
@@ -871,7 +876,7 @@ mod tests {
     }
 
     #[test]
-    fn what_needs_joel_is_listed_first_then_what_s_stuck_each_by_its_name() {
+    fn what_needs_joel_is_first_then_the_stuck_and_by_name_where_none_said_a_turn() {
         assert_eq!(
             addresses(&answering("")),
             ["ROOMS2", "MIRROR", "ROOMS1", "GATE01", "OLDONE"]
