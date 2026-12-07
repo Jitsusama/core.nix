@@ -4874,7 +4874,10 @@ impl<S: Store> End<S> {
     /// is, unless this machine holds its id already: only that node
     /// says such a line, and it says it here, so one new to this
     /// machine is none it said, and kept it would lie where a seat
-    /// reads at its next turn. One held already wakes nobody.
+    /// reads at its next turn. One held already is answered as held
+    /// and never put: a put would lay it, and wake for it, were the
+    /// line let go, or moved to its day's folder, between the look
+    /// and the put.
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -4887,7 +4890,10 @@ impl<S: Store> End<S> {
             "only its own machine's node speaks as a receptor"
         } else if body.get("id").and_then(Value::as_str) != Some(id) {
             "its body names another id"
-        } else if as_this_node && self.store.message(id).is_none() {
+        } else if as_this_node {
+            if self.store.message(id).is_some() {
+                return false;
+            }
             "only this machine's node speaks under its name, and this machine holds no such line"
         } else {
             let kept = self.store.put_message(id, body);
