@@ -249,8 +249,8 @@ fi
 expect refuses "${share_tip}" "once they pass there, land ${share_tip} again" \
   "and the refusal says what to land once they pass"
 expect refuses "${share_tip}" \
-  "again; where main has moved by then, make the train again and build the checks" \
-  "and what to do where main has moved by then"
+  "again. Where main has moved by then, landing it lays its heads onto main again" \
+  "and what landing it does where main has moved by then"
 # The tests are said first, before the checks every merge waits for
 # are kept at the tip, so they are built beside those and not after.
 unkept "${share_tip}"
@@ -526,21 +526,32 @@ for onto in "${main}" "${onward}"; do
     failed=1
   fi
 done
-git push -q -f origin "${main}:main"
 
-# A checkout cut short of its history can't say what main and a head
+# A checkout cut short of its history can't say what two commits
 # share, so the gate judges nothing in one, and says that asked
 # again as it is the answer is the same: the train, which answers a
 # gate that judged nothing by naming the tip to land again, then
-# says nothing against it.
-git push -q origin "${other_tip}:refs/heads/tip"
+# says nothing against it. Main is a commit past the one the head
+# was cut from, so the cut leaves out what the two share, and a gate
+# that judged here would read the tip as no line of merges.
+git push -q origin "${again}:refs/heads/tip"
 git clone -q --depth 1 "file://${work}/origin.git" "${work}/short"
 cd "${work}/short"
-pass "${other_tip}"
-expect "ends 4" "${other_tip}" "this checkout holds only part of the history" \
+pass "${again}"
+expect "ends 4" "${again}" "this checkout holds only part of the history" \
   "a checkout cut short of its history judges nothing"
-expect "ends 4" "${other_tip}" "Asked again as it is, the gate says the same" \
+expect "ends 4" "${again}" "Asked again as it is, the gate says the same" \
   "and says that asked again as it is the answer is the same"
+# Nor does it say whether a main that landed has its checks, which
+# asks which commit holds which.
+code=0
+said=$(bash "${gate}" --after "${onward}" 2>&1) || code=$?
+if ((code != 4)) || [[ ${said} != *"can't say here what two commits share"* ]]; then
+  echo "FAIL a checkout cut short of its history says nothing of a main that" \
+    "landed either: it ends ${code}, saying: ${said}" >&2
+  failed=1
+fi
 cd "${work}/tree"
+git push -q -f origin "${main}:main"
 
 finish
