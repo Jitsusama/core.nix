@@ -181,10 +181,37 @@ fn first_words(listed: &str) -> Vec<String> {
         .collect()
 }
 
-/// systemctl's words for the user's own manager: `act`, then `names`.
+/// systemctl's words for the user's own manager: `act`, then `names`
+/// after the word that ends its options, so a unit whose name starts
+/// with a dash is read as a name. A running unit named so otherwise
+/// failed the showing of every unit, and with it each freeze.
 pub fn user(act: &[&str], names: &[String]) -> Vec<String> {
     let mut args = vec!["--user".to_owned()];
     args.extend(act.iter().map(|word| (*word).to_owned()));
-    args.extend(names.iter().cloned());
+    if !names.is_empty() {
+        args.push("--".to_owned());
+        args.extend(names.iter().cloned());
+    }
     args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::user;
+
+    #[test]
+    fn unit_names_follow_the_word_that_ends_systemctls_options() {
+        let names = ["-x.service".to_owned(), "work-1-2.scope".to_owned()];
+        assert_eq!(
+            user(&["freeze"], &names),
+            ["--user", "freeze", "--", "-x.service", "work-1-2.scope"],
+            "a unit named like an option is read as a name, as systemd 262 says to: \
+             without the word it answers `invalid option`"
+        );
+        assert_eq!(
+            user(&["list-units", "--no-pager"], &[]),
+            ["--user", "list-units", "--no-pager"],
+            "and with no names nothing ends the options"
+        );
+    }
 }

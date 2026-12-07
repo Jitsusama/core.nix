@@ -168,17 +168,17 @@ impl Runs for Machine {
                 .map(|unit| format!("{} loaded active running", unit.id))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            ["--user", "show", _, names @ ..] => self.show(names),
-            ["--user", "stop", names @ ..] => {
+            ["--user", "show", _, "--", names @ ..] => self.show(names),
+            ["--user", "stop", "--", names @ ..] => {
                 self.timers.retain(|timer| !names.contains(&timer.as_str()));
                 String::new()
             }
-            ["--user", "start", names @ ..] => {
+            ["--user", "start", "--", names @ ..] => {
                 self.timers
                     .extend(names.iter().map(|name| (*name).to_owned()));
                 String::new()
             }
-            ["--user", verb @ ("freeze" | "thaw"), names @ ..] => {
+            ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
                 for name in names {
                     if let Some(unit) = self.unit(name) {
                         unit.frozen = *verb == "freeze";
@@ -325,13 +325,13 @@ fn a_stop_says_everything_stops_and_pauses_only_agents_work() {
     );
     assert_eq!(
         asked_with(&here, "systemctl --user stop "),
-        vec!["systemctl --user stop cadence.timer cadence-day.timer".to_owned()],
+        vec!["systemctl --user stop -- cadence.timer cadence-day.timer".to_owned()],
         "only the agents' timers running are stopped: {:?}",
         here.asked
     );
     assert_eq!(
         asked_with(&here, "--user freeze"),
-        vec![format!("systemctl --user freeze {FROZEN}")],
+        vec![format!("systemctl --user freeze -- {FROZEN}")],
         "agents' work is frozen, never Joel's own, the cache, the merge checks or the \
          demo's: {:?}",
         here.asked
@@ -396,8 +396,8 @@ fn a_resume_undoes_exactly_what_its_stop_paused_and_only_once() {
     assert_eq!(
         here.asked[..3],
         [
-            format!("systemctl --user thaw {FROZEN}"),
-            "systemctl --user start cadence.timer cadence-day.timer".to_owned(),
+            format!("systemctl --user thaw -- {FROZEN}"),
+            "systemctl --user start -- cadence.timer cadence-day.timer".to_owned(),
             "mycelium starts resume".to_owned(),
         ],
         "what was paused is undone in reverse, and nothing more"
@@ -462,7 +462,7 @@ fn work_started_or_thawed_while_it_stands_is_frozen_and_thawed_with_the_rest() {
     assert_eq!(
         asked_with(&here, "--user freeze"),
         vec![format!(
-            "systemctl --user freeze {FROZEN} 1dzylj-probe.service"
+            "systemctl --user freeze -- {FROZEN} 1dzylj-probe.service"
         )],
         "all of it is frozen again, systemd's frozen or not: {:?}",
         here.asked
@@ -472,7 +472,7 @@ fn work_started_or_thawed_while_it_stands_is_frozen_and_thawed_with_the_rest() {
     tend(&state, 3, &mut here);
     assert_eq!(
         here.asked.first().map(String::as_str),
-        Some(format!("systemctl --user thaw {FROZEN} 1dzylj-probe.service").as_str()),
+        Some(format!("systemctl --user thaw -- {FROZEN} 1dzylj-probe.service").as_str()),
         "it's thawed with the rest, once the stop is resumed: {:?}",
         here.asked
     );
@@ -492,7 +492,7 @@ fn work_the_sorter_thaws_is_frozen_again_though_nothing_is_new() {
     assert!(tended.froze.is_empty(), "nothing new is added: {tended:?}");
     assert_eq!(
         asked_with(&here, "--user freeze"),
-        vec![format!("systemctl --user freeze {FROZEN}")],
+        vec![format!("systemctl --user freeze -- {FROZEN}")],
         "what the stop froze is frozen again with nothing new: {:?}",
         here.asked
     );
@@ -505,7 +505,7 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     resumed(&state, 2);
-    here.refusing = Some("start cadence");
+    here.refusing = Some("start -- cadence");
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
     assert_eq!(
         pause::said("resuming", &took, None),
@@ -529,7 +529,7 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
     tend(&state, 2 + 60_000, &mut here);
     assert_eq!(
         here.asked,
-        vec!["systemctl --user start cadence.timer cadence-day.timer".to_owned()],
+        vec!["systemctl --user start -- cadence.timer cadence-day.timer".to_owned()],
         "only what was left is tried again"
     );
     assert!(

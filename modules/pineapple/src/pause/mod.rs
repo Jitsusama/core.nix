@@ -138,8 +138,8 @@ pub struct Tended {
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
     /// What a stop standing couldn't hold again: agents' starts open
-    /// that couldn't be refused, or work started since that couldn't be
-    /// written down.
+    /// that couldn't be refused, or work and timers that couldn't be
+    /// listed, written down, frozen or stopped.
     pub unheld: Vec<Unheld>,
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
@@ -414,10 +414,9 @@ pub fn tend(
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop.
-            match standing::hold(plan, state, &mut paused, runs) {
-                Ok(froze) => tended.froze.extend(froze),
-                Err(unheld) => tended.unheld.push(unheld),
-            }
+            let held = standing::hold(plan, state, &mut paused, runs);
+            tended.froze.extend(held.paused);
+            tended.unheld.extend(held.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
                 tended.refused.extend(asked.refused);
                 tended.unheld.extend(asked.failed);
