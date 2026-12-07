@@ -3821,6 +3821,47 @@ mod tests {
         );
     }
 
+    // A run of the 356th main (7 December): a file's change time is
+    // stamped from the kernel's tick, up to a tick behind the clock a
+    // carry's start is read from, so a refusal written within that tick
+    // was passed over at every look and its carry waited out its hour.
+    #[test]
+    fn a_refusal_stamped_a_tick_behind_the_clock_is_still_this_carrys() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let path = handover.join("s-quick.refused.json");
+        fs::write(
+            &path,
+            r#"{"session": "s-quick", "why": "a lease", "at": "2026-11-15T16:00:00.0002Z"}"#,
+        )
+        .expect("a refusal");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(began) - Duration::from_millis(1)))
+            .expect("stamped a tick behind the clock");
+        assert_eq!(
+            refusals(handover, began).expect("read"),
+            [Refused {
+                session: "s-quick".to_owned(),
+                why: "a lease".to_owned(),
+            }],
+            "it says a time since the carry began, so it is this carry's"
+        );
+        assert_eq!(
+            refused(
+                handover,
+                "s-quick",
+                began,
+                &Unreadable::default(),
+                |error| { panic!("its refusal reads: {error}") }
+            ),
+            Some("a lease".to_owned()),
+            "and whoever asks how the carry stands reads it so too"
+        );
+    }
+
     #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
