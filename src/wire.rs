@@ -291,6 +291,17 @@ pub enum Request {
         /// The machine asked.
         machine: String,
     },
+    /// Lay the mark that keeps `machine` on the build it runs,
+    /// whatever the rooms beside it pass on, or `lift` it, and say
+    /// what stands there after ([`crate::take::passed::STAYS`]). A
+    /// machine takes this only from the machine that made it, over a
+    /// link its key proved: the end of that link hands it to the
+    /// machine's node, saying which machine asked as `from`, and the
+    /// node believes that word as it believes a start or a run said
+    /// to be its maker's. Asked of a node for its own machine with no
+    /// `from`, it is refused: a room's own account lays the mark by
+    /// hand, and a session there has no say in it.
+    Stays(Stay),
     /// Have `machine` take the signed build of `kind` at the store path
     /// `path`, and say how that ended ([`crate::take`]). Nothing in it
     /// names a key or a cache: the machine's own nix fetches the path and
@@ -422,6 +433,11 @@ pub enum Request {
         /// doesn't say is handed none.
         #[serde(default)]
         stood: bool,
+        /// Whether the link carries an ask to lay or lift the mark
+        /// that keeps a machine on its build, which one older than
+        /// that can't read; a link that doesn't say is handed none.
+        #[serde(default)]
+        stays: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -842,6 +858,21 @@ impl From<Model> for String {
     fn from(model: Model) -> Self {
         model.0
     }
+}
+
+/// A mark asked laid or lifted ([`Request::Stays`]): whose it is, which
+/// of the two, and who asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stay {
+    /// The machine whose mark it is.
+    pub machine: String,
+    /// Whether the mark is lifted, where it is laid otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lift: bool,
+    /// The machine that asked, as the end of its link with this
+    /// one says; absent where a client asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 /// A command to run, and where. It never makes a machine, since a run
@@ -1590,6 +1621,17 @@ pub enum Response {
     /// How the take of the build a machine runs went, as it kept it
     /// ([`Request::Stood`]). Every field it can't vouch for is null.
     Stood(Box<crate::take::stood::Stood>),
+    /// What stands as the mark that keeps `machine` on the build it
+    /// runs, once it was laid or lifted as asked
+    /// ([`Request::Stays`]): why it holds, in the words a build
+    /// passed on is refused by, or nothing where none stands.
+    Stays {
+        /// The machine whose mark it is.
+        machine: String,
+        /// What the mark says where it stands.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stands: Option<String>,
+    },
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or

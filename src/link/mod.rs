@@ -48,6 +48,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod brake;
 mod build_said;
 #[cfg(test)]
 mod built;
@@ -449,6 +450,19 @@ pub enum Frame {
     Stood {
         /// Which ask, so its answer finds it.
         ask: u64,
+    },
+    /// Have the other end's machine lay the mark that keeps it on the
+    /// build it runs, or lift it ([`crate::take::passed::STAYS`]),
+    /// answered by [`Frame::Started`] with what stands there after.
+    /// An end hands it to its node only where its key proved the
+    /// other end and its record names that machine as the one that
+    /// made this one.
+    Stays {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// Whether the mark is lifted, where it is laid otherwise.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lift: bool,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2076,6 +2090,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Steer { .. }
         | Frame::Update { .. }
         | Frame::Stood { .. }
+        | Frame::Stays { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2291,6 +2306,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Steer { .. }
         | Frame::Update { .. }
         | Frame::Stood { .. }
+        | Frame::Stays { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2395,6 +2411,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Steer { .. }
             | Frame::Update { .. }
             | Frame::Stood { .. }
+            | Frame::Stays { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -3705,6 +3722,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
+        Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
@@ -5406,7 +5424,7 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
-            Frame::Stood { ask } => self.stood(ask),
+            of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -5608,6 +5626,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
+            Frame::Stays { ask, .. } => Some(self.refused(*ask, "lays and lifts no mark for")),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -5829,8 +5848,14 @@ impl<S: Store> End<S> {
     fn refused(&self, ask: u64, does: &str) -> Refused {
         Refused::Answered(Box::new(Frame::Started {
             ask,
-            reply: Err(format!("{} {does} {}", self.here, self.refused_as())),
+            reply: Err(self.does_nothing(does)),
         }))
+    }
+
+    /// What this machine `does` nothing of for the other end, said as
+    /// that end is refused ([`Self::refused_as`]).
+    fn does_nothing(&self, does: &str) -> String {
+        format!("{} {does} {}", self.here, self.refused_as())
     }
 
     /// Why a worker's message `id` isn't taken, if it isn't: one this
@@ -6537,6 +6562,7 @@ impl<S: Store> End<S> {
             },
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
+            Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry { quest, to, checked } => Frame::Carry {
@@ -21506,6 +21532,7 @@ mod tests {
             patches: false,
             takes: true,
             stood: true,
+            stays: true,
             hyphae: true,
             senses: true,
             views: true,

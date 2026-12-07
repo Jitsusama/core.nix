@@ -89,6 +89,7 @@ mod idle;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
+mod braked;
 mod link_end;
 mod network;
 mod nowhere;
@@ -9961,6 +9962,7 @@ impl<S: Store> Shared<S> {
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
+            Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -18688,6 +18690,25 @@ async fn says_one_parked_early(held: PathBuf, id: String) {
     }
 }
 
+/// Carries for `machine` what its link's end asks of this node, which
+/// said `said` of what it takes, for as long as the link stands. It
+/// is judged before it reaches anything, so one refused takes no
+/// link's place and is handed nothing.
+async fn carry_to_link<S: Store>(
+    shared: &Shared<S>,
+    (machine, said): (&str, link::carried::Carries),
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    if let Err(why) = shared.carries_for(machine).await {
+        let _ = write(&mut writing, &Reply::Err(why)).await;
+        return;
+    }
+    let carrier = shared.carries_hands().await;
+    let taking = |hands| shared.take_hands_carried(machine, hands, &carrier);
+    link::carried::to_link(&shared.asks, (machine, said), lines, writing, taking).await;
+}
+
 /// Serves one client: requests answered a line each, or a watch for as long
 /// as it stays.
 async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
@@ -18751,16 +18772,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             runs,
             takes,
             stood,
+            stays,
         }) = request
         {
-            // Judged before it reaches anything, so one refused takes
-            // no link's place and is handed nothing.
-            if let Err(why) = shared.carries_for(&machine).await {
-                let _ = write(&mut writing, &Reply::Err(why)).await;
-                return;
-            }
-            let carrier = shared.carries_hands().await;
-            let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
             let said = link::carried::Carries::of([
                 (link::carried::Newer::Reopening, reopens),
                 (link::carried::Newer::Hypha, hyphae),
@@ -18768,8 +18782,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Run, runs),
                 (link::carried::Newer::Take, takes),
                 (link::carried::Newer::Stood, stood),
+                (link::carried::Newer::Stays, stays),
             ]);
-            link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
+            carry_to_link(&shared, (&machine, said), lines, writing).await;
             return;
         }
         if let Ok(Request::Health) = request {
@@ -18870,6 +18885,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
+        Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::Take {
             machine,
             kind,

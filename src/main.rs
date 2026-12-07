@@ -539,6 +539,21 @@ enum Action {
         /// The machine, such as `tern`.
         machine: String,
     },
+    /// Has a room this machine made stay on the build it runs.
+    ///
+    /// It lays the mark beside the room's link that has it take no
+    /// build a room beside it passes on, or lifts it with `--lift`,
+    /// and prints what stands there after. A room hears this only
+    /// from the machine that made it, over a link its key proved; a
+    /// build asked of the room by name is taken all the same.
+    #[command(after_help = "Example:\n  mycelium stays tern\n  mycelium stays tern --lift")]
+    Stays {
+        /// The room, such as `tern`.
+        machine: String,
+        /// Lifts the mark, where this lays it otherwise.
+        #[arg(long)]
+        lift: bool,
+    },
     /// Asks a machine to take a signed build.
     ///
     /// The build is mycelium itself or the harness, named by its store
@@ -3800,6 +3815,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
         Action::Stood { machine } => print_stood(&socket, machine),
+        Action::Stays { machine, lift } => {
+            let from = None;
+            print_reply(
+                &socket,
+                &Request::Stays(mycelium::wire::Stay {
+                    machine,
+                    lift,
+                    from,
+                }),
+            )
+        }
         Action::Take {
             machine,
             kind,

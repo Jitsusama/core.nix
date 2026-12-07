@@ -1026,7 +1026,12 @@ The lines are:
    asked to take a signed build (`Take`, below); an end older than it
    is asked none. `stood` says it answers how its machine's take went
    (`Stood`, below); an end older than it would skip the frame unread,
-   so it is asked none. `hyphae` says it answers a quest asked of its node
+   so it is asked none. `stays` says it hands its node an ask to lay
+   or lift the mark that keeps its machine on the build it runs
+   (`Stays`, below), or refuses it saying why; an end older than it
+   would skip the frame, as one it can't read, and its asker would
+   wait on an answer that never comes, so it is asked none. `hyphae`
+   says it answers a quest asked of its node
    (`Hypha`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
    wait on an answer that never comes, so it is never sent one.
@@ -2659,6 +2664,26 @@ The lines are:
     a log, since it is asked often. It is sent only to an end
     saying `stood`; of one that doesn't, the asker hears `MACHINE's
     mycelium is too old to say how its take went`.
+26. `{"Stays": {"ask", "lift"?}}`: lay the mark that keeps the other
+    end's machine on the build it runs, `links/mycelium.stays`
+    beside its node's link, or lift it where `lift` is `true`, as a
+    `"Stays"` request says it, answered by `Started` with what
+    stands there after. An end sends it only to one saying `stays`;
+    where the other end didn't say it, the ask is answered at the
+    asking end that its mycelium is too old to be asked to stay on
+    the build it runs, and nothing crosses. The other end hands it
+    to its own node's socket only where its membership proved which
+    machine asked, as a pinned link key does, and its record of the
+    machine that made it names that machine, by the record and the
+    test a start it relays is said `made` by (frame 8). So a room is
+    braked by its maker alone: a room beside it, whose key proves it
+    as well, is refused, and so is any end over a link no key
+    proved, each in the answering end's own words, with its node
+    asked nothing. The end hands its node the name of the machine
+    that asked as `from`, and the node judges for itself who hands
+    it that word (The Socket, below). Either end may ask it; a link
+    the other machine dialled carries one where it said `stays` as
+    it connected. The answer is waited on as a steer's is.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -7349,6 +7374,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
+| `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -7451,7 +7477,8 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 machine to tell it of a source, `{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
-and passes it on, or `"Update"`, and the link writes back `{"ask",
+and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
+asked to lay or lift, or `"Update"`, and the link writes back `{"ask",
 "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
@@ -7497,7 +7524,10 @@ and to one that doesn't the node answers a take itself as
 `<machine>'s link here is too old to carry a take`. It says `stood`
 the same way, and to one that doesn't the node answers an ask of how
 a take went as `<machine>'s link here is too old to carry how a take
-went`. The link that is
+went`. A link says `stays` as it connects too, since one older can't
+read a `Stays`, and to one that doesn't the node answers that ask
+itself as `<machine>'s link here is too old to carry a brake's word`.
+The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
 named. A take's
@@ -10259,6 +10289,48 @@ the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
 
+`"Stays"` asks that the mark that keeps `machine` on the build it
+runs be laid, or lifted where `lift` is `true`: the file
+`links/mycelium.stays` beside its node's link, which has a room take
+no build a room beside it passes on (below). It is a brake for the
+machine that made a room, and for nobody else. A node asked for
+another machine asks it through the link reaching that machine, and
+that machine judges the ask itself; any process of the node's
+account can ask so, and the far end hands the ask on only where this
+machine made it. A node asked for its own machine acts only where
+the ask says `from`, the machine that asked, and the asker is
+believed to hand on that machine's word as the one that made this
+one: the test by which a run said `made` is taken as its maker's
+(frame 15), with one thing more, that the node reads for itself
+that its record names `from` as the machine that made it, where a
+person works there too. So where no person works the asker is the
+end of a link, which no session or fenced process there is, on a
+machine whose sessions run as an account of their own. Which link
+that end is, the node takes on the end's word, as it does for a
+maker's start or run. An ask with no `from` for the node's own
+machine is refused, `MACHINE lays and lifts its mark only at the
+word of the machine that made it, which the end of its link with
+that machine hands on: ask at that machine`, with the command to
+say there; a `from` beside another machine's name is refused; and
+any other asker is refused in words that name nothing it chose. The
+node lays the mark as a new file that says which machine had it
+laid, in a folder it makes where none stands, and syncs both; a
+mark that stands already is left as it is, whoever laid it. It
+lifts it by removing the file, and one that doesn't stand is lifted
+as readily. Then it reads the mark as a build passed on would, and
+answers `{"Stays": {"machine", "stands"?}}` only where what it read
+is what was asked: the mark's own words where it was laid, and no
+`stands` where it was lifted. Otherwise the ask fails, `its mark
+couldn't be laid: WHY; WHAT STANDS` or the same of `lifted`, so an
+asker is never told a room is held that isn't. The node's log says
+each ask, `stay asked of MACHINE: to lay its mark, by ASKER` or `to
+lift its mark`, the asker as the kernel names it and as for a take,
+and how it ended, `stay of MACHINE ended: WHAT STANDS, asked by
+ASKER` or `ended: refused: WHY, asked by ASKER`; the end of a link
+that hands one on, or refuses it, says `OTHER asked MACHINE to lay
+its mark`, with `, refused: WHY` where it did. `mycelium stays
+MACHINE` asks it of this machine's node, and `--lift` lifts.
+
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, or `harness`, what its sessions start
 with, and `path` is the build's store path. Beside those it names only
@@ -11178,7 +11250,10 @@ the mark reads none, so a room marked ahead of its take of a build that
 knows the mark, or pointed back to one that doesn't, still takes what is
 passed to it. Both marks stand in the node's own state: on a room, where
 the node runs as an account of its own whose state no session's account
-may write, only that account or root lays one or lifts it.
+may write, only that account or root lays one or lifts it by hand; the
+second, `links/mycelium.stays`, the node itself lays and lifts at the
+word of the machine that made the room, as `"Stays"` says above, so a
+room is held without a login to it.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
