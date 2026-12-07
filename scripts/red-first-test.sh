@@ -93,6 +93,28 @@ printf '%s\n' 'fn open() {}' '#[cfg(test)]' 'pub(crate) mod tests {' '    use su
 echo 'fn bare() {}' > src/bare.rs
 printf '%s\n' 'fn before() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
   'fn after() {}' > src/after.rs
+# Files of code whose tests modules close, or hold, what a reader of
+# layout alone misreads: one closed by a `}` with words after it, one
+# opened and closed on one line, each with a bare `}` further down;
+# one holding a raw string with a `}` at the margin, as a script
+# written out in a test has; and one whose last line holds a string
+# that ends as a raw one opens, in the middle of a word.
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '} // tests' \
+  'struct Closed;' 'impl Closed {' '}' > src/closed.rs
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {}' 'struct Empty;' 'impl Empty {' '}' \
+  > src/empty.rs
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const SCRIPT: &str = r#"say() {' '  echo held' '}' 'say"#;' '}' > src/raw.rs
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const WORD: &str = "error#";' '}' > src/worded.rs
+# And two named as git reads otherwise unless told: one a pathspec
+# takes for a pattern, which matches src/unit.rs too, its tests module
+# further down than that file's, and one git quotes.
+globbed='src/[u]nit.rs'
+quoted=$(printf 'src/\303\274nit.rs')
+printf '%s\n' 'fn a() {}' 'fn b() {}' 'fn c() {}' 'fn d() {}' 'fn code() {}' '#[cfg(test)]' \
+  'mod tests {' '    use super::*;' '}' > "${globbed}"
+cp src/unit.rs "${quoted}"
 mkdir scripts
 echo ': cases' > scripts/cases-test.sh
 git add src scripts
@@ -511,5 +533,73 @@ cd src
 expect 0 main beside "red: holds" \
   "a test in a folder beside the one asked from is still read"
 cd ..
+
+# What the cases above leave a later change free to break, each as the
+# check already has it. A pin of more lines than one stays a pin while
+# a later commit adds to its file after it:
+git checkout -q -b long-pin main
+printf '%s\n' '#[test]' 'fn plain() {' '    let _ = 0;' '}' >> src/tests.rs
+commit 'test(src): pin that it is plain'
+add_test holds '#[test]'
+commit 'test(src): hold it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 main long-pin "1 red first, 1 pin that passed before." \
+  "a pin of several lines stays a pin while a later commit adds after it"
+# A file whose name a pathspec reads for a pattern is read by its name
+# alone: its pin, and the pin in the file the pattern would match, are
+# each read against their own file's module.
+git checkout -q -b glob-pin main
+printf '%s\n' 'fn a() {}' 'fn b() {}' 'fn c() {}' 'fn d() {}' 'fn code() {}' '#[cfg(test)]' \
+  'mod tests {' '    use super::*;' '    #[test]' '    fn plain() {}' '}' > "${globbed}"
+unit '    use super::*;' '    #[test]' '    fn weak() {}'
+commit 'test(unit): pin that the units are plain and weak'
+expect 0 main glob-pin "0 red first, 2 pins that passed before." \
+  "a pin in a file whose name reads as a pattern is a pin, as is one in the file it matches"
+# A file git would quote unless told is read under its own name, both
+# for what its commit touches and for what a later commit rewrote.
+git checkout -q -b quoted-pin main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
+  '    fn plain() {}' '}' > "${quoted}"
+commit 'test(unit): pin that the unit is plain'
+expect 0 main quoted-pin "0 red first, 1 pin that passed before." \
+  "a pin in a file git would quote is a pin"
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
+  '    fn plain() { let _ = 1; }' '}' > "${quoted}"
+echo 'plain weak more' > src/lib.rs
+commit 'fix(src): more, and the pin rewritten'
+expect 1 main quoted-pin "isn't as that commit left it" \
+  "and one a fix rewrote there is seen rewritten"
+# A module closed by a `}` with words after it holds a pin as any does.
+git checkout -q -b closed-pin main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
+  '    fn plain() {}' '} // tests' 'struct Closed;' 'impl Closed {' '}' > src/closed.rs
+commit 'test(closed): pin that the closed one is plain'
+expect 0 main closed-pin "0 red first, 1 pin that passed before." \
+  "a pin under a module closed by a brace with words after it is a pin"
+# Code after the close of a module that holds a raw string is no test's.
+git checkout -q -b raw-and-after main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const SCRIPT: &str = r#"say() {' '  echo held' '}' 'say"#;' '    #[test]' \
+  '    fn plain() {}' '}' 'fn sneaked() {}' > src/raw.rs
+commit 'test(raw): pin that the raw one is plain'
+expect 1 main raw-and-after "says it pins, but touches src/raw.rs" \
+  "a pin commit that adds code after a module holding a raw string closes is judged"
+# A string that ends as a raw one opens, mid-word, opens none.
+git checkout -q -b worded-pin main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const WORD: &str = "error#";' '    #[test]' '    fn plain() {}' '}' > src/worded.rs
+commit 'test(worded): pin that the worded one is plain'
+expect 0 main worded-pin "0 red first, 1 pin that passed before." \
+  "a pin after a string ending as a raw one opens is a pin"
+# A script's cases go in a `test` commit too, and carry no code a pin
+# could pass by.
+git checkout -q -b script-cases main
+echo ': more cases' >> scripts/cases-test.sh
+commit 'test(scripts): the cases say more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main script-cases "0 red first, 1 pin that passed before." \
+  "a script's cases in a test commit of their own leave a pin a pin"
 
 exit "${failed}"
