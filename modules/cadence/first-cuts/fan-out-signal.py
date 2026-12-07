@@ -57,6 +57,9 @@ WAITED = 600
 # this many seconds is a fault of that runner, by its owner's word.
 RUNNER_LAYS = "waits-on-its-quest"
 RUNNER_BEHIND = 120
+# The most starts the node lets one cell make in an hour, by the rooms'
+# owner's read of the node's source at 06:02Z on 7 December.
+CELL_AN_HOUR = 32
 QUEUES = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues"
 SEATS = QUEUES / "seats-status.json"
 # Where the rooms' owner copies the records kept on rooms, each five
@@ -288,6 +291,21 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
         where = f" for {a['room'][-6:]}" if a.get("room") else ""
         return f"{a['id']} {a.get('state', 'in no state said')}{where} {round((now - a['asked_at']) / 60)} min"
 
+    # How many the record says were seated in the last hour: at the
+    # node's most for one cell, the pace of starts bounds the rest and
+    # no room does, so the cure said is another cell starting them.
+    seated_hour = sum(1 for a in asks if (seconds(a.get("seated_at")) or 0) > now - 3600)
+    if seated_hour >= CELL_AN_HOUR:
+        cure = (
+            f"the record shows {seated_hour} seated in the last hour, and the node lets one cell start"
+            f" {CELL_AN_HOUR} an hour, so the pace of starts bounds these and no room does: a second cell"
+            " starting seats from the queue, as the rooms' owner's finding says"
+        )
+    else:
+        cure = (
+            "one that waits on a room or on its quest is the rooms' owner's, told by this same signal; one"
+            f" that failed is asked again once {ROOMS_KEEPER}'s record says why"
+        )
     due = []
     behind = [
         a
@@ -312,9 +330,7 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
             (
                 hub if hub in live else LEAD,
                 f"Cadence signal: {len(asks)} of the seats you asked for aren't seated ten minutes on:"
-                f" {'; '.join(one(a) for a in asks)}. Cheapest cure: one that waits on a room or on its quest is"
-                f" the rooms' owner's, told by this same signal; one that failed is asked again once {ROOMS_KEEPER}'s"
-                " record says why. Said once for each.",
+                f" {'; '.join(one(a) for a in asks)}. Cheapest cure: {cure}. Said once for each.",
             )
         )
     if fresh:
@@ -327,7 +343,8 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
                 ROOMS_KEEPER,
                 f"Cadence signal for the rooms' owner: seat-asks-waiting={len(waiting)} oldest-minutes={oldest}"
                 f" by-state={'+'.join(f'{s}:{n}' for s, n in sorted(states.items()))}"
-                f" new-this-read={'+'.join(a['id'] for a in fresh)}. Each asker is told its own, once.",
+                f" seated-last-hour={seated_hour} new-this-read={'+'.join(a['id'] for a in fresh)}."
+                " Each asker is told its own, once.",
             )
         )
     many = len(waiting) >= COSTS_THE_LEAD_AT
@@ -336,8 +353,8 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
             (
                 LEAD,
                 f"Cadence signal: {len(waiting)} seats asked for under you aren't seated ten minutes on:"
-                f" {'; '.join(one(a) for a in waiting)}. Cheapest cure: the rooms' owner raises rooms ahead of"
-                " them, and is told by this same signal. Said once while three or more wait.",
+                f" {'; '.join(one(a) for a in waiting[:12])}{' and more' if len(waiting) > 12 else ''}."
+                f" Cheapest cure: {cure}. Said once while three or more wait.",
             )
         )
     state["many_asks"] = many
