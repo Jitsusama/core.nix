@@ -53,7 +53,7 @@ rustPlatform.buildRustPackage rec {
     grep -q -F "$(git hash-object --no-filters src/main.rs) src/main.rs" $out/bin/merge-net
   '';
   meta = {
-    description = "Runs the VM tests each merge to main changed, and reverts a merge that breaks one";
+    description = "Runs the VM tests each merge to main changed, and says a merge that breaks one";
     license = lib.licenses.mit;
     mainProgram = "merge-net";
   };
