@@ -450,3 +450,33 @@ fn a_word_stays_where_a_trials_record_stands_and_cant_be_read() {
         "the word is left for whoever reads the record"
     );
 }
+
+// Our council 000139, F1: a start that says a pointed-back mark took
+// the word away with it, so a mark an earlier start left standing
+// cost the next take its word. The mark no longer takes it, which
+// nothing held: the trial's word is read by the start that says the
+// mark, and stands until the proof.
+#[test]
+fn a_live_trials_word_outlasts_a_pointed_back_mark_left_standing() {
+    let mut tern = stood();
+    let before = tern.build("iii-mycelium", true);
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
+    let other = tern.build("ooo-mycelium", true);
+    std::os::unix::fs::symlink(&other, tern.links().join("mycelium.pointed-back"))
+        .expect("a mark an earlier start left");
+    let path = tern.build("jjj-mycelium", true);
+    pointed::point(&tern.given.links, &path, None, (false, true)).expect("its link is pointed");
+    tern.given.runs = path.join("bin/mycelium");
+
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    assert!(
+        was.onward && beside(&tern, "mycelium.onward"),
+        "the take's word is read and stands: {was:?}"
+    );
+    assert!(
+        !beside(&tern, "mycelium.pointed-back"),
+        "and the mark is said and let go"
+    );
+}

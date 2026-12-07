@@ -343,6 +343,12 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
         ))
     );
     assert_eq!(names(&tern), stood_as, "its link and roots are put back");
+    // Our council 000141, F5: nothing held this refusal, the last to
+    // come, to letting go of the root its build was checked by.
+    assert!(
+        std::fs::symlink_metadata(tern.links().join(pointed::FETCHED)).is_err(),
+        "the root it was checked by is let go"
+    );
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
     // The same council, F9: a read that came after the pointing and
     // left the record of a take would refuse every take after it.
