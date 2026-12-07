@@ -31744,6 +31744,38 @@ mod tests {
         assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
     }
 
+    // What the sessions are told of a README refused for the mark is
+    // that README's alone: another file of the quest written apart
+    // on the same link is told as any written apart is.
+    #[test]
+    fn a_file_written_apart_beside_a_readme_without_the_mark_is_told_as_written_apart() {
+        const NOTES: &str = "plans/PLAN-20261204-APART1.md";
+        let marked = readme_marked("documents: home\n", "");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, &marked);
+        skiff.write(NOTES, "# Notes\n");
+        (skiff.places.give_to_write("kestrel", QUEST)).expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        near.findings();
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        skiff.write(NOTES, "# Notes on skiff\n");
+        kestrel.write(NOTES, "# Notes on kestrel\n");
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings().into_iter().map(|draft| draft.text));
+        }
+        let of_notes: Vec<&String> = (told.iter()).filter(|text| text.contains(NOTES)).collect();
+        assert!(
+            !of_notes.is_empty()
+                && (of_notes.iter()).all(|text| text.contains("keep what each says")),
+            "the notes written apart are told as written apart: {told:?}"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
