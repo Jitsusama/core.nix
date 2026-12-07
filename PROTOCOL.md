@@ -3596,7 +3596,11 @@ Three seams shape a link:
   link left out and for which cap, at its first keep after any is,
   then at a keep no sooner than ten minutes after the last line, and
   as the link ends, since a line each was over a third of a home
-  node's log with fifty rooms linked. None is told of a machine the
+  node's log with fifty rooms linked. Each line after a link's first
+  says how many more, so a link's lines add up to the sessions it
+  ever left out, not to those the other end lacks now, and a node
+  killed outright loses what its links counted since their last
+  lines. None is told of a machine the
   end told says it
   links itself (`links`, Facts), which tells it of each session by
   its own word, the nearer of the two: two rooms that link each other

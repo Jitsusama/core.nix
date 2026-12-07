@@ -29,7 +29,8 @@ use crate::declared::quoted;
 use crate::store::folders::sent_at;
 
 /// How long after a link's log said what its keeps set aside a keep
-/// says so again.
+/// says so again. The line of the sessions a link leaves its other
+/// end untold of ([`super::left_out`]) keeps this pace too.
 pub(super) const SAID_EVERY: Duration = Duration::from_secs(600);
 
 /// How many peers one line counts apart: a message names what
