@@ -36208,6 +36208,68 @@ mod tests {
         );
     }
 
+    /// The lender [`handing_tern`] makes over `dir`, feeding one token
+    /// its feeds file's command prints.
+    fn feeding_tern(dir: &std::path::Path) -> Lender {
+        use crate::lend::lender::feeds::Feeds;
+
+        let fed = dir.join("feeds.json");
+        let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
+        let printed = format!("printf '%s\\n' {FED}");
+        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+        std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
+        let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+        handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))
+    }
+
+    // A room whose budget is refused is why a take-back carries
+    // tokens, and the one test of that arm with a machine fed handed
+    // the function its answer. Through a handing itself: the look of a
+    // refused budget is of a machine fed, so its take-back carries the
+    // token, and a cut after it is said at the next look, where one
+    // recorded as fed nothing would wait out the pace, the room
+    // keeping its token until then.
+    #[tokio::test]
+    async fn a_cut_after_a_refused_budgets_take_back_that_fed_is_said_at_the_next_look() {
+        use crate::lend::lender::{Cut, cut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = feeding_tern(dir.path());
+        let file = dir.path().join("lends.json");
+        let lend = std::fs::read_to_string(&file).expect("the lend as written");
+        rewritten(
+            &file,
+            &lend.replace("\"hands\":\"room\"", "\"hands\":\"gone\""),
+        );
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+        let _handing = hands::Handing::start_paced(
+            Arc::new(lender),
+            ("tern".to_owned(), true),
+            saying,
+            true,
+            paces,
+        );
+        let refused = handed_next(&mut said).await;
+        assert!(
+            refused.is_taken_back() && refused.feeds.len() == 1,
+            "a budget its lend lacks is taken back, and the machine is fed all the same"
+        );
+        let why = "mycelium: tern is handed no lend: the budget gone isn't in this machine's lend";
+        let said_why = crate::lines::said()
+            .iter()
+            .filter(|line| *line == why)
+            .count();
+        assert_eq!(said_why, 1, "which the log says as a budget refused");
+        let tern = Cut::Machine("tern".to_owned());
+        cut(&dir.path().join("lend"), &tern).expect("cut");
+        let taken = handed_next(&mut said).await;
+        assert!(
+            taken.is_taken_back() && taken.feeds.is_empty(),
+            "a cut is said at the next look and feeds nothing, which ends its tokens"
+        );
+    }
+
     // Whether a machine is fed was the lender's word of it, whichever
     // link asked: so a link that feeds nothing, as one to an end that
     // is no worker, said a take-back anew as its machine was cut and
