@@ -4672,9 +4672,12 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
 /// with none of it in its environment: the key it takes mycelium by
-/// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key,
+/// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key
+/// and said as blanks is none either, the node saying so of blanks,
 /// and each word of the keys it takes it by as well
-/// ([`mycelium::take::KEYS_ALSO`]),
+/// ([`mycelium::take::KEYS_ALSO`]), read only beside a first key
+/// that holds more than blanks, the node saying so where it reads
+/// none of what it was given there,
 /// that its start was counted ([`mycelium::take::START_COUNTED`]), and
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
 /// said as nothing is none, and the queue's record another account
@@ -4746,6 +4749,16 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     // Nor beside a first key of blanks, which is no key and leaves
     // the node none: they aren't read to find that out.
     let beside = !one.trim().is_empty();
+    // A first key of blanks is said: a unit that names one means a
+    // key, and a node it leaves with none can be mended by no take.
+    // One set to nothing, or unset, is how a unit keeps its machine
+    // out of takes, and nothing is said of that.
+    if !beside && !one.is_empty() && node.take_key.is_empty() {
+        tell!(
+            "mycelium: this node reads no key from {KEY_GIVEN}: it holds blanks alone, \
+             which name no key, so this node takes no build of mycelium"
+        );
+    }
     if !beside && !more.trim().is_empty() && node.take_key.is_empty() {
         tell!(
             "mycelium: this node reads no key from {KEYS_ALSO}: {KEY_GIVEN} names no first \

@@ -10753,7 +10753,11 @@ it would take no build, and never the one that reads both. They are
 read only beside a first key: with `MYCELIUM_TAKE_KEY` unset or set to
 nothing the node is given none and says so, `mycelium: this node reads
 no key from MYCELIUM_TAKE_KEY_ALSO: MYCELIUM_TAKE_KEY names no first
-key, and the keys beside one are read only beside it`. So from this
+key, and the keys beside one are read only beside it`. A first key
+of blanks is no first key either, and since a unit that names one
+means a key the node says that too, whatever stands beside: `mycelium:
+this node reads no key from MYCELIUM_TAKE_KEY: it holds blanks alone,
+which name no key, so this node takes no build of mycelium`. So from this
 build on a first key set to nothing keeps a machine out of takes
 whatever the second holds, and a node of this build started beneath
 one from before the second variable, which leaves it in the
