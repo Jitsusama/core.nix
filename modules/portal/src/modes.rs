@@ -85,8 +85,8 @@ pub enum Move {
 }
 
 /// How Normal's cursor moves, each as Vim's key of the same work
-/// moves one: by a square or a line, to a word's start or end, or to
-/// an end of its line.
+/// moves one: by a square or a line, to a word's start or end, by
+/// Vim's small word or its big one, or to an end of its line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     Left,
@@ -96,6 +96,9 @@ pub enum Motion {
     WordOn,
     WordBack,
     WordEnd,
+    BigWordOn,
+    BigWordBack,
+    BigWordEnd,
     LineStart,
     LineEnd,
 }
@@ -112,11 +115,17 @@ impl Motion {
             'w' => Self::WordOn,
             'b' => Self::WordBack,
             'e' => Self::WordEnd,
+            'W' => Self::BigWordOn,
+            'B' => Self::BigWordBack,
+            'E' => Self::BigWordEnd,
             '0' => Self::LineStart,
             _ => Self::LineEnd,
         }
     }
 }
+
+/// The letters that move Normal's cursor, each Vim's own for it.
+const MOVES: &str = "hjklwbeWBE0$";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -635,15 +644,10 @@ impl Modes {
         let listed = std::mem::take(&mut self.lists);
         // A count is for the next key alone, whatever that key is.
         let count = self.count.take();
-        let first = self
-            .pair
-            .take()
-            // The leader waits as long as he likes, as it does once his
-            // editor has shown its verbs.
-            .filter(|(first, pressed)| {
-                *first == ' ' || now.duration_since(*pressed) <= language::wait()
-            })
-            .map(|(first, _)| first);
+        // A pair's first key waits for its second as long as he likes,
+        // as Vim's own pairs do: only a key he mapped gives up after
+        // his `timeoutlen`, and none of these is one.
+        let first = self.pair.take().map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match (first, key.code) {
@@ -666,6 +670,22 @@ impl Modes {
                 self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
                 vec![]
             }
+            // The chord that does the leader's n from a cell does it
+            // here too, so one key goes on from cell to cell.
+            (_, KeyCode::Char('n')) if keys::asks_next(key) => {
+                self.asked = Some((key.code, now, Pressed::Once));
+                vec![Does::Next]
+            }
+            // A key that makes no pair with the one waiting ends the
+            // pair and is spent with it, the count too, as Vim's is:
+            // `3g5j` there goes down one line, not thirty-five.
+            (Some(pair @ ('g' | 'Z')), code) if !plain || code != KeyCode::Char(pair) => {
+                if code != KeyCode::Esc {
+                    let not_here = format!("{pair} {} not here", named(code, control, plain));
+                    self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                }
+                vec![]
+            }
             // Space held, or pressed again, is the leader waiting still.
             (_, KeyCode::Char(' ')) if plain => {
                 // Its verbs are named once it has waited, counted from
@@ -674,17 +694,11 @@ impl Modes {
                 self.lists = listed;
                 vec![]
             }
-            // The chord that does the leader's n from a cell does it
-            // here too, so one key goes on from cell to cell.
-            (_, KeyCode::Char('n')) if keys::asks_next(key) => {
-                self.asked = Some((key.code, now, Pressed::Once));
-                vec![Does::Next]
-            }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
             (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
+                // A count goes with the pair's first key: neither pair
+                // here takes one.
                 self.pair = Some((pair, now));
-                // The count waits with the pair's first key.
-                self.count = count;
                 vec![]
             }
             // A figure begins a count or goes on with one, said at the
@@ -699,9 +713,7 @@ impl Modes {
                 self.note = self.count.map(|count| vec![count.to_string()]);
                 vec![]
             }
-            (_, KeyCode::Char(letter @ ('h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | '0' | '$')))
-                if plain =>
-            {
+            (_, KeyCode::Char(letter)) if plain && MOVES.contains(letter) => {
                 vec![Does::Go(Motion::of(letter), count.unwrap_or(1))]
             }
             (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => {
@@ -2078,13 +2090,8 @@ mod tests {
     }
 
     #[test]
-    fn a_count_waits_with_a_pair_s_first_key_and_goes_when_the_keys_leave() {
+    fn a_count_goes_when_the_keys_leave() {
         let mut modes = normal();
-        assert_eq!(
-            pressed(&mut modes, &[letter('3'), letter('g'), letter('j')]),
-            [Does::Go(Motion::Down, 3)],
-            "the pair's first key spent the count"
-        );
         // A count typed before he gives the cell the keys isn't waiting
         // when he takes them back.
         pressed(&mut modes, &[letter('4'), letter('i')]);
@@ -2151,25 +2158,52 @@ mod tests {
     }
 
     #[test]
-    fn a_pair_s_first_key_waits_only_his_timeoutlen() {
-        let mut modes = normal();
+    fn a_pair_s_first_key_waits_for_its_second_as_long_as_he_likes() {
         let now = Instant::now();
-        assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
-        let late = now + language::wait() + Duration::from_millis(1);
-        assert_eq!(
-            modes.take(&letter('g'), TermMode::empty(), late),
-            [],
-            "a g long after another went to the top"
-        );
-        // And no less: a second g as the wait ends is still the pair,
-        // which a wait read from the list's shorter one wouldn't be.
+        for (first, does) in [('g', Does::Scroll(Move::Top)), ('Z', Does::Leave)] {
+            let mut modes = normal();
+            assert_eq!(modes.take(&letter(first), TermMode::empty(), now), []);
+            let late = now + Duration::from_secs(60);
+            assert_eq!(
+                modes.take(&letter(first), TermMode::empty(), late),
+                [does],
+                "a second {first} a minute after the first wasn't the pair"
+            );
+        }
+    }
+
+    #[test]
+    fn a_key_that_makes_no_pair_with_the_one_waiting_is_spent_with_it() {
+        // Vim ends the pair at the figure and takes the figure with
+        // it: the line he then goes down is one, not thirty-five.
         let mut modes = normal();
-        assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
+        let keys = [letter('3'), letter('g'), letter('5')];
+        assert_eq!(pressed(&mut modes, &keys), []);
         assert_eq!(
-            modes.take(&letter('g'), TermMode::empty(), now + language::wait()),
-            [Does::Scroll(Move::Top)],
-            "a g within his timeoutlen of another didn't go to the top"
+            modes.note.as_deref().and_then(<[String]>::first),
+            Some(&"g 5 not here".to_owned())
         );
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "a count ran on through a pair it had no part in"
+        );
+        // A key with work of its own does none of it after a g.
+        for spent in ['w', 'j', 'i', ':', 'G', 'Z'] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('g'), letter(spent)]), []);
+            assert_eq!(modes.mode, Mode::Normal, "g {spent} left Normal");
+            assert_eq!(
+                pressed(&mut modes, &[letter('g')]),
+                [],
+                "g {spent} left a g waiting"
+            );
+        }
+        // Escape ends the pair and says nothing.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('Z'), key(KeyCode::Esc, NONE)]);
+        assert_eq!(modes.note, None);
+        assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
     }
 
     #[test]

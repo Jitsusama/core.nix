@@ -153,6 +153,23 @@ does = "To a word's end"
 act = "word-end"
 group = "moving"
 
+# Vim's bigger words, each whatever stands between two blanks, which the
+# key language has no act for.
+[[key]]
+chord = "W"
+does = "To the next start after a blank"
+group = "moving"
+
+[[key]]
+chord = "B"
+does = "Back to a start after a blank"
+group = "moving"
+
+[[key]]
+chord = "E"
+does = "To an end before a blank"
+group = "moving"
+
 [[key]]
 chord = "0"
 does = "To the line's start"

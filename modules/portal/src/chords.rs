@@ -91,20 +91,23 @@ pub fn onward() -> Option<(&'static str, &'static str)> {
 }
 
 /// The first chord the file lists that takes the keys from the cell
-/// and does nothing more, with Escape said as its key's cap says it.
-fn taking(keys: &str) -> Option<String> {
+/// and does nothing more, and that the terminal can be heard to press,
+/// with Escape said as its key's cap says it. One with Shift+Escape in
+/// it is heard only where the terminal tells that from Escape.
+fn taking(keys: &str, shift_escape: bool) -> Option<String> {
     listed(keys).iter().find_map(|key| {
         let chord = said(key, "chord")?;
         let takes = said(key, "when") == Some(CELL) && said(key, "goes").is_none();
-        takes.then(|| chord.replace("Escape", "Esc"))
+        let heard = shift_escape || !chord.contains("Shift+Escape");
+        (takes && heard).then(|| chord.replace("Escape", "Esc"))
     })
 }
 
 /// The chord that gives Normal from inside a cell, as the portal's
-/// line names it at rest.
-pub fn leaving() -> Option<&'static str> {
-    static LEAVING: OnceLock<Option<String>> = OnceLock::new();
-    LEAVING.get_or_init(|| taking(KEYS)).as_deref()
+/// line names it at rest: the first listed that the window's terminal
+/// delivers, which `shift_escape` says of Shift+Escape.
+pub fn leaving(shift_escape: bool) -> Option<String> {
+    taking(KEYS, shift_escape)
 }
 
 #[cfg(test)]
@@ -558,7 +561,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pair_s_second_key_is_a_key_of_its_own_but_where_the_key_map_lists_the_pair() {
+    fn a_key_after_a_pair_s_first_is_spent_with_it_but_where_the_key_map_lists_the_pair() {
         let chords = chords();
         let pairs: Vec<&Vec<Event>> = chords
             .iter()
@@ -573,11 +576,27 @@ mod tests {
                 if pairs.contains(&&both) {
                     continue;
                 }
-                assert_eq!(
-                    outcome(normal(), &both),
-                    outcome(normal(), from_ref(&second)),
-                    "{second:?} after {:?} is a pair the file doesn't list",
+                let mut modes = normal();
+                let did = pressed(&mut modes, &both);
+                // The chord to the next cell that needs him goes there
+                // from wherever the keys are, a pair half pressed too.
+                if second == one("Alt+n") {
+                    assert_eq!(did, [Does::Next], "Alt+n after {:?}", pair[0]);
+                    continue;
+                }
+                assert!(
+                    did.is_empty() && modes.mode == Mode::Normal,
+                    "{second:?} after {:?} is a pair the file doesn't list, and did {did:?}",
                     pair[0]
+                );
+                // Escape cancels the pair, which is its listed work;
+                // any other key is said not to be here.
+                assert_eq!(
+                    refused(&modes),
+                    second != one("Escape"),
+                    "{second:?} after {:?}: {:?}",
+                    pair[0],
+                    modes.note
                 );
             }
         }
@@ -687,15 +706,21 @@ mod tests {
 
     #[test]
     fn the_line_names_the_first_chord_the_file_lists_as_only_taking_the_keys() {
-        assert_eq!(leaving(), Some("Shift+Esc"));
+        assert_eq!(leaving(true).as_deref(), Some("Shift+Esc"));
+        // A terminal that can't tell Shift+Escape from Escape is named
+        // the next listed, which any terminal delivers.
+        assert_eq!(leaving(false).as_deref(), Some("Ctrl+\\ Ctrl+N"));
+        let cell = "when = \"while the cell has the keys\"\n";
+        let shifted = format!("[[key]]\nchord = \"Shift+Escape\"\n{cell}");
+        assert_eq!(taking(&shifted, false), None);
+        assert_eq!(taking(&shifted, true).as_deref(), Some("Shift+Esc"));
         // A chord that does a verb as it takes them isn't the one, nor
         // is one listed for Normal, nor a file that lists none.
-        let cell = "when = \"while the cell has the keys\"\n";
         let onward = format!("[[key]]\nchord = \"Alt+n\"\n{cell}goes = \"next\"\n");
         let normal = "[[key]]\nchord = \"Escape\"\nwhen = \"in normal mode\"\n";
-        assert_eq!(taking(&format!("{onward}{normal}")), None);
+        assert_eq!(taking(&format!("{onward}{normal}"), true), None);
         let both = format!("{onward}[[key]]\nchord = \"Ctrl+\\\\ Ctrl+N\"\n{cell}");
-        assert_eq!(taking(&both).as_deref(), Some("Ctrl+\\ Ctrl+N"));
+        assert_eq!(taking(&both, true).as_deref(), Some("Ctrl+\\ Ctrl+N"));
         // Whatever it names takes the keys from a cell and no more.
         let named: Vec<Listed> = chords()
             .into_iter()

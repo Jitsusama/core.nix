@@ -46,10 +46,11 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
-/// The most squares of the awaited cell's name the wait's note says,
-/// so the whole note, the key that ends the wait too, fits the eighty
-/// squares a terminal opens at.
-const AWAITED: usize = 21;
+/// The most squares the wait's note has for the awaited cell's name
+/// and the chord that ends the wait together, so the whole note fits
+/// the eighty squares a terminal opens at: the longer the chord the
+/// terminal can deliver, the less of the name is said.
+const AWAITED: usize = 30;
 
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
@@ -242,12 +243,14 @@ impl<Out: Write> Window<Out> {
     /// only once typed at. The name is cut so both fit a window eighty
     /// squares wide, whatever the cell is called, and the first part,
     /// all a narrow line keeps, one of sixty.
-    pub(super) fn joining(&self) -> [String; 2] {
-        let awaited = cut(&self.cell.name, AWAITED);
-        [
-            format!("typing is dropped until {awaited} shows"),
-            "Shift+Esc takes the keys".to_owned(),
-        ]
+    pub(super) fn joining(&self) -> Vec<String> {
+        let chord = self.leaves.as_deref();
+        let named = AWAITED.saturating_sub(chord.map_or(0, width));
+        let awaited = cut(&self.cell.name, named);
+        [format!("typing is dropped until {awaited} shows")]
+            .into_iter()
+            .chain(chord.map(|chord| format!("{chord} takes the keys")))
+            .collect()
     }
 
     /// Opens the next cell that needs Joel: the first after this one's

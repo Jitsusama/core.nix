@@ -96,8 +96,20 @@ fn opened_in(session: serde_json::Value, theme: Option<&serde_json::Value>) -> R
 }
 
 /// Runs `portal` with `named` for the cell it's to open, against a node
-/// that holds `cells` and says `session` of each one's session.
+/// that holds `cells` and says `session` of each one's session, in a
+/// terminal that names itself as Joel's does.
 fn asked(
+    named: &[&str],
+    cells: serde_json::Value,
+    session: serde_json::Value,
+    theme: Option<&serde_json::Value>,
+) -> Running {
+    asked_in("xterm-kitty", named, cells, session, theme)
+}
+
+/// Runs it in a terminal that names itself `term`.
+fn asked_in(
+    term: &str,
     named: &[&str],
     cells: serde_json::Value,
     session: serde_json::Value,
@@ -146,6 +158,7 @@ fn asked(
         &format!("SOCKET_GIVEN={}", node.socket.display()),
         "MYCELIUM_REALM=harbour",
         "XDG_CONFIG_HOME=",
+        &format!("TERM={term}"),
         PORTAL,
         "--socket",
         &node.socket.display().to_string(),
@@ -313,6 +326,26 @@ impl Running {
         .filter_map(|(kept, what)| kept.then_some(what))
         .collect()
     }
+}
+
+#[test]
+fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
+    let cells = json!([cell("GATE01", "π - Gate on a Room - core.nix", "moving")]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let running = asked_in("xterm-256color", &["gate", "room"], cells, session, None);
+    let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
+    assert_eq!(
+        rows[23], " Ctrl+\\ Ctrl+N normal",
+        "the line under the cell"
+    );
+    // And the chord it names is one it takes.
+    running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+    running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    running.until("the line naming Normal", |rows| names_normal(&rows[23]));
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0));
 }
 
 #[test]
