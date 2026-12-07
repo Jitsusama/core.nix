@@ -5093,6 +5093,42 @@ mod tests {
         );
     }
 
+    // The council after that change (000079): only a 75 beside a wake
+    // is a start made again at once, and nothing held the code's half
+    // of that. A program that quits unasked with a wake standing is
+    // started again too, and its end keeps its own words and warns.
+    #[tokio::test]
+    async fn a_program_that_quits_unasked_beside_a_wake_is_journalled_by_its_own_exit() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let journal = journal_under(root.path());
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("printf '{}' > \"$MYCELIUM_WAKE\" && exit 79\r")
+            .await;
+        // A wake that wasn't written leaves the shell running, and one
+        // written is taken on this exit by the holder alone.
+        runs_anew(&dir, &mut changes, held.pid).await;
+        assert!(
+            !wake(&dir, &held.id).exists(),
+            "the wake stood as it quit, and its holder took it"
+        );
+        let said = journalled(&journal);
+        let [unasked] = &said[..] else {
+            panic!("its first run's end is said by the time the next runs: {said:?}");
+        };
+        assert!(
+            unasked.contains(") quit unasked (exit 79)\n")
+                && unasked.contains("PRIORITY=4\n")
+                && unasked.contains("EXIT_STATUS=79\n")
+                && !unasked.contains("start again at once"),
+            "a quit unasked is said as one, wake or none: {unasked:?}"
+        );
+        window.types("exit 3\r").await;
+        assert_eq!(exited(holder).await, Some(3), "the program it became ended");
+    }
+
     /// The names of what is left in `dir` of the hold `id`, but the word
     /// of how it ended, which is kept past it on purpose ([`outcome`]).
     fn left_of(dir: &Path, id: &str) -> Vec<String> {
