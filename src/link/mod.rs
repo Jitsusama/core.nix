@@ -35371,6 +35371,58 @@ mod tests {
         );
     }
 
+    // Whether a machine is fed was the lender's word of it, whichever
+    // link asked: so a link that feeds nothing, as one to an end that
+    // is no worker, said a take-back anew as its machine was cut and
+    // as the cut was lifted, of a machine it had fed nothing either
+    // side of it.
+    #[tokio::test]
+    async fn a_link_that_feeds_nothing_says_no_take_back_anew_as_its_machine_is_cut() {
+        use crate::lend::lender::feeds::Feeds;
+        use crate::lend::lender::{Cut, cut, uncut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+        let feeds = Feeds::new(dir.path().join("feeds.json"), declarers);
+        let lender = Arc::new(handing_tern(dir.path()).feeding(Some(feeds)));
+        let file = dir.path().join("lends.json");
+        let lend = std::fs::read_to_string(&file).expect("the lend as written");
+        rewritten(&file, &lend.replace("\"hands\":\"room\",", ""));
+        assert!(
+            lender.looks_at("tern").is_fed(),
+            "a machine a lend names is fed by a lender that feeds"
+        );
+        let no_lend = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.starts_with("mycelium: tern is handed no lend:"))
+                .count()
+        };
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+        let _handing =
+            hands::Handing::start_paced(lender, ("tern".to_owned(), true), saying, false, paces);
+        let unhanded = handed_next(&mut said).await;
+        assert!(
+            unhanded.is_taken_back() && unhanded.feeds.is_empty() && no_lend() == 1,
+            "a lend that hands nothing, over a link that feeds nothing"
+        );
+        let tern = Cut::Machine("tern".to_owned());
+        cut(&dir.path().join("lend"), &tern).expect("cut");
+        let seen = tokio::time::timeout(PATIENCE, async {
+            while no_lend() < 2 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        assert!(seen.await.is_ok(), "a look sees the cut, and says why");
+        rewritten(&file, &lend);
+        uncut(&dir.path().join("lend"), &tern).expect("the cut lifted");
+        let handed = handed_next(&mut said).await;
+        assert!(
+            !handed.is_taken_back(),
+            "what it says next is the budget its lend hands it: the cut was no take-back anew"
+        );
+    }
+
     /// The next lend a link's handing says.
     async fn handed_next(said: &mut mpsc::UnboundedReceiver<RunSaid>) -> Hands {
         let said = tokio::time::timeout(PATIENCE, said.recv())
