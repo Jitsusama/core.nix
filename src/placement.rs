@@ -211,12 +211,12 @@ impl Need {
             // itself that the machine's node adds names it as the worker
             // it is. A cutter of trees is preferred only by the node
             // placing a start carrying a zone, for that start alone.
-            // Cores are met here too, from what the machine's room said
-            // of its runs in hand: its own node may be too old to read
-            // them, and its queue takes the run or turns it away
+            // Cores and memory are met here too, from what the machine's
+            // room said of its runs in hand: its own node may be too old
+            // to read them, and its queue takes the run or turns it away
             // whatever was read here. Another machine than one named is
             // met here as well, by the name of the machine chosen.
-            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Other(_) => false,
+            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Memory(_) | Self::Other(_) => false,
         }
     }
 }
@@ -254,6 +254,15 @@ pub enum Need {
     /// of every machine not yet made, so none is made for it. Never none:
     /// work that takes no core names no need of them.
     Cores(std::num::NonZeroU32),
+    /// A machine with this many GiB of its memory free: what neither
+    /// it uses now nor the heavy runs its queue has in hand said
+    /// ([`crate::room::InHand`]), a fifth of it kept back
+    /// ([`memory_free`]). Unknown where cores are: of a machine whose
+    /// room says no runs in hand, so needed it keeps a run off such a
+    /// machine, and of every machine not yet made, so none is made
+    /// for it. Never none: work that takes no memory to speak of names
+    /// no need of it.
+    Memory(std::num::NonZeroU32),
     /// Any machine but this one, by name: what a run asks as it is asked
     /// again once this machine's queue turned it away, so it is placed
     /// on the next. Unknown of every machine not yet made, so none is
@@ -338,6 +347,7 @@ impl fmt::Display for Need {
             Need::Trees => write!(f, "a machine cutting trees"),
             Need::Cores(asked) if asked.get() == 1 => write!(f, "1 core free"),
             Need::Cores(asked) => write!(f, "{asked} cores free"),
+            Need::Memory(asked) => write!(f, "{asked} GiB of memory free"),
             Need::Other(name) => write!(f, "a machine other than {name}"),
         }
     }
@@ -828,6 +838,12 @@ pub struct Load {
     /// out of its headroom, which its busy cores weigh once they run.
     #[serde(default, skip_serializing_if = "none_placed")]
     pub cores: u32,
+    /// The GiB of memory of the runs placed on it that still go on and
+    /// that its room doesn't yet show: read as held there, beside what
+    /// its room says, where a run that names memory is sent first, as
+    /// their cores are.
+    #[serde(default, skip_serializing_if = "none_placed")]
+    pub memory: u32,
 }
 
 /// Whether `carried` is what a load starts with, which it then leaves
@@ -839,16 +855,18 @@ fn none_placed<T: Default + PartialEq>(carried: &T) -> bool {
 /// Each machine's load, by name; a machine not in it carries none.
 pub type Loads = BTreeMap<String, Load>;
 
-/// The starts a node placed lately, and the runs taking cores, kept in
-/// memory only: each is load on its machine until that machine says its
-/// room [`A_START_SHOWS_AFTER`] it or later, as its room then shows it,
-/// or for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run is
-/// forgotten as soon as it ends besides ([`Starts::ended`]), so its
-/// cores are counted only while it may hold them.
+/// The starts a node placed lately, and the runs taking cores or
+/// holding memory, kept in memory only: each is load on its machine
+/// until that machine says its room [`A_START_SHOWS_AFTER`] it or
+/// later, as its room then shows it, or for [`STARTS_COUNT_FOR`] at
+/// most, and is then forgotten. A run is forgotten as soon as it ends
+/// besides ([`Starts::ended`]), so its cores and its memory are counted
+/// only while it may hold them.
 #[derive(Debug, Default)]
 pub struct Starts {
     placed: Vec<(String, jiff::Timestamp)>,
     ran: Vec<(String, u32, jiff::Timestamp)>,
+    held: Vec<(String, u32, jiff::Timestamp)>,
 }
 
 impl Starts {
@@ -862,17 +880,24 @@ impl Starts {
         self.ran.push((machine.to_owned(), cores, at));
     }
 
+    /// Keeps that a run holding `memory` GiB was placed on `machine` at
+    /// `at`, counted and forgotten as its cores are.
+    pub fn holds(&mut self, machine: &str, memory: u32, at: jiff::Timestamp) {
+        self.held.push((machine.to_owned(), memory, at));
+    }
+
     /// Forgets the run kept as placed on `machine` at `at`, which ended,
-    /// never began, or whose asker stopped waiting, so its cores count
-    /// there no longer. One already forgotten, as its machine's room
-    /// showed it, or that took no cores, is left so. Nothing tells
-    /// apart two placed on one machine at one instant, so both are
-    /// forgotten as either ends, rather than the one still going
-    /// forgotten and the one ended left counted: the count errs to more
-    /// cores read free ([`cores_free`]).
+    /// never began, or whose asker stopped waiting, so its cores and its
+    /// memory count there no longer. One already forgotten, as its
+    /// machine's room showed it, or that took neither, is left so.
+    /// Nothing tells apart two placed on one machine at one instant, so
+    /// both are forgotten as either ends, rather than the one still
+    /// going forgotten and the one ended left counted: the count errs
+    /// to more read free ([`cores_free`]).
     pub fn ended(&mut self, machine: &str, at: jiff::Timestamp) {
-        self.ran
-            .retain(|(one, _, when)| !(one == machine && *when == at));
+        let ended = |(one, _, when): &(String, u32, jiff::Timestamp)| one == machine && *when == at;
+        self.ran.retain(|run| !ended(run));
+        self.held.retain(|run| !ended(run));
     }
 
     /// Forgets the start kept as placed on `machine` at `at`, which it
@@ -921,6 +946,7 @@ impl Starts {
         };
         self.placed.retain(|(machine, at)| counts(machine, *at));
         self.ran.retain(|(machine, _, at)| counts(machine, *at));
+        self.held.retain(|(machine, _, at)| counts(machine, *at));
         let mut loads: Loads = machines
             .iter()
             .map(|one| (one.name.clone(), Load::default()))
@@ -936,6 +962,10 @@ impl Starts {
         for (machine, cores, _) in &self.ran {
             let load = loads.entry(machine.clone()).or_default();
             load.cores = load.cores.saturating_add(*cores);
+        }
+        for (machine, memory, _) in &self.held {
+            let load = loads.entry(machine.clone()).or_default();
+            load.memory = load.memory.saturating_add(*memory);
         }
         loads
     }
@@ -961,6 +991,28 @@ pub fn cores_counted(
         _ => None,
     };
     let free = |asked: &u32| cores_free(machine, *asked, load.cores, now) == Some(true);
+    let needed = work.needs.iter().filter_map(named).max();
+    needed.or_else(|| work.prefers.iter().filter_map(named).filter(free).max())
+}
+
+/// The GiB of memory a run of `work` placed on `machine`, which
+/// carried `load` as it was weighed at `now`, is counted as holding
+/// there ([`Starts::holds`]), by the rule its cores are counted by
+/// ([`cores_counted`]): the most it needs, else the most it prefers
+/// that the machine was read to have free of that counted there too,
+/// and none where it names none.
+#[must_use]
+pub fn memory_counted(
+    work: &Work,
+    machine: &Machine,
+    load: Load,
+    now: jiff::Timestamp,
+) -> Option<u32> {
+    let named = |need: &Need| match need {
+        Need::Memory(asked) => Some(asked.get()),
+        _ => None,
+    };
+    let free = |asked: &u32| memory_free(machine, *asked, load.memory, now) == Some(true);
     let needed = work.needs.iter().filter_map(named).max();
     needed.or_else(|| work.prefers.iter().filter_map(named).filter(free).max())
 }
@@ -1769,7 +1821,11 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         // placed again on it would find them unknown, and none is made
         // for a need it couldn't then be shown to meet. Nor is one made
         // to be another than a machine standing, though it would be.
-        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) | Need::Other(_) => None,
+        Need::Accelerator(_)
+        | Need::Tool(_)
+        | Need::Cores(_)
+        | Need::Memory(_)
+        | Need::Other(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
         Need::Trees => shape
@@ -2140,15 +2196,17 @@ fn judge(
     // already, so a run its room's own word fits is never kept from it.
     let free = |need: &Need| match need {
         Need::Cores(asked) => cores_free(machine, asked.get(), load.cores, now),
+        Need::Memory(asked) => memory_free(machine, asked.get(), load.memory, now),
         _ => is(machine, need, now),
     };
     for need in &work.needs {
-        // A machine away is judged for cores by what no return changes
-        // alone: what its room last said of them says nothing of them
-        // once it is back, and a miss for that would keep work that may
-        // wait from waiting for it.
+        // A machine away is judged for cores, and for memory, by what
+        // no return changes alone: what its room last said of them says
+        // nothing of them once it is back, and a miss for that would
+        // keep work that may wait from waiting for it.
         let has = match need {
             Need::Cores(asked) if away => cores_ever(machine, asked.get()),
+            Need::Memory(asked) if away => memory_ever(machine, asked.get()),
             _ => is(machine, need, now),
         };
         match has {
@@ -2202,9 +2260,11 @@ fn judge(
         name: machine.name.clone(),
         hard,
         rather_not,
-        // A need of cores is a preference too, and the first: for a
-        // machine with them free of the runs counted there as well.
-        preferred: (work.needs.iter().filter(|need| names_cores(need)))
+        // A need of cores or of memory is a preference too, and the
+        // first: for a machine with them free of the runs counted there
+        // as well.
+        preferred: (work.needs.iter())
+            .filter(|need| names_cores(need) || names_memory(need))
             .chain(&work.prefers)
             .map(|need| free(need) == Some(true))
             .collect(),
@@ -2242,6 +2302,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
             .as_ref()
             .map(|declared| declared.trees.is_some()),
         Need::Cores(asked) => cores_free(machine, asked.get(), 0, now),
+        Need::Memory(asked) => memory_free(machine, asked.get(), 0, now),
         Need::Other(name) => Some(&machine.name != name),
     }
 }
@@ -2365,6 +2426,82 @@ fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
     Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
+/// Whether `need` is of memory.
+fn names_memory(need: &Need) -> bool {
+    matches!(need, Need::Memory(_))
+}
+
+/// Whether `machine` has `asked` GiB of its memory free as of `now`, or
+/// unknown where what is held of it is ([`memory_held`]): held, asked
+/// and `placed` together are within what it may give
+/// ([`memory_given`]). That is the rule by which a machine's own queue
+/// turns away a run that says its memory, so a run sent by this is
+/// seldom turned away there, and the queue's word is still the last.
+///
+/// Held besides are `placed`, the GiB of the runs placed there that its
+/// room doesn't yet show ([`Starts::holds`]): none where a need is
+/// judged and those counted where a machine is ranked, as its cores
+/// are ([`cores_free`]), so the count only ever sends a run elsewhere
+/// first and never keeps one from a machine.
+fn memory_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
+    let (memory, held) = memory_held(machine, now)?;
+    let named = bytes(asked).saturating_add(bytes(placed));
+    Some(held.saturating_add(named) <= memory_given(memory))
+}
+
+/// As many GiB, in bytes.
+fn bytes(gib: u32) -> u64 {
+    u64::from(gib) << 30
+}
+
+/// What a machine of `memory` bytes may give the runs that say theirs:
+/// all but a fifth, which its queue keeps back for what nobody says.
+fn memory_given(memory: u64) -> u64 {
+    memory - memory / 5
+}
+
+/// The memory `machine` has and how much of it is held as of `now`, in
+/// bytes, or unknown: where it says no memory, or where its room, said
+/// within [`ROOM_HEARD_WITHIN`], says no heavy runs in hand.
+///
+/// Held is the greater of what its runs in hand said, running and
+/// waiting, and what the room uses now, never their sum: a run in hand
+/// isn't counted twice, while what nobody said still counts. A run
+/// that said none, and every run of a harness that says no memory,
+/// adds nothing to what was said: running, it shows in what the room
+/// uses, and the fifth kept back ([`memory_given`]) is for what it and
+/// everything else nobody says have yet to take. So a room's queue
+/// counts it too, and the two agree.
+fn memory_held(machine: &Machine, now: jiff::Timestamp) -> Option<(u64, u64)> {
+    let memory = machine.memory?;
+    let room = machine.room.as_ref()?;
+    let in_hand = room.in_hand.filter(|_| heard(machine, now))?;
+    let said = |runs: Option<crate::room::Memory>| runs.map_or(0, |runs| runs.said);
+    let said = said(in_hand.memory).saturating_add(said(in_hand.waiting_memory));
+    let uses = memory.saturating_sub(room.memory_available);
+    Some((memory, said.max(uses)))
+}
+
+/// Whether `machine`, away now, could have `asked` GiB of its memory
+/// free once it is back: unknown where it says no memory or its room
+/// last said no runs in hand, as it then never may; not where it gives
+/// less in all ([`memory_given`]); and otherwise it could, whatever
+/// its room last said held.
+fn memory_ever(machine: &Machine, asked: u32) -> Option<bool> {
+    let memory = machine.memory?;
+    machine.room.as_ref()?.in_hand?;
+    Some(bytes(asked) <= memory_given(memory))
+}
+
+/// Whether `machine`, short of `asked` GiB of memory free as of `now`
+/// or unable to say, may have them free at a later asking, as
+/// [`cores_free_later`] is of its cores: it gives as much in all, and
+/// its room, heard lately, says its runs in hand, so what holds its
+/// memory may be runs that end.
+pub(crate) fn memory_free_later(machine: &Machine, asked: u32, now: jiff::Timestamp) -> bool {
+    heard(machine, now) && memory_ever(machine, asked) == Some(true)
+}
+
 /// Whether a machine `declared` so reaches `network`: always, as its
 /// configuration declares; now, as the probe its configuration names last
 /// answered by `reached`; or unknown, while that probe hasn't been heard or
@@ -2470,6 +2607,7 @@ pub(crate) mod tests {
                 sessions: 0,
                 placed: 4,
                 cores: 0,
+                memory: 0,
             },
         )]);
         let work = needing(Vec::new());
@@ -2498,6 +2636,7 @@ pub(crate) mod tests {
             sessions: 8,
             placed: 0,
             cores: 0,
+            memory: 0,
         });
         assert!(
             (running - RUNNING_WEIGHT).abs() < 1e-9,
@@ -2507,6 +2646,7 @@ pub(crate) mod tests {
             sessions: 0,
             placed: 8,
             cores: 0,
+            memory: 0,
         });
         assert!(
             (started - SESSION_WEIGHT).abs() < 1e-9,
@@ -2532,6 +2672,7 @@ pub(crate) mod tests {
                     sessions: 48,
                     placed: 0,
                     cores: 0,
+                    memory: 0,
                 },
             ),
             (
@@ -2540,6 +2681,7 @@ pub(crate) mod tests {
                     sessions: 10,
                     placed: 0,
                     cores: 0,
+                    memory: 0,
                 },
             ),
         ]);
@@ -2635,6 +2777,7 @@ pub(crate) mod tests {
                 sessions: 8,
                 placed: 0,
                 cores: 0,
+                memory: 0,
             });
         assert!(
             (running - SESSION_WEIGHT).abs() < 1e-9,
@@ -2895,6 +3038,7 @@ pub(crate) mod tests {
                 sessions: 0,
                 placed: 1,
                 cores: 0,
+                memory: 0,
             },
         )]);
         assert_eq!(
@@ -4470,6 +4614,7 @@ pub(crate) mod tests {
                 sessions: 8,
                 placed: 0,
                 cores: 0,
+                memory: 0,
             },
         )]);
         assert_eq!(
@@ -5279,6 +5424,7 @@ pub(crate) mod tests {
                 sessions: 2,
                 placed: 1,
                 cores: 0,
+                memory: 0,
             },
             "a start its room doesn't yet show counts beside its sessions"
         );
@@ -6081,6 +6227,8 @@ pub(crate) mod tests {
             cores: Cores { said, unsaid: 0 },
             waiting_cores: waiting.map(|said| Cores { said, unsaid: 0 }),
             turned_away: None,
+            memory: None,
+            waiting_memory: None,
         });
         machine.cpu.busy = busy;
         // Measured as its room was said.
@@ -6332,6 +6480,7 @@ pub(crate) mod tests {
             sessions: 0,
             placed: 0,
             cores: 4,
+            memory: 0,
         };
         assert_eq!(loads["kestrel"], carried, "its cores, and no start");
         assert_eq!(loads["osprey"], Load::default(), "on its machine alone");
@@ -6521,6 +6670,7 @@ pub(crate) mod tests {
                 sessions: 0,
                 placed: 0,
                 cores: placed,
+                memory: 0,
             };
             cores_counted(&work, machine, load, now())
         };
@@ -6572,6 +6722,7 @@ pub(crate) mod tests {
             sessions: 0,
             placed: 1,
             cores: 0,
+            memory: 0,
         };
         assert_eq!(read, carried, "a load kept before runs were counted");
         assert_eq!(
@@ -6587,6 +6738,398 @@ pub(crate) mod tests {
         assert_eq!(said, r#"{"sessions":0,"placed":1,"cores":4}"#);
         let back: Load = serde_json::from_str(&said).expect("a load");
         assert_eq!(back, counted, "and one with cores placed reads back");
+    }
+
+    /// `machine` whose room says its runs running said `said` GiB of
+    /// memory, `unsaid` of them none, and that none waits.
+    fn holding(machine: Machine, said: u64, unsaid: u32) -> Machine {
+        use crate::room::Memory;
+        let mut machine = with_runs(machine, 0, None, None);
+        let room = machine.room.as_mut().expect("a room");
+        let in_hand = room.in_hand.as_mut().expect("runs in hand");
+        in_hand.memory = Some(Memory {
+            said: said << 30,
+            unsaid,
+        });
+        in_hand.waiting_memory = Some(Memory { said: 0, unsaid: 0 });
+        machine
+    }
+
+    /// As many GiB of memory free as a run names, as a need.
+    fn gib(asked: u32) -> Need {
+        Need::Memory(std::num::NonZeroU32::new(asked).expect("more than none"))
+    }
+
+    /// Why `machine` alone is missed by work needing `asked` GiB of
+    /// memory as of `now`, or none where the work is placed on it.
+    fn short_of(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<Vec<Because>> {
+        let work = needing(vec![gib(asked)]);
+        let machines = std::slice::from_ref(machine);
+        match place_at(&work, machines, &Loads::new(), now, &mut first) {
+            Placement::Placed { .. } => None,
+            Placement::Pending { misses } | Placement::Refused { misses } => {
+                Some(misses[0].because.clone())
+            }
+        }
+    }
+
+    // A run that says the memory it takes was placed by cores alone, so
+    // one room took several that each fit and together didn't. Every
+    // machine here has 64 GiB, of which a fifth, 12.8, is kept back.
+    #[test]
+    fn a_run_that_needs_memory_goes_where_a_room_has_it_free() {
+        // The one its runs hold most of uses the least, so nothing but
+        // what they said passes it over.
+        let promised = holding(machine("kestrel", "linux", 60, &[]), 40, 0);
+        let fits = holding(machine("osprey", "linux", 40, &[]), 8, 0);
+        let unsaid = machine("tern", "linux", 62, &[]);
+        let realm = [promised, unsaid.clone(), fits.clone()];
+        let Placement::Placed { machine, passed } = place(&needing(vec![gib(12)]), &realm) else {
+            panic!("the room with twelve GiB free takes it")
+        };
+        assert_eq!(
+            machine, "osprey",
+            "twenty-four used and twelve asked are within what a fifth kept back leaves"
+        );
+        assert_eq!(
+            passed,
+            [
+                Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Lacks(gib(12))],
+                },
+                Miss {
+                    machine: "tern".to_owned(),
+                    because: vec![Because::Unknown(gib(12))],
+                },
+            ],
+            "forty said and twelve asked pass it, and a room that says no runs in hand hasn't said"
+        );
+        assert_eq!(
+            placed(&place(&needing(vec![gib(28)]), &realm)),
+            None,
+            "a run past every room's memory goes nowhere: its asker is told, and none is tried"
+        );
+        let preferring = Work {
+            prefers: vec![gib(12)],
+            ..needing(Vec::new())
+        };
+        let two = [unsaid, fits];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &two)),
+            Some("tern"),
+            "with no memory named the roomier machine takes it"
+        );
+        assert_eq!(
+            placed(&place(&preferring, &two)),
+            Some("osprey"),
+            "preferred, a room known to fit goes ahead of one that hasn't said"
+        );
+        assert_eq!(
+            Because::Lacks(gib(12)).to_string(),
+            "lacks 12 GiB of memory free",
+            "a miss says it in words"
+        );
+        let said = serde_json::json!({"memory": 12});
+        assert_eq!(
+            serde_json::to_value(gib(12)).expect("a need says itself"),
+            said,
+            "as PROTOCOL.md says it"
+        );
+        let read: Need = serde_json::from_value(said).expect("a need");
+        assert_eq!(read, gib(12), "and reads back");
+    }
+
+    // The rule a machine's own queue turns a run away by: held is the
+    // greater of what its runs in hand said and what the room uses now.
+    #[test]
+    fn memory_free_is_what_neither_its_runs_said_nor_its_room_uses() {
+        use crate::room::Memory;
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let lacks = |asked| Some(vec![Because::Lacks(gib(asked))]);
+        let fits_until = |machine: &Machine, most: u32| {
+            let within = short_of(machine, most, now());
+            let past = short_of(machine, most + 1, now());
+            (within, past) == (None, lacks(most + 1))
+        };
+        let idle = holding(kestrel(), 0, 0);
+        assert!(
+            fits_until(&idle, 47),
+            "four used of sixty-four, and 12.8 kept back, leave forty-seven whole"
+        );
+        assert!(
+            fits_until(&holding(kestrel(), 20, 0), 31),
+            "twenty said and four used hold twenty: the greater, never the sum"
+        );
+        assert!(
+            fits_until(&holding(machine("kestrel", "linux", 34, &[]), 20, 0), 21),
+            "thirty used, past the twenty said, hold thirty"
+        );
+        assert!(
+            fits_until(&holding(kestrel(), 20, 1), 31),
+            "a run that said none adds nothing said: it shows in what the room uses"
+        );
+        let in_hand = |change: fn(&mut crate::room::InHand)| {
+            let mut machine = holding(kestrel(), 20, 0);
+            let room = machine.room.as_mut().expect("a room");
+            change(room.in_hand.as_mut().expect("runs in hand"));
+            machine
+        };
+        let untold = in_hand(|hand| {
+            hand.memory = None;
+            hand.waiting_memory = None;
+        });
+        assert!(
+            fits_until(&untold, 47),
+            "a harness that says no memory leaves what the room uses to hold it"
+        );
+        let waited_for = in_hand(|hand| {
+            hand.waiting = 1;
+            hand.waiting_memory = Some(Memory {
+                said: 10 << 30,
+                unsaid: 0,
+            });
+        });
+        assert!(
+            fits_until(&waited_for, 21),
+            "what a run waiting said is held for it beside the twenty"
+        );
+        let unsaid_waiting = in_hand(|hand| {
+            hand.waiting = 1;
+            hand.waiting_memory = Some(Memory {
+                said: 10 << 30,
+                unsaid: 1,
+            });
+        });
+        assert!(
+            fits_until(&unsaid_waiting, 21),
+            "and one waiting that said none holds nothing yet"
+        );
+        let vast = in_hand(|hand| {
+            let all = Memory {
+                said: u64::MAX,
+                unsaid: 0,
+            };
+            hand.waiting = 1;
+            hand.memory = Some(all);
+            hand.waiting_memory = Some(all);
+        });
+        assert_eq!(
+            (short_of(&vast, 1, now()), short_of(&idle, u32::MAX, now())),
+            (lacks(1), lacks(u32::MAX)),
+            "sums past any count are still more than its memory, as is a need past any machine"
+        );
+    }
+
+    // Unknown where cores are: a room that says no runs in hand has
+    // said nothing a run's memory can be read of.
+    #[test]
+    fn memory_is_unknown_where_a_room_doesnt_say_what_holds_it() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(gib(asked))]);
+        assert_eq!(
+            short_of(&kestrel(), 1, now()),
+            unknown(1),
+            "a room that says no runs in hand hasn't said"
+        );
+        let mut sizeless = holding(kestrel(), 0, 0);
+        sizeless.memory = None;
+        assert_eq!(
+            short_of(&sizeless, 1, now()),
+            unknown(1),
+            "nor has a machine that doesn't say how much it has"
+        );
+        let idle = holding(kestrel(), 0, 0);
+        let said_at: jiff::Timestamp = "2026-10-29T06:00:00Z".parse().expect("a time");
+        let at_the_line = said_at.checked_add(ROOM_HEARD_WITHIN).expect("a time");
+        let later = at_the_line
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("a later time");
+        assert_eq!(
+            (short_of(&idle, 1, at_the_line), short_of(&idle, 1, later)),
+            (None, unknown(1)),
+            "a room said longer ago than it is heard within says nothing of its memory now"
+        );
+    }
+
+    // A machine away is missed for that, and for memory only where no
+    // return could give it: work that may wait still waits for it.
+    #[test]
+    fn a_machine_away_is_missed_for_memory_it_could_never_hold_and_no_other() {
+        let mut away = holding(machine("kestrel", "linux", 60, &[]), 50, 0);
+        away.state = Readiness::Unreachable;
+        let judged = |asked: u32| {
+            let mut waits = needing(vec![gib(asked)]);
+            waits.may_wait = true;
+            let asleep = std::slice::from_ref(&away);
+            place_at(&waits, asleep, &Loads::new(), now(), &mut first)
+        };
+        let missed = |because: Vec<Because>| {
+            vec![Miss {
+                machine: "kestrel".to_owned(),
+                because,
+            }]
+        };
+        assert_eq!(
+            judged(40),
+            Placement::Pending {
+                misses: missed(vec![Because::Unreachable]),
+            },
+            "the fifty its room last said held say nothing of it once it is back"
+        );
+        assert_eq!(
+            judged(52),
+            Placement::Refused {
+                misses: missed(vec![Because::Unreachable, Because::Lacks(gib(52))]),
+            },
+            "but fifty-two is more than a fifth kept back ever leaves of sixty-four"
+        );
+    }
+
+    // As its cores are: nothing counted a run just placed against its
+    // machine, so a burst naming memory would all read one room free.
+    #[test]
+    fn a_run_placed_holds_its_memory_while_its_room_doesnt_show_it() {
+        let kestrel = holding(machine("kestrel", "linux", 60, &[]), 0, 0);
+        let realm = [
+            kestrel.clone(),
+            holding(machine("osprey", "linux", 40, &[]), 0, 0),
+        ];
+        let none = std::iter::empty;
+        let mut starts = Starts::default();
+        starts.holds("kestrel", 30, now());
+        let loads = starts.loads(&realm, none(), now());
+        let carried = Load {
+            sessions: 0,
+            placed: 0,
+            cores: 0,
+            memory: 30,
+        };
+        assert_eq!(loads["kestrel"], carried, "its memory, and no start");
+        assert_eq!(loads["osprey"], Load::default(), "on its machine alone");
+        let went = |work: &Work, loads: &Loads| {
+            let unheard = (&[][..], &Kits::default());
+            let run = Weights::for_a_run();
+            match decide_at(work, &realm, loads, unheard, now(), &mut first, &run).placement {
+                Placement::Placed { machine, .. } => machine,
+                _ => String::new(),
+            }
+        };
+        let before = Loads::new();
+        let needing_memory = |asked| needing(vec![gib(asked)]);
+        assert_eq!(
+            (
+                went(&needing_memory(20), &before),
+                went(&needing_memory(20), &loads)
+            ),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "four used, thirty placed and twenty asked pass what kestrel has, so it goes first \
+             where the memory is free of that"
+        );
+        let preferring = Work {
+            prefers: vec![gib(20)],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            (went(&preferring, &before), went(&preferring, &loads)),
+            ("kestrel".to_owned(), "osprey".to_owned()),
+            "as does one that prefers it"
+        );
+        assert_eq!(
+            went(&needing_memory(40), &loads),
+            "kestrel",
+            "one only kestrel's room has the memory for goes there all the same: the count \
+             ranks, and only a room's own word refuses"
+        );
+        let said = serde_json::to_string(&carried).expect("it is JSON");
+        assert_eq!(said, r#"{"sessions":0,"placed":0,"memory":30}"#);
+        let back: Load = serde_json::from_str(&said).expect("a load");
+        assert_eq!(
+            back, carried,
+            "a load with memory placed says it, and reads back"
+        );
+        let alone = std::slice::from_ref(&kestrel);
+        let held = |starts: &mut Starts, machines: &[Machine], at| {
+            starts.loads(machines, std::iter::empty(), at)["kestrel"].memory
+        };
+        starts.ended("kestrel", now());
+        assert_eq!(
+            held(&mut starts, alone, now()),
+            0,
+            "a run that ended holds none"
+        );
+        starts.holds("kestrel", 8, now());
+        starts.holds("kestrel", 4, now());
+        let half = jiff::SignedDuration::from_secs(30);
+        let mut shown = kestrel.clone();
+        shown.room.as_mut().expect("a room").said_at = (now() + half).to_string();
+        let later = now() + half + jiff::SignedDuration::from_secs(1);
+        assert_eq!(
+            (
+                held(&mut starts, alone, later),
+                held(&mut starts, &[shown], later),
+                held(&mut starts, alone, later),
+            ),
+            (12, 0, 0),
+            "each run placed adds its own, until its room is said half a minute after"
+        );
+    }
+
+    // By the rule its cores are counted by.
+    #[test]
+    fn a_run_is_counted_the_most_memory_it_needs_else_the_most_it_prefers_free() {
+        // Twenty said hold twenty of the fifty-one a fifth kept back
+        // leaves, so thirty-one are free.
+        let kestrel = holding(machine("kestrel", "linux", 60, &[]), 20, 0);
+        let counted = |needs: &[u32], prefers: &[u32], machine: &Machine, placed: u32| {
+            let work = Work {
+                prefers: prefers.iter().copied().map(gib).collect(),
+                ..needing(needs.iter().copied().map(gib).collect())
+            };
+            let load = Load {
+                sessions: 0,
+                placed: 0,
+                cores: 0,
+                memory: placed,
+            };
+            memory_counted(&work, machine, load, now())
+        };
+        assert_eq!(
+            (
+                counted(&[2, 30, 3], &[], &kestrel, 0),
+                counted(&[2], &[4], &kestrel, 0),
+                counted(&[40], &[], &kestrel, 30),
+                counted(&[], &[], &kestrel, 0),
+            ),
+            (Some(30), Some(2), Some(40), None),
+            "the most it needs, before any it prefers and whatever is counted, and none named none"
+        );
+        assert_eq!(
+            (
+                counted(&[], &[3, 31, 5], &kestrel, 0),
+                counted(&[], &[3, 32], &kestrel, 0),
+                counted(&[], &[32], &kestrel, 0),
+            ),
+            (Some(31), Some(3), None),
+            "else the most it prefers that the twenty said leave free"
+        );
+        assert_eq!(
+            (
+                counted(&[], &[11, 12], &kestrel, 20),
+                counted(&[], &[12], &kestrel, 20),
+            ),
+            (Some(11), None),
+            "free of the memory already counted there too"
+        );
+        let unsaid = machine("kestrel", "linux", 60, &[]);
+        assert_eq!(
+            (
+                counted(&[3], &[], &unsaid, 0),
+                counted(&[], &[3], &unsaid, 0)
+            ),
+            (Some(3), None),
+            "and on a machine that says no runs in hand, what it needs alone"
+        );
     }
 
     // What nobody said is covered only by what is busy now.

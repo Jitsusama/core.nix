@@ -734,12 +734,13 @@ enum Action {
     /// it writes comes back as it writes it, and this ends with its exit
     /// code, or 255 when it couldn't run. Stopping this stops it.
     ///
-    /// A run that needs cores and no machine by name may start more than
-    /// once: where it ends 75, as a machine's queue turns away a run past
-    /// its cores, it is asked of the next machine that says them free,
-    /// and this ends 75 once none is left. Name a machine to be asked
-    /// once. Any run ends 75 too where the node sends it nowhere only
-    /// because the cores it needs are taken now. Asked on a machine
+    /// A run that needs cores or memory and no machine by name may start
+    /// more than once: where it ends 75, as a machine's queue turns away
+    /// a run past its cores or its memory, it is asked of the next
+    /// machine that says them free, and this ends 75 once none is left.
+    /// Name a machine to be asked once. Any run ends 75 too where the
+    /// node sends it nowhere only because the cores it needs are taken
+    /// now, or the memory it needs is held now. Asked on a machine
     /// lent or paid for, a run stays there unless it needs another
     /// such machine by name, a network only such machines reach, or
     /// `cloud`, which holds it to the paid ones.
@@ -2264,11 +2265,13 @@ struct Running {
 struct Asked {
     /// What a machine must be, as `kind=value`: `machine`, `system`,
     /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
-    /// holds) or `cores` (that many free of the heavy runs its room says
-    /// it has in hand; a run's need alone, which a start is refused for
-    /// naming) or `other` (any machine but the one named), such as
-    /// `system=linux`, `tool=gcloud` or `cores=12`, or `cloud` alone for
-    /// a machine that costs money; given again for each.
+    /// holds), `cores` (that many free of the heavy runs its room says
+    /// it has in hand), `memory` (that many GiB free of what those runs
+    /// said and its room uses; each a run's need alone, which a start is
+    /// refused for naming) or `other` (any machine but the one named),
+    /// such as `system=linux`, `tool=gcloud`, `cores=12` or `memory=64`,
+    /// or `cloud` alone for a machine that costs money; given again for
+    /// each.
     #[arg(long = "need", value_parser = need)]
     needs: Vec<Need>,
     /// What a machine had rather be, in the same words, most wanted first.
@@ -7506,7 +7509,8 @@ const DIDNT_RUN: u8 = 255;
 /// as a machine's queue does a run past its cores (sysexits'
 /// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
 /// machine that could take it has, or where the node sent it nowhere
-/// only for cores taken now ([`node::CORES_TAKEN_NOW`]).
+/// only for cores taken now ([`node::CORES_TAKEN_NOW`]) or memory held
+/// now ([`node::MEMORY_HELD_NOW`]).
 const TURNED_AWAY: u8 = 75;
 
 /// How one asking of a run went.
@@ -7525,8 +7529,9 @@ enum Went {
 /// answers what `mycelium run` ends with, telling `say` each machine
 /// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
 /// again, needing another machine than each that did, only where its
-/// work needs cores, since only such a run was sent where they were
-/// free and goes on only to machines that say them free, and needs no
+/// work needs cores or memory, since only such a run was sent where
+/// they were free and goes on only to machines that say them free, and
+/// needs no
 /// machine by name, since one named has no second. It ends when a run
 /// ends any other way, as the machine that ran it or couldn't ended
 /// it; and turned away where the node, asked again, answers anything
@@ -7534,8 +7539,9 @@ enum Went {
 /// which may be of no machine at all, or can't be reached to be asked,
 /// said with why. A run no machine turned away that the node sends
 /// nowhere couldn't run, unless the node's words open by saying that
-/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]),
-/// which ends it turned away too; and one whose first asking no node
+/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]) or
+/// the memory it needs held now ([`node::MEMORY_HELD_NOW`]), which ends
+/// it turned away too; and one whose first asking no node
 /// could be reached for fails with that. An asking that fails once
 /// the node was
 /// asked fails with that whatever came before, since a machine may
@@ -7546,8 +7552,8 @@ fn run_where_taken(
     mut say: impl FnMut(String),
 ) -> io::Result<u8> {
     let named = |one: &Need| matches!(one, Need::Machine(_));
-    let cores = |one: &Need| matches!(one, Need::Cores(_));
-    let again = work.needs.iter().any(cores) && !work.needs.iter().any(named);
+    let counted = |one: &Need| matches!(one, Need::Cores(_) | Need::Memory(_));
+    let again = work.needs.iter().any(counted) && !work.needs.iter().any(named);
     let mut turned: Vec<String> = Vec::new();
     loop {
         let went = ask(&work)?;
@@ -7572,11 +7578,13 @@ fn run_where_taken(
                 turned.push(machine);
             }
             Went::Ended { code, .. } => return Ok(code),
-            // Sent nowhere only for cores taken now, as the node's
-            // words open by saying, it may be asked again later, as a
-            // run a machine's queue turned away may.
+            // Sent nowhere only for cores taken now, or memory held
+            // now, as the node's words open by saying, it may be asked
+            // again later, as a run a machine's queue turned away may.
             Went::Refused(why) if turned.is_empty() => {
-                let later = why.starts_with(node::CORES_TAKEN_NOW);
+                let later = [node::CORES_TAKEN_NOW, node::MEMORY_HELD_NOW]
+                    .iter()
+                    .any(|words| why.starts_with(words));
                 say(why);
                 return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
             }
@@ -9056,9 +9064,9 @@ fn need(said: &str) -> Result<Need, String> {
     let not_one = || {
         format!(
             "{said:?} is not a need: cloud, machine, system, arch, reach, accelerator (gpu, \
-             npu), tool, cores or other, each but cloud as kind=value, such as system=linux, \
-             cores as a count of one or more, such as cores=12, and other as a machine to \
-             pass over"
+             npu), tool, cores, memory or other, each but cloud as kind=value, such as \
+             system=linux, cores as a count of one or more, such as cores=12, memory as whole \
+             GiB, one or more, such as memory=64, and other as a machine to pass over"
         )
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;
@@ -9066,12 +9074,18 @@ fn need(said: &str) -> Result<Need, String> {
     if kind == "other" && value.is_empty() {
         return Err(not_one());
     }
-    // Cores are a count, where every other need's value is a word, and
-    // one said in digits alone: a sign or a space is no part of a count.
-    if kind == "cores" {
+    // Cores and GiB of memory are counts, where every other need's
+    // value is a word, and each is said in digits alone: a sign, a
+    // space or a unit is no part of a count.
+    let counted: Option<fn(std::num::NonZeroU32) -> Need> = match kind {
+        "cores" => Some(Need::Cores),
+        "memory" => Some(Need::Memory),
+        _ => None,
+    };
+    if let Some(counted) = counted {
         let digits = value.bytes().all(|byte| byte.is_ascii_digit());
         let count = value.parse().ok().filter(|_| digits);
-        return count.map(Need::Cores).ok_or_else(not_one);
+        return count.map(counted).ok_or_else(not_one);
     }
     serde_json::from_value(serde_json::json!({ kind: value })).map_err(|_| not_one())
 }
@@ -9930,6 +9944,86 @@ mod tests {
         assert!(
             need("clouds").is_err_and(|why| why.contains("cores")),
             "a word that isn't a need names cores among those that are"
+        );
+    }
+
+    #[test]
+    fn memory_is_a_need_said_in_whole_gib() {
+        let sixty_four = std::num::NonZeroU32::new(64).expect("more than none");
+        assert_eq!(need("memory=64"), Ok(Need::Memory(sixty_four)));
+        for said in [
+            "memory=0",
+            "memory=-1",
+            "memory=1.5",
+            "memory=64G",
+            "memory=",
+            "memory",
+            "memory=+64",
+            "memory= 64",
+            "memory=64 ",
+            "memory=4294967296",
+        ] {
+            assert!(
+                need(said).is_err_and(|why| why.contains("memory=64")),
+                "{said} names no GiB of memory, and is told how they are said"
+            );
+        }
+        assert!(
+            need("clouds").is_err_and(|why| why.contains("memory")),
+            "a word that isn't a need names memory among those that are"
+        );
+    }
+
+    /// Work needing `gib` GiB of memory free and nothing else.
+    fn holding(gib: u32) -> Work {
+        let asked = std::num::NonZeroU32::new(gib).expect("more than none");
+        Work {
+            needs: vec![Need::Memory(asked)],
+            ..working(&[])
+        }
+    }
+
+    // A run naming memory is sent where it is free, as one naming cores
+    // is, so its machine's queue turning it away says the same of it.
+    #[test]
+    fn a_run_naming_memory_that_a_machine_turned_away_is_asked_of_another() {
+        let (code, asked, said) = taken(holding(64), &[ended("tern", 75), ended("osprey", 3)]);
+        assert_eq!(code, 3, "it ends as the run the second machine took ended");
+        let needed = holding(64).needs;
+        assert_eq!(
+            asked,
+            [
+                needed.clone(),
+                [needed, vec![Need::Other("tern".to_owned())]].concat()
+            ],
+            "asked again needing another machine than the one that turned it away"
+        );
+        assert_eq!(
+            said,
+            ["tern turned the run away; asking for another machine"]
+        );
+    }
+
+    #[test]
+    fn a_first_refusal_for_memory_held_now_ends_75() {
+        let nowhere = "nowhere: osprey lacks 64 GiB of memory free";
+        let held_now = format!("{}{nowhere}", mycelium::node::MEMORY_HELD_NOW);
+        let (code, asked, said) = taken(holding(64), &[Went::Refused(held_now.clone())]);
+        assert_eq!(
+            (code, asked.len()),
+            (75, 1),
+            "its asker may ask again later, and nothing asks again here"
+        );
+        assert_eq!(
+            said,
+            std::slice::from_ref(&held_now),
+            "in the node's words, whole"
+        );
+        let further_in = format!("osprey says: {held_now}");
+        let (code, ..) = taken(holding(64), &[Went::Refused(further_in)]);
+        assert_eq!(
+            code, 255,
+            "the words are read where a refusal opens, never further in"
         );
     }
 

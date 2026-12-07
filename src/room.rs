@@ -140,6 +140,26 @@ pub struct InHand {
     /// while there is none or its harness turns none away.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turned_away: Option<TurnedAway>,
+    /// The memory the runs running said they take, where its harness
+    /// says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<Memory>,
+    /// The memory the runs waiting said they will, where its harness
+    /// says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_memory: Option<Memory>,
+}
+
+/// The memory some runs said they take, summed, and how many of those
+/// runs said none: the sum is all of theirs only where none said none,
+/// and what a run that said none takes shows only in what its machine
+/// uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Memory {
+    /// The sum of what was said, in bytes.
+    pub said: u64,
+    /// How many runs said none.
+    pub unsaid: u32,
 }
 
 /// The cores some runs said they use, summed, and how many of those
@@ -314,8 +334,8 @@ impl Left {
 /// where it says how many run, by kind, how many wait and the cores
 /// those running said: a count of runs with no cores beside it is none
 /// to pack by. The kinds are summed, to the most a count holds. The
-/// cores of those waiting and what was turned away are each said where
-/// they read.
+/// cores of those waiting, what was turned away and the memory those
+/// running and those waiting said are each said where they read.
 ///
 /// Each part is read from the record by itself, the rest passed over
 /// unjudged, so one that is no count, or named twice, leaves out what it
@@ -354,6 +374,8 @@ fn in_hand(record: &[u8]) -> Option<InHand> {
         cores: part!("runningCores")?,
         waiting_cores: part!("waitingCores"),
         turned_away: part!("turnedAway"),
+        memory: part!("runningMemory"),
+        waiting_memory: part!("waitingMemory"),
     })
 }
 
@@ -851,6 +873,8 @@ mod tests {
         },
         waiting_cores: Some(Cores { said: 8, unsaid: 1 }),
         turned_away: Some(TurnedAway { runs: 3, cores: 72 }),
+        memory: None,
+        waiting_memory: None,
     };
 
     #[test]
@@ -880,6 +904,89 @@ mod tests {
     }
 
     #[test]
+    fn a_queue_says_the_memory_its_runs_in_hand_said() {
+        let in_hand = |memory: serde_json::Value| {
+            let mut record = counting(KEPT_AT);
+            for (part, written) in memory.as_object().expect("parts by name") {
+                record["room"][part] = written.clone();
+            }
+            let record = record.to_string().into_bytes();
+            let room = said(&record, KEPT_AT).expect("a room");
+            let wire = serde_json::to_value(&room).expect("a room is json");
+            let heard: Room = serde_json::from_value(wire.clone()).expect("a room reads");
+            assert_eq!(heard.in_hand, room.in_hand, "heard as said");
+            (room.in_hand.expect("runs in hand"), wire)
+        };
+        let (both, wire) = in_hand(serde_json::json!({
+            "runningMemory": {"said": 68_719_476_736_u64, "unsaid": 2},
+            "waitingMemory": {"said": 0, "unsaid": 0}
+        }));
+        assert_eq!(
+            (both.memory, both.waiting_memory),
+            (
+                Some(Memory {
+                    said: 64 << 30,
+                    unsaid: 2
+                }),
+                Some(Memory { said: 0, unsaid: 0 })
+            ),
+            "the bytes those running said, how many said none, and the same of those waiting"
+        );
+        assert_eq!(
+            (
+                &wire["in_hand"]["memory"],
+                &wire["in_hand"]["waiting_memory"]
+            ),
+            (
+                &serde_json::json!({"said": 68_719_476_736_u64, "unsaid": 2}),
+                &serde_json::json!({"said": 0, "unsaid": 0})
+            ),
+            "said to another node by these names"
+        );
+        assert_eq!(
+            InHand {
+                memory: None,
+                waiting_memory: None,
+                ..both
+            },
+            COUNTED,
+            "beside the runs and cores it says, which read as before"
+        );
+        let (running, wire) = in_hand(serde_json::json!({
+            "runningMemory": {"said": 1, "unsaid": 0}
+        }));
+        assert_eq!(
+            (running.memory, running.waiting_memory),
+            (Some(Memory { said: 1, unsaid: 0 }), None),
+            "a harness that says none of those waiting leaves that out"
+        );
+        assert_eq!(
+            wire["in_hand"].get("waiting_memory"),
+            None,
+            "and it is named to no other node"
+        );
+        for written in [
+            serde_json::json!([1, 0]),
+            serde_json::json!({"said": -1, "unsaid": 0}),
+            serde_json::json!({"said": 1}),
+            serde_json::json!("64 GiB"),
+        ] {
+            let (misread, _) = in_hand(serde_json::json!({
+                "runningMemory": written,
+                "waitingMemory": {"said": 2, "unsaid": 0}
+            }));
+            assert_eq!(
+                misread,
+                InHand {
+                    waiting_memory: Some(Memory { said: 2, unsaid: 0 }),
+                    ..COUNTED
+                },
+                "{written} is no memory said, so it is left out alone"
+            );
+        }
+    }
+
+    #[test]
     fn a_queue_says_only_the_runs_in_hand_its_harness_counts() {
         let in_hand = |room: serde_json::Value| {
             let mut record = counting(KEPT_AT);
@@ -898,6 +1005,8 @@ mod tests {
                 cores: Cores { said: 0, unsaid: 0 },
                 waiting_cores: None,
                 turned_away: None,
+                memory: None,
+                waiting_memory: None,
             }),
             "an idle machine says none in hand, and a harness that says no cores \
              waiting and turns nothing away leaves those out"
