@@ -1233,6 +1233,61 @@ mod tests {
         assert_eq!(reading.imbalance, None, "one machine has no spread");
     }
 
+    // A machine its way in says is stopped says so in its row, so it
+    // is told from one out of reach; one that holds the node off for a
+    // while runs still, so it reads as out of reach, as the machines
+    // that cost money count it.
+    #[test]
+    fn a_machine_its_way_in_says_is_stopped_says_so_in_its_row() {
+        use crate::facts::Stopped;
+        let standing = |state: Readiness, by: Option<&str>| {
+            let mut one = machine("osprey", 12, 48, 40, 0.0, 30);
+            one.state = state;
+            one.stopped = by.map(|by| Stopped {
+                since: 1,
+                said: 2,
+                by: by.to_owned(),
+            });
+            let reading = read(&[machine("kestrel", 16, 64, 40, 4.0, 0), one], &[], now());
+            let osprey = of(&reading, "osprey");
+            assert_eq!(osprey.ready, state == Readiness::Ready, "{state:?}");
+            let row = serde_json::to_value(osprey).expect("a row");
+            row.get("stopped").cloned().unwrap_or_default()
+        };
+        assert_eq!(
+            standing(Readiness::Stopped, Some("TERMINATED")),
+            "TERMINATED"
+        );
+        assert_eq!(standing(Readiness::Stopped, None), "");
+        // Its provider's words are kept as a why is: cleaned and cut.
+        let long = format!("TERMI\u{1b}[31mNATED {}", "x".repeat(MOST_WHY_CHARS));
+        let kept = standing(Readiness::Stopped, Some(&long));
+        let kept = kept.as_str().expect("words");
+        assert!(
+            kept.starts_with("TERMI [31mNATED x") && kept.ends_with('\u{2026}'),
+            "{kept}"
+        );
+        assert_eq!(kept.chars().count(), MOST_WHY_CHARS + 1);
+        let holding = format!(
+            "osprey holds kestrel off {}",
+            crate::link::membership::HOLD_OFF
+        );
+        for (state, by) in [
+            (Readiness::Stopped, Some(holding.as_str())),
+            (Readiness::Unreachable, None),
+            (Readiness::Unreachable, Some("TERMINATED")),
+            (Readiness::Ready, None),
+        ] {
+            assert!(standing(state, by).is_null(), "{state:?} {by:?}");
+        }
+        // A row kept before it was said reads as not stopped.
+        let mut older = serde_json::to_value(Load::default()).expect("a row");
+        assert!(older.get("stopped").is_none(), "{older}");
+        older["machine"] = "osprey".into();
+        let older: Load = serde_json::from_value(older).expect("an older row");
+        assert_eq!(older.machine, "osprey");
+    }
+
     #[test]
     fn a_watch_holds_a_flag_seen_mostly_and_lets_it_go_once_rare() {
         let hot = [

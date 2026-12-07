@@ -1409,7 +1409,7 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     let lacking = format!(
         "pack: no verdict this minute on {THOSE}, since kestrel doesn't say fresh facts, \
          a room; tern doesn't say how busy its cores are, its cores, \
-         what its runs in hand take, its memory"
+         what its runs in hand take, its memory{RUNS_SAID}"
     );
     assert!(shown.trim_end().ends_with(&lacking), "{shown}");
     // A name that couldn't be a machine's is quoted here too.
@@ -1437,6 +1437,135 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     assert!(
         !none.contains("pack:") && !empty.contains("pack:"),
         "{none}\n{empty}"
+    );
+}
+
+/// What ends a sentence where a machine doesn't say what its runs in
+/// hand take: what makes one say it.
+const RUNS_SAID: &str = "; a machine says what its runs in hand take only where its node reads \
+                         its queue's record, the file `--queue-record` names";
+
+/// A pack of `machines` weighed with no verdict, each of `unsaid`
+/// lacking what it is beside.
+fn unsaid_of(machines: usize, unsaid: &[(&str, &[Lacks])]) -> Pack {
+    use super::super::Unsaid;
+    Pack {
+        machines,
+        unsaid: unsaid
+            .iter()
+            .map(|(machine, lacks)| Unsaid {
+                machine: (*machine).to_owned(),
+                lacks: lacks.to_vec(),
+            })
+            .collect(),
+        ..Pack::default()
+    }
+}
+
+// WCJQSG's look at home (2026-12-07): with no verdict the pack's line
+// named every machine and what it lacked, one after the other, so 34
+// that lacked the same thing were one line of 2,634 characters with no
+// count. Those that lack the same are counted, three of them named,
+// and what makes a machine say its runs in hand is said once.
+#[test]
+fn many_that_lack_the_same_are_counted_with_three_named() {
+    use super::super::Lacks;
+    let runs: &[Lacks] = &[Lacks::RunsInHand];
+    let five = unsaid_of(
+        6,
+        &["kestrel", "osprey", "skiff", "tern", "wren"].map(|name| (name, runs)),
+    );
+    let shown = packing(five);
+    let counted = format!(
+        "pack: no verdict this minute on the 6 machines that cost money and take work, since 5 \
+         don't say what their runs in hand take (kestrel, osprey, skiff and 2 more){RUNS_SAID}\n"
+    );
+    assert!(shown.ends_with(&counted), "{shown}");
+    // Three are all named, and two are joined as two.
+    let three = packing(unsaid_of(
+        3,
+        &["kestrel", "osprey", "skiff"].map(|name| (name, runs)),
+    ));
+    let named = format!(
+        "since 3 don't say what their runs in hand take (kestrel, osprey and skiff){RUNS_SAID}\n"
+    );
+    assert!(three.ends_with(&named), "{three}");
+    let two = packing(unsaid_of(
+        3,
+        &["kestrel", "osprey"].map(|name| (name, runs)),
+    ));
+    let both =
+        format!("since 2 don't say what their runs in hand take (kestrel and osprey){RUNS_SAID}\n");
+    assert!(two.ends_with(&both), "{two}");
+    // One alone is named as it was, and what makes it say so follows.
+    let one = packing(unsaid_of(3, &[("kestrel", runs)]));
+    let alone = format!("since kestrel doesn't say what its runs in hand take{RUNS_SAID}\n");
+    assert!(one.ends_with(&alone), "{one}");
+}
+
+// The same line: machines are counted together only where they lack
+// the very same things, the most of them first and those as many in
+// the order they were weighed; each thing lacked is said of them all,
+// and what makes a machine say its runs in hand only where one lacks
+// them.
+#[test]
+fn machines_are_counted_by_what_they_lack_the_most_first() {
+    use super::super::Lacks;
+    let facts: &[Lacks] = &[Lacks::FreshFacts, Lacks::Room];
+    let all: &[Lacks] = &[Lacks::BusyShare, Lacks::Cores, Lacks::Memory];
+    let cores: &[Lacks] = &[Lacks::Cores];
+    let shown = packing(unsaid_of(
+        7,
+        &[
+            ("kestrel", facts),
+            ("osprey", all),
+            ("skiff", all),
+            ("tern", cores),
+            ("wren", all),
+            ("harbour", facts),
+        ],
+    ));
+    let grouped = "since 3 don't say how busy their cores are, their cores, their memory \
+                   (osprey, skiff and wren); 2 don't say fresh facts, a room (kestrel and \
+                   harbour); tern doesn't say its cores\n";
+    assert!(shown.ends_with(grouped), "{shown}");
+    // A name that couldn't be a machine's is quoted among the named.
+    let odd = packing(unsaid_of(2, &[("te\x1b[31mrn", facts), ("wren", facts)]));
+    assert!(
+        odd.ends_with("since 2 don't say fresh facts, a room (\"te\\u{1b}[31mrn\" and wren)\n")
+            && !odd.contains('\x1b'),
+        "{odd}"
+    );
+}
+
+// WCJQSG's look at home (2026-12-07): three machines someone had
+// stopped stood "not ready" with facts days old, as one out of reach
+// does. A row kept of a stopped machine says so and it stands
+// `stopped`; one out of reach, or kept before a row said it, stands
+// as it did.
+#[test]
+fn a_machine_someone_stopped_stands_stopped_in_its_row() {
+    let mut away = machine("osprey", 0.6, 0, 0.0);
+    away.ready = false;
+    let mut stopped = serde_json::to_value(&away).expect("a load");
+    stopped["machine"] = "tern".into();
+    stopped["stopped"] = "TERMINATED".into();
+    let stopped: Load = serde_json::from_value(stopped).expect("a load");
+    let shown = whole(
+        vec![machine("kestrel", 0.3, 2, 0.25), away, stopped],
+        vec![],
+    );
+    assert!(
+        shown.starts_with("work · 3 machines, 1 ready"),
+        "neither is counted ready: {shown}"
+    );
+    assert!(
+        row(&shown, "tern").starts_with("  tern     stopped  "),
+        "{shown}"
+    );
+    assert!(
+        row(&shown, "osprey").starts_with("  osprey   not ready"),
+        "{shown}"
     );
 }
 
