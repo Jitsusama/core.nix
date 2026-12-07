@@ -18,6 +18,11 @@
 //! screen that cleared what scrolled off is found with its view on
 //! its newest all the same: lines drawn again after that aren't
 //! lines added, so it's left there until a look says otherwise.
+//!
+//! The screen counts a scroll under a line fixed at its top too, for
+//! any view that's back, though nothing scrolls off by it: a view
+//! left so goes back by those as one he scrolled back himself does.
+//! No session draws that way on its own screen.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -71,10 +76,16 @@ impl<T: EventListener> Watched<T> {
         // it's that one put right, once it's the one shown again.
         let own = !screen.mode().contains(TermMode::ALT_SCREEN);
         let warded = own && self.warded.swap(false, Ordering::Relaxed);
-        // Found on its newest, it cleared what scrolled off.
-        let held = warded && screen.grid().display_offset() != 0;
+        // Found on its newest, it cleared what scrolled off. And one
+        // whose keys went back to the cell over a full-screen
+        // program's screen was out of reach then: it's the cell's
+        // newest that the cell's keys are typed at.
+        let his = screen.mode().contains(TermMode::VI);
+        let held = warded && his && screen.grid().display_offset() != 0;
         if held {
             screen.grid_mut().scroll_display(Scroll::Delta(-1));
+        } else if warded {
+            screen.grid_mut().scroll_display(Scroll::Bottom);
         }
         self.ward(held);
         Looked {
@@ -212,6 +223,29 @@ mod tests {
         watched.lock().toggle_vi_mode();
         writes(&watched, "\r\nline 15\r\nline 16\r\nline 17");
         assert_eq!(stands(&watched).0, 0, "the cell's own view was held back");
+    }
+
+    #[test]
+    fn a_warded_view_goes_on_with_the_cell_once_its_keys_went_back_over_another_screen() {
+        let watched = watched();
+        says(&watched, true);
+        writes(&watched, "\x1b[?1049h");
+        watched.lock().toggle_vi_mode();
+        writes(&watched, "\x1b[?1049l\r\nline 15\r\nline 16");
+        assert_eq!(stands(&watched).0, 0, "the cell's own view was held back");
+    }
+
+    #[test]
+    fn a_warded_view_is_found_no_further_back_than_the_lines_kept() {
+        // Lines scrolled under a fixed top line are counted, by a
+        // screen that keeps none of them.
+        let watched = watched();
+        writes(&watched, "\x1b[3J\r\nline 15\r\nline 16");
+        says(&watched, true);
+        let kept = watched.lock().history_size();
+        assert_eq!(kept, 2, "the screen kept other than what scrolled off");
+        writes(&watched, "\x1b[2;6r\x1b[6;1H\r\na\r\nb\r\nc\r\nd");
+        assert_eq!(stands(&watched).0, kept);
     }
 
     #[test]

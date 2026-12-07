@@ -400,10 +400,11 @@ impl Joined {
     /// key of his left them on, whatever the cell has drawn since:
     /// asked whenever the screen may have changed. The screen itself
     /// holds a view that's back still as lines scroll off, and one
-    /// on its newest that it was left to (`watched`). One it wasn't,
-    /// nothing having scrolled off yet to leave it back by, is held
-    /// here: what's shown goes as many lines back as the cell has
-    /// added. A view found nearer the
+    /// on its newest that a key of his left to it (`watched`). One
+    /// that wasn't, nothing having scrolled off yet to leave it back
+    /// by or no key pressed since the cell drew its lines again, is
+    /// held here: what's shown goes as many lines back as the cell
+    /// has added. A view found nearer the
     /// newest than it was left says the cell cleared what scrolled
     /// off, and it's put back once the lines above it are there
     /// again.
@@ -419,21 +420,30 @@ impl Joined {
         if !owed {
             *self.stood() = Some(Stood::on(screen));
         }
-        self.wards(screen);
+        self.screen.ward(self.kept(screen));
     }
 
-    /// Says to the screen whether a view of its newest is one he's
-    /// to be kept on once this look at it ends: where a key has left
-    /// him on lines he doesn't follow the cell from. Lines a cell
-    /// cleared and still owes are counted from the first it draws
-    /// again, which a view left back among them would miscount.
-    fn wards(&self, screen: &Term<Listener>) {
+    /// Whether a view of the screen's newest is one he's to be kept
+    /// on once this look at it ends: where he stands on lines he
+    /// doesn't follow the cell from. Lines a cell cleared and still
+    /// owes are counted from the first it draws again, which a view
+    /// left back among them would miscount.
+    fn kept(&self, screen: &Term<Listener>) -> bool {
         let stood = *self.stood();
-        let kept = stood.is_some_and(|stood| {
+        stood.is_some_and(|stood| {
             let follows = stood.follows(screen) && !self.seeking().typed();
             stood.cleared.is_none() && !follows
-        });
-        self.screen.ward(kept);
+        })
+    }
+
+    /// Lets the screen's newest go with the cell again where he's no
+    /// longer kept on it. Only a key of his says that he is: a look
+    /// of the window's own that found a talk half drawn again and
+    /// said so would have the rest of it counted as lines added.
+    fn lets_go(&self, screen: &Term<Listener>) {
+        if !self.kept(screen) {
+            self.screen.ward(false);
+        }
     }
 
     /// Puts him back where he stood if the cell has added lines under
@@ -441,7 +451,7 @@ impl Joined {
     /// again, and says whether it still owes them.
     fn hold(&self, screen: &mut Term<Listener>, now: Instant) -> bool {
         let owed = self.puts_back(screen, now);
-        self.wards(screen);
+        self.lets_go(screen);
         owed
     }
 
@@ -521,7 +531,10 @@ impl Joined {
 
     /// Puts out the selection, where the screen holds one.
     pub fn unselect(&self) {
-        self.screen.lock().selection = None;
+        let mut screen = self.screen.lock();
+        screen.selection = None;
+        // From the last line the cell is followed again.
+        self.lets_go(&screen);
     }
 
     /// How much the screen's selection holds, while it holds one: the
@@ -1831,16 +1844,69 @@ mod tests {
                                sleep 30";
 
     #[test]
-    fn past_what_the_screen_keeps_a_view_left_on_a_talk_drawn_again_is_held_from_there() {
-        // The window's look that finds the talk drawn again is the
-        // one that leaves the screen to hold him: no key comes first.
+    fn past_what_the_screen_keeps_a_talk_the_window_sees_half_drawn_again_is_shown_to_its_end() {
+        // The window looks whenever the cell has written, and so at a
+        // talk partly drawn again: what's drawn after that look isn't
+        // lines added under lines he reads.
         let (joined, _, _) = shown(FILLS_AGAIN, "end");
         joined.stand(true);
         joined.go(Motion::Up, 2);
         told_until(&joined, "again");
-        let was = stood(&joined);
+        joined.keep(Instant::now());
         told_until(&joined, "last");
-        assert_eq!((stood(&joined), joined.back()), (was, 2));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "again".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_cell_followed_again_once_a_selection_on_its_last_line_is_put_out() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        joined.unselect();
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 5), "more".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_cell_followed_again_once_it_draws_over_a_selection_on_its_last_line() {
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; printf '\\r\\033[Kanew'; read -r go; echo; \
+                      echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the selection stayed", |joined| {
+            joined.picked().is_none()
+        });
+        // The window's look finds it gone, and no key says so.
+        joined.keep(Instant::now());
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 5), "last".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_screen_nothing_has_scrolled_off_holds_his_lines_from_the_first_that_does() {
+        let script = "stty -echo; echo one; echo two; printf end; read -r go; echo; i=1; \
+                      while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; printf more; \
+                      sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 1), "two".into()), 28)
+        );
     }
 
     #[test]
@@ -1983,7 +2049,7 @@ mod tests {
         assert_eq!(asked(), 0, "the view was asked to move from where it is");
         // And none following the cell's newest from its last line.
         joined.scroll(Move::Bottom);
-        asked();
+        assert_ne!(asked(), 0, "the view moved and the screen didn't say so");
         told_until(&joined, "most");
         stood(&joined);
         joined.keep(Instant::now());
