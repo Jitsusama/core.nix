@@ -42,7 +42,7 @@
 # so the lists are main's, and so that a copy git can't show asks
 # nothing, where a pipe into bash would end well having said nothing:
 #
-#   git fetch -q origin main &&
+#   git fetch -q origin refs/heads/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     bash -c "${gate}" merge-gate.sh --after SHA
 #
@@ -75,7 +75,7 @@
 # a Mac's zsh passes on as bash does where an unquoted word would stay
 # whole there:
 #
-#   git fetch -q origin main &&
+#   git fetch -q origin refs/heads/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
 #     printf '%s\n' "${asks}" |
@@ -92,8 +92,9 @@
 # main's own copy judging, so a branch can't loosen the gate it's judged
 # by:
 #
-#   bash -c 'git fetch -q origin main &&
-#     git show origin/main:scripts/merge-gate.sh | bash -s -- "$1"' gate SHA
+#   bash -c 'git fetch -q origin refs/heads/main &&
+#     git show refs/remotes/origin/main:scripts/merge-gate.sh |
+#       bash -s -- "$1"' gate SHA
 #
 # Only what nix-offload's keeper kept as passed counts, since only the
 # keeper writes it: its folder where the machine runs a keeper, else the
@@ -199,9 +200,11 @@ fi
 # folder outside any checkout stops the gate in git's words.
 top=$(git rev-parse --show-toplevel)
 cd "${top}"
-git fetch -q origin main
-# The remote's branch by its whole name, which a tag named origin/main
-# can't stand in for.
+# The remote's branch by its whole name, fetched and read: a tag the
+# remote names main is taken for the branch where it is fetched by its
+# short name, which until 7 December 2026 it was, leaving the branch as
+# it was last read; and a tag named origin/main can't stand in for it.
+git fetch -q origin refs/heads/main
 main=$(git rev-parse refs/remotes/origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
@@ -508,10 +511,23 @@ if [[ -n ${raised} ]]; then
     "fix the code the line names rather than listing it." >&2
   exit 1
 fi
+# The one list a count in may rise, as said below.
+suppression_list=nix/suppressions-waiting.txt
 # A rise is judged, below, by building from the head's own flake, which
 # is trusted only as far as the checks built from it at that commit: at
 # a tip made again none was.
 if [[ -n ${passed_at} && -n ${rises} ]]; then
+  # Under main's own reader no build would let it through, so it is
+  # refused as it would be once built: until 7 December 2026 the writer
+  # was sent to build checks first.
+  if [[ ${main_rule} == "${head_rule}" ]]; then
+    awk -v list="${suppression_list}" '{ print list ": " $1 " " $3 ", main has " $2 }' \
+      <<< "${rises}" >&2
+    echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's" \
+      "as it is now, with main's own reader: fix the code the line names rather" \
+      "than listing it." >&2
+    exit 1
+  fi
   echo "merge-gate: ${sha:0:12} raises a count above main's as it is now." \
     "Whether a reader it brings sees those lines on main is judged by" \
     "building from its flake, and no check was built at it: build the checks" \
@@ -533,7 +549,6 @@ fi
 # each line it counts; main's reader runs here, as it does below, with
 # each risen line put back as main lists it, so no head lists a
 # suppression it adds.
-suppression_list=nix/suppressions-waiting.txt
 # Every check a merge waits for must be kept as passed at the head before
 # any rise is judged, since judging one builds from the head's flake.
 lacking "${checks[@]}"

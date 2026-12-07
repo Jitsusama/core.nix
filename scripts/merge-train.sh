@@ -42,7 +42,7 @@
 # Build every check the gate asks of a merge there, as the gate names
 # them:
 #
-#   git fetch -q origin main &&
+#   git fetch -q origin refs/heads/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
 #     printf '%s\n' "${asks}" |
@@ -68,9 +68,17 @@
 # was built again, about three minutes a time, and with a main every
 # three minutes one writer's tip went back three times running.
 #
+# A landing that loses its push to another, main having moved while its
+# gate judged, is laid again the same way, on the pass the gate has just
+# read; until 7 December 2026 a tip that held main when asked was told
+# to make the train again, and so to build its checks again. Main is
+# fetched as refs/heads/main, the branch by its whole name: by its short
+# name a tag the remote names main is taken for it, and the branch is
+# left as it was last read.
+#
 # Run main's own copy, as the gate is run, so no branch can loosen it:
 #
-#   git fetch -q origin main &&
+#   git fetch -q origin refs/heads/main &&
 #     git show refs/remotes/origin/main:scripts/merge-train.sh |
 #       bash -s -- make SHA...
 set -euo pipefail
@@ -200,7 +208,7 @@ make_train() {
     echo "merge-train: name the heads to ride: ${usage}" >&2
     exit 1
   }
-  git fetch -q origin main
+  git fetch -q origin refs/heads/main
   local main tip head sha tree onto
   local -a riding=() made=() off=() riders=() trees=()
   # Signed where the checkout signs its commits: commit-tree reads no
@@ -408,8 +416,12 @@ lay_once_more() {
     exit 1
   fi
   laid_more=$((laid_more + 1))
-  echo "merge-train: main moved again under ${tip:0:12}, so the heads of" \
-    "${passed_at:0:12} are laid once more." >&2
+  # A tip that passed as it is says so of itself in the landing's own
+  # words, as any tip main moved under does.
+  if [[ ${passed_at} != "${tip}" ]]; then
+    echo "merge-train: main moved again under ${tip:0:12}, so the heads of" \
+      "${passed_at:0:12} are laid once more." >&2
+  fi
   land_train "${passed_at}"
 }
 
@@ -417,7 +429,7 @@ land_train() {
   local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
   signing=$(signs)
-  git fetch -q origin main
+  git fetch -q origin refs/heads/main
   # Landed already, as where the word that it had never reached who
   # landed it: nothing is left to judge or to count.
   if git merge-base --is-ancestor "${tip}" "${main_ref}"; then
@@ -510,7 +522,7 @@ land_train() {
       # so of it: where main moved again meanwhile nothing was said of
       # the pass, and until 7 December 2026 the writer was told to
       # build the checks again all the same.
-      git fetch -q origin main
+      git fetch -q origin refs/heads/main
       if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
         lay_once_more "${passed_at}" "${tip}"
         return
@@ -524,19 +536,25 @@ land_train() {
     git show "${main_ref}:scripts/merge-gate.sh" | bash -s -- "${tip}"
   fi
   if ! git push -q origin "${tip}:refs/heads/main"; then
-    if [[ -n ${passed_at} ]]; then
-      git fetch -q origin main
-      if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
-        lay_once_more "${passed_at}" "${tip}"
+    # What the remote has now says what the push did, whatever it said:
+    # main moved, so the tip's heads are laid onto it, a tip that held
+    # main when asked as one made again; or main is the tip, so it
+    # landed, which until 7 December 2026 was said not to have; or main
+    # stands where it was, and git says why above.
+    local now
+    git fetch -q origin refs/heads/main
+    now=$(git rev-parse "${main_ref}")
+    if [[ ${now} != "${tip}" ]]; then
+      if ! git merge-base --is-ancestor "${now}" "${tip}"; then
+        lay_once_more "${passed_at:-${tip}}" "${tip}"
         return
       fi
       echo "merge-train: ${tip:0:12} couldn't be pushed as main, though main" \
         "didn't move, so it didn't land: git says why above." >&2
       exit 1
     fi
-    echo "merge-train: main moved while the gate judged ${tip:0:12}, so it" \
-      "didn't land: make the train again on main." >&2
-    exit 1
+    echo "merge-train: the push of ${tip:0:12} said it failed, and main is" \
+      "${tip:0:12} all the same, so it landed." >&2
   fi
   git push -q origin --delete "train/${tip:0:12}" ||
     echo "merge-train: couldn't delete train/${tip:0:12}; it's spent." >&2

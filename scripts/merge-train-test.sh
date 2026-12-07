@@ -645,7 +645,8 @@ rode goes "is ${under_tag:0:12} made again there" \
   land "${under_tag}"
 git fetch -q origin refs/heads/main
 landed=$(git rev-parse refs/remotes/origin/main)
-if [[ $(git rev-parse "${landed}^1") != "${west}" ]]; then
+under=$(git rev-parse "${landed}^1")
+if [[ ${under} != "${west}" ]]; then
   echo "FAIL it lands on the main the peer moved, ${west:0:12}: ${said}" >&2
   failed=1
 fi
@@ -793,7 +794,8 @@ PATH="${work}/lying:${PATH}" rode goes "made again, on the pass kept there" \
   "a push that landed and said it failed is a landing" land "${still}"
 git fetch -q origin main
 landed=$(git rev-parse refs/remotes/origin/main)
-if [[ $(git rev-parse "${landed}^1") != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; then
+under=$(git rev-parse "${landed}^1")
+if [[ ${under} != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; then
   echo "FAIL and main is the tip made again on ${west:0:12}: ${said}" >&2
   failed=1
 fi
@@ -852,8 +854,9 @@ rode goes "main moved under ${raced:0:12}, so its heads are laid again" \
   "a train main moved under while its gate judged is laid again and lands" land "${raced}"
 git fetch -q origin main
 interloper_tip=$(git rev-parse refs/remotes/origin/main)
-if [[ $(git rev-parse "${interloper_tip}^1") != "${interloper}" \
-  || $(git rev-parse "${interloper_tip}^2") != "${race}" \
+under=$(git rev-parse "${interloper_tip}^1")
+rides=$(git rev-parse "${interloper_tip}^2")
+if [[ ${under} != "${interloper}" || ${rides} != "${race}" \
   || ${said} != *"holds main and is ${raced:0:12} made again there"* ]]; then
   echo "FAIL main keeps the change that landed first, with the train's head" \
     "laid onto it: ${said}" >&2
