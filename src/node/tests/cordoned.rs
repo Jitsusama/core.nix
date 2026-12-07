@@ -174,8 +174,8 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     );
     cordon_naming(&cordon, &["harbour"]);
     let after = shown();
-    let kept_off = "cordoned: new work is kept off harbour while another machine fits, since \
-                    the cordon file names it\n";
+    let kept_off = "cordoned: new work is kept off harbour while another machine fits as \
+                    well, since the cordon file names it\n";
     assert!(
         after.contains(kept_off) && after.matches("cordoned").count() == 1,
         "with the file naming harbour it says so, of harbour alone:\n{after}"

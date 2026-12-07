@@ -754,6 +754,31 @@ mod tests {
         );
     }
 
+    // Council 000119: the why is a machine's own free text where it
+    // says the taint of itself, so the row keeps a bounded part of it.
+    #[test]
+    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_at_most() {
+        use crate::declared::{Effect, Taint};
+        let kept = |why: String| {
+            let mut one = machine("tern", 16, 64, 40, 4.6, 20);
+            one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: placement::CORDONED.to_owned(),
+                effect: Effect::PreferNot,
+                why,
+            }];
+            let reading = read(&[one], &[], now());
+            of(&reading, "tern").cordoned.clone()
+        };
+        // Counted in characters, so none is cut through.
+        let most = "\u{e9}".repeat(120);
+        assert_eq!(
+            kept("\u{e9}".repeat(121)),
+            Some(most.clone()),
+            "one past is cut"
+        );
+        assert_eq!(kept(most.clone()), Some(most), "one at the bound is whole");
+    }
+
     #[test]
     fn a_load_is_over_exactly_when_past_a_limit_or_its_lively_ceiling() {
         let lively = |mut one: Machine| {
