@@ -32,17 +32,19 @@ function tidy(path) {
 // A link or a path, said by what ends it, so the ask stays short: its
 // last part before any ? or #, the slashes before that left off, a
 // link's escapes read where they can be; the whole where nothing's left.
+// Qt's engine takes no catch without a binding, so the error escapes
+// that can't be read throw is named and left unread.
 function named(what) {
     const whole = what.startsWith("file://") ? what.slice("file://".length) : what;
-    const marked = whole.search(/[?#]/);
-    let to = marked < 0 ? whole.length : marked;
+    const marks = [whole.indexOf("?"), whole.indexOf("#")].filter(at => at >= 0);
+    let to = marks.length > 0 ? Math.min(...marks) : whole.length;
     while (to > 0 && whole.charAt(to - 1) === "/") {
         to -= 1;
     }
     const last = whole.slice(whole.lastIndexOf("/", to - 1) + 1, to);
     try {
         return decodeURIComponent(last) || what;
-    } catch (error) {
+    } catch (_unread) {
         return last || what;
     }
 }
