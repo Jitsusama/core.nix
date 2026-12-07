@@ -70,6 +70,33 @@ fn a_refused_turn_leaves_no_ingress_behind() {
 }
 
 #[test]
+fn a_refused_cap_keeps_a_turn_that_stood() {
+    let mut said: Vec<String> = Vec::new();
+    let mut run = |words: &[String]| {
+        let line = words.join(" ");
+        said.push(line.clone());
+        if line.contains("police") {
+            Err(format!("{line}: {REFUSED}"))
+        } else {
+            Ok(String::new())
+        }
+    };
+    let (reached, failed) = steer(&mut run, DEVS, Way::installed(true), Way::of(false, true));
+    assert_eq!(
+        reached,
+        Way::installed(true),
+        "a refused cap moved a limited link"
+    );
+    assert!(failed.is_some(), "a refused cap was said as taken");
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("qdisc del dev enp1 ingress")),
+        "a refused cap took away the turn a limit stands on: {said:?}"
+    );
+}
+
+#[test]
 fn a_vpn_is_turned_as_its_own_way_says() {
     let (turned, unturned) = (Way::of(false, false), Way::installed(false));
     assert!(
