@@ -1651,7 +1651,14 @@ The lines are:
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
-   decides which shares are heard. What keeps its place behind both is
+   decides which shares are heard. Neither waits for ever: once
+   sixteen frames in a row were heard ahead of the `Share` or
+   `Machine` waiting first, that one is heard in its turn and the
+   count begins again. Until 7 December 2026 nothing bounded it, so
+   an end that said of its sessions as fast as a busy node got round
+   to its link was never heard to ask for a file, nor to say what it
+   holds, while its presence stayed fresh. What keeps its place
+   behind both is
    a `Start`, since a carried start must find the shares said before
    it; a `Carry`, which hands a quest on as the end that hears it then
    holds it; a `Run`, naming a quest or none, since it is judged by
