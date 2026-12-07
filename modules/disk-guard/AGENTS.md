@@ -368,10 +368,27 @@ or launchd, and [`home.nix`][2] the account's.
   as every reader shows it, and its bytes exactly beside it under the
   key and `_raw` (`path_raw`, `root_raw`, `target_raw`). The guard
   reads a begin's and an action's again to find what it began; the
-  others are for a person reading the journal. The status file lists
-  it as the text alone. Serde refuses such a path, and the journal's
-  line panicked on it, stopping the guard at every pass that came to
-  it. `disk-guard
+  others are for a person reading the journal, and bytes out of
+  shape name no path at all. The journal is read for what was begun
+  as its tail is, a byte that isn't UTF-8 costing its own line at
+  most, as a line a power cut tore can end inside a character. The
+  status file tells such a path as the text alone, wherever it names
+  one: a thing cleared, a holder or a disk. The files the guard
+  reads again keep it exactly, as a NUL, which no path holds, then
+  its bytes with each that isn't text, and each `%`, as `%` and two
+  hex digits, and a path that is UTF-8 as it always was: its memory,
+  what uses each source, its answers, the ledger, the keeps, an ask
+  to clear and the survey kept for `plan` (`src/state/paths.rs`). A
+  guard from before reads such a key as a path that names nothing.
+  The sizes and the marks' targets leave such a path out, which
+  costs a walk. Serde refuses such a
+  path: the journal's line panicked on it, stopping the guard at
+  every pass that came to it, and one holder, one entry of a quest's
+  `tmp/` or one checkout so named refused its whole file at every
+  save, so a status stood unwritten while its disk filled and a
+  guard started again forgot the opens heard since the last file
+  that saved. What the two daemons ask each other still refuses
+  one. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
@@ -962,6 +979,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/survey/`             | what builds and every other kind of source offer         |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
+| `src/state.rs`            | what the guard keeps between runs, each file written whole |
+| `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |

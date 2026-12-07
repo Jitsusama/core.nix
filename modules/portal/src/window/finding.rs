@@ -38,6 +38,11 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
+/// The most squares of the awaited cell's name the wait's note says,
+/// so the whole note, the key that ends the wait too, fits the eighty
+/// squares a terminal opens at.
+const AWAITED: usize = 21;
+
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
 const SHORT: usize = 40;
@@ -216,27 +221,46 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// What the line says while a cell he didn't name has yet to show:
+    /// that what he types is dropped, since nothing typed then is kept
+    /// for the cell, and the cell awaited, since an empty screen names
+    /// none; then the key that ends the wait for a join that draws
+    /// only once typed at. The name is cut so both fit a window eighty
+    /// squares wide, whatever the cell is called, and the first part,
+    /// all a narrow line keeps, one of sixty.
+    pub(super) fn joining(&self) -> [String; 2] {
+        let awaited = cut(&self.cell.name, AWAITED);
+        [
+            format!("typing is dropped until {awaited} shows"),
+            "Shift+Esc takes the keys".to_owned(),
+        ]
+    }
+
     /// Opens the next cell that needs Joel: the first after this one's
     /// place in the order the finder lists them, round to the first
     /// again, so the key pressed over and over visits each, whether or
     /// not the cell left still needs him. Pressed again with nothing
     /// of his done between, it goes on from a cell that couldn't be
-    /// opened, so that one hides none after it. Where no other cell
-    /// needs him it says so, or that the node isn't answering where
-    /// it can't know. The keys stay the window's, so
-    /// nothing typed reaches a cell before it's read.
+    /// opened, so that one hides none after it, and round to none it
+    /// has already asked for so: once each has been, it says that no
+    /// other can be opened and asks the node nothing, while one of
+    /// them needs him still. Where no other
+    /// cell needs him it says so, or that the node isn't answering
+    /// where it can't know. The keys stay the window's, so nothing
+    /// typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
-        let all = cells::sessions(&self.held);
-        let listed = finder::matching(&all, "");
+        let listed = finder::needing(&self.held);
         let needing: Vec<&Cell> = listed
             .iter()
-            .filter(|cell| cell.standing == Standing::NeedsYou)
             .filter(|cell| cell.address != self.cell.address)
+            .filter(|cell| !self.passed.contains(&cell.address))
             .collect();
-        // From the cell it couldn't open, as the node names it now,
-        // while he has done nothing else since; else the cell shown.
-        let passed = self.passed.as_deref();
-        let from = passed
+        // From the cell it last couldn't open, as the node names it
+        // now, while he has done nothing else since; else the cell
+        // shown.
+        let from = self
+            .passed
+            .last()
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
         let place = finder::place(&from);
@@ -249,15 +273,26 @@ impl<Out: Write> Window<Out> {
                 let silent = ["no word on who needs you", "the node isn't answering"];
                 self.modes.stand_on_the_counts(&silent);
             }
+            None if listed
+                .iter()
+                .any(|cell| self.passed.contains(&cell.address)) =>
+            {
+                let shut = ["no other cell that needs you can be opened"];
+                self.modes.stand_on_the_counts(&shut);
+            }
             None => self.modes.stand_on_the_counts(&["no other cell needs you"]),
         }
     }
 
-    /// Notes a cell next asked for that couldn't be opened, so next
+    /// Notes a cell that couldn't be opened: the line names the key to
+    /// the next for it no more, and where next asked for it, next
     /// pressed again goes on from it.
     fn pass(&mut self, address: &str) {
+        if !self.shut.iter().any(|shut| shut == address) {
+            self.shut.push(address.to_owned());
+        }
         if self.by == By::Next {
-            self.passed = Some(address.to_owned());
+            self.passed.push(address.to_owned());
         }
     }
 
@@ -354,7 +389,8 @@ impl<Out: Write> Window<Out> {
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;
                 self.last = None;
-                self.passed = None;
+                self.passed.clear();
+                self.shut.retain(|shut| *shut != self.cell.address);
                 // The keys that take the keys from a cell, both read
                 // before this one had them, keep them from it.
                 let took = self.modes.took_ahead();

@@ -155,7 +155,7 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: the median the tick's card names for merge to on.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: fixes merged but kept off his machine on purpose, asked of whoever holds them
-  rather than of the train that merged them on time.
+  rather than of the sessions that merged them on time.
 
 ## Commit to Merge
 
@@ -245,14 +245,6 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
   is still needed, the best queue is self regulating and allows maximal flow."
 - Over costs him: a change's VM tests wait for a lent builder rather than running.
-
-## Core's Merge Train
-
-- Measures: `queue:trains`
-- Target: 1200 seconds for the day's p90 wait, from boarding to landed.
-- Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
-  is still needed, the best queue is self regulating and allows maximal flow."
-- Over costs him: a change ready to land rides for over 20 minutes before it does.
 
 ## Misses
 
@@ -493,6 +485,18 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 6 Dec 19:00: "we have to not drop any balls"
 - Over costs him: nothing judged. It shows the plan items and the asks of his that were left
   open on quests no live session carries, which a count of idle sessions never names.
+
+## The Open-Work Counts Read
+
+- Measures: `open-work-unread`
+- Target: 0 hours whose count of open work nobody carries said nothing: its file missing,
+  torn, undated, more than two hours old, dated ahead, no plain file, far past its size, or
+  naming no such count. Shown each hour a file is named, so the hour it is read again says so
+  and closes its ask, with no fix to name: the sweep writing again is the fix. Each stop is
+  asked of once, by when its counts were last written. It never leads the hour's drag.
+- Joel, 6 Dec 19:00: "we have to not drop any balls"
+- Over costs him: the sweep that counts dropped work has itself stopped, and the two lines
+  above say unread, which asks no one.
 
 ## Cells the Map Draws Wrongly
 

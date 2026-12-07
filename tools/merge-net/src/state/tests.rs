@@ -666,3 +666,55 @@ fn a_hold_keeps_when_it_began_while_it_stands() {
     );
     fs::remove_dir_all(&state.root).unwrap();
 }
+
+#[test]
+fn two_kinds_of_finding_in_one_second_each_keep_a_file() {
+    // A hold cleared for a test main lists, then the test failing in
+    // quarantine at the same head: the second wrote over the first.
+    let state = state("two-kinds");
+    let finding = |kind: &str| json!({ "kind": kind, "test": "vm-a", "commit": "n" });
+    let mended = state.find(&finding("mended")).unwrap();
+    let failed = state.find(&finding("failed-in-quarantine")).unwrap();
+    assert_ne!(mended, failed, "two kinds were kept in one file");
+    let kind = |path: &Path| read_json(path).map(|kept| kept["kind"].clone());
+    assert_eq!(
+        (kind(&mended), kind(&failed)),
+        (Some(json!("mended")), Some(json!("failed-in-quarantine"))),
+        "a finding was written over by another kind"
+    );
+    assert_eq!(
+        state.find(&finding("mended")).unwrap(),
+        mended,
+        "a finding kept already was written again"
+    );
+}
+
+#[test]
+fn the_holds_that_stand_are_kept_as_one_with_what_stops_switches_first() {
+    let state = state("holds");
+    assert!(state.holds().is_empty(), "a state with no hold named one");
+    let lets = json!({ "test": "vm-a", "unsettled": true });
+    let runs = json!({ "test": "vm-b", "already_runs": true });
+    let stops = json!({ "test": "vm-c", "bad": "b" });
+    state
+        .set_holds(vec![lets.clone(), runs.clone(), stops.clone()])
+        .unwrap();
+    assert!(
+        state.hold_file().exists(),
+        "a hold that stops switches stood behind one that lets them through"
+    );
+    assert_eq!(
+        state.holds(),
+        [stops.clone(), lets.clone(), runs.clone()],
+        "the holds weren't read back each alone, what stops switches first"
+    );
+    assert_eq!(state.hold_of("vm-b"), Some(runs.clone()));
+    assert_eq!(state.hold_of("vm-z"), None);
+    state.set_holds(vec![lets.clone(), runs]).unwrap();
+    assert!(
+        !state.hold_file().exists() && state.holds().first() == Some(&lets),
+        "holds that let switches through were kept where a switch reads"
+    );
+    state.set_holds(Vec::new()).unwrap();
+    assert!(state.hold().is_none(), "no holds left one standing");
+}

@@ -392,23 +392,13 @@ Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
 main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
-pass merge. Two changes sharing a file merge in the order their gates
-started, so the one nearly through isn't the one made to run again:
-`nix-offload there --changed` says each gate going in
-`nix-offload/running/<pid>.json` and keeps its start with its pass, and
-`ready` holds a head while a gate that started before its own, in
-another tree, still runs and changes one of its files other than the
-lists. `ready --wait` waits that out itself, asking again every 30
-seconds, so the head goes the moment the gate ends rather than when
-someone asks again; the merge gate asks without it, since its own clock
-would stop a long wait. A gate whose process is gone, or that started three hours ago, holds
-nothing back. A change run again after a merge left its pass stale keeps
-its tree's place, the start of the first gate `ready` saw there in the last
-six hours (`places.json` in the net's state), so it goes behind only the
-gates that started before that one. A change that passed waits so for at
-most 15 minutes from its pass, then goes first: waiting saves the other
-gate's run only by costing this change one of its own, and a tree that
-keeps running again keeps its early place for good. A machine switches only
+pass merge. `ready` holds no head for another's gate: a writer
+merges the minute its own checks pass at its head, and one whose pass a
+merge then left stale takes main in and runs again for what main moved.
+Until 2026-12-07 two changes sharing a file merged in the order their
+gates started: `ready` held the later one while the earlier gate ran and
+for ten minutes after, and `ready --wait` waited that out. It was a queue
+of heads, and it went with the train. A machine switches only
 to merged main, and a bad switch is undone by switching back to the
 generation before it.
 
@@ -442,43 +432,42 @@ head, as `run-subtests --there` builds them, where pytest named any, checks
 that the merge changed the test and that the
 test passed just before it, writes `~/.local/state/net/hold.json` so no machine
 switches to it, unless the machine already runs it, when holding would keep
-only fixes off it and the hold is kept apart and says so, reverts it through a
-PR merged on its own checks, clears
-the hold as that PR merges, or as a test ends once it's on main, and writes a
-finding for its owner in `~/.local/state/net/findings`, which cadence sends to
-the session whose landing names the reverted PR, or asks its watcher to when
-none does. A check
-that fails before the revert too doesn't stop it, or one break on main
-would keep another in place. A revert whose checks no builder took is
-tried again as each round begins, until one does, and so is one GitHub
-refused because main moved after its checks ran. A revert that won't
-apply, as when later merges built on the broken one, puts the test on the
-quarantine list below with the broken merge's PR as its owner and clears
-the hold, so the owner, told by cadence as for a revert, fixes it forward while
-switches go on. A test that
+only fixes off it and the hold is kept apart and says so, and writes a finding
+for its owner in `~/.local/state/net/findings`, naming the merge, the head the
+round compared from, the head it fails at and every pull request merged between
+them. The net
+mends nothing: whoever merged the break fixes it forward or reverts it, and
+until 7 December 2026 the net reverted it itself through a PR merged on its own
+checks. Each held test runs first at a new head that
+moved it, and its hold clears the moment it passes there, with a finding that
+says it is mended since the same head. A hold clears too once main lists its
+test as quarantined or no longer has it, since no head would ever pass it. Two
+breaks can stand at once: each keeps a hold of its own in the one file, the
+later under the earlier's `behind`, and one that lets switches through never
+stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
+way and holds nothing, as no later head can say it passes. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
-new name, is a finding for its owner, and nothing is reverted or held. So is one
+new name, is a finding for its owner, and nothing is held. So is one
 that fails after a merge that didn't change it, since something outside the
 code broke it. So is one that passes at main's newest head, since a fix
 forward has landed: the net asks beside the search's first step, stops the
-search if it was, asks again before it reverts, and once more when main
-moved while the revert's checks ran, dropping the revert when the test
-passes there, running nothing at a head that builds the test unchanged.
+search if it was, and asks again before it holds, running nothing at a head
+that builds the test unchanged.
 One that
 fails and then passes at a commit is flaky, which is a defect in the test:
 it goes on `tools/merge-net/quarantine/<test>.json` with its owner, and the net
-reverts nothing for it until the owner makes it steady and takes it off.
+holds nothing for it until the owner makes it steady and takes it off.
 A failure that fails one of its two runs at main's newest head isn't fixed
 forward but flaky there, so it is listed at that head the same way.
 Before a merge, `changed-checks`, `run-subtests` and `merge-net needs` read
 that list from origin's main, so a branch can't quarantine its own failure:
 a quarantined test still runs, but its failure is said and blocks nothing.
 The net reads the list at its round's head and at main's newest head, so a
-test listed while a round runs is searched for and reverted no more.
+test listed while a round runs is searched for and held no more.
 The net lists a test by the subtests that failed, under `subtests`, and an
 entry naming them excuses only a run whose failed subtests are all among
-them: a failure in another of its subtests is searched for and reverted
+them: a failure in another of its subtests is searched for and held
 like any other. An entry naming none excuses the whole test. A test has an
 entry for each listing, each with its own owner, reason and commit: a new
 break in a listed test goes in an entry of its own, owned by the merge
@@ -500,9 +489,10 @@ builder couldn't fetch the commit's own source, or one the nix store on the
 net's machine wouldn't take a connection from is tried again two minutes on,
 fifteen times a round in all, then left for the next round, and the net's
 journal says when it was the store. Only what the run itself wrote to its log
-is read for that, and a line saying a build failed outranks it. A revert's own
-checks that no builder took, or that the store shut any build of out, are
-tried again next round. A store that drops a connection mid-build says other
+is read for that, and a line saying a build failed outranks it. A quarantine
+whose own checks no builder took, or that the store shut any build of out, says
+so in its finding, and its test is listed the next time it is found flaky. A
+store that drops a connection mid-build says other
 words and fails as before.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
@@ -515,7 +505,7 @@ starts no more runs and ends when those under way have, and the new build
 takes up the round's head from the runs recorded, and what was settling.
 A round keeps one head for its VM tests, an hour or two, so beside it a quick
 look every five minutes runs the other checks main's newest head moved since
-the last head it looked at, and searches for and reverts a merge that breaks
+the last head it looked at, and searches for and tells a merge that breaks
 one as a round does; it keeps that head in `~/.local/state/net/quick.json`.
 Each round removes the runs' logs in `~/.local/state/net/logs` over three days
 old, and the oldest past 3 GiB, leaving `net.log`, any log under a day old and

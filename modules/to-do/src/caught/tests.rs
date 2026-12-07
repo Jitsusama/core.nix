@@ -300,13 +300,36 @@ fn a_review_asked_elsewhere_opens_where_the_machine_says_and_nowhere_without() {
 }
 
 #[test]
-fn the_reviews_receptor_keeps_a_change_and_never_its_author_or_a_call() {
-    for (unsound, why) in [
-        (
+fn a_change_the_reviews_receptor_says_an_author_of_is_told_without_one() {
+    let folder = holding(
+        Source::Reviews,
+        &reviews(
             r#"{"repo": "jsama/tern", "number": 12, "reason": "review-asked",
-                "since": "2026-12-06T20:00:00Z", "by": "osprey-dev"}"#,
-            "it says an author, which its source never does",
+                "since": "2026-12-06T20:00:00Z", "by": "heron@harbour.example"}"#,
         ),
+    );
+    let mut caught = Caught::default();
+    caught.read(folder.path());
+    assert_eq!(
+        caught.standing(),
+        json!({"state": "answering"}),
+        "a reviews file saying who wrote a change is its receptor's all the same"
+    );
+    assert_eq!(
+        caught.records(at(NOW)),
+        [json!({
+            "key": "caught:reviews:jsama/tern#12", "kind": "caught", "source": "reviews",
+            "item": "review-elsewhere", "repo": "jsama/tern", "number": 12,
+            "reason": "review-asked", "since": "2026-12-06T20:00:00Z", "order": 0,
+            "cell": null,
+        })],
+        "its change is told by its repository and number, and never by its author"
+    );
+}
+
+#[test]
+fn the_reviews_receptor_keeps_a_change_and_never_a_call() {
+    for (unsound, why) in [
         (
             r#"{"event": "evt-7f3a", "reason": "summary-written",
                 "since": "2026-12-06T20:00:00Z"}"#,

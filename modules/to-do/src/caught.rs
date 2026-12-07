@@ -10,8 +10,9 @@
 //! waiting on him links to, each `{"repo", "number", "reason":
 //! "review-asked", "since"}`, GitHub's with a `by` where its receptor
 //! said the author; the reviews receptor keeps the changes whose review
-//! is asked of him on another host, each as GitHub's and never with a
-//! `by`; calls' keeps the calls a summary is written of, each
+//! is asked of him on another host, each as GitHub's, its `by` the
+//! address that host gives its author; calls' keeps the calls a summary
+//! is written of, each
 //! `{"event", "reason": "summary-written", "since"}`. Never a title,
 //! so a row is worded from these alone.
 //!
@@ -181,9 +182,10 @@ struct WrittenChange {
     number: u64,
     reason: String,
     since: String,
-    /// Its author's login, which is the node's alone and never kept here.
-    #[serde(default)]
-    by: Option<String>,
+    /// Its author, a login of GitHub's or another host's address, which
+    /// is the node's alone and never kept here.
+    #[serde(default, rename = "by")]
+    _by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -221,11 +223,6 @@ fn item_of(source: Source, written: WrittenItem) -> Result<Item, &'static str> {
         (Source::Github | Source::Slack | Source::Reviews, WrittenItem::Change(change)) => {
             if !is_repo(&change.repo) || change.number == 0 {
                 return Err("it names a change that isn't owner/name and a number");
-            }
-            // The reviews receptor may say no author, as the node holds
-            // it, so a file of its with one isn't its receptor's.
-            if source == Source::Reviews && change.by.is_some() {
-                return Err("it says an author, which its source never does");
             }
             (
                 Named::Change(change.repo, change.number),

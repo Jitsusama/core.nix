@@ -10,7 +10,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed};
+use super::{
+    Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, uncarried,
+};
 use crate::findings::shown::{Ended, How, Live, Said, Shown, Word};
 use crate::mesh::{Message, stamped_at};
 
@@ -30,8 +32,10 @@ const SAID_AT_MOST: usize = 300;
 /// a check merges and runs, a finding of the work system's on its owner's
 /// landing note, and a class of cause held for the week once its fix is
 /// named. A merge's fruitless rounds are events that age out of their
-/// measure, with no fix to show.
-const OWN_RULE: [&str; 7] = [
+/// measure, with no fix to show. The open-work counts gone unread are
+/// back the hour their sweep writes again, which is the fix itself, and
+/// each stop is asked of by its own name.
+const OWN_RULE: [&str; 8] = [
     QUEUE,
     causes::KEY,
     "miss:",
@@ -39,6 +43,7 @@ const OWN_RULE: [&str; 7] = [
     FINDINGS,
     UNTESTED,
     rounds::FRUITLESS,
+    uncarried::UNREAD,
 ];
 
 /// Whether the hour's line filed as `key` on `axis` closes only on a fix

@@ -3140,6 +3140,110 @@ fn a_restarted_guard_names_the_holders_it_last_measured() {
     );
 }
 
+/// A holder named in another encoding, as a folder in the cache's home
+/// unpacked from an old archive is, refused the whole status file, and
+/// holders are measured just as a disk fills: the file the desktop reads
+/// stood at its last good write, its heartbeat kept fresh, while the
+/// guard acted.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_whose_name_isnt_utf8_is_told_by_its_text() {
+    use disk_guard::holders::{Kind, Owner, Place};
+    let home = Home::new();
+    let pile = home.root.join("piles").join(crate::odd(b"caf\xe9"));
+    fs::create_dir_all(&pile).unwrap();
+    let place = Place {
+        path: pile.clone(),
+        owner: Owner {
+            kind: Kind::Other,
+            name: "caf\u{fffd}".to_owned(),
+        },
+    };
+    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &[(place, 5 << 30)])
+        .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
+    let mut config = home.config("0%", "0%");
+    config.holders.roots.push(home.root.join("piles"));
+    let mut guard = home.guard(config);
+    guard
+        .step(&tick(), &CALM)
+        .unwrap_or_else(|error| panic!("the step's status was refused: {error}"));
+    let status = home.status();
+    let shown = pile.to_string_lossy().into_owned();
+    assert!(
+        status["holders"].as_array().is_some_and(|holders| holders
+            .iter()
+            .any(|holder| holder["path"] == shown.as_str())),
+        "the status didn't name the holder by its text: {}",
+        status["holders"]
+    );
+}
+
+/// A disk mounted by such a name refused the status file too, at every
+/// step, in each place the file names the disk.
+#[test]
+fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
+    use disk_guard::daemon::{FilesystemStatus, LastPass, Passing, Status};
+    let disk = crate::odd(b"/mnt/d\xe9");
+    let pass = LastPass {
+        at: 1.0,
+        path: disk.clone(),
+        band: Band::Filling,
+        end: "exhausted".to_owned(),
+        freed: 0,
+        failing: None,
+    };
+    let status = Status {
+        version: 2,
+        heartbeat: 2.0,
+        says: String::new(),
+        filesystems: vec![FilesystemStatus {
+            waiting: false,
+            held: false,
+            path: disk.clone(),
+            band: Band::Filling,
+            free: 200,
+            total: 1000,
+            size: 1000,
+            used: 800,
+            forecast: None,
+            fill_per_hour: None,
+            full_at: None,
+            nix_floor: None,
+            floor_at: None,
+            says: String::new(),
+            exhausted: false,
+        }],
+        cleared: Vec::new(),
+        last: Some(pass.clone()),
+        passing: Some(Passing {
+            since: 1.0,
+            path: disk,
+            band: Band::Filling,
+            why: "reach".to_owned(),
+        }),
+        failed: Some(pass),
+        frozen: Vec::new(),
+        writer: None,
+        notice: None,
+        holders: Vec::new(),
+        holders_at: None,
+        disks: Vec::new(),
+    };
+    let told = serde_json::to_value(&status)
+        .unwrap_or_else(|error| panic!("the status was refused: {error}"));
+    let shown = serde_json::json!("/mnt/d\u{fffd}");
+    assert_eq!(
+        [
+            &told["filesystems"][0]["path"],
+            &told["last"]["path"],
+            &told["passing"]["path"],
+            &told["failed"]["path"],
+        ],
+        [&shown; 4],
+        "a place the status names its disk didn't tell it by its text: {told}"
+    );
+}
+
 /// Once a guard has written its own, a beat rewrites that, fresh.
 #[test]
 fn a_beat_rewrites_the_status_last_written_with_a_fresh_heartbeat() {
@@ -3465,6 +3569,62 @@ fn a_folder_whose_name_isnt_utf8_is_cleared_and_told() {
         shown.as_str(),
         "the status file didn't list it by its text: {cleared}"
     );
+}
+
+// A guard that died with such a folder moved aside left a begin naming
+// it by its bytes, and the next guard finds the very folder by them and
+// empties it, though its text names none.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_a_guard_left_moved_aside_by_a_name_that_isnt_utf8_is_emptied() {
+    use disk_guard::journal::{Journal, Line};
+    let home = Home::new();
+    let scratch = home.root.join("scratch");
+    let entry = scratch.join(crate::odd(b"caf\xe9"));
+    let trash = entry.join(".disk-guard-trash-abc123");
+    fs::create_dir_all(trash.join("deep")).unwrap();
+    fs::write(trash.join("deep/out"), "built").unwrap();
+    // As the guard that died wrote it.
+    Journal::new(&home.root.join("state/journal.jsonl"), 1 << 20)
+        .write(&Line::Begin {
+            at: 1.0,
+            path: entry.clone(),
+            root: scratch.clone(),
+        })
+        .unwrap();
+    let begun = &home.journal()[0];
+    assert_eq!(
+        (&begun["path"], begun["path_raw"].is_array()),
+        (&serde_json::json!(entry.to_string_lossy()), true),
+        "the begin didn't name the folder by its text and its bytes, so this case \
+         resumes nothing odd: {begun}"
+    );
+    let mut guard = home.guard(home.config("0%", "0%"));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !trash.exists(),
+        "what was moved aside in a folder whose name isn't UTF-8 wasn't emptied: {:?}",
+        home.journal()
+    );
+    assert!(entry.exists(), "more than what was moved aside went");
+    let journal = home.journal();
+    let resumed: Vec<_> = journal
+        .iter()
+        .filter(|line| line["kind"] == "resumed")
+        .collect();
+    assert_eq!(resumed.len(), 1, "not resumed once: {journal:?}");
+    assert_eq!(
+        (&resumed[0]["outcome"], &resumed[0]["path_raw"]),
+        (&serde_json::json!("reclaimed"), &begun["path_raw"]),
+        "its end didn't name the folder its begin did"
+    );
+    guard.step(&tick(), &CALM).unwrap();
+    let resumptions = home
+        .journal()
+        .iter()
+        .filter(|line| line["kind"] == "resumed")
+        .count();
+    assert_eq!(resumptions, 1, "what was resumed was resumed again");
 }
 
 #[test]

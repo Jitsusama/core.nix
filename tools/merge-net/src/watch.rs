@@ -1,6 +1,6 @@
 //! The net's round: for each new head of main, run every check the merges
-//! since the last head it passed changed, VM tests and the rest, and
-//! revert the merge that broke one.
+//! since the last head it passed changed, VM tests and the rest, and hold
+//! switches on the merge that broke one, telling whoever merged it.
 //!
 //! The checks other than VM tests run too, and first, since they take
 //! seconds: on 8 November four of them were red on main by 11:00, each
@@ -10,12 +10,11 @@
 //! A test fails for real when it fails twice at the same commit, which is
 //! the same input. One that fails and then passes is flaky: it goes on the
 //! quarantine list with the PR of the newest merge that moved it, and not
-//! the whole system with it, as its owner, and nothing is reverted for
-//! it, nor for a quarantined test that fails, listed at the round's head
-//! or at main's newest. A test whose breaking merge is found but won't
-//! revert goes on the list too, with that merge's PR as its owner, and the
-//! hold is cleared, and so does one failing at the round's base as well as
-//! its head, owned by the PR that last took it off the list. A run the builder never took
+//! the whole system with it, as its owner, and no merge is searched for
+//! or held for it, nor for a quarantined test that fails, listed at the
+//! round's head or at main's newest. A test failing at the round's base as
+//! well as its head goes on the list too, owned by the PR that last took
+//! it off the list. A run the builder never took
 //! (`nix-offload` exits 75), or whose builder couldn't fetch the commit's
 //! source, is tried again later, and is no failure, and so is one stopped
 //! before it ended, for running too long or going silent: twice at a commit, and the test is left there with a
@@ -62,35 +61,15 @@ pub fn untaken(code: Option<i32>) -> bool {
     matches!(code, Some(UNSENT | UNREACHED))
 }
 
-/// How a revert or quarantine whose checks no builder took fails, so the
-/// net tries it again next round rather than leave its hold for a person.
+/// How a quarantine whose checks no builder took fails, which its
+/// finding says as it is: nothing tries it again, and its test is listed
+/// the next time it is found flaky at another head.
 pub const UNCHECKED: &str = "no builder took its checks";
 
-/// How a revert fails that a pause or a hold on the machine came to stop
-/// while its checks ran, so the net tries it again the first round it
-/// may start, rather than land what someone paused it to keep off main.
-pub const PAUSED: &str = "held while its checks ran";
-
-/// How a revert fails that GitHub refused to merge because main moved
-/// after its checks ran, so the net checks it again on the new main next
-/// round. On 13 November #4049 lost that race at 05:49, and the net
-/// quarantined three of vm-desktop-captures' subtests at once instead.
+/// How a change of the net's fails that GitHub refused to merge because
+/// main moved after its checks ran. On 13 November #4049 lost that race
+/// at 05:49.
 pub const MOVED: &str = "main moved before it merged";
-
-/// Whether a revert that failed for `why` is tried again next round.
-fn tried_again(why: &str) -> bool {
-    [UNCHECKED, PAUSED, MOVED]
-        .iter()
-        .any(|retried| why.starts_with(retried))
-}
-
-/// How a revert fails that main's newest head made needless while its
-/// checks ran, so it's neither merged nor tried again.
-pub const DROPPED: &str = "main's newest head passes its test, so it was dropped";
-
-/// How a revert fails whose test fails at main's newest head with it in
-/// too, so it lands nothing.
-const MENDS_NOTHING: &str = "the revert mends nothing";
 
 /// Why a test went unlisted: every quarantined test has an owner who mends
 /// it and takes it off, and on 15 November the net listed five subtests
@@ -116,12 +95,6 @@ fn quarantine_owned(
 /// How many times a run the builder never took is sent again, two minutes
 /// apart, before the round leaves it for the next.
 const SENDS: u32 = 15;
-
-/// How often a leaving net may cut one revert's comparison short before
-/// the next try waits it out. Each try starts over at a new commit, so
-/// builds installed more often than a comparison takes, about 50 minutes
-/// on a Mac on 17 November, would keep a needed revert from ever landing.
-const CUTS: u64 = 2;
 
 /// How many times a test fails at a commit, and passes not once, before
 /// it counts as broken there.
@@ -323,11 +296,10 @@ impl Changed {
     }
 }
 
-/// A merge that broke a test, and what the revert needs to say of it.
+/// A merge that broke a test, and what its owner is told of it.
 #[derive(Debug, Clone)]
 pub struct Bad {
     pub commit: String,
-    pub subject: String,
     pub pr: Option<u64>,
     pub test: String,
     pub log: String,
@@ -337,7 +309,6 @@ pub struct Bad {
 #[derive(Debug, Clone)]
 pub struct Merged {
     pub pr: u64,
-    pub commit: Option<String>,
 }
 
 /// What the round asks of git, nix and GitHub.
@@ -351,6 +322,9 @@ pub trait World: Sync {
     fn fetched(&self) -> Option<String>;
     /// The first-parent commits after `base` up to `head`, oldest first.
     fn merges(&self, base: &str, head: &str) -> Result<Vec<String>, String>;
+    /// Whether `head` comes before `commit` on main's line, so holds
+    /// nothing `commit` brought.
+    fn before(&self, head: &str, commit: &str) -> Result<bool, String>;
     /// A commit's subject line.
     fn subject(&self, commit: &str) -> String;
     /// A commit's first parent: main as it was before the merge.
@@ -374,15 +348,6 @@ pub trait World: Sync {
     /// The subtests of `test` quarantined at `head`, none when it's listed
     /// whole or not at all.
     fn listed_subtests(&self, head: &str, test: &str) -> BTreeSet<String>;
-    /// Revert a bad merge on main through a PR merged on its own checks,
-    /// once `still`, asked with main's newest head and the revert merged
-    /// into it, says it's needed: true to land, false to drop it as
-    /// needless, or why it lands nothing.
-    fn revert(
-        &self,
-        bad: &Bad,
-        still: &dyn Fn(&str, &str) -> Result<bool, String>,
-    ) -> Result<Merged, String>;
     /// The PR whose merge, at or before `head`, last took off the
     /// quarantine list what fails in `test` now, the `failing` subtests or
     /// where none are named the test, if one did.
@@ -397,8 +362,6 @@ pub trait World: Sync {
         commit: &str,
         reason: &str,
     ) -> Result<Merged, String>;
-    /// Whether main holds `commit`.
-    fn on_main(&self, commit: &str) -> bool;
     /// Whether the machine already runs `commit`, false when that can't be
     /// told, so a hold stands.
     fn runs(&self, commit: &str) -> bool;
@@ -636,7 +599,7 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
     }
     let lines: Vec<String> = crate::world::lines_of(&log).collect();
     // One no builder took, or that compared nothing, didn't fail: it's
-    // left to a whole run, which rests it rather than reverting the merge.
+    // left to a whole run, which rests it rather than telling the merge.
     let failed = matches!(code, Some(code) if code != 0 && code != UNSENT && code != UNCOMPARED)
         && !subtests::none_selected(&lines)
         && !subtests::unbuildable(&lines);
@@ -1092,7 +1055,7 @@ fn before(
 }
 
 /// Tell the owner that `test` fails at `commit`, the merge a bisect found,
-/// which `before` says didn't break it, and revert and hold nothing.
+/// which `before` says didn't break it, and hold nothing.
 fn blames_none(
     world: &dyn World,
     state: &State,
@@ -1127,7 +1090,7 @@ fn blames_none(
         "owner_pr": owner, "log": log, "at": now(),
     }))?;
     state.say(&format!(
-        "{test} fails at {}, {why}: nothing is reverted or held",
+        "{test} fails at {}, {why}: nothing is held",
         short(commit)
     ));
     Ok(())
@@ -1139,14 +1102,14 @@ fn blames_none(
 /// search take hours while merges keep landing: on 5 November both tests
 /// the round at b74ab91b searched for were fixed forward, and the search
 /// held the net nine hours behind main. So it is asked beside a search,
-/// which it then stops, and again before a revert, which would only undo
-/// the merge a fix sits on. A newest head that builds the test's very
+/// which it then stops, and again before its merge is held and told,
+/// which a fix since makes needless. A newest head that builds the test's very
 /// derivation fails it as `head` does, so it isn't run there: on 7 November
 /// two such runs took 28 minutes of a search.
 ///
 /// A test that fails one of its runs at the newest head isn't fixed but
 /// flaky there, so it is listed, as a round lists one, and still nothing
-/// is searched for or reverted. On 9 November vm-desktop-captures failed
+/// is searched for or held. On 9 November vm-desktop-captures failed
 /// both runs at 06483ebf3aea and one of two at the newest head, was taken
 /// as fixed forward, and went on failing 7 of 10 runs on sessions' branches.
 fn fixed_forward(
@@ -1188,7 +1151,7 @@ fn told_fixed(
         }
         state.say(&format!(
             "{test} {} at {}, and fails one of two runs at main's newest head {}, so it is \
-             flaky there, not broken: nothing is searched for, reverted or held",
+             flaky there, not broken: nothing is searched for or held",
             if commit.is_some() { "broke" } else { "fails" },
             short(commit.unwrap_or(head)),
             short(newest)
@@ -1205,7 +1168,7 @@ fn told_fixed(
     let what = if commit.is_some() { "broke" } else { "fails" };
     state.say(&format!(
         "{test} {what} at {}, but passes at main's newest head {}, so it was fixed forward: \
-         nothing is searched for, reverted or held",
+         nothing is searched for or held",
         short(commit.unwrap_or(head)),
         short(newest)
     ));
@@ -1342,100 +1305,6 @@ fn to_search(
     Ok(merges)
 }
 
-/// Keeps in the hold how its revert went: the PR and commit that landed,
-/// or that it's to be tried again because no builder took its checks. The
-/// hold no longer says its revert is under way, which until now let a job
-/// kept by a net stopped mid-revert settle it again.
-fn keep_revert(
-    state: &State,
-    hold: &mut Value,
-    reverted: &Result<Merged, String>,
-) -> Result<(), String> {
-    match reverted {
-        Ok(merged) => {
-            hold["revert_pr"] = json!(merged.pr);
-            hold["revert_commit"] = json!(merged.commit);
-            hold["revert_again"] = json!(false);
-        }
-        Err(why) if tried_again(why) => hold["revert_again"] = json!(true),
-        Err(_) => hold["revert_again"] = json!(false),
-    }
-    if let Some(hold) = hold.as_object_mut() {
-        hold.remove("reverting");
-        hold.remove("cuts");
-    }
-    state.set_hold(hold)
-}
-
-/// What each round begins with: a revert tried again, switches let through
-/// a hold the machine already runs, and a hold cleared whose revert is on
-/// main.
-fn tidy_the_hold(world: &dyn World, state: &State) -> Result<(), String> {
-    revert_again(world, state)?;
-    running::let_through_once_it_runs(world, state)?;
-    clear_if_reverted(world, state)
-}
-
-/// Try again a revert whose checks no builder took, as each round begins:
-/// on 8 November the lent builders were down when the net blamed #2263,
-/// and its hold sat with no revert until one was landed by hand.
-fn revert_again(world: &dyn World, state: &State) -> Result<(), String> {
-    let Some(mut hold) = state.hold() else {
-        return Ok(());
-    };
-    let (true, Some(commit), Some(test)) = (
-        tried_again_now(state, &hold),
-        hold["bad"].as_str().map(str::to_owned),
-        hold["test"].as_str().map(str::to_owned),
-    ) else {
-        return Ok(());
-    };
-    let subject = world.subject(&commit);
-    let found = Bad {
-        commit: commit.clone(),
-        pr: pr_of(&subject),
-        subject,
-        test: test.clone(),
-        log: state.log(&commit, &test, 2).display().to_string(),
-    };
-    let failed_at = hold["failed_at"].as_str().map(str::to_owned);
-    let wanted = revert_wanted(world, state, &found, failed_at.as_deref(), false);
-    let reverted = world.revert(&found, &wanted);
-    keep_revert(state, &mut hold, &reverted)?;
-    if dropped(state, &found, &reverted)? {
-        return Ok(());
-    }
-    state.say(&match &reverted {
-        Ok(merged) => format!(
-            "reverted {} for {test} in #{}, its checks taken this time",
-            short(&commit),
-            merged.pr
-        ),
-        Err(why) => format!("couldn't revert {} yet: {why}", short(&commit)),
-    });
-    Ok(())
-}
-
-/// Clear the hold once its revert is on main, fetching main first when the
-/// revert isn't on it as last fetched: on 7 November a revert merged at
-/// 16:02, and the hold waited 13 minutes for the next round's fetch while
-/// the round named flaky tests' owners.
-fn clear_if_reverted(world: &dyn World, state: &State) -> Result<(), String> {
-    let hold = state.hold();
-    if let Some(revert) = hold
-        .as_ref()
-        .and_then(|hold| hold["revert_commit"].as_str())
-        && (world.on_main(revert) || (world.head().is_ok() && world.on_main(revert)))
-    {
-        state.clear_hold()?;
-        state.say(&format!(
-            "the revert {} is on main, so the hold is cleared",
-            short(revert)
-        ));
-    }
-    Ok(())
-}
-
 /// Tell the owner of `head` of any check that no longer evaluates there.
 fn find_broken(
     world: &dyn World,
@@ -1563,10 +1432,11 @@ pub fn round_beside(
         Some(began) if passed.as_deref() != Some(began.as_str()) => began,
         _ => world.head()?,
     };
-    // A settle under way writes the hold itself, so the round leaves its
-    // tidying to the next round rather than waiting on it.
+    // Switches are let through a hold whose merge the machine has come to
+    // run. A settle under way writes the hold itself, so the round leaves
+    // that to the next round rather than waiting on it.
     settler
-        .write_unless_busy(|| tidy_the_hold(world, state))
+        .write_unless_busy(|| running::let_through_once_it_runs(world, state))
         .unwrap_or(Ok(()))?;
     let base = passed.clone().unwrap_or_else(|| start.to_owned());
     if seen.as_deref() == Some(head.as_str()) || base == head {
@@ -1576,22 +1446,13 @@ pub fn round_beside(
     state.say(&format!("comparing {} with {}", short(&base), short(&head)));
     let changed = world.changed(&base, &head)?;
     hand_skipped_macs(world, settler, &base, &head)?;
-    let hold = clear_if_fixed_forward(world, state, settler, &changed, &head)?;
+    let holds = clear_what_mended(world, state, settler, &changed, &head)?;
     find_broken(world, state, &changed, &base, &head)?;
-    // A test held for a revert not yet merged is left until it is; one held
-    // with no revert, as when the revert wouldn't apply, runs again, since
-    // a merge since may have fixed it.
-    let pending = hold
-        .as_ref()
-        .filter(|hold| hold["revert_commit"].is_string())
-        .and_then(|hold| hold["test"].as_str().map(str::to_owned));
-    let tests: Vec<String> = changed
-        .checks()
-        .into_iter()
-        .filter(|test| Some(test) != pending.as_ref())
-        .collect();
+    // A held test runs again with the rest, since a merge since may have
+    // fixed it.
+    let tests: Vec<String> = changed.checks();
     let quarantined = world.quarantined(&head);
-    let on_hold = |test: &str| hold.as_ref().is_some_and(|hold| hold["test"] == test);
+    let on_hold = |test: &str| holds.iter().any(|hold| hold["test"] == test);
     let owner_in = |test: &str| owner_of(world, &base, &head, test, &tests);
     let left_be = |test: &str| {
         quarantined.iter().any(|kept| kept == test)
@@ -1611,9 +1472,10 @@ pub fn round_beside(
         let kept_out = quarantined.contains(test) || listed.contains(test);
         match outcome {
             Outcome::Passed => {
-                if on_hold(test) {
+                let standing = holds.iter().find(|hold| hold["test"] == *test);
+                if standing.is_some_and(|hold| holds_the_break(world, state, hold, &head)) {
                     let how = format!("passes again at {}", short(&head));
-                    settler.write(|| clear_hold_of(state, test, &how))?;
+                    settler.write(|| clear_hold_of(state, test, &head, &how))?;
                 }
             }
             Outcome::Flaky if !kept_out && !state.found("flaky", test, &head) => {
@@ -1650,7 +1512,8 @@ pub fn round_beside(
         return Ok(Round::Unfinished(head));
     }
     // A head that failed is the next base all the same: the test that
-    // failed is held, and its revert, or a fix forward, changes it, so the
+    // failed is held, and what mends it, a fix forward or a revert, changes
+    // it, so the
     // next head runs it again, while the tests that passed here aren't
     // run again at every head until it's fixed.
     if failed {
@@ -1703,14 +1566,17 @@ fn looks_on(done: &AtomicBool, settler: &Settler) -> bool {
 
 /// One quick look: run the checks other than VM tests that main's head
 /// moved since the last head they ran at, beside the round, and search for
-/// and revert the merge that broke one as the round does. A round keeps
+/// and tell the merge that broke one as the round does. A round keeps
 /// one head for its hour or two of VM tests, so on 11 November a merge at
 /// 06:33 that broke the-launcher-names-the-parts-it-builds, a check of
 /// seconds, waited behind the round begun at 06:01 with nothing running
 /// it, while each gate that included it failed on main's defect. The VM
-/// tests stay the round's. It gives the head it looked at, or none when
-/// there was nothing new, it was held, or a check wasn't taken, so the
-/// next look asks again from the same base.
+/// tests stay the round's. A held check that passes at the head has its
+/// hold cleared, as a round clears one: a check the look held and a
+/// plain revert then mended builds at the next round's head what it built
+/// at the round's base, so no round runs it. It gives the head it looked
+/// at, or none when there was nothing new, it was held, or a check wasn't
+/// taken, so the next look asks again from the same base.
 pub fn quick_beside(
     world: &dyn World,
     state: &State,
@@ -1732,17 +1598,26 @@ pub fn quick_beside(
         .into_iter()
         .filter(|name| !name.starts_with("vm-"))
         .collect();
-    let hold = state.hold();
+    let holds = state.holds();
     let quarantined = world.quarantined(&head);
     let left_be = |test: &str| {
         quarantined.iter().any(|kept| kept == test)
-            || hold.as_ref().is_some_and(|hold| hold["test"] == test)
+            || holds.iter().any(|hold| hold["test"] == test)
             || listed_on_main(world, &head, test)
     };
     let breaking = Breaking::new(world, state, settler, &base, &head, left_be);
     let outcomes = attempt_all(world, state, &head, &checks, &|test, ran| {
         breaking.heard(test, ran);
     });
+    for (check, outcome) in checks.iter().zip(&outcomes) {
+        let standing = holds.iter().find(|hold| hold["test"] == *check);
+        if *outcome == Outcome::Passed
+            && standing.is_some_and(|hold| holds_the_break(world, state, hold, &head))
+        {
+            let how = format!("passes again at {}", short(&head));
+            settler.write(|| clear_hold_of(state, check, &head, &how))?;
+        }
+    }
     if outcomes.contains(&Outcome::Unsent) {
         return Ok(None);
     }
@@ -1761,7 +1636,7 @@ pub fn quick_beside(
     Ok(Some(head))
 }
 
-/// A test that fails for real has its merge found and reverted the moment
+/// A test that fails for real has its merge found and told the moment
 /// it does, while the round's other tests still run. On 7 November
 /// vm-checks-go-first failed twice at 12:46, but the search for its merge
 /// waited 34 minutes behind the round's slower desktop tests, and main
@@ -1774,9 +1649,10 @@ struct Breaking<'a, 's, F> {
     settler: &'a Settler<'s>,
     base: &'a str,
     head: &'a str,
-    /// Tests whose failure reverts nothing: quarantined, or already held.
+    /// Tests whose failure is searched for no merge: quarantined, or
+    /// already held.
     left_be: F,
-    /// Main's newest head a held test with no revert was last run at.
+    /// Main's newest head a held test was last run at.
     tried: Mutex<Option<String>>,
 }
 
@@ -1800,20 +1676,9 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
         }
     }
 
-    /// Each test's end also clears a hold whose revert is on main, since a
-    /// round can run long past it: on 7 November the revert merged at
-    /// 13:48, and eight merges waited off the machine behind the hold while
-    /// the round it was found in ran on.
-    ///
     /// A failed test has its merge searched for at once, beside the round,
     /// unless one for it is under way from a round before.
     fn heard(&self, test: &str, outcome: Outcome) {
-        if let Some(Err(why)) = self
-            .settler
-            .write_unless_busy(|| clear_if_reverted(self.world, self.state))
-        {
-            self.state.say(&why);
-        }
         if outcome == Outcome::Failed && !(self.left_be)(test) {
             self.settler.hand(Job::Search {
                 base: self.base.to_owned(),
@@ -1824,8 +1689,8 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
         self.fixed_forward_since();
     }
 
-    /// Each test's end also runs a test held with no revert at main's newest
-    /// head, once a head, and clears the hold when it passes there. Only a
+    /// Each test's end also runs each held test at main's newest head, once
+    /// a head, and clears its hold when it passes there. Only a
     /// round's start asked before: on 8 November #2381 fixed the held
     /// vm-desktop-launcher-goes-places forward at 12:10, while the round
     /// begun at 09:30 ran on, and every merge waited off the machine behind
@@ -1835,9 +1700,10 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
         let Ok(mut tried) = self.tried.try_lock() else {
             return;
         };
-        let Some(test) = forwardable(self.state) else {
+        let held = held_tests(self.state);
+        if held.is_empty() {
             return;
-        };
+        }
         let Ok(newest) = self.world.head() else {
             return;
         };
@@ -1845,53 +1711,75 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
             return;
         }
         *tried = Some(newest.clone());
-        self.settler.hand(Job::Forward {
-            head: self.head.to_owned(),
-            newest,
-            test,
-        });
+        for test in held {
+            self.settler.hand(Job::Forward {
+                head: self.head.to_owned(),
+                newest: newest.clone(),
+                test,
+            });
+        }
     }
 }
 
-/// How many times a revert of `bad` for `test` was cut short before, by
-/// the hold `was` it left.
-fn cuts_before(was: Option<&Value>, test: &str, bad: &str) -> u64 {
-    was.filter(|was| was["reverting"] == true && was["test"] == test && was["bad"] == bad)
-        .map_or(0, |was| was["cuts"].as_u64().unwrap_or(0) + 1)
-}
-
-/// Whether the round tries `hold`'s revert again now: one asked to, or
-/// one under way whose kept job is gone, as after a rollback to a build
-/// that didn't know the hold's word, or a lost file. Nothing else would
-/// revert it, and a forward run can't, so it would stand for good. The
-/// round's thread isn't cut by a leaving net, so its comparison runs whole.
-fn tried_again_now(state: &State, hold: &Value) -> bool {
-    hold["revert_again"] == true
-        || (hold["reverting"] == true
-            && hold["test"]
-                .as_str()
-                .is_some_and(|test| !state.keeps_settling(test)))
-}
-
-/// The test of a hold with no revert on main, which a run at main's newest
-/// head may clear. One whose revert is under way is left to the job kept
-/// for it, whose place a forward run's job would take, there being one for
-/// each test; with no job kept, the round tries its revert again.
-fn forwardable(state: &State) -> Option<String> {
+/// The tests held, each of which a run at main's newest head may clear.
+fn held_tests(state: &State) -> Vec<String> {
     state
-        .hold()
-        .filter(|hold| !hold["revert_commit"].is_string() && hold["reverting"] != true)
-        .and_then(|hold| hold["test"].as_str().map(str::to_owned))
+        .holds()
+        .iter()
+        .filter_map(|hold| hold["test"].as_str().map(str::to_owned))
+        .collect()
 }
 
-/// Clear the hold if it still names `test`, which `passes` says how. A
-/// search beside the round may have held another test since it began.
-fn clear_hold_of(state: &State, test: &str, passes: &str) -> Result<(), String> {
-    if !state.hold().is_some_and(|hold| hold["test"] == test) {
-        return Ok(());
+/// Write `hold` beside the holds that stand on other tests, and in the
+/// place of one on its own test. The net mends nothing itself, so a
+/// second break can come while the first still stands, and writing over
+/// the first would leave its test red with nothing held for it. Which
+/// stands first is the state's to keep (`state/holds.rs`): a hold that
+/// lets switches go on never stands before one that stops them.
+fn hold_on(state: &State, hold: Value) -> Result<(), String> {
+    let mut holds = state.holds();
+    match holds
+        .iter_mut()
+        .find(|standing| standing["test"] == hold["test"])
+    {
+        Some(standing) => *standing = hold,
+        None => holds.push(hold),
     }
-    state.clear_hold()?;
-    state.say(&format!("{test} {passes}, so the hold is cleared"));
+    state.set_holds(holds)
+}
+
+/// Clear the hold on `test`, wherever it stands among the holds, and
+/// tell that it is mended since the head its break was told since, and
+/// `how`, so whoever was told can stop asking. The finding is written
+/// first: a net stopped between the two clears the hold again, where a
+/// hold gone with nothing said would leave them asking.
+fn clear_hold_of(state: &State, test: &str, head: &str, how: &str) -> Result<(), String> {
+    let holds = state.holds();
+    let Some(hold) = holds.iter().find(|hold| hold["test"] == test) else {
+        return Ok(());
+    };
+    state.find(&json!({
+        "kind": "mended", "test": test, "commit": head, "head": head,
+        "since": hold["since"], "how": how, "at": now(),
+    }))?;
+    let left: Vec<Value> = holds
+        .iter()
+        .filter(|hold| hold["test"] != test)
+        .cloned()
+        .collect();
+    let stands = left
+        .iter()
+        .filter_map(|hold| hold["test"].as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    state.set_holds(left)?;
+    if stands.is_empty() {
+        state.say(&format!("{test} {how}, so the hold is cleared"));
+    } else {
+        state.say(&format!(
+            "{test} {how}, so its hold is cleared, and the hold on {stands} stands"
+        ));
+    }
     Ok(())
 }
 
@@ -1903,36 +1791,79 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Run a test held with no revert at the new head before anything else, and
-/// clear the hold the moment it passes. Every merge waits off the machine
+/// Whether `head` holds the break `hold` stands for, so what its test
+/// does there says whether the break is mended: not a head from before
+/// the merge that broke it, or from before the head it failed at where
+/// no merge was found. A round taken up again, after ending unfinished
+/// or a restart, runs at its own older head while the quick look holds
+/// breaks at main's newest, and there the test passes, or isn't on main
+/// yet, with its break still to come. Where git can't say, it doesn't,
+/// and that is said, so a hold that outstays its mend has a line to be
+/// found by.
+fn holds_the_break(world: &dyn World, state: &State, hold: &Value, head: &str) -> bool {
+    let broke = ["bad", "failed_at", "head"]
+        .iter()
+        .find_map(|key| hold[*key].as_str());
+    let Some(broke) = broke else {
+        return true;
+    };
+    match world.before(head, broke) {
+        Ok(before) => !before,
+        Err(why) => {
+            state.say(&format!(
+                "the hold on {} stands at {}, since git doesn't say whether that comes before                  its break {}: {why}",
+                hold["test"].as_str().unwrap_or("a test"),
+                short(head),
+                short(broke)
+            ));
+            false
+        }
+    }
+}
+
+/// Run each held test at the new head before anything else, and clear its
+/// hold the moment it passes. Every merge waits off the machine
 /// while main is held, and on 6 November a fix forward merged two minutes
 /// after a hold sat behind 18 minutes of older failures' checks and a whole
 /// round in name order. The loop after reuses this run, as it's recorded.
-/// Answers the hold as it stands afterwards.
-fn clear_if_fixed_forward(
+///
+/// A hold clears too when main lists its test as quarantined at the head,
+/// or no longer has it: a break mended by listing, removing, renaming or
+/// splitting its test never passes, and nothing else ends a hold now that
+/// no revert does. A hold whose break the head doesn't hold yet is left
+/// be (`holds_the_break`). Answers the holds as they stand afterwards.
+fn clear_what_mended(
     world: &dyn World,
     state: &State,
     settler: &Settler,
     changed: &Changed,
     head: &str,
-) -> Result<Option<Value>, String> {
-    let hold = state.hold();
-    let Some(test) = hold
-        .as_ref()
-        .filter(|hold| !hold["revert_commit"].is_string())
-        .and_then(|hold| hold["test"].as_str().map(str::to_owned))
-    else {
-        return Ok(hold);
-    };
-    if !changed.checks().contains(&test) {
-        return Ok(hold);
+) -> Result<Vec<Value>, String> {
+    let listed = world.quarantined(head);
+    let moved = changed.checks();
+    for hold in state.holds() {
+        let Some(test) = hold["test"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        if !holds_the_break(world, state, &hold, head) {
+            continue;
+        }
+        let how = if listed.contains(&test) {
+            "is listed as quarantined at"
+        } else if moved.contains(&test) {
+            if !matches!(attempt(world, state, head, &test), Outcome::Passed) {
+                continue;
+            }
+            "passes again at"
+        } else if world.has_check(head, &test) == Ok(false) {
+            "is gone from main at"
+        } else {
+            continue;
+        };
+        let how = format!("{how} {}", short(head));
+        settler.write(|| clear_hold_of(state, &test, head, &how))?;
     }
-    if !matches!(attempt(world, state, head, &test), Outcome::Passed) {
-        return Ok(hold);
-    }
-    let passes = format!("passes again at {}", short(head));
-    settler.write(|| clear_hold_of(state, &test, &passes))?;
-    Ok(state.hold())
+    Ok(state.holds())
 }
 
 /// Whether main's newest head, other than the round's `head`, lists `test`
@@ -2133,7 +2064,7 @@ fn list_still_red(
     };
     state.say(&format!(
         "{test} fails at {}, and failed at {} before it, so no merge since broke it: \
-         nothing is reverted or held, and it's {after}",
+         nothing is held, and it's {after}",
         short(head),
         short(base)
     ));
@@ -2155,7 +2086,7 @@ enum Found {
 
 /// Find the merge since `base` that broke `test` at `head`, writing only
 /// findings that hold nothing, so searches for other tests can run beside
-/// it. None when nothing is to be held, reverted or listed: it was fixed
+/// it. None when nothing is to be held or listed: it was fixed
 /// forward, or no merge is to blame.
 fn search(
     world: &dyn World,
@@ -2261,7 +2192,7 @@ fn search(
     // search kept, and the next took it up, found no builder for the newest
     // head, and quarantined vm-reboot-cannot-hang in #4312, seven minutes
     // after it had passed there. Whether main's newest head has fixed it
-    // since is asked once, by `settle`, just before its revert: asked here
+    // since is asked once, by `settle`, just before it is held: asked here
     // too, on 14 November each answer came at a head merged while the one
     // before was run, and #4311's revert waited 29 minutes on two in a row.
     if let Some(commit) = &bad
@@ -2275,11 +2206,10 @@ fn search(
             log,
         }));
     };
-    let subject = world.subject(&commit);
+    let pr = pr_of(&world.subject(&commit));
     Ok(Some(Found::Merge(Bad {
         commit,
-        pr: pr_of(&subject),
-        subject,
+        pr,
         test: test.to_owned(),
         log,
     })))
@@ -2420,11 +2350,11 @@ fn ask_before_settling(world: &dyn World, state: &State, head: &str, found: &Fou
     }
 }
 
-/// Hold switching on what a search found and revert it, list a test that
-/// failed at the base too, or keep a test whose search couldn't tell to
-/// run again at the next head. A test main's newest head passes is none of
-/// these: what a search found is settled one at a time, so it can wait
-/// behind another's revert while main moves on. On 10 November
+/// Hold switching on what a search found and tell its owner, list a test
+/// that failed at the base too, or keep a test whose search couldn't tell
+/// to run again at the next head. A test main's newest head passes is none
+/// of these: what a search found is settled one at a time, so it can wait
+/// behind another's write while main moves on. On 10 November
 /// vm-desktop-launcher-moves-windows' search ended at 02:47 with the test
 /// still failing at main's head of then, waited 8 minutes for
 /// vm-guide-recovers' revert to land, and held switches at 02:55 on that
@@ -2450,21 +2380,26 @@ fn settle(
             return list_still_red(world, state, base, head, &test, &log);
         }
         Found::Unsettled { test, log } => {
-            state.set_hold(&json!({
-                "test": test, "bad": Value::Null, "since": base, "head": head, "at": now(),
-                "unsettled": true,
+            // Told before it is held, as a break is (`hold_and_tell`).
+            state.find(&json!({
+                "kind": "failed", "test": test, "commit": head, "owner_pr": Value::Null,
+                "log": log, "since": base, "failed_at": head,
+                "merged_since": merged_since(world, base, head)?,
+                "why": "couldn't tell which merge broke it", "at": now(),
             }))?;
+            hold_on(
+                state,
+                json!({
+                    "test": test, "bad": Value::Null, "since": base, "head": head, "at": now(),
+                    "unsettled": true,
+                }),
+            )?;
             state.say(&format!(
                 "{test} fails at {}, but its search couldn't tell which merge broke it, since a \
                  run stalled, no builder took it, or it didn't build where the search needed \
                  it: switches go on, and it runs again at the next head",
                 short(head)
             ));
-            state.find(&json!({
-                "kind": "failed", "test": test, "commit": head, "since": base,
-                "owner_pr": Value::Null, "log": log,
-                "revert_error": "couldn't tell which merge broke it", "at": now(),
-            }))?;
             return Ok(());
         }
     };
@@ -2477,7 +2412,7 @@ fn settle(
             "owner_pr": found.pr, "log": log, "at": now(),
         }))?;
         state.say(&format!(
-            "{test} broke at {}, but main lists it as quarantined now: nothing is reverted or held",
+            "{test} broke at {}, but main lists it as quarantined now: nothing is held",
             short(commit)
         ));
         return Ok(());
@@ -2485,277 +2420,96 @@ fn settle(
     if fixed_forward(world, state, head, test, Some(commit))? {
         return Ok(());
     }
-    revert_and_tell(world, state, &found, head)
+    hold_and_tell(world, state, &found, base, head)
 }
 
-/// What the net says as it writes the hold on `found` and begins its
-/// revert, failing at `head`: whether the hold lets switches through, as
-/// one on a merge the machine `already_runs` does, and how many nets
-/// before this one were cut short at the same revert (`cuts`). On 5
-/// December a net stopped between a search's end and its revert's left a
-/// hold that no line of its log accounted for: the log went from the
-/// search to the next start.
-fn holds_said(found: &Bad, head: &str, already_runs: bool, cuts: u64) -> String {
+/// What the net says as it writes the hold on `found`, failing at `head`:
+/// whether the hold lets switches through, as one on a merge the machine
+/// `already_runs` does, and whose the mending is. On 5 December a net
+/// stopped between a search's end and what it did next left a hold that
+/// no line of its log accounted for: the log went from the search to the
+/// next start.
+fn holds_said(found: &Bad, head: &str, already_runs: bool) -> String {
     let holds = if already_runs {
         "keeps a hold that lets switches through"
     } else {
         "holds switches"
     };
     let pr = found.pr.map_or_else(String::new, |pr| format!(" (#{pr})"));
-    let again = match cuts {
-        0 => String::new(),
-        cuts => format!(" again, with {cuts} cut short before it"),
-    };
     format!(
-        "{holds} for {}: {}{pr} broke it and it fails at {}, so its revert begins{again}",
+        "{holds} for {}: {}{pr} broke it and it fails at {}; whoever merged it fixes it \
+         forward or reverts it, and the net reverts nothing",
         found.test,
         short(&found.commit),
         short(head)
     )
 }
 
-/// Hold switching on `found`, revert it, and tell its owner, listing its
-/// test as quarantined when the revert won't apply.
-fn revert_and_tell(
+/// Tell `found`'s owner, and whoever merged after `since`, the head the
+/// round compared from and the last the net judged before the break, up to
+/// `head`, where its test fails: a finding naming the merge, both heads
+/// and each pull request merged between them. Where main was green at
+/// `since` it is the last green; where another test was red there, the
+/// break is still among the merges after it. The net mends nothing: by Joel's ruling of 6 December a red main
+/// is said to whoever merged since the last green, and the one who broke
+/// it fixes it forward or reverts it. Until then the net reverted the
+/// merge itself, through a pull request merged on its own checks, and
+/// listed the test as quarantined where the revert wouldn't apply.
+pub(super) fn tell(
     world: &dyn World,
     state: &State,
     found: &Bad,
+    since: &str,
     head: &str,
 ) -> Result<(), String> {
-    let (commit, test, log) = (&found.commit, &found.test, &found.log);
+    state.find(&json!({
+        "kind": "failed", "test": found.test, "commit": found.commit, "owner_pr": found.pr,
+        "log": found.log, "since": since, "failed_at": head,
+        "merged_since": merged_since(world, since, head)?, "at": now(),
+    }))?;
+    Ok(())
+}
+
+/// The pull requests merged after `since` up to `head`, oldest first: who
+/// a red at `head` is said to where no one merge is known to have made it.
+fn merged_since(world: &dyn World, since: &str, head: &str) -> Result<Vec<u64>, String> {
+    Ok(world
+        .merges(since, head)?
+        .iter()
+        .filter_map(|merge| pr_of(&world.subject(merge)))
+        .collect())
+}
+
+/// Tell `found`'s owner and hold switching on it, until its test passes
+/// at a head of main again. The finding is written first: a net stopped
+/// between the two leaves a job that settles again, where a hold with no
+/// finding would end the job as settled with nobody told. Whether the
+/// machine runs the merge is asked before either, since reading a week of
+/// its switches has taken most of a minute, in which a break told and not
+/// yet held would stop no switch. A hold on another test stands beside
+/// this one (`hold_on`).
+fn hold_and_tell(
+    world: &dyn World,
+    state: &State,
+    found: &Bad,
+    since: &str,
+    head: &str,
+) -> Result<(), String> {
+    let (commit, test) = (&found.commit, &found.test);
     let already_runs = world.runs(commit);
-    // A hold still saying this revert is under way was left by a net that
-    // ended or was stopped before keeping its outcome.
-    let cuts = cuts_before(state.hold().as_ref(), test, commit);
-    let mut hold = json!({
-        "test": test, "bad": commit, "bad_pr": found.pr, "revert_pr": Value::Null,
-        "revert_commit": Value::Null, "failed_at": head, "at": now(),
-        "already_runs": already_runs, "reverting": true, "cuts": cuts,
-    });
-    state.set_hold(&hold)?;
-    state.say(&holds_said(found, head, already_runs, cuts));
+    tell(world, state, found, since, head)?;
+    hold_on(
+        state,
+        json!({
+            "test": test, "bad": commit, "bad_pr": found.pr, "since": since, "failed_at": head,
+            "at": now(), "already_runs": already_runs,
+        }),
+    )?;
+    state.say(&holds_said(found, head, already_runs));
     if already_runs {
         state.say(&running::lets_through(commit, test));
     }
-    let wanted = revert_wanted(world, state, found, Some(head), cuts < CUTS);
-    let reverted = world.revert(found, &wanted);
-    keep_revert(state, &mut hold, &reverted)?;
-    if dropped(state, found, &reverted)? {
-        return Ok(());
-    }
-    // A test fixed since is no failure to keep, and the finding it was
-    // told by would share this one's name.
-    if let Err(why) = &reverted
-        && !tried_again(why)
-        && fixed_since(world, state, found, head, why)
-    {
-        return Ok(());
-    }
-    let listed: Option<Result<Merged, String>> = match &reverted {
-        Err(why) if !tried_again(why) => Some(list_broken(world, state, found, head, why)),
-        _ => None,
-    };
-    state.find(&json!({
-        "kind": "failed", "test": test, "commit": commit, "owner_pr": found.pr, "log": log,
-        "revert_pr": reverted.as_ref().ok().map(|merged| merged.pr),
-        "revert_error": reverted.as_ref().err(),
-        "quarantine_pr": listed.as_ref().and_then(|made| made.as_ref().ok().map(|it| it.pr)),
-        "quarantine_error": listed.as_ref().and_then(|made| made.as_ref().err()),
-        "at": now(),
-    }))?;
-    match reverted {
-        Ok(landed) => {
-            state.say(&format!(
-                "reverted {} for {test} in #{}",
-                short(commit),
-                landed.pr
-            ));
-            clear_if_reverted(world, state)
-        }
-        Err(why) => {
-            state.say(&format!(
-                "couldn't revert {} for {test}: {why}",
-                short(commit)
-            ));
-            Ok(())
-        }
-    }
-}
-
-/// Whether a revert is needed, asked with main's newest head and the
-/// revert merged into it: its test runs at both side by side, and the
-/// revert lands only if the test fails without it and passes with it.
-/// Passing without it, it was fixed forward, and the revert is dropped;
-/// failing with it, the revert mends nothing, and lands nothing. Neither
-/// is judged from runs at another commit: on 9 November the net's #2621
-/// reverted #2597 at 12:47, its checks run on the main of 12:37, a minute
-/// after #2617 had fixed the test forward. On 10 November #2783 reverted
-/// #2705 at 03:13 for a moves-windows failure seen only at 02:32's main.
-/// The main it was cut from carried #2770, which had moved the test to
-/// what #2705 draws, but the test never ran there or with the revert, so
-/// the revert broke the test it was for. Only a newest head building the
-/// test as `failed_at` does, where it ran and failed, isn't run again.
-/// A leaving net may end during the comparison only when `may_be_cut`.
-fn revert_wanted<'a>(
-    world: &'a dyn World,
-    state: &'a State,
-    found: &'a Bad,
-    failed_at: Option<&'a str>,
-    may_be_cut: bool,
-) -> impl Fn(&str, &str) -> Result<bool, String> + 'a {
-    move |newest: &str, reverted: &str| {
-        let test = &found.test;
-        let compare = || {
-            std::thread::scope(|scope| {
-                let with = scope.spawn(|| attempt_together(world, state, reverted, test));
-                let without = match failed_at {
-                    Some(failed) if same_drv(world, newest, failed, test) => Outcome::Failed,
-                    _ => attempt_together(world, state, newest, test),
-                };
-                (without, with.join().unwrap_or(Outcome::Unsent))
-            })
-        };
-        let (without, with) = if may_be_cut {
-            state.building(compare)
-        } else {
-            compare()
-        };
-        if without == Outcome::Unsent || with == Outcome::Unsent {
-            return Err(format!(
-                "{UNCHECKED}: no builder ran {test} at main's newest head {} with and \
-                 without the revert",
-                short(newest)
-            ));
-        }
-        if told_fixed(
-            world,
-            state,
-            newest,
-            newest,
-            test,
-            Some(&found.commit),
-            without,
-        )? {
-            return Ok(false);
-        }
-        if with == Outcome::Passed {
-            // The round reads a pause only as it starts and before each
-            // run, and a revert's checks take minutes: on 10 November the
-            // net was paused at 07:45 to let #2832 fix #2809 forward, and
-            // merged #2809's revert at 07:47 all the same.
-            if let Some(Held { why, .. }) = world.held() {
-                state.say(&format!(
-                    "the revert of {} is wanted, but it lands nothing while held: {why}",
-                    short(&found.commit)
-                ));
-                return Err(format!("{PAUSED}: {why}"));
-            }
-            return Ok(true);
-        }
-        state.say(&format!(
-            "{test} fails at main's newest head {} with the revert of {} too, so the revert \
-             mends nothing and lands nothing",
-            short(newest),
-            short(&found.commit)
-        ));
-        Err(format!(
-            "{MENDS_NOTHING}: {test} fails with the revert at main's newest head {} too",
-            short(newest)
-        ))
-    }
-}
-
-/// Whether `found`'s test passes at main's newest head now, its revert
-/// having failed for `why`, so it was fixed forward while the net searched
-/// and tried the revert, and isn't listed: its hold is cleared and its
-/// owner told instead. On 2 December the revert of #7924 wouldn't apply,
-/// and at 21:24 the net listed main's assertion check as quarantined,
-/// though #7927 had fixed it at 21:11, since it last asked after main's
-/// newest head before then. A revert that mends nothing ran the test at
-/// main's newest head already, beside the revert, so isn't asked again.
-/// Where the test can't be asked about, it is taken as still broken, so
-/// a brief error from GitHub or a builder lists it as before rather than
-/// leaving main held with nothing listed and nobody told.
-fn fixed_since(world: &dyn World, state: &State, found: &Bad, head: &str, why: &str) -> bool {
-    if why.starts_with(MENDS_NOTHING) {
-        return false;
-    }
-    let fixed =
-        fixed_forward(world, state, head, &found.test, Some(&found.commit)).and_then(|fixed| {
-            if fixed {
-                clear_hold_of(
-                    state,
-                    &found.test,
-                    "passes at main's newest head, its revert not needed",
-                )?;
-            }
-            Ok(fixed)
-        });
-    fixed.unwrap_or_else(|asking| {
-        state.say(&format!(
-            "couldn't ask whether {} passes at main's newest head ({asking}), so it is taken \
-             as still broken",
-            found.test
-        ));
-        false
-    })
-}
-
-/// Whether a revert was dropped as needless, clearing its hold, since
-/// `fixed_forward` has said why and kept the finding.
-fn dropped(state: &State, found: &Bad, reverted: &Result<Merged, String>) -> Result<bool, String> {
-    if !matches!(reverted, Err(why) if why.starts_with(DROPPED)) {
-        return Ok(false);
-    }
-    state.clear_hold()?;
-    state.say(&format!(
-        "the revert of {} for {} is dropped, so the hold is cleared",
-        short(&found.commit),
-        found.test
-    ));
-    Ok(true)
-}
-
-/// A merge pinned for breaking a test whose revert won't apply, or mends
-/// nothing, has its test listed as quarantined, with the merge's PR as its
-/// owner, and the hold cleared, so the net goes on to main's head and
-/// switches go on while the owner fixes it forward. On 9 November the
-/// revert of #2363 conflicted with the 138 merges since, and main stayed
-/// held until a fix forward landed by hand 23 minutes later; the owner is
-/// told in the finding. The reason says which, since `why` is the revert's
-/// failure: on 11 November vm-desktop-looks failed with #3064 reverted too,
-/// as a second merge broke another of its subtests, and a list saying the
-/// revert won't apply would have sent its owner after a conflict.
-fn list_broken(
-    world: &dyn World,
-    state: &State,
-    found: &Bad,
-    head: &str,
-    why: &str,
-) -> Result<Merged, String> {
-    let what = found
-        .pr
-        .map_or_else(|| short(&found.commit).to_owned(), |pr| format!("#{pr}"));
-    let reason = if why.starts_with(MENDS_NOTHING) {
-        format!(
-            "has been broken since {what}, but fails with it reverted too, so a later merge \
-             breaks it as well; whoever finds that merge fixes it forward and takes it off \
-             this list"
-        )
-    } else {
-        format!(
-            "has been broken since {what}, whose revert won't apply; its owner fixes it \
-             forward and takes it off this list"
-        )
-    };
-    let subtests = failing_at(state, head, &found.test);
-    let made = quarantine_owned(world, &found.test, &subtests, found.pr, head, &reason)?;
-    state.clear_hold()?;
-    state.say(&format!(
-        "listed {} as quarantined in #{}, owned by {what}, so the hold is cleared",
-        found.test, made.pr
-    ));
-    Ok(made)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -2778,6 +2532,12 @@ mod tests {
     struct Stand {
         head: String,
         merges: Vec<String>,
+        /// Each range `merges` was asked for.
+        ranges: Mutex<Vec<(String, String)>>,
+        /// Checks no builder answers whether a commit has.
+        unasked: Vec<(String, String)>,
+        /// Commits git can't place on main's line.
+        unplaced: Vec<String>,
         changed: Changed,
         exits: Mutex<HashMap<(String, String), Vec<i32>>>,
         built: Mutex<Vec<(String, String)>>,
@@ -2797,13 +2557,6 @@ mod tests {
         /// What every fetch of main fails with, as before the network is
         /// up, so only its head as last fetched is known.
         fetch_fails: Option<String>,
-        /// Whether every revert conflicts with main.
-        reverts_conflict: bool,
-        reverted: Mutex<Vec<String>>,
-        /// Checks whose runs end only once a merge is reverted, or after a
-        /// while without one, when they're put in `waited_out`.
-        after_revert: Vec<String>,
-        revert_seen: Condvar,
         /// Whether a run at main's newest head ends only once the search
         /// has run one at an older merge, or after a while without, when
         /// it's put in `waited_out`.
@@ -2824,9 +2577,6 @@ mod tests {
         searched_together: Vec<String>,
         build_seen: Condvar,
         waited_out: Mutex<Vec<String>>,
-        reaches_main_after: usize,
-        lands_on_fetch: bool,
-        fetched_since_revert: Mutex<bool>,
         /// A commit main's newest head builds every check as.
         newest_builds_as: Option<String>,
         /// Commits whose each run goes on until it's dropped, or after a
@@ -2849,15 +2599,9 @@ mod tests {
         held: Option<String>,
         /// Whether another build of the net is installed.
         superseded: AtomicBool,
-        /// A pause that comes while a revert's checks run.
-        paused_while_reverting: Option<String>,
+        /// A pause that came since the stand-in was made.
         paused: Mutex<Option<String>>,
-        /// How many reverts to come find no builder for their checks.
-        unchecked_reverts: Mutex<u32>,
-        /// How many reverts to come GitHub refuses, main having moved.
-        moved_under_reverts: Mutex<u32>,
-        /// The head main moves to while a revert's checks run.
-        moves_while_reverting: Option<String>,
+        /// The head main has moved to since the stand-in was made.
         moved: Mutex<Option<String>>,
         /// The heads main's newest answers in turn, the last kept, as main
         /// moves on while each answer is run.
@@ -2921,7 +2665,6 @@ mod tests {
             if let Some(error) = &self.fetch_fails {
                 return Err(error.clone());
             }
-            *self.fetched_since_revert.lock().unwrap() = true;
             let mut newest = self.newest.lock().unwrap();
             if newest.len() > 1 {
                 return Ok(newest.remove(0));
@@ -2940,8 +2683,45 @@ mod tests {
         fn fetched(&self) -> Option<String> {
             Some(self.head.clone())
         }
-        fn merges(&self, _: &str, _: &str) -> Result<Vec<String>, String> {
-            Ok(self.merges.clone())
+        /// Those of `merges` after `base` up to `head`, where each is the
+        /// start `s` or one of them, and its whole list otherwise.
+        fn merges(&self, base: &str, head: &str) -> Result<Vec<String>, String> {
+            self.ranges
+                .lock()
+                .unwrap()
+                .push((base.to_owned(), head.to_owned()));
+            let at = |named: &str| {
+                let merged = self.merges.iter().position(|merge| merge == named);
+                merged
+                    .map(|at| at + 1)
+                    .or_else(|| (named == "s").then_some(0))
+            };
+            Ok(match (at(base), at(head)) {
+                (Some(base), Some(head)) => self
+                    .merges
+                    .iter()
+                    .skip(base)
+                    .take(head.saturating_sub(base))
+                    .cloned()
+                    .collect(),
+                _ => self.merges.clone(),
+            })
+        }
+        /// By where each stands: the start `s`, each of `merges` in
+        /// turn, then `head`. A commit named nowhere among them comes
+        /// before nothing.
+        fn before(&self, head: &str, commit: &str) -> Result<bool, String> {
+            if self.unplaced.iter().any(|lost| lost == commit) {
+                return Err(format!("bad revision '{commit}'"));
+            }
+            let at = |named: &str| {
+                let merged = self.merges.iter().position(|merge| merge == named);
+                merged
+                    .map(|at| at + 1)
+                    .or_else(|| (named == "s").then_some(0))
+                    .or_else(|| (named == self.head).then_some(self.merges.len() + 1))
+            };
+            Ok(matches!((at(head), at(commit)), (Some(head), Some(commit)) if head < commit))
         }
         fn subject(&self, commit: &str) -> String {
             format!("Merge pull request #{} from someone/branch", commit.len())
@@ -2962,6 +2742,9 @@ mod tests {
         }
         fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
             let at = (commit.to_owned(), check.to_owned());
+            if self.unasked.contains(&at) {
+                return Err("no builder answered".to_owned());
+            }
             Ok(!self.missing.contains(&at) && !self.unprovided.contains(&at))
         }
         /// A merge in `same`, or in `still` with this check, builds what
@@ -3047,19 +2830,6 @@ mod tests {
                 };
                 self.wait_while(alone, commit);
             }
-            if self.after_revert.iter().any(|waits| waits == check) {
-                let reverted = self.reverted.lock().unwrap();
-                let (reverted, waited) = self
-                    .revert_seen
-                    .wait_timeout_while(reverted, Duration::from_secs(10), |reverted| {
-                        reverted.is_empty()
-                    })
-                    .unwrap();
-                drop(reverted);
-                if waited.timed_out() {
-                    self.waited_out.lock().unwrap().push(check.to_owned());
-                }
-            }
             let mut exits = self.exits.lock().unwrap();
             let left = exits
                 .entry((commit.to_owned(), check.to_owned()))
@@ -3101,54 +2871,6 @@ mod tests {
                 .flat_map(|(_, subtests)| subtests.iter().cloned())
                 .collect()
         }
-        fn revert(
-            &self,
-            bad: &Bad,
-            still: &dyn Fn(&str, &str) -> Result<bool, String>,
-        ) -> Result<Merged, String> {
-            if self.reverts_conflict {
-                if self.moves_while_reverting.is_some() {
-                    self.moved
-                        .lock()
-                        .unwrap()
-                        .clone_from(&self.moves_while_reverting);
-                }
-                return Err("the revert doesn't apply to main".to_owned());
-            }
-            let mut moved_under = self.moved_under_reverts.lock().unwrap();
-            if *moved_under > 0 {
-                *moved_under -= 1;
-                return Err(format!("{MOVED}: #9 was refused, land.log"));
-            }
-            drop(moved_under);
-            let mut unchecked = self.unchecked_reverts.lock().unwrap();
-            if *unchecked > 0 {
-                *unchecked -= 1;
-                return Err(format!("{UNCHECKED}, land.log"));
-            }
-            drop(unchecked);
-            // Main may move while the revert's checks run, and the revert
-            // is merged into main's newest head before it's asked about.
-            self.moved
-                .lock()
-                .unwrap()
-                .clone_from(&self.moves_while_reverting);
-            self.paused
-                .lock()
-                .unwrap()
-                .clone_from(&self.paused_while_reverting);
-            let newest = self.head()?;
-            if !still(&newest, &format!("{newest}+revert"))? {
-                return Err(format!("{DROPPED}, land.log"));
-            }
-            *self.fetched_since_revert.lock().unwrap() = false;
-            self.reverted.lock().unwrap().push(bad.commit.clone());
-            self.revert_seen.notify_all();
-            Ok(Merged {
-                pr: 9,
-                commit: Some("revert".to_owned()),
-            })
-        }
         fn unlisted_by(&self, _: &str, failing: &BTreeSet<String>, _: &str) -> Option<u64> {
             self.unlisted_for.lock().unwrap().push(failing.clone());
             self.unlisted_by
@@ -3171,20 +2893,7 @@ mod tests {
                 .unwrap()
                 .push(reason.to_owned());
             self.quarantine_owners.lock().unwrap().push(owner);
-            Ok(Merged {
-                pr: 8,
-                commit: None,
-            })
-        }
-        /// A revert is on main once `reaches_main_after` runs have been
-        /// built, and never when it's zero; with `lands_on_fetch`, once
-        /// main is fetched after it's made.
-        fn on_main(&self, _: &str) -> bool {
-            if self.lands_on_fetch {
-                return !self.reverted.lock().unwrap().is_empty()
-                    && *self.fetched_since_revert.lock().unwrap();
-            }
-            self.reaches_main_after > 0 && self.built().len() >= self.reaches_main_after
+            Ok(Merged { pr: 8 })
         }
         fn runs(&self, commit: &str) -> bool {
             self.running.iter().any(|it| it == commit)
@@ -3221,15 +2930,6 @@ mod tests {
             moved: names(text),
             broken: Vec::new(),
         }
-    }
-
-    /// Record that a Mac failed `check` at `merge` once, rested since, so
-    /// the job's next run is the one that confirms it.
-    fn failed_once_on_a_mac(state: &State, merge: &str, check: &str) {
-        let log = state.log(merge, check, 1);
-        state
-            .record(merge, check, Ran::Failed, Some(1), &log, 60)
-            .unwrap();
     }
 
     /// Run rounds from `base` until no Mac comparison rests, ending each
@@ -3280,7 +2980,7 @@ mod tests {
     }
 
     #[test]
-    fn a_merge_whose_gate_skipped_a_mac_is_compared_there_and_reverted_failing_twice() {
+    fn a_merge_whose_gate_skipped_a_mac_is_compared_there_and_told_failing_twice() {
         let state = state("mac-skipped");
         let check = crate::macs::check("s");
         let world = Stand {
@@ -3301,7 +3001,7 @@ mod tests {
         // The run that confirms it waits out a rest, outside whatever
         // outage the first fell in.
         assert!(
-            world.reverted.lock().unwrap().is_empty()
+            blamed(&state).is_empty()
                 && state
                     .settling()
                     .iter()
@@ -3310,9 +3010,9 @@ mod tests {
         );
         rounds_past_rests(&world, &state, "s", 3);
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m1"),
-            "m1, whose Mac's comparison failed twice there, wasn't reverted"
+            "m1, whose Mac's comparison failed twice there, wasn't told"
         );
     }
 
@@ -3336,8 +3036,8 @@ mod tests {
             "a Mac's comparison no Mac took wasn't kept to try again: {kept:?}"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a merge was reverted for a comparison that never ran"
+            blamed(&state).is_empty(),
+            "a merge was told as broken for a comparison that never ran"
         );
     }
 
@@ -3438,8 +3138,8 @@ mod tests {
              or was told as a stall: {told:?}"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a merge was reverted on one failure and a run that compared nothing"
+            blamed(&state).is_empty(),
+            "a merge was told as broken on one failure and a run that compared nothing"
         );
     }
 
@@ -3517,7 +3217,7 @@ mod tests {
     #[test]
     fn a_first_failure_or_stall_past_the_day_is_still_confirmed() {
         // A run begun late in the day can end past it: its failure is
-        // confirmed and reverted, and its stall told as one, rather than
+        // confirmed and told, and its stall told as one, rather than
         // either told as no Mac comparing it.
         for (kind, exits) in [("failed", [1, 1]), ("stalled", [STALL, STALL])] {
             let state = state(&format!("mac-late-{kind}"));
@@ -3545,17 +3245,16 @@ mod tests {
             );
             rounds_past_rests(&world, &state, "s", 3);
             let told = findings(&state);
-            let reverted = world.reverted.lock().unwrap().clone();
+            let broke = blamed(&state);
             if kind == "failed" {
                 assert!(
-                    !reverted.is_empty()
-                        && told.iter().all(|finding| finding["kind"] != "mac-unrun"),
-                    "a failure confirmed past the day wasn't reverted, or was told as unrun: \
+                    !broke.is_empty() && told.iter().all(|finding| finding["kind"] != "mac-unrun"),
+                    "a failure confirmed past the day wasn't told, or was told as unrun: \
                      {told:?}"
                 );
             } else {
                 assert!(
-                    reverted.is_empty()
+                    broke.is_empty()
                         && told
                             .iter()
                             .any(|finding| finding["kind"] == "mac-unrun"
@@ -3607,8 +3306,8 @@ mod tests {
             world.built()
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a merge was reverted for a second run that compared nothing"
+            blamed(&state).is_empty(),
+            "a merge was told as broken for a second run that compared nothing"
         );
         assert!(
             state.settling().iter().any(|job| job["merge"] == "m1"),
@@ -3686,8 +3385,8 @@ mod tests {
             "a Mac's comparison told as stalled was still kept to try again"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a merge was reverted for a comparison that compared nothing"
+            blamed(&state).is_empty(),
+            "a merge was told as broken for a comparison that compared nothing"
         );
     }
 
@@ -3739,8 +3438,8 @@ mod tests {
             "a comparison that compared nothing was told as a finding at once"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a merge was reverted for a comparison that compared nothing"
+            blamed(&state).is_empty(),
+            "a merge was told as broken for a comparison that compared nothing"
         );
     }
 
@@ -3890,9 +3589,9 @@ mod tests {
     #[test]
     fn a_mac_comparison_told_and_let_go_is_not_handed_again() {
         // A round from the same base hands its merges again: one told
-        // after a day would start another day of tries, one reverted would
-        // be reverted again, and one let go as fixed forward would have its
-        // revert decided again.
+        // after a day would start another day of tries, and one told as
+        // failed or let go as fixed forward would be compared and told
+        // again.
         for kind in ["mac-unrun", "failed", "fixed-forward"] {
             let state = state(&format!("mac-told-kept-{kind}"));
             let check = crate::macs::check("s");
@@ -3915,33 +3614,6 @@ mod tests {
                 "a comparison with a {kind} finding was handed again"
             );
         }
-    }
-
-    #[test]
-    fn a_mac_comparison_failed_twice_is_not_handed_again_with_no_finding() {
-        // A revert dropped as the check is flaky at main's newest head
-        // writes nothing at the merge, yet its revert was decided.
-        let state = state("mac-failed-twice");
-        let check = crate::macs::check("s");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("m1 h"),
-            changed: changed("vm-a"),
-            mac_skipped: names("m1"),
-            ..Stand::default()
-        };
-        let log = state.log("m1", &check, 1);
-        for _ in 0..FAILURES {
-            state
-                .record("m1", &check, Ran::Failed, Some(1), &log, 60)
-                .unwrap();
-        }
-        let settler = Settler::new(&world, &state);
-        hand_skipped_macs(&world, &settler, "s", "h").unwrap();
-        assert!(
-            !settler.holds(&check) && state.settling().is_empty(),
-            "a comparison failed twice was handed again for its revert to be decided again"
-        );
     }
 
     #[test]
@@ -4211,7 +3883,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quick_look_reverts_a_merge_that_breaks_a_check_and_leaves_vm_tests_be() {
+    fn a_quick_look_tells_a_merge_that_breaks_a_check_and_leaves_vm_tests_be() {
         let state = state("quick");
         state.set_heads("s", "s").unwrap();
         let world = Stand {
@@ -4228,9 +3900,9 @@ mod tests {
             world.built()
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("h"),
-            "the merge that broke the check wasn't reverted"
+            "the merge that broke the check wasn't told"
         );
         assert_eq!(
             state.quick(),
@@ -4275,7 +3947,7 @@ mod tests {
     }
 
     #[test]
-    fn a_check_other_than_a_vm_test_that_fails_twice_reverts_its_merge() {
+    fn a_check_other_than_a_vm_test_that_fails_twice_has_its_merge_told() {
         let state = state("fails-other");
         let world = Stand {
             head: "h".into(),
@@ -4288,7 +3960,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         assert_eq!(state.hold().unwrap()["test"], "each-mark-means-one-thing");
         assert!(
             state.hold_file().exists(),
@@ -4297,7 +3969,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hold_on_a_merge_the_machine_runs_lets_switches_through_and_still_reverts() {
+    fn a_hold_on_a_merge_the_machine_runs_lets_switches_through_and_is_still_told() {
         // 10 November: the net held main at 09:55 on #2798, which the
         // machine had run since 08:02, and kept three fixes off it.
         let state = state("already-runs");
@@ -4313,7 +3985,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         assert!(!state.hold_file().exists(), "a switch read a hold");
         assert_eq!(state.hold().unwrap()["already_runs"], true);
     }
@@ -4322,7 +3994,7 @@ mod tests {
     fn a_hold_lets_switches_through_once_the_machine_runs_its_merge() {
         let state = state("comes-to-run");
         state
-            .set_hold(&json!({ "test": "vm-a", "bad": "b", "revert_pr": null }))
+            .set_hold(&json!({ "test": "vm-a", "bad": "b" }))
             .unwrap();
         let mut world = Stand::default();
         crate::running::let_through_once_it_runs(&world, &state).unwrap();
@@ -4331,58 +4003,6 @@ mod tests {
         crate::running::let_through_once_it_runs(&world, &state).unwrap();
         assert!(!state.hold_file().exists(), "a switch still reads the hold");
         assert_eq!(state.hold().unwrap()["bad"], "b", "the hold is kept");
-    }
-
-    #[test]
-    fn a_revert_made_needless_while_its_checks_ran_is_dropped() {
-        // 9 November: #2621's checks ran on the main of 12:37, and it merged
-        // at 12:47, a minute after #2617 fixed the test forward.
-        let state = state("needless-revert");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("every-script-meets-shellcheck"),
-            moves_while_reverting: Some("m".into()),
-            ..Stand::default()
-        }
-        .exits("h", "every-script-meets-shellcheck", &[1, 1]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "the revert merged though main's newest head passes"
-        );
-        assert_eq!(state.hold(), None);
-        let found = findings(&state);
-        assert!(
-            found
-                .iter()
-                .any(|it| it["kind"] == "fixed-forward" && it["fixed_at"] == "m"),
-            "{found:?}"
-        );
-        assert!(
-            world.put_in_quarantine.lock().unwrap().is_empty(),
-            "a dropped revert lists nothing"
-        );
-
-        // Still failing at the head main moved to, it merges as before.
-        let state = super::tests::state("still-needed-revert");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("every-script-meets-shellcheck"),
-            moves_while_reverting: Some("m".into()),
-            ..Stand::default()
-        }
-        .exits("h", "every-script-meets-shellcheck", &[1, 1])
-        .exits("m", "every-script-meets-shellcheck", &[1, 1]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
     }
 
     #[test]
@@ -4455,7 +4075,7 @@ mod tests {
     }
 
     #[test]
-    fn a_test_that_fails_then_passes_is_quarantined_not_reverted() {
+    fn a_test_that_fails_then_passes_is_quarantined_and_blames_no_merge() {
         let state = state("flaky");
         let world = Stand {
             head: "h".into(),
@@ -4469,7 +4089,7 @@ mod tests {
             Round::Passed("h".into())
         );
         assert_eq!(*world.put_in_quarantine.lock().unwrap(), names("vm-a"));
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(findings(&state)[0]["kind"], "flaky");
         assert!(state.hold().is_none());
     }
@@ -4528,11 +4148,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(
-            *world.reverted.lock().unwrap(),
-            names("m2"),
-            "vm-a broke at m2"
-        );
+        assert_eq!(blamed(&state), names("m2"), "vm-a broke at m2");
         let alone: Vec<(String, String)> = world
             .built()
             .into_iter()
@@ -4570,7 +4186,7 @@ mod tests {
             Round::Failed("h".into())
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m2"),
             "m1 failed only in test_c, not in test_b as at the head, so m2 broke vm-a"
         );
@@ -4605,13 +4221,13 @@ mod tests {
             "test_b alone passed, so the whole test ran again to say"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a subtest that passes alone reverts nothing"
+            blamed(&state).is_empty(),
+            "a subtest that passes alone blames no merge"
         );
     }
 
     #[test]
-    fn a_test_that_fails_twice_reverts_its_merge_and_holds_the_switch() {
+    fn a_test_that_fails_twice_holds_the_switch_on_its_merge() {
         let state = state("fails");
         let world = Stand {
             head: "h".into(),
@@ -4624,11 +4240,9 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         let hold = state.hold().unwrap();
         assert_eq!(hold["bad"], "h");
-        assert_eq!(hold["revert_pr"], 9);
-        assert_eq!(hold["revert_commit"], "revert");
         let found = findings(&state);
         assert_eq!(found[0]["kind"], "failed");
         assert_eq!(found[0]["owner_pr"], 1);
@@ -4644,52 +4258,145 @@ mod tests {
         );
     }
 
+    /// The merges the net told as breaking a test, in the order of their
+    /// names.
+    fn blamed(state: &State) -> Vec<String> {
+        let mut blamed: Vec<String> = told(state, "failed")
+            .iter()
+            .filter(|finding| finding["why"].is_null())
+            .filter_map(|finding| finding["commit"].as_str().map(str::to_owned))
+            .collect();
+        blamed.sort();
+        blamed
+    }
+
+    /// The findings of `kind` the net wrote.
+    fn told(state: &State, kind: &str) -> Vec<Value> {
+        let mut told = findings(state);
+        told.retain(|finding| finding["kind"] == kind);
+        told
+    }
+
     #[test]
-    fn a_test_that_fails_is_reverted_while_the_round_s_others_still_run() {
-        let state = state("reverts-at-once");
+    fn a_break_is_told_with_every_merge_since_the_last_green_and_nothing_is_reverted() {
+        let state = state("says-a-red");
         let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a vm-slow"),
-            after_revert: names("vm-slow"),
+            head: "ccc".into(),
+            merges: names("a bb ccc"),
+            changed: changed("vm-a"),
             ..Stand::default()
         }
-        .exits("h", "vm-a", &[1, 1]);
+        .exits("bb", "vm-a", &[1])
+        .exits("ccc", "vm-a", &[1]);
         assert_eq!(
             round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
+            Round::Failed("ccc".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        let told = told(&state, "failed");
+        assert_eq!(told.len(), 1, "a break wasn't told once: {told:?}");
+        let told = &told[0];
+        assert_eq!(
+            (&told["test"], &told["commit"], &told["owner_pr"]),
+            (&json!("vm-a"), &json!("bb"), &json!(2)),
+            "the break wasn't told of the merge that made it: {told}"
+        );
+        assert_eq!(
+            (&told["since"], &told["failed_at"], &told["merged_since"]),
+            (&json!("s"), &json!("ccc"), &json!([1, 2, 3])),
+            "the break wasn't told with the head the round compared from, the head it fails \
+             at and every pull request merged between them: {told}"
+        );
         assert!(
-            world.waited_out.lock().unwrap().is_empty(),
-            "the slow test was still running when its round reverted the merge"
+            world
+                .ranges
+                .lock()
+                .unwrap()
+                .contains(&("s".to_owned(), "ccc".to_owned())),
+            "who merged since was read from another range than the round's"
+        );
+        let unmended = |kept: &Value| {
+            ["revert_pr", "revert_error", "quarantine_pr", "reverting"]
+                .iter()
+                .all(|key| kept.get(key).is_none())
+        };
+        assert!(unmended(told), "the finding speaks of a revert: {told}");
+        let hold = state.hold().expect("a break held no switch");
+        assert_eq!(
+            (&hold["test"], &hold["bad"], &hold["since"]),
+            (&json!("vm-a"), &json!("bb"), &json!("s")),
+            "the hold names another break: {hold}"
+        );
+        assert!(unmended(&hold), "the hold speaks of a revert: {hold}");
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains(
+                "holds switches for vm-a: bb (#2) broke it and it fails at ccc; whoever merged \
+                 it fixes it forward or reverts it, and the net reverts nothing"
+            ),
+            "the net didn't say whose the mending is: {log}"
         );
     }
 
     #[test]
-    fn a_hold_is_said_in_the_log_as_it_is_written_before_its_revert_is() {
-        let state = state("hold-said");
+    fn a_held_test_that_passes_again_is_told_as_mended_since_the_same_green() {
+        let state = state("mended");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
         let world = Stand {
             head: "h".into(),
-            merges: names("h"),
+            merges: names("b h"),
             changed: changed("vm-a"),
             ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        round(&world, &state, "s").unwrap();
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
-        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
-        let held = log.find("holds switches for vm-a: h (#1) broke it and it fails at h, so");
-        assert!(
-            held.is_some(),
-            "the log didn't say the hold was written: {log}"
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
         );
-        // The revert's first word is of its test run with the revert, so a
-        // net stopped anywhere in the revert has said the hold by then.
-        let reverting = log.find("h+revert");
+        assert!(state.hold().is_none(), "a test that passes again is held");
+        let told = told(&state, "mended");
+        assert_eq!(told.len(), 1, "a mended test wasn't told once: {told:?}");
+        assert_eq!(
+            (&told[0]["test"], &told[0]["since"], &told[0]["head"]),
+            (&json!("vm-a"), &json!("s"), &json!("h")),
+            "a mended test wasn't told with the green its break was told since and the head \
+             it passes at: {told:?}"
+        );
+    }
+
+    #[test]
+    fn a_macs_failure_is_told_to_its_merge_and_holds_no_switch() {
+        let state = state("mac-told");
+        let check = crate::macs::check("s");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("m1 h"),
+            changed: changed("vm-a"),
+            mac_skipped: names("m1"),
+            ..Stand::default()
+        }
+        .exits("m1", &check, &[1, 1])
+        .exits("h", &check, &[1, 1]);
+        round(&world, &state, "s").unwrap();
+        rounds_past_rests(&world, &state, "s", 3);
+        let told = told(&state, "failed");
+        assert_eq!(told.len(), 1, "a Mac's failure wasn't told once: {told:?}");
+        assert_eq!(
+            (&told[0]["test"], &told[0]["commit"], &told[0]["owner_pr"]),
+            (&json!(check), &json!("m1"), &json!(2)),
+            "a Mac's failure wasn't told of the merge it was compared at: {told:?}"
+        );
+        assert_eq!(
+            (&told[0]["since"], &told[0]["failed_at"]),
+            (&json!("s"), &json!("m1")),
+            "a Mac's failure wasn't told since the commit its merge was compared with: {told:?}"
+        );
+        // No run at a later head can say a comparison at m1 passes, so a
+        // hold on it would never clear.
         assert!(
-            reverting.is_some() && held < reverting,
-            "the hold wasn't said before anything of its revert was: {log}"
+            state.hold().is_none(),
+            "a Mac's failure held switches: {:?}",
+            state.hold()
         );
     }
 
@@ -4697,37 +4404,37 @@ mod tests {
     fn a_hold_said_names_the_merge_its_pull_request_and_where_it_fails() {
         let found = |pr| Bad {
             commit: "1b76ffc7eb210c0a464593e4ca72d1d7d1cfa409".to_owned(),
-            subject: String::new(),
             pr,
             test: "vm-a".to_owned(),
             log: String::new(),
         };
         let head = "26912c0251d5b6c44340f7a65d9491df53e76f1c";
+        let whose = "whoever merged it fixes it forward or reverts it, and the net reverts nothing";
         assert_eq!(
-            holds_said(&found(Some(8188)), head, false, 0),
-            "holds switches for vm-a: 1b76ffc7eb21 (#8188) broke it and it fails at \
-             26912c0251d5, so its revert begins",
+            holds_said(&found(Some(8188)), head, false),
+            format!(
+                "holds switches for vm-a: 1b76ffc7eb21 (#8188) broke it and it fails at \
+                 26912c0251d5; {whose}"
+            ),
             "a hold on a merge with a pull request was said otherwise"
         );
         assert_eq!(
-            holds_said(&found(None), head, false, 0),
-            "holds switches for vm-a: 1b76ffc7eb21 broke it and it fails at 26912c0251d5, so \
-             its revert begins",
+            holds_said(&found(None), head, false),
+            format!(
+                "holds switches for vm-a: 1b76ffc7eb21 broke it and it fails at 26912c0251d5; \
+                 {whose}"
+            ),
             "a hold on a merge with no pull request was said otherwise"
         );
         // A hold on a merge the machine runs holds no switch, and the
         // line after it says why.
         assert_eq!(
-            holds_said(&found(Some(8188)), head, true, 0),
-            "keeps a hold that lets switches through for vm-a: 1b76ffc7eb21 (#8188) broke it \
-             and it fails at 26912c0251d5, so its revert begins",
+            holds_said(&found(Some(8188)), head, true),
+            format!(
+                "keeps a hold that lets switches through for vm-a: 1b76ffc7eb21 (#8188) broke \
+                 it and it fails at 26912c0251d5; {whose}"
+            ),
             "a hold that lets switches through was said to hold them"
-        );
-        assert_eq!(
-            holds_said(&found(None), head, false, 2),
-            "holds switches for vm-a: 1b76ffc7eb21 broke it and it fails at 26912c0251d5, so \
-             its revert begins again, with 2 cut short before it",
-            "a revert begun again after nets cut short wasn't said as one"
         );
     }
 
@@ -4770,56 +4477,10 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("m2"));
+        assert_eq!(blamed(&state), names("m2"));
         assert!(
             world.waited_out.lock().unwrap().is_empty(),
             "the search began while main's newest head was still being tried"
-        );
-    }
-
-    #[test]
-    fn a_hold_is_cleared_as_its_revert_merges() {
-        let state = state("cleared-as-it-merges");
-        state.set_heads("s", "s").unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            lands_on_fetch: true,
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
-        assert!(
-            state.hold().is_none(),
-            "the revert merged, so nothing waits for the next round"
-        );
-    }
-
-    #[test]
-    fn a_hold_is_cleared_as_its_revert_reaches_main_mid_round() {
-        let state = state("cleared-mid-round");
-        state
-            .set_hold(&json!({"test": "vm-x", "bad": "b", "revert_commit": "r"}))
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            reaches_main_after: 1,
-            ..Stand::default()
-        };
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Passed("h".into())
-        );
-        assert!(
-            state.hold().is_none(),
-            "the revert reached main as the round's test ran"
         );
     }
 
@@ -4845,7 +4506,7 @@ mod tests {
             world.waited_out.lock().unwrap().is_empty(),
             "one test's search held the other's ask of main's newest head"
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(state.hold(), None);
         let fixed: Vec<Value> = findings(&state)
             .into_iter()
@@ -4856,7 +4517,7 @@ mod tests {
     }
 
     #[test]
-    fn tests_failing_at_once_are_searched_side_by_side_and_each_reverted() {
+    fn tests_failing_at_once_are_searched_side_by_side_and_each_told() {
         let state = state("side-by-side");
         state.set_heads("s", "s").unwrap();
         let mut world = Stand {
@@ -4880,9 +4541,7 @@ mod tests {
             world.waited_out.lock().unwrap().is_empty(),
             "one test's search waited for another's to end"
         );
-        let mut reverted = world.reverted.lock().unwrap().clone();
-        reverted.sort();
-        assert_eq!(reverted, names("c f"), "each test's merge is reverted");
+        assert_eq!(blamed(&state), names("c f"), "each test's merge is told");
     }
 
     #[test]
@@ -4908,7 +4567,7 @@ mod tests {
             world.put_in_quarantine.lock().unwrap().is_empty(),
             "a test no merge owns was listed"
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(state.hold(), None);
         let found = findings(&state);
         assert_eq!(
@@ -4925,7 +4584,7 @@ mod tests {
     }
 
     #[test]
-    fn a_test_fixed_forward_since_its_round_began_reverts_nothing() {
+    fn a_test_fixed_forward_since_its_round_began_holds_nothing() {
         let state = state("fixed-forward");
         state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
@@ -4940,7 +4599,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(state.hold(), None);
         let found = findings(&state);
         assert_eq!(found[0]["kind"], "fixed-forward");
@@ -4993,7 +4652,7 @@ mod tests {
             (Some("h".into()), Some("h".into())),
             "the next round starts from the head and runs to main's newest"
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(state.hold(), None);
         let found = findings(&state);
         assert_eq!(
@@ -5013,7 +4672,7 @@ mod tests {
         .exits("h", "vm-a", &[1, 1])
         .exits("n", "vm-a", &[1, 1]);
         round(&world, &state, "s").unwrap();
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
     }
 
     #[test]
@@ -5140,7 +4799,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quarantined_test_that_fails_reverts_nothing() {
+    fn a_quarantined_test_that_fails_holds_nothing() {
         let state = state("quarantined");
         let world = Stand {
             head: "h".into(),
@@ -5154,7 +4813,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Passed("h".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(findings(&state)[0]["kind"], "failed-in-quarantine");
     }
 
@@ -5177,8 +4836,8 @@ mod tests {
             "test_b, which failed, is listed"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a run failing only in a listed subtest was reverted"
+            blamed(&state).is_empty(),
+            "a run failing only in a listed subtest was told as a break"
         );
         assert!(
             world.built().iter().all(|(at, _)| at == "h"),
@@ -5209,7 +4868,7 @@ mod tests {
             Round::Failed("h".into())
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m2"),
             "only test_old is listed, and test_b broke at m2"
         );
@@ -5287,7 +4946,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Passed("h".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert!(
             world.built().iter().all(|(at, _)| at == "h"),
             "nothing is searched: {:?}",
@@ -5297,7 +4956,7 @@ mod tests {
     }
 
     #[test]
-    fn a_test_main_lists_since_its_round_began_reverts_nothing() {
+    fn a_test_main_lists_since_its_round_began_holds_nothing() {
         let state = state("listed-since");
         state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
@@ -5314,7 +4973,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Passed("h".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert_eq!(state.hold(), None);
         assert!(
             world.built().iter().all(|(at, _)| at == "h"),
@@ -5322,88 +4981,6 @@ mod tests {
             world.built()
         );
         assert_eq!(findings(&state)[0]["kind"], "failed-in-quarantine");
-    }
-
-    #[test]
-    fn a_pinned_test_whose_revert_conflicts_is_listed_with_its_owner() {
-        let state = state("listed-on-conflict");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            reverts_conflict: true,
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        assert_eq!(*world.put_in_quarantine.lock().unwrap(), names("vm-a"));
-        let reasons = world.quarantine_reasons.lock().unwrap().clone();
-        assert!(
-            reasons[0].contains("won't apply"),
-            "a conflicting revert is listed as {reasons:?}"
-        );
-        assert_eq!(state.hold(), None, "switches go on");
-        let found = findings(&state);
-        assert_eq!(found[0]["kind"], "failed");
-        assert_eq!(found[0]["owner_pr"], 1);
-        assert_eq!(found[0]["quarantine_pr"], 8);
-    }
-
-    /// A test whose revert won't apply, fixed at main's newest head while
-    /// the net searched and tried the revert, isn't listed: it runs there
-    /// first, as main's assertion check would have on 2 December.
-    #[test]
-    fn a_test_fixed_while_its_revert_conflicts_is_not_listed() {
-        let (state, world) = conflicting_revert("fixed-on-conflict", 0);
-        assert!(
-            world.put_in_quarantine.lock().unwrap().is_empty(),
-            "a test fixed at main's newest head was listed"
-        );
-        assert_eq!(state.hold(), None, "switches go on");
-        let kinds: Vec<Value> = findings(&state)
-            .iter()
-            .map(|found| found["kind"].clone())
-            .collect();
-        assert_eq!(
-            kinds,
-            vec![json!("fixed-forward")],
-            "its owner wasn't told it was fixed forward, and only that"
-        );
-    }
-
-    /// A test whose revert won't apply and that still fails at main's
-    /// newest head, moved meanwhile, is listed as before.
-    #[test]
-    fn a_test_still_broken_while_its_revert_conflicts_is_listed() {
-        let (_, world) = conflicting_revert("broken-on-conflict", 1);
-        assert!(
-            !world.put_in_quarantine.lock().unwrap().is_empty(),
-            "a test still broken at main's newest head wasn't listed"
-        );
-    }
-
-    /// A round at `h` where vm-a fails both runs, its revert won't apply,
-    /// and main moves meanwhile to `n`, where vm-a exits `at_newest`.
-    fn conflicting_revert(name: &str, at_newest: i32) -> (Scratch, Stand) {
-        let state = state(name);
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            reverts_conflict: true,
-            moves_while_reverting: Some("n".into()),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1])
-        .exits("n", "vm-a", &[at_newest]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        (state, world)
     }
 
     /// A check that doesn't exist at a merge was never moved by it, so a
@@ -5475,7 +5052,7 @@ mod tests {
             Round::Failed("m6".into())
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m5"),
             "what fails before a recorded pass now is no merge's doing"
         );
@@ -5499,7 +5076,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m5".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("m2"));
+        assert_eq!(blamed(&state), names("m2"));
         assert!(
             world.built().contains(&("m1".into(), "vm-a".into())),
             "m1, before m2, passes"
@@ -5525,7 +5102,7 @@ mod tests {
             Round::Failed("h".into())
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m2"),
             "test_b passes alone even at the head, so only the whole test can say m2 broke it"
         );
@@ -5552,7 +5129,7 @@ mod tests {
             Round::Failed("h".into())
         );
         assert_eq!(
-            *world.reverted.lock().unwrap(),
+            blamed(&state),
             names("m2"),
             "test_b passes alone at m3, the last merge to change vm-a, so only the whole test \
              can say m2 broke it"
@@ -5579,11 +5156,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(
-            *world.reverted.lock().unwrap(),
-            names("m2"),
-            "test_b broke at m2"
-        );
+        assert_eq!(blamed(&state), names("m2"), "test_b broke at m2");
         let searched: Vec<(String, String)> = world
             .built()
             .into_iter()
@@ -5615,14 +5188,12 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("m3"));
+        assert_eq!(blamed(&state), names("m3"));
         let searched: Vec<String> = world
             .built()
             .into_iter()
             .map(|(commit, _)| commit)
-            .filter(|commit| {
-                !commit.ends_with("+revert") && !["h", "m1", "m2"].contains(&commit.as_str())
-            })
+            .filter(|commit| !["h", "m1", "m2"].contains(&commit.as_str()))
             .collect();
         assert!(
             searched.is_empty(),
@@ -5648,7 +5219,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("h".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         assert!(
             !world.built().contains(&("n".into(), "vm-a".into())),
             "main's newest head builds vm-a as h does, so it fails there too"
@@ -5688,8 +5259,8 @@ mod tests {
             "the test whose turn came after main listed it is searched"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a test main listed had a merge reverted"
+            blamed(&state).is_empty(),
+            "a test main listed had a merge told as breaking it"
         );
         assert!(state.settling().is_empty(), "a job settled is still kept");
     }
@@ -5731,8 +5302,8 @@ mod tests {
             "the test with no room wasn't asked at main's newest head"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a test fixed forward had a merge reverted"
+            blamed(&state).is_empty(),
+            "a test fixed forward had a merge told as breaking it"
         );
     }
 
@@ -5753,17 +5324,14 @@ mod tests {
             round_beside(&world, &state, "s", &settler).unwrap(),
             Round::Failed("h".into())
         );
-        assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "the round waited for its search"
-        );
+        assert!(blamed(&state).is_empty(), "the round waited for its search");
         assert!(settler.holds("vm-a"), "the search wasn't handed on");
         assert_eq!(state.heads().0.as_deref(), Some("h"));
         std::thread::scope(|scope| {
             settler.start(scope);
             settler.close();
         });
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         assert!(state.settling().is_empty(), "a job settled is still kept");
     }
 
@@ -5839,7 +5407,7 @@ mod tests {
     fn a_net_leaving_waits_on_no_run_at_main_s_newest_head_a_settle_asks() {
         // 14 November: a watcher told at 17:18 that another build was
         // installed waited to 18:19 on its settles, which ran their tests
-        // at main's newest head, and a revert's checks, in their writes.
+        // at main's newest head in their writes.
         let state = state("leaves-before-newest");
         let world = Stand {
             head: "h".into(),
@@ -6000,250 +5568,6 @@ mod tests {
     }
 
     #[test]
-    fn a_net_leaving_ends_while_a_macs_revert_compares_in_its_write() {
-        // 17 November: a watcher told at 00:45 that another build was
-        // installed waited to 01:37 on a Mac revert's comparison at main's
-        // newest head, run inside its write, and one told at 03:08 waited
-        // on the next from 03:02 until it was restarted at 03:29.
-        let state = state("leaves-mid-compare");
-        let check = crate::macs::check("s");
-        failed_once_on_a_mac(&state, "m", &check);
-        let world = Stand {
-            head: "n".into(),
-            merges: names("m n"),
-            slow: names("n"),
-            ..Stand::default()
-        }
-        .exits("m", &check, &[1])
-        .exits("n", &check, &[1, 1]);
-        let settler = Settler::new(&world, &state);
-        settler.hand(Job::Mac {
-            merge: "m".into(),
-            check: check.clone(),
-            since: now(),
-        });
-        let at_newest = ("n".to_owned(), check.clone());
-        let (kept, took) = std::thread::scope(|scope| {
-            settler.start(scope);
-            world.wait_while(
-                |built| !built.contains(&at_newest),
-                "the revert's comparison at main's newest head",
-            );
-            let began = std::time::Instant::now();
-            let kept = settler.leave(|| (state.settling().len(), state.hold().unwrap_or_default()));
-            let took = began.elapsed();
-            settler.close();
-            (kept, took)
-        });
-        let (kept, hold) = kept;
-        assert!(
-            hold["reverting"] == true && hold.get("revert_again").is_none(),
-            "a hold left mid-comparison doesn't say its revert is unsettled: {hold}"
-        );
-        assert!(
-            took < Duration::from_secs(5),
-            "a net leaving waited {took:?} on a revert's comparison, which lands nothing"
-        );
-        assert_eq!(
-            kept, 1,
-            "the Mac's job a net left mid-comparison wasn't kept for the next build"
-        );
-    }
-
-    #[test]
-    fn a_net_leaving_waits_out_a_comparison_cut_short_twice() {
-        // Each cut starts the comparison over at a new commit, so builds
-        // installed more often than one takes would keep a revert from
-        // ever landing.
-        let state = state("leaves-after-two-cuts");
-        let check = crate::macs::check("s");
-        let mut hold = reverting(&check);
-        hold["bad"] = json!("m");
-        hold["cuts"] = json!(1);
-        state.set_hold(&hold).unwrap();
-        failed_once_on_a_mac(&state, "m", &check);
-        let world = Stand {
-            head: "n".into(),
-            merges: names("m n"),
-            slow: names("n"),
-            ..Stand::default()
-        }
-        .exits("m", &check, &[1])
-        .exits("n", &check, &[1, 1]);
-        let settler = Settler::new(&world, &state);
-        settler.hand(Job::Mac {
-            merge: "m".into(),
-            check: check.clone(),
-            since: now(),
-        });
-        let at_newest = ("n".to_owned(), check.clone());
-        let left_early = std::thread::scope(|scope| {
-            settler.start(scope);
-            world.wait_while(
-                |built| !built.contains(&at_newest),
-                "the revert's comparison at main's newest head",
-            );
-            let leaving = scope.spawn(|| settler.leave(|| ()));
-            std::thread::sleep(Duration::from_millis(500));
-            let left_early = leaving.is_finished();
-            settler.close();
-            left_early
-        });
-        assert!(
-            !left_early,
-            "a net leaving cut short a revert's comparison cut twice before"
-        );
-        assert_eq!(
-            state.hold().unwrap_or_default().get("cuts"),
-            None,
-            "a revert's kept outcome left its count of cuts in the hold"
-        );
-    }
-
-    #[test]
-    fn a_search_whose_revert_a_leave_cut_settles_again() {
-        // A net leaving mid-comparison, or stopped there, keeps the
-        // search's job, with a hold on its test whose revert never landed;
-        // dropping the job as held would leave switches held with no
-        // revert and nobody told.
-        let state = state("search-cut");
-        state.set_hold(&reverting("vm-a")).unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        let settler = Settler::new(&world, &state);
-        settler.hand(search_for("vm-a"));
-        std::thread::scope(|scope| {
-            settler.start(scope);
-            settler.close();
-        });
-        assert_eq!(
-            *world.reverted.lock().unwrap(),
-            names("h"),
-            "a search whose revert a leave cut was dropped as held"
-        );
-        let hold = state.hold().unwrap_or_default();
-        assert!(
-            hold.get("reverting").is_none() && !hold["revert_pr"].is_null(),
-            "the search settled again didn't keep its revert's outcome: {hold}"
-        );
-    }
-
-    #[test]
-    fn a_kept_job_let_go_clears_the_hold_its_revert_left_unsettled() {
-        // A kept search whose test main has listed since is let go
-        // without settling, and the hold its cut revert left would hold
-        // switches with no revert to clear it.
-        let state = state("cut-let-go");
-        state.set_hold(&reverting("vm-a")).unwrap();
-        let world = Stand {
-            head: "n".into(),
-            merges: names("h n"),
-            quarantined: names("vm-a"),
-            ..Stand::default()
-        };
-        let settler = Settler::new(&world, &state);
-        settler.hand(search_for("vm-a"));
-        std::thread::scope(|scope| {
-            settler.start(scope);
-            settler.close();
-        });
-        assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "a search main lists as quarantined reverted"
-        );
-        assert_eq!(
-            state.hold(),
-            None,
-            "a kept job let go left its unsettled revert's hold"
-        );
-    }
-
-    #[test]
-    fn a_hold_whose_revert_is_under_way_is_left_to_its_own_job() {
-        // A forward run's job would take the place of the kept job that
-        // settles the hold, there being one for each test, and a forward
-        // run that fails then lets go of the hold with nothing to revert.
-        let state = state("forward-reverting");
-        state.set_hold(&reverting("vm-a")).unwrap();
-        state.keep_settling("vm-a", &json!({})).unwrap();
-        assert_eq!(
-            forwardable(&state),
-            None,
-            "a hold whose revert is under way was handed a forward run"
-        );
-        assert!(
-            !tried_again_now(&state, &reverting("vm-a")),
-            "a hold whose revert's job is kept was tried again beside it"
-        );
-        state.settled("vm-a").unwrap();
-        assert_eq!(
-            forwardable(&state),
-            None,
-            "a hold whose revert's job is gone was handed a forward run, which can't revert"
-        );
-        assert!(
-            tried_again_now(&state, &reverting("vm-a")),
-            "a hold whose revert's job is gone wasn't tried again, so it would stand for good"
-        );
-        let mut hold = reverting("vm-a");
-        hold.as_object_mut().unwrap().remove("reverting");
-        state.set_hold(&hold).unwrap();
-        assert_eq!(
-            forwardable(&state).as_deref(),
-            Some("vm-a"),
-            "a hold with no revert on main wasn't handed a forward run"
-        );
-    }
-
-    #[test]
-    fn a_revert_is_cut_twice_at_most_and_counted_for_its_own_merge() {
-        let mut was = reverting("vm-a");
-        assert_eq!(
-            cuts_before(None, "vm-a", "h"),
-            0,
-            "a first try counted a cut"
-        );
-        let once = cuts_before(Some(&was), "vm-a", "h");
-        assert!(
-            once == 1 && once < CUTS,
-            "a second try wasn't one cut, to be cut again"
-        );
-        was["cuts"] = json!(once);
-        let twice = cuts_before(Some(&was), "vm-a", "h");
-        assert!(
-            twice == 2 && twice >= CUTS,
-            "a third try wasn't two cuts, to wait"
-        );
-        assert_eq!(
-            (
-                cuts_before(Some(&was), "vm-b", "h"),
-                cuts_before(Some(&was), "vm-a", "g")
-            ),
-            (0, 0),
-            "another test's or merge's cuts were counted"
-        );
-        was.as_object_mut().unwrap().remove("reverting");
-        assert_eq!(
-            cuts_before(Some(&was), "vm-a", "h"),
-            0,
-            "a kept revert's hold counted a cut"
-        );
-    }
-
-    /// A hold on `test` whose revert was begun and never kept.
-    fn reverting(test: &str) -> Value {
-        json!({
-            "test": test, "bad": "h", "bad_pr": 1, "revert_pr": null,
-            "revert_commit": null, "reverting": true, "failed_at": "h", "at": now(),
-        })
-    }
-
-    #[test]
     fn a_build_outside_a_write_lets_no_leaving_net_past_one() {
         let state = state("leaves-after-landing");
         let world = Stand::default();
@@ -6284,8 +5608,9 @@ mod tests {
 
     #[test]
     fn a_write_past_its_builds_lets_no_leaving_net_end() {
-        // After its comparison a revert's write lands, pushing and merging,
-        // and a net ending then would leave it half landed.
+        // A write past its builds lands what it decided, pushing and merging
+        // a quarantine's change, and a net ending then would leave it half
+        // landed.
         let state = state("leaves-while-landing");
         let world = Stand::default();
         let settler = Settler::new(&world, &state);
@@ -6322,7 +5647,7 @@ mod tests {
         // build searched the test again, ten VM runs to 03:21.
         let state = state("leaves-settled");
         state
-            .set_hold(&json!({ "test": "vm-z", "bad": "b", "revert_commit": null }))
+            .set_hold(&json!({ "test": "vm-z", "bad": "b" }))
             .unwrap();
         let world = Stand {
             head: "n".into(),
@@ -6358,6 +5683,72 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_an_older_build_left_mid_revert_is_settled_and_told_again() {
+        // A build from before 7 December held a break while its revert
+        // landed and told it only after. Installed over one, this build
+        // dropped the kept search as already held, and the break was
+        // never told.
+        let state = state("left-mid-revert");
+        state.set_heads("h", "h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "h", "reverting": true }))
+            .unwrap();
+        state
+            .keep_settling(
+                "vm-a",
+                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
+            )
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(
+            blamed(&state),
+            names("h"),
+            "a break held mid-revert by an older build was never told"
+        );
+        let hold = state.hold().unwrap();
+        assert!(
+            hold["test"] == "vm-a" && hold["reverting"].is_null(),
+            "the hold still says a revert is landing: {hold}"
+        );
+    }
+
+    #[test]
+    fn a_search_kept_for_a_test_held_since_is_let_go_unrun() {
+        let state = state("held-since");
+        state.set_heads("h", "h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "h", "since": "s" }))
+            .unwrap();
+        state
+            .keep_settling(
+                "vm-a",
+                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
+            )
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(
+            (world.built(), findings(&state)),
+            (Vec::new(), Vec::new()),
+            "a test held already was searched or told again"
+        );
+        assert!(state.settling().is_empty(), "a job let go is still kept");
+    }
+
+    #[test]
     fn a_search_cut_short_by_a_restart_is_taken_up_again() {
         let state = state("search-taken-up");
         state.set_heads("h", "h").unwrap();
@@ -6375,7 +5766,7 @@ mod tests {
         }
         .exits("h", "vm-a", &[1, 1]);
         assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        assert_eq!(blamed(&state), names("h"));
         assert!(state.settling().is_empty(), "a job settled is still kept");
     }
 
@@ -6423,7 +5814,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m5".into())
         );
-        assert_eq!(*world.reverted.lock().unwrap(), names("m2"));
+        assert_eq!(blamed(&state), names("m2"));
         assert!(
             world.waited_out.lock().unwrap().is_empty(),
             "m2's second run starts beside its first, not after it fails"
@@ -6477,7 +5868,7 @@ mod tests {
         // Searches that share the room each try the least a step does.
         let found = search(&world, &state, "s", "m15", "vm-a", &|| SPLITS).unwrap();
         settle(&world, &state, "s", "m15", found.unwrap()).unwrap();
-        assert_eq!(*world.reverted.lock().unwrap(), names("m11"));
+        assert_eq!(blamed(&state), names("m11"));
         let built = world.built();
         for tried in ["m4", "m8", "m9", "m10", "m11"] {
             assert!(
@@ -6551,7 +5942,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m2".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert!(state.hold().is_none());
         assert_eq!(findings(&state)[0]["kind"], "stalled");
         assert_eq!(
@@ -6577,7 +5968,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m3".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert!(
             !state.hold_file().exists(),
             "nothing is known broken, so a switch isn't held"
@@ -6585,6 +5976,24 @@ mod tests {
         let kept = state.hold().expect("the test is kept to run again");
         assert_eq!(kept["test"], "vm-a");
         assert_eq!(kept["unsettled"], true);
+        // No one merge is known to have made it, so it is said to every
+        // pull request merged since the last green head.
+        let told = told(&state, "failed");
+        assert_eq!(
+            told.len(),
+            1,
+            "a red no search could place wasn't told: {told:?}"
+        );
+        assert_eq!(
+            (
+                &told[0]["owner_pr"],
+                &told[0]["since"],
+                &told[0]["merged_since"]
+            ),
+            (&Value::Null, &json!("s"), &json!([2, 2, 2])),
+            "a red no search could place wasn't told to whoever merged since the last \
+             green: {told:?}"
+        );
     }
 
     #[test]
@@ -6610,8 +6019,8 @@ mod tests {
             Round::Failed("h".into())
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "m1 failed only to build, which says nothing of test_b, so it's reverted for none"
+            blamed(&state).is_empty(),
+            "m1 failed only to build, which says nothing of test_b, so it's blamed for none"
         );
         assert!(
             !state.hold_file().exists(),
@@ -6640,7 +6049,7 @@ mod tests {
     }
 
     #[test]
-    fn a_merge_already_found_fixed_forward_is_not_reverted_when_the_newest_head_cant_say() {
+    fn a_merge_already_found_fixed_forward_is_not_told_when_the_newest_head_cant_say() {
         let state = state("fixed-before-it-was-taken-up");
         state
             .find(&json!({ "kind": "fixed-forward", "test": "vm-a", "commit": "m1" }))
@@ -6677,7 +6086,7 @@ mod tests {
             Round::Failed("m3".into())
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
+            blamed(&state).is_empty(),
             "a split may only have moved a failing case"
         );
         assert!(state.hold().is_none());
@@ -6702,7 +6111,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m2".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert!(state.hold().is_none());
         assert_eq!(findings(&state)[0]["kind"], "failed-before");
     }
@@ -6774,7 +6183,7 @@ mod tests {
             "it searched merges after a base that already failed: {searched:?}"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
+            blamed(&state).is_empty(),
             "a merge was blamed for what failed before it"
         );
         assert!(state.hold().is_none(), "switches were held");
@@ -6812,7 +6221,7 @@ mod tests {
         .exits("m2", "vm-a", &[1, 1]);
         round(&world, &state, "s").unwrap();
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
+            blamed(&state).is_empty(),
             "a merge was blamed for what failed at the base"
         );
         let found = findings(&state);
@@ -6861,7 +6270,7 @@ mod tests {
     }
 
     #[test]
-    fn a_break_main_fixed_before_it_is_settled_holds_and_reverts_nothing() {
+    fn a_break_main_fixed_before_it_is_settled_holds_and_tells_nothing() {
         let state = state("fixed-meanwhile");
         let world = Stand {
             head: "m3".into(),
@@ -6883,14 +6292,14 @@ mod tests {
             state.hold().is_none(),
             "switches were held for a break main's newest head had fixed"
         );
-        assert!(world.reverted.lock().unwrap().is_empty(), "m2 was reverted");
+        assert!(blamed(&state).is_empty(), "m2 was told as a break");
         let found = findings(&state);
         assert_eq!(found[0]["kind"], "fixed-forward");
         assert_eq!(found[0]["fixed_at"], "m4");
     }
 
     #[test]
-    fn main_s_newest_head_is_asked_once_between_a_search_finding_a_merge_and_its_revert() {
+    fn main_s_newest_head_is_asked_once_between_a_search_finding_a_merge_and_its_hold() {
         // Main moves on each time its newest head is asked, as it did on
         // 14 November while each answer took a VM run.
         let state = state("asked-once");
@@ -6917,56 +6326,7 @@ mod tests {
             newest.len() == 2 && newest[0] == newest[1],
             "main's newest head was asked again as soon as it had answered: {newest:?}"
         );
-        assert_eq!(
-            *world.reverted.lock().unwrap(),
-            names("m2"),
-            "m2 wasn't reverted"
-        );
-    }
-
-    #[test]
-    fn a_revert_lands_only_if_its_test_fails_without_it_and_passes_with_it_at_mains_head() {
-        // Main moves on to m4 while the revert's checks run, and its test
-        // is asked about there with and without the revert, never judged
-        // from the main the revert was cut from, as #2783 was.
-        let reverting = |name: &str, newest: &[i32], with: &[i32]| {
-            let state = state(name);
-            let world = Stand {
-                head: "m3".into(),
-                merges: names("m1 m2 m3"),
-                changed: changed("vm-a"),
-                moves_while_reverting: Some("m4".into()),
-                ..Stand::default()
-            }
-            .exits("m2", "vm-a", &[1])
-            .exits("m3", "vm-a", &[1])
-            .exits("m4", "vm-a", newest)
-            .exits("m4+revert", "vm-a", with);
-            round(&world, &state, "s").unwrap();
-            (state, world)
-        };
-        // It passes with the revert too, so only the run without it can
-        // drop the revert.
-        let (state, world) = reverting("revert-needless", &[0], &[0]);
-        assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "the revert landed though main's newest head passes its test"
-        );
-        assert_eq!(state.hold(), None);
-        let (state, world) = reverting("revert-mends-nothing", &[1], &[1]);
-        assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "the revert landed though its test fails with it at main's newest head"
-        );
-        assert_eq!(*world.put_in_quarantine.lock().unwrap(), names("vm-a"));
-        let reasons = world.quarantine_reasons.lock().unwrap().clone();
-        assert!(
-            reasons[0].contains("fails with it reverted too") && !reasons[0].contains("apply"),
-            "a revert that mends nothing is listed as {reasons:?}"
-        );
-        assert_eq!(state.hold(), None, "the listing clears the hold");
-        let (_, world) = reverting("revert-mends", &[1], &[0]);
-        assert_eq!(*world.reverted.lock().unwrap(), names("m2"));
+        assert_eq!(blamed(&state), names("m2"), "m2 wasn't told");
     }
 
     #[test]
@@ -7011,7 +6371,7 @@ mod tests {
             round(&world, &state, "s").unwrap(),
             Round::Failed("m3".into())
         );
-        assert!(world.reverted.lock().unwrap().is_empty());
+        assert_eq!(blamed(&state), Vec::<String>::new());
         assert!(state.hold().is_none());
         let found = findings(&state);
         assert_eq!(found[0]["kind"], "failed-unchanged");
@@ -7020,10 +6380,589 @@ mod tests {
     }
 
     #[test]
-    fn a_test_held_for_a_revert_waits_for_it() {
+    fn a_second_break_is_held_behind_the_first_and_stands_once_it_is_mended() {
+        let state = state("behind");
+        let first = json!({ "test": "vm-a", "bad": "b", "since": "s" });
+        state.set_hold(&first).unwrap();
+        let world = Stand {
+            head: "hh".into(),
+            merges: names("hh"),
+            changed: changed("vm-b"),
+            ..Stand::default()
+        }
+        .exits("hh", "vm-b", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "b").unwrap(),
+            Round::Failed("hh".into())
+        );
+        let hold = state.hold().expect("a second break held no switch");
+        assert_eq!(
+            (
+                &hold["test"],
+                &hold["behind"]["test"],
+                &hold["behind"]["bad"]
+            ),
+            (&json!("vm-a"), &json!("vm-b"), &json!("hh")),
+            "the second break's hold doesn't stand behind the first: {hold}"
+        );
+        // The first is mended; the second is still red, and still held.
+        clear_hold_of(&state, "vm-a", "n", "passes again at n").unwrap();
+        let hold = state
+            .hold()
+            .expect("the second break's hold went with the first");
+        assert!(
+            state.hold_file().exists() && hold["test"] == "vm-b" && hold.get("behind").is_none(),
+            "the second break's hold didn't stand alone once the first was mended: {hold}"
+        );
+        clear_hold_of(&state, "vm-b", "n", "passes again at n").unwrap();
+        assert!(state.hold().is_none(), "a hold outlived both its tests");
+        let mended: Vec<Value> = told(&state, "mended")
+            .iter()
+            .map(|finding| finding["test"].clone())
+            .collect();
+        assert!(
+            mended.len() == 2 && mended.contains(&json!("vm-a")) && mended.contains(&json!("vm-b")),
+            "each test wasn't told as mended once: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_search_that_couldnt_tell_leaves_a_hold_on_another_test_holding_switches() {
+        let state = state("unsettled-behind");
+        let first = json!({ "test": "vm-a", "bad": "b", "since": "s" });
+        state.set_hold(&first).unwrap();
+        let unsettled = json!({ "test": "vm-b", "bad": null, "unsettled": true });
+        hold_on(&state, unsettled.clone()).unwrap();
+        let hold = state.hold().expect("the hold was lost");
+        assert!(
+            state.hold_file().exists() && hold["test"] == "vm-a" && hold["behind"] == unsettled,
+            "a hold that lets switches go on took the place of one that holds them: {hold}"
+        );
+        // The same test held again keeps what stood behind it.
+        hold_on(&state, json!({ "test": "vm-a", "bad": "c" })).unwrap();
+        let hold = state.hold().expect("the hold was lost");
+        assert_eq!(
+            (&hold["bad"], &hold["behind"]),
+            (&json!("c"), &unsettled),
+            "a hold written again for its own test lost what stood behind it: {hold}"
+        );
+        // A second one that lets switches go on goes behind them all.
+        hold_on(&state, json!({ "test": "vm-d", "unsettled": true })).unwrap();
+        let hold = state.hold().expect("the hold was lost");
+        assert_eq!(
+            (
+                &hold["test"],
+                &hold["behind"]["test"],
+                &hold["behind"]["behind"]["test"]
+            ),
+            (&json!("vm-a"), &json!("vm-b"), &json!("vm-d")),
+            "a hold put behind took the place of one already there: {hold}"
+        );
+    }
+
+    /// The tests held, the one a switch reads first, as the hold's file
+    /// nests them.
+    fn held(state: &State) -> Vec<String> {
+        let mut tests = Vec::new();
+        let mut next = state.hold();
+        while let Some(hold) = next {
+            tests.extend(hold["test"].as_str().map(str::to_owned));
+            next = Some(hold["behind"].clone()).filter(Value::is_object);
+        }
+        tests
+    }
+
+    /// Two breaks held at once, vm-b's over vm-a's.
+    fn two_held(state: &State) {
+        state
+            .set_hold(&json!({
+                "test": "vm-b", "bad": "c", "since": "s",
+                "behind": { "test": "vm-a", "bad": "b", "since": "s" },
+            }))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_hold_kept_behind_another_clears_when_its_test_passes_first() {
+        // Whoever broke the first is told first, and may well mend first.
+        // A hold that waited behind for its turn to be looked at stood
+        // again, on a green test, once the other was mended.
+        let state = state("behind-mends-first");
+        two_held(&state);
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-a vm-b"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-b", &[1]);
+        assert_eq!(
+            round(&world, &state, "c").unwrap(),
+            Round::Failed("n".into())
+        );
+        assert_eq!(
+            held(&state),
+            names("vm-b"),
+            "a hold kept behind outlived its test's pass"
+        );
+        assert!(state.hold_file().exists(), "the hold left stops no switch");
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["test"] == "vm-a" && mended[0]["head"] == "n",
+            "a test mended behind another's hold wasn't told as mended: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_test_held_behind_another_that_still_fails_is_searched_no_more() {
+        let state = state("behind-left-be");
+        two_held(&state);
+        let world = Stand {
+            head: "n".into(),
+            merges: names("m n"),
+            changed: changed("vm-a vm-b"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-a", &[1])
+        .exits("n", "vm-b", &[1]);
+        assert_eq!(
+            round(&world, &state, "c").unwrap(),
+            Round::Failed("n".into())
+        );
+        let found: Vec<Value> = findings(&state)
+            .iter()
+            .map(|finding| finding["kind"].clone())
+            .collect();
+        assert!(
+            found.is_empty(),
+            "a test already held was searched and told again: {found:?}"
+        );
+        assert!(
+            world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test already held was listed as quarantined"
+        );
+        assert_eq!(
+            held(&state),
+            names("vm-b vm-a"),
+            "the holds didn't stand as they were"
+        );
+    }
+
+    #[test]
+    fn a_round_taken_up_before_a_holds_break_leaves_the_hold_though_its_test_passes() {
+        // A round that ended unfinished is taken up again at its own
+        // head, while the quick look holds breaks at main's newest. The
+        // test passes at the older head, where its break isn't yet, and
+        // the hold was cleared as mended with main still red. A hold
+        // whose merge no search found is placed by the head it failed at.
+        let found = json!({ "test": "vm-a", "bad": "m", "since": "h", "failed_at": "q" });
+        let unsettled = json!({ "test": "vm-a", "bad": null, "since": "h", "head": "q" });
+        for (name, hold) in [("before-the-break", found), ("before-it-failed", unsettled)] {
+            let state = state(name);
+            state.set_heads("s", "s").unwrap();
+            state.begin("h").unwrap();
+            state.set_hold(&hold).unwrap();
+            let world = Stand {
+                head: "q".into(),
+                merges: names("h m q"),
+                changed: changed("vm-a"),
+                ..Stand::default()
+            }
+            .exits("q", "vm-a", &[1, 1]);
+            assert_eq!(
+                round(&world, &state, "s").unwrap(),
+                Round::Passed("h".into())
+            );
+            assert_eq!(
+                (held(&state), told(&state, "mended")),
+                (names("vm-a"), Vec::new()),
+                "a hold was cleared at a head from before its break: {hold}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_test_not_yet_on_main_at_a_rounds_head_keeps_the_hold_its_break_left() {
+        // The same round, where the held check was added after its head:
+        // it read as gone from main.
+        let state = state("before-the-check");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "q".into(),
+            merges: names("h m q"),
+            changed: changed("vm-a"),
+            missing: vec![("h".into(), "check-c".into())],
+            ..Stand::default()
+        }
+        .exits("q", "check-c", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("check-c"), Vec::new()),
+            "a hold was cleared as gone at a head from before its check was added"
+        );
+    }
+
+    #[test]
+    fn a_held_check_that_passes_at_a_quick_look_has_its_hold_cleared() {
+        // A check the quick look held, then mended by a plain revert,
+        // builds at the next round's head what it built at the round's
+        // base, so no round runs it, and the look that ran it only
+        // counted failures: the hold stood on a green main.
+        let state = state("quick-clears");
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c vm-b"),
+            ..Stand::default()
+        };
+        assert_eq!(quick(&world, &state), Some("r".into()));
+        assert_eq!(
+            held(&state),
+            Vec::<String>::new(),
+            "a held check that passed at a quick look kept its hold"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["test"] == "check-c" && mended[0]["head"] == "r",
+            "a check mended at a quick look wasn't told as mended there: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_held_test_is_run_at_a_newest_head_that_builds_what_the_rounds_head_did() {
+        // The run at main's newest head was skipped where it builds the
+        // test as the round's head did, taken as where it failed. A hold
+        // the quick look made failed elsewhere, and a revert builds the
+        // test as the round's head did. A hold whose merge no search
+        // found names the head it failed at as its `head`.
+        let found = json!({ "test": "vm-z", "bad": "m", "since": "h", "failed_at": "q" });
+        let unsettled = json!({ "test": "vm-z", "bad": null, "since": "h", "head": "q" });
+        for (name, hold) in [
+            ("forward-as-found", found),
+            ("forward-unsettled", unsettled),
+        ] {
+            let state = state(name);
+            state.set_heads("s", "s").unwrap();
+            state.begin("h").unwrap();
+            state.set_hold(&hold).unwrap();
+            let world = Stand {
+                head: "r".into(),
+                merges: names("h m q"),
+                changed: changed("vm-a"),
+                newest_builds_as: Some("h".into()),
+                ..Stand::default()
+            };
+            assert_eq!(
+                round(&world, &state, "s").unwrap(),
+                Round::Passed("h".into())
+            );
+            assert_eq!(
+                held(&state),
+                Vec::<String>::new(),
+                "a held test wasn't run at a head that builds it other than where it failed: \
+                 {hold}"
+            );
+            let mended = told(&state, "mended");
+            assert!(
+                mended.len() == 1 && mended[0]["head"] == "r",
+                "a test mended at main's newest head wasn't told as mended there: {mended:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_check_that_fails_at_a_quick_look_keeps_its_hold() {
+        let state = state("quick-still-red");
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c"),
+            ..Stand::default()
+        }
+        .exits("r", "check-c", &[1, 1]);
+        assert_eq!(quick(&world, &state), Some("r".into()));
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("check-c"), Vec::new()),
+            "a quick look cleared the hold on a check that failed at its head"
+        );
+    }
+
+    #[test]
+    fn a_quick_look_leaves_a_hold_whose_break_git_cant_place() {
+        let state = state("quick-unplaced");
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "gone", "since": "h" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c"),
+            unplaced: names("gone"),
+            ..Stand::default()
+        };
+        assert_eq!(quick(&world, &state), Some("r".into()));
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("check-c"), Vec::new()),
+            "a quick look cleared a hold where git couldn't say its head holds the break"
+        );
+    }
+
+    #[test]
+    fn a_hold_stands_where_no_builder_says_whether_main_has_its_test() {
+        let state = state("unasked");
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            unasked: vec![("h".into(), "check-c".into())],
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("check-c"), Vec::new()),
+            "a hold was cleared as gone where nothing said its test was"
+        );
+    }
+
+    #[test]
+    fn a_hold_stands_and_says_so_where_git_cant_place_its_break() {
+        let state = state("unplaced");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "gone", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            unplaced: names("gone"),
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("vm-a"), Vec::new()),
+            "a hold was cleared where git couldn't say the head holds its break"
+        );
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains("the hold on vm-a stands at h") && log.contains("bad revision 'gone'"),
+            "a hold left for what git couldn't say was left with nothing said: {log}"
+        );
+    }
+
+    /// A state whose findings can't be written, a file standing where
+    /// their folder would.
+    fn tells_nothing(name: &str) -> Scratch {
+        let state = state(name);
+        let findings = state.root.join("findings");
+        let _ = fs::remove_dir_all(&findings);
+        fs::write(&findings, "").unwrap();
+        state
+    }
+
+    #[test]
+    fn a_break_that_cant_be_told_is_not_held() {
+        // The finding is written before the hold: a net stopped between
+        // the two settles the break again, where a hold with no finding
+        // would end the search as settled with nobody told.
+        let state = tells_nothing("told-first");
+        let world = Stand {
+            head: "ccc".into(),
+            merges: names("a bb ccc"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("bb", "vm-a", &[1])
+        .exits("ccc", "vm-a", &[1]);
+        assert!(
+            round(&world, &state, "s").is_err(),
+            "a finding that couldn't be written was no error"
+        );
+        assert_eq!(state.hold(), None, "a break was held before it was told");
+    }
+
+    #[test]
+    fn a_mend_that_cant_be_told_leaves_the_hold() {
+        let state = tells_nothing("mended-first");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        };
+        assert!(
+            round(&world, &state, "s").is_err(),
+            "a finding that couldn't be written was no error"
+        );
+        assert_eq!(
+            held(&state),
+            names("vm-a"),
+            "a hold was cleared before its mend was told"
+        );
+    }
+
+    #[test]
+    fn a_break_the_machine_already_runs_leaves_another_holding_switches() {
+        // A hold that lets switches through must never take the place of
+        // one that stops them: switches would go on to the first break.
+        let state = state("already-runs-behind");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        hold_on(
+            &state,
+            json!({ "test": "vm-b", "bad": "c", "already_runs": true }),
+        )
+        .unwrap();
+        assert!(
+            state.hold_file().exists() && held(&state) == names("vm-a vm-b"),
+            "a hold the machine already runs took the place of one that stops switches: {:?}",
+            state.hold()
+        );
+    }
+
+    #[test]
+    fn a_merge_held_behind_that_the_machine_comes_to_run_is_let_through_alone() {
+        let state = state("comes-to-run-behind");
+        state
+            .set_hold(&json!({
+                "test": "vm-a", "bad": "b",
+                "behind": { "test": "vm-b", "bad": "c" },
+            }))
+            .unwrap();
+        let world = Stand {
+            running: names("c"),
+            ..Stand::default()
+        };
+        running::let_through_once_it_runs(&world, &state).unwrap();
+        let hold = state.hold().expect("the hold was lost");
+        assert!(
+            state.hold_file().exists()
+                && hold["test"] == "vm-a"
+                && hold["already_runs"] != true
+                && hold["behind"]["already_runs"] == true,
+            "a merge held behind that the machine runs wasn't let through alone: {hold}"
+        );
+    }
+
+    #[test]
+    fn a_hold_let_through_leaves_the_one_behind_it_stopping_switches() {
+        let world = Stand {
+            running: names("b"),
+            ..Stand::default()
+        };
+        let state = state("comes-to-run-the-top");
+        state
+            .set_hold(&json!({
+                "test": "vm-a", "bad": "b",
+                "behind": { "test": "vm-b", "bad": "c" },
+            }))
+            .unwrap();
+        running::let_through_once_it_runs(&world, &state).unwrap();
+        assert!(
+            state.hold_file().exists() && held(&state) == names("vm-b vm-a"),
+            "a hold let through left one behind it stopping no switch: {:?}",
+            state.hold()
+        );
+    }
+
+    #[test]
+    fn a_hold_whose_test_main_no_longer_has_is_cleared() {
+        // Nothing mends a hold but its test passing, and a break mended by
+        // removing, renaming or splitting the test, or by listing it as
+        // quarantined, never passes: it held switches for good.
+        let state = state("held-test-gone");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-b"),
+            missing: vec![("n".into(), "vm-a".into())],
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "b").unwrap(),
+            Round::Passed("n".into())
+        );
+        assert!(
+            state.hold().is_none(),
+            "a hold stands on a test main no longer has"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["how"] == "is gone from main at n",
+            "a hold cleared for a test that is gone didn't say so: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_hold_whose_test_main_lists_whole_is_cleared() {
+        let state = state("held-test-listed");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-a"),
+            quarantined: names("vm-a"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-a", &[1]);
+        round(&world, &state, "b").unwrap();
+        assert!(
+            state.hold().is_none(),
+            "a hold stands on a test main lists as quarantined"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["how"] == "is listed as quarantined at n",
+            "a hold cleared for a listed test didn't say so: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_held_test_that_still_fails_keeps_its_hold_and_is_told_no_more() {
         let state = state("pending");
         state
-            .set_hold(&json!({ "test": "vm-a", "bad": "b", "revert_pr": 9, "revert_commit": "r" }))
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
             .unwrap();
         let world = Stand {
             head: "h".into(),
@@ -7034,136 +6973,30 @@ mod tests {
         .exits("h", "vm-a", &[1]);
         assert_eq!(
             round(&world, &state, "s").unwrap(),
-            Round::Passed("h".into())
-        );
-        assert_eq!(world.built(), vec![("h".into(), "vm-b".into())]);
-        assert!(state.hold().is_some(), "the hold waits for the revert");
-        assert!(world.reverted.lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_revert_paused_while_its_checks_ran_lands_only_once_the_pause_is_lifted() {
-        // 10 November's case: the net was paused while it checked the
-        // revert of #2809, and merged it two minutes later.
-        let state = state("revert-paused");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            paused_while_reverting: Some("a fix forward is near".into()),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1])
-        .exits("h+revert", "vm-a", &[0]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
+            Round::Failed("h".into()),
+            "a head its held test fails at was taken as green"
         );
         assert!(
-            world.reverted.lock().unwrap().is_empty(),
-            "the revert landed while the net was paused"
+            world.built().contains(&("h".into(), "vm-b".into())),
+            "the round's other test didn't run behind the held one"
         );
         assert_eq!(
-            *world.put_in_quarantine.lock().unwrap(),
-            Vec::<String>::new()
-        );
-        let hold = state.hold().unwrap();
-        assert_eq!(hold["revert_again"], true, "{hold}");
-
-        // Still paused, the next round starts nothing; lifted, it lands.
-        state.set_heads("s", "s").unwrap();
-        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
-        assert_eq!(*world.reverted.lock().unwrap(), Vec::<String>::new());
-        *world.paused.lock().unwrap() = None;
-        let world = Stand {
-            paused_while_reverting: None,
-            ..world
-        };
-        round(&world, &state, "s").unwrap();
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
-    }
-
-    #[test]
-    fn a_revert_no_builder_checked_is_tried_again_next_round() {
-        let state = state("revert-again");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            unchecked_reverts: Mutex::new(1),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Failed("h".into())
-        );
-        let hold = state.hold().unwrap();
-        assert_eq!(hold["revert_again"], true, "{hold}");
-        assert!(world.reverted.lock().unwrap().is_empty());
-
-        // The next round, with a builder back, lands it before anything else.
-        state.set_heads("s", "s").unwrap();
-        round(&world, &state, "s").unwrap();
-        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
-        let hold = state.hold().unwrap();
-        assert_eq!(hold["revert_commit"], "revert", "{hold}");
-        assert_eq!(hold["revert_again"], false, "{hold}");
-    }
-
-    #[test]
-    fn a_revert_main_moved_under_is_tried_again_rather_than_quarantined() {
-        let state = state("revert-moved-under");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            moved_under_reverts: Mutex::new(1),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        round(&world, &state, "s").unwrap();
-        let hold = state.hold().expect("the refused revert left no hold");
-        assert_eq!(
-            hold["revert_again"], true,
-            "a revert refused as main moved wasn't kept to try again: {hold}"
+            state.hold().map(|hold| hold["test"].clone()),
+            Some(json!("vm-a")),
+            "a held test that fails at the new head too lost its hold"
         );
         assert!(
-            world.put_in_quarantine.lock().unwrap().is_empty(),
-            "a revert refused as main moved was quarantined instead"
-        );
-
-        state.set_heads("s", "s").unwrap();
-        round(&world, &state, "s").unwrap();
-        assert_eq!(
-            *world.reverted.lock().unwrap(),
-            names("h"),
-            "the revert wasn't landed the round after main moved under it"
+            findings(&state).is_empty(),
+            "a break told already was told again, or as mended: {:?}",
+            findings(&state)
         );
     }
 
     #[test]
-    fn a_revert_that_wont_apply_is_not_tried_again() {
-        let state = state("revert-not-again");
-        state
-            .set_hold(&json!({ "test": "vm-a", "bad": "b", "revert_pr": null }))
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("b h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
-        round(&world, &state, "s").unwrap();
-        assert!(world.reverted.lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_test_fixed_forward_clears_a_hold_with_no_revert() {
+    fn a_test_fixed_forward_clears_its_hold() {
         let state = state("forward");
         state
-            .set_hold(&json!({ "test": "vm-a", "bad": "b", "revert_pr": null }))
+            .set_hold(&json!({ "test": "vm-a", "bad": "b" }))
             .unwrap();
         let world = Stand {
             head: "h".into(),
@@ -7184,7 +7017,7 @@ mod tests {
         state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
         state
-            .set_hold(&json!({ "test": "vm-z", "bad": "b", "revert_commit": null }))
+            .set_hold(&json!({ "test": "vm-z", "bad": "b" }))
             .unwrap();
         let world = Stand {
             head: "n".into(),
@@ -7202,6 +7035,44 @@ mod tests {
             world.built()
         );
         assert!(state.hold().is_none());
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["head"] == "n",
+            "a test mended at main's newest head was told as mended elsewhere: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn each_held_test_is_run_at_main_s_newest_head_while_a_round_runs() {
+        // Only the first held test was run there in a draft of this: the
+        // one behind it, mended first, kept its hold until the next round.
+        let state = state("forward-each");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({
+                "test": "vm-y", "bad": "b", "since": "s",
+                "behind": { "test": "vm-z", "bad": "b", "since": "s" },
+            }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("b h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        let built = world.built();
+        assert!(
+            built.contains(&("n".into(), "vm-y".into()))
+                && built.contains(&("n".into(), "vm-z".into())),
+            "a held test wasn't run at main's newest head: {built:?}"
+        );
+        assert_eq!(held(&state), Vec::<String>::new());
+        assert_eq!(told(&state, "mended").len(), 2);
     }
 
     #[test]
@@ -7213,7 +7084,7 @@ mod tests {
         state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
         state
-            .set_hold(&json!({ "test": "vm-z", "bad": "b", "revert_commit": null }))
+            .set_hold(&json!({ "test": "vm-z", "bad": "b" }))
             .unwrap();
         let world = Stand {
             head: "n".into(),
@@ -7258,7 +7129,7 @@ mod tests {
     fn a_held_test_runs_first_and_its_pass_clears_the_hold_at_once() {
         let state = state("first");
         state
-            .set_hold(&json!({ "test": "vm-z", "bad": "b", "revert_pr": null }))
+            .set_hold(&json!({ "test": "vm-z", "bad": "b" }))
             .unwrap();
         let world = Stand {
             head: "h".into(),

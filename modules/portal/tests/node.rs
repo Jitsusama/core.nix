@@ -160,8 +160,9 @@ fn a_session_the_node_refuses_to_say_is_said_refused_with_its_own_words() {
     );
     let said = refused.json(false).to_string();
     assert!(
-        said.contains("refused to say session s1") && said.contains("not yours to read"),
-        "the refusal doesn't carry the node's own words: {said}"
+        said.contains("refused to say session s1")
+            && said.contains("it answered: not yours to read\""),
+        "the refusal doesn't carry the node's own words, and only them: {said}"
     );
 }
 

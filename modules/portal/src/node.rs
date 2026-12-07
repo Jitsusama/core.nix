@@ -221,7 +221,7 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
                 Exit::Refused,
                 format!("the node refused to say session {id}"),
             )
-            .because(format!("it answered: {refused}"))
+            .because(format!("it answered: {}", reason(&refused)))
             .try_this("mycelium sessions")
         })?
         .ok_or_else(|| {
@@ -229,6 +229,21 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
                 .because(format!("it answered nothing for session {id}"))
                 .try_this("mycelium sessions")
         })
+}
+
+/// Why the node refused, in the words Joel reads in the window held:
+/// its message, as the daemons' interface gives an error one
+/// (docs/daemons.md), or an error that is only words, else its code,
+/// and never the error's JSON. Words that say nothing are passed
+/// over for the next that do, so the window never reads "it
+/// answered:" with nothing after it.
+fn reason(refused: &Value) -> &str {
+    [refused.get("message"), Some(refused), refused.get("code")]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|words| !words.trim().is_empty())
+        .unwrap_or("no reason")
 }
 
 #[cfg(test)]
@@ -243,6 +258,25 @@ mod tests {
             realm: realm.map(str::to_owned),
             runtime: Some(PathBuf::from("/run/user/1000")),
             state: None,
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_said_by_its_message_its_words_or_its_code_and_never_its_json() {
+        for (refused, said) in [
+            (
+                json!({"code": "refused", "message": "not yours to read"}),
+                "not yours to read",
+            ),
+            (json!("the node is starting"), "the node is starting"),
+            (json!({"code": "unknown-kind"}), "unknown-kind"),
+            (json!({"detail": [1, 2]}), "no reason"),
+            // Words that say nothing aren't the reason.
+            (json!({"code": "refused", "message": ""}), "refused"),
+            (json!({"code": " ", "message": " "}), "no reason"),
+            (json!(""), "no reason"),
+        ] {
+            assert_eq!(reason(&refused), said, "the reason for {refused}");
         }
     }
 

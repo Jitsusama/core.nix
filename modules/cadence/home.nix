@@ -83,8 +83,8 @@
 # whether last hour's moved, and keeps the card in hour.txt, sent to no
 # session: each owner is asked only its own lines. Its
 # Queues section reads each queue's wait over the day from the queue's own
-# record (the priority workflow's outcomes, nix-offload's sends, the merge
-# train's landings) against a target for its p90, with its flow beside it,
+# record (the priority workflow's outcomes, nix-offload's sends) against
+# a target for its p90, with its flow beside it,
 # and asks the owner of the worst one for its next change once a day.
 # It also reads what the sessions met on their way out: the model calls
 # pi made and how they ended, from the tail of each session's log; the
@@ -381,8 +381,16 @@ in
         The file its keeper writes the counts of open work into: the plan
         items, and the person's asks, left open on quests no live session
         carries. The hourly card shows each as a line it never judges,
-        and says the counts unread when the file is missing, torn or more
-        than two hours old. Left unset, the card shows neither. Only
+        and a third saying whether the counts were read. When the file
+        is missing, torn, more than two hours old or names no count of
+        open work, the third is past its target and asks its owner, the
+        orchestrator unless an owner line for `hour:open-work-unread`
+        names another. That ask names the file and the stop it tells
+        of, closes the hour the counts are read again, and is asked
+        anew at the next stop. Left unset, the card shows none of
+        them, and an ask left open closes at the next hour; unset after
+        it was set, the card's count of red lines falling goes unjudged
+        for a week, one measure fewer being made than a week back. Only
         letters, digits and `._/+-` are taken, since the unit's line is
         read by systemd, which gives other marks a meaning.
       '';
