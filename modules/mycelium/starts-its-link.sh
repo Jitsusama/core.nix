@@ -186,8 +186,9 @@ if [ -L "$links/mycelium.was" ]; then
 			# its trial, whatever it names: a node takes it away as a
 			# trial ends either way, so none is live once the link is
 			# back, and the node gone back to may be from before the
-			# word. It goes while the trial's files stand, so a start cut
-			# short after it comes here again as a point-back cut short.
+			# word. A start cut short between the two is finished by
+			# the next either way: as a point-back cut short while the
+			# trial's files stand, or by the sweep below once they went.
 			rm -f -- "$links/mycelium.onward" ||
 				couldnt "take away the word that the build was to go onward"
 			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
@@ -212,9 +213,24 @@ else
 	# first start pointed back. A word that a build was to go onward,
 	# left by a node from before the word or by a hand going back, would
 	# have a later take of the build it names read as asking a passing
-	# it never asked; a node lays the word only with its trial.
-	rm -f -- "$links/mycelium.started" || couldnt "take away a count left with no trial"
-	rm -f -- "$links/mycelium.onward" || couldnt "take away a word left with no trial"
+	# it never asked; a node lays the word only with its trial, and
+	# before the trial's own file, so none is live here. Each is said as
+	# it goes, since taking it away changes what a later take does. A
+	# word left while a node runs on is this script's only at that
+	# node's next start: a node that knows the word takes any away as
+	# it takes a build, and one from before the word can't.
+	for left in count:mycelium.started word:mycelium.onward; do
+		what=${left%%:*}
+		file=$links/${left#*:}
+		if [ -L "$file" ] || [ -e "$file" ]; then
+			named=$(names "$file")
+			if rm -f -- "$file"; then
+				echo "starts-its-link: a $what left with no trial${named:+, naming $named,} is taken away" >&2
+			else
+				couldnt "take away a $what left with no trial, at $file"
+			fi
+		fi
+	done
 fi
 
 program=$own/bin/mycelium
