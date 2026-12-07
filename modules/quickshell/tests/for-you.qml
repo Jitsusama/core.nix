@@ -1284,7 +1284,7 @@ QtObject {
                 Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"])], [false, false]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
-                Gone.holdsOnly(out, "passwords:breached", ["Change Passwords"])],
+                Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],
             [false, false, false]);
         expect("he took one out only once he has", [Gone.anyHeld(out), Gone.anyHeld(folded)],
             [false, true]);

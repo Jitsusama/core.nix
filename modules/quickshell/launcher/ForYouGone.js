@@ -134,8 +134,15 @@ function heldThen(gone, key) {
 // Whether a row holding `names` is out: it holds something, and nothing
 // that wasn't there when he took it out.
 function holdsOnly(gone, key, names) {
-    const then = heldThen(gone, key);
+    const then = holdsRows(key) ? heldThen(gone, key) : null;
     return then !== null && names.length > 0 && names.every(name => then.includes(name));
+}
+
+// Whether a key is a row's that holds rows, which alone is kept by the
+// names it held: a given row's record, in the same file, says its own
+// words, which read as names too.
+function holdsRows(key) {
+    return String(key).startsWith(HELD);
 }
 
 // Those taken out with the row `key`, holding `names`, taken out too.
@@ -151,7 +158,7 @@ function heldStanding(gone, held) {
     const next = {};
     for (const key of Object.keys(gone ?? {})) {
         const names = held?.[key] ?? [];
-        if (!key.startsWith(HELD) || names.length === 0 || holdsOnly(gone, key, names)) {
+        if (!holdsRows(key) || names.length === 0 || holdsOnly(gone, key, names)) {
             next[key] = gone[key];
         }
     }
@@ -161,7 +168,7 @@ function heldStanding(gone, held) {
 // Whether he took any row that holds rows out, so nothing is asked of
 // what each holds while he took none.
 function anyHeld(gone) {
-    return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
+    return Object.keys(gone ?? {}).some(holdsRows);
 }
 
 // The names of everything inside the rows taken out, each true, given

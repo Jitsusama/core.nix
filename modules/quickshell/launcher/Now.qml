@@ -2829,8 +2829,20 @@ Provider {
         const gone = givenGone;
         if (!ForYouGone.anyHeld(gone))
             return bands;
-        return ForYouGone.shown(bands, ForYouGone.hiddenBy(gone, heldIn(bands, gone)));
+        // The same bands while they and what's left out are the same: with
+        // Agents out this reads the session behind every item, so every
+        // session's move asks it again, and one that changes neither must
+        // reach nothing that reads the bands, as with nothing out.
+        const hidden = ForYouGone.hiddenBy(gone, heldIn(bands, gone));
+        const said = Object.keys(hidden).sort().join("\u241f");
+        if (shownKept.bands !== bands || shownKept.said !== said) {
+            shownKept.bands = bands;
+            shownKept.said = said;
+            shownKept.shown = ForYouGone.shown(bands, hidden);
+        }
+        return shownKept.shown;
     }
+    readonly property var shownKept: ({ bands: null, said: "", shown: null })
     // The names of what each row that holds rows holds, by its key, as
     // `bands` stand: To Look At, To Try and To Read their bands, and Agents
     // every item with a cell behind it (cellRows). Agents' is read only
