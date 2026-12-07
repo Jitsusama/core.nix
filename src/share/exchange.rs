@@ -7357,7 +7357,15 @@ impl Exchange {
     /// more. Where that end is this one, nothing else has it settle
     /// them while the link stands. It is heard as that end's Holds
     /// is, by every rule one said then would be, what it asks for
-    /// said with the look.
+    /// said with the look. One whose file is asked of the other end
+    /// is kept on unheard while that ask is out: heard then, it would
+    /// have the file asked from its start a second time, unless
+    /// pieces of it cross already under the hash said. So is one
+    /// whose file waits its turn to be asked, which hearing it would
+    /// only queue again. Either is heard at the first look that
+    /// finds no ask of its file out or waiting, and asks again, from
+    /// the file's start, only where the ask went unanswered or its
+    /// answer couldn't be taken.
     fn hears_beside_again(&mut self, id: &str) {
         let Some(apart) = self.apart_beside.get_mut(id) else {
             return;
@@ -7365,7 +7373,12 @@ impl Exchange {
         let Ok(ledger) = self.places.ledgers().look(id) else {
             return;
         };
-        let held = |key: &String| ledger.files.contains_key(key);
+        let (queued, wanted) = (self.to_want.get(id), &self.wanted);
+        let asked = |key: &String| {
+            queued.is_some_and(|queued| queued.contains(key))
+                || wanted.contains_key(&(id.to_owned(), key.clone()))
+        };
+        let held = |key: &String| ledger.files.contains_key(key) && !asked(key);
         let files: BTreeMap<String, State> = apart
             .iter()
             .filter(|(key, _)| held(key))
@@ -7400,9 +7413,10 @@ impl Exchange {
     /// machine holds the file no longer, so what is heard again of
     /// one is what it last said ([`Self::hears_beside_again`]). Of
     /// one this machine holds again by now nothing is kept on: this
-    /// word of it is settled as it is heard, and the same word heard
-    /// again at the next look would ask a second time for a file
-    /// whose ask is out.
+    /// word of it is settled as it is heard, as any file's is. One
+    /// written here that no look has taken in is kept on, being held
+    /// by the ledger only once this word is heard, and is heard again
+    /// once no ask of it is out.
     fn said_anew_beside(&mut self, id: &str, files: &BTreeMap<String, State>) {
         let Some(apart) = self.apart_beside.get_mut(id) else {
             return;
@@ -10132,8 +10146,9 @@ impl Exchange {
     /// other ask in that time either, and asks for the next of each
     /// quest's in its place. One given up is still waited on, and asked
     /// again only as the other end next says it holds it, as an ask
-    /// unanswered always was, or as its pieces are dropped to make room
-    /// ([`Self::room_for`]).
+    /// unanswered always was, as its pieces are dropped to make room
+    /// ([`Self::room_for`]), or as a word kept of it is heard again
+    /// ([`Self::hears_beside_again`]).
     fn ask_in_turn(&mut self) -> Vec<Say> {
         self.ask_in_turn_at(Instant::now())
     }
