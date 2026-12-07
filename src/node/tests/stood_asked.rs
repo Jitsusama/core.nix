@@ -3,6 +3,7 @@
 //! proved, how often its node started on it, the sessions it held
 //! through it, and the build it went back from.
 
+use super::carried::{asks_to_carry, carried, handed, heard, node, said};
 use super::*;
 use crate::take::started::{Started, settle, started};
 
@@ -351,4 +352,165 @@ async fn a_room_that_went_back_says_the_build_it_went_back_from_and_no_take_of_t
     drop(stop);
     let stopped = node.await.expect("the node runs to its end");
     assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
+// HBZALA 387e78cd, 7 December 2026: why a room went back holds what
+// its health check printed, and that leaves the room to any machine
+// a key proved. So it is bounded as it is kept: so many characters,
+// and none of them one that moves a terminal.
+#[tokio::test]
+async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_control_character() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (first, second) = skiff_holding_two(&socket);
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    let (given, was) = on_trial(&socket, &second, false).await;
+    // What it keeps holds the ids of sessions, so it is the node's
+    // own account's alone to read, whatever stands above it.
+    let kept = fs::metadata(given.links.join("mycelium.stood")).expect("what it keeps");
+    assert_eq!(
+        PermissionsExt::mode(&kept.permissions()) & 0o777,
+        0o600,
+        "its record is its own account's alone"
+    );
+    let printed = format!("no\nsocket\u{1b}[2J{}", "é".repeat(5000));
+    let ended = settle(&given, &was, async { Err(printed) }).await;
+    assert_eq!(ended.ended, "pointed back", "its health fails: {ended:?}");
+    runs(&socket, &first);
+    assert_eq!(started(&given), Started::Standing);
+    let said = stood(&socket).await;
+    assert_eq!(
+        said["went_back"]["why"],
+        json!(format!(
+            "its health failed: no socket [2J{}",
+            "é".repeat(600 - 32)
+        )),
+        "its first six hundred characters, a space for each control character: {said}"
+    );
+    drop(stop);
+    let stopped = node.await.expect("the node runs to its end");
+    assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
+// A record is the node's to write, yet it is read from a file, and
+// what it holds is said to other machines. One a hand left, with a
+// word in it shaped as no node writes it, is believed in nothing.
+#[tokio::test]
+async fn a_record_with_a_word_shaped_as_no_node_writes_it_is_believed_in_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (first, second) = skiff_holding_two(&socket);
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    let given = builds_of(&socket);
+    let whole = json!({"path": second, "commit": commit('2'), "took": "2026-12-07T05:00:00Z",
+        "passed_on": false, "before": ["one", "two"], "starts": 1, "proved": null,
+        "kept": null, "back": {"at": "2026-12-07T05:00:09Z", "why": "its health failed"}});
+    let kept = given.links.join("mycelium.stood");
+    fs::create_dir_all(&given.links).expect("its links");
+    fs::write(&kept, whole.to_string()).expect("a record as a node writes one");
+    let said = stood(&socket).await;
+    assert_eq!(
+        (&said["path"], &said["went_back"]["from"]),
+        (&json!(first), &json!(second)),
+        "one whole is believed: {said}"
+    );
+    for (word, shaped) in [
+        ("/back/why", json!("x".repeat(601))),
+        ("/back/why", json!("its health\nfailed")),
+        ("/back/at", json!("2026-12-07T05:00:09.5Z")),
+        ("/back/at", json!("yesterday")),
+        ("/took", json!("2026-12-07 05:00:00Z")),
+        ("/proved", json!("\u{1b}[2J")),
+        ("/commit", json!("2".repeat(41))),
+        ("/commit", json!("G".repeat(40))),
+        ("/path", json!(format!("{}\n", second.display()))),
+        ("/path", json!(format!("/{}", "p".repeat(4096)))),
+    ] {
+        let mut left = whole.clone();
+        *left.pointer_mut(word).expect("a word of it") = shaped.clone();
+        fs::write(&kept, left.to_string()).expect("a record a hand left");
+        let said = stood(&socket).await;
+        assert_eq!(
+            (&said["path"], &said["went_back"], &said["took"]),
+            (&json!(first), &Value::Null, &Value::Null),
+            "{word} as {shaped}: the build it runs, and nothing of the record: {said}"
+        );
+    }
+    drop(stop);
+    let stopped = node.await.expect("the node runs to its end");
+    assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
+// KP0L6A 46da9b43, 7 December 2026: how a room's take went is asked
+// of it over the link the asking machine dialled, whose end here is
+// the build of the day it connected.
+#[tokio::test]
+async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_it_carries_that() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let older = json!({"Carry": {"machine": "tern", "reopens": true, "takes": true}});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let of_tern = json!({"Stood": {"machine": "tern"}});
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
+        refused = asks_to_carry(&shared, &of_tern) => refused,
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": "tern's link here is too old to carry how a take went"}),
+        "the node answers the ask itself, and writes the link nothing"
+    );
+    // Another machine's link says it carries that, and is handed it;
+    // what that machine answers is what the asker hears, word for word.
+    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stood": true}});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let asked = json!({"Stood": {"machine": "wren"}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
+    assert_eq!(
+        handed(&mut lines, &mut asking).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "a link that says it carries how a take went is handed the ask"
+    );
+    let went = json!({"Ok": {"Stood": {"machine": "wren", "at": "2026-12-07T06:20:00Z",
+        "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium",
+        "commit": "2".repeat(40), "revision": 1_796_609_999_u64,
+        "since": "2026-12-07T06:00:00Z", "took": "2026-12-07T05:59:58Z", "passed_on": true,
+        "proved": "2026-12-07T06:00:09Z", "restarts": 0, "went_back": null, "before": 2,
+        "now": 2, "lender": "tern", "kept": true}}});
+    said(&mut writing, &json!({"ask": 0, "reply": went.clone()})).await;
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, asking).await,
+        Ok(went),
+        "and its asker hears what the room said of itself"
+    );
+    // Council 000152: whoever gathers the rooms' words tells them
+    // apart by the name each says, so a room that answers under
+    // another's name is passed on in nothing.
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
+    assert_eq!(
+        handed(&mut lines, &mut asking).await,
+        json!({"ask": 1, "asked": "Stood"}),
+        "asked again"
+    );
+    let as_tern = json!({"Ok": {"Stood": {"machine": "tern", "at": "2026-12-07T06:20:00Z",
+        "path": null, "commit": null, "revision": null, "since": "2026-12-07T06:00:00Z",
+        "took": null, "passed_on": null, "proved": null, "restarts": null,
+        "went_back": null, "before": null, "now": 0, "lender": null, "kept": null}}});
+    said(&mut writing, &json!({"ask": 1, "reply": as_tern})).await;
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, asking).await,
+        Ok(
+            json!({"Err": "wren answered how its take went under another machine's name, so \
+            nothing of what it said is passed on"})
+        ),
+        "an answer that says it is tern's is not wren's word"
+    );
+    // A machine no link reaches is said as that, and as no room's word.
+    let of_heron = json!({"Stood": {"machine": "heron"}});
+    assert_eq!(
+        asks_to_carry(&shared, &of_heron).await,
+        json!({"Err": "no link reaches heron now"}),
+        "and nothing that reads as a room"
+    );
 }

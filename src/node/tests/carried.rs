@@ -8,7 +8,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::*;
 
 /// A node of the realm `work` on skiff, sharing and serving nothing.
-fn node(dir: &Path) -> Shared<Memory> {
+pub(super) fn node(dir: &Path) -> Shared<Memory> {
     let membership = Realm {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
@@ -120,7 +120,7 @@ pub(in crate::node) fn ends_link(shared: &Shared<Memory>, machine: &str) -> Shar
 
 /// What the node answers a process that asks to carry as `carry`
 /// says, read as `shared` reads who asks.
-async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
+pub(super) async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(serve(nodes, shared.clone()));
     let (reading, mut writing) = ours.into_split();
@@ -132,7 +132,7 @@ async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
 /// A link's end of a `Carry` connection to `shared`'s node, opened
 /// saying `carry` by the end of the link with the machine it names,
 /// once the node has said it carries.
-async fn carried(
+pub(super) async fn carried(
     shared: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
@@ -148,7 +148,7 @@ async fn carried(
 }
 
 /// Writes `line` to the node, as the link does.
-async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
+pub(super) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
     let line = format!("{line}\n");
     writing
         .write_all(line.as_bytes())
@@ -157,7 +157,7 @@ async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
 }
 
 /// The next line the node hands the link.
-async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(super) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let line = tokio::time::timeout(PATIENCE, lines.next_line())
         .await
         .expect("the node says it in time")
@@ -168,7 +168,7 @@ async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
 
 /// The line the link hears while `asking` waits on it, failing where
 /// `asking` is answered with the link handed nothing.
-async fn handed<T: std::fmt::Debug>(
+pub(super) async fn handed<T: std::fmt::Debug>(
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     asking: &mut (impl Future<Output = T> + Unpin),
 ) -> Value {
@@ -749,56 +749,4 @@ async fn a_carry_is_taken_while_the_claim_is_held_as_a_link_takes_it() {
     drop(claim);
     let answer = asks_to_carry(&terns, &carry_tern()).await;
     assert!(unheld(&answer), "with the claim let go: {answer}");
-}
-
-// KP0L6A 46da9b43, 7 December 2026: how a room's take went is asked
-// of it over the link the asking machine dialled, whose end here is
-// the build of the day it connected.
-#[tokio::test]
-async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_it_carries_that() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = node(dir.path());
-    let older = json!({"Carry": {"machine": "tern", "reopens": true, "takes": true}});
-    let (mut lines, _writing) = carried(&shared, &older).await;
-    let of_tern = json!({"Stood": {"machine": "tern"}});
-    let refused = tokio::select! {
-        biased;
-        handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
-        refused = asks_to_carry(&shared, &of_tern) => refused,
-    };
-    assert_eq!(
-        refused,
-        json!({"Err": "tern's link here is too old to carry how a take went"}),
-        "the node answers the ask itself, and writes the link nothing"
-    );
-    // Another machine's link says it carries that, and is handed it;
-    // what that machine answers is what the asker hears, word for word.
-    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stood": true}});
-    let (mut lines, mut writing) = carried(&shared, &newer).await;
-    let asked = json!({"Stood": {"machine": "wren"}});
-    let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
-    assert_eq!(
-        handed(&mut lines, &mut asking).await,
-        json!({"ask": 0, "asked": "Stood"}),
-        "a link that says it carries how a take went is handed the ask"
-    );
-    let went = json!({"Ok": {"Stood": {"machine": "wren", "at": "2026-12-07T06:20:00Z",
-        "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium",
-        "commit": "2".repeat(40), "revision": 1_796_609_999_u64,
-        "since": "2026-12-07T06:00:00Z", "took": "2026-12-07T05:59:58Z", "passed_on": true,
-        "proved": "2026-12-07T06:00:09Z", "restarts": 0, "went_back": null, "before": 2,
-        "now": 2, "lender": "tern", "kept": true}}});
-    said(&mut writing, &json!({"ask": 0, "reply": went.clone()})).await;
-    assert_eq!(
-        tokio::time::timeout(PATIENCE, asking).await,
-        Ok(went),
-        "and its asker hears what the room said of itself"
-    );
-    // A machine no link reaches is said as that, and as no room's word.
-    let of_heron = json!({"Stood": {"machine": "heron"}});
-    assert_eq!(
-        asks_to_carry(&shared, &of_heron).await,
-        json!({"Err": "no link reaches heron now"}),
-        "and nothing that reads as a room"
-    );
 }
