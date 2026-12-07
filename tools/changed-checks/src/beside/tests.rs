@@ -289,6 +289,25 @@ fn the_trees_side_waits_out_a_base_tried_again_once_a_chunk_of_its_failed() {
     );
 }
 
+// Only a failed chunk of the base's holds the tree's side back until
+// the base's thread has ended. One of the tree's own holds no place
+// from its side: its chunks are told of it themselves, by what each
+// asks with.
+#[test]
+fn a_failed_chunk_of_the_trees_holds_no_place_back_from_its_side() {
+    let slots = Arc::new(Slots::of(2));
+    let tree = slots.side(false, 1);
+    tree.failed();
+    drop(tree);
+    let waiting = asking(&slots, false, || true, going);
+    assert_eq!(
+        heard(&waiting).map(|took| took.is_ok()),
+        Some(true),
+        "a chunk of the tree's had no place once another of its own had failed, though \
+         no base's thread held it back"
+    );
+}
+
 // A worker takes its chunk and then waits for a place. Once another
 // chunk of its side failed it still had its place in turn and
 // evaluated, for a side that had failed already: on a machine that
