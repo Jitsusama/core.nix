@@ -1305,6 +1305,19 @@ QtObject {
         expect("u puts the row back", Gone.anyHeld(Gone.putBack(folded, { key: agents })), false);
         expect("it's read back from its file as it was written, so it's out after a restart",
             Gone.holdsOnly(Gone.read(JSON.stringify(folded)), agents, ["item:Sign In"]), true);
+        // One of Lately's rows is out of For You by its source's critical
+        // notices the same way: while none is there that wasn't, and let go
+        // once one is.
+        const desk = Gone.latelyKey("desktop");
+        const latelyOut = Gone.heldTaken({}, desk, ["1"]);
+        expect("one of Lately's rows is out while it holds no critical notice that wasn't there",
+            [Gone.anyLately(latelyOut), Gone.anyLately(folded), Gone.anyHeld(latelyOut),
+                Gone.holdsOnly(latelyOut, desk, ["1"]), Gone.holdsOnly(latelyOut, desk, ["1", "2"]),
+                Gone.holdsOnly(latelyOut, Gone.latelyKey("mail"), ["1"])],
+            [true, false, false, true, false, false]);
+        expect("and is let go once it holds one that wasn't, kept while it holds none",
+            [Gone.heldStanding(latelyOut, { [desk]: ["1", "2"] }),
+                Gone.heldStanding(latelyOut, { [desk]: [] })], [{}, latelyOut]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
         const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,

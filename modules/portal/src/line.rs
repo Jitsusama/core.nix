@@ -28,7 +28,7 @@
 //! width of window at a time.
 
 use crossterm::style::Color;
-use terminal_kit::layout::{one_line, width};
+use terminal_kit::layout::{cut, one_line, width};
 
 use crate::cells::Standing;
 use crate::frame::{Frame, Style};
@@ -143,6 +143,10 @@ struct Given {
 
 /// The steps taken before the stuck count gives way.
 const STEPS: u8 = 3;
+
+/// The fewest squares a command line's note is cut down to: in fewer
+/// it's left unsaid, a word or two of a name saying nothing.
+const LEAST: usize = 12;
 
 fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let muted = Style::inked(theme.ink("muted"));
@@ -373,7 +377,18 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     given.stuck = true;
     let (left, right) = sides(given);
     let taken = spans_width(&left) + if left.is_empty() { 0 } else { GAP };
-    let right = held_to(right, room.saturating_sub(taken));
+    let free = room.saturating_sub(taken);
+    let right = held_to(right, free);
+    // A command line's note may be the name of the cell Tab wrote on
+    // it by its address: cut short it still says which cell that is,
+    // where nothing would leave the address alone to choose by.
+    if right.is_empty()
+        && free >= LEAST
+        && let (Mode::Command(_), Some([said, ..])) = (says.mode, says.note)
+    {
+        let muted = Style::inked(theme.ink("muted"));
+        return (left, vec![(cut(said, free), muted)]);
+    }
     if right.is_empty() && says.note.is_some() {
         // A note with no room to be said takes nothing's place: the
         // line says what it would with none.
@@ -769,6 +784,39 @@ mod tests {
                 ("CMD :", "q closes"),
                 // With no room for one the line is the command's alone.
                 ("CMD :", ""),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cell_s_name_on_a_command_line_is_cut_to_the_room_it_has() {
+        let named = [
+            "World in a Sandbox as a Guest Kernel Filesystem".to_owned(),
+            "50 of 50".to_owned(),
+        ];
+        let says = Says {
+            mode: Mode::Command("b YSD6OO"),
+            note: Some(&named),
+            ..shown(Standing::Quiet)
+        };
+        let narrowing = [80, 64, 40, 24].map(|columns| at(columns, &says));
+        assert_eq!(
+            narrowing.each_ref().map(|line| parted(line)),
+            [
+                (
+                    "CMD :b YSD6OO",
+                    "World in a Sandbox as a Guest Kernel Filesystem \u{b7} 50 of 50"
+                ),
+                // Which of how many goes first, and then the name's
+                // end: the address alone says less than half a name.
+                (
+                    "CMD :b YSD6OO",
+                    "World in a Sandbox as a Guest Kernel Filesystem"
+                ),
+                ("CMD :b YSD6OO", "World in a Sandbox as\u{2026}"),
+                // With no room for a word or two of it the line is
+                // the command's alone.
+                ("CMD :b YSD6OO", ""),
             ]
         );
     }
