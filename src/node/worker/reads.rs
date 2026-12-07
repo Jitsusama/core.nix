@@ -285,22 +285,29 @@ pub(super) enum Next {
     Unheard,
     /// Its next ask, kept until this one is answered.
     Asked(String),
-    /// No more: it ended its sending, and reads on.
+    /// No more: it ended its sending and reads on, or sent a line that
+    /// is no text, after which nothing of its is heard.
     Ended,
 }
 
 /// A turn of `turns` for the reader on `lines`, or none once it has
 /// hung up, which leaves its place to the next. It is listened to while
-/// it waits, and what it sends then is kept in `next`. One that only
-/// ended its sending, which `writing` tells apart, still waits its
-/// turn; so does one that has sent its next ask, whose hanging up after
-/// that goes unheard until its answer is written.
+/// it waits, and what it sends then is kept in `next`, in the one place
+/// it waits in throughout. One that only ended its sending, which
+/// `writing` tells apart, still waits its turn; so does one that has
+/// sent its next ask, whose hanging up after that goes unheard until
+/// its answer is written; and so does one whose next line is no text,
+/// which a reader still there sent, and which ends what is heard of it
+/// as it did when read after the answer.
 pub(super) async fn turn<'turns>(
     turns: &'turns Semaphore,
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     writing: &OwnedWriteHalf,
     next: &mut Next,
 ) -> Option<SemaphorePermit<'turns>> {
+    // Asked for the once: a place asked for anew at each thing heard
+    // would stand behind every reader that came after.
+    let mut place = std::pin::pin!(turns.acquire());
     while *next == Next::Unheard {
         tokio::select! {
             // Heard first, so a reader gone by the time a turn is free
@@ -309,12 +316,15 @@ pub(super) async fn turn<'turns>(
             heard = lines.next_line() => match heard {
                 Ok(Some(line)) => *next = Next::Asked(line),
                 Ok(None) if reads_on(writing).await => *next = Next::Ended,
+                Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+                    *next = Next::Ended;
+                }
                 Ok(None) | Err(_) => return None,
             },
-            turn = turns.acquire() => return turn.ok(),
+            turn = &mut place => return turn.ok(),
         }
     }
-    turns.acquire().await.ok()
+    place.await.ok()
 }
 
 /// Whether the far end of `writing` still reads what is written to it,
