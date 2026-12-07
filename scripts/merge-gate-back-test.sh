@@ -551,7 +551,7 @@ expect refuses "${recrack_tip}" \
 # whether main went back, so the gate judges nothing.
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" log --no-show-signature --format=%B ${both}..${alone} "* ]]; then
+if [[ " \$* " == *" log -1 --no-show-signature --format=%B ${apart} "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -560,6 +560,17 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "git couldn't read what ${alone:0:12} brought onto ${both:0:12}" \
   "a git that fails reading what a commit brought is no yes and no refusal"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-list ${both}..${alone} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't read what ${alone:0:12} brought onto ${both:0:12}" \
+  "nor one that fails listing the commits it brought"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
@@ -584,15 +595,15 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "nor one that fails saying whether main held it by then"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" diff-tree --quiet "*" ${cracked} -- src/share "* ]]; then
+if [[ " \$* " == *" diff-tree --quiet "*" ${apart} -- src/share "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
-  "git couldn't say whether ${cracked:0:12}, which ${alone:0:12}" \
-  "nor one that fails saying whether what was taken back changed the folder"
+  "git couldn't say whether ${apart:0:12}, a taking back ${alone:0:12} brought" \
+  "nor one that fails saying whether the taking back changed the folder"
 fresh=$(head_on "${alone}" src/share/exchange.rs)
 freshened=$(lands "${alone}" "${fresh}")
 stale=$(taken_back "${freshened}" "${freshened}")
@@ -654,6 +665,101 @@ pass "${regrow_tip}"
 expect refuses "${regrow_tip}" \
   "${regrow:0:12} says it takes back ${shorn_in:0:12}, ${other} ${both:0:12}" \
   "a taking back under a later commit of its head, of one main holds under a merge, counts"
+# What counts is what the taking back undid, not only what the
+# commit it names did. A merge of other code laid on the break,
+# taken back to its second parent, takes the break out, and the
+# merge it names left the folder be against its first.
+git push -q -f origin "${first}:main"
+rift=$(head_on "${first}" src/share/ledger.rs)
+rifted=$(lands "${first}" "${rift}")
+strut=$(head_on "${first}" src/other.rs)
+strutted=$(lands "${rifted}" "${strut}")
+prop=$(head_on "${strutted}" src/share/exchange.rs)
+tests_kept "${prop}"
+propped=$(lands "${strutted}" "${prop}")
+git checkout -q -B back "${propped}"
+git revert --no-edit -m 2 "${strutted}" > /dev/null
+unrift=$(git rev-parse HEAD)
+tests_kept "${unrift}"
+unrifted=$(lands "${propped}" "${unrift}")
+rerift=$(taken_back "${unrifted}" "${unrifted}")
+rerift_tip=$(laid "${unrifted}" "${rerift}")
+pass "${rerift_tip}"
+expect refuses "${rerift_tip}" \
+  "${rerift:0:12} says it takes back ${unrifted:0:12}, ${other} ${propped:0:12}" \
+  "a merge taken back to its second parent, the break with it, is a going back"
+# Several commits taken back as one keep git's words for the oldest
+# alone, here one that left the folder be.
+git push -q -f origin "${first}:main"
+git checkout -q -B head "${first}"
+echo "a case" >> src/other.rs
+git add src/other.rs
+cased=$(commit "a case")
+echo "a snag" >> src/share/ledger.rs
+git add src/share/ledger.rs
+snag=$(commit "a snag")
+snagged=$(lands "${first}" "${snag}")
+brace=$(head_on "${snagged}" src/share/exchange.rs)
+tests_kept "${brace}"
+braced=$(lands "${snagged}" "${brace}")
+git checkout -q -B back "${braced}"
+git revert --no-commit "${cased}^..${snag}" > /dev/null
+git commit -q --no-edit
+unsnag=$(git rev-parse HEAD)
+tests_kept "${unsnag}"
+unsnagged=$(lands "${braced}" "${unsnag}")
+resnag=$(taken_back "${unsnagged}" "${unsnagged}")
+resnag_tip=$(laid "${unsnagged}" "${resnag}")
+pass "${resnag_tip}"
+expect refuses "${resnag_tip}" \
+  "${resnag:0:12} says it takes back ${unsnagged:0:12}, ${other} ${braced:0:12}" \
+  "commits taken back as one, named for one that left the folder be, are a going back"
+# Git names the commit by a short sha where a writer's own settings
+# ask it to, and the taking back counts all the same.
+git checkout -q -B back "${both}"
+git -c revert.reference=true revert --no-edit -m 1 "${cracked}" > /dev/null
+brief=$(git rev-parse HEAD)
+tests_kept "${brief}"
+briefed=$(lands "${both}" "${brief}")
+rebrief=$(taken_back "${briefed}" "${briefed}")
+rebrief_tip=$(laid "${briefed}" "${rebrief}")
+pass "${rebrief_tip}"
+expect refuses "${rebrief_tip}" \
+  "${rebrief:0:12} says it takes back ${briefed:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names its commit by git's short sha counts"
+# The commit named still answers where the one that says so left
+# the folder be: a head that takes a merge's other code back by
+# git's own commit and its part of the folder by hand in the next.
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q --no-edit
+git checkout -q "${unsnag}" -- src/share
+halve=$(commit "the snag out by hand")
+tests_kept "${halve}"
+halved=$(lands "${braced}" "${halve}")
+rehalve=$(taken_back "${halved}" "${halved}")
+rehalve_tip=$(laid "${halved}" "${rehalve}")
+pass "${rehalve_tip}"
+expect refuses "${rehalve_tip}" \
+  "${rehalve:0:12} says it takes back ${halved:0:12}, ${other} ${braced:0:12}" \
+  "a taking back whose words and whose part of the folder are two commits counts"
+# Every commit a taking back names is asked, not the first alone:
+# one that names a commit main never held ahead of the break.
+git checkout -q -B back "${both}"
+git revert --no-commit -m 1 "${cracked}" > /dev/null
+git commit -q -m "Take two back" \
+  -m "This reverts commit 0123456789012345678901234567890123456789." \
+  -m "This reverts commit ${cracked}."
+twain=$(git rev-parse HEAD)
+tests_kept "${twain}"
+twained=$(lands "${both}" "${twain}")
+retwain=$(taken_back "${twained}" "${twained}")
+retwain_tip=$(laid "${twained}" "${retwain}")
+pass "${retwain_tip}"
+expect refuses "${retwain_tip}" \
+  "${retwain:0:12} says it takes back ${twained:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names the break after a commit main never held counts"
 # Nor is a taking back of a commit that never changed the folder,
 # brought by a head that changed it otherwise.
 git checkout -q -B head "${plinthed}"
@@ -668,8 +774,35 @@ pass "${level_tip}"
 expect merges "${level_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a change there that took back other code beside went back from nothing of the folder"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" --diff-merges=first-parent ${hush} -- src/share "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${level_tip}" \
+  "git couldn't say whether ${hush:0:12}, which ${asided:0:12}" \
+  "a git that fails saying whether what was taken back changed the folder is no yes"
+# A taking back of the very change that brought main to the folder,
+# another change there beside it, is a going back from it.
+git checkout -q -B head "${plinthed}"
+git revert --no-edit "${plinth}" > /dev/null
+echo "and more" >> src/share/ledger.rs
+git add src/share/ledger.rs
+gouge=$(commit "more, and the plinth taken back")
+tests_kept "${gouge}"
+gouged=$(lands "${plinthed}" "${gouge}")
+ungouge=$(taken_back "${gouged}" "${gouged}")
+ungouge_tip=$(laid "${gouged}" "${ungouge}")
+pass "${ungouge_tip}"
+expect refuses "${ungouge_tip}" \
+  "${ungouge:0:12} says it takes back ${gouged:0:12}, ${other} ${plinthed:0:12}" \
+  "a taking back of the change that brought main to the folder, another beside, counts"
 # Nor one of a change laid after main came to the folder, which took
-# nothing of it: two changes taken back, newest first, each land plain.
+# nothing of it: of two changes taken back newest first, the second
+# lands plain.
 git push -q -f origin "${first}:main"
 sill=$(head_on "${first}" src/share/exchange.rs)
 tests_kept "${sill}"
