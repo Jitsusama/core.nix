@@ -1979,6 +1979,8 @@ commit 'test(src): pin that it is carried'
 expect 1 kit-base held-anew \
   "commit reverted, holds src/lib.rs other than BASE does and other than as a test's alone" \
   "nor under a name BASE held"
+silent main code-gone "every commit that is no \`test\` commit reverted, holds" \
+  "and where a commit is named for touching code, main's code here is asked no more"
 # A writer's own settings change no answer. A commit reverted here
 # that renamed a test's file laid the path it has since, and a git
 # set to follow a lone path through its moves reads that as no
