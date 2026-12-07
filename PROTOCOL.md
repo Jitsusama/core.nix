@@ -17176,7 +17176,12 @@ session as one SSH reaches does. Its terminal is held raw while
 they run, as a key's is, and put back as it was found once they
 end, however they end: a key's terminal is one sshd made for its
 client and goes with it, where this one may be a person's own, or
-one the program lends the command and keeps. No maker is looked
+one the program lends the command and keeps. A terminate, a
+hangup or an interrupt sent to the command while they run is
+handed on to them and waited out, since whoever lent the terminal
+ends the command so, and it then ends 128 and the signal where
+that ended them; a kill can't be heard, and leaves the terminal
+raw and the words running. No maker is looked
 for and nothing is kept as refused, since no key asked: whoever
 runs a command on ROOM is its login already, and may read those
 words of its node and run them without this. So the node is asked

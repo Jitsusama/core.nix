@@ -5591,24 +5591,64 @@ fn join_through(words: &[String]) -> io::Result<ExitCode> {
 
 /// Runs `words`, which this machine's node says join a session on
 /// another machine, for the terminal a plain command was given
-/// ([`attach_through_here`]), and ends as they do, or as 1 where a
-/// signal ended them. The terminal is held raw while they run, as a
-/// key's is ([`join_through`]), and put back as it was found once
-/// they end, however they end: where a key's terminal is one sshd
-/// made for its client and goes with it, this may be a person's own,
-/// or one a provider's program lends the command and keeps, and left
-/// raw it would hear no Ctrl+C after (round
+/// ([`attach_through_here`]), and ends as they do, or as a shell says
+/// a signal that ended them: 128 and the signal, as the end that asked
+/// says its own join's ([`rejoin`]). The terminal is held raw while
+/// they run, as a key's is ([`join_through`]), and put back as it was
+/// found once they end, however they end: where a key's terminal is
+/// one sshd made for its client and goes with it, this may be a
+/// person's own, or one a provider's program lends the command and
+/// keeps, and left raw it would hear no Ctrl+C after (round
 /// council-20261207T055706156-000066, F2, F16). So the words are run
 /// and waited on here, where a key's are become.
+///
+/// A terminate, a hangup or an interrupt sent to this command while
+/// they run is handed on to them and waited out, since this command
+/// ending on it would leave the terminal raw and the words running
+/// with nothing to end them (round
+/// council-20261207T064420250-000068, F1, F9, F18, F20): whoever
+/// lent the terminal ends the command so. They are listened for from
+/// before the terminal is touched. A kill can't be heard, so one
+/// leaves both as before.
 fn join_plainly(words: &[String]) -> io::Result<ExitCode> {
+    use std::os::unix::process::ExitStatusExt as _;
+    use tokio::signal::unix::{SignalKind, signal};
     let [program, arguments @ ..] = words else {
         return Err(io::Error::other("the node gave no words to join it by"));
     };
-    let raw = Raw::held()?;
-    let ended = std::process::Command::new(program).args(arguments).status();
-    raw.put_back();
+    let ended = runtime()?.block_on(async {
+        let mut terminate = signal(SignalKind::terminate())?;
+        let mut hangup = signal(SignalKind::hangup())?;
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        let raw = Raw::held()?;
+        let ended = async {
+            let mut join = tokio::process::Command::new(program)
+                .args(arguments)
+                .spawn()?;
+            loop {
+                let heard = tokio::select! {
+                    ended = join.wait() => break ended,
+                    _ = terminate.recv() => rustix::process::Signal::TERM,
+                    _ = hangup.recv() => rustix::process::Signal::HUP,
+                    _ = interrupt.recv() => rustix::process::Signal::INT,
+                };
+                // None once it was waited for, which the wait above
+                // says first; one that went in this moment is gone.
+                let running = join.id().and_then(|id| i32::try_from(id).ok());
+                if let Some(running) = running.and_then(rustix::process::Pid::from_raw) {
+                    let _ = rustix::process::kill_process(running, heard);
+                }
+            }
+        }
+        .await;
+        raw.put_back();
+        Ok::<_, io::Error>(ended)
+    })?;
     let ended = ended.map_err(|error| unrun(words, &error))?;
-    let code = ended.code().and_then(|code| u8::try_from(code).ok());
+    let code = ended
+        .code()
+        .or_else(|| ended.signal().map(|signal| 128 + signal))
+        .and_then(|code| u8::try_from(code).ok());
     Ok(ExitCode::from(code.unwrap_or(1)))
 }
 
