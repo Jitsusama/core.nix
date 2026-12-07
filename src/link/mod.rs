@@ -1957,6 +1957,16 @@ struct Waiting {
 /// one is heard in its turn, and the count begins again. What is
 /// heard ahead then waits out one share for each sixteen of its
 /// kind, where it waited out none.
+///
+/// But an ask or an answer ([`awaited`]) waits out none: someone
+/// waits for it with a time to give up at, and it keeps its place
+/// among what is heard ahead, so behind a hundred sessions' words it
+/// would wait out a share for each sixteen of them. A share whose
+/// turn came waits while one such is where hearing ahead reaches it
+/// ([`awaited_ahead`]), and is heard as soon as that one was. An end
+/// that says them without end is waited out no further than
+/// [`FRAMES_LOOKED_THROUGH`] past the sixteen: all that could be in
+/// view as the turn came.
 async fn pull(
     waiting: &mut Waiting,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -1972,10 +1982,14 @@ async fn pull(
     {
         queued.push_back(frame);
     }
-    let passed = if unheard { shares } else { shares_and_facts };
-    let passed = |frame: &io::Result<Frame>| frame.as_ref().is_ok_and(passed);
+    let kind = if unheard { shares } else { shares_and_facts };
+    let passed = |frame: &io::Result<Frame>| frame.as_ref().is_ok_and(kind);
     let waits = queued.front().is_some_and(passed);
-    if waits && waiting.ahead >= HEARD_AHEAD_MOST {
+    let due = waits && waiting.ahead >= HEARD_AHEAD_MOST;
+    let held = due
+        && waiting.ahead < HEARD_AHEAD_MOST + FRAMES_LOOKED_THROUGH
+        && awaited_ahead(queued, kind);
+    if due && !held {
         waiting.ahead = 0;
         return if unheard {
             queued.pop_front()
@@ -1992,6 +2006,62 @@ async fn pull(
     let ahead = waits && !next.as_ref().is_some_and(passed);
     waiting.ahead = if ahead { waiting.ahead + 1 } else { 0 };
     next
+}
+
+/// Whether an ask or an answer ([`awaited`]) waits among `queued`
+/// where hearing ahead reaches it: behind nothing but what is
+/// `passed` and what is heard ahead ([`heard_ahead`]). One said after
+/// what keeps its place, or after a line that couldn't be read, is
+/// reached only once the shares before that are heard.
+fn awaited_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool) -> bool {
+    let mut reached = queued
+        .iter()
+        .map_while(|frame| frame.as_ref().ok())
+        .filter(|frame| !passed(frame))
+        .take_while(|frame| heard_ahead(frame));
+    reached.any(awaited)
+}
+
+/// Whether `frame` is an ask or the answer to one, or what stops a
+/// run or a lend asked: someone waits for what comes of it, most with
+/// a time to give up at, and there are only as many as were asked.
+/// The rest an end says by itself, of its sessions and their words
+/// and of what it holds, as often as those move. Every frame is
+/// named, so one added later is weighed here.
+const fn awaited(frame: &Frame) -> bool {
+    match frame {
+        Frame::Ran { .. }
+        | Frame::Taken { .. }
+        | Frame::Lent { .. }
+        | Frame::Started { .. }
+        | Frame::Steer { .. }
+        | Frame::Update { .. }
+        | Frame::Stood { .. }
+        | Frame::Take { .. }
+        | Frame::End { .. }
+        | Frame::Unrun { .. }
+        | Frame::Lend { .. }
+        | Frame::Unlend { .. }
+        | Frame::Hypha { .. }
+        | Frame::Senses(_)
+        | Frame::Start { .. }
+        | Frame::Carry { .. }
+        | Frame::Run { .. } => true,
+        Frame::Message { .. }
+        | Frame::Presence { .. }
+        | Frame::Patch { .. }
+        | Frame::Ended { .. }
+        | Frame::Replies(_)
+        | Frame::Hands(_)
+        | Frame::Ways { .. }
+        | Frame::Follow { .. }
+        | Frame::Carries { .. }
+        | Frame::Hello(_)
+        | Frame::Have { .. }
+        | Frame::Share(_)
+        | Frame::Machine(_)
+        | Frame::HandedOver => false,
+    }
 }
 
 /// Whether `frame` is a share, which a frame heard ahead passes.
@@ -2080,7 +2150,8 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
 /// otherwise wait behind every share said before the latest. Shares and
 /// facts keep their order between them, and what is not heard ahead its
 /// place behind them, each waiting out no more than
-/// [`HEARD_AHEAD_MOST`] in a row ([`pull`]); only the first frame that
+/// [`HEARD_AHEAD_MOST`] in a row and an ask or an answer in view
+/// ([`pull`]); only the first frame that
 /// is neither is looked at, so those keep the order they were said in
 /// too, but that a
 /// steer, what an end says of its sessions and its answers, and what

@@ -1654,7 +1654,14 @@ The lines are:
    decides which shares are heard. Neither waits for ever: once
    sixteen frames in a row were heard ahead of the `Share` or
    `Machine` waiting first, that one is heard in its turn and the
-   count begins again. Until 7 December 2026 nothing bounded it, so
+   count begins again. An ask or an answer waits out no share for
+   that, since someone waits for it with a time to give up at: the
+   `Share` or `Machine` whose turn came waits while a `Ran`, `Taken`,
+   `Lent`, `Started`, `Stood`, `Senses` or one of the asks above, a
+   `Hands` apart, is where hearing ahead reaches it, and is heard as
+   soon as that one was, or once 1,024 more frames were heard ahead
+   of it where an end says such without end. Until 7 December 2026
+   nothing bounded it, so
    an end that said of its sessions as fast as a busy node got round
    to its link was never heard to ask for a file, nor to say what it
    holds, while its presence stayed fresh. What keeps its place
