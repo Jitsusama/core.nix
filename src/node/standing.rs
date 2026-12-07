@@ -103,6 +103,9 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 /// machine heard of this boot; `parked` here, its process ended for its
 /// holder to start again; `closed` here, ended this boot unparked; and
 /// nothing for one passed over, ended elsewhere or before this boot.
+/// `parked` names the sessions parked here: those the harness marked
+/// ([`parked()`]) and, on a node whose seats run as an account of their
+/// own, those whose presence it keeps for a parked hold.
 /// Where the boot's start isn't known, nothing ended is closed, and a
 /// session elsewhere runs however long ago it was heard.
 pub fn standing(

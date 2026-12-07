@@ -785,7 +785,7 @@ mod run;
 mod sensed;
 mod socket;
 mod sprout;
-mod stands;
+pub(super) mod stands;
 mod wanted;
 
 pub(super) use sprout::end_orphans;

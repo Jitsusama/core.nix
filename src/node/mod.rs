@@ -5246,7 +5246,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             }
             cell::KIND => return Some(self.cell_records()),
             "session" => {
-                let parked = standing::parked(&self.parked);
+                let parked = worker::stands::parked_here(&self.parked, &self.held);
                 let sessions = self.lock().state.sessions();
                 Some(
                     sessions
@@ -8277,7 +8277,7 @@ impl<S: Store> Shared<S> {
             "no end is told, as the park markers in {} ",
             self.parked.display()
         ));
-        let parked = standing::parked(&self.parked);
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
         // Where the carries can't be read, which ended for one can't be
         // told, so none is.
         let away = match self.carried_away() {
@@ -8341,7 +8341,7 @@ impl<S: Store> Shared<S> {
                 Some((address, quest))
             })
             .collect();
-        let parked = standing::parked(&self.parked);
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
         let sessions = self.lock().state.sessions();
         team::teams(&sessions, &quests, &parked, millis_at)
             .into_iter()
@@ -8472,7 +8472,7 @@ impl<S: Store> Shared<S> {
         // Named as they stand as cells, so each network's first cell is
         // found as the cell records name it and titled as they title it.
         self.arrivals.named(&mut sessions);
-        let parked = standing::parked(&self.parked);
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
         let read = |session: &Session| {
             let here = session.machine == self.machine;
             let standing = standing::standing(session, here, &parked, &self.boot);
@@ -8519,7 +8519,7 @@ impl<S: Store> Shared<S> {
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
-        let parked = standing::parked(&self.parked);
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
         let standing = |session: &Session| {
