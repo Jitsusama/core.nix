@@ -97,9 +97,12 @@ fn band_run(marker: &Path, path: &Path, leaves_files: bool) -> Source {
 /// a keep's folder never being named so. Two that leave their folders'
 /// files alone run, a keep inside the one's folder and around the
 /// other's: a Mac's snapshot thinning, on the whole disk from a nearly
-/// full band, is the first. The keep let go, the next survey offers the
-/// one held, it runs, and what was said goes. Rests count from when a
-/// pass really ended, so the step after one leaves ten seconds for it.
+/// full band, is the first. The keep let go, the next survey offers
+/// those held, they run, and what was said goes: the one named through
+/// a link too, which was offered and then failed at each pass, a pass
+/// opening the folder its command runs on as it does one it deletes
+/// from, where a link is refused. Rests count from when a pass really
+/// ended, so the step after one leaves ten seconds for it.
 #[test]
 fn a_whole_survey_says_which_keep_holds_a_command_off() {
     let home = Home::new();
@@ -146,8 +149,11 @@ fn a_whole_survey_says_which_keep_holds_a_command_off() {
     guard.step(&after(start, 70.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
-        (runs(&marker("gc")), &memory["unrun_why"]["gc"]),
-        (1, &Value::Null),
+        (
+            ["gc", "linked"].map(|name| runs(&marker(name))),
+            ["gc", "linked"].map(|name| &memory["unrun_why"][name])
+        ),
+        ([1, 1], [&Value::Null, &Value::Null]),
         "a command whose keep was let go didn't run at the next survey, or is still said \
          to be held: {memory}"
     );
