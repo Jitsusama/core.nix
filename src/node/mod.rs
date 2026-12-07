@@ -12562,6 +12562,16 @@ impl<S: Store> Shared<S> {
             .map(|known| known.address.as_str())
     }
 
+    /// The address the session `asker` goes by here now, where that is
+    /// another than `by`, the address its orchestration was claimed by:
+    /// the claim's address is its quest's, and the session asking may go
+    /// by another since.
+    fn asked_as(&self, sessions: &[Session], asker: &str, by: &str) -> Option<String> {
+        self.known_address(sessions, asker)
+            .filter(|own| !own.eq_ignore_ascii_case(by))
+            .map(str::to_owned)
+    }
+
     /// This machine's sessions that run or wait parked, each with the
     /// address it goes by here where one is known, as a lapse of the
     /// record of orchestrations hands their claims on
@@ -12997,13 +13007,15 @@ impl<S: Store> Shared<S> {
                 .map(|told| told.began)
                 .min()
                 .unwrap_or(began);
+            let asked_as = self.asked_as(&sessions, &asker, &order.by);
+            let ordered = crate::carry::Ordered {
+                by: order.by.clone(),
+                why: said_of("why"),
+            };
             self.carry_on(
                 (carried, true, since),
                 (order.quest.clone(), to, shares),
-                crate::carry::Ordered {
-                    by: order.by.clone(),
-                    why: said_of("why"),
-                },
+                (ordered, asked_as),
                 vouched,
             );
         }
@@ -13094,13 +13106,14 @@ impl<S: Store> Shared<S> {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned();
+        let ordered = crate::carry::Ordered {
+            by: address.clone(),
+            why,
+        };
         self.carry_on(
             (vec![target.clone()], whole, began),
             (quest, to, shares),
-            crate::carry::Ordered {
-                by: address.clone(),
-                why,
-            },
+            (ordered, None),
             Vouched {
                 by,
                 charged,
@@ -13121,12 +13134,17 @@ impl<S: Store> Shared<S> {
     /// through this node answering as `vouched`, who asked as it judged
     /// them while they ran: a session's of itself, or an orchestrator's of
     /// a quest's only sessions here. Each line goes to the node's log, since
-    /// no command waits for it.
+    /// no command waits for it. How it ended is told to `ordered.by` and,
+    /// where the session that asked goes by another address now,
+    /// `asked_as`, to that one too: an order is proved by the address its
+    /// orchestration was claimed by, which the session asking may have
+    /// left since, and a finding sent there alone is read by whoever
+    /// stands there now, or nobody.
     fn carry_on(
         &self,
         (sessions, whole, began): (Vec<Session>, bool, jiff::Timestamp),
         (quest, to, places): (String, String, Arc<Places>),
-        ordered: crate::carry::Ordered,
+        (ordered, asked_as): (crate::carry::Ordered, Option<String>),
         vouched: Vouched,
     ) {
         let mut node = self.clone();
@@ -13182,17 +13200,19 @@ impl<S: Store> Shared<S> {
             // Its orderer hears how it ended from this node, since the
             // command that told it is long done and no session reads
             // this log; one carried itself knows it arrived.
-            let among = sessions
-                .iter()
-                .any(|one| one.address.eq_ignore_ascii_case(&by));
-            let ended = match &carried {
-                Ok(carried) if !among => Some(Ok(carried)),
-                Ok(_) => None,
-                Err(_) => Some(Err(failed.as_ref())),
-            };
-            if let Some(ended) = ended {
-                let told = crate::carry::ended_said((&quest, &names, &to), ended);
-                telling.tell_carried(&by, told);
+            for address in std::iter::once(&by).chain(&asked_as) {
+                let among = sessions
+                    .iter()
+                    .any(|one| one.address.eq_ignore_ascii_case(address));
+                let ended = match &carried {
+                    Ok(carried) if !among => Some(Ok(carried)),
+                    Ok(_) => None,
+                    Err(_) => Some(Err(failed.as_ref())),
+                };
+                if let Some(ended) = ended {
+                    let told = crate::carry::ended_said((&quest, &names, &to), ended);
+                    telling.tell_carried(address, told);
+                }
             }
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking
@@ -30365,6 +30385,110 @@ esac
                 told.text
             );
         }
+    }
+
+    // Our round on #1432 (2026-12-07, F25): an order is proved by the
+    // address its orchestration was claimed by, and the finding went
+    // there alone, whatever address the session asking goes by since.
+    #[tokio::test]
+    async fn an_orderer_going_by_another_address_since_it_claimed_is_told_there_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_sharing(
+            &store,
+            &socket,
+            (&orchestrations(), &[]),
+            ("strict", STRICT),
+            Some(sharing),
+        )
+        .await;
+        steward_claims(&socket).await;
+        // Its session goes by another address since.
+        let renamed = json!({
+            "session": "s-steward", "addresses": ["STWRD9"],
+            "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
+            "orchestratedBy": "WCJQSG", "fence": "strict",
+            "owner": {"pid": P7001, "startTicks": started_at(P7001)},
+        });
+        store.start_here("s-steward", renamed, true);
+        listed_as(socket.clone(), "s-steward", |one| one.address == "STWRD9").await;
+        asks_below(&socket, P7001);
+        let ordered = json!({"act": "ordered-carry", "to": "tern",
+                             "why": "skiff is short of memory"});
+        let carried = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: ordered,
+                proven: false,
+            },
+        )
+        .await;
+        assert_eq!(
+            carried,
+            Ok(Response::Steered {
+                machine: "skiff".to_owned(),
+                by: Some("WCJQSG".to_owned()),
+                carries_on: true,
+                carries_with: false,
+            }),
+            "ordered as the claim's address, and carried on by this node"
+        );
+
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover");
+        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let written = handover.join("s-harbour.refused.json.new");
+        fs::write(&written, refusal.to_string()).expect("its refusal");
+        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+
+        let told = || -> Vec<_> {
+            store
+                .message_ids(0)
+                .iter()
+                .filter_map(|id| store.message(id))
+                .filter_map(|body| mesh::message(&body))
+                .collect()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while told().len() < 2 {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("each address is told in time");
+        let told = told();
+        let mut groups: Vec<String> = told
+            .iter()
+            .flat_map(|one| one.groups.iter().map(ToString::to_string))
+            .collect();
+        groups.sort();
+        assert_eq!(
+            groups,
+            ["peer.stwrd9", "peer.wcjqsg"],
+            "the address it claimed by, and the one it goes by now: {told:?}"
+        );
+        assert!(
+            told.iter().all(|one| one.intent == Some(Intent::Finding)
+                && one
+                    .text
+                    .contains("HARBOR refused its carry: it holds a lease")),
+            "each a finding saying why it failed: {told:?}"
+        );
     }
 
     /// A dial to tern whose far end the test plays: each dial hands it

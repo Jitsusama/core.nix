@@ -29,7 +29,8 @@ pub struct Crossing {
     pub asked: u64,
     /// How long the file was as that piece was read.
     pub len: u64,
-    /// When `asked` last grew: a piece asked for again moves nothing.
+    /// When `asked` last grew or began again: a piece asked for again
+    /// moves nothing, but the first of a file crossing again.
     pub at: Instant,
 }
 
@@ -44,24 +45,29 @@ struct Kept(HashMap<(String, String, String), Crossing>);
 
 impl Kept {
     /// Keeps that `machine` was sent the piece of `file` of `quest`
-    /// ending at `asked`, of a file `len` long, read at `now`. A piece
+    /// from `from` to `asked`, of a file `len` long, read at `now`. A piece
     /// is sent at whatever offset its asker names, one past the file's
     /// end too, of no bytes, so it is kept as ending no further than
     /// the file does. And a file whose length changed crosses again
     /// from its start, so how far the one before it was asked says
-    /// nothing of it: it is kept from this piece. One as long as it
-    /// was that begins again isn't told from a piece asked twice, and
-    /// reads as still until it passes where it was.
+    /// nothing of it: it is kept from this piece. So is one as long
+    /// as it was whose first piece is asked short of where it had
+    /// got: it crosses again, as one changed to the same length does,
+    /// and each piece after reads as further. Until 7 December 2026
+    /// it read as still until it passed where it was, and a carry
+    /// waiting on it saw nothing move. A piece from anywhere else
+    /// asked twice moves nothing.
     fn asked(
         &mut self,
         (machine, quest, file): (&str, &str, &str),
-        (asked, len): (u64, u64),
+        (from, asked, len): (u64, u64, u64),
         now: Instant,
     ) {
         let key = (machine.to_owned(), quest.to_owned(), file.to_owned());
         let asked = asked.min(len);
         if let Some(kept) = self.0.get_mut(&key) {
-            if kept.len != len || asked > kept.asked {
+            let again = from == 0 && asked < kept.asked;
+            if kept.len != len || asked > kept.asked || again {
                 kept.asked = asked;
                 kept.at = now;
             }
@@ -106,7 +112,7 @@ fn kept() -> MutexGuard<'static, Kept> {
 /// of the file `file` of `quest`, `len` bytes long in all.
 pub fn asked(to: (&str, &str, &str), at: u64, piece: usize, len: u64) {
     let piece = u64::try_from(piece).unwrap_or(u64::MAX);
-    kept().asked(to, (at.saturating_add(piece), len), Instant::now());
+    kept().asked(to, (at, at.saturating_add(piece), len), Instant::now());
 }
 
 /// How far each file of `quest` that `machine` asked this process for
@@ -198,16 +204,19 @@ mod tests {
         let began = Instant::now();
         let later = began + Duration::from_secs(30);
         let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
-        kept.asked(file, (65_536, 1_000_000), began);
-        kept.asked(file, (131_072, 1_000_000), later);
-        // Its first piece asked for again, as an end may at any time.
-        kept.asked(file, (65_536, 1_000_000), later + Duration::from_secs(30));
+        kept.asked(file, (0, 65_536, 1_000_000), began);
+        kept.asked(file, (65_536, 131_072, 1_000_000), began);
+        kept.asked(file, (131_072, 196_608, 1_000_000), later);
+        // A piece short of there asked for again, as an end may at any
+        // time.
+        let again = later + Duration::from_secs(30);
+        kept.asked(file, (65_536, 131_072, 1_000_000), again);
         assert_eq!(
             kept.crossing("tern", QUEST).into_iter().collect::<Vec<_>>(),
             [(
                 file.2.to_owned(),
                 Crossing {
-                    asked: 131_072,
+                    asked: 196_608,
                     len: 1_000_000,
                     at: later
                 }
@@ -228,10 +237,10 @@ mod tests {
         };
         // An end may ask a piece at any offset, and is sent one of no
         // bytes past the file's end.
-        kept.asked(file, (u64::MAX, 1_000_000), began);
+        kept.asked(file, (u64::MAX, u64::MAX, 1_000_000), began);
         assert_eq!(of(&kept), (1_000_000, 1_000_000, began), "no further");
         // Changed here as it crossed, it is asked from its start.
-        kept.asked(file, (65_536, 1_200_000), later);
+        kept.asked(file, (0, 65_536, 1_200_000), later);
         assert_eq!(of(&kept), (65_536, 1_200_000, later), "begun again");
     }
 
@@ -239,9 +248,13 @@ mod tests {
     fn another_machines_or_quests_files_arent_said() {
         let mut kept = Kept::default();
         let now = Instant::now();
-        kept.asked(("tern", QUEST, "record/a"), (10, 10), now);
-        kept.asked(("heron", QUEST, "record/b"), (10, 10), now);
-        kept.asked(("tern", "QEST-20261115-ANCHOR", "record/c"), (10, 10), now);
+        kept.asked(("tern", QUEST, "record/a"), (0, 10, 10), now);
+        kept.asked(("heron", QUEST, "record/b"), (0, 10, 10), now);
+        kept.asked(
+            ("tern", "QEST-20261115-ANCHOR", "record/c"),
+            (0, 10, 10),
+            now,
+        );
         let said: Vec<String> = kept.crossing("tern", QUEST).into_keys().collect();
         assert_eq!(said, ["record/a"]);
     }
@@ -252,12 +265,12 @@ mod tests {
         let began = Instant::now();
         for file in 0..KEPT_AT_MOST {
             let at = began + Duration::from_secs(u64::try_from(file).expect("a small count"));
-            kept.asked(("tern", QUEST, &format!("record/{file}")), (1, 1), at);
+            kept.asked(("tern", QUEST, &format!("record/{file}")), (0, 1, 1), at);
         }
         // The first grows again, so the second is the oldest now.
         let late = began + Duration::from_secs(100_000);
-        kept.asked(("tern", QUEST, "record/0"), (2, 2), late);
-        kept.asked(("tern", QUEST, "record/new"), (1, 1), late);
+        kept.asked(("tern", QUEST, "record/0"), (0, 2, 2), late);
+        kept.asked(("tern", QUEST, "record/new"), (0, 1, 1), late);
         let said = kept.crossing("tern", QUEST);
         assert_eq!(said.len(), KEPT_AT_MOST, "never more than it keeps");
         assert!(
@@ -279,6 +292,29 @@ mod tests {
             Some((65_636, 70_000)),
             "where its piece ended, and how long the file is"
         );
+    }
+
+    // A hub's carry of 7 December 2026: its log crossed again from its
+    // start, as long as before, and read as still until it passed where
+    // the first crossing had got.
+    #[test]
+    fn a_file_asked_again_from_its_start_at_the_same_length_begins_again() {
+        // A name of its own, as every test in this process shares it.
+        let quest = "QEST-20261115-AGAIN1";
+        let file = ("tern", quest, "scratch/handover/skiff/s.jsonl");
+        let far = || crossing("tern", quest)[file.2];
+        for at in [0, 65_536, 131_072] {
+            asked(file, at, 65_536, 1_000_000);
+        }
+        let first = far();
+        assert_eq!(first.asked, 196_608, "as far as its pieces went");
+
+        asked(file, 0, 65_536, 1_000_000);
+        let again = far();
+        assert_eq!(again.asked, 65_536, "its first piece again begins it again");
+        assert!(again.at >= first.at, "and that is when it last moved");
+        asked(file, 65_536, 65_536, 1_000_000);
+        assert_eq!(far().asked, 131_072, "so the next piece reads as further");
     }
 
     fn put(at: &Path, text: &str) {
