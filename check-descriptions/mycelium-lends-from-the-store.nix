@@ -31,10 +31,13 @@
   the machine's, by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
-  it was handed where it has none, by two functions read whole from first line to last, each
-  standing once in the main file, as does the one that asks the cuts, the one place a lender is
-  made of a file holding that file as given and the main file setting a lender's source in no
-  line else but where one is made of what it is handed, the function that
+  it was handed where it has none, by two functions read whole from first line to last and
+  from the end of the function above them, the one that asks the cuts standing under them, each
+  beginning once in the main file and in no line of the look's file or the function's own,
+  none of those three files gaining a line of conditional compiling, the one place a lender is
+  made of a file holding that file as given, and each line of those three files that says a
+  lender's source held by what it says, sixteen in all, so that none sets it but that place and
+  the one where a lender is made of what it is handed, the function that
   reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
   look's lines and the line that takes it from the main file, and the one
   that reads its text only where it stands, in a comment and in that function; the function's own file names it once and says the

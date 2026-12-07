@@ -4936,8 +4936,16 @@ onLinux {
           # it has no file. Both functions are read whole, each from its
           # first line to its last, so neither takes another file nor
           # falls back on another lend. What `handed_written` and `held`
-          # do for a lender with no file is not read.
+          # do for a lender with no file is not read. The run starts at
+          # the last line of the function above, so nothing stands
+          # between that function's end and the first of these.
           sourced = [
+            "        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec()).feeding(feeds)))"
+            "    }"
+            ""
+            "    /// What may be lent, as the file says now. Why it isn't taken goes to"
+            "    /// this machine's log alone, since the asker is another machine's"
+            "    /// agent, and says where it doesn't parse but never what it found."
             "    fn written(&self) -> Result<Written, Refusal> {"
             "        let Source::File(file, _) = &self.source else {"
             "            let Some(hands) = self.held() else {"
@@ -4976,8 +4984,13 @@ onLinux {
           ];
           # A machine the lender's cuts cut off is refused, and handed
           # nothing, before its lend is asked: the function both ask,
-          # read whole. How a folder's cuts are read is not read.
+          # read whole, standing under the two above with one empty line
+          # between. How a folder's cuts are read is not read.
           cuts = [
+            "    /// Why `machine` is cut off, as the cuts say now, where it is: cuts"
+            "    /// that can't be read say so, and cut every machine off, since a"
+            "    /// lend can't be told apart from one meant to have ended; why goes"
+            "    /// to this machine's log."
             "    fn cut_off_why(&self, machine: &str) -> Option<String> {"
             "        std::iter::once(&self.folder)"
             "            .chain(&self.cut_beside)"
@@ -5008,7 +5021,7 @@ onLinux {
             "};"
           ];
           parses =
-            runsIn "mod.rs" lines sourced
+            runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
             && runsIn "mod.rs" lines made
             && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
@@ -5031,15 +5044,41 @@ onLinux {
             && reading (countScan "mod.rs" lines "of_text" 1)
             && reading (countScan "looked.rs" looking "of_text" 0)
             && reading (countScan "named.rs" saying "of_text" 2)
-            # Each function read whole stands once in the main file, so
-            # the run read is the one called; a lender's source is set
-            # where the field stands and where one is made, of a file
-            # or of what it is handed.
+            # Each function read whole is so spelled once in the main
+            # file and nowhere in the look's or the function's own, and
+            # no line of conditional compiling is added to the three:
+            # the main file's seven are its tests' and what it does
+            # under test.
             && reading (countScan "mod.rs" lines "fn written(" 1)
             && reading (countScan "mod.rs" lines "fn read(" 1)
             && reading (countScan "mod.rs" lines "fn cut_off_why(" 1)
-            && reading (countScan "mod.rs" lines "source: " 3)
-            && reading (countScan "mod.rs" lines "source = " 0);
+            && reading (countScan "looked.rs" looking "fn written(" 0)
+            && reading (countScan "looked.rs" looking "fn read(" 0)
+            && reading (countScan "looked.rs" looking "fn cut_off_why(" 0)
+            && reading (countScan "named.rs" saying "fn written(" 0)
+            && reading (countScan "named.rs" saying "fn read(" 0)
+            && reading (countScan "named.rs" saying "fn cut_off_why(" 0)
+            && reading (countScan "mod.rs" lines "cfg" 7)
+            && reading (countScan "looked.rs" looking "cfg" 0)
+            && reading (countScan "named.rs" saying "cfg" 0)
+            # Every line of the three that says a lender's source is
+            # held by what it says. The main file's fifteen: the field,
+            # the line that makes one of a file, the line that makes
+            # one of what it is handed, the two in the functions above,
+            # and ten that only read it, eight asking what was handed,
+            # one whether anything was and one which it is. The look's
+            # one is in its run; the function's own file has none. So
+            # none sets it but the two that make a lender.
+            && reading (countScan "mod.rs" lines "source" 15)
+            && reading (countScan "mod.rs" lines "    source: Source," 1)
+            && reading (countScan "mod.rs" lines "source: Source::File(file, declarers)," 1)
+            && reading (countScan "mod.rs" lines "source: Source::Handed(Mutex::new(held))," 1)
+            && reading (countScan "mod.rs" lines "let Source::File(file" 2)
+            && reading (countScan "mod.rs" lines "let Source::Handed(held) = &self.source else {" 8)
+            && reading (countScan "mod.rs" lines "matches!(self.source, Source::Handed(_))" 1)
+            && reading (countScan "mod.rs" lines "match &self.source {" 1)
+            && reading (countScan "looked.rs" looking "source" 1)
+            && reading (countScan "named.rs" saying "source" 0);
           # Whether FILE's LINES hold WANTED as one run from the first line
           # that is its first, no line between; and where they don't, the
           # first wanted line not in its place and what stands there, so
