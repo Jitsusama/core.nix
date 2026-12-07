@@ -55,14 +55,25 @@
 //! and those against what was settled, so it wakes for what landed
 //! while none ran and for nothing the one before it settled, however
 //! many lines its store holds. A line its watch lost while it ran is
-//! judged whenever it was sent, since no node judged it.
+//! judged whenever it was sent, since no node judged it. A seat
+//! that ran across the start reads as ended until it presents to
+//! this node, so a line read then stays to be judged for
+//! [`READ_FOR`], and is owed a seat from when the seat is first
+//! read.
+//!
+//! A judgement of the sessions says whether it read every presence
+//! while it still holds the sessions it set, and a look takes that
+//! word and those sessions under one hold of them: a look that went
+//! by a whole reading's word and a short one's sessions would read
+//! a seat left out as gone, and drop what it is owed.
 
 mod record;
+mod wakes;
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
@@ -104,6 +115,12 @@ const OWED_MOST: usize = 64;
 /// presences come up short, the newest.
 const PENDING_MOST: usize = 256;
 
+/// How long a line a node read among those its store held as it
+/// started stays to be judged: a seat that ran across that start
+/// reads as ended until it presents to this node, and the line is
+/// judged against it only then.
+const READ_FOR: Duration = Duration::from_secs(300);
+
 /// How long before the floor a line a node reads among those its
 /// store holds may have been sent and still be judged, in
 /// milliseconds: room for a clock that runs behind this one, and for
@@ -137,6 +154,10 @@ pub(in crate::node) struct Landed {
     /// ([`Seat::key`]), so a look that judges it again, against a
     /// seat the one before didn't hold, judges it against none twice.
     judged: Vec<String>,
+    /// Until when it stays to be judged whatever judgement began
+    /// since, where the node read it among those its store held as
+    /// it started ([`READ_FOR`]).
+    until: Option<Instant>,
 }
 
 /// A session of this machine's, as a line is judged against it.
@@ -306,6 +327,13 @@ impl Rousing {
     pub(in crate::node) fn looks(&self) -> bool {
         self.looks.asked().running
     }
+
+    /// Holds the word of the judgement that last ended, as one
+    /// that is saying it does, until what this answers is dropped.
+    #[cfg(test)]
+    pub(in crate::node) fn hold_judged(&self) -> MutexGuard<'_, Option<(Instant, bool)>> {
+        held(&self.judged)
+    }
 }
 
 fn now_ms() -> i64 {
@@ -322,12 +350,12 @@ impl Kept {
     /// One let go is settled, since the seat is woken for a newer
     /// one and a node started after would else owe it again; and it
     /// moves the seat no further back among those to wake.
-    fn owe(&mut self, held: &Path, session: &str, line: &Landed) {
+    fn owe(&mut self, held: &Path, session: &str, line: &Landed, at: Instant) {
         let owing = self
             .owed
             .entry(session.to_owned())
             .or_insert_with(|| Owing {
-                since: line.at,
+                since: at,
                 lines: VecDeque::new(),
             });
         if owing.lines.iter().any(|one| one.id == line.id) {
@@ -338,7 +366,7 @@ impl Kept {
             .flatten();
         owing.lines.push_back(Owed {
             id: line.id.clone(),
-            at: line.at,
+            at,
             sent: line.sent,
         });
         if let Some(let_go) = let_go {
@@ -424,6 +452,7 @@ impl<S: Store> Shared<S> {
                 .collect(),
             re: line.re.clone(),
             judged: Vec::new(),
+            until: None,
         })
     }
 
@@ -478,6 +507,9 @@ impl<S: Store> Shared<S> {
                         sent - landed.len()
                     );
                 }
+                for line in &mut landed {
+                    line.until = Some(line.at + READ_FOR);
+                }
             }
             held(&self.rousing.landed).extend(landed);
         }
@@ -496,17 +528,28 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Takes it that a judgement of the sessions that began at
-    /// `began` has ended, having read `reading`, and looks at what
-    /// its seats are owed by it ([`Self::look_owed`]): here, unless a look
+    /// Says the word of a judgement of the sessions that began at
+    /// `began` and read `reading`: whether it read every presence.
+    /// Its caller still holds the sessions it set, and a look takes
+    /// this word and those sessions under one hold of them
+    /// ([`Self::look_owed`]), so no look pairs one judgement's word
+    /// with another's sessions.
+    pub(in crate::node) fn rouse_judging(&self, began: Instant, reading: &Reading) {
+        if self.starts_apart {
+            *held(&self.rousing.judged) = Some((began, stands::read_all(reading)));
+        }
+    }
+
+    /// Takes it that a judgement of the sessions has ended, its
+    /// word said ([`Self::rouse_judging`]), and looks at what its
+    /// seats are owed by it ([`Self::look_owed`]): here, unless a look
     /// runs, which is asked for one more that takes it, so no
     /// judgement waits out a look's reads before it is told as
     /// ended.
-    pub(in crate::node) fn rouse_judged(&self, began: Instant, reading: &Reading) {
+    pub(in crate::node) fn rouse_judged(&self) {
         if !self.starts_apart {
             return;
         }
-        *held(&self.rousing.judged) = Some((began, stands::read_all(reading)));
         match self.rousing.kept.try_lock() {
             Ok(mut kept) => self.look_owed(&mut kept, Instant::now()),
             Err(TryLockError::Poisoned(kept)) => {
@@ -568,7 +611,18 @@ impl<S: Store> Shared<S> {
                 kept.woken.remove(&session);
             }
         }
-        let judged = held(&self.rousing.judged).take();
+        // The word of the judgement that last ended and the
+        // sessions it set, under one hold of them: a judgement
+        // says its word before it lets them go.
+        let (judged, seats) = {
+            let inner = self.lock();
+            let judged = held(&self.rousing.judged).take();
+            let seats: Vec<Seat> = (inner.state.each_session())
+                .filter(|session| session.machine == self.machine)
+                .map(Seat::of)
+                .collect();
+            (judged, seats)
+        };
         if let Some((began, whole)) = judged {
             kept.judged = if whole { Judged::Whole } else { Judged::Short };
             kept.began = Some(began);
@@ -576,19 +630,21 @@ impl<S: Store> Shared<S> {
         if kept.judged == Judged::Never {
             return;
         }
-        let seats: Vec<Seat> = (self.lock().state.each_session())
-            .filter(|session| session.machine == self.machine)
-            .map(Seat::of)
-            .collect();
         let mut landed = std::mem::take(&mut kept.pending);
         landed.append(&mut held(&self.rousing.landed));
-        self.owe(kept, &mut landed, &seats);
+        self.owe(kept, &mut landed, &seats, now);
         // Judged again at a later look: each that a short reading
-        // may have left a seat out for, and each that landed since
+        // may have left a seat out for, each that landed since
         // the last judgement began, which a session written since
-        // is no seat for yet.
+        // is no seat for yet, and each read as this node started,
+        // for as long as a seat that ran across the start may take
+        // to present again.
         let (short, began) = (kept.judged == Judged::Short, kept.began);
-        landed.retain(|line| short || began.is_none_or(|began| line.at > began));
+        landed.retain(|line| {
+            short
+                || began.is_none_or(|began| line.at > began)
+                || line.until.is_some_and(|until| now < until)
+        });
         let over = landed.len().saturating_sub(PENDING_MOST);
         kept.pending = landed.split_off(over);
         if let Some((began, _)) = judged {
@@ -614,7 +670,10 @@ impl<S: Store> Shared<S> {
     /// answers, are read once and only for a seat it names or
     /// answers. Each line notes the seats it was judged against, so
     /// a later look judges it against the rest and no seat twice.
-    fn owe(&self, kept: &mut Kept, landed: &mut [Landed], seats: &[Seat]) {
+    /// One read as this node started is owed from `now`, when this
+    /// look began, not from when it was read: the seat's harness
+    /// can first have heard it once the seat presented here.
+    fn owe(&self, kept: &mut Kept, landed: &mut [Landed], seats: &[Seat], now: Instant) {
         for line in landed {
             let (re, answered, body) = (line.re.clone(), OnceCell::new(), OnceCell::new());
             let earlier = |id: &str| {
@@ -647,130 +706,11 @@ impl<S: Store> Shared<S> {
                 };
                 let gives = crate::wake::worker_gives_turn(body, &as_parked, &seat.groups, earlier);
                 if gives && !kept.record(&self.held).knows(&seat.session, &line.id) {
-                    kept.owe(&self.held, &seat.session, line);
+                    let at = line.until.map_or(line.at, |_| now);
+                    kept.owe(&self.held, &seat.session, line, at);
                 }
             }
         }
-    }
-
-    /// Wakes each seat owed a line whose presence this node keeps
-    /// for a parked hold, by its own mark, the one owed longest
-    /// first: the wake file of that hold, written whole as a link
-    /// writes one, in the node's own folder. Answers how many were
-    /// left past the minute's count.
-    fn wake_owed(&self, kept: &mut Kept, now: Instant) -> usize {
-        (kept.woken).retain(|_, woken| now.duration_since(woken.at) < WOKEN_FOR);
-        if kept.owed.is_empty() && kept.woken.is_empty() {
-            return 0;
-        }
-        let (_, parked) = stands::wakes(&self.held);
-        // A hold whose record says parked no more has started its seat.
-        kept.woken.retain(|_, woken| parked.contains(&woken.wake));
-        let mut waiting: Vec<(Instant, String, String)> = (parked.into_iter())
-            .filter_map(|wake| {
-                let mark = crate::hold::read_small(&stands::kept_for(&wake))?;
-                let session = mark.trim().to_owned();
-                let since = kept.owed.get(&session)?.since;
-                Some((since, session, wake))
-            })
-            .collect();
-        waiting.sort();
-        let mut reading = None;
-        let mut left = 0;
-        for (_, session, wake) in waiting {
-            let reading = reading.get_or_insert_with(|| self.store.reading_away());
-            let own = (reading.presences.iter())
-                .find(|one| one.elsewhere.is_none() && one.session == session)
-                .filter(|one| {
-                    stands::says_parked(&one.body, &wake) && stands::this_boots(&one.body)
-                });
-            if own.is_none() {
-                continue;
-            }
-            match Self::wake_one(kept, now, &session, &wake) {
-                Woke::Now => kept.settle(&self.held, &session),
-                Woke::Left => left += 1,
-                Woke::Unwritten => {}
-            }
-        }
-        left
-    }
-
-    /// Wakes `session`, parked in the hold `wake` wakes, for the
-    /// line it is owed longest. One whose wake file stands already
-    /// is its holder's to take, and one woken within [`WOKEN_FOR`]
-    /// whose park is the one it was woken from is being started:
-    /// neither is written or counted again. A wake that can't be
-    /// written is said once a seat, hands its place in the count
-    /// back and is tried at the next look.
-    fn wake_one(kept: &mut Kept, now: Instant, session: &str, wake: &str) -> Woke {
-        let owed = kept.owed.get(session);
-        let Some(line) = owed.and_then(|owing| owing.lines.front()) else {
-            return Woke::Unwritten;
-        };
-        let line = line.id.clone();
-        let file = Path::new(wake);
-        let starting = kept.woken.contains_key(session);
-        if !starting && file.symlink_metadata().is_err() {
-            if !kept.allows(now) {
-                return Woke::Left;
-            }
-            let seat = Parked {
-                session: session.to_owned(),
-                addresses: Vec::new(),
-                wake: file.to_owned(),
-            };
-            if let Err(error) = crate::wake::wake(&seat, &line, now_ms()) {
-                kept.woke.pop_back();
-                if kept.told.unwoken.insert(session.to_owned()) {
-                    said!("couldn't wake {session}, parked here, for {line}: {error}");
-                }
-                return Woke::Unwritten;
-            }
-            said!("woke {session}, parked here, for {line}, which landed here for it");
-        }
-        kept.told.unwoken.remove(session);
-        if !starting {
-            let woken = Woken {
-                wake: wake.to_owned(),
-                at: now,
-                noted: Instant::now(),
-            };
-            kept.woken.insert(session.to_owned(), woken);
-        }
-        Woke::Now
-    }
-
-    /// Says once that `left` seats wait on the minute's count, and
-    /// looks again as it next allows one, so none waits on a line.
-    fn say_left(&self, kept: &mut Kept, left: usize) {
-        if left == 0 {
-            kept.told.left = false;
-            return;
-        }
-        if !std::mem::replace(&mut kept.told.left, true) {
-            said!(
-                "left {left} parked past the {WAKES_A_MINUTE} seats this node wakes a \
-                 minute for lines that land; each is woken as the count allows, with no \
-                 new line"
-            );
-        }
-        let Some(first) = kept.woke.front() else {
-            return;
-        };
-        let allowed = *first + COUNTED_FOR;
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        if self.rousing.timed.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let shared = self.clone();
-        runtime.spawn(async move {
-            tokio::time::sleep_until(allowed).await;
-            shared.rousing.timed.store(false, Ordering::SeqCst);
-            shared.look_apart();
-        });
     }
 
     /// Keeps beside the holds what this look settled and its floor,

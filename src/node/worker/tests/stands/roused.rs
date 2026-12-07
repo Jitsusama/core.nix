@@ -29,7 +29,7 @@ use crate::store::memory::Memory;
 
 /// A question 7WRKR1 sent to `to` so many milliseconds `before` now
 /// by this machine's clock.
-fn sent(before: i64, to: &[&str]) -> Value {
+pub(super) fn sent(before: i64, to: &[&str]) -> Value {
     let now = jiff::Timestamp::now().as_millisecond();
     message(now - before, to, "question")
 }
@@ -44,7 +44,7 @@ fn sent_at(line: &str) -> i64 {
 /// store and folder of holds, and nothing the node before kept in
 /// memory. It has neither judged its sessions nor read the lines its
 /// store holds.
-fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
     before.store.start_node_again();
     let mut given = worker_within(dir, Some(P4242));
     given.held.clone_from(&before.held);

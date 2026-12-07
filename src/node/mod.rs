@@ -6971,6 +6971,10 @@ impl<S: Store> Shared<S> {
         named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
+        // Said while the sessions it set are still held, so a look
+        // at what a room's seats are owed reads them with this
+        // judgement's word and no other's.
+        self.rouse_judging(began, &reading);
         if !events.is_empty() {
             self.said.sessions_moved();
         }
@@ -6981,7 +6985,7 @@ impl<S: Store> Shared<S> {
         // A room's seat that parked with a line owed it is woken, and
         // one that ran on long enough to take its line is owed it no
         // more.
-        self.rouse_judged(began, &reading);
+        self.rouse_judged();
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon

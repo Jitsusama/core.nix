@@ -9,6 +9,10 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `raced.rs`: what that node owes a seat where a judgement of the
+  sessions meets a look at what is owed, where a line its store
+  held as it started meets a seat that ran across the start, and
+  where a look can't list the folder of holds.
 - `rouse.rs`: a room's parked seat woken by its node for a line
   that lands. Only a line that gives it a turn as a worker's link
   judges, only through the wake of the hold the node's own mark
