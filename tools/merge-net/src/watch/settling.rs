@@ -576,12 +576,19 @@ impl<'a> Settler<'a> {
 
     /// Run `test` at `newest` and clear the hold if it passes there, unless
     /// the hold no longer names it, or `newest` builds the very derivation
-    /// the round's `head` did, which ran it already.
+    /// the test failed as: at the head its hold names, which for a hold
+    /// the quick look made isn't the round's `head`, or at the round's
+    /// for a hold that names none.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
-        let standing = state.hold_of(test).is_some();
-        if !standing
-            || same_drv(world, newest, head, test)
+        let Some(hold) = state.hold_of(test) else {
+            return self.let_go(test, || Ok(()));
+        };
+        let failed_at = ["failed_at", "head"]
+            .iter()
+            .find_map(|key| hold[*key].as_str())
+            .unwrap_or(head);
+        if same_drv(world, newest, failed_at, test)
             || attempt(world, state, newest, test) != Outcome::Passed
         {
             return self.let_go(test, || Ok(()));

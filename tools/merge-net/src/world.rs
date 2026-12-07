@@ -668,6 +668,20 @@ impl Real {
     }
 }
 
+/// What a builder `said` of whether a check is there: its `true` or its
+/// `false`, and an error for anything else. A hold is cleared for a check
+/// gone from main, and an answer that isn't one, as an empty one or one
+/// with a wrapper's words beside it, read as the check being gone.
+fn has(said: &str) -> Result<bool, String> {
+    match said.trim() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(format!(
+            "asked whether a check is there, a builder said {other:?}"
+        )),
+    }
+}
+
 impl Real {
     /// What `nix eval` says of `attribute`, asked `how`, on a lent builder.
     /// `nix-offload there --run` runs it from the net's checkout, the only
@@ -1410,8 +1424,7 @@ impl World for Real {
         let check = subtests::whole(check);
         let attribute = format!("{}#checks.{}", self.flake(commit), self.system);
         let asked = format!("checks: builtins.hasAttr \"{check}\" checks");
-        let said = self.evaluated(&attribute, &["--json", "--apply", &asked])?;
-        Ok(said == "true")
+        has(&self.evaluated(&attribute, &["--json", "--apply", &asked])?)
     }
 
     fn drv(&self, commit: &str, check: &str) -> Result<String, String> {
@@ -1721,6 +1734,18 @@ fn run(command: &mut Command) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::tests::git_in;
+
+    #[test]
+    fn only_a_builders_true_or_false_says_whether_a_check_is_there() {
+        assert_eq!(has("true\n"), Ok(true));
+        assert_eq!(has("false"), Ok(false));
+        for said in ["", "warning: a wrapper's words\ntrue", "null"] {
+            assert!(
+                has(said).is_err(),
+                "{said:?} was read as whether a check is there"
+            );
+        }
+    }
 
     // cadence asks `from` to end a long stop, so a pause, which no session
     // holds, must name none: as "pause" it read as a session's address.
@@ -2383,6 +2408,32 @@ mod tests {
         git_in(&net.checkout(), &["config", "user.name", "net"]);
         git_in(&net.checkout(), &["config", "user.email", "net@t"]);
         (net, root)
+    }
+
+    #[test]
+    fn a_head_comes_before_a_commit_only_where_main_went_on_to_it() {
+        let (net, root) = a_net("before", &json!([]));
+        let main = root.join("main");
+        let older = git_in(&main, &["rev-parse", "HEAD"]);
+        let newer = listed(&main, &json!(["vm-a"]));
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        assert_eq!(net.head().as_deref(), Ok(newer.as_str()));
+        let asked = [
+            net.before(&older, &newer),
+            net.before(&newer, &older),
+            net.before(&newer, &newer),
+        ];
+        let lost = net.before(&newer, &"0".repeat(40));
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            asked,
+            [Ok(true), Ok(false), Ok(false)],
+            "a head wasn't placed before the commit main went on to, and only there"
+        );
+        assert!(
+            lost.is_err(),
+            "a commit the checkout lacks was placed on main's line: {lost:?}"
+        );
     }
 
     #[test]
