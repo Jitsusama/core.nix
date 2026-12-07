@@ -69,10 +69,18 @@ impl Places {
     /// hold gigabytes of clones and data no other machine needs.
     #[must_use]
     pub fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
+        self.quest_as(id, ledger, self.ended(id))
+    }
+
+    /// Where `id` is kept on this machine ([`Self::quest`]), for one
+    /// that has asked already whether it has `ended` here
+    /// ([`Self::ended`]), so its README isn't read for that again.
+    #[must_use]
+    pub fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
         let quest = Quest::new(self.record(id), self.home.clone());
         // An ended quest's record still crosses, so the other end learns it
         // ended, but its scratch is let be: concluding takes it away here.
-        if self.ended(id) {
+        if ended {
             return quest;
         }
         quest.sharing(self.scratch.join(id), ledger.scratch.clone())
@@ -84,8 +92,22 @@ impl Places {
     /// nothing of whether the quest ended.
     #[must_use]
     pub fn ended(&self, id: &str) -> bool {
+        self.says_ended(id) && !self.waits_aside(id)
+    }
+
+    /// Whether quest `id`'s README says it has ended, read whole each
+    /// time this is asked; one that isn't there, or can't be read,
+    /// says nothing.
+    fn says_ended(&self, id: &str) -> bool {
+        #[cfg(test)]
+        ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
         fs::read_to_string(self.record(id).join("README.md")).is_ok_and(|readme| has_ended(&readme))
-            && !self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
+    }
+
+    /// Whether quest `id`'s record waits to move aside for the other
+    /// end's copy, so its README says nothing of the shared quest.
+    fn waits_aside(&self, id: &str) -> bool {
+        self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
     }
 
     /// Whether file `shared` of quest `id` is within a git clone: a
@@ -12739,6 +12761,23 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn given_asked_here() -> Vec<String> {
     GIVEN_ASKED.with_borrow_mut(std::mem::take)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The quest of each README this thread read to tell whether its
+    /// quest has ended, since last asked ([`ended_read_here`]).
+    static ENDED_READ: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each README the thread that calls it read to tell
+/// whether its quest has ended ([`Places::ended`]), since this was
+/// last asked: so a test can hold a look to reading none of a record
+/// nothing was heard to change in.
+#[cfg(test)]
+pub(crate) fn ended_read_here() -> Vec<String> {
+    ENDED_READ.with_borrow_mut(std::mem::take)
 }
 
 #[cfg(test)]

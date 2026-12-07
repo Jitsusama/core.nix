@@ -85,6 +85,14 @@ pub struct Watch {
     changed: BTreeSet<Folder>,
     /// The records heard to change, not yet walked, by their quests' ids.
     records_changed: BTreeSet<String>,
+    /// How many times a record was heard to change or taken to watch,
+    /// which only rises, and what that read as each record was last
+    /// either, by its quest's id: one that reads the same at two asks
+    /// had nothing heard of it between them
+    /// ([`Self::record_heard_at`]).
+    beats: u64,
+    /// See `beats`.
+    records_heard: BTreeMap<String, u64>,
     /// How each quest is walked while the watcher's stream isn't running,
     /// and none while it is, or was never found stopped.
     deaf: Option<Deaf>,
@@ -217,8 +225,32 @@ impl Watch {
             early: Vec::new(),
             changed: BTreeSet::new(),
             records_changed: BTreeSet::new(),
+            beats: 0,
+            records_heard: BTreeMap::new(),
             deaf: None,
         }
+    }
+
+    /// When quest `id`'s record was last heard to change, or taken to
+    /// watch, as a count that only rises: the same answer at two asks
+    /// says nothing was heard of the record between them, whatever a
+    /// look took of what was heard meanwhile. None while the record
+    /// isn't watched, as before a look first names it, once it is
+    /// heard gone or made anew, and while the watcher's stream isn't
+    /// running: nothing can then be said of what changed in it.
+    pub fn record_heard_at(&mut self, id: &str) -> Option<u64> {
+        self.take_heard();
+        if self.deaf.is_some() || !self.records_watched.contains(id) {
+            return None;
+        }
+        self.records_heard.get(id).copied()
+    }
+
+    /// Keeps that quest `id`'s record was heard to change, or taken to
+    /// watch, just now ([`Self::record_heard_at`]).
+    fn record_heard(&mut self, id: &str) {
+        self.beats += 1;
+        self.records_heard.insert(id.to_owned(), self.beats);
     }
 
     /// What of quest `id` to walk at this look: the folders among
@@ -370,6 +402,7 @@ impl Watch {
         self.absent.retain(|folder| !ours(folder));
         self.changed.retain(|folder| !ours(folder));
         self.records_changed.remove(id);
+        self.records_heard.remove(id);
         if let Some(deaf) = self.deaf.as_mut() {
             // Shared again, it is walked at once, and asks no more.
             deaf.paced.remove(id);
@@ -476,6 +509,8 @@ impl Watch {
                 &mut self.records_watched,
                 &mut self.records_stale,
             );
+            // What changed in it before this watch was never heard.
+            self.record_heard(id);
         }
         match unstarted {
             Some(why) => {
@@ -503,6 +538,9 @@ impl Watch {
                     self.changed.extend(self.watched.iter().cloned());
                     self.records_changed
                         .extend(self.records_watched.iter().cloned());
+                    self.beats += 1;
+                    let heard = self.records_watched.iter().cloned();
+                    self.records_heard.extend(heard.map(|id| (id, self.beats)));
                 }
                 Heard::At(path) => {
                     if let Some((folder, whole)) = self
@@ -522,6 +560,8 @@ impl Watch {
                         if whole && self.records_watched.remove(&id) {
                             self.records_stale.insert(id.clone());
                         }
+                        self.beats += 1;
+                        self.records_heard.insert(id.clone(), self.beats);
                         self.records_changed.insert(id);
                     }
                 }
