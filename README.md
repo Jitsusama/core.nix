@@ -140,8 +140,9 @@ The harness mesh's messages and presence, carried between machines:
   don't say their figures and what they lack: those lacking the same
   counted together, three of them named, and each way runs in hand
   stay unsaid where a machine doesn't say them. It ends with the machines
-  that cost money and refuse work, which aren't weighed. A reading
-  that weighs none says nothing of it. A machine that takes no work stands
+  that cost money and refuse work, which aren't weighed. Where each
+  of them refuses it says that alone; where none costs money it says
+  nothing. A machine that takes no work stands
   `stopped` in its row where its way in says it is stopped, and
   `not ready` otherwise. Before it, a sentence `cordoned` names
   each machine new work is kept off while another machine fits as
@@ -198,7 +199,8 @@ The harness mesh's messages and presence, carried between machines:
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
   over each that declares itself `kept`, which is never the one to
-  go. Those are named in `kept`, in order, whatever else is said,
+  go. Those are named in `kept`, in order, whatever else is said
+  and whether weighed or refusing,
   and where every one is kept the `emptiest` is null and the verdict
   `as_is`, unless they want one more. A machine's word reaches the
   reading only through builds that say it, so `kept` is where to
@@ -225,8 +227,9 @@ The harness mesh's messages and presence, carried between machines:
   memory stay lacking until its node says them. Runs in hand stay
   lacking for good where no queue's record is read there or its node
   is too old to pass them on, or its harness too old to say them,
-  and otherwise until its room is heard
-  again or a run in hand that named no cores is done. Its `weighed`
+  and otherwise until its room is heard again, the record its node
+  reads is kept again, or no run in hand is left whose cores nothing
+  says or covers. Its `weighed`
   names the machines it is of, in order. A reading acts on
   nothing, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's

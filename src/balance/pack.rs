@@ -64,8 +64,8 @@ pub struct Pack {
     /// Their names, in order: what a watch holds of the verdict, it
     /// holds of these.
     pub weighed: Vec<String>,
-    /// Those of them kept by their own word, in order: never the one
-    /// to go.
+    /// Those kept by their own word, in order, weighed or refusing:
+    /// never the one to go.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<String>,
     /// The machines that cost money and are ready but refuse work, in
@@ -344,8 +344,10 @@ struct Weighed<'a> {
 
 /// Whether `machines` that cost money and take work pack as of `now`,
 /// with the `sessions` the mesh knows and the `loads` this reading made
-/// of them, or nothing where none weighed costs money and takes work.
-/// One whose row says it refuses is named and not weighed.
+/// of them, or nothing where none that is ready costs money. One whose
+/// row says it refuses is named and not weighed; where each does, the
+/// pack is of none weighed and names them, so a reading says why it
+/// holds no verdict.
 pub(super) fn read(
     machines: &[Machine],
     sessions: &[Session],
@@ -360,26 +362,24 @@ pub(super) fn read(
     };
     let load_of = |machine: &Machine| loads.iter().find(|load| load.machine == machine.name);
     let refuses = |machine: &Machine| load_of(machine).is_some_and(|load| load.refuses.is_some());
-    let (refusing, counted): (Vec<&Machine>, Vec<&Machine>) =
+    let (apart, counted): (Vec<&Machine>, Vec<&Machine>) =
         (machines.iter().filter(counts)).partition(|one| refuses(one));
-    if counted.is_empty() {
+    if counted.is_empty() && apart.is_empty() {
         return None;
     }
-    let mut refusing: Vec<String> = refusing.iter().map(|one| one.name.clone()).collect();
-    refusing.sort();
+    let names = |those: &mut dyn Iterator<Item = &&Machine>| {
+        let mut names: Vec<String> = those.map(|one| one.name.clone()).collect();
+        names.sort();
+        names
+    };
     let roomy = |machine: &Machine| load_of(machine).is_some_and(|load| load.room);
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
     let largest = shown.and_then(|cores| cores.into_iter().max());
-    let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
-    names.sort();
-    let stays = counted.iter().filter(|one| kept(one));
-    let mut staying: Vec<String> = stays.map(|one| one.name.clone()).collect();
-    staying.sort();
     let mut pack = Pack {
         machines: counted.len(),
-        weighed: names,
-        kept: staying,
-        refusing,
+        weighed: names(&mut counted.iter()),
+        kept: names(&mut counted.iter().chain(&apart).filter(|one| kept(one))),
+        refusing: names(&mut apart.iter()),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: largest,
         ..Pack::default()
@@ -436,7 +436,8 @@ pub(super) fn read(
 
 /// Whether `machine` is kept: never software's to drain or stop, by
 /// what it declares ([`crate::declared::Declared::kept`]). This is the
-/// one place that reads it: a kept machine is weighed as any other and
+/// one place that reads it: a kept machine is weighed as any other
+/// that doesn't refuse, named as kept whether it does or not, and
 /// never the one to go. Its own word alone keeps it: a machine that
 /// runs within it isn't weighed, and that one's word, which lapses
 /// with its node and which any machine could say of another, keeps no
