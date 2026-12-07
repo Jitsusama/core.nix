@@ -1319,7 +1319,8 @@ It gives:
 - tables and lists set to How It Reads, fitting the width and giving way;
 - words drawn without their control characters, as Only the command's
   escapes says, `layout::drawn` and `layout::one_line` for a command
-  laying out its own;
+  laying out its own, and `layout::blanked` where each one kept back
+  is said as a space, so the words either side stay apart;
 - the error's three parts, as text and as JSON, and the exit codes as a
   type;
 - the wait line and its meter, drawn only into a terminal;

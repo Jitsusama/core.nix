@@ -668,6 +668,39 @@ fn a_line_to_type_holds_a_tag_only_in_a_flag() {
 }
 
 #[test]
+fn words_blanked_keep_a_flag_whole_and_say_what_is_kept_back_as_a_space() {
+    let (scotland, hidden) = (SCOTLAND, HIDDEN);
+    // What the kit lets by is left as written, borrowed.
+    for whole in [
+        scotland,
+        "modules/caf\u{e9}/\u{65e5}.nix",
+        "\u{1f469}\u{200d}\u{1f4bb}",
+    ] {
+        assert!(
+            matches!(blanked(whole), Cow::Borrowed(_)),
+            "{whole:?} lost a letter of its own"
+        );
+    }
+    // What it keeps back is a space each, a line break among them, so
+    // the words either side stay apart; a tag is one by where it stands.
+    for (wrote, said) in [
+        ("a\nb\tc\u{9b}d".to_owned(), "a b c d".to_owned()),
+        ("txt.\u{202e}xin".to_owned(), "txt. xin".to_owned()),
+        ("den\u{e0072}s".to_owned(), "den s".to_owned()),
+        (
+            format!("{scotland}{hidden} den"),
+            format!("{scotland}       den"),
+        ),
+        (
+            "\u{1f3f4}\u{e0075}\u{e0073}\u{e007f}".to_owned(),
+            "\u{1f3f4}   ".to_owned(),
+        ),
+    ] {
+        assert_eq!(blanked(&wrote), said, "{wrote:?} wasn't blanked");
+    }
+}
+
+#[test]
 fn a_walk_lets_by_only_a_flags_own_tags_whatever_a_caller_passes_over() {
     // A caller may pass over what it writes itself between two asks. One
     // that skipped a flag's tags must not have the next characters let

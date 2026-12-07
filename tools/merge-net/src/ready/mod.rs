@@ -41,23 +41,17 @@ use crate::apart::{
 /// a space. Which those are is the kit's to say
 /// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
 /// and what a reader can't see, and not the joiners that shape a
-/// script or the tags that spell a flag. The kit drops most of them; a
-/// space here keeps the words either side apart, as these lines did
-/// before. A path is the tree's own text and a check's log is its own,
+/// script or the tags that spell a flag. The kit is asked of the whole
+/// text (`blanked`), since it keeps a tag by where it stands, straight
+/// after a flag or not, which no letter alone tells. The kit drops most
+/// of them elsewhere; a space here keeps the words either side apart, as
+/// these lines did before. A path is the tree's own text and a check's
+/// log is its own,
 /// and whoever asked `ready` keeps its last line: a newline in one
 /// would forge a line of what `ready` says, and a mark that turns text
 /// round would show a path as another.
 pub fn plainly(text: &str) -> String {
-    let plain = |letter: char| {
-        let mut bytes = [0; 4];
-        let alone: &str = letter.encode_utf8(&mut bytes);
-        if terminal_kit::layout::one_line(alone) == alone {
-            letter
-        } else {
-            ' '
-        }
-    };
-    text.chars().map(plain).collect()
+    terminal_kit::layout::blanked(text).into_owned()
 }
 
 /// Whether nix-offload's record for a commit holds a changed-checks run that

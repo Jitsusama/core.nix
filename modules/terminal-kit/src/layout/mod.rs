@@ -16,7 +16,8 @@ mod words;
 
 pub(crate) use words::{Held, holds_unseen, seen};
 pub use words::{
-    cut, drawn, hanging, hung, json_escaped, one_line, paragraph, shortened, spaced, typed, wrapped,
+    blanked, cut, drawn, hanging, hung, json_escaped, one_line, paragraph, shortened, spaced,
+    typed, wrapped,
 };
 
 /// How a run of items is joined on one line.

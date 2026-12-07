@@ -109,6 +109,16 @@ pub fn one_line(words: &str) -> Cow<'_, str> {
     kept(words, |c| (c == '\n' || parts(c)).then_some(' '))
 }
 
+/// Words on one line, with each character the kit keeps from the
+/// terminal said as a space rather than dropped, a line break among
+/// them: for a line whose words must stay apart where something stood
+/// between them, as a path another wrote. Asked of the whole text, since
+/// a tag is kept or not by where it stands, which no ask of one
+/// character alone can tell.
+pub fn blanked(words: &str) -> Cow<'_, str> {
+    kept(words, |_| Some(' '))
+}
+
 /// Whether the kit keeps `c` from the terminal wherever it stands: a control character, a
 /// Unicode line or paragraph separator, or a mark that sets, embeds,
 /// overrides or isolates a run of text's direction, the implicit ones
