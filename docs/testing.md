@@ -505,10 +505,13 @@ breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
 way and holds nothing, as no later head can say it passes. The net compares a Mac's checks only at
-a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round that
-moved files a Mac's checks read, with no merge marked, says so in the net's log and keeps
+a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round whose
+unmarked merges moved files a Mac's checks read by name says so in the net's log and keeps
 `mac-unweighed.json` in the net's state, which names the head a Mac's checks have stood unweighed
-since. A test that
+since. The net can't tell a gate that compared them on a Mac of its own, and it goes by name
+alone, so a package's sources, which a gate with a Mac counts too, aren't said. Nothing clears
+the file: remove it once a Mac has built its checks at a head, and the next such round starts it
+again. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
 new name, is a finding for its owner, and nothing is held. So is one
