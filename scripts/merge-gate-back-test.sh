@@ -725,6 +725,17 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "nor one that fails making its id of a patch"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
+if [[ " \$* " == *" patch-id --stable "* ]]; then
+  echo "fatal: no patch can be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
+  "git couldn't say what the taking back ${unslip:0:12} undid changed in src/share" \
+  "nor one that fails making the id of its letters alone"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
 if [[ " \$* " == *" rev-list --topo-order --parents ${unslip} ^${plinthed} "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
@@ -783,9 +794,47 @@ if [[ " \$* " == *" update-index -z --index-info "* ]]; then
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
+passed_over="holds a name under src/share that git keeps in no index, as .git,"
+passed_over+=" passing it over as it says above, so the gate couldn't lay out what"
+the_same="Asking once more ends the same while a commit the head holds bears such a name."
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
-  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "${slip:0:12} ${passed_over} ${slip:0:12} changed there and judged nothing. ${the_same}" \
   "nor one that lays a folder out short and says it is done"
+# Git itself lays out short a folder that holds a name it keeps in
+# no index: a head with a commit that bears `.git` there is told
+# so, and that asking again ends the same.
+echo "a name git keeps in no index" > "${work}/unkept"
+unkept_blob=$(git hash-object -w "${work}/unkept")
+share_was=$(git rev-parse "${plinthed}:src/share")
+src_was=$(git rev-parse "${plinthed}:src")
+git ls-tree "${share_was}" > "${work}/entries"
+printf '100644 blob %s\t.git\n' "${unkept_blob}" >> "${work}/entries"
+share_now=$(git mktree < "${work}/entries")
+git ls-tree "${src_was}" | sed "s/${share_was}/${share_now}/" > "${work}/entries"
+src_now=$(git mktree < "${work}/entries")
+git ls-tree "${plinthed}" | sed "s/${src_was}/${src_now}/" > "${work}/entries"
+whole_now=$(git mktree < "${work}/entries")
+bore=$(git commit-tree "${whole_now}" -p "${plinthed}" \
+  -m "a name git keeps in no index")
+unbore=$(git commit-tree "${plinthed}^{tree}" -p "${bore}" \
+  -m "Revert it" -m "This reverts commit ${bore}.")
+git checkout -q -B head "${unbore}"
+echo "and what was meant, past such a name" >> src/share/exchange.rs
+git add src/share/exchange.rs
+borne=$(commit "what was meant, past such a name")
+borne_in=$(lands "${plinthed}" "${borne}")
+borne_un=$(taken_back "${borne_in}" "${borne_in}")
+borne_tip=$(laid "${borne_in}" "${borne_un}")
+pass "${borne_tip}"
+expect "ends 4" "${borne_tip}" \
+  "${bore:0:12} ${passed_over} ${bore:0:12} changed there and judged nothing. ${the_same}" \
+  "a head with a commit that bears .git in the folder is told what it is"
+ask "${borne_tip}"
+if [[ ${said} == *"Ask once more"* ]]; then
+  echo "FAIL a head that bears such a name is told to ask once more all the same: ${said}" >&2
+  failed=1
+fi
+git push -q -f origin "${wobbled}:main"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" write-tree "* ]]; then
@@ -1750,6 +1799,51 @@ words="${unhew:0:12} says it takes back ${chipped:0:12}, ${other} ${plinthed:0:1
 words+=" by ${shear:0:12}, a taking back ${sheared:0:12} brought,"
 expect refuses "${unhew_tip}" "${words}" \
   "a line out by hand, laid again, and the laying taken back is main going back from it"
+# The laying may be by hand, with a line two off spaced anew before
+# it: the laying is found by its lines as they stand, spaces and
+# all, but the taking out before it is known by its letters alone,
+# so the laying taken back counts all the same, whatever a seat
+# has git make its ids of.
+seam=$(head_on "${gapped}" src/share/ledger.rs)
+seamed=$(lands "${gapped}" "${seam}")
+git checkout -q -B head "${seamed}"
+printf '%s\n' a b c d e f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "a row out by hand"
+printf '%s\n' a b c d "  e" f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "a row two off spaced anew"
+printf '%s\n' a b c snag d "  e" f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "the row laid again by hand"
+restitch=$(git rev-parse HEAD)
+echo "and other code" >> src/other.rs
+git add src/other.rs
+strew=$(commit "other code, beside a row out by hand and laid again")
+strewn=$(lands "${seamed}" "${strew}")
+git checkout -q -B head "${strewn}"
+git revert --no-edit "${restitch}" > /dev/null
+reap=$(git rev-parse HEAD)
+reaped=$(lands "${strewn}" "${reap}")
+git checkout -q -B head "${reaped}"
+printf '%s\n' a b c snag d e f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+resow=$(commit "the rows as they stood")
+resown=$(lands "${reaped}" "${resow}")
+if ! git diff --quiet "${seamed}" "${resown}" -- src/share; then
+  echo "FAIL the merge of the case below leaves src/share as main held it" >&2
+  failed=1
+fi
+unseam=$(taken_back "${resown}" "${seamed}")
+unseam_tip=$(laid "${resown}" "${unseam}")
+pass "${unseam_tip}"
+words="${unseam:0:12} says it takes back ${seamed:0:12}, ${other} ${gapped:0:12},"
+words+=" by ${reap:0:12}, a taking back ${reaped:0:12} brought,"
+expect refuses "${unseam_tip}" "${words}" \
+  "a line out by hand, laid again by hand past one spaced anew, and that taken back counts"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=patchid.verbatim GIT_CONFIG_VALUE_0=true \
+  expect refuses "${unseam_tip}" "${words}" \
+  "and does where a seat has git make every id of a patch as it stands"
 # It is the commits' own order that says which is the older, not
 # their clocks: a line taken out by hand by a clock years ahead of
 # the commit that laid it again, on another line of the head's, is
