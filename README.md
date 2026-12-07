@@ -139,8 +139,9 @@ The harness mesh's messages and presence, carried between machines:
   doesn't hold it, why; and, with no verdict, the machines that
   don't say their figures and what they lack: those lacking the same
   counted together, three of them named, and what makes a machine
-  say its runs in hand where one doesn't. A reading that weighs
-  none says nothing of it. A machine that takes no work stands
+  say its runs in hand where one doesn't. It ends with the machines
+  that cost money and refuse work, which aren't weighed. A reading
+  that weighs none says nothing of it. A machine that takes no work stands
   `stopped` in its row where its way in says it is stopped, and
   `not ready` otherwise. Before it, a sentence `cordoned` names
   each machine new work is kept off while another machine fits as
@@ -184,7 +185,11 @@ The harness mesh's messages and presence, carried between machines:
   that cost money and take
   work, how many as `machines` and how many of them with room as
   `roomy`, but for one that runs within another, whose cores and
-  memory are its host's: the `cores` work may use on them and the
+  memory are its host's, and but for each that refuses work by a
+  taint that says never, named in `refusing`, in order, since
+  placement sends it no work that doesn't tolerate its key and its
+  free cores are no room for what another carries: the `cores` work
+  may use on them and the
   `cores_taken`, counted as a run that names its cores is placed and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between

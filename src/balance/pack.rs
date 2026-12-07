@@ -9,17 +9,17 @@
 //! hasn't heard again as out of reach, so the two may differ and the
 //! lines kept are the ones to read.
 //!
-//! It weighs the machines that cost money and take work, but for one
-//! that runs within another: its cores and memory are its host's, and
-//! its host is weighed where it costs money. Their cores, and those
-//! taken of them, are counted as a run that names its cores is placed
-//! ([`placement::cores_taken`]), so what is weighed here and where a run
-//! goes never disagree, each machine's held between none and all of its
-//! cores, since one machine's word is summed with the others'; their
-//! memory is what each has and what its room says is in use. The
-//! overhead is how many cores are kept free between them: the cores of
-//! the largest machine weighed, until a realm declares the number, and
-//! [`Pack::overhead_by`] says which.
+//! It weighs the machines that cost money, take work and don't refuse it
+//! ([`Pack::refusing`]), but for one that runs within another: its cores
+//! and memory are its host's, and its host is weighed where it costs
+//! money. Their cores, and those taken of them, are counted as a run that
+//! names its cores is placed ([`placement::cores_taken`]), so what is
+//! weighed here and where a run goes never disagree, each machine's held
+//! between none and all of its cores, since one machine's word is summed
+//! with the others'; their memory is what each has and what its room says
+//! is in use. The overhead is how many cores are kept free between them:
+//! the cores of the largest machine weighed, until a realm declares the
+//! number, and [`Pack::overhead_by`] says which.
 //!
 //! They want one more where fewer cores than the overhead are free
 //! between them, or where none of them has room by the reading's own
@@ -68,6 +68,14 @@ pub struct Pack {
     /// to go.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<String>,
+    /// The machines that cost money and are ready but refuse work, in
+    /// order: by a taint that says never, as their rows say
+    /// ([`Load::refuses`]). Placement sends them no work that doesn't
+    /// tolerate the key, so none is weighed: it isn't counted among
+    /// the machines, lends no room or cores, lacks nothing that
+    /// stops a verdict, and is never the one to go.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refusing: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -337,6 +345,7 @@ struct Weighed<'a> {
 /// Whether `machines` that cost money and take work pack as of `now`,
 /// with the `sessions` the mesh knows and the `loads` this reading made
 /// of them, or nothing where none weighed costs money and takes work.
+/// One whose row says it refuses is named and not weighed.
 pub(super) fn read(
     machines: &[Machine],
     sessions: &[Session],
@@ -349,14 +358,16 @@ pub(super) fn read(
         };
         machine.state == Readiness::Ready && machine.declared.as_ref().is_some_and(costs)
     };
-    let counted: Vec<&Machine> = machines.iter().filter(counts).collect();
+    let load_of = |machine: &Machine| loads.iter().find(|load| load.machine == machine.name);
+    let refuses = |machine: &Machine| load_of(machine).is_some_and(|load| load.refuses.is_some());
+    let (refusing, counted): (Vec<&Machine>, Vec<&Machine>) =
+        (machines.iter().filter(counts)).partition(|one| refuses(one));
     if counted.is_empty() {
         return None;
     }
-    let roomy = |machine: &Machine| {
-        let named = |load: &&Load| load.machine == machine.name;
-        loads.iter().find(named).is_some_and(|load| load.room)
-    };
+    let mut refusing: Vec<String> = refusing.iter().map(|one| one.name.clone()).collect();
+    refusing.sort();
+    let roomy = |machine: &Machine| load_of(machine).is_some_and(|load| load.room);
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
     let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut names: Vec<String> = counted.iter().map(|one| one.name.clone()).collect();
@@ -368,6 +379,7 @@ pub(super) fn read(
         machines: counted.len(),
         weighed: names,
         kept: staying,
+        refusing,
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: largest,
         ..Pack::default()
