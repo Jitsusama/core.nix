@@ -317,10 +317,12 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 /// shows gone then isn't asked after again.
 ///
 /// A timer that stays masked so keeps its resume unfinished, asked each
-/// minute and told as any failure that lasts, until it is unmasked or a
-/// switch takes its unit away. That is chosen over letting it go: a
-/// resume that read as whole would leave a timer the stop stopped
-/// stopped with nothing saying so.
+/// minute and told as any failure that lasts, until it is unmasked. A
+/// switch that takes its unit away ends that only where systemd then
+/// shows it as not found, which a mask standing apart from the unit
+/// may keep it from. That is chosen over letting it go: a resume that
+/// read as whole would leave a timer the stop stopped stopped with
+/// nothing saying so.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;

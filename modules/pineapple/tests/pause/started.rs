@@ -24,7 +24,7 @@ const RESUMED: &str = "resuming every session on here and mac";
 
 /// What Joel is told of a resume that couldn't start `timers`, for
 /// `why`.
-fn unstarted(timers: &str, why: &str) -> String {
+fn couldnt_start(timers: &str, why: &str) -> String {
     format!(
         "{RESUMED}; here couldn't start agents' timers {timers}: {why}, tried again each minute"
     )
@@ -85,7 +85,7 @@ fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
     assert_eq!(
         undone(&state, &mut here),
         (
-            unstarted("cadence-day.timer", "cadence-day.timer is masked"),
+            couldnt_start("cadence-day.timer", "cadence-day.timer is masked"),
             vec![ALL.to_owned(), LAST.to_owned()]
         ),
         "the timer systemd won't start fails the start of them all, as the gone one \
@@ -131,7 +131,7 @@ fn each_timer_systemd_hasnt_loaded_is_told_with_what_its_unit_is() {
     assert_eq!(
         undone(&state, &mut here),
         (
-            unstarted(
+            couldnt_start(
                 "cadence.timer, cadence-day.timer",
                 "cadence.timer is masked, cadence-day.timer is bad-setting"
             ),
@@ -178,7 +178,7 @@ fn only_the_timers_still_left_to_start_keep_a_resume_unfinished() {
     assert_eq!(
         undone(&state, &mut here),
         (
-            unstarted("cadence.timer, pain-hear.timer", "refused here"),
+            couldnt_start("cadence.timer, pain-hear.timer", "refused here"),
             vec![ALL.to_owned(), REST.to_owned()]
         ),
         "where the start of the rest is refused, Joel is told the two left and why that \
@@ -201,6 +201,42 @@ fn only_the_timers_still_left_to_start_keep_a_resume_unfinished() {
 }
 
 #[test]
+fn a_refusal_of_several_lines_is_told_by_its_first_with_what_is_said_beside_it() {
+    // As systemctl says more than a line: nothing drawn, why, and more.
+    const LINES: &str = "\u{200b}\nrefused first\nlater";
+    // Each: what is refused, a timer systemd hasn't loaded, and why
+    // Joel is told the three are left.
+    let rows = [
+        (
+            "start-lines-unloaded",
+            "--user start",
+            Some(("cadence-day.timer", "bad-setting")),
+            "refused first, and cadence-day.timer is bad-setting",
+        ),
+        (
+            "start-lines-unshown",
+            "--user s",
+            None,
+            "refused first, and systemd wouldn't show which are left: refused first",
+        ),
+    ];
+    for (name, refusing, unloaded, why) in rows {
+        let (state, mut here) = stopped(name);
+        here.refusing = Some(refusing);
+        here.refusal = Some(LINES);
+        here.unloaded.extend(unloaded);
+        assert_eq!(
+            undone(&state, &mut here).0,
+            couldnt_start(THREE, why),
+            "{name}: of a refusal's lines the first that says something is why, so what \
+             an unloaded timer's unit is, or that systemd wouldn't show the timers, is \
+             still told beside it and not lost behind the lines after"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
 fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
     // Each: what the machine does before the start is refused; then
     // what Joel is told, what is left, and how many times systemd is
@@ -219,7 +255,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         (
             "start-all-refused",
             |_| {},
-            (unstarted(THREE, "refused here"), &[EVERY], (1, 1)),
+            (couldnt_start(THREE, "refused here"), &[EVERY], (1, 1)),
         ),
         (
             "start-unshown",
@@ -229,7 +265,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 here.timers.push("cadence-day.timer".to_owned());
             },
             (
-                unstarted("pain-hear.timer", "refused here"),
+                couldnt_start("pain-hear.timer", "refused here"),
                 &["pain-hear.timer stopped"],
                 (2, 1),
             ),
@@ -238,7 +274,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
             "start-unloaded-rest-refused",
             |here| here.unloaded.push(("cadence-day.timer", "bad-setting")),
             (
-                unstarted(THREE, "refused here, and cadence-day.timer is bad-setting"),
+                couldnt_start(THREE, "refused here, and cadence-day.timer is bad-setting"),
                 &[EVERY],
                 (2, 1),
             ),
@@ -253,7 +289,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 here.refusing = Some("--user show");
             },
             (
-                unstarted(
+                couldnt_start(
                     THREE,
                     "Failed to enqueue jobs: Unit cadence-day.timer not found. (exit status: \
                      5), and systemd wouldn't show which are left: refused here",
@@ -265,7 +301,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         (
             "start-unanswered",
             |here| here.refusal = Some("no answer in 6 s"),
-            (unstarted(THREE, "no answer in 6 s"), &[EVERY], (1, 0)),
+            (couldnt_start(THREE, "no answer in 6 s"), &[EVERY], (1, 0)),
         ),
     ];
     for (name, staged, (told, left, asked)) in rows {
