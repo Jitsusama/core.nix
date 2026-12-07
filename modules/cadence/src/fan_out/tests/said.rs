@@ -381,6 +381,53 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
     );
 }
 
+// A time the seats' record gives at or before the epoch's start is no
+// time: a record so timed is as old as one can be, and an ask so
+// timed has no age, so neither is past counting nor read as fresh.
+#[test]
+fn a_seats_time_too_far_off_to_count_from_is_no_time() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    let mut record = seats_record(NOW);
+    record["at"] = json!(i64::MIN);
+    fs::write(&path, record.to_string()).expect("the record written");
+    let read = seats::record(&path, NOW);
+    assert!(
+        read.as_ref().is_err_and(|why| why.ends_with("min old")),
+        "a record timed past counting from was read as fresh: {read:?}"
+    );
+    let far = json!({"asks": [
+        {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
+    ]});
+    let due = seats::lines(&scene.look(NOW), &seats::asks(&far), &mut State::default());
+    assert_eq!(
+        due,
+        Vec::new(),
+        "an ask timed past counting from was said as waiting"
+    );
+}
+
+// A spell's kept `since` is whatever the state's file holds. One yet
+// to come, as a clock set back leaves one, or too far off to count
+// from says no minutes: none it could say would be true.
+#[test]
+fn a_spell_kept_since_no_time_that_counts_says_no_minutes() {
+    let scene = Scene::new();
+    let machines = rooms::machines(&balance()).expect("the balance reads");
+    for since in [NOW + 9000, i64::MIN, 0] {
+        let as_kept = json!({"reads": 1, "since": since, "said": false});
+        let spell: rooms::Spell = serde_json::from_value(as_kept).expect("a spell as kept");
+        let mut spells = BTreeMap::from([("room-000001".to_owned(), spell)]);
+        let due = rooms::lines(&scene.look(NOW), &machines, &mut spells, false);
+        let hub = line_to(&due, "HUBAAA");
+        assert!(
+            hub.contains("has read over for 2 reads running (0 min)"),
+            "a spell kept since {since} said minutes that couldn't be true: {hub}"
+        );
+    }
+}
+
 fn unanswered(from: &str, put_to: &[&str], age: i64, text: &str) -> String {
     let groups: Vec<String> = put_to.iter().map(|to| format!("@{to}")).collect();
     json!({"kind": "unanswered", "intent": "question", "from": from, "groups": groups,

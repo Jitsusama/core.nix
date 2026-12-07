@@ -57,6 +57,42 @@ fn work_that_wont_freeze_or_thaw_is_named_plainly_at_a_stop_a_look_and_a_resume(
 }
 
 #[test]
+fn a_freeze_refused_past_a_line_of_nothing_drawn_is_told_with_the_line_that_says_why() {
+    let state = scratch("named-cause");
+    let mut here = machine();
+    here.units = vec![running("work-7-7.scope", "jobs.slice")];
+    here.refusing = Some("freeze --");
+    here.refusal = Some("\u{200b} \u{200b}\nno cgroup to freeze in\nlater");
+    let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        took[0].failed,
+        vec!["couldn't freeze work-7-7.scope: no cgroup to freeze in"],
+        "what systemd said names none of the work, so its first line that says \
+         something is why, not the line of nothing drawn ahead of it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn work_started_while_two_stops_stand_is_named_once_by_a_look() {
+    let state = scratch("named-once");
+    let mut here = machine();
+    for (id, at) in [("stop-all-1", 1), ("stop-all-2", 2)] {
+        pause::stop(&plan(), &state, id, "here", at, &mut here).expect("stops");
+    }
+    here.units.push(running("work-7-7.scope", "jobs.slice"));
+    let look = tended(&plan(), &state, 3, &mut here);
+    assert_eq!(
+        look.froze,
+        ["work-7-7.scope"],
+        "each stop's record takes the work as started since its own, and the look \
+         names it once, so what a line counts past the most it names is never work \
+         it has named"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn timers_a_look_cant_stop_past_the_most_a_line_names_are_counted() {
     let state = scratch("named-counted");
     let mut here = machine();

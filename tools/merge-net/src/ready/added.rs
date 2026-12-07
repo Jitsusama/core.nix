@@ -74,11 +74,7 @@ pub fn with_added(
 /// nix since main moved `file`, saying so and what came of it.
 pub fn added(of: (&str, &str), main: &str, file: &str) -> Result<Vec<String>, Uncarried> {
     let passed = short(of.0);
-    eprintln!(
-        "merge-net: main has moved {file} since the pass, a nix file among those that left \
-         it stale, so nix is asked which checks the merge has that the pass at {passed} \
-         lacked, stopped where it hasn't said within {WITHIN} seconds, here"
-    );
+    eprintln!("merge-net: {}", asking(file, passed));
     let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
     let nix = || stopped_within(WITHIN);
     let added = added_by(&nix, (Path::new("."), &top), (of.0, of.1, main))?;
@@ -94,6 +90,21 @@ pub fn added(of: (&str, &str), main: &str, file: &str) -> Result<Vec<String>, Un
         );
     }
     Ok(added)
+}
+
+/// What is said before nix is asked what main added since the pass at
+/// `passed`, main having moved `file`. A path is the tree's own text,
+/// and a newline in one would forge a line of what `ready` says, so
+/// what a terminal obeys is said as a space, as it is of what nix says
+/// (`carried.rs`).
+fn asking(file: &str, passed: &str) -> String {
+    let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
+    let file: String = file.chars().map(plain).collect();
+    format!(
+        "main has moved {file} since the pass, a nix file among those that left it stale, \
+         so nix is asked which checks the merge has that the pass at {passed} lacked, \
+         stopped where it hasn't said within {WITHIN} seconds, here"
+    )
 }
 
 /// As [`added`], of the repository `at.0`, whose checkout `nix` reads
@@ -295,22 +306,47 @@ mod tests {
             ("echo nonsense", false, "its answer doesn't read"),
             ("echo '[]'", false, "its answer names none"),
         ];
+        // A nix that names the pass's checks, and runs the row's
+        // script only when asked of what the head lands as.
+        let later = |script: &str| {
+            format!("case \"$3\" in *rev={head}#*) echo '[\"one\"]';; *) {script};; esac")
+        };
         for (script, again, why) in unsaid {
-            let said = asked(script);
+            let (first, second) = (asked(script), asked(&later(script)));
+            let unsaid = |said: &Result<Vec<String>, Uncarried>, of_the_pass: bool| {
+                said.as_ref().is_err_and(|said| {
+                    said.again == again
+                        && said.why.starts_with("nix didn't say which checks ")
+                        && said.why.contains(why)
+                        && said.why.contains(short(&head)) == of_the_pass
+                        && (!again || said.why.ends_with(OR))
+                })
+            };
             assert!(
-                said.as_ref().is_err_and(|said| said.again == again
-                    && said.why.starts_with("nix didn't say which checks ")
-                    && said.why.contains(why)),
-                "a nix that ran {script:?} was read as naming the checks, or wasn't said \
-                 so: {said:?}"
+                unsaid(&first, true) && unsaid(&second, false),
+                "a nix that ran {script:?}, of the pass or of what the head lands as, was \
+                 read as naming the checks, or wasn't said so, with this ask's own way \
+                 out: {first:?} {second:?}"
             );
         }
         let unstarted = added_by(&|| Command::new("/nonexistent/timeout"), (&repo, &top), of);
         assert!(
-            unstarted
-                .as_ref()
-                .is_err_and(|said| said.again && said.why.contains("didn't run here (")),
+            unstarted.as_ref().is_err_and(|said| said.again
+                && said.why.contains("didn't run here (")
+                && said.why.ends_with(OR)),
             "a nix that couldn't be started was read as naming the checks: {unstarted:?}"
+        );
+        assert_eq!(
+            asked("echo '[\"one\"]'"),
+            Ok(Vec::new()),
+            "a nix that names the same checks at the pass and at the merge was said to \
+             name one added"
+        );
+        let forged = asking("a\nready: yes.nix", "c1");
+        assert!(
+            forged.starts_with("main has moved a ready: yes.nix since the pass, ")
+                && !forged.contains('\n'),
+            "a path that holds a newline began a line of its own: {forged:?}"
         );
         std::fs::remove_dir_all(&repo).unwrap();
     }
