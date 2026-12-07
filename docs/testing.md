@@ -290,7 +290,9 @@ to a check the flake has, so a rename can't leave one unweighed, and is
 on the list itself. Where they fail, ready builds them at main too, though
 only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
-nothing is known of the checks, and to ask again. A main that fails them
+nothing is known of the checks, and to ask again. A signal nix handles
+itself, as an interrupt, ends it with a failure of its own, which reads as
+a build that ended by itself. A main that fails them
 as well refuses every head behind it until it is mended, and the refusal
 says the fault isn't the head's alone, after what main's build said; a
 main whose build didn't end by itself is said as unknown, never as
@@ -472,14 +474,12 @@ pass clears a hold only at a head not before the one its test last failed
 at: the hold's `fails_at` once the test has failed again, and until then
 the head it failed at when the hold was made. So a round taken up again at an older head
 can't clear it past a later failure. A held test's failure that isn't
-written to its hold as it is heard is owed to the hold. One whose own
+written to its hold as it is heard is owed to the hold: one heard while
+another write of the hold is under way or as the net leaves, one whose own
 write fails, and one git can't yet place against where the test last
-failed, is owed wherever it is heard: in the test's run before a round's
+failed. It is owed wherever it is heard: in the test's run before a round's
 others, among them as each ends, by the quick look, or in its run at main's
-newest head. One heard while another write of the hold is under way, or as
-the net leaves, is owed by a round and by the quick look. The run at main's
-newest head waits for the write instead, and where the net leaves meanwhile
-its job is kept for the net started next to take up. What is owed is kept in
+newest head. What is owed is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
@@ -490,9 +490,11 @@ its test passes in a later round or a round whose head isn't main's newest
 hands its run again. Each failure owed is said in
 the net's log as it is written, dropped or given up, and a held test's run
 at main's newest head that ends with no pass or failure says why once for
-a head: handed again at the same head for the same hold it says no more,
-until another line about that test's run comes between or the net is started
-again.
+a head: handed again at the same head while its hold's record stays as it
+was, it says no more until the log says the test's run begins again or that
+its hold isn't asked of again, or the net is started again. A run no builder
+took still says so each time it is sent; only the line that ends it is said
+once.
 A hold clears too once
 main lists its test as quarantined or no longer has it, since no head would
 ever pass it. The clear's own write first writes what is owed that git can

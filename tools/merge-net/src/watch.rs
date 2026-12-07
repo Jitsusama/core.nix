@@ -7764,10 +7764,16 @@ mod tests {
         assert_eq!(
             (
                 owed(&state),
-                state.hold().map(|hold| hold["fails_at"].clone())
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                state.keeps_settling("vm-a")
             ),
-            (vec![("vm-a".to_owned(), "k".to_owned())], Some(Value::Null)),
-            "a run at main's newest head waited on a settle's write to keep its failure: {}",
+            (
+                vec![("vm-a".to_owned(), "k".to_owned())],
+                Some(Value::Null),
+                false
+            ),
+            "a run at main's newest head waited on a settle's write to keep its failure, or \
+             kept its job once the failure was owed: {}",
             said(&state)
         );
         // The net started next writes what this one owed.
