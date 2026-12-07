@@ -16,6 +16,9 @@ a module of `tests.rs` that shares its helpers:
   makes as it starts. It is kept in one file of the login's runtime
   folder, only where that folder is kept in memory, and one that fails
   a check is removed unread. Linux alone, where a folder says so.
+- `noting.rs`: the reasons a lender notes of the machines it hands
+  nothing. One noted again in the same words is ended by what was said
+  of it last.
 - `spending.rs`: what a model's lend may spend. The machine's cap holds
   through what each request reserves before it is sent, and each request
   is settled to what its answer says it used. Spend-watch's word on the
