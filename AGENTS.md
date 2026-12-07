@@ -114,8 +114,10 @@ nix flake check --keep-going           # every check at once; no merge needs it
 A check built as you go goes to a builder, with the working tree's changes,
 and builds here only while this machine is idle; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
-one that does: it builds the few checks `tools/merge-net/at-the-merge.txt`
-names at what a head lands as, each reading only the tree's text, in seconds.
+one that does, on x86_64-linux alone: it builds the few checks
+`tools/merge-net/at-the-merge.txt` names at what a head lands as, each
+reading only the tree's text, in seconds once the store holds code-health
+and for at most fifteen minutes. On a Mac it builds nothing and says so.
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:
