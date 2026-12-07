@@ -3239,10 +3239,20 @@ Three seams shape a link:
   its maker's word and never the asking room's. A maker says so
   of at most 32 rooms a quest, the first by name (see A Shared
   Quest), so a room past those is refused as one given nothing.
-  And this machine shares the quest itself: that word is kept for
-  a quest it only reaches too, holding none of it, and there, or
-  where a person stopped sharing the quest here, no seat of it
-  starts.
+  And this machine shares the quest still in its own right, as it
+  must to answer a room beside it of one (see A Shared Quest):
+  that word is kept for a quest it only reaches too, holding none
+  of it, and there, or where a person stopped sharing the quest
+  here, or it is kept only as the quest above another, or its
+  ledger can't be read, no seat of it starts.
+  An arrival that names its cell or its reason wrongly is refused
+  saying how, since those are its asker's words. One refused by
+  what this machine keeps, its maker's word or its own share of
+  the quest, is told only why no told carry let it, as a room
+  given nothing is, whichever of them failed and whether or not
+  it could be read: the rest goes to this machine's log alone, so
+  the answer says to no room which quests this machine holds or
+  which its maker gave that room.
   That word is read whatever a carry told of the quest missed, an
   hour gone by or another cell's order, and the log says what it
   missed beside the word that let the arrival. The handover's
