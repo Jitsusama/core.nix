@@ -23,6 +23,14 @@
 //! Nothing kept is nothing known, and the chunks are then those weight
 //! alone makes.
 //!
+//! Each chunk's time is kept as the chunk ends. They were kept together
+//! once a whole side had evaluated, so a run that was stopped, or that
+//! one chunk failed, kept nothing, and the slow first runs of a machine
+//! are the ones most often stopped: on 7 December a room's start ended
+//! every gate that would have been its first to learn. A keep takes its
+//! turn behind a lock beside the file, since a run's two sides end
+//! chunks together and each keep reads what is kept before it writes.
+//!
 //! The costs are a hint, kept by system and check name alone, so two
 //! repositories on a machine share them for checks of one name. They
 //! never change which checks are evaluated, only which go together, with
@@ -38,7 +46,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -137,27 +145,32 @@ pub fn learn(costs: &mut Costs, chunk: &[String], took: Duration) {
     }
 }
 
-/// Keep at `at` what these chunks' evaluations took, with what is kept
-/// there already. Costs only shape the next run's chunks, so one that
-/// can't be kept is said and the run goes on.
-pub fn take_in(at: &Path, measured: &[(&[String], Duration)]) {
-    static WRITES: AtomicU64 = AtomicU64::new(0);
-    let mut costs = kept(at);
-    for (chunk, took) in measured {
-        learn(&mut costs, chunk, *took);
-    }
-    let text: BTreeMap<&String, Value> = costs
-        .iter()
-        .map(|(name, cost)| (name, json!([cost.each, cost.of])))
-        .collect();
-    let write = WRITES.fetch_add(1, Ordering::Relaxed);
-    let writing = at.with_extension(format!("{}-{write}.writing", std::process::id()));
-    let written = at
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| crate::whole::written(at, &writing, &(json!(text).to_string() + "\n")));
-    if let Err(error) = written {
-        let _ = fs::remove_file(&writing);
+/// Keep at `at` what one chunk's evaluation took, with what is kept
+/// there already, behind the lock beside it: of two keeps at once, the
+/// second reads what the first wrote. Costs only shape the next run's
+/// chunks, so one that can't be kept is said, once a run, and the run
+/// goes on.
+pub fn take_in(at: &Path, chunk: &[String], took: Duration) {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    // One name serves every keep, as each has its turn: what a keep
+    // killed before its rename left there, the next writes over.
+    let writing = at.with_extension("writing");
+    let written = crate::turn::taken(&at.with_extension("lock"), || {}).and_then(|_turn| {
+        let mut costs = kept(at);
+        learn(&mut costs, chunk, took);
+        let text: BTreeMap<&String, Value> = costs
+            .iter()
+            .map(|(name, cost)| (name, json!([cost.each, cost.of])))
+            .collect();
+        crate::whole::written(at, &writing, &(json!(text).to_string() + "\n")).map_err(|error| {
+            let _ = fs::remove_file(&writing);
+            error.to_string()
+        })
+    });
+    let Err(error) = written else {
+        return;
+    };
+    if !SAID.swap(true, Ordering::Relaxed) {
         eprintln!(
             "changed-checks: what the checks cost to evaluate couldn't be kept at {}, so the \
              next run cuts its chunks as this one did: {error}",
@@ -420,6 +433,31 @@ mod tests {
         );
     }
 
+    // Each keep read the file, added its own and renamed a copy into
+    // place, so of two at once the later rename dropped what the earlier
+    // had learnt.
+    #[test]
+    fn keeps_made_at_once_each_stay() {
+        let cache = Scratch::new("costs-at-once");
+        let at = keeping(&cache, "x86_64-linux");
+        let all = named("check", 96);
+        std::thread::scope(|scope| {
+            for mine in all.chunks(12) {
+                let at = &at;
+                scope.spawn(move || {
+                    for one in mine.chunks(1) {
+                        take_in(at, one, Duration::from_secs(8));
+                    }
+                });
+            }
+        });
+        assert_eq!(
+            kept(&at).len(),
+            all.len(),
+            "a keep made beside another dropped what the other kept"
+        );
+    }
+
     #[test]
     fn costs_are_kept_beside_those_kept_before_and_a_file_that_doesnt_read_is_nothing_known() {
         let cache = Scratch::new("costs-kept");
@@ -431,8 +469,11 @@ mod tests {
         );
         assert_eq!(kept(&at), Costs::new(), "no file held costs");
         let all = named("check", 3);
-        take_in(&at, &[(&all[..2], Duration::from_secs(27))]);
-        take_in(&at, &[(&all[2..], Duration::from_secs(8))]);
+        // What a keep killed before its rename left behind.
+        fs::create_dir_all(cache.join("changed-checks")).expect("the folder made");
+        fs::write(at.with_extension("writing"), "{\"half\": [1").expect("written");
+        take_in(&at, &all[..2], Duration::from_secs(27));
+        take_in(&at, &all[2..], Duration::from_secs(8));
         let known = kept(&at);
         assert_eq!(
             (
@@ -453,13 +494,15 @@ mod tests {
             "what a second evaluation took wasn't kept beside the first's, or the whole \
              isn't 21 s"
         );
-        let left: Vec<_> = fs::read_dir(cache.join("changed-checks"))
+        let mut left: Vec<String> = fs::read_dir(cache.join("changed-checks"))
             .expect("the folder")
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .collect();
+        left.sort();
         assert_eq!(
-            left.len(),
-            1,
-            "a keep left a file beside the costs: {left:?}"
+            left,
+            ["costs-x86_64-linux.json", "costs-x86_64-linux.lock"],
+            "a keep left more beside the costs than its lock, or a killed keep's file stayed"
         );
         fs::write(
             &at,

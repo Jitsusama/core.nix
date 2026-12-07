@@ -216,17 +216,17 @@ fn evaluated_sharing(
             let derivations: Derivations = serde_json::from_str(&evaluated)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))
                 .map_err(said)?;
+            // Kept as each chunk ends, so a run stopped or failed part-way
+            // leaves the next what it measured.
+            costs::take_in(&costing, chunk, took);
             Ok::<_, String>((chunk.len(), took, derivations))
         },
     )?;
     let mut found = Derivations::new();
-    let mut measured = Vec::new();
-    for ((checks, took, derivations), chunk) in evaluated.into_iter().zip(&chunks) {
+    for (checks, took, derivations) in evaluated {
         evaluation.chunk(checks, took);
-        measured.push((*chunk, took));
         found.extend(derivations);
     }
-    costs::take_in(&costing, &measured);
     Ok(found)
 }
 
