@@ -13494,15 +13494,21 @@ mod tests {
         // The first quest changes, and so does a folder of the second,
         // whose other folder is no folder now: the look takes in the
         // first, hears of the second, and fails walking it. The watcher
-        // tells of each in order, so all three are heard by then.
+        // tells of each in order, so all are heard once the last is:
+        // a mark made after them, at a path nothing was heard of
+        // before. The folder's own path won't do, since macOS tells
+        // late of its making, just before the watch, and that is no
+        // word of what was written after.
         let readme = format!("{KEPT_FIRST}/README.md");
         put(&tern.places.quests, &readme, "# The first, on\n");
         put(&scratch, "logs/more.txt", "more\n");
         fs::remove_dir(&notes).expect("removed");
         fs::write(&notes, "no folder\n").expect("written");
+        put(&scratch, "logs/mark.txt", "heard\n");
         assert!(
-            near.watch.wait_for(&notes, HEARD_WITHIN),
-            "the watcher hears the folder go"
+            near.watch
+                .wait_for(&scratch.join("logs/mark.txt"), HEARD_WITHIN),
+            "the watcher hears the folder go, and the mark made after it"
         );
         let _ = near.look();
         assert!(
