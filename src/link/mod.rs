@@ -20813,6 +20813,126 @@ mod tests {
         );
     }
 
+    /// Hears a keep of skiff's link pass, the `n`th a test waits on:
+    /// the machine a keep says last, past a message skiff says first,
+    /// so every frame said before the keep is read by then.
+    async fn a_keep_heard(skiff: &Memory, lines: &mut FarLines, n: usize) {
+        let marker = recent(0, "16V6F4", 1_000 + n);
+        said(skiff, &marker, "@CIJMZQ");
+        heard_until(lines, |frame| message_of(frame, &marker)).await;
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    }
+
+    /// Has `skiff` hold back the `n`th message sent hours ago for a
+    /// peer kestrel lacks, then hears a keep pass over it.
+    async fn a_keep_past_one_held(skiff: &Memory, lines: &mut FarLines, n: usize) {
+        said(skiff, &recent(2 * 3_600_000, "16V6F4", n), "@20KSI7");
+        a_keep_heard(skiff, lines, n).await;
+    }
+
+    // Council 000080's F39, 7 December 2026: a worker's link holds
+    // back nearly every message its machine keeps, so each minute's
+    // keep set some aside and said a line of them, a line a minute a
+    // link with nothing wrong. What keeps set aside is gathered: said
+    // by the first keep to set any aside, then once in ten minutes
+    // with all set aside since, and as the link ends.
+    #[tokio::test(start_paused = true)]
+    async fn what_keeps_set_aside_is_said_once_in_ten_minutes_and_as_the_link_ends() {
+        let before = crate::lines::said().len();
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let aside = || said_past(before, "of the messages held back from kestrel");
+
+        a_keep_past_one_held(&skiff, &mut lines, 0).await;
+        assert_eq!(
+            aside().len(),
+            1,
+            "the first keep to set any aside says so: {:?}",
+            crate::lines::said()
+        );
+        a_keep_past_one_held(&skiff, &mut lines, 1).await;
+        a_keep_past_one_held(&skiff, &mut lines, 2).await;
+        assert_eq!(
+            aside().len(),
+            1,
+            "the keeps of the ten minutes after say no line: {:?}",
+            aside()
+        );
+        tokio::time::advance(10 * KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let said = aside();
+        assert!(
+            said.len() == 2
+                && said[1].contains("set aside 2 of the messages held back from kestrel"),
+            "ten minutes on, one line says the two set aside since: {said:?}"
+        );
+        a_keep_past_one_held(&skiff, &mut lines, 3).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+        let said = aside();
+        assert!(
+            said.len() == 3
+                && said[2].contains("set aside 1 of the messages held back from kestrel"),
+            "the link's end says the one set aside since the last line: {said:?}"
+        );
+    }
+
+    // KP0L6A's ca61f644, 7 December 2026: nothing said how many
+    // presences a link held unkept, to be put again, so what a link
+    // did at each look for them was a guess. A keep of a link that
+    // holds any says how many, where the count moved since it last
+    // said so or ten minutes have passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_keep_says_how_many_presences_the_link_holds_unkept() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        skiff.start_here("2AF2DH", json!({"session": "2AF2DH"}), true);
+        let (_skiff_end, mut far_writing, mut lines) =
+            heard_first_presence_of(&skiff, "16V6F4").await;
+        // Kestrel says a session that lives here, which the store
+        // refuses and the link holds to put again.
+        let lives_here = |session: &str| Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let unkept = || said_past(before, "of the presences kestrel said unkept here");
+
+        says(&mut far_writing, &[lives_here("16V6F4")]).await;
+        a_keep_heard(&skiff, &mut lines, 0).await;
+        let said = unkept();
+        assert!(
+            said.len() == 1 && said[0].contains("the link with kestrel holds 1 of the presences"),
+            "a keep says the one it holds unkept: {:?}",
+            crate::lines::said()
+        );
+        a_keep_heard(&skiff, &mut lines, 1).await;
+        assert_eq!(
+            unkept().len(),
+            1,
+            "a count that stands is not said again: {:?}",
+            unkept()
+        );
+        says(&mut far_writing, &[lives_here("2AF2DH")]).await;
+        a_keep_heard(&skiff, &mut lines, 2).await;
+        let said = unkept();
+        assert!(
+            said.len() == 2 && said[1].contains("the link with kestrel holds 2 of the presences"),
+            "a count that moved is said by the next keep: {said:?}"
+        );
+        tokio::time::advance(10 * KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        assert_eq!(
+            unkept().len(),
+            3,
+            "and said again ten minutes on: {:?}",
+            unkept()
+        );
+    }
+
     // KP0L6A's 17e1f18a, 7 December 2026: words home wrote to a Mac
     // were not seen there for 45 minutes while its link stood, and
     // nothing at the hearing end said so. A message kept here over a
