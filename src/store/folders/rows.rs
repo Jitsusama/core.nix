@@ -1,4 +1,51 @@
-//! How the machine rows of the claims folder read, held by tests.
+//! The machine rows of the claims folder, kept between asks.
+//!
+//! A node asks for every machine's row many times a turn, and each ask
+//! listed the claims folder and parsed every row afresh: over a quarter
+//! of all one node did, measured where some seventy machines link. So
+//! the names listed and the rows parsed are kept, each by the stamp the
+//! system gives its file, and read again only where that moved.
+//!
+//! A row is kept by the stamp of the file its name reaches, links
+//! followed, since that is the file a read opens: where it lies, its
+//! length, its mode and both its times, taken from the file as opened.
+//! Whatever writes a row moves one of them, a rename into place and a
+//! write in place alike, but two writes in one tick of the clock leave
+//! one stamp. So a row read within [`FRESH`] of its last change is read
+//! again at the next ask, and only one read later than that is kept.
+//! What didn't parse is kept as no machine, by the same stamp; what
+//! couldn't be opened or read is not kept, and is tried at each ask.
+//!
+//! The names are kept by the folder's own stamp, which every file made,
+//! renamed or taken away there moves, the claims and staged writes
+//! beside the rows among them: a listing then, with no row opened whose
+//! stamp stands. A name made in the tick the folder was last listed in
+//! leaves its stamp as it was, so a listing of a folder changed within
+//! [`FRESH`] is made once more when that has passed: such a name is
+//! read no later than that, or at the folder's next change.
+//!
+//! Nothing here holds a mark the node laid on a machine: the store lays
+//! those on what this answers, at each ask.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::{self, Read as _};
+use std::path::Path;
+#[cfg(test)]
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rustix::fs::Stat;
+
+use super::{SAID, plain_at};
+use crate::facts::Machine;
+
+/// How long after a file's last change, in nanoseconds, a reading of it
+/// may still miss a write: far longer than a tick of any clock a file's
+/// times are taken from, and short enough that a row is opened only a
+/// few times more for it.
+const FRESH: i128 = 2_000_000_000;
 
 #[cfg(test)]
 thread_local! {
@@ -6,6 +53,212 @@ thread_local! {
     /// to come, as a test asks.
     static LATER: std::cell::Cell<std::time::Duration> =
         const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+/// Now, in nanoseconds since the epoch, as a file's times are counted.
+/// A clock that can't say reads as the epoch, before any file's times,
+/// so nothing is kept by it.
+fn now() -> i128 {
+    let now = SystemTime::now();
+    #[cfg(test)]
+    let now = now + LATER.get();
+    now.duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|since| i128::try_from(since.as_nanos()).ok())
+        .unwrap_or(0)
+}
+
+/// A time a file's stat says, in nanoseconds since the epoch. The
+/// nanoseconds' type is each platform's own, so it is taken as whatever
+/// widens without loss.
+fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
+    i128::from(seconds) * 1_000_000_000 + nanos.into()
+}
+
+/// What the system says of a file or a folder, by which one state of it
+/// is told from another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    /// The device it lies on, which with its inode says which file it
+    /// is: a link may come to lead to another.
+    device: i128,
+    /// Which file of that device it is.
+    inode: u64,
+    /// How many bytes it holds.
+    len: i64,
+    /// Its kind, and who may read or write it.
+    mode: u64,
+    /// When its bytes, or a folder's names, last changed.
+    modified: i128,
+    /// When anything of it last changed, the time above set by hand
+    /// among them: no hand sets this one.
+    changed: i128,
+}
+
+impl Stamp {
+    /// The stamp a stat says.
+    fn of(stat: &Stat) -> Self {
+        Self {
+            device: i128::from(stat.st_dev),
+            inode: stat.st_ino,
+            len: stat.st_size,
+            mode: u64::from(stat.st_mode),
+            modified: moment(stat.st_mtime, stat.st_mtime_nsec),
+            changed: moment(stat.st_ctime, stat.st_ctime_nsec),
+        }
+    }
+
+    /// Whether it last changed within [`FRESH`] of `now`, or after it:
+    /// so lately that another change may bear the same stamp.
+    fn fresh(&self, now: i128) -> bool {
+        now - self.modified.max(self.changed) < FRESH
+    }
+}
+
+/// What is kept of one row's file.
+#[derive(Debug)]
+struct Row {
+    /// The file's stamp as it was opened.
+    stamp: Stamp,
+    /// Whether it was read while fresh, so it is read again.
+    fresh: bool,
+    /// The machine its bytes said; none where they didn't parse.
+    machine: Option<Machine>,
+}
+
+/// What is kept of the claims folder's listing.
+#[derive(Debug)]
+struct Listed {
+    /// The folder's stamp, taken before it was listed.
+    stamp: Stamp,
+    /// Whether it was listed while fresh, so it is listed once more.
+    fresh: bool,
+    /// The names of its rows.
+    names: BTreeSet<String>,
+}
+
+/// What was last read of the claims folder.
+#[derive(Debug, Default)]
+struct Kept {
+    /// Its listing; none where it was never listed, or last couldn't be.
+    listed: Option<Listed>,
+    /// Each row read, by its file's name.
+    rows: BTreeMap<String, Row>,
+}
+
+/// The machine rows of a claims folder, kept between asks.
+#[derive(Debug, Default)]
+pub(super) struct Rows {
+    /// Held while the folder is read, so whoever asks beside waits and
+    /// takes that reading: a link asks away from the node's one thread.
+    kept: Mutex<Kept>,
+    /// Each listing of the folder, for the tests that hold it to few.
+    #[cfg(test)]
+    listed: AtomicU64,
+    /// Each row opened to be read.
+    #[cfg(test)]
+    opened: AtomicU64,
+}
+
+impl Rows {
+    /// Every machine a row of `claims` now says, in the order of the
+    /// rows' file names; none where the folder can't be listed.
+    pub(super) fn read(&self, claims: &Path) -> Vec<Machine> {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let Kept { listed, rows } = &mut *kept;
+        let now = now();
+        // Listed where its stamp moved since it last was, or where that
+        // listing was of a fresh folder that no longer is.
+        let stamp = stamp_at(claims);
+        let moved =
+            |last: &Listed| Some(last.stamp) != stamp || (last.fresh && !last.stamp.fresh(now));
+        if listed.as_ref().is_none_or(moved) {
+            *listed = stamp.and_then(|stamp| {
+                #[cfg(test)]
+                self.listed.fetch_add(1, Ordering::Relaxed);
+                list(claims, stamp, now)
+            });
+            if let Some(listed) = listed {
+                rows.retain(|name, _| listed.names.contains(name));
+            }
+        }
+        let Some(listed) = listed else {
+            return Vec::new();
+        };
+        let mut machines = Vec::with_capacity(listed.names.len());
+        for name in &listed.names {
+            let path = claims.join(name);
+            // Read where its file's stamp moved since it was kept, or
+            // where it was read while fresh. One gone is kept no more.
+            let stamp = stamp_at(&path);
+            let anew = |row: &Row| row.fresh || Some(row.stamp) != stamp;
+            if rows.get(name).is_none_or(anew) {
+                let read = stamp.and_then(|_| {
+                    #[cfg(test)]
+                    self.opened.fetch_add(1, Ordering::Relaxed);
+                    open(&path, now)
+                });
+                match read {
+                    Some(row) => rows.insert(name.clone(), row),
+                    None => rows.remove(name),
+                };
+            }
+            machines.extend(rows.get(name).and_then(|row| row.machine.clone()));
+        }
+        machines
+    }
+}
+
+/// The stamp of what `path` reaches, a link followed as an open follows
+/// it: of the file a read would reach, never of a link that leads to
+/// it. None where nothing is reached.
+fn stamp_at(path: &Path) -> Option<Stamp> {
+    rustix::fs::stat(path).ok().map(|stat| Stamp::of(&stat))
+}
+
+/// The names of the rows in `claims`, whose stamp was `stamp` before it
+/// was listed, so a folder changed as it is listed bears a later one
+/// than is kept. None where it can't be listed whole.
+fn list(claims: &Path, stamp: Stamp, now: i128) -> Option<Listed> {
+    let entries = fs::read_dir(claims).and_then(Iterator::collect::<io::Result<Vec<_>>>);
+    Some(Listed {
+        stamp,
+        fresh: stamp.fresh(now),
+        names: (entries.ok()?.into_iter())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name.ends_with(SAID))
+            .collect(),
+    })
+}
+
+/// The row at `path` read anew: none where it can't be opened or read.
+fn open(path: &Path, now: i128) -> Option<Row> {
+    let mut file = plain_at(path).ok()?;
+    // Of the file as opened, and before it is read: one written as it
+    // is read then bears a later stamp than the one kept.
+    let stamp = Stamp::of(&rustix::fs::fstat(&file).ok()?);
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    Some(Row {
+        stamp,
+        fresh: stamp.fresh(now),
+        machine: serde_json::from_slice(&bytes).ok(),
+    })
+}
+
+#[cfg(test)]
+impl super::Folders {
+    /// How often this store, or any clone of it, listed the claims
+    /// folder for its machine rows.
+    fn rows_listed(&self) -> u64 {
+        self.rows.listed.load(Ordering::Relaxed)
+    }
+
+    /// How often this store, or any clone of it, opened a machine row
+    /// to read it.
+    fn rows_opened(&self) -> u64 {
+        self.rows.opened.load(Ordering::Relaxed)
+    }
 }
 
 #[cfg(test)]
@@ -351,23 +604,5 @@ mod tests {
         assert_eq!(cost(&store), (2, 2), "the clone opened the new row alone");
         assert_eq!(names(&store), ["tern", "wren"]);
         assert_eq!(cost(&store), (2, 2), "and the store none after it");
-    }
-
-    impl Folders {
-        /// How often this store, or any clone of it, listed the claims
-        /// folder for its machine rows.
-        fn rows_listed(&self) -> u64 {
-            self.counted
-                .rows_listed
-                .load(std::sync::atomic::Ordering::Relaxed)
-        }
-
-        /// How often this store, or any clone of it, opened a machine
-        /// row to read it.
-        fn rows_opened(&self) -> u64 {
-            self.counted
-                .rows_opened
-                .load(std::sync::atomic::Ordering::Relaxed)
-        }
     }
 }

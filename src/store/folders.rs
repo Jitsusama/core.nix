@@ -46,7 +46,6 @@ use crate::facts::Machine;
 use crate::link::tally::Tally;
 
 mod laid;
-#[cfg(test)]
 mod rows;
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
@@ -246,6 +245,9 @@ pub struct Folders {
     far: super::far::Noted,
     /// The machines whose claim this store and its copies hold now.
     claimed: Arc<Mutex<BTreeSet<String>>>,
+    /// The machine rows last read of the claims folder, which every
+    /// clone of this store reads and keeps between asks.
+    rows: Arc<rows::Rows>,
     /// What each worker's links left to be watched once they ended,
     /// until the machine's one watch takes it up.
     watched: super::left::Watched,
@@ -321,10 +323,6 @@ struct Counted {
     listed: AtomicU64,
     /// Each presence's facts read from its body.
     parsed: AtomicU64,
-    /// Each listing of the claims folder for its machine rows.
-    rows_listed: AtomicU64,
-    /// Each machine row opened to be read.
-    rows_opened: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
     /// Whether the next presence read is refused by permission, as a
@@ -659,6 +657,7 @@ impl Folders {
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
             claimed: Arc::default(),
+            rows: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
@@ -2456,25 +2455,9 @@ impl Store for Folders {
     }
 
     fn machines(&self) -> Vec<Machine> {
-        let Ok(entries) = fs::read_dir(&*self.claims) else {
-            return Vec::new();
-        };
-        #[cfg(test)]
-        self.counted.rows_listed.fetch_add(1, Ordering::Relaxed);
-        let mut machines: Vec<Machine> = entries
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry
-                    .file_name()
-                    .to_str()
-                    .is_some_and(|name| name.ends_with(SAID))
-            })
-            .inspect(|_| {
-                #[cfg(test)]
-                self.counted.rows_opened.fetch_add(1, Ordering::Relaxed);
-            })
-            .filter_map(|entry| read(&entry.path()))
-            .collect();
+        // Each mark is laid on what the rows answer, never on what
+        // they keep: a mark let go leaves the row as its file says.
+        let mut machines = self.rows.read(&self.claims);
         let workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
         let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         for machine in &mut machines {
@@ -2911,13 +2894,12 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     serde_json::from_slice(&read_plain(path).ok()?).ok()
 }
 
-/// What the plain file at `path` holds. It is opened without waiting, so
-/// a FIFO in its place never holds the reader for a writer, and anything
-/// but a plain file reads as garbled.
-fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
-    use io::Read as _;
+/// The plain file at `path`, opened to be read, a link followed. It is
+/// opened without waiting, so a FIFO in its place never holds the
+/// reader for a writer, and anything but a plain file reads as garbled.
+fn plain_at(path: &Path) -> io::Result<fs::File> {
     use rustix::fs::{Mode, OFlags};
-    let mut file = fs::File::from(rustix::fs::open(
+    let file = fs::File::from(rustix::fs::open(
         path,
         OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
         Mode::empty(),
@@ -2928,6 +2910,13 @@ fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
             format!("{} is no plain file", path.display()),
         ));
     }
+    Ok(file)
+}
+
+/// What the plain file at `path` holds ([`plain_at`]).
+fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
+    use io::Read as _;
+    let mut file = plain_at(path)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     Ok(bytes)
