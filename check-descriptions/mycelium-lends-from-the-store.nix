@@ -21,11 +21,14 @@
   read the one its file holds by lines read whole, taking a prefix said alone as that prefix
   and every other field as said, and names as a machine's lend the one whose prefix is the
   longest that starts its name, and none where no prefix starts it or more than one lend
-  says that prefix, by its function read whole; it asks that in three places and
-  no fourth, of which one asks only whether a lend is the machine's and the other two refuse
-  the request, or hand the machine nothing or say the file unread, where no one lend is, by
-  lines read whole, a reading shown to say
-  which line is out of place where one is added, moved or missing; and the lender joins a relative upstream
+  says that prefix, by its function read whole from its first line; the lender's
+  main file names that function in three lines and no fourth and reads the lends themselves
+  in none, one line asking only whether a lend is the machine's and the other two refusing
+  the request, or handing the machine nothing or saying the file unread, where no one lend
+  is, by lines read whole, and the function's own file names it once and reads the lends in
+  its two lines alone, the lender's other files not being read; a reading shown to say which
+  line is out of place, and what stands there, where one is added, moved or missing, and how
+  many it found where a count is off; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
   the lender's Kind and the one marked default, read from an enum that derives Deserialize
