@@ -2387,19 +2387,19 @@ The lines are:
     every room does and names none: `take: OTHER asked it and said its
     node passes it on, though OTHER has not said it is a room beside
     HERE: HERE takes a build said to be passed on as one, which its
-    mark holds, from every machine but the one that made it`. Its
-    `harness` is
+    mark holds, from every machine but the one that made it`. A
+    sibling's `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
     refuses a sibling is said with why in the log of the node that
     dialled their link: the refusing room's own where it dialled, and
     the asking room's where that room did, since the end a machine
     dialled says its lines to that machine's dial, which says them on in
-    its own log. `passed` lets
-    in no end that was not let in without it: of a sibling it is what
-    has its take handed on, of the machine that made this one it
-    changes nothing, and of any other end it only has the node told
-    the take is passed on, as above; an
+    its own log. `passed` proves
+    nobody: a sibling, which a key or a line's dial proved, is handed
+    on for only with it or the room's name, of the machine that made
+    this one it changes nothing, and of any other end a key proved it
+    only has the node told the take is passed on, as above; an
     end older than the word passes over it, and takes a keyed sibling's
     take whether or not it is said. That a sibling is a room is its own
     word, so this narrows what a room's node asks and nothing a holder
@@ -7803,7 +7803,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
-| `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
+| `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
@@ -10885,8 +10885,22 @@ take to its node
 adds
 `from`, the machine whose node asked, which is logged with it and
 decides nothing; a client asking for itself leaves it out. The end adds
-`passed` too, as `true`, where it heard a room beside this machine say
-its node proved the build and passes it on. Of a take of this machine it
+`passed` too, as `true`, where it heard any end but the machine that
+made this one say its node proved the build and passes it on, or name
+this machine among the rooms the build goes onward to. Beside it the
+end says what it knows of whether a room vouched for the build, as
+`vouched`: `true` where it holds the asker as a room beside this
+machine and heard it say the first; `false` where the take said no
+such thing and only names this machine; and nothing where it can't
+tell, the asker having said the first while the end held it as no
+room beside this one, as a room heard ahead of its facts is. An end
+from before the word says nothing either. The node holds every take
+told as `passed` alike and keeps what the end said of it (`passed_on`,
+below); `vouched` without `passed` says nothing. The word is believed
+of whoever says it at this socket, as `passed` is: either only has less
+taken, yet a process that reaches the socket can have the node keep
+that a room vouched for a take none did, and `passed_on` says no more
+than that. Of a take of this machine `passed`
 has the node keep its own build where the one passed is another of its
 revision, and answer `on trial` where it is the build on trial, so
 whoever says it has only less taken; of a take of another machine the
@@ -11465,7 +11479,18 @@ says nought for what isn't known:
 - `took`: when the take that brought the build pointed the node's
   link at it.
 - `passed_on`: whether a room beside this one passed that take on,
-  `false` where it was asked of the room by name.
+  saying its node proved the build, as the end of the link that handed
+  the take said (`vouched`, The Socket): `true` where that end held
+  the asker as such a room and heard it say so, and `false` of a take
+  asked of the room by name alone, and of any its node held as none
+  passed on, as one asked at its own socket is. Null where the room
+  can't say: the end couldn't tell or runs a build from before the
+  word, or a node from before the word kept the take as one passed
+  on, which it kept a take by name as too. So a room a build with the
+  word was passed on to reads null, the node before it having kept
+  that take, until a later take points its link, handed by an end
+  that has the word; a take answered as taken already, on trial or
+  kept writes nothing.
 - `proved`: when the build's health passed. Null while it is on
   trial, and for good where it stands unproved.
 - `restarts`: how many times the node started on the build after
@@ -11745,10 +11770,11 @@ is held to one thing more: where it is another build of the very
 revision the room runs, the room fetches it, checks it and leaves it,
 answers `kept its own` with why and keeps no `taken` fact, since two
 signed builds of one commit would else be swapped between two rooms
-without end, each proving the other's and passing it back. A room tells
-the two apart by the take's own word: one that says `passed`, which its
-link's end hears of a room beside it alone, is a build passed on, and
-any other is a take of that build, whoever asked.
+without end, each proving the other's and passing it back. A room's
+node tells the two apart by what the end of its link says of the take:
+one it says is `passed`, as it does of a take that said so or that names
+the room, from any end but the machine that made the room, is a build
+passed on, and any other is a take of that build, whoever asked.
 A room's `taken` fact holds its last take alone, of either kind, so a
 room that has taken anything since a build failed its health there is
 asked that build again by the next room to prove it; and a take refused
@@ -11895,7 +11921,8 @@ taken as ever, onward or not, and a build so taken and proved goes out
 as its take asked, since only the first mark holds that. A link's end
 keeps that word for every end a key proved but the machine that made
 this one, and says it too of a take that names this machine, so a take
-is held wherever it says either, whatever its asker is; one that says
+that says either is held from any end but that machine, a room or not;
+one that says
 neither, from an end that says it is no worker or says nothing of what
 it is, is by name too and trusted as any keyed end is, and so is one
 heard by an end that runs a build from before the

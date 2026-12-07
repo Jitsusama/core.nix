@@ -9871,8 +9871,10 @@ impl<S: Store> End<S> {
     /// told of either that a room beside it asks, so its mark holds
     /// both ([`crate::take::passed::stays`]), and it is told the same
     /// of a take that says either from any other end but the machine
-    /// that made it: a room alone says them, and what this end holds
-    /// the asker as may be behind that ([`beside::named_by_no_room`],
+    /// that made it: a room's node alone says `passed`, a take that
+    /// names this machine is one its mark is laid against whoever
+    /// asks it, and what this end holds the asker as may be behind
+    /// either ([`beside::named_by_no_room`],
     /// [`beside::passed_by_no_room`]).
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
@@ -9927,8 +9929,9 @@ impl<S: Store> End<S> {
         said!("{}", handed(between, &take, None));
         // Told of a room beside this one, whichever of its two words
         // it said, and of any other end but the machine that made
-        // this one that says either: a room alone says them, by what
-        // each end last said, and this end hears a take ahead of the
+        // this one that says either: a room's node alone says the
+        // first, by what each end last said, the second is held
+        // whoever says it, and this end hears a take ahead of the
         // facts said before it, so it may hold the asker as no room
         // yet (councils 000173, F17, and 000177, F3). The word only
         // has less taken, and the machine that made this one moves
@@ -9941,9 +9944,16 @@ impl<S: Store> End<S> {
         } else if held && !sibling {
             said!("{}", beside::passed_by_no_room(&self.here, &self.other));
         }
+        // Held either way, and kept apart by what this end knows
+        // (council 000177, F20): a room beside it said its node
+        // proved the build; nobody said so, and the take only names
+        // this machine; or somebody said so that this end holds as
+        // no room yet, which it can't tell from a room heard ahead
+        // of its facts (council 000190, F2, F19).
+        let passed = held.then(|| crate::take::Passed::heard(sibling, passed));
         let between = (self.here.clone(), self.other.clone());
         tokio::spawn(async move {
-            let reply = starts::take(node, between, take, held).await;
+            let reply = starts::take(node, between, take, passed).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -26261,7 +26271,7 @@ mod tests {
                 named: false,
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
-            starts::take(node.to_owned(), between, take, false)
+            starts::take(node.to_owned(), between, take, None)
         };
         let said = asked(&socket, crate::take::Kind::Mycelium).await;
         assert!(
@@ -26664,6 +26674,7 @@ mod tests {
                 path: a_build().into(),
                 from: Some("tern".to_owned()),
                 passed: false,
+                vouched: None,
                 onward: crate::take::Onward::No,
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
@@ -43548,6 +43559,7 @@ mod tests {
             path: a_build().into(),
             from: Some("tern".to_owned()),
             passed: true,
+            vouched: Some(true),
             onward: crate::take::Onward::No,
         });
         let tern = ("tern", Mycelium);
@@ -43667,7 +43679,7 @@ mod tests {
         assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
         let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
         let onward = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "onward": true}});
+            "from": "tern", "passed": true, "vouched": true, "onward": true}});
         assert_eq!(told, onward, "as one that goes onward from skiff too");
 
         // The machine a key proved asks a take that goes onward.
@@ -43802,7 +43814,7 @@ mod tests {
         assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
         let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
         let passed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true}});
+            "from": "tern", "passed": true, "vouched": true}});
         assert_eq!(told, passed, "as one a room beside it passed on");
         // The frame writes the word only where it is said, so an end
         // older than it reads a client's take as it always did.
@@ -54513,7 +54525,8 @@ mod tests {
         };
         let named = json!({"to": ["skiff", "wren"]});
         let handed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "to": ["skiff", "wren"]}});
+            "from": "tern", "passed": true, "vouched": false,
+            "to": ["skiff", "wren"]}});
         let said_so = "take: tern asked it at its own socket and named skiff: no room is said \
                        to have proved the build, and skiff takes it as one passed on, which \
                        its mark holds";
@@ -54589,7 +54602,8 @@ mod tests {
             far: "tern".to_owned(),
         };
         let handed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "to": ["skiff", "wren"]}});
+            "from": "tern", "passed": true, "vouched": false,
+            "to": ["skiff", "wren"]}});
         let said_so = "take: tern asked it and named skiff, though tern has not said it is a \
                        room beside skiff: skiff takes a build that names it as one passed on, \
                        which its mark holds, from every machine but the one that made it";
@@ -54974,6 +54988,53 @@ mod tests {
             !asked_a_take_before_it_answered(&mut lines, &mut far).await,
             "and nothing crossed for it"
         );
+    }
+
+    // Council 000177 (F20), 7 December 2026, and HBZALA 413ef2a9: a
+    // room handed its node a take that only names it as one passed
+    // on, the one word its node had for a take its mark holds, so
+    // what the room kept of the take said a room beside it had passed
+    // the build on, of a build no room had proved. The end says, of
+    // each take it has held, what it knows of whether a room beside
+    // it vouched for the build: one did, where it holds the asker as
+    // such a room and heard it say its node proved the build; none
+    // did, where the take only names this room; and nothing where it
+    // heard that said by one it holds as no room, which a room heard
+    // ahead of its facts is too (council 000190, F2, F19).
+    #[tokio::test]
+    async fn a_room_tells_its_node_what_it_knows_of_who_vouched_for_a_take() {
+        let by_name = json!({"to": ["skiff", "wren"]});
+        let proved = json!({"passed": true});
+        let proved_for_these = json!({"passed": true, "to": ["skiff", "wren"]});
+        // Whether tern says it is a room; the take's word; what the
+        // end says of whether a room vouched for it.
+        let rows = [
+            (true, &by_name, Some(json!(false))),
+            (false, &by_name, Some(json!(false))),
+            (true, &proved, Some(json!(true))),
+            (false, &proved, None),
+            (true, &proved_for_these, Some(json!(true))),
+            (false, &proved_for_these, None),
+        ];
+        for (costs, word, vouched) in rows {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let take = a_take_tern_was_asked(word);
+            let (_, taken) = a_room_asked_to_take(keyed, |end| end, (costs, false), take).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(
+                told.pointer("/Take/passed"),
+                Some(&json!(true)),
+                "tern a room {costs}, {word}: its mark holds it: {told}"
+            );
+            assert_eq!(
+                told.pointer("/Take/vouched"),
+                vouched.as_ref(),
+                "tern a room {costs}, {word}: {told}"
+            );
+        }
     }
 
     /// Whether skiff sent a `Take` before it answered the `Stood` the

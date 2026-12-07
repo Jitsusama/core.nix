@@ -28,7 +28,10 @@ mod went;
 /// Takes `take` on `given`'s machine as one a room beside it passed
 /// on.
 async fn passed_here(given: &Given, take: &Take) -> Result<Value, String> {
-    here_as_passed(given, take).await
+    // As the kind that claims least: nothing here may rest on a
+    // room having vouched. The node's tests hand each kind through
+    // its socket, and those of `stood` one a room vouched for.
+    here_as_passed(given, take, Passed::Unknown).await
 }
 
 /// A store path's hash, as nix spells one: each letter it is written

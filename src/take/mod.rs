@@ -83,12 +83,14 @@ pub mod stood;
 #[cfg(test)]
 mod tests;
 pub mod told;
+mod vouched;
 pub mod word;
 
 pub use floored::{AHEAD, revision_run_by};
 use floored::{build_of, revision_of};
 pub use kept::{keep, last};
 pub use keys::{KEY_GIVEN, KEYS_ALSO, key, signers};
+pub use vouched::Passed;
 pub use word::Onward;
 
 /// How a take that restarts its node is answered: the node goes on to
@@ -439,11 +441,12 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
 /// When the path is no store path, nix can't fetch it or doesn't find it
 /// signed, in nix's words, or its kind's own step refuses it.
 pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
-    taking(given, take, false).await
+    taking(given, take, None).await
 }
 
-/// Takes `take` as [`here`] does, it being one a room beside this
-/// machine passed on, as the end of its link heard it say, but for
+/// Takes `take` as [`here`] does, it being one the end of a link
+/// says is passed on, by a room that vouched for it or not as `by`
+/// says, which changes only what is kept of it ([`stood`]), but for
 /// two builds of mycelium. One that is another of the revision this
 /// node runs is fetched, checked and left, answered as
 /// [`passed::KEPT_ITS_OWN`], no fact kept: of two rooms that each run
@@ -461,13 +464,15 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// # Errors
 ///
 /// As [`here`] refuses.
-pub async fn here_as_passed(given: &Given, take: &Take) -> Result<Value, String> {
-    taking(given, take, true).await
+pub async fn here_as_passed(given: &Given, take: &Take, by: Passed) -> Result<Value, String> {
+    taking(given, take, Some(by)).await
 }
 
-/// Takes `take` as [`here`] says, or as [`here_as_passed`] does where a
-/// room beside this machine `passed` it on.
-async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, String> {
+/// Takes `take` as [`here`] says, or as [`here_as_passed`] does where
+/// the end of a link said it is passed on, vouched for or not as `by`
+/// says.
+async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value, String> {
+    let passed = by.is_some();
     checked(&given.store, &take.path)?;
     let _turn = given.busy.lock().await;
     // Of either kind: both end in the one `taken` fact, which a
@@ -479,7 +484,7 @@ async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, Strin
         return Err(proving.holds_off(&take.path));
     }
     match take.kind {
-        Kind::Mycelium => mycelium(given, take, passed).await,
+        Kind::Mycelium => mycelium(given, take, by).await,
         Kind::Harness => {
             if let Some(stays) = passed::held_here(&given.links, take, passed) {
                 return Err(stays);
@@ -505,8 +510,10 @@ async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, Strin
 /// node's link at it and asks the node to restart on it, answering
 /// that it does; or that it took, where the node runs it by its link
 /// already ([`pointed::stands`]), or kept its own, where a room beside
-/// it `passed` on another build of the revision it runs.
-async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, String> {
+/// it passed on another build of the revision it runs, vouched for
+/// or not as `by` says.
+async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value, String> {
+    let passed = by.is_some();
     let path = take.path.display();
     if given.keys.is_empty() {
         return Err(format!(
@@ -566,7 +573,7 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
             given.links.join(pointed::LINK).display()
         )
     })?;
-    stood::pointed(given, take, passed);
+    stood::pointed(given, take, by);
     let stays = passed.then(|| passed::stays(&given.links)).flatten();
     said!("{}", told::restarts(take, stays));
     take.onward.said_as_taken(&take.path);

@@ -322,15 +322,29 @@ pub enum Request {
         /// itself. It is logged with the take, and decides nothing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
-        /// Whether a room beside this machine asks it, as the link's
-        /// end handing it heard: the node of `from` proved the build
-        /// by its own health and passes it on, or a client of that
-        /// node named this machine among the rooms the build goes
-        /// onward to. A build of the revision this node runs is then
+        /// Whether the take is one passed on, as the link's end
+        /// handing it heard of any end but the machine that made
+        /// this one: the node of `from` proved the build by its own
+        /// health and passes it on, or the take names this machine
+        /// among the rooms the build goes onward to. A
+        /// build of the revision this node runs is then
         /// left, and the mark that keeps this machine on the build
         /// it runs holds it, so it only ever has less taken.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
+        /// Whether a room beside this machine vouched for the
+        /// build, as the link's end handing the take knows: `true`
+        /// where it held its asker as a room beside this one and
+        /// heard it say its node proved the build and passes it on;
+        /// `false` where the take said no such thing and only names
+        /// this machine; left out where the end can't tell, the
+        /// asker having said so while the end held it as no such
+        /// room, and by an end older than the word. Read only
+        /// beside `passed`, and kept, never judged by: every take
+        /// told as `passed` is held alike
+        /// ([`crate::take::Passed`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vouched: Option<bool>,
         /// Whether the build is to go onward, and to which rooms: once
         /// `machine` proves it, its node asks those of them beside it
         /// to take it too, each asked the same
@@ -2208,6 +2222,7 @@ mod tests {
             path: "/nix/store/abc-mycelium".into(),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
