@@ -16,6 +16,8 @@ use super::shell::{
 };
 use super::{FORKS, json, scratch};
 
+mod heard;
+
 /// Names each other shell the script's cases are to pass under, as a
 /// path is written. The package names dash, which reads sh as it is
 /// written down and little more, where its build's own sh is bash.
@@ -87,69 +89,6 @@ fn the_cases_pass_under_each_other_shell_named() {
 }
 
 #[test]
-fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
-    let said = pause::record("stop-all-1", "here", 1);
-    let fake = |ends: u8| {
-        format!(
-            "#!/bin/sh\ncase \"$2\" in\n\
-             list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
-             *) for f in \"$HOME\"/.local/state/pineapple/stops/*complaint*; do\n\
-             echo \"${{f##*/}}\" >>\"$HOME/complaints\"\ndone\n\
-             echo 'mycelium: its node answered late' >&2\n\
-             printf 'and was asked again' >&2\n\
-             echo '{{\"Err\":\"read-only\"}}'\nexit {ends};;\nesac\n"
-        )
-    };
-    let well = scratch("script-complaint-well");
-    let stop = script_bare(&well, &said, "stop", Some(&fake(0)));
-    assert_eq!(
-        (stop.ended, stop.told()),
-        (
-            Some(70),
-            Some(r#"agents' starts weren't refused: mycelium answered {"Err":"read-only"}"#)
-        ),
-        "where mycelium ends well Joel is told what became of its answer, not what it \
-         said beside it: {:?}",
-        stop.said
-    );
-    let badly = scratch("script-complaint-badly");
-    let stop = script_bare(&badly, &said, "stop", Some(&fake(3)));
-    assert_eq!(
-        (stop.ended, stop.said.as_str()),
-        (
-            Some(70),
-            "pineapple: begun there\nmycelium: its node answered late\nand was asked again\n"
-        ),
-        "where it ends badly what it said is the cause, told whole and in its order with \
-         only what sh itself does"
-    );
-    let mut complaints = Vec::new();
-    for home in [&well, &badly] {
-        let left: Vec<String> = fs::read_dir(home.join(".local/state/pineapple/stops"))
-            .expect("the stops there")
-            .map(|entry| entry.expect("a file there").file_name())
-            .map(|name| name.to_string_lossy().into_owned())
-            .filter(|name| name.contains("complaint"))
-            .collect();
-        assert_eq!(
-            left,
-            Vec::<String>::new(),
-            "and what it said is kept no longer than the ask"
-        );
-        complaints.push(fs::read_to_string(home.join("complaints")).expect("where it was kept"));
-        let _ = fs::remove_dir_all(home);
-    }
-    assert!(
-        complaints
-            .iter()
-            .all(|kept| kept.starts_with("stop-all-1.complaint.") && kept.lines().count() == 1)
-            && complaints[0] != complaints[1],
-        "each run keeps it in a file of its own, so two runs of one stop that overlap \
-         never read or remove each other's: {complaints:?}"
-    );
-}
-
-#[test]
 fn what_a_run_is_given_reaches_the_script_as_it_was_written() {
     let home = scratch("script-quoted");
     let realm = "it's $(: >\"$HOME/ran\") `: >\"$HOME/ran\"` -x\n\\t two  lines";
@@ -171,29 +110,6 @@ fn what_a_run_is_given_reaches_the_script_as_it_was_written() {
     assert!(
         !home.join("ran").exists(),
         "with nothing in either run as a command"
-    );
-    let _ = fs::remove_dir_all(&home);
-}
-
-#[test]
-fn a_stop_that_can_read_no_answer_there_still_asks_its_hold() {
-    let home = scratch("script-unread");
-    let said = pause::record("stop-all-1", "here", 1);
-    let fake = "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\n\
-                echo '{\"Ok\":{\"Starts\":{\"stopped\":true}}}'\n";
-    let made = [("mycelium", fake), ("tr", "#!/bin/sh\nexit 3\n")];
-    let stop = script_bare_with(&home, &said, "stop", None, &made);
-    assert_eq!(
-        (stop.asked.as_str(), stop.ended),
-        ("starts list\nstarts stop\n", Some(3)),
-        "a list that can't be read where tr fails is one that doesn't say, so the hold is \
-         asked before the stop fails on the answer it can't read either: {:?}",
-        stop.said
-    );
-    assert!(
-        home.join(".local/state/pineapple/stops/stop-all-1.stopped")
-            .exists(),
-        "and its mark stays for a resume to let go"
     );
     let _ = fs::remove_dir_all(&home);
 }

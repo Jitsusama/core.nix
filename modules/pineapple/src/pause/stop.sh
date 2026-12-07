@@ -23,10 +23,11 @@ kept="$d/${file:?}.starts-kept${mark?}"
 stopped="$d/$file.stopped$mark"
 noted="$d/$file.realms-noted"
 resumed="$d/$file.resumed$mark"
-# Named for this run, so two that overlap, as a stop asked again does
-# its first, never read or remove each other's. A run killed as it asks
-# leaves its own behind, which nothing reads.
-complaint="$d/$file.complaint$mark.$$"
+# A line's end, and the start of the line that parts what mycelium said
+# on its error output from how it ended and what it answered.
+nl='
+'
+ended='pineapple: mycelium ended'
 
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. A stop
@@ -103,10 +104,14 @@ refused() {
 }
 
 # Ends the script as a failure of its own, saying $1 and then the answer
-# $2 on one line, cut to its start where it runs long.
+# $2 on one line, cut to its start where it runs long; as it came where
+# its line ends can't be read out of it.
 untold() {
 	flatten "$2"
-	t=$(printf %s "$2" | tr '\t\r\n' '   ')
+	t=$(printf %s "$2" | tr '\t\r\n' '   ') || {
+		t=$2
+		flat=$2
+	}
 	if [ -z "$flat" ]; then
 		printf '%s: mycelium answered nothing\n' "$1" >&2
 	elif [ "${#t}" -gt "${told:?}" ]; then
@@ -125,16 +130,28 @@ untold() {
 # well that is the script's own, whatever mycelium said beside its
 # answer. A failing mycelium ends the script with the script's own code,
 # never mycelium's for a command it never ran.
+#
+# Both are heard through one pipe and kept in no file, which a run
+# killed as it asks would leave behind: first what mycelium said on its
+# error output, then a line saying how it ended, then its answer and a
+# dot, so an answer of nothing still has its line. The last such line
+# parts them, so nothing said on the error output is read as the answer;
+# an answer is trusted not to hold that line, as it is to be one answer.
 ask() {
-	if a=$("$m" starts "$@" 2>"$complaint"); then
-		rm -f "$complaint"
+	heard=$(
+		if o=$("$m" starts "$@"); then s=0; else s=$?; fi 2>&1
+		printf '\n%s %s\n%s.' "$ended" "$s" "$o"
+	)
+	heard=${heard%.}
+	rest=${heard##*"$nl$ended "}
+	a=${rest#*"$nl"}
+	if [ "${rest%%"$nl"*}" = 0 ]; then
 		return
 	fi
-	if [ -e "$complaint" ]; then
-		while IFS= read -r line || [ -n "$line" ]; do
-			printf '%s\n' "$line" >&2
-		done <"$complaint"
-		rm -f "$complaint"
+	cause=${heard%"$nl$ended "*}
+	cause=${cause%"$nl"}
+	if [ -n "$cause" ]; then
+		printf '%s\n' "$cause" >&2
 	fi
 	exit "${own:?}"
 }
