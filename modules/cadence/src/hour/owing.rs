@@ -1382,8 +1382,17 @@ fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
 /// whole, so one hour on it took the mark away: the line then read as
 /// asked, was filed no more, and its keeper was asked by neither build.
 /// That build rewrites no open line's words, so they still say it.
-pub(crate) fn left_unasked(e: &Entry) -> bool {
+fn left_unasked(e: &Entry) -> bool {
     e.unasked.is_some() || e.words.ends_with(ASKED_OUT)
+}
+
+/// Whether `e` is an ask of the hour's that went to someone, so a
+/// question sent its owner that hour may be its own: one left unasked
+/// is in no question (see `put::mark_asked`). Held apart from
+/// `is_asked`, which a line left unasked still is: it closes on a read
+/// as any ask does.
+pub(crate) fn asked_of_someone(e: &Entry) -> bool {
+    is_asked(e) && !left_unasked(e)
 }
 
 /// What a line owed and asked of no one says, after what it found.
