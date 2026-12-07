@@ -328,11 +328,12 @@ fn a_row_naming_no_ask_holds_only_what_was_said_under_a_week_ago() {
         "a row naming no ask let go of what was said inside a week: {:?}",
         state.runs
     );
-    // Its words were last found a day ago or more, so its day is new.
-    let past = runs::lines(&scene.look(NOW + 2 * week), &nameless, &mut state);
+    // Found a second before, its day still runs: the week alone ends
+    // what it holds.
+    let past = runs::lines(&scene.look(NOW + week), &nameless, &mut state);
     assert!(
         past.is_empty() && state.runs.is_empty() && state.runs_unnamed.len() == 1,
-        "a row naming no ask, its day new, held what was said two weeks before: {:?}",
+        "a row naming no ask, inside its day, held what was said a week before: {:?}",
         state.runs
     );
 }
@@ -359,12 +360,12 @@ fn a_request_row_naming_no_change_holds_only_what_was_said_under_a_week_ago() {
         "a row naming no change let go of a request said inside a week: {:?}",
         state.merges
     );
-    // Its words were last found a day ago or more, so its day is new.
-    let after = NOW + 2 * HELD_AT_MOST;
+    // The row was found a second before, so only the week has run out.
+    let after = NOW + HELD_AT_MOST;
     let past = merges::lines(&scene.look(after), &unnamed, &hubs, &mut state);
     assert!(
         past.is_empty() && state.merges.is_empty() && state.merges_unnamed.len() == 1,
-        "a row naming no change, its day new, held a request said two weeks before: {:?}",
+        "a row naming no change, inside its day, held a request said a week before: {:?}",
         state.merges
     );
 }
