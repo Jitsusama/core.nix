@@ -326,7 +326,7 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
 
         let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
 
-        // Git's word for a folder one side lacks is no part of a run's.
+        // A folder one side lacks is no failure of git's to be said.
         let said = text(&ran.stderr);
         assert!(ran.status.success() && !said.contains("fatal:"), "{said}");
         assert_eq!(

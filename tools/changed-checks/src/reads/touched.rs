@@ -4,7 +4,6 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
 use crate::reads::{self, Reads, Touched};
@@ -38,21 +37,27 @@ pub fn untouched(at: &Path, root: &str, base: &str, to: Option<&str>) -> bool {
 
 /// Whether `folder` came or went in the change from `base` to `to`, a
 /// commit or, when none, the working tree at `root`: it's on one side, not
-/// both.
+/// both. Where git can't say whether a commit holds it, it is taken as
+/// having moved, which evaluates a check where sparing it could miss
+/// what the change did to it.
 pub fn came_or_went(root: &str, base: &str, to: Option<&str>, folder: &str) -> bool {
-    // Git says a side that lacks the folder on its standard error, which
-    // is the answer asked for here and no part of what a run says: let
-    // through, a run that passed said git's "fatal: path ... exists on
-    // disk, but not in ..." for each folder its change brought.
+    // `ls-tree -d` names the folder where the commit holds it and says
+    // nothing where it doesn't, ending 0 either way, so a failure is git
+    // failing to say, and its word for why is let through. Asked with
+    // `cat-file -e`, a commit lacking the folder was a failure too: its
+    // "fatal: path ... exists on disk, but not in ..." was said by each
+    // run that passed until it was dropped, and then every failure read
+    // as the commit lacking the folder, unsaid.
     let at = |commit: &str| {
-        let named = format!("{commit}:{folder}");
-        Command::new("git")
-            .args(["-C", root, "cat-file", "-e", &named])
-            .stderr(Stdio::null())
-            .output()
-            .is_ok_and(|asked| asked.status.success())
+        crate::run("git", &["-C", root, "ls-tree", "-d", commit, "--", folder])
+            .ok()
+            .map(|named| !named.is_empty())
     };
-    at(base) != to.map_or_else(|| Path::new(root).join(folder).is_dir(), at)
+    let before = at(base);
+    let after = to.map_or_else(|| Some(Path::new(root).join(folder).is_dir()), at);
+    before
+        .zip(after)
+        .is_none_or(|(before, after)| before != after)
 }
 
 /// Each file the change from `base` to `to`, a commit or, when none, the
