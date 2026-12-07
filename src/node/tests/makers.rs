@@ -5,7 +5,7 @@
 use super::*;
 
 /// The machine kept as having made skiff.
-const MAKER: &str = "tern";
+pub(super) const MAKER: &str = "tern";
 
 /// A room beside skiff, which made nothing.
 pub(super) const BESIDE: &str = "wren";
@@ -758,7 +758,7 @@ async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_li
     link.read_sessions();
 
     assert_eq!(
-        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced.clone()).await,
         Ok("FENCED=fence"),
         "the fence a proven sibling's start declares is kept, as a link's end asked it"
     );
@@ -776,5 +776,25 @@ async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_li
                 && line.ends_with("and it is charged to None")
         }),
         "and the log says so, naming no cell it counts toward"
+    );
+
+    // The bound of that, at the node's own door: with the node's claim
+    // marking nothing, a seat's own process is told from a link's end
+    // by its fence's marks alone. One barred from gaining privileges,
+    // as a fence bars it and this node isn't, speaks for no link with
+    // its seat present, so the fence its relay declares isn't kept.
+    let barred = format!("Name:\tmycelium\nPPid:\t{node}\nNoNewPrivs:\t1\n");
+    fs::write(procs.join("31").join("status"), barred).expect("a fence bars it");
+    let before = crate::lines::said().len();
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, false), fenced).await,
+        Ok("FENCED=strict"),
+        "a fenced process's relay is an agent's, whatever fence it declares"
+    );
+    assert!(
+        crate::lines::said()[before..]
+            .iter()
+            .any(|line| line.contains("it is barred from gaining privileges, as a fence bars it")),
+        "and the log says which mark told it"
     );
 }

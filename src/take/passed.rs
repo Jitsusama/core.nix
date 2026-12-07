@@ -2,11 +2,16 @@
 //!
 //! A room took a build only from the machine that made it, so with
 //! that machine out of reach a build one room had proved reached no
-//! other. A node that starts on a build it took and proves it by its
-//! own health ([`super::started::settle`]) is told so ([`Proved`]), and
-//! where its machine is a room it asks each room beside it that it
-//! reaches to take the same build ([`whom`], [`on`]), as any take is
-//! asked ([`super::asked`]).
+//! other. A node told that its own health proved a build it took
+//! ([`Proved`]) asks, where its machine is a room, each room beside it
+//! that it reaches to take the same build ([`whom`], [`on`]), as any
+//! take is asked ([`super::asked`]).
+//!
+//! A build goes onward only where its take asked for that, and a take
+//! has no word to ask it with. So a node that proves a build
+//! ([`super::started::settle`]) is told nothing of it, says in its log
+//! that the build stays and why ([`proved`]), and asks no room: what
+//! follows is what a node told of a proof does, and none is told.
 //!
 //! Who passed a build on decides nothing where it is heard. The room
 //! asked fetches it, checks it signed by its own node's key and above
@@ -38,11 +43,12 @@
 //! ([`whom`]). A room that took the build, refused it before any
 //! trial, or never answered lets the next be asked.
 //!
-//! A hold is the passer's alone: while the mark [`ALONE`] stands beside
-//! a node's link as its proof ends, the build is passed to no room
+//! A room's own no stands beside that: while the mark [`ALONE`] stands
+//! beside a node's link as its proof ends, the build is passed to no
+//! room whatever its take asked, which is the reason its log gives
 //! ([`alone`]), and a mark that can't be read for what it is holds too.
-//! A room nobody marked passes on a build another holds, so whoever
-//! holds a build marks each room that takes it first.
+//! It holds a build from going out of its room and nothing from coming
+//! in: a marked room still takes what a room beside it passes it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -72,7 +78,8 @@ pub const ALONE: &str = "mycelium.alone";
 /// minutes on where a room restarts, these reach one to three rooms
 /// and no more: no ask is made once they are over, and a room whose
 /// turn hadn't come is said as the passing ends. That is as it should
-/// be, since each room that took the build passes it on by itself.
+/// be where each room that took the build is told of its own proof,
+/// and passes it on by itself.
 pub const WITHIN: Duration = Duration::from_secs(5 * 60);
 
 // A room that hasn't answered holds the turn until the five minutes
@@ -92,8 +99,9 @@ pub const ASKS_MOST: usize = 3;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unasked(pub String);
 
-/// What a node hears of the build its own health proved: told once, by
-/// the proof as it ends, and heard by whoever asks after, however late.
+/// What a node hears of the build its own health proved: told once,
+/// and heard by whoever asks after, however late. A proof's end
+/// tells none ([`proved`]), so a node hears of no build.
 #[derive(Clone)]
 pub struct Proved(Arc<watch::Sender<Option<Take>>>);
 
@@ -109,8 +117,8 @@ impl Proved {
         self.0.send_replace(Some(take));
     }
 
-    /// The take this node's own health proved, once it has proved one:
-    /// a node that started on no build on trial never has.
+    /// The take this node's own health proved, once it is told one:
+    /// a node that is told none, as each is now, waits here for good.
     pub async fn told(&self) -> Take {
         let mut told = self.0.subscribe();
         loop {
@@ -123,16 +131,29 @@ impl Proved {
     }
 }
 
-/// Tells the node that takes builds with `given` that its own health
-/// proved `take`, so it passes the build on, unless the mark beside its
-/// link holds the build to this room ([`alone`]), which is said in its
-/// log. Read now, as the proof ends: a mark laid while the build was on
-/// trial holds, and one taken away later passes nothing.
+/// Why a build its room proved is passed to no room where no mark holds
+/// it there: nothing its take said asked for a passing.
+const UNASKED: &str =
+    "its take asked for no passing, and a build goes onward only where its take asks";
+
+/// Says in the log of the node that takes builds with `given` that
+/// `take`, which its own health proved, is passed to no room, and why:
+/// the mark beside its link holds the build to this room ([`alone`]),
+/// or its take asked for no passing ([`UNASKED`]). The mark is read
+/// now, as the proof ends: one laid while the build was on trial is
+/// the reason said.
+///
+/// A proof told its node of itself, and the node passed the build on,
+/// so one room's take went on to every room in its reach, whoever asked
+/// it and whatever they meant by it. A take that says nothing of a
+/// passing is a take of the one machine, so a proof tells its node
+/// nothing ([`Proved::tell`]), and a take has no word that asks more.
+/// Whatever comes to tell a node of a proof tells it here, and only
+/// where no mark stands: the mark holds a build whatever its take
+/// asked.
 pub fn proved(given: &Given, take: &Take) {
-    match alone(&given.links) {
-        Some(held) => said!("{}", no_further(take, &held)),
-        None => given.proved.tell(take.clone()),
-    }
+    let why = alone(&given.links).unwrap_or_else(|| UNASKED.to_owned());
+    said!("{}", no_further(take, &why));
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its

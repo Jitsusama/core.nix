@@ -2582,6 +2582,10 @@ pub struct Exchange {
     /// The files sent as deleted that went here since the last look,
     /// said at the next, or as this talk ends ([`SentDeleted`]).
     deleted_whole: SentDeleted,
+    /// The files the other end sent with no body under the hash it
+    /// says of each: asked no more under it for a while, and said
+    /// together at a look, or as this talk ends ([`SentNoBody`]).
+    no_body: Box<SentNoBody>,
     /// The quests the other end's machine holds a living session of, as
     /// the link last said ([`Self::living_there`]): none until it does.
     living_there: BTreeSet<String>,
@@ -2679,22 +2683,28 @@ pub struct Exchange {
     /// at every [`GIVEN_LOOKED_EVERY`] of them.
     looks: u32,
     /// Whether the log was told that the other end's word of who was
-    /// given what is no record, and that some of it wasn't said or
-    /// kept, each once a link.
+    /// given what is no record, and that some of it wasn't kept,
+    /// each once a link.
     given_said: (bool, bool),
     /// Which machine reaches which quest, by this machine's marks
     /// ([`Self::judged_by`]); none where no link handed one in.
     judge: Option<Judge>,
+    /// Which machines a link of this node reaches now or did lately
+    /// ([`Self::linked_by`]); none where no link handed one in, as
+    /// where another process than the node carries the link.
+    linked: Option<Linked>,
+    /// What this end keeps of the machines its node's links reach
+    /// and of the sets it cut by them.
+    cuts: Box<Cuts>,
     /// The quests the other end reaches and isn't served, with the
     /// machines given each, as last told ([`Self::name_reaches`]).
     reached: BTreeMap<String, BTreeSet<String>>,
     /// Whether the log was told that not every machine that reaches
-    /// a quest was said or kept, that not every quest reached was,
-    /// that not every machine given a quest reached was said, that
-    /// not every judgement was made in one look, and that not every
-    /// judgement there is to make is held ([`MOST_WANTED`]), each
-    /// once a link.
-    reaches_said: (bool, bool, bool, bool, bool),
+    /// a quest was kept, that not every quest reached was said or
+    /// kept, that not every judgement was made in one look, and
+    /// that not every judgement there is to make is held
+    /// ([`MOST_WANTED`]), each once a link.
+    reaches_said: (bool, bool, bool, bool),
     /// Each machine and quest judged, and whether that machine
     /// reaches that quest, as it was last judged: what a look that
     /// judges no more than [`MOST_JUDGED`] reads the rest by.
@@ -2709,6 +2719,11 @@ pub struct Exchange {
 /// by the link ([`Exchange::judged_by`]) so the share makes no
 /// second one.
 pub type Judge = fn(&Places, &str, &str) -> bool;
+
+/// Which machines a link of this machine's node reaches now or did
+/// lately, by name, as it is asked at each look: handed in by the link
+/// ([`Exchange::linked_by`]), since the share keeps no link.
+pub type Linked = Box<dyn Fn() -> BTreeSet<String> + Send + Sync>;
 
 /// A gate's or outbox's file asked of a worker.
 #[derive(Debug)]
@@ -2730,12 +2745,142 @@ const README: &str = "record/README.md";
 /// The key a quest's journey crosses under.
 const JOURNEY: &str = "record/JOURNEY.md";
 
-/// How many machines an end names as given one quest, and how many a
-/// machine keeps of one: the first by name. A quest's lanes sit on a
-/// few rooms, so a set past this is no orchestration's, and each name
-/// kept is a folder on the hearer's disk and a machine it may come to
-/// answer.
+/// How many machines an end names as given one quest: those a link
+/// of its node reaches now or did lately, then the first by name
+/// ([`linked_first`]). And how many a machine keeps of one: the
+/// first by name of those it is told, which the sayer cut already.
+/// A quest's lanes sit on a few rooms, so a set past this is no
+/// orchestration's, and each name kept is a folder on the hearer's
+/// disk and a machine it may come to answer.
 const MOST_SIBLINGS: usize = 32;
+
+/// The [`MOST_SIBLINGS`] of `names` an end says of one quest where
+/// they are more, how many of those said a link of its node reaches
+/// now or did lately, and how many more of those weren't said: the
+/// machines among `linked` first, then the rest, each by name. Marks stand
+/// for every machine ever given a quest, and a machine made later is
+/// named later, so the first by name alone are the oldest, stopped
+/// or gone as they may be, and the machines that answer today went
+/// unnamed. Where none is linked, or no link said which are, they
+/// are the first by name.
+fn linked_first(
+    names: &BTreeSet<String>,
+    linked: &BTreeSet<String>,
+) -> (BTreeSet<String>, usize, usize) {
+    let (near, far): (Vec<&String>, Vec<&String>) =
+        names.iter().partition(|name| linked.contains(*name));
+    let reached = near.len();
+    let said = near.into_iter().chain(far).take(MOST_SIBLINGS);
+    let said: BTreeSet<String> = said.cloned().collect();
+    let near = said.iter().filter(|name| linked.contains(*name)).count();
+    (said, near, reached - near)
+}
+
+/// How the log says which [`MOST_SIBLINGS`] machines were named of
+/// more, `near` of them reached by a link of this node now or
+/// lately and `past` more so reached and not named.
+fn which_named(near: usize, past: usize) -> String {
+    if near == 0 {
+        format!("the first {MOST_SIBLINGS} by name")
+    } else if past == 0 {
+        format!(
+            "{MOST_SIBLINGS}: the {near} a link here reaches now or did lately, then the first \
+             by name"
+        )
+    } else {
+        format!(
+            "the first {MOST_SIBLINGS} by name of the {} a link here reaches now or did lately",
+            near + past
+        )
+    }
+}
+
+/// What an end keeps of the machines its node's links reach, and of
+/// the sets it cut by them: apart from the exchange, which a link's
+/// future holds whole, so that it grows by a pointer.
+#[derive(Default)]
+struct Cuts {
+    /// The machines a link reached, now or lately, as the sets found
+    /// were last cut.
+    by: BTreeSet<String>,
+    /// Each set past the most that the last look at the marks found,
+    /// whole, by which cut it is of (the machines given a quest,
+    /// those reaching one, and those given one the other end
+    /// reaches, in that order) and by its quest: what a look that a
+    /// link's coming or going brought cuts anew, with no mark read
+    /// and nothing judged. A set the quest before it has is kept
+    /// once, as the quests under one orchestration mostly share one.
+    /// It holds no more than that look read and judged, a set for
+    /// each quest said and each of the quests reached that are
+    /// named, and nothing where no link handed in who is linked
+    /// ([`Self::reads`]), as such an end never cuts anew.
+    found: BTreeMap<(usize, String), Arc<BTreeSet<String>>>,
+    /// Whether a link handed in who is linked
+    /// ([`Exchange::linked_by`]).
+    reads: bool,
+    /// What the log last said of each of the three cuts: how many of
+    /// those named a link reached, and how many more it reached and
+    /// weren't ([`Self::cut`]).
+    said: [Option<(usize, usize)>; 3],
+}
+
+impl Cuts {
+    /// Keeps `names`, more than [`MOST_SIBLINGS`] and the set a look
+    /// at the marks found for the cut `which` of the quest `id`, and
+    /// answers those of them an end says to `other`
+    /// ([`Self::cut`]). Quests come in the order of their ids, so
+    /// the first of a cut is the first by id; an end that keeps no
+    /// set says each as the first, and so its line once a link, as
+    /// what it says of a cut never moves.
+    fn keep(
+        &mut self,
+        (which, id, other): (usize, &str, &str),
+        names: BTreeSet<String>,
+        linked: &BTreeSet<String>,
+    ) -> BTreeSet<String> {
+        let last = self.found.iter().next_back();
+        let first = last.is_none_or(|((of, _), _)| *of != which);
+        let same = last.and_then(|(_, kept)| (**kept == names).then(|| Arc::clone(kept)));
+        let names = same.unwrap_or_else(|| Arc::new(names));
+        let told = self.cut((which, id, other), &names, linked, first);
+        if self.reads {
+            self.found.insert((which, id.to_owned()), names);
+        }
+        told
+    }
+
+    /// Those of `names`, more than [`MOST_SIBLINGS`], that an end
+    /// says to `other` for the cut `which` of the quest `id`, by who
+    /// is `linked` ([`linked_first`]). The log is told of the
+    /// `first` quest of each cut a look makes: the first time a
+    /// link makes that cut, and again each time the cut names more
+    /// or fewer machines by a link than the log last said, or more
+    /// or fewer are linked past those named, so it says no line
+    /// twice while nothing moves, however many quests are cut.
+    fn cut(
+        &mut self,
+        (which, id, other): (usize, &str, &str),
+        names: &BTreeSet<String>,
+        linked: &BTreeSet<String>,
+        first: bool,
+    ) -> BTreeSet<String> {
+        let (told, near, past) = linked_first(names, linked);
+        let says = (near, past);
+        if first && self.said[which].replace(says) != Some(says) {
+            let (all, told) = (names.len(), which_named(near, past));
+            let cut = match which {
+                0 => format!("{id} is given to {all} machines beside {other}, which"),
+                1 => format!("{id} is reached by {all} machines beside {other}, which"),
+                _ => format!(
+                    "{id}, which {other} reaches and isn't served, is given to {all} \
+                     machines beside it, and {other}"
+                ),
+            };
+            said!("{cut} is told {told}");
+        }
+        told
+    }
+}
 
 /// How many quests a machine reaches and isn't served that an end
 /// names the holders of, and that a machine keeps: the first by id.
@@ -2976,6 +3121,13 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 /// asked, is sent under that hash before an ask from its start hashes it
 /// again: each hash reads the whole file, under its quest's ledger lock.
 const REHASHED_FOR: Duration = Duration::from_secs(60);
+
+/// How long a file the other end sent with no body under its hash is
+/// asked no more under that hash on a link ([`SentNoBody`]): an hour.
+/// That end says nothing anew of one it holds again under the same
+/// hash, so only asking again finds it, and a link that stands asks so
+/// once an hour, where it asked at each word of the file before.
+const NO_BODY_UNASKED: Duration = Duration::from_secs(60 * 60);
 
 /// How long what a link left staged of a file crossing in pieces is
 /// kept for the next link to its machine to ask on from
@@ -3247,6 +3399,8 @@ impl Exchange {
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
         let deleted_whole = SentDeleted::at_the_word_of(&other);
+        // Boxed, so the talk a link holds is no larger for it.
+        let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -3301,6 +3455,7 @@ impl Exchange {
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             deleted_whole,
+            no_body,
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -3328,8 +3483,10 @@ impl Exchange {
             looks: 0,
             given_said: (false, false),
             judge: None,
+            linked: None,
+            cuts: Box::default(),
             reached: BTreeMap::new(),
-            reaches_said: (false, false, false, false, false),
+            reaches_said: (false, false, false, false),
             judged: BTreeMap::new(),
             judged_to: None,
         }
@@ -3478,6 +3635,31 @@ impl Exchange {
         self
     }
 
+    /// This end's talk where `linked` says which machines a link of
+    /// this machine's node reaches now or did lately, which is the
+    /// reader's to keep. The end that made a machine
+    /// names those first among the machines given a quest or
+    /// reaching it ([`Self::name_given`]), so a machine told at most
+    /// [`MOST_SIBLINGS`] a quest is told the ones that answer today.
+    /// It is asked on every look ([`Self::linked_now`]), so a
+    /// machine linked since is named on the next, and one whose link
+    /// went gives its place back once the reader says it no longer.
+    #[must_use]
+    pub fn linked_by(mut self, linked: Linked) -> Self {
+        self.linked = Some(linked);
+        self.cuts.reads = true;
+        self
+    }
+
+    /// The machines a link of this machine's node reaches now or
+    /// did lately, as the link's reader says ([`Self::linked_by`]),
+    /// which keeps how long a machine whose link went still counts;
+    /// none where no link handed a reader in. Asked once a look: the
+    /// reader's cost, and no walk of any mark.
+    fn linked_now(&self) -> BTreeSet<String> {
+        (self.linked.as_ref()).map_or_else(BTreeSet::new, |linked| linked())
+    }
+
     /// This end's talk where the two hellos say which end `made` the
     /// other's machine. The end that made a machine knows which other
     /// machines it gave each quest, and names them with what it
@@ -3541,14 +3723,22 @@ impl Exchange {
     /// Names in `shares`, what this look tells, the other machines
     /// given each quest, where this end made the other's machine and
     /// serves it as a worker, which is given its quests one by one:
-    /// no more than [`MOST_SIBLINGS`] a quest, the first by name, a
-    /// cut logged once a link. A machine made for the person is
+    /// no more than [`MOST_SIBLINGS`] a quest, those a link here
+    /// reaches now or did lately and then the first by name
+    /// ([`linked_first`]), a
+    /// cut logged once a link and again as the counts it says move
+    /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
     /// and every [`GIVEN_LOOKED_EVERY`] after, and between them told
-    /// as it last was. With them, on the same looks, go the machines
-    /// that reach each quest and, as what is returned, the quests the
-    /// other end reaches and isn't served ([`Self::name_reaches`]).
+    /// as it last was, but for the sets past the most on a look that
+    /// finds other machines linked than they were cut by
+    /// ([`Self::linked_now`]): those are cut anew as they were last
+    /// found ([`Self::cut_anew`]), so a machine that links is named
+    /// on the next look and not ten on, with no mark read. With
+    /// them, on the same looks, go the machines that reach each
+    /// quest and, as what is returned, the quests the other end
+    /// reaches and isn't served ([`Self::name_reaches`]).
     fn name_given(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
@@ -3561,6 +3751,7 @@ impl Exchange {
         let anew = shares.keys().any(|id| !self.told.contains_key(id));
         let look = if anew { 0 } else { self.looks };
         self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
+        let linked = self.linked_now();
         if look != 0 {
             for (id, told) in shares.iter_mut() {
                 if let Some(before) = self.told.get(id) {
@@ -3568,26 +3759,54 @@ impl Exchange {
                     told.reaches.clone_from(&before.reaches);
                 }
             }
-            return self.reached.clone();
+            if self.cuts.found.is_empty() || self.cuts.by == linked {
+                return self.reached.clone();
+            }
+            return self.cut_anew(shares, linked);
         }
         let quests = shares.keys().cloned().collect();
+        self.cuts.found.clear();
         for (id, mut names) in self.places.given_beside(&self.other, &quests) {
             if names.len() > MOST_SIBLINGS {
-                if !std::mem::replace(&mut self.given_said.1, true) {
-                    said!(
-                        "{id} is given to {} machines beside {}, which is told the first \
-                         {MOST_SIBLINGS} by name",
-                        names.len(),
-                        self.other
-                    );
-                }
-                names = names.into_iter().take(MOST_SIBLINGS).collect();
+                names = self.cuts.keep((0, &id, &self.other), names, &linked);
             }
             if let Some(told) = shares.get_mut(&id) {
                 told.given = names;
             }
         }
-        self.name_reaches(shares)
+        let reached = self.name_reaches(shares, &linked);
+        self.cuts.by = linked;
+        reached
+    }
+
+    /// Cuts anew by who is `linked` now, into `shares` as they were
+    /// last told and into the quests the other end reaches and isn't
+    /// served, which it returns, each set past the most that the
+    /// last look at the marks found ([`Cuts::found`]): what a look
+    /// does that a link's coming or going brought. It reads no mark
+    /// and judges nothing, so every set is as that look found it,
+    /// and only which [`MOST_SIBLINGS`] of it are said moves.
+    fn cut_anew(
+        &mut self,
+        shares: &mut BTreeMap<String, Told>,
+        linked: BTreeSet<String>,
+    ) -> BTreeMap<String, BTreeSet<String>> {
+        let mut reached = self.reached.clone();
+        let found = std::mem::take(&mut self.cuts.found);
+        let mut last = None;
+        for ((which, id), names) in &found {
+            let first = last.replace(*which) != Some(*which);
+            let told = (self.cuts).cut((*which, id, &self.other), names, &linked, first);
+            match (which, shares.get_mut(id)) {
+                (0, Some(quest)) => quest.given = told,
+                (1, Some(quest)) => quest.reaches = told,
+                (2, _) => drop(reached.insert(id.clone(), told)),
+                _ => {}
+            }
+        }
+        self.cuts.found = found;
+        self.cuts.by = linked;
+        reached
     }
 
     /// Names in `shares` the other machines this end made that reach
@@ -3596,9 +3815,11 @@ impl Exchange {
     /// each: both by the judge a link handed in
     /// ([`Self::judged_by`]), so by the walk this machine answers a
     /// quest asked of it by, and none where no judge was. No more
-    /// than [`MOST_SIBLINGS`] machines a quest, the first by name,
-    /// and no more than [`MOST_REACHED`] quests reached, the first by
-    /// id, each cut logged once a link.
+    /// than [`MOST_SIBLINGS`] machines a quest, those among `linked`
+    /// and then the first by name ([`linked_first`]), and no more
+    /// than [`MOST_REACHED`] quests reached, the first by id, each
+    /// cut logged once a link, and a cut of machines again as the
+    /// counts it says move ([`Cuts::cut`]).
     ///
     /// Every machine with marks is judged for every quest said that
     /// it wasn't given, and the other end for every quest given to
@@ -3612,6 +3833,7 @@ impl Exchange {
     fn name_reaches(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
+        linked: &BTreeSet<String>,
     ) -> BTreeMap<String, BTreeSet<String>> {
         let Some(judge) = self.judge else {
             return BTreeMap::new();
@@ -3631,7 +3853,7 @@ impl Exchange {
         for (name, id) in own.chain(theirs) {
             if wanted.len() < MOST_WANTED {
                 wanted.insert((name.clone(), id.clone()));
-            } else if self.reaches_said.4 {
+            } else if self.reaches_said.3 {
                 // Said already, so the rest aren't counted again.
                 break;
             } else {
@@ -3640,7 +3862,7 @@ impl Exchange {
             }
         }
         if let Some(from) = from {
-            self.reaches_said.4 = true;
+            self.reaches_said.3 = true;
             said!(
                 "whether a machine reaches a quest is held to judge {MOST_WANTED} times for \
                  {}, and {past} more are never judged, from {from}'s on in the order of the \
@@ -3659,15 +3881,7 @@ impl Exchange {
             let reaching = beside.keys().filter(|name| yes(name, id));
             let mut names: BTreeSet<String> = reaching.cloned().collect();
             if names.len() > MOST_SIBLINGS {
-                if !std::mem::replace(&mut self.reaches_said.0, true) {
-                    said!(
-                        "{id} is reached by {} machines beside {}, which is told the first \
-                         {MOST_SIBLINGS} by name",
-                        names.len(),
-                        self.other
-                    );
-                }
-                names = names.into_iter().take(MOST_SIBLINGS).collect();
+                names = self.cuts.keep((1, id, &self.other), names, linked);
             }
             told.reaches = names;
         }
@@ -3686,16 +3900,11 @@ impl Exchange {
                 break;
             }
             let holders = beside.iter().filter(|(_, given)| given.contains(id));
-            let holders: Vec<&String> = holders.map(|(name, _)| name).collect();
-            if holders.len() > MOST_SIBLINGS && !std::mem::replace(&mut self.reaches_said.2, true) {
-                said!(
-                    "{id}, which {other} reaches and isn't served, is given to {} machines \
-                     beside it, and {other} is told the first {MOST_SIBLINGS} by name",
-                    holders.len()
-                );
+            let mut holders: BTreeSet<String> = holders.map(|(name, _)| name.clone()).collect();
+            if holders.len() > MOST_SIBLINGS {
+                holders = self.cuts.keep((2, id, other), holders, linked);
             }
-            let holders = holders.into_iter().take(MOST_SIBLINGS).cloned();
-            reached.insert(id.clone(), holders.collect());
+            reached.insert(id.clone(), holders);
         }
         reached
     }
@@ -3726,7 +3935,7 @@ impl Exchange {
         }
         if wanted.len() <= MOST_JUDGED {
             self.judged_to = None;
-        } else if !std::mem::replace(&mut self.reaches_said.3, true) {
+        } else if !std::mem::replace(&mut self.reaches_said.2, true) {
             said!(
                 "whether a machine reaches a quest is to judge {} times for {}, and \
                  {MOST_JUDGED} are judged a look, so {} wait for the next: one that waits \
@@ -5370,6 +5579,7 @@ impl Exchange {
     /// Where the look fails and no file was asked for in its turn.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
         self.deleted_whole.say();
+        self.no_body.looked();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -6740,6 +6950,7 @@ impl Exchange {
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
         self.untrue.retain(|(quest, _), _| quest != id);
+        self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
@@ -8280,6 +8491,7 @@ impl Exchange {
             {
                 self.untrue.remove(&file);
             }
+            self.no_body.said_under(&file, theirs.hash.as_deref());
             let asked = self.wanted.remove(&file);
             self.unanswered.remove(&file);
             if let Some(queued) = self.to_want.get_mut(id) {
@@ -9016,6 +9228,9 @@ impl Exchange {
             .as_ref()
             .filter(|hash| !is_hash(hash) || body.is_some_and(|body| content(body).hash != **hash))
             .cloned();
+        if let (None, None, Some(hash), true) = (&untrue, body, &theirs.hash, asked || lapsed) {
+            return Ok(self.sent_no_body(id, key, hash));
+        }
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
         // again as the other end next says it holds it, as an unanswered
@@ -9047,6 +9262,28 @@ impl Exchange {
                 Ok(next)
             }
         }
+    }
+
+    /// Takes the other end's answer that it has no body of file `key`
+    /// of quest `id` under `hash`, the hash it says of it, as an end
+    /// answers whose ledger holds the file and whose disk doesn't: one
+    /// of a scratch folder taken away whole is held so for good, since
+    /// that is no word on another machine's copy. Asking at once can't
+    /// mend it, so it is asked no more under that hash on this link,
+    /// even from a `Holds` naming it, for [`NO_BODY_UNASKED`]: then it
+    /// is asked once more, since that end may hold it again under the
+    /// same hash by then, which it says to no one. Said under another
+    /// hash, or deleted, it is so marked no more, as one doubted isn't
+    /// ([`SentNoBody::said_under`]), and another link asks it once more. It is
+    /// no doubt of that end's hash ([`Self::doubt`]), which a copy off
+    /// it still is, the first as the first. It is still waited on, as
+    /// it always was. They are said together, a line a quest
+    /// ([`SentNoBody`]), where each was a line of its own each time it
+    /// was asked. Then the next of the quest's are asked in their turn.
+    fn sent_no_body(&mut self, id: &str, key: &str, hash: &str) -> Vec<Say> {
+        self.unanswered.insert((id.to_owned(), key.to_owned()));
+        self.no_body.came(id, key, hash);
+        self.ask_more(id)
     }
 
     /// Doubts file `key` of quest `id`, whose copy the other end sent
@@ -9129,11 +9366,15 @@ impl Exchange {
     }
 
     /// Whether the other end's copy of `file` under `theirs` came twice
-    /// not holding what its hash says, so it isn't asked again.
+    /// not holding what its hash says, so it isn't asked again, or with
+    /// no body under it, so it isn't for a while
+    /// ([`SentNoBody::is_unasked`]).
     fn is_untrue(&self, file: &(String, String), theirs: &State) -> bool {
-        self.untrue
-            .get(file)
-            .is_some_and(|doubt| doubt.twice && theirs.hash.as_ref() == Some(&doubt.hash))
+        let Some(hash) = &theirs.hash else {
+            return false;
+        };
+        let doubted = |doubt: &Doubt| doubt.twice && doubt.hash == *hash;
+        self.untrue.get(file).is_some_and(doubted) || self.no_body.is_unasked(file, hash)
     }
 
     /// How a whole file of `quest` that `settled` so against the other
@@ -10371,6 +10612,113 @@ impl SentDeleted {
 }
 
 impl Drop for SentDeleted {
+    fn drop(&mut self) {
+        self.say();
+    }
+}
+
+/// The files the other end sent with no body under the hash it says of
+/// each ([`Exchange::sent_no_body`]): which, under which hash and until
+/// when each is asked no more under it, and of those not yet said, by
+/// quest, how many and the first. An end holding a scratch folder's
+/// files in its ledger and not on its disk sends every one so at each
+/// link, 1,824 of one quest's in fifteen seconds on 6 December, so they
+/// are said together, a line a quest: at the first look since which
+/// none came, so that those of many looks are one line, and as this is
+/// dropped, so that a talk that ends before then says them all the
+/// same. Each is counted as it is marked, so one answered so again
+/// while its mark stands, as one crossing in pieces is by each piece
+/// asked, is no file more.
+struct SentNoBody {
+    /// The other end's machine, which sent them so.
+    other: String,
+    /// The hash each came so under and until when it is asked no more
+    /// under it, by quest and file. One past then is forgotten at the
+    /// next look.
+    unasked: BTreeMap<(String, String), (String, Instant)>,
+    /// How many of each quest came so and aren't said yet, and the
+    /// first of them.
+    quests: BTreeMap<String, (usize, String)>,
+    /// Whether any came so since the last look.
+    coming: bool,
+}
+
+impl SentNoBody {
+    /// None yet, sent by `other`.
+    fn by(other: &str) -> Self {
+        Self {
+            other: other.to_owned(),
+            unasked: BTreeMap::new(),
+            quests: BTreeMap::new(),
+            coming: false,
+        }
+    }
+
+    /// Whether `file` came so under `hash` less than
+    /// [`NO_BODY_UNASKED`] ago, so it isn't asked under it.
+    fn is_unasked(&self, file: &(String, String), hash: &str) -> bool {
+        let stands = |(under, until): &(String, Instant)| under == hash && Instant::now() < *until;
+        self.unasked.get(file).is_some_and(stands)
+    }
+
+    /// Marks file `key` of quest `id`, which came so under `hash`, and
+    /// counts it, unless it is marked so already.
+    fn came(&mut self, id: &str, key: &str, hash: &str) {
+        let file = (id.to_owned(), key.to_owned());
+        if self.is_unasked(&file, hash) {
+            return;
+        }
+        let until = Instant::now() + NO_BODY_UNASKED;
+        self.unasked.insert(file, (hash.to_owned(), until));
+        let first = || (0, key.to_owned());
+        self.quests.entry(id.to_owned()).or_insert_with(first).0 += 1;
+        self.coming = true;
+    }
+
+    /// Forgets the mark of `file` where the other end says it under
+    /// `hash`, another than it came so under, or deleted for `None`, so
+    /// said under the first again it is asked.
+    fn said_under(&mut self, file: &(String, String), hash: Option<&str>) {
+        let another = |(under, _): &(String, Instant)| hash != Some(under.as_str());
+        if self.unasked.get(file).is_some_and(another) {
+            self.unasked.remove(file);
+        }
+    }
+
+    /// Takes a look: forgets each mark past its time, and says what
+    /// came so unless more did since the last look.
+    fn looked(&mut self) {
+        let now = Instant::now();
+        self.unasked.retain(|_, (_, until)| now < *until);
+        if !std::mem::take(&mut self.coming) {
+            self.say();
+        }
+    }
+
+    /// Says what came so since this was last said, once. The file is
+    /// that end's word, so its controls are escaped. Why that end has
+    /// no body of it isn't known here, so the line says only what may
+    /// be.
+    fn say(&mut self) {
+        let (other, minutes) = (&self.other, NO_BODY_UNASKED.as_secs() / 60);
+        for (id, (count, first)) in std::mem::take(&mut self.quests) {
+            let (noun, each) = match count {
+                1 => ("file", "it"),
+                _ => ("files", "each"),
+            };
+            said!(
+                "sharing quests with {other}: {count} {noun} of {id} came from {other} with no \
+                 body under the hash it says, first {}, so {each} is asked no more under that \
+                 hash on this link for {minutes} minutes and is still waited on: {other} may \
+                 hold {each} in its ledger and not on its disk, as it would a file of a \
+                 scratch folder taken away whole",
+                crate::declared::controls_escaped(&first),
+            );
+        }
+    }
+}
+
+impl Drop for SentNoBody {
     fn drop(&mut self) {
         self.say();
     }
@@ -15536,6 +15884,219 @@ mod tests {
             "nor is one sent as deleted that was gone already: {:?}",
             deletions_said(before)
         );
+    }
+
+    // 6 December 2026, home's journal: one room's end said 1,824 lines
+    // in fifteen seconds at each of its 19 relinks that day, a line a
+    // file, each "doesn't hold what its hash says", of one quest's
+    // handover folder, which home had taken away whole. Home's ledger
+    // holds each such file under its hash still, as a folder taken away
+    // whole is no word on another machine's copy, so home said each,
+    // was asked for each, and sent each with no body.
+    #[test]
+    fn a_file_sent_with_no_body_under_its_hash_is_asked_once_a_link() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let held = a_folder_taken_away_whole(&skiff, &kestrel);
+        let files = held.len();
+        assert_eq!(files, ASKED_AT_ONCE + 2, "skiff's ledger holds each still");
+        let together = format!("{files} files of {QUEST} came from skiff with no body");
+        let said_since = |before: usize| crate::lines::said()[before..].to_vec();
+
+        // Skiff says each under its hash, is asked for each in its
+        // turn, more than are asked at once, and sends each with no
+        // body: none is taken, and they are said together, once none
+        // came between two looks.
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        far.living_there(the_quest());
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        far.look().expect("kestrel looks");
+        let said = said_since(before);
+        assert_eq!(
+            times(&said, "with no body"),
+            0,
+            "not as they come: {said:?}"
+        );
+        far.look().expect("and looks again");
+        far.look().expect("and once more");
+        let said = said_since(before);
+        let each = times(&said, "doesn't hold what its hash says");
+        assert_eq!(each, 0, "no line a file: {said:?}");
+        assert_eq!(times(&said, &together), 1, "a line a quest, once: {said:?}");
+        let first = "first scratch/handover/00.bundle";
+        let named = said.iter().any(|line| line.contains(first));
+        assert!(named, "which names the first: {said:?}");
+        let waited = far.waited_on();
+        let all_waited = (held.keys()).all(|key| waited.contains(&(QUEST, key.as_str())));
+        assert!(all_waited, "each is still waited on: {waited:?}");
+
+        // Said again as they were, on this link, none is asked again,
+        // and one answered so again is no file more to say. Another
+        // state of one is asked, and held so no more, so its answer
+        // with no body is said. Each is asked again once the while
+        // has passed, since skiff may hold it again under the same
+        // hash by then, which it says to no one.
+        let again = far
+            .hear(holds_of_it(held.clone()))
+            .expect("kestrel hears them");
+        assert_eq!(
+            taken_away_asked(&again),
+            0,
+            "none is asked again: {again:?}"
+        );
+        let (key, state) = held.iter().next().expect("the first");
+        let answered_again = far.hear(sent_with_no_body(key, state));
+        answered_again.expect("kestrel hears one answered again");
+        far.look().expect("kestrel looks");
+        far.look().expect("and looks again");
+        let said = said_since(before);
+        let lines = times(&said, "with no body");
+        assert_eq!(lines, 1, "none is said twice: {said:?}");
+        let other = State {
+            hash: Some(content(b"anew\n").hash),
+            version: state.version.clone().changed_on("skiff"),
+        };
+        let anew = holds_of_it(BTreeMap::from([(key.clone(), other)]));
+        let anew = far.hear(anew).expect("kestrel hears another state");
+        assert_eq!(
+            taken_away_asked(&anew),
+            1,
+            "another state of one is asked: {anew:?}"
+        );
+        asked_and_answered(&mut near, &mut far, anew);
+        far.look().expect("kestrel looks");
+        far.look().expect("and looks again");
+        let said = said_since(before);
+        let anew = format!("1 file of {QUEST} came from skiff with no body");
+        assert_eq!(times(&said, &anew), 1, "it is said anew: {said:?}");
+        the_while_unasked_passes(&mut far);
+        let again = far
+            .hear(holds_of_it(held.clone()))
+            .expect("kestrel hears them");
+        let asked = taken_away_asked(&again);
+        assert_eq!(
+            asked, ASKED_AT_ONCE,
+            "each is asked again in its turn: {again:?}"
+        );
+
+        another_link_asks_each((&skiff, &kestrel), &held, &together);
+    }
+
+    /// Another link asks each of `held`, the files of the folder `skiff`
+    /// took away, once more. One sent unasked with no body under its
+    /// hash is refused as it ever was, and is asked all the same. As
+    /// that talk ends they are said, in a line holding `together`,
+    /// though it never looked again.
+    fn another_link_asks_each(
+        (skiff, kestrel): (&Machine, &Machine),
+        held: &BTreeMap<String, State>,
+        together: &str,
+    ) {
+        let said_since = |before: usize| crate::lines::said()[before..].to_vec();
+        let (key, state) = held.iter().next().expect("the first");
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        let unasked = sent_with_no_body(key, state);
+        assert!(far.hear(unasked).is_err(), "one never asked is refused");
+        let one = holds_of_it(BTreeMap::from([(key.clone(), state.clone())]));
+        let one = far.hear(one).expect("kestrel hears the first");
+        assert_eq!(taken_away_asked(&one), 1, "and asked all the same: {one:?}");
+        asked_and_answered(&mut near, &mut far, one);
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        let said = said_since(before);
+        assert_eq!(
+            times(&said, "with no body"),
+            0,
+            "not before a look: {said:?}"
+        );
+        drop(far);
+        let said = said_since(before);
+        assert_eq!(
+            times(&said, together),
+            1,
+            "the talk's end says them: {said:?}"
+        );
+        let first = format!("first {key}");
+        assert!(said.iter().any(|line| line.contains(&first)), "{said:?}");
+    }
+
+    /// Where the files of the scratch folder taken away are keyed.
+    const TAKEN_AWAY: &str = "scratch/handover/";
+
+    /// Has `skiff` share [`QUEST`], enter more files of a scratch folder
+    /// in its ledger than are asked at once, and take the folder away
+    /// whole: what its ledger holds of them still.
+    fn a_folder_taken_away_whole(skiff: &Machine, kestrel: &Machine) -> BTreeMap<String, State> {
+        skiff.write("README.md", "# Shared\n");
+        for at in 0..ASKED_AT_ONCE + 2 {
+            let (path, text) = (format!("handover/{at:02}.bundle"), format!("bundle {at}\n"));
+            put_in_scratch(skiff, &path, &text);
+        }
+        share(skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "handover").expect("named");
+        let mut alone = skiff.exchange(kestrel);
+        alone.watch.hear_anything();
+        alone.look().expect("skiff enters them in its ledger");
+        drop(alone);
+        fs::remove_dir_all(scratch_of(skiff, "handover")).expect("taken away");
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        (ledger.files.iter())
+            .filter(|(key, _)| key.starts_with(TAKEN_AWAY))
+            .map(|(key, entry)| (key.clone(), entry.state()))
+            .collect()
+    }
+
+    /// File `key` of [`QUEST`] as an end sends it with no body under
+    /// the hash `state` says of it.
+    fn sent_with_no_body(key: &str, state: &State) -> Say {
+        Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: state.clone(),
+            body: None,
+            mode: None,
+        }
+    }
+
+    /// `files` of [`QUEST`], as an end says it holds them.
+    fn holds_of_it(files: BTreeMap<String, State>) -> Say {
+        Say::Holds {
+            quest: QUEST.to_owned(),
+            files,
+        }
+    }
+
+    /// How many files of the folder taken away `says` ask for.
+    fn taken_away_asked(says: &[Say]) -> usize {
+        let asked =
+            |say: &&Say| matches!(say, Say::Want { file, .. } if file.starts_with(TAKEN_AWAY));
+        says.iter().filter(asked).count()
+    }
+
+    /// Has `near` answer what `far` asked of it in `asks`, and `far`
+    /// hear each answer, until `far` asks no more.
+    fn asked_and_answered(near: &mut Exchange, far: &mut Exchange, mut asks: Vec<Say>) {
+        for _ in 0..20 {
+            if asks.is_empty() {
+                return;
+            }
+            let mut answers = Vec::new();
+            for ask in asks.drain(..) {
+                answers.extend(near.hear(ask).expect("the near end hears"));
+            }
+            for answer in answers {
+                asks.extend(far.hear(answer).expect("the far end hears"));
+            }
+        }
+        panic!("the far end never asks no more: {asks:?}");
+    }
+
+    /// Lets the while pass in which `far` asks no file again that came
+    /// with no body under its hash.
+    fn the_while_unasked_passes(far: &mut Exchange) {
+        for (_, until) in far.no_body.unasked.values_mut() {
+            *until = Instant::now();
+        }
     }
 
     // The folders are the other end's words, and it may name many.

@@ -372,7 +372,10 @@ enum Action {
     /// each machine's sessions by how they stand; how many presences
     /// still say they run with their process gone; and the node's
     /// slowest answer to this read, in whole seconds. Exits 0 whenever
-    /// the node could be read, and within 10 seconds.
+    /// the node could be read, and within 10 seconds. A session on a
+    /// room asks the worker socket it is told, and its line says only
+    /// what that node answers: `kept` is false, each link is `up`,
+    /// `stopped` or `down`, and no drops or time down are said.
     #[command(after_help = "Example:\n  mycelium health")]
     Health {
         #[command(flatten)]
@@ -2252,7 +2255,8 @@ enum ReceptorAct {
     /// Says how this receptor stands now.
     ///
     /// Written whole over what it said before, its counts and times
-    /// alone. GitHub's and Slack's changes, on a say given `--owner`, and calls'
+    /// alone. GitHub's, Slack's and reviews' changes, on a say given
+    /// `--owner`, and calls'
     /// events, on every reading or quiet say, are written whole to a
     /// second file beside it, so such a say naming none empties that
     /// list. Any other word is refused.
@@ -2899,8 +2903,8 @@ struct ReceptorSaid {
     state_folder: Option<PathBuf>,
     /// An owner whose changes it may name with `--item`, repeated for
     /// each. Named at all, its items are written whole, so none clears
-    /// them. Only GitHub's and Slack's receptors name changes; calls'
-    /// names events.
+    /// them. Only GitHub's, Slack's and the reviews receptor name
+    /// changes; calls' names events.
     #[arg(long = "owner", value_name = "OWNER")]
     owners: Vec<String>,
     /// A change asking the person's review, as `owner/name#N`, repeated
@@ -2930,8 +2934,9 @@ fn receptor_source(said: &str) -> Result<String, String> {
 }
 
 /// Writes how the receptor `said` stands for `realm`, saying where, and
-/// what it feeds to cells: GitHub's changes when it names its owners,
-/// and calls' events whenever it says it reads or is quiet. A calls
+/// what it keeps: the changes of a receptor that names them, GitHub's,
+/// Slack's or the reviews one, when it names its owners, and calls'
+/// events whenever it says it reads or is quiet. A calls
 /// receptor failing or off leaves its events as they stood, since what
 /// it couldn't read says nothing of which calls stand, and wiping them
 /// would feed each claiming cell again once it reads.
@@ -2958,7 +2963,8 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
             _ => format!("the {} receptor keeps no {what}", source.name()),
         })
     };
-    if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
+    let names_changes = matches!(source, Source::Github | Source::Slack | Source::Reviews);
+    if !names_changes && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
     if source != Source::Calls && !said.events.is_empty() {
@@ -2977,7 +2983,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         })
         .collect::<io::Result<Vec<_>>>()?;
     let items = match source {
-        Source::Github | Source::Slack if !said.owners.is_empty() => Some(
+        _ if names_changes && !said.owners.is_empty() => Some(
             said.items
                 .iter()
                 .map(|item| {
@@ -3703,7 +3709,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Sessions => print_read(reads, &Request::Sessions),
         Action::Unanswered(output) => unanswered(&socket, &output),
         Action::Said => print_records(&socket, mycelium::words::KIND),
-        Action::Health { here } => health(&socket, here, realm),
+        Action::Health { here } => health(reads, roomed.is_some(), here, realm),
         Action::HoldOff {
             here, far, minutes, ..
         } => hold_off(here, &socket, &far, minutes.unwrap_or(0)),
@@ -5265,14 +5271,27 @@ fn open_as(
 /// and its read of the store end inside the 10 seconds a daily read allows.
 const HEALTH_WITHIN: std::time::Duration = std::time::Duration::from_secs(4);
 
-/// Prints how the realm's network stands, as [`mycelium::health`] says.
-fn health(socket: &Path, here: Here, realm: String) -> io::Result<()> {
-    let (store, membership, _) = open(here, realm)?;
+/// Prints how the realm's network stands, as [`mycelium::health`] says:
+/// with what this machine's store keeps of each link, or, where
+/// `roomed`, a session asking the worker socket its node named to it,
+/// as that node alone answered. Such a session's account is another
+/// than its node's and keeps nothing of a link, so its store is neither
+/// read nor made, and this machine is named as `--machine` says, else
+/// as that account recorded it, else as the system does.
+fn health(socket: &Path, roomed: bool, here: Here, realm: String) -> io::Result<()> {
+    let (store, realm, machine) = if roomed {
+        let state = here.state.unwrap_or_else(place::state);
+        let machine = place::machine(here.machine.as_deref(), &state)?;
+        (None, realm, machine)
+    } else {
+        let (store, membership, _) = open(here, realm)?;
+        (Some(store), membership.name, membership.machine)
+    };
     let mut client = Client::connect_within(socket, HEALTH_WITHIN)?;
     let mut slowest = std::time::Duration::ZERO;
     let mut ask = |request: &Request| -> io::Result<Response> {
         let begun = std::time::Instant::now();
-        let reply = client.ask(request)?;
+        let reply = read_reply(client.ask(request)?)?;
         slowest = slowest.max(begun.elapsed());
         reply.map_err(io::Error::other)
     };
@@ -5289,12 +5308,15 @@ fn health(socket: &Path, here: Here, realm: String) -> io::Result<()> {
     let now = jiff::Timestamp::now();
     let day_ago = now.as_millisecond() - 24 * 60 * 60 * 1000;
     let read = mycelium::health::Read {
-        realm: &membership.name,
+        realm: &realm,
         at: now.as_second(),
-        here: &membership.machine,
+        here: &machine,
         machines: &machines,
         sessions: &sessions,
         slowest,
+    };
+    let Some(store) = store else {
+        return print_line(&mycelium::health::line_unkept(&read));
     };
     print_line(&mycelium::health::line(
         &read,
@@ -5784,6 +5806,7 @@ fn read_roomed(action: &Action) -> bool {
             | Action::Sensed(_)
             | Action::Machines { .. }
             | Action::Machine { name: Some(_) }
+            | Action::Health { .. }
             | Action::Hyphae(_)
             | Action::Receptors(ReceptorsAsked {
                 act: ReceptorAct::Wants(_) | ReceptorAct::Found(_)

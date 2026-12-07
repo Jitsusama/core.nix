@@ -11,7 +11,7 @@
 //! Long because it holds both halves of an ask, what this machine's node
 //! asks and what the other end's is answered, beside the tests of each.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -204,11 +204,47 @@ pub(super) enum Asked {
     },
 }
 
+impl Asked {
+    /// This ask to make a second time, where making it twice is safe:
+    /// an end, since one that comes second finds nothing held, and a
+    /// start under a name it is started once by, which joins the start
+    /// the first began. Any other may be done twice by being asked
+    /// twice, so it is none.
+    fn again(&self) -> Option<Self> {
+        match self {
+            Self::End { held, by } => Some(Self::End {
+                held: held.clone(),
+                by: by.clone(),
+            }),
+            Self::Start(start) if start.once.is_some() => Some(Self::Start(start.clone())),
+            _ => None,
+        }
+    }
+}
+
 /// Something asked of another machine, and where its answer goes.
 pub(super) struct Ask {
     pub(super) asked: Asked,
     pub(super) answer: oneshot::Sender<Reply>,
 }
+
+/// How long a machine counts as one the node keeps a link to after
+/// the last such link went ([`Asks::kept_or_lately`]): two minutes
+/// and a half. A node dials a machine again after waits that double
+/// to a minute, so one down half a minute is dialled next a minute
+/// after its link went, and one whose link stands a moment each time
+/// is dialled every minute: this is past two such waits, with 28
+/// seconds over for the dials between them, which is enough where
+/// those fail fast. A room's node that starts again on a new build,
+/// or a link that drops and is dialled anew, is so back within it,
+/// and its place among the machines an end names first
+/// ([`crate::share::exchange::Exchange::linked_by`]) isn't given to
+/// one that answers nothing and then taken back; and a node that
+/// stops, its links going one by one, names to no room the fewer it
+/// had left. It is counted from when the link went, by the node, so
+/// a link made or dialled anew meanwhile counts the machine the
+/// same; a node that starts again knows of none that went before.
+pub const LINKED_STAYS: Duration = Duration::from_secs(150);
 
 /// The links this machine's node asks starts through, by the machine
 /// each reaches.
@@ -224,6 +260,12 @@ struct Links {
     /// `by_machine` is the last to take those, which the end of a
     /// link another process runs may be.
     kept: HashMap<String, usize>,
+    /// When the last link the node kept in its own process to each
+    /// machine went ([`Keeping`]), for those that went within
+    /// [`LINKED_STAYS`] of the last to go: the rest are let go as
+    /// one goes, and as a link asks which went
+    /// ([`Asks::kept_or_lately`]).
+    dropped: HashMap<String, tokio::time::Instant>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -259,6 +301,26 @@ impl From<Unsent> for String {
     fn from(unsent: Unsent) -> Self {
         unsent.why
     }
+}
+
+/// What `machine` answered an ask put to its link, waited on no longer
+/// than `within` if that says how long: nothing where the link dropped
+/// it unanswered.
+async fn waited(
+    machine: &str,
+    within: Option<Duration>,
+    answered: oneshot::Receiver<Reply>,
+) -> Result<Option<Reply>, Unsent> {
+    let answered = match within {
+        Some(within) => tokio::time::timeout(within, answered)
+            .await
+            .map_err(|_| Unsent {
+                why: format!("{machine} didn't answer within {within:?}"),
+                sent: true,
+            })?,
+        None => answered.await,
+    };
+    Ok(answered.ok())
 }
 
 impl Asks {
@@ -630,31 +692,56 @@ impl Asks {
     /// Sends `asked` to `machine` through the link reaching it, and waits
     /// for its answer, no longer than `within` if that says how long, or
     /// says why none came.
+    ///
+    /// One its link dropped unanswered is asked once more, and waited
+    /// on as long again, where another link reaches `machine` by then
+    /// and making it twice is safe ([`Asked::again`]): a link taking
+    /// over from one that is going leaves a moment where an ask is
+    /// written into the one going, whose far end never reads it. It is
+    /// asked no third time, and never of the link that dropped it.
     async fn send(
         &self,
         machine: &str,
         asked: Asked,
         within: Option<Duration>,
     ) -> Result<Reply, Unsent> {
+        let dropped = || Unsent {
+            why: format!("the link to {machine} dropped before it answered"),
+            sent: true,
+        };
+        // Kept apart, as its wait is below, so an ask made once holds
+        // no more for the one made again.
+        let again = asked.again().map(Box::new);
+        let (link, answered) = self.put(machine, asked)?;
+        if let Some(reply) = waited(machine, within, answered).await? {
+            return Ok(reply);
+        }
+        let taken_over =
+            (self.lock().by_machine.get(machine)).is_some_and(|reaches| reaches.link != link);
+        let Some(asked) = again.filter(|_| taken_over) else {
+            return Err(dropped());
+        };
+        said!(
+            "the link to {machine} dropped what was asked of it before it answered, and \
+             another reaches it now, so it is asked once more"
+        );
+        // What was asked went to a link, whatever becomes of this.
+        let (_, answered) = self.put(machine, *asked).map_err(|_| dropped())?;
+        let answer = Box::pin(waited(machine, within, answered)).await?;
+        answer.ok_or_else(dropped)
+    }
+
+    /// Puts `asked` to the link reaching `machine` now, answering which
+    /// link that is and where its answer comes, or why it went to none.
+    fn put(&self, machine: &str, asked: Asked) -> Result<(u64, oneshot::Receiver<Reply>), Unsent> {
         let unsent = |why: String| Unsent { why, sent: false };
-        let unanswered = |why: String| Unsent { why, sent: true };
-        let asks = self
-            .lock()
-            .by_machine
-            .get(machine)
-            .map(|reaches| reaches.asks.clone())
+        let (link, asks) = (self.lock().by_machine.get(machine))
+            .map(|reaches| (reaches.link, reaches.asks.clone()))
             .ok_or_else(|| unsent(format!("no link reaches {machine} now")))?;
         let (answer, answered) = oneshot::channel();
         asks.send(Ask { asked, answer })
             .map_err(|_| unsent(format!("the link to {machine} has just dropped")))?;
-        let answered = match within {
-            Some(within) => tokio::time::timeout(within, answered)
-                .await
-                .map_err(|_| unanswered(format!("{machine} didn't answer within {within:?}")))?,
-            None => answered.await,
-        };
-        answered
-            .map_err(|_| unanswered(format!("the link to {machine} dropped before it answered")))
+        Ok((link, answered))
     }
 
     /// The machines a link here reaches now, by name and in the
@@ -792,6 +879,23 @@ impl Asks {
         self.lock().kept.contains_key(machine)
     }
 
+    /// The machines a link the node keeps in its own process reaches
+    /// now, by name, whoever carries the node's asks of each, with
+    /// those the last such link to went within [`LINKED_STAYS`]:
+    /// none that only a link another process carries reaches. The
+    /// node keeps when each went, so every link of it counts a
+    /// machine from then, whenever the link that asks was made.
+    /// Those gone longer ago are let go here too, by the one time
+    /// this read takes, so a link's look walks none past its time.
+    #[must_use]
+    pub fn kept_or_lately(&self) -> BTreeSet<String> {
+        let now = tokio::time::Instant::now();
+        let mut links = self.lock();
+        (links.dropped).retain(|_, went| now.duration_since(*went) <= LINKED_STAYS);
+        let lately = links.dropped.keys();
+        links.kept.keys().chain(lately).cloned().collect()
+    }
+
     /// Stands in, for a test, for a link the node keeps reaching
     /// `machine`: what this answers is the first run asked of it,
     /// answered as begun and ended at once, as what the room's end
@@ -863,6 +967,11 @@ impl Drop for Keeping {
             *kept = kept.saturating_sub(1);
             if *kept == 0 {
                 links.kept.remove(&self.machine);
+                // Let go here, where one is added, so no more are
+                // held than went within that time of the last.
+                let went = tokio::time::Instant::now();
+                (links.dropped).retain(|_, before| went.duration_since(*before) <= LINKED_STAYS);
+                links.dropped.insert(self.machine.clone(), went);
             }
         }
     }
@@ -1150,6 +1259,99 @@ mod tests {
             why.ends_with("; it went to the link, so it may still end there"),
             "the person is told it may still end, not that it failed: {why}"
         );
+    }
+
+    /// A start of nothing, under the asker's name `once` for it.
+    fn a_start(once: Option<&str>) -> Start {
+        Start {
+            title: None,
+            owner: None,
+            work: wanting_gcloud(),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: once.map(str::to_owned),
+            zone: None,
+            made_by: None,
+        }
+    }
+
+    // 6 December 2026, 16:55:50Z, on two proof rooms: the end of a hold
+    // failed in 17 ms, "the link to ... dropped before it answered", as
+    // a newer link with that room took over from the one the ask was
+    // written into, whose far end was going and never read it. The same
+    // ask 38 s later ended the hold. So an ask that is safe made twice
+    // is asked once more where another link reaches the machine by then.
+    #[tokio::test]
+    async fn an_ask_its_link_dropped_is_asked_once_more_of_a_link_that_took_over() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let unheld: Reply = Err("kestrel holds no h-1".to_owned());
+        let dropped = "the link to kestrel dropped before it answered";
+        let (mut older, _going) = asks.reach("kestrel", there.clone());
+
+        // An end its link drops, with no other reaching kestrel, is told
+        // so as it always was, and not asked of that link again.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        drop(asked_by(&mut older, &mut ending).await);
+        let why = ending.await.expect_err("no answer came");
+        assert!(why.starts_with(dropped), "its asker is told so: {why}");
+        assert!(older.try_recv().is_err(), "and that link isn't asked again");
+
+        // Another link takes kestrel's asks over as the first drops one:
+        // the end is asked once more, of that one, and answered by it.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        let first = asked_by(&mut older, &mut ending).await;
+        let (mut newer, _taking) = asks.reach("kestrel", there.clone());
+        drop(first);
+        let again = asked_by(&mut newer, &mut ending).await;
+        let same = matches!(&again.asked, Asked::End { held, .. } if held == "h-1");
+        assert!(same, "the same end is asked of the link that took over");
+        let _ = again.answer.send(unheld.clone());
+        assert_eq!(ending.await, unheld, "and what that link answers is told");
+
+        // Once more, and no more: dropped by that one too, with a third
+        // reaching kestrel by then, its asker is told.
+        let mut ending = std::pin::pin!(asks.end("kestrel", "h-1", Asker::Person));
+        let first = asked_by(&mut newer, &mut ending).await;
+        let (mut third, _holds_third) = asks.reach("kestrel", there.clone());
+        drop(first);
+        let second = asked_by(&mut third, &mut ending).await;
+        let (mut fourth, _holds_fourth) = asks.reach("kestrel", there.clone());
+        drop(second);
+        let why = ending.await.expect_err("no answer came");
+        assert!(
+            why.starts_with(dropped),
+            "twice dropped, it is told so: {why}"
+        );
+        assert!(fourth.try_recv().is_err(), "and it is asked no third time");
+
+        // A start is asked again only under a name it is started once
+        // by: any other would start a second session.
+        for once in [Some("s-1"), None] {
+            let (mut before, _holds_before) = asks.reach("kestrel", there.clone());
+            let mut starting = std::pin::pin!(async {
+                let started = asks.ask("kestrel", a_start(once)).await;
+                started.unwrap_or_else(|unsent| Err(unsent.why))
+            });
+            let first = asked_by(&mut before, &mut starting).await;
+            let (mut after, _holds_after) = asks.reach("kestrel", there.clone());
+            drop(first);
+            if once.is_some() {
+                let again = asked_by(&mut after, &mut starting).await;
+                assert!(matches!(again.asked, Asked::Start(_)), "a start again");
+                let _ = again.answer.send(unheld.clone());
+            }
+            let came = starting.await;
+            assert_eq!(
+                came == unheld,
+                once.is_some(),
+                "a start is asked again only under a once name: {came:?}"
+            );
+            assert!(after.try_recv().is_err(), "and no more than once more");
+        }
     }
 
     // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB

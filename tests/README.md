@@ -162,7 +162,8 @@ reader.
   join there ends, once the node says the session has, or on Ctrl+C
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs` and `tray_roomed_ends.rs` share
+  that `tray_roomed.rs`, `tray_roomed_ends.rs` and `roomed_health.rs`
+  share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -170,6 +171,11 @@ reader.
   one it was told never asked of that socket; and a run it asks of a
   room beside its own, asked of that socket where it names the room
   and nothing else, ending 255 with why where it never ran
+- `roomed_health.rs`: `mycelium health` asked by a session with no
+  node socket, as on a room, of the worker socket its node named to
+  it, saying only what that node answered and making no store of its
+  own; never asked of that socket for another realm than the one it
+  was told; and saying to restart a node from before it answered
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
@@ -186,6 +192,9 @@ reader.
   and nothing printed where a word is no source (64), or where no
   node answers, its socket can't be dialled or it says what is no
   unit (1)
+- `reviewed.rs`: `mycelium receptors say reviews` keeping the changes
+  asking review in its own items file, its owner's alone, and refusing
+  an author, an event and what is no owner and name, each ending 64
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says

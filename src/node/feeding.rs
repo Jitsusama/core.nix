@@ -55,8 +55,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         };
         // What the table couldn't say is said once, by the signalling.
         let (table, _) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
-        let sources = feeding_sources(|source| table.says(source));
-        if sources.is_empty() {
+        if feeding_sources(|source| table.says(source)).is_empty() {
             return;
         }
         let mut receptors = self.said.receptors.subscribe();
@@ -68,15 +67,23 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 told = forages.changed() => if told.is_err() { return },
                 _ = every.tick() => {}
             }
-            self.feed_once(&folder, &sources).await;
+            self.feed_at(&folder, &table, Timestamp::now()).await;
         }
     }
 
-    /// One pass: each source's items read afresh, fed to whoever claims
-    /// them now, and the records' watchers told when anything changed.
+    /// One pass now, by a table that says `sources` and names no desk.
+    #[cfg(test)]
     pub(super) async fn feed_once(&self, folder: &Path, sources: &[Source]) {
-        let now = Timestamp::now();
-        let items = read_items(folder.to_owned(), sources.to_vec(), self.realm.clone(), now).await;
+        self.feed_at(folder, &Table::saying(sources), Timestamp::now())
+            .await;
+    }
+
+    /// One pass at `now`, by `table`: the items of each source it says
+    /// read afresh, fed to whoever claims them now, and the records'
+    /// watchers told when anything changed.
+    pub(super) async fn feed_at(&self, folder: &Path, table: &Table, now: Timestamp) {
+        let sources = feeding_sources(|source| table.says(source));
+        let items = read_items(folder.to_owned(), sources, self.realm.clone(), now).await;
         let claimants = self.claimants();
         let mut moved = false;
         let mut feeders = self

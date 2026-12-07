@@ -394,6 +394,69 @@ pub struct Machine {
     /// node and its links set it from the sessions they hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<u32>,
+    /// The runs it takes for the rooms beside it ([`RunsBeside`]), as
+    /// its node counts them: unknown from a node too old to say, and
+    /// from one that has taken none since it started; measuring
+    /// leaves it unknown, and the node sets it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "RunsBeside::heard"
+    )]
+    pub beside: Option<RunsBeside>,
+}
+
+/// The runs a machine takes for the rooms beside it: what a room's
+/// door turned away and its room beside ran. A machine's own word of
+/// itself, the names in it the rooms that asked as its links' ends
+/// said them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunsBeside {
+    /// How many go on it now for each room that asked, a room with
+    /// none left out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub going: BTreeMap<String, u32>,
+    /// How many it has taken since its node started, each counted as
+    /// it began, so those refused are left out.
+    #[serde(default)]
+    pub ran: u64,
+}
+
+impl RunsBeside {
+    /// The most rooms another machine's word of them is kept for,
+    /// more than a node of this build runs for at once.
+    const MOST_ROOMS: usize = 16;
+
+    /// The longest name a room in another machine's word is kept by.
+    const LONGEST_ROOM: usize = 64;
+
+    /// The word as another machine's node said it, bounded where it
+    /// is read: a room with none going, one not named as a machine is
+    /// (letters, digits, `-`, `_` and `@`) and any past
+    /// [`Self::MOST_ROOMS`] are left out, and a word that doesn't read
+    /// as this build's is none, so that a newer node's word costs its
+    /// record only this, never the whole machine.
+    ///
+    /// # Errors
+    ///
+    /// Fails only where what was said can't be read as a value at all.
+    pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
+            return Ok(None);
+        };
+        let named = |room: &str| {
+            !room.is_empty()
+                && room.len() <= Self::LONGEST_ROOM
+                && (room.bytes())
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
+        };
+        (heard.going).retain(|room, going| *going > 0 && named(room));
+        while heard.going.len() > Self::MOST_ROOMS {
+            heard.going.pop_last();
+        }
+        Ok(Some(heard))
+    }
 }
 
 /// A realm's kit on one machine: a folder whose `bin` holds the tools
@@ -939,6 +1002,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of how it was started.
         attended: Attended::Untold,
         holds: None,
+        // Only a node says it, of the runs it took.
+        beside: None,
     }
 }
 

@@ -427,7 +427,8 @@ async fn take_clients<S: Store>(
     // A build on trial is timed from here, as the read before may take
     // minutes on a busy node ([`crate::take::started::prove`]).
     shared.builds.taking.notify_one();
-    // A build this run of the node proves is passed on from here.
+    // A build this node is told it proved is passed on from here;
+    // no proof tells it of one ([`crate::take::passed::proved`]).
     tokio::spawn(pass_on(shared.clone()));
     loop {
         let failed = tokio::select! {
@@ -457,12 +458,13 @@ async fn take_clients<S: Store>(
     }
 }
 
-/// Passes the build this node's own health proved on to the rooms
-/// beside this machine, once its trial ends: each is asked to take it
-/// as a person's take asks it ([`Shared::asks_take`]), and which rooms,
-/// in what turn, how often each and for how long is
-/// [`crate::take::passed`]'s to say. A node that started on no build
-/// on trial is told of none, and waits here for as long as it runs.
+/// Passes the build this node is told its own health proved on to
+/// the rooms beside this machine: each is asked to take it as a
+/// person's take asks it ([`Shared::asks_take`]), and which rooms, in
+/// what turn, how often each and for how long is
+/// [`crate::take::passed`]'s to say. A node told of none waits here
+/// for as long as it runs, as each does now: a trial's end tells a
+/// node nothing ([`crate::take::passed::proved`]).
 /// Nothing ends it as the node is asked to stop: it passes on until
 /// the node is down.
 async fn pass_on<S: Store>(shared: Shared<S>) {
@@ -2771,7 +2773,9 @@ async fn carrying_alone(
 /// dial; one the node was given is dialled again. A machine whose
 /// handover `kept` says keeps it, as a room made for agents while cells
 /// may still come, isn't released as it hands over but dialled again, so
-/// what keeps it lets it go once it has stood empty.
+/// what keeps it lets it go once it has stood empty. A way to a room
+/// beside this one whose name sorts first isn't dialled while a link
+/// here carries that room ([`resting_on_its_dial`]).
 async fn linking(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -2781,21 +2785,17 @@ async fn linking(
     kept: impl Fn() -> bool,
 ) -> Linked {
     let words = dial.there(&[]);
-    if refusals.stands(&words) {
-        said!(
-            "{} turned this machine away before, so it isn't dialled {}",
-            dial.describe(),
-            until_withdrawn(&refusals, &words),
-        );
-        tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
-    }
+    turned_away_before(&*dial, &refusals, &words).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
+    let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
         // the same machine is dialled meanwhile, and through the next
         // dial by a way whose link came up, so the way that carries a
         // machine goes on carrying it across a drop.
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
+        let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
+        resting_on_its_dial(&*dial, &store, &here, beside).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
         // while its way in was saying it is stopped is dialled again.
@@ -2896,6 +2896,127 @@ async fn linking(
         tokio::time::sleep(now).await;
         wait = next;
     }
+}
+
+/// Waits, where the way in `dial` dials by `words` turned this machine
+/// away before, until that refusal is withdrawn, saying so first: what
+/// [`linking`] does before its first dial, apart from it for its length.
+async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[String]) {
+    if refusals.stands(words) {
+        said!(
+            "{} turned this machine away before, so it isn't dialled {}",
+            dial.describe(),
+            until_withdrawn(refusals, words),
+        );
+        tried_again(dial, refusals, refusals.withdrawn(words).await);
+    }
+}
+
+/// Waits while the room beside this one that `dial` reaches carries its
+/// own link here, where this machine's name sorts after its. Two rooms
+/// told of each other each dialled the other, and each dial took the
+/// other's over as a newer link from its machine: about every 64
+/// seconds on 6 December, so nothing that rode a pair's link lived
+/// past a minute. Of such a pair the name that sorts first dials, a
+/// rule both hold, and the other rests on that link, looking each
+/// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
+///
+/// This node's other ways that keep the machine's name gave way
+/// before ([`carrying_alone`]), and a link of this way's that ended
+/// let its claim go, so one held is the far machine's own dial, which
+/// an end in a process of its own serves here, or a way of this
+/// node's that never keeps its machine's name; whichever, a link here
+/// carries the room, and a dial would only take it over. The claim is
+/// looked at by taking it, and let go at once where it was free.
+///
+/// Whether the room is one beside ([`beside`]) is read the once,
+/// before the first look: it measures this machine and reads each
+/// machine's record, which a look each second for as long as a pair
+/// stands would do on the node's one thread, and one read that failed
+/// would end a rest over a link nothing was wrong with. A way that
+/// knows no machine yet rests on none, as each does when its node
+/// starts, so its first dial may take the other's link over the once,
+/// as that room's does this one's when it comes again; a claim that
+/// can't be looked at rests nothing, said where it ends a rest; and
+/// only a room beside is rested on, never a maker or its room.
+async fn resting_on_its_dial(
+    dial: &impl Dial,
+    store: &impl Store,
+    here: &str,
+    beside: impl Fn(&str) -> bool,
+) {
+    let Some(room) = dial.machine().filter(|room| here > room.as_str()) else {
+        return;
+    };
+    if !beside(&room) {
+        return;
+    }
+    let mut resting = false;
+    let unread = loop {
+        match store.claim(&room) {
+            Ok(None) => {}
+            Ok(Some(_)) => break None,
+            Err(error) => break Some(error),
+        }
+        if !std::mem::replace(&mut resting, true) {
+            said!(
+                "{} reaches {room}, a room beside this one that a link here carries \
+                 already, so it isn't dialled until that link ends",
+                dial.describe()
+            );
+        }
+        tokio::time::sleep(REDIAL_LOOKED_EVERY).await;
+    };
+    match unread {
+        _ if !resting => {}
+        None => said!(
+            "{} is dialled again, as no link here carries {room} now",
+            dial.describe()
+        ),
+        Some(error) => said!(
+            "{} is dialled again, as whether a link here carries {room} can't be looked at: \
+             {error}",
+            dial.describe()
+        ),
+    }
+}
+
+/// Whether `room` is a room beside this machine, as far as this node
+/// holds: one it was given and didn't make, no worker of its own by
+/// its way in, that said it declares itself a worker as this machine
+/// does, where the record of which machine made this one names
+/// another than it. So a maker's dial of its room and a room's of its
+/// maker are never this, nor is a machine yet to say what it declares,
+/// or any where that record is missing or can't be read. A record
+/// kept on the first word of an end that said it made this machine
+/// ([`Places::maker_said_first`]) is as good as none here: a room
+/// beside may say that word before the maker does, and the record
+/// would then call the maker another than itself.
+fn beside(
+    room: &str,
+    store: &impl Store,
+    shares: Option<&Places>,
+    starting: &Starting,
+    whose: &Whose,
+) -> bool {
+    let works = |machine: &facts::Machine| {
+        let declared = machine.declared.as_ref();
+        declared.is_some_and(crate::declared::Declared::is_worker)
+    };
+    let made_by_another = || {
+        let Some(places) = shares else {
+            return false;
+        };
+        let maker = places.maker().ok().flatten();
+        // Read after the record, which is put in place after its mark.
+        maker.is_some_and(|maker| maker != room) && matches!(places.maker_said_first(), Ok(false))
+    };
+    let (measure, machines) = (starting.measure.as_ref(), store.machines());
+    matches!(whose, Whose::Given(_))
+        && !store.is_worker(room)
+        && made_by_another()
+        && measure.is_some_and(|measure| works(&measure()))
+        && (machines.iter()).any(|machine| machine.name == room && works(machine))
 }
 
 /// How long a link waits before it dials again, and the wait after that,
@@ -6026,6 +6147,21 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
     }
 }
 
+/// How long a sprout's lane relayed here has for a session of it to
+/// show before this node ends it ([`Shared::ends_a_lane_never_shown`]):
+/// ten minutes, twice what its asker beside waits before it is refused
+/// ([`worker::sprout`]), so no lane is ended within its asker's first
+/// wait, and three times the slowest cut of a tree a room has taken.
+/// An asker asking again under its name may wait past it.
+#[cfg(not(test))]
+const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(600);
+
+/// Fifteen seconds in the node's tests, which hold a lane for real
+/// within them: five failed a start on a machine building beside the
+/// tests, as the tests' own patience says.
+#[cfg(test)]
+const LANE_SHOWN_WITHIN: Duration = Duration::from_secs(15);
+
 /// Whether a session is one `started` shows: busy or idle on its machine
 /// in its hold. One parked or gone lives no more, though its hold is the
 /// start's.
@@ -8542,6 +8678,10 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
+        // What it runs for the rooms beside it, so the machine the
+        // person works on can say where a build a door turned away
+        // went.
+        here.beside = self.lock().beside.said();
         here
     }
 
@@ -13853,7 +13993,7 @@ impl<S: Store> Shared<S> {
                      {machine} under that name, which hasn't answered"
                 ))
             }
-            (Whither::Here, _) => self.here(asked, fence).await,
+            (Whither::Here, _) => self.here(asked, fence, by != By::Person).await,
         };
         let started = match says_who(answered, within) {
             Ok(Response::Started(started)) => Ok(started),
@@ -13936,6 +14076,41 @@ impl<S: Store> Shared<S> {
                 "the start on {machine} held as {held}{asked}, was answered as started and \
                  this node has seen no session of it there {}s on; it ended nothing of it",
                 patience.as_secs()
+            );
+        });
+    }
+
+    /// Watches, off the answer's path, the lane `started` that a sprout
+    /// relayed from `from` began here, and ends it where no session of
+    /// its hold shows on this machine within [`LANE_SHOWN_WITHIN`] of
+    /// its start, saying so once on this node's log. The node that
+    /// asked can't: its wait ends nothing, and it sees no session of a
+    /// room's that it wasn't told, where this node sees its own with
+    /// no link between (KP0L6A 16eb34fd). A session of it in any state
+    /// shows it came up, so a lane parked or ended since is left be,
+    /// and so is one whose program ended by itself, which its holder
+    /// lets go and says of. A node started again meanwhile watches none
+    /// it began before, so such a lane stays held as it did.
+    fn ends_a_lane_never_shown(&self, from: &str, started: &Started) {
+        let (node, from, started) = (self.clone(), from.to_owned(), started.clone());
+        tokio::spawn(async move {
+            let of_it = |one: &Session| {
+                one.machine == started.machine && one.held.as_deref() == Some(&*started.held)
+            };
+            if (node.present_within(&of_it, LANE_SHOWN_WITHIN).await).is_some() {
+                return;
+            }
+            let ended = hold::outcome::path(&node.held, &started.held);
+            if tokio::fs::try_exists(&ended).await.unwrap_or(false) {
+                return;
+            }
+            let came = node.ended_fork(&started).await;
+            // Quoted, since an agent may have put anything in `from`.
+            said!(
+                "the lane held as {} that {from:?} sprouted here showed no session within \
+                 {}s of its start, so {came}",
+                started.held.escape_debug(),
+                LANE_SHOWN_WITHIN.as_secs()
             );
         });
     }
@@ -14717,7 +14892,14 @@ impl<S: Store> Shared<S> {
             },
         };
         if sessions.is_empty() {
-            return self.relayed_start((from, proven, made), asked).await;
+            // A sprout's lane is watched from its start, and ended
+            // here where no session of it ever shows.
+            let sprouted = sprout::is_a_sprouts(&asked.command);
+            let started = self.relayed_start((from, proven, made), asked).await;
+            if let (true, Ok(Response::Started(lane))) = (sprouted, &started) {
+                self.ends_a_lane_never_shown(from, lane);
+            }
+            return started;
         }
         // A resend under the name of a start that landed, or is landing,
         // is answered that start, which starts nothing more, rather than
@@ -15244,7 +15426,7 @@ impl<S: Store> Shared<S> {
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
-        let started = match self.here(asked, fence).await {
+        let started = match self.here(asked, fence, false).await {
             Ok(Response::Started(started)) => Ok(started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
@@ -15291,8 +15473,15 @@ impl<S: Store> Shared<S> {
 
     /// Starts `asked` on this machine alone, as placed in `fence`, where
     /// its facts as they are now take it, and otherwise says why not,
-    /// asking no provider for a machine to make.
-    async fn here(&self, asked: Start, fence: Option<crate::declared::Kind>) -> Reply {
+    /// asking no provider for a machine to make. `agents` says an agent
+    /// asked it, and not the person or a relay taken as theirs, whatever
+    /// fence that declares ([`Self::start_here`]).
+    async fn here(
+        &self,
+        asked: Start,
+        fence: Option<crate::declared::Kind>,
+        agents: bool,
+    ) -> Reply {
         let admits = self.admits().await;
         match self.place(
             &asked.work,
@@ -15303,7 +15492,7 @@ impl<S: Store> Shared<S> {
         ) {
             // [`Self::relayed`] holds what it names already.
             Placement::Placed { machine, .. } if machine == self.machine => {
-                self.start_here(machine, asked, fence).await
+                self.start_here(machine, asked, fence, agents).await
             }
             Placement::Placed { machine, .. } => Err(format!("{RELAYED_ELSEWHERE}{machine}")),
             Placement::Pending { misses } | Placement::Refused { misses } => Err(format!(
@@ -16493,7 +16682,10 @@ impl<S: Store> Shared<S> {
         // pi on it (followup 423). Let go once its start answers, as
         // `relayed` lets go, so one stopped part way holds on.
         let held = self.hold_while_starting(&asked.command)?.kept();
-        let started = self.start_here(machine, asked, fence).await;
+        // Only an agent's is placed in a fence on this path: the
+        // person's own is placed in none.
+        let agents = fence.is_some_and(|kind| kind > crate::declared::Kind::None);
+        let started = self.start_here(machine, asked, fence, agents).await;
         self.let_reopenings_go(&held);
         started
     }
@@ -16541,12 +16733,17 @@ impl<S: Store> Shared<S> {
     /// Starts `asked` on this machine, by its own starter, in `fence`
     /// alone, so the person's and an agent's shown unfenced start as they
     /// always have, and an agent's in a fence starts in it however pi
-    /// fences here.
+    /// fences here. `agents` says an agent asked it: one carrying a
+    /// zone that begins at home for want of its folder runs nothing
+    /// where no tree is cut for it, as a strict one does
+    /// ([`cut::within_as_declared`]), where the person's own, and a
+    /// relay taken as theirs, begins where it would have.
     async fn start_here(
         &self,
         machine: String,
         asked: Start,
         fence: Option<crate::declared::Kind>,
+        agents: bool,
     ) -> Reply {
         // Its launcher first, so a fence whose launcher is refused starts
         // nothing, whatever else this node lacks. The holder runs each
@@ -16661,8 +16858,11 @@ impl<S: Store> Shared<S> {
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791). A strict one at home for want of a folder,
-        // naming none or one that isn't here, has nowhere else to begin.
-        let cut_for = (asked.zone.as_deref(), asked.strict && folder == home);
+        // naming none or one that isn't here, has nowhere else to begin,
+        // nor has an agent's: at home it would work in no tree and
+        // hold a seat's time (KP0L6A ac362be4).
+        let nowhere = (asked.strict || agents) && folder == home;
+        let cut_for = (asked.zone.as_deref(), nowhere);
         let within = cut::within_as_declared(declared.as_ref(), cut_for, (within, launched));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
@@ -16861,17 +17061,25 @@ impl<S: Store> Shared<S> {
     /// The launcher a run `by` asks goes through here, standing on
     /// `ground` where it was judged, from machine `from`; it keeps in
     /// `started` the folder a judged run entered and what it was spared.
+    /// One a room `beside` asked goes through the words this machine
+    /// declares for such a run, so its launcher is told every one.
     fn launcher(
         &self,
         by: By,
         ground: Option<&spares::Ground>,
         from: &str,
+        beside: bool,
         started: &mut serde_json::Value,
     ) -> Result<Vec<String>, String> {
         let launcher = match by {
             By::Person => Vec::new(),
             By::Agent(kind) => {
-                crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
+                let declared = if beside {
+                    crate::declared::launcher_beside
+                } else {
+                    crate::declared::launcher
+                };
+                declared(&self.declared, kind, &self.runs.declarers)
                     .map_err(|why| {
                         let here = self.here_to(Some(from));
                         format!("this asks as {by}, so it runs {here} only in that fence: {why}")
@@ -17075,11 +17283,14 @@ impl<S: Store> Shared<S> {
                 let other = "the folder it would enter isn't the scratch of its quest itself";
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
+            let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
             let (ran, said) = mpsc::channel(run::BACKLOG);
+            if let Some(beside) = &beside {
+                beside.began();
+            }
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is. A room
             // beside's leaves nothing going in its group as it ends, and
@@ -18705,6 +18916,18 @@ struct GoingBeside {
     room: String,
 }
 
+impl GoingBeside {
+    /// Counts it among those this machine has taken, as it begins.
+    fn began(&self) {
+        // As [`Shared::lock`] takes it.
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.beside.began();
+    }
+}
+
 impl Drop for GoingBeside {
     fn drop(&mut self) {
         // As [`Shared::lock`] takes it.
@@ -18906,7 +19129,9 @@ enum Handed {
 /// machine whatever it asks ([`lender_said`]), which is said again
 /// instead. Where none lends, or its link ends before anything of the
 /// lend is said, it asks its lender again, as long as
-/// [`LENDER_AWAITED_MOST`], before refusing it as unavailable, saying
+/// [`LENDER_AWAITED_MOST`], not counting the time the rooms beside it
+/// were asked for, which may be longer than that, before refusing it
+/// as unavailable, saying
 /// that its lender was stopping where any ask heard so, and what each
 /// room beside it said; one the link took but its lender never answered
 /// is refused at once, since asking again might lend it twice. A client
@@ -18937,7 +19162,7 @@ async fn hand_on_lend<S: Store>(
             ),
         }
     }
-    let until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
+    let mut until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
     // Whether its lender refused the lend as stopping, at an ask before
     // this one.
     let mut stopped = false;
@@ -18962,10 +19187,16 @@ async fn hand_on_lend<S: Store>(
                 }
                 lends_go_beside(&lender, true);
                 if unlent.is_none() {
+                    let walked = tokio::time::Instant::now();
                     match borrowed_beside(shared, &lender, &lend, &mut lines, &mut writing).await {
                         Beside::Ended => return,
                         Beside::Unlent(said) => unlent = Some(said),
                     }
+                    // A room beside may have held the lend longer than
+                    // the whole wait, which would then refuse it with
+                    // its lender never asked again, so the time they
+                    // were asked for isn't counted.
+                    until += walked.elapsed();
                 }
                 why
             }
@@ -19016,7 +19247,11 @@ enum Beside {
 /// the next, its reason kept by its name. One whose link ended after
 /// it took the lend may have asked it upstream, so the next may ask it
 /// again: pi, refused, would ask again the same. No room's first word
-/// is waited on any less long than a lender's is. Whether it lends is
+/// is waited on any less long than a lender's is, but that a room
+/// which has said nothing of the lend is let go, and no room after it
+/// asked, once a link reaches `lender` again
+/// ([`lender_reached_again`]): the lender is asked then, as it is
+/// whenever a link to it stands. Whether it lends is
 /// each machine's own to judge: a room lends a room beside it that a
 /// key or a line proved, and any other refuses; and the link's end
 /// asks none whose name nothing proved.
@@ -19041,9 +19276,19 @@ async fn borrowed_beside<S: Store>(
             }
         };
         let first = tokio::select! {
+            // In this order, so a first word that has come is taken
+            // before the room is let go.
+            biased;
             first = answers.recv() => first,
             // Dropping what it answers lets the lend go.
             _ = lines.next_line() => return Beside::Ended,
+            () = lender_reached_again(shared, lender) => {
+                unlent.push(format!(
+                    "{room}: it had said nothing of the lend when a link reached {lender} \
+                     again, so it was let go there"
+                ));
+                return Beside::Unlent(unlent);
+            }
         };
         let first = match first {
             Some(Lent::Refused { why, .. }) => {
@@ -19069,6 +19314,21 @@ async fn borrowed_beside<S: Store>(
         return Beside::Ended;
     }
     Beside::Unlent(unlent)
+}
+
+/// Ends once a link here reaches `lender`, the machine this one
+/// borrows from, looked for as often as that machine is asked again
+/// ([`LENDER_ASKED_EVERY`]), since a link says to no one that it
+/// stands, and first only that long from now: a link that has ended
+/// reads as there until it is let go, which is the moment a lend goes
+/// beside, and no room is let go for one.
+async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
+    loop {
+        tokio::time::sleep(LENDER_ASKED_EVERY).await;
+        if shared.asks.there(lender).is_some() {
+            return;
+        }
+    }
 }
 
 /// What pi is told of a lend refused for `why` that no room beside this
@@ -19498,6 +19758,8 @@ mod tests {
     mod seated;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
+    // And a start that names a zone where the cut of a tree fails.
+    mod treeless;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
@@ -21329,6 +21591,354 @@ mod tests {
             dialled.push(way);
         }
         dialled
+    }
+
+    /// What a room's node holds, as it dials wren, that says wren is a
+    /// room beside it; each of the rest takes one part of that away.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Wren {
+        /// A room beside this one: each declares itself a worker,
+        /// kestrel made this one, and this node was given wren.
+        Beside,
+        /// This node made wren.
+        Made,
+        /// Wren came in as this machine's own worker.
+        ItsWorker,
+        /// Wren made this machine.
+        ItsMaker,
+        /// Nothing says which machine made this one.
+        NoMaker,
+        /// What says which machine made this one can't be read.
+        MakerUnread,
+        /// Kestrel is kept as this one's maker on its own first word,
+        /// which a room beside may say before the maker does.
+        MakerSaidFirst,
+        /// Wren has yet to say what it declares, though another
+        /// machine kept here, gull, declares itself a worker.
+        Undeclared,
+        /// No link over this way has said yet that it reaches wren.
+        Unnamed,
+        /// This node keeps no folders shared, so no record of its maker.
+        NoShares,
+        /// This machine declares itself no worker.
+        LastingHere,
+        /// Wren said it declares itself no worker.
+        Lasting,
+    }
+
+    /// A room's node keeping wren linked over one way in, while wren's
+    /// own dial of that room stands.
+    struct RoomBeside {
+        keeping: tokio::task::JoinHandle<Linked>,
+        /// Each time its way to wren is dialled.
+        dials: mpsc::UnboundedReceiver<&'static str>,
+        /// The room's store.
+        near: Memory,
+        /// Wren's claim here, held as the end serving wren's own dial
+        /// holds it, for as long as that dial stands.
+        theirs: Option<store::Claim>,
+    }
+
+    impl RoomBeside {
+        /// How often wren is dialled in the next `within`.
+        async fn dialled_within(&mut self, within: Duration) -> usize {
+            dialled_within(&mut self.dials, within).await.len()
+        }
+
+        /// Wren's own dial comes again: the end serving it asks for
+        /// wren's claim here and holds it once this room's link lets
+        /// it go.
+        async fn theirs_comes_again(&mut self) {
+            self.near.supersede("wren").expect("a memory store asks");
+            let near = self.near.clone();
+            let taken = tokio::time::timeout(PATIENCE, async move {
+                loop {
+                    if let Some(claim) = near.claim("wren").expect("a memory store claims") {
+                        break claim;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            });
+            self.theirs = Some(taken.await.expect("this room's link lets wren's claim go"));
+        }
+    }
+
+    impl Drop for RoomBeside {
+        fn drop(&mut self) {
+            self.keeping.abort();
+        }
+    }
+
+    /// The node of a room named `here` keeping `wren` linked, with what
+    /// it kept of wren when they last linked and wren's own dial of it
+    /// standing.
+    fn room_beside(dir: &Path, here: &'static str, wren: Wren) -> RoomBeside {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let (near, far) = (Memory::default(), Memory::default());
+        let declares = |works: bool| crate::declared::Declared {
+            costs_money: works,
+            ..crate::declared::Declared::default()
+        };
+        // What wren says it declares over a link, and said over the last.
+        let said = declares(wren != Wren::Lasting);
+        fs::create_dir_all(dir.join("wren")).expect("wren's folder is made");
+        let written = serde_json::to_vec(&said).expect("a declaration");
+        fs::write(dir.join("wren").join("declared.json"), written)
+            .expect("what wren declares is written");
+        let mut kept = fenced("wren", &[]);
+        kept.declared = (wren != Wren::Undeclared).then_some(said);
+        near.put_machine(&kept).expect("wren is kept");
+        if wren == Wren::Undeclared {
+            let mut gull = fenced("gull", &[]);
+            gull.declared = Some(declares(true));
+            near.put_machine(&gull).expect("gull is kept");
+        }
+        near.mark_worker("wren", wren == Wren::ItsWorker);
+        let shares = Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        };
+        for folder in [&shares.quests, &shares.scratch, &shares.home, &shares.state] {
+            fs::create_dir_all(folder).expect("the room's folders are made");
+        }
+        let maker = match wren {
+            Wren::NoMaker | Wren::MakerUnread => None,
+            Wren::ItsMaker => Some("wren"),
+            _ => Some("kestrel"),
+        };
+        if let Some(maker) = maker {
+            fs::write(shares.state.join("made-by"), maker).expect("its maker is kept");
+        }
+        if wren == Wren::MakerUnread {
+            fs::create_dir(shares.state.join("made-by")).expect("a folder stands for it");
+        }
+        if wren == Wren::MakerSaidFirst {
+            fs::write(shares.state.join("said-made-by"), "kestrel").expect("its mark is kept");
+        }
+        let mut own = fenced(here, &[]);
+        own.declared = Some(declares(wren != Wren::LastingHere));
+        let mut starting = starting_in(dir);
+        starting.measure = Some(Arc::new(move || own.clone()));
+        let theirs = near.claim("wren").expect("a memory store claims");
+        assert!(theirs.is_some(), "nothing held wren's claim before");
+        let whose = if wren == Wren::Made {
+            Whose::Made
+        } else {
+            Whose::Given(Named::for_good())
+        };
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: here.to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(WayToWren::over(
+                dir,
+                &far,
+                ("the way", wren != Wren::Unnamed),
+                &dialled,
+            )),
+            near.clone(),
+            membership,
+            (
+                (wren != Wren::NoShares).then_some(shares),
+                starting,
+                Refusals::default(),
+            ),
+            whose,
+            || false,
+        ));
+        RoomBeside {
+            keeping,
+            dials,
+            near,
+            theirs,
+        }
+    }
+
+    // On 6 December each pair of rooms replaced its link about every 64
+    // seconds: each was told of the other and dialled it, and each dial
+    // took the other's over as a newer link from its machine, so three
+    // runs of two minutes asked by one room on the other were let go at
+    // 53 seconds. Of two rooms beside each other the name that sorts
+    // first dials, and the other rests on that link.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_rests_on_the_dial_of_a_room_beside_it_whose_name_sorts_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Wrentit sorts after wren, whose own dial of it stands.
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        // Not a whole minute's count, so looks a minute apart would
+        // come too late for what follows.
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(600_500)).await,
+            0,
+            "wren's own dial carries it here, so wren isn't dialled"
+        );
+        // Wren's dial drops, and the end serving it lets its claim go.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "wren is dialled within a second of its own link dropping"
+        );
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "and not again while that link stands"
+        );
+        assert!(
+            room.near.claimed_here().contains("wren"),
+            "this room's own link carries wren now"
+        );
+    }
+
+    // The rest is the greater name's alone: the room whose name sorts
+    // first dials whoever carries the other, so a pair has one rule.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_name_sorts_first_dials_the_room_beside_it_whoever_carries_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(1)).await,
+            1,
+            "skiff sorts before wren, so it dials though wren's own link stands"
+        );
+    }
+
+    // KP0L6A's ruling on the mend: it holds between two rooms alone. A
+    // maker always dials its room, and nothing rests a room's dial of
+    // its maker, or a dial where this node can't say both are rooms of
+    // another's making.
+    #[tokio::test(start_paused = true)]
+    async fn only_a_room_beside_is_rested_on_and_never_a_maker_or_its_room() {
+        for wren in [
+            Wren::Made,
+            Wren::ItsWorker,
+            Wren::ItsMaker,
+            Wren::NoMaker,
+            Wren::MakerUnread,
+            Wren::MakerSaidFirst,
+            Wren::LastingHere,
+            Wren::Lasting,
+            Wren::Undeclared,
+            Wren::Unnamed,
+            Wren::NoShares,
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut room = room_beside(dir.path(), "wrentit", wren);
+            assert_eq!(
+                room.dialled_within(Duration::from_secs(1)).await,
+                1,
+                "{wren:?}: wren is dialled at once, though its claim here is held"
+            );
+        }
+    }
+
+    // What `linking` opens with: a way in that turned this machine away
+    // before isn't dialled until that refusal is withdrawn. No test of
+    // the node held it before those lines moved into a function.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_that_turned_this_machine_away_before_isnt_dialled_until_that_is_withdrawn() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let (near, far) = (Memory::default(), Memory::default());
+        let way = WayToWren::over(dir.path(), &far, ("the way", true), &dialled);
+        let (refusals, words) = (
+            Refusals::kept_in(dir.path().join("refused")),
+            way.there(&[]),
+        );
+        refusals
+            .remember(&words, "its key isn't let in")
+            .expect("the refusal is kept");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            near,
+            membership,
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(Named::for_good()),
+            || false,
+        ));
+        assert_eq!(
+            dialled_within(&mut dials, Duration::from_secs(600)).await,
+            Vec::<&str>::new(),
+            "a refusal that stands holds the dial off"
+        );
+        refusals.forget(&words).expect("the refusal is withdrawn");
+        assert_eq!(
+            dialled_within(&mut dials, Duration::from_secs(600))
+                .await
+                .len(),
+            1,
+            "and it is dialled once that is withdrawn"
+        );
+        keeping.abort();
+    }
+
+    // What says wren is a room beside is read the once, before the
+    // rest, so a read of it that fails later ends no rest over a link
+    // that stands.
+    #[tokio::test(start_paused = true)]
+    async fn a_rest_stands_though_what_said_a_room_is_beside_cant_be_read_later() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 0);
+        fs::remove_file(dir.path().join("state").join("made-by")).expect("its record goes");
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(60)).await,
+            0,
+            "wren's link stands, so the rest does"
+        );
+    }
+
+    // A claim that can't be looked at rests nothing, at the first look
+    // or at a later one: the dial's own link says what failed, as ever.
+    #[tokio::test(start_paused = true)]
+    async fn a_claim_that_cant_be_looked_at_rests_nothing_and_ends_a_rest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 0);
+        room.near.fail_claims(true);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "a look that fails ends the rest within a second"
+        );
+        drop(room);
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        room.near.fail_claims(true);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(500)).await,
+            1,
+            "and a first look that fails rests nothing"
+        );
+    }
+
+    // The swap the rest leaves: the dial a room made while the other's
+    // was down is taken over when the other's comes again, the once.
+    #[tokio::test(start_paused = true)]
+    async fn a_dial_made_while_the_other_room_s_was_down_is_taken_over_once_and_rests_after() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        room.theirs = None;
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
+        room.theirs_comes_again().await;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "taken over by wren's own dial, this room rests on it and dials no more"
+        );
+        // It rests and hasn't stopped: wren's dial drops once more.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "and dials within a second of wren's link dropping again"
+        );
     }
 
     // On 4 December a room was named by the node's own provider and by a
@@ -23656,6 +24266,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
+            runs_beside: None,
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         };
@@ -35174,8 +35785,10 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     /// Tells the node that takes builds with `builds` that its own
-    /// health proved `take`, as a node that started on a build it took
-    /// is told once that build's trial ends.
+    /// health proved `take`. It is told by this test's own hand: a
+    /// trial's end tells a node nothing
+    /// ([`crate::take::passed::proved`]), so what these tests hold is
+    /// what a node told of a proof does, and no node is told one.
     fn proved(builds: &crate::take::Given, take: &crate::take::Take) {
         builds.proved.tell(take.clone());
     }
@@ -49376,6 +49989,112 @@ exec sleep 30 >/dev/null 2>&1
             .expect("this machine's declaration is written");
     }
 
+    /// Relays `start` to `link` from tern over a link its key proved,
+    /// and holds what it started for real: the hold, and its holder's
+    /// and its program's pids, each let go as `let_go` is dropped.
+    async fn relayed_and_held(
+        link: &Shared<Memory>,
+        start: Start,
+        let_go: &mut LetGo,
+    ) -> (String, u32, u32) {
+        let started = link.relayed_over("tern", start, true).await;
+        let Ok(Response::Started(started)) = started else {
+            panic!("it starts here: {started:?}");
+        };
+        let (holder, program) = holds_for_real(&link.held, &started.held);
+        let_go.0.extend([holder, program]);
+        (started.held, holder, program)
+    }
+
+    /// Says the session `id` shows on `skiff` as `address`, and of
+    /// its hold what `of_its_hold` holds: its state, and the pid that
+    /// owns it or the file that wakes it, by which a node tells what
+    /// holds it.
+    fn shows_of_a_hold(skiff: &Shared<Memory>, (id, address): (&str, &str), of_its_hold: Value) {
+        let mut presence = json!({"session": id, "addresses": [address], "groups": [],
+                                  "busy": false,
+                                  "at": jiff::Timestamp::now().to_string()});
+        let (Some(all), Value::Object(said)) = (presence.as_object_mut(), of_its_hold) else {
+            panic!("what a presence says of its hold is an object");
+        };
+        all.extend(said);
+        skiff.store.start_here(id, presence, true);
+        skiff.read_sessions();
+    }
+
+    // KP0L6A 16eb34fd (6 December): a lane sprouted beside that never
+    // came up stayed held, since its asker's wait ends nothing and the
+    // node that asked sees none of the room's sessions it wasn't told.
+    // The room that holds it ends it: its own node sees its own.
+    #[tokio::test]
+    async fn a_room_ends_a_sprouts_lane_no_session_of_which_ever_shows() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        link.held = dir.path().join("held");
+        let sprout = Start {
+            command: sprout::command("hello", None),
+            ..fenced.clone()
+        };
+        let mut let_go = LetGo::default();
+        // A start that is no sprout's is none of this, shown or not.
+        let (_, _, plain) = relayed_and_held(&link, fenced, &mut let_go).await;
+        // A lane whose program ended by itself is its holder's to let
+        // go, which says how it ended.
+        let (ended, _, by_itself) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let outcome = hold::outcome::Outcome {
+            id: ended,
+            command: vec!["pi".to_owned()],
+            since: "2026-12-06T19:00:00Z".to_owned(),
+            at: "2026-12-06T19:00:01Z".to_owned(),
+            code: Some(127),
+            signal: None,
+            tail: vec!["pi: not found".to_owned()],
+            asked: false,
+            typed: false,
+        };
+        hold::outcome::write(&link.held, &outcome).expect("how it ended is kept");
+        // One a session of which shows came up, running or parked.
+        let (_, _, came_up) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let runs_it = json!({"state": "listening", "owner": {"pid": came_up}});
+        shows_of_a_hold(&link, ("s-runs", "RUNS01"), runs_it);
+        let (parks, _, parked) = relayed_and_held(&link, sprout.clone(), &mut let_go).await;
+        let wakes_it = json!({"state": "parked", "wake": hold::wake(&link.held, &parks)});
+        shows_of_a_hold(&link, ("s-parks", "PARK01"), wakes_it);
+        // One no session of which shows is ended, and the log says so,
+        // naming the machine it was sprouted from.
+        let before = crate::lines::said().len();
+        let (never, holder, program) = relayed_and_held(&link, sprout, &mut let_go).await;
+        let says = format!("the lane held as {never} that \"tern\" sprouted here");
+        let said = || {
+            let lines = crate::lines::said();
+            lines[before..]
+                .iter()
+                .find(|line| line.contains(&says))
+                .cloned()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while said().is_none() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the log says the lane never shown was ended");
+        let logged = said().unwrap_or_default();
+        assert!(logged.ends_with("so it was ended"), "{logged}");
+        assert!(
+            !runs(holder) && !runs(program),
+            "nothing of it left running"
+        );
+        for (pid, which) in [
+            (plain, "a start that is no sprout's"),
+            (by_itself, "a lane whose program ended by itself"),
+            (came_up, "a lane a session of which runs"),
+            (parked, "a lane a session of which is parked"),
+        ] {
+            assert!(runs(pid), "{which} is left be");
+        }
+    }
+
     // The person's sprout to the cloud, and a harness's held spawn, each
     // open a new session of a bare pi, as a room's kit finds it: over a
     // proven link, the room keeps the agent fence each declares, rather
@@ -49832,6 +50551,7 @@ exec sleep 30 >/dev/null 2>&1
                 "skiff".to_owned(),
                 fenced,
                 Some(crate::declared::Kind::Fence),
+                true,
             )
             .await
             .expect_err("nothing starts without its launcher");
