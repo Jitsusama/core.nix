@@ -11385,12 +11385,18 @@ let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
 every ten minutes while it hands nothing. A link that comes up with
 nothing to hand sends one too. A cut is read before the file, so it
 takes back what was handed whatever the file says. A file that can't
-be read, or that says the machine's longest `prefix` twice, says
-nothing of
+be read, or that names the machine whole twice or says its longest
+`prefix` twice, says nothing of
 whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
-once; a key that can't be had does the same. Each says why in the
-lender's log, once for each reason, as a take-back does: that the
+once; a key that can't be had does the same. So an edit meant to
+stop a hand that leaves the file unread, or the machine named
+twice, stops it only at that lapse, up to 25 minutes on: the
+lender's log says `MACHINE is handed nothing new, and what it holds
+stands until it lapses: WHY`, and `mycelium lend cut` takes it back
+at the next look whatever the file says. A take-back says why in the
+lender's log too, once for each reason, as `MACHINE is handed no
+lend: WHY`: that the
 machine is cut off, that no lend names it, or that its lend names no
 budget to hand it. The lender's node keeps the reason it last said of
 each machine, so one is said again only where it changed or the
@@ -11586,9 +11592,16 @@ without one refuses every lend 403. A machine is known by its link's
 name, which a worker reached by `--via` says itself in its first hello,
 so a `prefix` trusts the machines its provider makes. An entry says
 a `prefix` or a `name`, never both, and a file holding one that says
-neither, or an empty `name`, isn't taken. An entry that says a
-`name` is the lend of the machine named so, whole, and of no other
-its name starts. Where none names a machine, of the `vms` whose
+neither, or an empty `name`, or either as `null`, isn't taken: the
+lender's log says which, as `it isn't a lend: of its vms, entry N
+counting from 1` and what that entry says wrong. An entry that says
+a `name` is the lend of the machine named so, whole, and of no other
+its name starts, at the lender: a room handed its budget lends the
+rooms beside it a part of its own day whatever the lender's file
+says of them (see A Room Lends a Room Beside It). A machine its
+lender refuses asks no room beside it, but by its own node's rule
+alone, so what stops a node that doesn't keep it is a cut on the
+room that lends. Where none names a machine, of the `vms` whose
 `prefix` starts its name the one with the longest is that machine's
 lend, and the rest say nothing of it; an empty `prefix` starts every
 name, so it is the lend of each machine no other entry names. So an
@@ -11601,7 +11614,16 @@ file whose entries overlap, or that says a `name`, is written only
 once every lender that reads it runs a build that knows this rule:
 an older one refuses the machines two entries start, or the whole
 file for the `name` it doesn't know, and a lender pointed back to
-one does so again. A lend is refused 403 for a
+one does so again. Refusing the whole file, it answers every lend
+503 at once and feeds nothing from its next look, while a budget
+already handed stands until it lapses, up to 25 minutes on, and
+its log says only `it isn't a lend at line 0, column 0`. So the
+file without a `name` is put back before a lender is pointed back,
+never after. An entry turned from a `prefix` into a `name` takes
+the hand back, at the next look, from each machine with a longer
+name that held it; each such machine was handed the budget's key,
+so that key is changed where one of them isn't trusted with it.
+A lend is refused 403 for a
 machine cut off, one no entry names, or one that more than one
 entry names whole or whose longest `prefix` more than one says,
 the refusal saying which and how many, a
@@ -11638,12 +11660,14 @@ only the headers the shim hands on and `key`'s command's output in
 `auth_header`, where a key is named: the borrower's own credentials
 never leave it, and the key never crosses to it. A lend file that
 can't be read, which says why only in the lender's log, and there
-only what kind of fault and where, never the words found, or an
+only what kind of fault and at which line and column, never the
+words found, or an
 upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
 asked, and its `health` names a source `lend`, read afresh at each
 ask: `refused` with that why while the file isn't taken, isn't a
 plain file, a machine it lends to names a budget it doesn't keep,
+more than one entry names one machine whole or says one `prefix`,
 its cuts can't be read or every machine is cut off, and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so

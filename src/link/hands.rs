@@ -117,7 +117,7 @@ impl Handing {
                         // A key not had leaves what was handed standing,
                         // and is asked again at the next look.
                         Err(why) => {
-                            noted.note(&why);
+                            noted.note_standing(&why);
                             None
                         }
                     },
@@ -192,7 +192,7 @@ fn unhanded(
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            noted.note(&why);
+            noted.note_standing(&why);
             None
         }
         Unhanded::Refused(why) => {
@@ -227,13 +227,34 @@ impl Noted {
     /// ([`crate::lend::lender::NOTED_MOST`]), so past them what this
     /// handing said last is all that keeps a reason from every look.
     fn note(&mut self, why: &str) {
-        if self.why.as_deref() == Some(why) {
-            return;
-        }
-        self.why = Some(why.to_owned());
-        if self.lender.notes_anew(&self.machine, why) {
+        if self.anew(why) {
             said!("mycelium: {} is handed no lend: {why}", self.machine);
         }
+    }
+
+    /// Says in the log why the machine is handed nothing new, as
+    /// [`Self::note`] does, where what it was handed is left standing:
+    /// its lend can't be read, or more than one names it, or its key
+    /// can't be had. So nobody reads a hand as taken back that its
+    /// sessions still call with until it lapses.
+    fn note_standing(&mut self, why: &str) {
+        if self.anew(why) {
+            said!(
+                "mycelium: {} is handed nothing new, and what it holds stands until it \
+                 lapses: {why}",
+                self.machine
+            );
+        }
+    }
+
+    /// Whether `why` is to be said: it differs from what this handing
+    /// said last, and from what the lender last said of the machine.
+    fn anew(&mut self, why: &str) -> bool {
+        if self.why.as_deref() == Some(why) {
+            return false;
+        }
+        self.why = Some(why.to_owned());
+        self.lender.notes_anew(&self.machine, why)
     }
 
     /// Forgets the reason, here and at the lender, as a budget is

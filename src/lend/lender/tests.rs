@@ -1128,7 +1128,7 @@ async fn a_lend_file_that_cant_be_read_lends_nothing() {
     )
     .expect("broken");
     assert!(
-        serde_json::from_str::<Written>("{\"vms\": \"sk-pasted-key\", \"budgets\": {}}")
+        serde_json::from_str::<named::Said>("{\"vms\": \"sk-pasted-key\", \"budgets\": {}}")
             .expect_err("not a lend")
             .to_string()
             .contains("sk-pasted"),
@@ -1143,7 +1143,7 @@ async fn a_lend_file_that_cant_be_read_lends_nothing() {
         other => panic!("the lend is refused, not {other:?}"),
     }
     let logged = unparsed(
-        &serde_json::from_str::<Written>("{\"vms\": \"sk-pasted-key\", \"budgets\": {}}")
+        &serde_json::from_str::<named::Said>("{\"vms\": \"sk-pasted-key\", \"budgets\": {}}")
             .expect_err("not a lend"),
     );
     assert!(

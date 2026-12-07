@@ -9,14 +9,16 @@ use super::{EVERY, Lender, Source, Whom, Written, cuts};
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
     /// source: `refused` with why while its file isn't taken, a machine
-    /// it lends to names a budget it doesn't keep, its cuts can't be read
-    /// or every machine is cut off, and `answering` otherwise. Read
+    /// it lends to names a budget it doesn't keep, more than one of its
+    /// lends names one machine whole or says one prefix, its cuts can't
+    /// be read or every machine is cut off, and `answering` otherwise. Read
     /// afresh at each ask and said nowhere else, since health is asked
     /// often and the log already has each lend's why.
     #[must_use]
     pub fn health(&self) -> serde_json::Value {
         let why = match (
-            self.read().map(|written| unkept(&written)),
+            self.read()
+                .map(|written| unkept(&written).or_else(|| written.doubled())),
             cuts(&self.folder),
         ) {
             (Err(why), _) => Some(format!("its file isn't taken: {why}")),

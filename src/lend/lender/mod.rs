@@ -108,9 +108,9 @@ const METHODS: [&str; 2] = ["POST", "GET"];
 /// How the cuts name every machine at once.
 const EVERY: &str = "*";
 
-/// What may be lent, as its file says it.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// What may be lent, as its file says it, each of its lends held to a
+/// prefix or a name ([`Written::of`]).
+#[derive(Debug)]
 struct Written {
     /// The machines lent to.
     vms: Vec<Vm>,
@@ -224,8 +224,9 @@ pub const NOTED_MOST: usize = 1024;
 /// Why a machine this one lends to isn't handed its budget now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unhanded {
-    /// The lend file can't be read, or says twice the longest prefix
-    /// that starts the machine's name, so neither lend is its own,
+    /// The lend file can't be read, or more than one of its lends
+    /// names the machine whole or says the longest prefix that starts
+    /// its name, so none is its own,
     /// so it says nothing of whether the machine is handed one: what was
     /// handed stands until it lapses, so a bad edit here never stops every
     /// room's model calls at once.
@@ -1267,8 +1268,7 @@ impl Lender {
         let Source::File(file, declarers) = &self.source else {
             return Err("this machine lends what it is handed, and reads no file".to_owned());
         };
-        raw(file, declarers)
-            .and_then(|raw| serde_json::from_value(raw).map_err(|error| unparsed(&error)))
+        lend_of(file, declarers).map(|(_, written)| written)
     }
 
     /// Why `machine` is cut off, as the cuts say now, where it is: cuts
@@ -1587,9 +1587,9 @@ const CUTS_UNREAD: &str = "this machine's lend cuts can't be read, so it lends n
 /// its name.
 const LENDS_NOTHING_TO: &str = "this machine lends nothing to ";
 
-/// How the words a machine whose longest prefix more than one lend
-/// says ([`Written::names`]) is refused with
-/// end.
+/// How the words a machine more than one lend names whole, or whose
+/// longest prefix more than one says ([`Written::names`]), is refused
+/// with end.
 const LENT_BY_NONE: &str = ", so it is lent by none";
 
 /// Whether a lender's refusal, by its `status` and its words `why`, is
@@ -2762,12 +2762,12 @@ async fn unquiet<T>(reading: impl Future<Output = T>) -> Result<T, Ended> {
         })
 }
 
-/// What the sealed `file` says, as JSON, unread as a lend yet. Only a
+/// What the sealed `file` lends, beside the JSON it says it as. Only a
 /// plain file is read, so a pipe put in its place can't hold the node.
-fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {
+fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {
     crate::declared::sealed(file, declarers)
         .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))
-        .and_then(|text| serde_json::from_slice(&text).map_err(|error| unparsed(&error)))
+        .and_then(|text| Written::of_text(&text))
 }
 
 /// What `hands` lends, its key in each budget, where it is a lend whose
@@ -2775,8 +2775,12 @@ fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {
 /// upstream within `runtime`, this login's runtime folder, and whose key
 /// can stand in a request's head.
 fn handed_written(hands: &Hands, runtime: Option<&Path>) -> Result<Written, String> {
-    let mut written: Written = serde_json::from_value(hands.lend.clone())
-        .map_err(|error| format!("what was handed {}", unparsed(&error)))?;
+    let mut written = Written::of(&hands.lend).map_err(|why| {
+        format!(
+            "what was handed {}",
+            why.strip_prefix("it ").unwrap_or(&why)
+        )
+    })?;
     if hands.key.0.is_empty() || !spoken(&hands.key.0) {
         return Err("the key handed can't stand in a request".to_owned());
     }
@@ -2823,6 +2827,8 @@ fn unparsed(error: &serde_json::Error) -> String {
 }
 
 /// Why a file meant to hold `what` doesn't parse, as [`unparsed`] says it.
+/// What is read of JSON parsed already has no place in any text, and is
+/// said with none rather than at a line 0 that no file has.
 fn unparsed_as(error: &serde_json::Error, what: &str) -> String {
     let kind = match error.classify() {
         serde_json::error::Category::Io => "couldn't be read".to_owned(),
@@ -2830,6 +2836,9 @@ fn unparsed_as(error: &serde_json::Error, what: &str) -> String {
         serde_json::error::Category::Data => format!("isn't {what}"),
         serde_json::error::Category::Eof => "ends early".to_owned(),
     };
+    if error.line() == 0 {
+        return format!("it {kind}");
+    }
     format!(
         "it {kind} at line {}, column {}",
         error.line(),
