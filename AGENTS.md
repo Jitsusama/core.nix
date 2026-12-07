@@ -85,14 +85,24 @@ How this repository keeps Joel's repository standard:
   that pass stands however main moves; a folder joins `src/share`
   there once a red at main is traced to it.
   A head that is only `git revert -m 1` of one merge on main's own
-  line, leaving `src/share` as main held it before that merge and as
-  the branch `green` holds it, owes no tests, so the way back from a
-  break doesn't wait on them: the gate proves it by git's trees and
+  line owes no tests where it leaves `src/share` as main held it
+  before that merge and as main came to hold it since the branch
+  `green`: as `green` itself holds it, or as a head brought it
+  whole, its merge holding the folder as the head did and the
+  tests kept as passed at that head where the gate is asked, and
+  main hasn't gone back from it since. The way back from a break then
+  doesn't wait on the tests: the gate proves it by git's trees and
   says so. Keep git's own message, which names the merge, and put
-  nothing else in the head. Where that isn't what `green` holds, as
-  when another change under `src/share` landed since or the head
-  lays down again a change that was taken back, it owes the tests
-  as any change does: start them at once.
+  nothing else in the head. It owes the tests as any change does
+  where the folder it leaves is one a merge joined, its head cut
+  before another change there landed, or one whose tests aren't
+  kept on the room that asks, or one main went back from, as when
+  it lays down again a change that was taken back: start them at
+  once. So cut a head that changes `src/share` on the
+  newest main where you can: its tests then run on the very folder
+  it lands, and a later way back may rest on it. Tests kept at a
+  tip answer only for the merges under it that hold the folder as
+  that tip does.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,

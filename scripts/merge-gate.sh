@@ -688,16 +688,21 @@ tested_at() {
 # - each folder named above is, at the head and in its merge, as the
 #   main before the merge taken back held it, so nothing changed
 #   there since that the taking back is mixed with;
-# - and each is, in its merge, as the remote's branch green holds
-#   it, green being a commit of main's own line: the main every
-#   check last passed at, the tests among them.
-# The last is what says the tests passed on what it goes back to.
-# Until the change after this rule, 7 December 2026, the first
+# - and each is, in its merge, as green holds it, or as main came
+#   to hold it somewhere on its own line from the remote's branch
+#   green to its tip, the tests kept as passed on exactly that, and
+#   hasn't gone back from since; green being a commit of that line,
+#   the main every check last passed at, the tests among them.
+# The last is what says the tests passed on what it goes back to,
+# and `stood_at` below says how it is read.
+# Until the second change after this rule, 7 December 2026, the first
 # parent of the merge taken back stood for that, a commit that need
 # never have been a main or had the tests asked of it: the inner
 # merge of a train whose second head undid its first, which landed
 # owing none; or the break itself, where the merge taken back had
-# taken it back. Each then merged as a way back, untested.
+# taken it back. Each then merged as a way back, untested. The change
+# between asked for green's own folders alone, which shut the way
+# back wherever another change there had landed since green.
 # Any other head pays the tests, and one whose message names what it
 # takes back is told in `notes` which of these it fails. Whether a
 # head is such a way back is left in `plain`. The checks every merge
@@ -725,6 +730,128 @@ green_at() {
   while read -r at name; do
     [[ ${name} != refs/heads/green ]] || green=${at}
   done <<< "${listed}"
+}
+# Where main, on its own line from green to its tip, came to hold the
+# folders named above as the commit named does, left in `stood`: the
+# commit it last came to them at, where the tests are kept as passed
+# on exactly them and main hasn't gone back from them since, and
+# nothing otherwise, with why in `unstood`, the commit that is said
+# of in `at_which`, and the commit the tests are kept at in
+# `ran_where`.
+#
+# Green's own folders stand whatever main did since: every check
+# passed at that main, the tests among them. Any other coming stands
+# on a record, read as `tested_at` reads one: the tests kept at a
+# commit of its stretch of main's line, the commits that hold the
+# folders so from that coming until main next changes them, or at the
+# head one of those laid, where that head holds them the same. With
+# none kept in its own stretch, a coming rests on the one before it
+# to the same folders, where main didn't go back from them between.
+# The shape of a merge proves nothing here: until this change's
+# second head, 7 December 2026, a merge that held the folders as a
+# head that takes nothing back did was read as tested, which the
+# inner merge of a train tested at its tip alone never was, nor a
+# merge pushed by hand.
+#
+# Main has gone back from them where a later commit of the line
+# holds the folders as one before them did: the inner merge of a
+# train whose last head undid it, which landed owing no tests, and
+# a merge that broke main and was taken back. Neither is laid again
+# as a way back; laid again with its tests, it counts from there.
+#
+# A git that can't say what a commit holds there, or which commits
+# the line is, has said nothing, so the gate judges nothing.
+stood=""
+unstood=""
+at_which=""
+ran_where=""
+folder=""
+folder_at() {
+  if ! folder=$(git ls-tree "$1" -- "${suites_for[@]}"); then
+    echo "merge-gate: git couldn't read ${suites_for[*]} at ${1:0:12}, failing as it" \
+      "says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+}
+stood_at() {
+  local want line at head i j k to count found left_at=0
+  local -a commits heads folders=()
+  stood=""
+  unstood=""
+  at_which=""
+  ran_where=""
+  folder_at "$1"
+  want=${folder}
+  if ! line=$(git rev-list --first-parent --reverse --parents "${green}..${main}"); then
+    echo "merge-gate: git couldn't read main's own line since green, at" \
+      "${green:0:12}, failing as it says above, so the gate judged nothing." \
+      "Ask once more." >&2
+    exit 4
+  fi
+  commits=("${green}")
+  heads=("")
+  while read -r at _ head; do
+    [[ -n ${at} ]] || continue
+    [[ ${head} != *" "* ]] || head=""
+    commits+=("${at}")
+    heads+=("${head}")
+  done <<< "${line}"
+  for at in "${commits[@]}"; do
+    folder_at "${at}"
+    folders+=("${folder}")
+  done
+  count=${#commits[@]}
+  if [[ ${folders[0]} == "${want}" ]]; then
+    stood=${green}
+    at_which=${green}
+    ran_where=${green}
+    return 0
+  fi
+  for ((i = 1; i < count; i++)); do
+    [[ ${folders[i]} == "${want}" && ${folders[i - 1]} != "${want}" ]] || continue
+    stood=""
+    at_which=${commits[i]}
+    to=${i}
+    while ((to + 1 < count)) && [[ ${folders[to + 1]} == "${want}" ]]; do
+      to=$((to + 1))
+    done
+    found=""
+    for ((j = i; j <= to; j++)); do
+      tested_at "${commits[j]}"
+      if ((tested)); then
+        found=${commits[j]}
+        break
+      fi
+      [[ -n ${heads[j]} ]] || continue
+      folder_at "${heads[j]}"
+      [[ ${folder} == "${want}" ]] || continue
+      tested_at "${heads[j]}"
+      if ((tested)); then
+        found=${heads[j]}
+        break
+      fi
+    done
+    if [[ -n ${found} ]]; then
+      ran_where=${found}
+    elif ((left_at > 0 && left_at < i)); then
+      ran_where=""
+    fi
+    left_at=0
+    if [[ -z ${ran_where} ]]; then
+      unstood=unrun
+      continue
+    fi
+    for ((j = to + 1; j < count && left_at == 0; j++)); do
+      for ((k = 0; k < i; k++)); do
+        [[ ${folders[j]} != "${folders[k]}" ]] || left_at=${j}
+      done
+    done
+    if ((left_at)); then
+      unstood=left
+    else
+      stood=${commits[i]}
+    fi
+  done
 }
 way_back() {
   local merge=$1 before=$2 head=$3 said taken line on_line beyond made=0 tree held
@@ -778,38 +905,68 @@ way_back() {
     notes+=("${said} yet green, at ${green:0:12}, isn't on main's own line")
     return 0
   fi
-  changes_suites "${green}" "${merge}"
-  if ((changed)); then
-    notes+=("${said} yet that leaves ${suites_for[*]} other than green holds it, at ${green:0:12}, the main the tests last passed at")
+  stood_at "${merge}"
+  if [[ -z ${stood} ]]; then
+    said+=" yet that leaves ${suites_for[*]}"
+    if [[ ${unstood} == left ]]; then
+      said+=" as main held it only where it has gone back from since, last"
+      said+=" at ${at_which:0:12}, and what main went back from isn't laid"
+      said+=" again without the tests"
+    elif [[ ${unstood} == unrun ]]; then
+      said+=" as main came to hold it at ${at_which:0:12}, and nothing kept"
+      said+=" in ${passed} says the tests passed on exactly that, at a"
+      said+=" commit of main's line that holds it so or at a head one of"
+      said+=" them laid that holds the same, since green, at ${green:0:12}"
+    else
+      said+=" other than main has held it since green, at ${green:0:12}, the"
+      said+=" main the tests last passed at"
+    fi
+    notes+=("${said}")
     return 0
   fi
-  echo "merge-gate: ${head:0:12} only takes back ${taken:0:12}, a merge on main's" \
-    "own line, and leaves ${suites_for[*]} as main held it before that, at" \
-    "${parents[0]:0:12}, which is as green holds it, at ${green:0:12}, the" \
-    "main that branch says the tests last passed at: so it owes no tests" \
-    "there." >&2
+  said="merge-gate: ${head:0:12} only takes back ${taken:0:12}, a merge on main's"
+  said+=" own line, and leaves ${suites_for[*]} as main held it before that, at"
+  said+=" ${parents[0]:0:12}, which is as"
+  if [[ ${stood} == "${green}" ]]; then
+    said+=" green holds it, at ${green:0:12}, the main that branch says the"
+    said+=" tests last passed at"
+  else
+    said+=" main came to hold it at ${stood:0:12}, where the tests are kept"
+    said+=" as passed on exactly that, at ${ran_where:0:12}, and hasn't gone"
+    said+=" back from since green, at ${green:0:12}"
+  fi
+  echo "${said}: so it owes no tests there." >&2
   plain=1
 }
 # Each commit the tests are owed at and not kept at, left in
-# `untested`: none where the tip changes no such folder, or holds
-# them itself, or the tip it was does, nor at a head that only takes
-# back a merge of main's, as said above.
+# `untested`: none where the tip changes no such folder, nor at a
+# head that only takes back a merge of main's, as said above. Kept
+# at the tip itself, or at the tip it was, the tests answer for the
+# merges under it that hold the folders as that tip does, the ones
+# they ran on, and for a tip that is no line of merges; a merge
+# under it that holds them otherwise owes the tests at its head as
+# under any tip. Until the change of 7 December 2026 that gave the
+# way back more than green to go to, they answered for every head
+# under the tip, so the inner merge of a train tested at its tip
+# alone stood on main's own line with nothing having run on it.
 untested=()
 no_line=""
 owes_tests() {
-  local heads line merge before head
+  local heads line merge before head ran_at=""
   untested=()
   notes=()
   changes_suites "${main}" "${sha}"
   ((changed)) || return 0
   tested_at "${sha}"
-  if ((!tested)) && [[ -n ${passed_at} ]]; then
+  ((!tested)) || ran_at=${sha}
+  if [[ -z ${ran_at} && -n ${passed_at} ]]; then
     tested_at "${passed_at}"
+    ((!tested)) || ran_at=${passed_at}
   fi
-  ((!tested)) || return 0
   heads=$(laid "${main}" "${sha}")
   [[ ${heads} != failed ]] || line_unread "${sha}"
   if [[ ${heads} == no ]]; then
+    [[ -z ${ran_at} ]] || return 0
     untested=("${sha}")
     no_line=yes
     return 0
@@ -818,10 +975,17 @@ owes_tests() {
   while read -r merge before head; do
     changes_suites "${before}" "${merge}"
     ((changed)) || continue
+    if [[ -n ${ran_at} ]]; then
+      changes_suites "${ran_at}" "${merge}"
+      ((changed)) || continue
+    fi
     tested_at "${head}"
     ((!tested)) || continue
     way_back "${merge}" "${before}" "${head}"
-    ((plain)) || untested+=("${head}")
+    ((!plain)) || continue
+    untested+=("${head}")
+    [[ -z ${ran_at} ]] ||
+      notes+=("the tests kept at ${ran_at:0:12} ran on ${suites_for[*]} as it holds it, and ${merge:0:12}, which lays ${head:0:12} on main under it, holds it otherwise")
   done <<< "${line}"
 }
 # What is said of a tip that lacks them: each commit to build them
