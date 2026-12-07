@@ -722,6 +722,38 @@ mod tests {
         }
     }
 
+    // Council 000119: the row can't tell a node's cordon from a
+    // machine's own word by the cordon's key, and placement orders
+    // both alike, so both are said and the why tells them apart. With
+    // other taints beside it, or two by the key, the first by the key
+    // that prefers not is the one said.
+    #[test]
+    fn a_machine_that_prefers_not_by_the_cordons_key_in_its_own_word_is_said_too() {
+        use crate::declared::{Effect, Taint};
+        let taint = |key: &str, effect: Effect, why: &str| Taint {
+            key: key.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+        own.declared.get_or_insert_with(Default::default).taints = vec![
+            taint("fleets", Effect::Never, "no fleets here"),
+            taint(placement::CORDONED, Effect::Never, "never by the key"),
+            taint(
+                placement::CORDONED,
+                Effect::PreferNot,
+                "its person is at it",
+            ),
+            taint(placement::CORDONED, Effect::PreferNot, "a second word"),
+        ];
+        let reading = read(&[own], &[], now());
+        assert_eq!(
+            of(&reading, "tern").cordoned.as_deref(),
+            Some("its person is at it"),
+            "the first by the key that prefers not, among its other taints"
+        );
+    }
+
     #[test]
     fn a_load_is_over_exactly_when_past_a_limit_or_its_lively_ceiling() {
         let lively = |mut one: Machine| {
