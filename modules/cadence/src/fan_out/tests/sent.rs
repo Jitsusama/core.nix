@@ -200,29 +200,32 @@ fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
 // failure's words are another's, and can run to a screenful.
 #[test]
 fn the_keeper_is_asked_with_the_nodes_last_words_cleaned_and_cut() {
-    let asked = failing("no\u{1b}[2Jnode\u{2028}here");
+    let asked = failing(3, "no\u{1b}[2Jnode\u{2028}here");
     assert!(
-        asked.ends_with("The last: no [2Jnode here") && !asked.contains(char::is_control),
+        asked.ends_with("That read's last words: no [2Jnode here")
+            && !asked.contains(char::is_control),
         "the node's words reached the keeper's question uncleaned: {asked:?}"
     );
     // Cut by its characters, with a mark that more followed; words
     // that fit go whole and unmarked.
-    let long = failing(&"é".repeat(FAULT_AT_MOST + 40));
-    let cut = format!("The last: {}…", "é".repeat(FAULT_AT_MOST));
+    let long = failing(3, &"é".repeat(FAULT_AT_MOST + 40));
+    let cut = format!("last words: {}…", "é".repeat(FAULT_AT_MOST));
     assert!(
         long.ends_with(&cut),
         "the node's words weren't cut to their bound and marked: {long:?}"
     );
     let whole = "é".repeat(FAULT_AT_MOST);
     assert!(
-        failing(&whole).ends_with(&format!("The last: {whole}")),
+        failing(3, &whole).ends_with(&format!("last words: {whole}")),
         "the node's words that fit were cut or marked"
     );
 }
 
 // The third read of the node to fail running asks the keeper, in the
-// words cut for it. A question the mesh's folder won't take leaves
-// that failure uncounted, so the next read that fails asks again.
+// words cut for it, and the sixth asks again with the count as it
+// then stands: an outage let lie is asked of again, at how long it
+// has run. A question the mesh's folder won't take leaves that
+// failure uncounted, so the next read that fails asks again.
 #[test]
 fn the_third_failed_read_asks_the_keeper_and_asks_again_where_that_went_unsent() {
     let home = tempfile::tempdir().expect("a folder for the mesh");
@@ -248,19 +251,37 @@ fn the_third_failed_read_asks_the_keeper_and_asks_again_where_that_went_unsent()
     let third = unread(&asked, &mut state, &kept_at, &mesh, &why);
     let fourth = unread(&asked, &mut state, &kept_at, &mesh, &why);
     let questions = laid_in(&folder, "text");
-    let cut = format!("The last: {}…", "n".repeat(FAULT_AT_MOST));
+    let cut = format!("That read's last words: {}…", "n".repeat(FAULT_AT_MOST));
     assert!(
         third.is_err() && fourth.is_err() && state.failed == FAILED_RUNNING + 1,
         "the reads that failed weren't each counted once the question went: {}",
         state.failed
     );
     assert!(
-        questions.len() == 1 && questions[0].ends_with(&cut),
+        questions.len() == 1
+            && questions[0].contains("has failed 3 reads running")
+            && questions[0].ends_with(&cut),
         "the keeper wasn't asked once, in the words cut for it: {questions:?}"
     );
     assert!(
         kept(&kept_at, false).is_ok_and(|state| state.failed == FAILED_RUNNING + 1),
         "the count of reads failed wasn't kept"
+    );
+    // The fifth says nothing more; the sixth asks again.
+    for _ in 0..2 {
+        // Each fails as the read it stands for did, which is all it gives.
+        let _ = unread(&asked, &mut state, &kept_at, &mesh, &why);
+    }
+    let questions = laid_in(&folder, "text");
+    assert!(
+        questions.len() == 2 && questions[1].contains("has failed 6 reads running"),
+        "the keeper wasn't asked again at the sixth read alone, with its count: {questions:?}"
+    );
+    let asked_at: Vec<u32> = (1..=24).filter(|running| asks_at(*running)).collect();
+    assert_eq!(
+        asked_at,
+        [3, 6, 12, 24],
+        "the keeper isn't asked at the third read and each doubling of it alone"
     );
 }
 

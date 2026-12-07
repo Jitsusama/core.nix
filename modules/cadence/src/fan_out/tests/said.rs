@@ -406,6 +406,12 @@ fn a_seats_time_too_far_off_to_count_from_is_no_time() {
         Err("it says it was written 20 min from now".to_owned()),
         "a record timed well ahead was read as fresh"
     );
+    record["at"] = json!(NOW + 600);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert!(
+        seats::record(&path, NOW).is_ok_and(|asks| asks.is_some()),
+        "a record timed ten minutes ahead, at the bound, was refused"
+    );
     let far = json!({"asks": [
         {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
     ]});
