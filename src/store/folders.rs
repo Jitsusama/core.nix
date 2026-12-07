@@ -5051,10 +5051,12 @@ mod tests {
         row(refused, None, at(7), false, "refused, no start written");
         row(refused, None, None, false, "refused, no start at all");
         // No process has the number: nothing is asked of it after, so
-        // the second row is the one a writer gone is judged by.
+        // a writer gone is judged by the second row where it wrote a
+        // start and by the third where it wrote none. The first is
+        // what only a start read apart from its signal would give.
         row(none, wrote, at(7), false, "none has it, a start told");
         row(none, wrote, None, false, "none has it, a start written");
-        row(none, None, None, false, "none has it, nothing told");
+        row(none, None, None, false, "none has it, no start at all");
         // The signal reached one.
         row(Ok(()), wrote, at(7), true, "reached, its start stands");
         row(Ok(()), wrote, at(8), false, "reached, begun another time");
