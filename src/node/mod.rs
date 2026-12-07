@@ -12559,6 +12559,16 @@ impl<S: Store> Shared<S> {
             .map(|known| known.address.as_str())
     }
 
+    /// The address the session `asker` goes by here now, where that is
+    /// another than `by`, the address its orchestration was claimed by:
+    /// the claim's address is its quest's, and the session asking may go
+    /// by another since.
+    fn asked_as(&self, sessions: &[Session], asker: &str, by: &str) -> Option<String> {
+        self.known_address(sessions, asker)
+            .filter(|own| !own.eq_ignore_ascii_case(by))
+            .map(str::to_owned)
+    }
+
     /// This machine's sessions that run or wait parked, each with the
     /// address it goes by here where one is known, as a lapse of the
     /// record of orchestrations hands their claims on
@@ -12994,13 +13004,15 @@ impl<S: Store> Shared<S> {
                 .map(|told| told.began)
                 .min()
                 .unwrap_or(began);
+            let asked_as = self.asked_as(&sessions, &asker, &order.by);
+            let ordered = crate::carry::Ordered {
+                by: order.by.clone(),
+                why: said_of("why"),
+            };
             self.carry_on(
                 (carried, true, since),
                 (order.quest.clone(), to, shares),
-                crate::carry::Ordered {
-                    by: order.by.clone(),
-                    why: said_of("why"),
-                },
+                (ordered, asked_as),
                 vouched,
             );
         }
@@ -13091,13 +13103,14 @@ impl<S: Store> Shared<S> {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned();
+        let ordered = crate::carry::Ordered {
+            by: address.clone(),
+            why,
+        };
         self.carry_on(
             (vec![target.clone()], whole, began),
             (quest, to, shares),
-            crate::carry::Ordered {
-                by: address.clone(),
-                why,
-            },
+            (ordered, None),
             Vouched {
                 by,
                 charged,
@@ -13118,12 +13131,17 @@ impl<S: Store> Shared<S> {
     /// through this node answering as `vouched`, who asked as it judged
     /// them while they ran: a session's of itself, or an orchestrator's of
     /// a quest's only sessions here. Each line goes to the node's log, since
-    /// no command waits for it.
+    /// no command waits for it. How it ended is told to `ordered.by` and,
+    /// where the session that asked goes by another address now,
+    /// `asked_as`, to that one too: an order is proved by the address its
+    /// orchestration was claimed by, which the session asking may have
+    /// left since, and a finding sent there alone is read by whoever
+    /// stands there now, or nobody.
     fn carry_on(
         &self,
         (sessions, whole, began): (Vec<Session>, bool, jiff::Timestamp),
         (quest, to, places): (String, String, Arc<Places>),
-        ordered: crate::carry::Ordered,
+        (ordered, asked_as): (crate::carry::Ordered, Option<String>),
         vouched: Vouched,
     ) {
         let mut node = self.clone();
@@ -13179,17 +13197,19 @@ impl<S: Store> Shared<S> {
             // Its orderer hears how it ended from this node, since the
             // command that told it is long done and no session reads
             // this log; one carried itself knows it arrived.
-            let among = sessions
-                .iter()
-                .any(|one| one.address.eq_ignore_ascii_case(&by));
-            let ended = match &carried {
-                Ok(carried) if !among => Some(Ok(carried)),
-                Ok(_) => None,
-                Err(_) => Some(Err(failed.as_ref())),
-            };
-            if let Some(ended) = ended {
-                let told = crate::carry::ended_said((&quest, &names, &to), ended);
-                telling.tell_carried(&by, told);
+            for address in std::iter::once(&by).chain(&asked_as) {
+                let among = sessions
+                    .iter()
+                    .any(|one| one.address.eq_ignore_ascii_case(address));
+                let ended = match &carried {
+                    Ok(carried) if !among => Some(Ok(carried)),
+                    Ok(_) => None,
+                    Err(_) => Some(Err(failed.as_ref())),
+                };
+                if let Some(ended) = ended {
+                    let told = crate::carry::ended_said((&quest, &names, &to), ended);
+                    telling.tell_carried(address, told);
+                }
             }
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking

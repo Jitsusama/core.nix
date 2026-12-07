@@ -819,7 +819,11 @@ fn rest<F: FnMut(&Value)>(
 /// again whenever a look finds it moved ([`Crossed`]), saying to
 /// `waiting` what has yet to cross, and one that fails says what still
 /// had. A hub's carry failed here after five minutes with its session's
-/// work still crossing (7 December 2026).
+/// work still crossing (7 December 2026). It begins again only while a
+/// start may still come up: once every start not seen to run has a pi
+/// that ended there ([`died`]), nothing that crosses is waited for, and
+/// the wait it has left runs out. The same carry's pi ended as it
+/// arrived and was waited on for the four hours its quest kept moving.
 fn answered(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
@@ -861,7 +865,11 @@ fn answered(
             return Ok(parks.difference(&running).count());
         }
         let (moved, say) = crossed.look(hands.owed(quest, to));
-        if moved {
+        // A start whose pi has ended there waits for nothing that crosses.
+        let awaited = silent
+            .iter()
+            .any(|one| !died(one, record_there(&there, to, one)));
+        if moved && awaited {
             hands.wait_afresh();
         }
         if let Some(owed) = crossed.last.filter(|_| say) {
@@ -903,6 +911,18 @@ fn record_there<'a>(there: &'a [Session], to: &str, one: &Arrived) -> Option<&'a
         .find(|session| session.machine == to && session_id(session) == Some(one.session.as_str()))
 }
 
+/// Whether `one`'s pi has ended where it started, its record there
+/// being `there`: ended, not parked, under the hold its start made. A
+/// park, or an end under another hold, is left from an earlier stay and
+/// says nothing of this start.
+fn died(one: &Arrived, there: Option<&Session>) -> bool {
+    there.is_some_and(|there| {
+        !parked(there, None)
+            && there.state == State::Ended
+            && there.held.as_deref() == Some(one.held.as_str())
+    })
+}
+
 /// What is said of `one`, started on `to` and never seen to run there
 /// within its wait, its record there being `there`: where to see why.
 fn never_ran(one: &Arrived, there: Option<&Session>, to: &str) -> String {
@@ -914,10 +934,10 @@ fn never_ran(one: &Arrived, there: Option<&Session>, to: &str) -> String {
     // A park here is under another hold than this start's, or it would
     // have run, so it says nothing of this start; nor does an end under
     // another hold, a pi of an earlier stay there.
+    let ended = died(one, there);
     let there = there.filter(|there| !parked(there, None));
-    let own = there.is_some_and(|there| there.held.as_deref() == Some(one.held.as_str()));
     match there.map(|there| there.state) {
-        Some(State::Ended) if own => format!(
+        Some(State::Ended) if ended => format!(
             "{} started on {to} but its pi there has ended, its start with it, so {to}'s \
              node log says why",
             one.address

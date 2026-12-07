@@ -6175,6 +6175,11 @@ whenever the quest is seen to move toward the other machine: fewer of
 its files owed there than at any look before, or a file crossing in
 pieces asked for further, which the node keeps in memory as its links
 send each piece, so a command's own carry sees files land whole only.
+A file asked for again from its start, short of where it had got,
+crosses again, and each piece after is seen to move. They begin again
+only while a start may still come up: once each start not seen to run
+has a pi that ended there, nothing that crosses is waited for, and the
+step fails when the minutes it has left run out, saying it ended.
 A `doing` line of `answer` says what has yet to cross, at most, at
 first sight and no more than every half minute it moves; the step
 fails after 5 minutes of nothing moving, or four hours from when it
@@ -6182,7 +6187,9 @@ began however the quest moves, saying what still had to cross.
 
 A carry the node carries on has no command left to say how it ended,
 so the node tells whoever ordered it, as a finding from
-`mycelium@<machine>`: the step that failed with that step's own `said`,
+`mycelium@<machine>`, at the address its orchestration was claimed by
+and, where the session that asked goes by another now, at that one
+too: the step that failed with that step's own `said`,
 or that it went through, with how many sessions started and which were
 passed over. A step's `said` may quote a session's own words, as a
 refusal's reason is, so it is told with its control characters escaped
