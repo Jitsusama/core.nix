@@ -519,6 +519,181 @@ async fn a_room_besides_run_begins_in_no_work_tree() {
     );
 }
 
+/// What `folder` is kept open to: its mode, the bit that hands its
+/// group down among them.
+fn open_to(folder: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    let kept = fs::metadata(folder).expect("it is there");
+    kept.permissions().mode() & 0o7777
+}
+
+/// Keeps `folder` open as `mode` says, and proves the kernel kept it
+/// whole: an account outside a folder's group has the bit that hands
+/// the group down dropped with no word of it.
+fn keep(folder: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("kept so");
+    assert_eq!(open_to(folder), mode, "{} is kept so", folder.display());
+}
+
+/// Whether a folder may be asked here to hand its group down at all.
+/// A sandbox a build runs its tests in refuses the asking outright,
+/// whoever asks, so no shared scratch can be stood there to ask
+/// anything of; it is said, and the case asks nothing. The kernel
+/// dropping the bit with no word is no such refusal, and `keep` still
+/// fails on it.
+fn a_group_is_handed_down_here() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asked = fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770));
+    let refused = asked.is_err_and(|why| why.kind() == io::ErrorKind::PermissionDenied);
+    if refused {
+        eprintln!("no folder may hand its group down here, so no shared scratch is asked of");
+    }
+    !refused
+}
+
+/// A quests' scratch under `dir` kept open as `mode` says.
+fn a_scratch_kept(dir: &Path, mode: u32) -> PathBuf {
+    let scratch = dir.join("scratch");
+    fs::create_dir_all(&scratch).expect("the scratch");
+    keep(&scratch, mode);
+    scratch
+}
+
+// A made room keeps its quests' scratch for two accounts: its node's
+// and the one its launcher runs a session's or a run's command as,
+// which share a group the scratch is kept open to and hands down (read
+// on a made room, 6 December 2026: the scratch `2770` with that group,
+// each folder a session made in it the same, and one the node made
+// `2700`, which the launcher's account can't enter). So the first run
+// a room beside asks for a quest with no seat there, which is the
+// build its own door turned away, was refused: the node made the
+// scratch of that quest for its own account alone. It is made open to
+// that group where the scratch is, and to no other account ever; a
+// scratch that doesn't hand its group down, or keeps it from writing,
+// shares nothing, so there it is this account's alone as before. So
+// does one kept any wider or asking more: a group's folder every
+// account reads has those two bits too, and nothing of this account's
+// is opened on their look. And a link laid where the folder should be
+// is refused before anything is opened, what it names left as it was.
+#[tokio::test]
+async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_shared() {
+    if !a_group_is_handed_down_here() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
+    let (_, ended) = heard(said).await;
+    assert_eq!(ended, Ran::Exited(0), "it ran");
+    for made in [scratch.join(QUEST), scratch.join(QUEST).join("tmp")] {
+        assert_eq!(
+            open_to(&made),
+            0o2770,
+            "{} is open to the group its scratch is shared with, and no wider",
+            made.display()
+        );
+    }
+    for unshared in [0o770, 0o2750, 0o2700, 0o755, 0o2775, 0o2777, 0o3770] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let link = a_room_sharing(dir.path());
+        let scratch = a_scratch_kept(dir.path(), unshared);
+        let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
+        let (_, ended) = heard(said).await;
+        assert_eq!(ended, Ran::Exited(0), "it ran");
+        for made in [scratch.join(QUEST), scratch.join(QUEST).join("tmp")] {
+            assert_eq!(
+                open_to(&made) & 0o777,
+                0o700,
+                "under a scratch kept {unshared:o}, {} is this account's alone",
+                made.display()
+            );
+        }
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir_all(scratch.join(QUEST)).expect("its quest's folder");
+    fs::create_dir(&elsewhere).expect("a folder of this account's elsewhere");
+    keep(&elsewhere, 0o700);
+    std::os::unix::fs::symlink(&elsewhere, scratch.join(QUEST).join("tmp")).expect("a link");
+    let why = refused(&link, handed_on(BESIDE, "pwd -P")).await;
+    assert!(
+        why.contains("is no folder of its own"),
+        "through a link laid in a shared scratch it runs nothing: {why}"
+    );
+    assert_eq!(open_to(&elsewhere), 0o700, "what the link names is left");
+}
+
+// The same reading: a room that ran a quest's command before this
+// keeps a scratch of it the node made for its own account alone, and
+// one folder of the two may be a session's making. What this account
+// made is opened as the scratch is shared the next time it is told,
+// so a quest whose scratch stood before is no worse off than one with
+// none, unless its `tmp` holds something; what is open already is left
+// as it is. It is kept exactly as its scratch is, so a quest's folder
+// this account made open to every account, as a folder made with no
+// mode asked is, is shut to those outside the group. And each folder is kept as the one above it, whatever
+// the scratch: a quest's folder a session shares with a group is one
+// a launcher's account must enter the `tmp` of.
+#[test]
+fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
+    use std::os::unix::fs::DirBuilderExt;
+    if !a_group_is_handed_down_here() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let tmp = scratch.join(QUEST).join("tmp");
+    let mut alone = fs::DirBuilder::new();
+    alone.recursive(true).mode(0o700);
+    alone
+        .create(&tmp)
+        .expect("made before, for this account alone");
+    keep(&scratch.join(QUEST), 0o755);
+    keep(&tmp, 0o700);
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    for made in [scratch.join(QUEST), tmp] {
+        assert_eq!(
+            open_to(&made),
+            0o2770,
+            "{} is kept as the scratch is shared, and no wider",
+            made.display()
+        );
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o700);
+    fs::create_dir(scratch.join(QUEST)).expect("a session's making");
+    keep(&scratch.join(QUEST), 0o2770);
+    let tmp = scratch.join(QUEST).join("tmp");
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    assert_eq!(open_to(&tmp), 0o2770, "kept as the folder above it is");
+    assert_eq!(open_to(&scratch), 0o700, "and its scratch as it was");
+    // Only one holding nothing is opened at that name, as one the
+    // node made for a run does, no other account having entered it.
+    // An account of the group may rename what a shared quest's folder
+    // holds, so another of this account's own closed folders can be
+    // stood there; what it holds is then left to this account alone.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let tmp = scratch.join(QUEST).join("tmp");
+    alone.create(&tmp).expect("another of this account's own");
+    keep(&scratch.join(QUEST), 0o2770);
+    keep(&tmp, 0o700);
+    // A name begun with a dot holds it too, as what this account is
+    // midway through writing is named.
+    let held = tmp.join(".kept.taking-1");
+    fs::write(&held, "for this account").expect("it holds something");
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    assert_eq!(open_to(&tmp), 0o700, "one holding something is left closed");
+    fs::remove_file(&held).expect("it is emptied");
+    assert_eq!(temporary_of(&scratch, QUEST), Ok(tmp.clone()));
+    assert_eq!(open_to(&tmp), 0o2770, "and opened once it holds nothing");
+}
+
 /// What skiff says in its own facts of the runs it takes for the
 /// rooms beside it.
 fn says_beside(link: &Shared<Memory>) -> Value {

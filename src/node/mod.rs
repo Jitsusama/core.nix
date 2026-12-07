@@ -754,9 +754,19 @@ fn begins_nowhere(from: &str, why: Option<&str>) -> String {
 /// The temporary folder of `quest` in the quests' `scratch`, its `tmp`,
 /// made where it isn't yet. Each folder below `scratch` is made and
 /// opened in the one above it without following a link, so the node
-/// makes nothing through a planted link. The path is handed on, not the
-/// folder held, so a session of that quest, which may write there, can
-/// still change it before the run reads it.
+/// makes nothing through a planted link. Each is made for this account
+/// alone, and one this account owns, made now or before, is then kept
+/// as the folder above it is where that one is shared with a group
+/// ([`shared_with`], asked of each of the two apart), by the folder
+/// opened and never by its path: a machine whose launcher runs a
+/// command as another account keeps its scratch so for the two, and
+/// what the node made there for itself alone that account couldn't
+/// enter. The `tmp` is so kept only where it holds nothing
+/// ([`holds_nothing`]), as one the node made does: an account of the
+/// group may rename what a shared quest's folder holds, and so stand
+/// another of this account's closed folders at that name. The path is
+/// handed on, not the folder held, so a session of that quest, which
+/// may write there, can still change it before the run reads it.
 fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     use rustix::fs::{Mode, OFlags};
     use rustix::io::Errno;
@@ -767,15 +777,82 @@ fn temporary_of(scratch: &Path, quest: &str) -> Result<PathBuf, String> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let mut folder =
         rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unmade(&error))?;
-    for name in [quest, "tmp"] {
+    for (name, emptied) in [(quest, false), ("tmp", true)] {
+        let shared = shared_with(&folder);
         match rustix::fs::mkdirat(&folder, name, Mode::from_raw_mode(0o700)) {
             Ok(()) | Err(Errno::EXIST) => {}
             Err(error) => return Err(unmade(&error)),
         }
         folder = rustix::fs::openat(&folder, name, flags | OFlags::NOFOLLOW, Mode::empty())
             .map_err(|error| format!("{shown} is no folder of its own: {error}"))?;
+        if let Some(group) = shared.filter(|_| !emptied || holds_nothing(&folder)) {
+            opened_to(&folder, group).map_err(|error| {
+                format!(
+                    "{shown} couldn't be opened to the group its scratch is shared with: {error}"
+                )
+            })?;
+        }
     }
     Ok(temporary)
+}
+
+/// How a folder shared with a group is kept: handing its group down
+/// to what is made in it, and open to that group and its owner whole
+/// and to no other account.
+const SHARED: rustix::fs::Mode = rustix::fs::Mode::SGID
+    .union(rustix::fs::Mode::RWXU)
+    .union(rustix::fs::Mode::RWXG);
+
+/// The group `folder` is shared with, its own: only where it is kept
+/// exactly so ([`SHARED`]), as a machine keeps a scratch for more
+/// accounts than one. None otherwise: one kept wider, as a group's
+/// folder every account reads is, one that keeps its group from
+/// writing, one asking more of what is made in it, and one that can't
+/// be looked at all share nothing here, so no folder is widened on
+/// the look of two bits a project's space also has.
+fn shared_with(folder: &impl std::os::fd::AsFd) -> Option<u32> {
+    let kept = rustix::fs::fstat(folder).ok()?;
+    (rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED).then_some(kept.st_gid)
+}
+
+/// Keeps `folder`, found in one shared with `group`, as that one is
+/// kept ([`SHARED`], set whole, so one kept wider is narrowed to it
+/// and it is open to no other account): only where this account
+/// owns it and it is that group's, as one made there is, whenever it
+/// was made. A folder another account owns, or of another group, is
+/// left as it is, as is any where this account isn't of the group
+/// ([`of_group`]). The mode is set on the folder opened, so on nothing
+/// a link laid in its place names.
+fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> rustix::io::Result<()> {
+    let kept = rustix::fs::fstat(folder)?;
+    let ours = kept.st_uid == rustix::process::geteuid().as_raw() && kept.st_gid == group;
+    if !ours || rustix::fs::Mode::from_raw_mode(kept.st_mode) == SHARED || !of_group(group) {
+        return Ok(());
+    }
+    rustix::fs::fchmod(folder, SHARED)
+}
+
+/// Whether `folder` holds nothing, read through the folder opened;
+/// one that can't be read holds something, so it is left as it is.
+/// A folder the node made for a run and kept to itself holds nothing,
+/// no other account having entered it, so only such a one is opened
+/// at a name another account may stand a folder at.
+fn holds_nothing(folder: &impl std::os::fd::AsFd) -> bool {
+    let unheld = |entry: rustix::io::Result<rustix::fs::DirEntry>| {
+        entry.is_ok_and(|entry| matches!(entry.file_name().to_bytes(), b"." | b".."))
+    };
+    rustix::fs::Dir::read_from(folder).is_ok_and(|mut held| held.all(unheld))
+}
+
+/// Whether this account is of `group`, by the group it acts as or one
+/// of its others. The kernel drops the bit that hands a group down,
+/// and says nothing of it, from a mode set by an account outside that
+/// group, which would leave a folder half opened: its group let in
+/// and what is made in it next shut to them.
+fn of_group(group: u32) -> bool {
+    rustix::process::getegid().as_raw() == group
+        || rustix::process::getgroups()
+            .is_ok_and(|all| all.iter().any(|other| other.as_raw() == group))
 }
 
 /// Whether `quest` is an id a folder may be named by: letters, digits,
