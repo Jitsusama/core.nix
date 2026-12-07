@@ -325,6 +325,13 @@ def test_a_tools_module_imported_by_its_name_is_followed(tmp_path: Path) -> None
     assert (unread, lacking) == ([], DRAWN_THINGS), "a file importing a tool's module by name"
 
 
+def test_a_tools_module_found_by_its_name_brings_what_it_imports(tmp_path: Path) -> None:
+    drawn = tool(tmp_path, module(tmp_path, DRAWN, qmldir=f"import {DEEP}"), DRAWN, "sketch")
+    lines = [shown(tmp_path), drawn, module(tmp_path, DEEP), step(tmp_path)]
+    held = DRAWN_THINGS | DEEP_THINGS
+    assert read(tmp_path, *lines) == ([], held), "a tool's module, found by name, importing one"
+
+
 def test_a_tools_qmldir_naming_no_module_is_found_by_no_name(tmp_path: Path) -> None:
     drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN)
     (tmp_path / "build" / "tools" / DRAWN / "qmldir").write_text("module\n", "utf-8")
@@ -351,12 +358,15 @@ def test_a_name_two_tools_give_is_followed_to_both(tmp_path: Path) -> None:
     assert read(tmp_path, *lines) == ([], held), "two tools' modules of one name"
 
 
-def test_a_tools_module_is_followed_by_each_name_its_qmldir_gives(tmp_path: Path) -> None:
+@pytest.mark.parametrize("names", [(DEEP, DRAWN), (DRAWN, DEEP)], ids=["its last", "its first"])
+def test_a_tools_module_is_followed_by_each_name_its_qmldir_gives(
+    tmp_path: Path, names: tuple[str, str]
+) -> None:
     deep = tool(tmp_path, module(tmp_path, DEEP), DEEP, "sketch")
-    named = f"module {DEEP}\nmodule {DRAWN}\n"
+    named = "".join(f"module {name}\n" for name in names)
     (tmp_path / "build" / "tools" / "sketch" / "qmldir").write_text(named, "utf-8")
     unread, lacking = read(tmp_path, shown(tmp_path), deep, step(tmp_path))
-    assert (unread, lacking) == ([], DEEP_THINGS), "a file importing a qmldir's second name"
+    assert (unread, lacking) == ([], DEEP_THINGS), "a file importing one name of a qmldir's two"
 
 
 def test_a_type_file_named_outside_the_build_is_refused_in_a_sentence(tmp_path: Path) -> None:
