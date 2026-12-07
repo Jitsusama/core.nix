@@ -694,6 +694,96 @@ fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
     assert_eq!(open_to(&tmp), 0o2770, "and opened once it holds nothing");
 }
 
+// Which folder the node opens to a group was three guards in a row
+// and a look at its mode, and two of the three no test could stand:
+// a folder another account owns and an account outside the group
+// both want root. So what turns each is one plain function, held
+// here by a table: each guard alone leaves the folder as it is.
+#[test]
+fn only_a_folder_of_this_accounts_and_the_shared_group_is_opened() {
+    use rustix::fs::Mode;
+    const ACCOUNT: u32 = 1001;
+    const GROUP: u32 = 1500;
+    let alone = Mode::RWXU;
+    let stood = |owner, group, kept| Stood { owner, group, kept };
+    let table = [
+        (
+            stood(ACCOUNT, GROUP, alone),
+            true,
+            true,
+            "its own, the group's, and of the group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2700)),
+            true,
+            true,
+            "made below a shared one",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2777)),
+            true,
+            true,
+            "kept wider, so narrowed",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o770)),
+            true,
+            true,
+            "handing no group down",
+        ),
+        (
+            stood(ACCOUNT + 1, GROUP, alone),
+            true,
+            false,
+            "another account's",
+        ),
+        (stood(0, GROUP, alone), true, false, "root's"),
+        (
+            stood(ACCOUNT, GROUP + 1, alone),
+            true,
+            false,
+            "of another group",
+        ),
+        (
+            stood(ACCOUNT, ACCOUNT, alone),
+            true,
+            false,
+            "of the account's own group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, alone),
+            false,
+            false,
+            "where the account isn't of the group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, SHARED),
+            true,
+            false,
+            "kept so already",
+        ),
+        (
+            stood(GROUP, ACCOUNT, alone),
+            true,
+            false,
+            "owner and group the wrong way round",
+        ),
+        (
+            stood(ACCOUNT + 1, GROUP + 1, SHARED),
+            false,
+            false,
+            "nothing of it holding",
+        ),
+    ];
+    for (stood, of, opened, which) in table {
+        assert_eq!(
+            opens(stood, ACCOUNT, GROUP, of),
+            opened,
+            "a folder {which}: {stood:?}"
+        );
+    }
+}
+
 /// What skiff says in its own facts of the runs it takes for the
 /// rooms beside it.
 fn says_beside(link: &Shared<Memory>) -> Value {
