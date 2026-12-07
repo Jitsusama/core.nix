@@ -6304,9 +6304,13 @@ impl Exchange {
     /// again. All of it is walked too where the last look to walk it
     /// failed before it had looked at it to the end
     /// ([`Self::unlooked`]): what the watch heard of it then went with
-    /// that look, and is heard no more.
-    fn walks(&mut self, id: &str, scratch: &BTreeSet<String>) -> (BTreeSet<String>, bool, bool) {
-        let heard = self.watch.to_look_at(id, scratch);
+    /// that look, and is heard no more. A named folder not on the disk
+    /// under which `ledger` keeps a clone is walked whatever the watch
+    /// says ([`Self::gone_holding_clones`]).
+    fn walks(&mut self, id: &str, ledger: &Ledger) -> (BTreeSet<String>, bool, bool) {
+        let scratch = &ledger.scratch;
+        let mut heard = self.watch.to_look_at(id, scratch);
+        heard.0.extend(self.gone_holding_clones(id, ledger));
         let failed = !self.unlooked.insert(id.to_owned());
         let due = self
             .unread
@@ -6317,6 +6321,29 @@ impl Exchange {
         } else {
             (heard.0, heard.1, false)
         }
+    }
+
+    /// The scratch folders quest `id` names that are not on the disk
+    /// and under which `ledger` keeps a clone. Only a walk of such a
+    /// folder forgets the clone, and the one walk the watch gives a
+    /// folder found gone is each link's own, while the ledger is the
+    /// machine's: a clone entered by another link's look, or by a
+    /// look whose walk met the folder its watch had found gone, would
+    /// be kept and said for good. Once walked the ledger keeps no
+    /// clone there, so the folder is walked for this once.
+    fn gone_holding_clones(&self, id: &str, ledger: &Ledger) -> BTreeSet<String> {
+        let root = self.places.scratch.join(id);
+        let gone = |folder: &&str| matches!(root.join(folder).try_exists(), Ok(false));
+        let over = ledger
+            .clones
+            .keys()
+            .filter_map(|path| path.split('/').next());
+        // Each folder is asked of the disk once, however many clones
+        // the ledger keeps under it.
+        let named: BTreeSet<&str> = over
+            .filter(|folder| ledger.scratch.contains(*folder))
+            .collect();
+        named.into_iter().filter(gone).map(str::to_owned).collect()
     }
 
     /// Keeps what a look's scan of quest `id` passed over, `unread`,
@@ -6788,15 +6815,18 @@ impl Exchange {
             let anew = !self.told.contains_key(&id)
                 || reopened
                 || self.whole.contains(&id) == carried.readme_alone;
-            let (walk, record, due) = self.walks(&id, &looked.scratch);
+            let (walk, record, due) = self.walks(&id, &looked);
             let record = record || anew;
             // A record waiting to move aside is none of the shared quest's,
             // so only its scratch is walked.
             let quest = carried.clone().walking(&walk).record_waits(looked.aside);
             // A quest nothing was heard to change in isn't walked, so an
-            // idle look reads no file's size and time.
-            let scans = record || !walk.is_empty();
+            // idle look reads no file's size and time. Nor is one walked
+            // for a folder found to be itself a clone, which a look is
+            // told to walk each time where no watch holds it: the clone
+            // is read here, the ledger unheld ([`scans_for`]).
             let found = quest.clones()?;
+            let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
             let writes = scans || clones_from(&looked, &walk, &found) != looked.clones;
             let held = if writes {
                 let shape = |ledger: &Ledger| {
@@ -11455,6 +11485,21 @@ fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
         }
     }
     Ok(names)
+}
+
+/// Whether a look that walks the named scratch folder `folder` scans
+/// its quest for it. One `found` to be itself a clone holds no file
+/// that crosses, so it is scanned for only while `ledger` holds a file
+/// under it from before it was a clone, which a scan of a quest that
+/// carries it finds gone.
+fn scans_for(ledger: &Ledger, found: &BTreeMap<String, Option<Clone>>, folder: &str) -> bool {
+    let under = format!("scratch/{folder}/");
+    let held = || {
+        let from = ledger.files.range(under.clone()..);
+        from.take_while(|(key, _)| key.starts_with(&under))
+            .any(|(_, entry)| entry.hash.is_some())
+    };
+    !found.contains_key(folder) || held()
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders
@@ -24407,6 +24452,205 @@ mod tests {
             );
             lay();
         }
+    }
+
+    // A named folder made a clone once its files were entered holds no
+    // file that crosses any longer: the look that next walks it finds
+    // each file the ledger held under it gone, and enters it so.
+    #[test]
+    fn a_folder_made_a_clone_has_the_files_it_held_found_gone_as_it_is_next_walked() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:notes.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        put(&scratch, "notes/plan.md", "a plan\n");
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "notes").expect("named");
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+        let held = || {
+            let ledger = kestrel.places.ledgers().look(QUEST).expect("looked at");
+            let entry = ledger.files.get("scratch/notes/plan.md");
+            entry.and_then(|entry| entry.hash.clone())
+        };
+        assert!(
+            held().is_some(),
+            "the file is entered while the folder is plain"
+        );
+
+        put(&scratch, "notes/.git/config", origin);
+        put(&scratch, "notes/.git/HEAD", "ref: refs/heads/main\n");
+        let more = scratch.join("notes/more.md");
+        fs::write(&more, "more\n").expect("written");
+        assert!(
+            near.watch.wait_for(&more, HEARD_WITHIN),
+            "the watcher hears the folder change"
+        );
+        let says = near.look().expect("looks");
+        assert_eq!(
+            held(),
+            None,
+            "the look that walks the folder, now a clone, enters the file gone: {says:?}"
+        );
+    }
+
+    // A folder that is a clone is in every look's walk. A plain folder
+    // named beside it, one holding a clone below its top too, is
+    // scanned all the same once it is heard to change.
+    #[test]
+    fn a_folder_named_beside_a_clone_folder_has_what_changes_in_it_said() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        for clone in ["crash", "notes/ttc"] {
+            put(&scratch, &format!("{clone}/.git/config"), origin);
+            put(
+                &scratch,
+                &format!("{clone}/.git/HEAD"),
+                "ref: refs/heads/main\n",
+            );
+        }
+        share(&kestrel, QUEST);
+        for folder in ["crash", "notes"] {
+            kestrel.places.name_scratch(QUEST, folder).expect("named");
+        }
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+
+        let plan = scratch.join("notes/plan.md");
+        fs::write(&plan, "a plan\n").expect("written");
+        assert!(
+            near.watch.wait_for(&plan, HEARD_WITHIN),
+            "the watcher hears the plain folder change"
+        );
+        let says = near.look().expect("looks");
+        let said = says.iter().any(|say| match say {
+            Say::Holds { quest, files } => {
+                quest == QUEST && files.contains_key("scratch/notes/plan.md")
+            }
+            _ => false,
+        });
+        assert!(
+            said,
+            "the file made beside the clone folder is said: {says:?}"
+        );
+    }
+
+    // 7 December 2026: a named folder that is itself a git clone is
+    // never watched, so each look walks it, and the walk had the look
+    // hold the quest's ledger, copy it whole and walk the record, once
+    // a second for as long as the link stood. Such a folder holds no
+    // file that crosses, only the clone, which the look reads without
+    // the ledger: it is held only once the clone is other than kept.
+    #[test]
+    fn a_look_of_a_quest_sharing_a_folder_that_is_a_clone_copies_no_ledger() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let crash = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        put(&crash, "crash/.git/config", origin);
+        put(&crash, "crash/.git/HEAD", "ref: refs/heads/main\n");
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "crash").expect("named");
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            let says = near.look().expect("looks");
+            assert!(says.is_empty(), "nothing is said anew: {says:?}");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "a look of a quest whose named folder is a clone holds no ledger to copy"
+        );
+
+        put(&crash, "crash/.git/HEAD", "ref: refs/heads/other\n");
+        let says = near.look().expect("looks");
+        let branch = |ledger: &Ledger| {
+            let clone = ledger.clones.get("crash");
+            clone.and_then(|clone| clone.branch.clone())
+        };
+        let kept = kestrel.places.ledgers().look(QUEST).expect("looked at");
+        assert_eq!(
+            (branch(&kept).as_deref(), says.is_empty()),
+            (Some("other"), false),
+            "the look that finds the clone changed keeps it and says so: {says:?}"
+        );
+    }
+
+    // A link owes a folder not there one walk, kept by the link, and
+    // the ledger is the machine's: a clone another link entered while
+    // the folder was there, gone before this link saw it there, was
+    // kept and said for good. Whatever a link's watch holds, a clone
+    // kept under a folder not on the disk has that folder walked.
+    #[test]
+    fn a_clone_another_link_entered_under_a_folder_since_gone_is_forgotten() {
+        let (kestrel, skiff, tern) = (
+            Machine::new("kestrel"),
+            Machine::new("skiff"),
+            Machine::new("tern"),
+        );
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+        held.ledger.scratch.insert("crash".to_owned());
+        held.ledger.scratch.insert("lab".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        let clones = || {
+            let ledger = kestrel.places.ledgers().look(QUEST).expect("looked at");
+            ledger.clones.keys().cloned().collect::<Vec<_>>()
+        };
+        // This link looks while neither folder is there.
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+        // Another link's look finds them there, one a clone and one
+        // holding a clone, and they are gone.
+        for clone in ["crash", "lab/ttc"] {
+            put(&scratch, &format!("{clone}/.git/config"), origin);
+            put(
+                &scratch,
+                &format!("{clone}/.git/HEAD"),
+                "ref: refs/heads/main\n",
+            );
+        }
+        kestrel.exchange(&tern).look().expect("looks");
+        assert_eq!(
+            clones(),
+            ["crash", "lab/ttc"],
+            "the other link entered the clones"
+        );
+        for folder in ["crash", "lab"] {
+            fs::remove_dir_all(scratch.join(folder)).expect("removed");
+        }
+
+        near.look().expect("looks");
+        assert!(
+            clones().is_empty(),
+            "a clone under a folder gone is kept no longer: {:?}",
+            clones()
+        );
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        near.look().expect("looks");
+        assert_eq!(
+            copied(),
+            before,
+            "and the look after holds no ledger for it"
+        );
     }
 
     #[test]

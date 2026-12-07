@@ -198,7 +198,10 @@ impl Watch {
         let (sender, heard) = mpsc::channel();
         let watcher = make(Hears(sender))
             .inspect_err(|error| {
-                said!("shared scratch folders are walked at every look, unwatched: {error}");
+                said!(
+                    "shared scratch folders that are there are walked at every look, \
+                     unwatched: {error}"
+                );
             })
             .ok();
         Self {
@@ -738,6 +741,44 @@ mod tests {
             watch.to_look_at(QUEST, &both),
             (BTreeSet::from([named("crash")]), false),
             "walked as it is found gone, of which nothing was heard"
+        );
+    }
+
+    #[test]
+    fn a_watch_with_no_watcher_walks_each_folder_there_at_every_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        fs::create_dir_all(scratch.join(QUEST).join("notes")).expect("made");
+        let mut watch = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        let both = shared(&["notes", "not-yet"]);
+        assert_eq!(watch.to_walk(QUEST, &both), both, "each is walked at first");
+        for look in 0..3 {
+            assert_eq!(
+                watch.to_walk(QUEST, &both),
+                BTreeSet::from([named("notes")]),
+                "look {look}: the one there is walked, unwatched, and the other not again"
+            );
+        }
+    }
+
+    // A watch with no watcher walks a folder not there once, so its
+    // line says no longer that every folder is walked at every look.
+    #[test]
+    fn a_watch_with_no_watcher_says_the_folders_there_are_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let before = crate::lines::said().len();
+        let _watch = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        let said = crate::lines::said();
+        let line = "shared scratch folders that are there are walked at every look";
+        assert!(
+            said[before..].iter().any(|said| said.contains(line)),
+            "said: {:?}",
+            &said[before..]
         );
     }
 
