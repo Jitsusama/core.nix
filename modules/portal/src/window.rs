@@ -1190,6 +1190,26 @@ mod tests {
             }
         }
 
+        /// Tells the cell to go on, hears it until its newest reads
+        /// `word`, and looks: whatever of the cell's the window has
+        /// yet to hear by then, it has looked at the screen since.
+        fn told_until(&mut self, word: &str) {
+            self.window.joined.write(b"\n".to_vec());
+            let started = Timed::start();
+            let newest = |opened: &Self| opened.window.joined.lines(1);
+            while !newest(self).iter().any(|line| line.trim_end() == word) {
+                assert!(
+                    started.within(PATIENCE),
+                    "the cell never said {word}: it {}",
+                    started.said(PATIENCE)
+                );
+                self.hears_for(Duration::from_millis(50));
+            }
+            self.window
+                .hear(Told::Woke(Instant::now()))
+                .expect("it hears");
+        }
+
         fn press(&mut self, code: KeyCode, modifiers: KeyModifiers) -> Option<Ended> {
             let key = Event::Key(KeyEvent::new(code, modifiers));
             let pressed = Told::Terminal(key, Instant::now());
@@ -1560,26 +1580,7 @@ mod tests {
         opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
         let was = opened.rows();
         assert_eq!(opened.window.joined.back(), 12, "how far back {was:?}");
-        opened.window.joined.write(b"\n".to_vec());
-        let started = Timed::start();
-        let newest = |opened: &Opened| opened.window.joined.lines(1);
-        while !newest(&opened)
-            .iter()
-            .any(|line| line.trim_end() == "again")
-        {
-            assert!(
-                started.within(PATIENCE),
-                "the cell never drew again: it {}",
-                started.said(PATIENCE)
-            );
-            opened.hears_for(Duration::from_millis(50));
-        }
-        // Whatever of the cell's the window has yet to hear, it looks
-        // now.
-        opened
-            .window
-            .hear(Told::Woke(Instant::now()))
-            .expect("it hears");
+        opened.told_until("again");
         // The line under them still says how far back they are.
         assert!(was[13].contains("NOR 12 lines back"), "the line: {was:?}");
         assert_eq!(opened.rows(), was);
@@ -1600,21 +1601,7 @@ mod tests {
             " NOR",
             "the view isn't on the newest: {was:?}"
         );
-        opened.window.joined.write(b"\n".to_vec());
-        let started = Timed::start();
-        let newest = |opened: &Opened| opened.window.joined.lines(1);
-        while !newest(&opened).iter().any(|line| line.trim_end() == "done") {
-            assert!(
-                started.within(PATIENCE),
-                "the cell never went on: it {}",
-                started.said(PATIENCE)
-            );
-            opened.hears_for(Duration::from_millis(50));
-        }
-        opened
-            .window
-            .hear(Told::Woke(Instant::now()))
-            .expect("it hears");
+        opened.told_until("done");
         let now = opened.rows();
         assert_eq!(now[..12], was[..12], "the lines he was reading moved");
         // The row the cell's cursor was on has what it wrote there.
@@ -1624,6 +1611,33 @@ mod tests {
         opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
         let now = opened.rows();
         assert_eq!((now[11].as_str(), at_left(&now[13])), ("done", " NOR"));
+    }
+
+    #[test]
+    fn a_search_typed_while_the_cell_goes_on_leaves_the_lines_he_reads_where_they_are() {
+        let mut opened = opened_in(
+            "stty -echo; seq 30; echo ready; read -r go; seq 31 40; echo done; sleep 30",
+            (60, 14),
+        );
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("kk/");
+        let was = opened.rows();
+        assert_eq!((was[10].as_str(), was[13].as_str()), ("30", " CMD /"));
+        opened.told_until("done");
+        // The next 3 after the 30 he was on is the 31 the cell wrote
+        // under what's shown, and not one sought from its newest.
+        opened.type_in("3");
+        let now = opened.rows();
+        assert_eq!(now[..12], was[..12], "the lines he was reading moved");
+        assert_eq!((now[12].as_str(), now[13].as_str()), ("31", " CMD /3"));
+        // Given up, he's on the 30 still, the lines where they were.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let now = opened.rows();
+        assert_eq!(now[..12], was[..12], "given up, the lines moved");
+        assert_eq!(at_left(&now[13]), " NOR 11 lines back");
+        let caret = opened.window.frame().caret.expect("a cursor is shown");
+        assert_eq!((caret.column, caret.row), (0, 10));
     }
 
     // Linux alone lists a process where this looks for the join left.

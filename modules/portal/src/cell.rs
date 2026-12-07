@@ -2184,6 +2184,43 @@ mod tests {
         assert_eq!(stood(&other).0, (0, 0));
     }
 
+    #[test]
+    fn a_search_typed_while_the_cell_goes_on_begins_and_is_given_up_on_the_line_it_began_on() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!(was, ((3, 3), "line 29".into()));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries(""));
+        told_until(&joined, "more");
+        // The next from line 29, on the rows that were shown: not the
+        // next from the row it was on, among the cell's newest.
+        joined.seek(&tries("line"));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 30".into()), 5)
+        );
+        told_until(&joined, "most");
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 8));
+        // And kept, it's sought from there.
+        joined.seek(&tries(""));
+        told_until(&joined, "last");
+        let kept = Seek::Keeps {
+            said: "line".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&kept), Some(Found::At(None)));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 30".into()), 10)
+        );
+    }
+
     /// The squares given the selection's ground.
     fn selected(joined: &Joined) -> Squares {
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);

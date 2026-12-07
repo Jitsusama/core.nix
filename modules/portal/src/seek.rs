@@ -162,11 +162,38 @@ pub enum End {
 }
 
 /// Where the cursor stood and how far back the view was as a search
-/// began to be typed, and what's typed so far where it's a pattern.
+/// began to be typed, with how many lines had scrolled off the top
+/// by then, and what's typed so far where it's a pattern.
 struct Typing {
+    off: usize,
     from: Point,
     back: usize,
     sought: Option<Sought>,
+}
+
+impl Typing {
+    /// Puts the cursor and the view back where the search began,
+    /// which each key typed starts from anew, and says where that is
+    /// now: as far down the cell's talk as it was, counted from its
+    /// top. A cell that goes on writing takes a row and a view
+    /// counted from its newest onto other lines, as his editor's
+    /// search over a terminal begins on a line and not on a row.
+    fn began<T: EventListener>(&self, screen: &mut Term<T>) -> Point {
+        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+        let grown = count(screen.history_size()) - count(self.off);
+        // A window that changed size since holds other squares, as
+        // does a cell that cleared its lines, and a cursor on none of
+        // them breaks whatever reads the one under it: the column is
+        // kept to those the screen has, and the screen keeps the line
+        // to those shown each time the view is moved.
+        screen.vi_mode_cursor.point = Point::new(
+            Line(self.from.line.0 - grown),
+            self.from.column.min(screen.last_column()),
+        );
+        let by = count(self.back) + grown - count(screen.grid().display_offset());
+        screen.scroll_display(Scroll::Delta(by));
+        screen.vi_mode_cursor.point
+    }
 }
 
 /// A screen's search as it stands: the pattern kept for `n` and `N`,
@@ -182,39 +209,25 @@ pub struct Seeking {
 }
 
 impl Seeking {
-    /// Puts the cursor and the view back where a search being typed
-    /// began, which each key typed starts from anew.
-    fn back_to<T: EventListener>(screen: &mut Term<T>, from: Point, back: usize) {
-        // A window that changed size since holds other squares, and a
-        // cursor on none of them breaks whatever reads the one under it.
-        let (top, bottom) = ends(screen);
-        screen.vi_mode_cursor.point = Point::new(
-            from.line.clamp(top.line, bottom.line),
-            from.column.min(bottom.column),
-        );
-        let now = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
-        let then = i32::try_from(back).unwrap_or(i32::MAX);
-        screen.scroll_display(Scroll::Delta(then - now));
-    }
-
     /// Seeks what's typed so far from where the search began, as his
     /// editor's `incsearch` shows each match as it's typed: the cursor
     /// goes to the first match and its matches are lit, or stays where
     /// it began while nothing matches.
     pub fn tries<T: EventListener>(&mut self, screen: &mut Term<T>, said: &str, back: bool) {
         let typing = self.typing.get_or_insert_with(|| Typing {
+            off: screen.history_size(),
             from: screen.vi_mode_cursor.point,
             back: screen.grid().display_offset(),
             sought: None,
         });
-        Self::back_to(screen, typing.from, typing.back);
+        let from = typing.began(screen);
         typing.sought = Some(said)
             .filter(|said| !said.is_empty())
             .and_then(|said| Sought::new(said, back));
         let Some(sought) = &mut typing.sought else {
             return;
         };
-        if let Some((matched, _)) = next(screen, sought, typing.from, false, 1) {
+        if let Some((matched, _)) = next(screen, sought, from, false, 1) {
             screen.vi_mode_cursor.point = *matched.start();
             screen.scroll_to_point(*matched.start());
         }
@@ -224,7 +237,7 @@ impl Seeking {
     /// back where it began, and the pattern kept before it is kept.
     pub fn drops<T: EventListener>(&mut self, screen: &mut Term<T>) {
         if let Some(typing) = self.typing.take() {
-            Self::back_to(screen, typing.from, typing.back);
+            typing.began(screen);
         }
     }
 
@@ -325,7 +338,7 @@ impl Seeking {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::written::screen;
+    use crate::written::{goes_on, screen};
 
     fn at(line: i32, column: usize) -> Point {
         Point::new(Line(line), Column(column))
@@ -460,6 +473,40 @@ mod tests {
             "given up, it stayed lit"
         );
         assert_eq!(seeking.again(&mut screen, false, 1), Found::Unsought);
+    }
+
+    #[test]
+    fn a_search_typed_while_the_cell_writes_on_begins_on_the_line_it_began_on() {
+        let lines: Vec<String> = (0..10).map(|nth| format!("line {nth}")).collect();
+        let mut screen = screen(&lines.join("\r\n"));
+        // On line 7, the newest shown.
+        screen.vi_mode_cursor.point = at(3, 0);
+        let mut seeking = Seeking::default();
+        let stands = |screen: &Term<_>| {
+            let point = screen.vi_mode_cursor.point;
+            (point.line.0, point.column.0, screen.grid().display_offset())
+        };
+        seeking.tries(&mut screen, "", false);
+        goes_on(&mut screen, "\r\nline 10\r\nline 11");
+        // The next match from line 7 is line 8, and what's shown is
+        // what was shown as the search began, two lines back by now.
+        seeking.tries(&mut screen, "line", false);
+        assert_eq!(stands(&screen), (2, 0, 2), "it began on another line");
+        goes_on(&mut screen, "\r\nline 12");
+        seeking.drops(&mut screen);
+        assert_eq!(stands(&screen), (0, 0, 3), "given up, it's elsewhere");
+        // A cell that cleared what scrolled off has drawn fewer lines
+        // than it began on: the cursor is on a square the screen has,
+        // its last row, and the search goes from there.
+        seeking.tries(&mut screen, "", false);
+        goes_on(
+            &mut screen,
+            "\x1b[2J\x1b[H\x1b[3Jone\r\n\r\n\r\none\r\n\r\none",
+        );
+        seeking.tries(&mut screen, "one", true);
+        assert_eq!(stands(&screen), (3, 0, 0), "it began off the screen");
+        seeking.drops(&mut screen);
+        assert_eq!(stands(&screen), (5, 0, 0));
     }
 
     #[test]
