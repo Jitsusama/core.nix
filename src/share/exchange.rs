@@ -31802,6 +31802,67 @@ mod tests {
         );
     }
 
+    // A worker's look may catch its README cut inside a line: a word
+    // half written, or the fence that closes the front matter. A
+    // line cut short says nothing, so the worker's next, whole, is
+    // taken as ever and mends both ends.
+    #[test]
+    fn a_workers_whole_readme_mends_one_cut_short_inside_a_line() {
+        let whole = readme_marked("documents: null\n", "more\n");
+        for cut in ["documents: nu", "documents:\n--"] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&readme_marked("", ""));
+            kestrel.write("README.md", &format!("---\nid: {QUEST}\n{cut}"));
+            talked_out(&mut near, &mut far);
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(whole.clone()), Some(whole.clone())),
+                "the worker's whole README mends the one it sent cut at {cut:?}"
+            );
+        }
+    }
+
+    // A worker's README written apart that keeps the mark is told as
+    // any file written apart is, and the log says nothing of a mark.
+    #[test]
+    fn a_workers_readme_written_apart_that_keeps_the_home_mark_is_told_as_written_apart() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        let front = |more: &str, sessions: &[String]| {
+            let sessions = sessions.concat();
+            format!(
+                "---\nid: {QUEST}\ndocuments: home\n{more}sessions:\n{sessions}---\n# A Quest\n"
+            )
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&front("", std::slice::from_ref(&old)));
+        near.findings();
+        let before = crate::lines::said().len();
+        skiff.write(
+            "README.md",
+            &front("", &[old.clone(), session_of("here", "skiff")]),
+        );
+        kestrel.write(
+            "README.md",
+            &front("status: paused\n", &[old, session_of("room", "kestrel")]),
+        );
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings().into_iter().map(|draft| draft.text));
+        }
+        assert!(
+            !told.is_empty() && told.iter().all(|text| text.contains("keep what each says")),
+            "told as written apart: {told:?}"
+        );
+        let said = said_since(before, SAID);
+        assert!(
+            said.is_empty(),
+            "and the log says nothing of a mark: {said:?}"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
