@@ -10540,11 +10540,14 @@ impl<S: Store> End<S> {
     /// Where the sessions the other end sent and every machine known
     /// live now, as a message is judged by ([`usable::Lives`]), the
     /// other end a worker or not as this end sends to it
-    /// ([`Self::sends_to_a_worker`]).
+    /// ([`Self::sends_to_a_worker`]). The reading is asked of the store
+    /// at each use and never kept across a wait, so what was built of
+    /// it is the one every link on this thread shares
+    /// ([`usable::known`]).
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
-        usable::Lives::of(&self.store.presences(), &self.other, worker, now())
-            .hearing(self.spoken.values())
+        let known = usable::known(&self.store.reading(), now());
+        usable::Lives::among(known, &self.other, worker).hearing(self.spoken.values())
     }
 
     /// The messages a catch-up judges: those within reach, and those the

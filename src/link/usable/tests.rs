@@ -8,6 +8,13 @@ use super::*;
 const NOW: i64 = 1_796_321_306_621;
 
 impl Lives {
+    /// Where the sessions of `presences` live at `now`, those `there`
+    /// sent standing for a link's far end, a `worker` or not, built
+    /// for the one case that asks.
+    fn of(presences: &[Presence], there: &str, worker: bool, now: i64) -> Self {
+        Self::among(Arc::new(Known::of(presences, now)), there, worker)
+    }
+
     /// Whether the far end can use `body`, as [`Lives::judged`] says,
     /// for the cases below, which keep nothing of it.
     fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
@@ -432,4 +439,46 @@ fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
             "kestrel lists {kestrels}, osprey {ospreys}, sent to {sent}"
         );
     }
+}
+
+#[test]
+fn what_a_reading_holds_is_built_once_while_it_would_be_built_the_same() {
+    // Proves what every link judges by is built once for a reading and
+    // kept while it would be built the same, each far end judged by
+    // the one built: it is built anew for another reading, once a
+    // machine out of reach has been so too long to count, and when
+    // the clock goes back past its building.
+    let mut osprey = presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]}));
+    osprey.unreachable_since = Some(NOW - UNREACHED_STILL_COUNTS + 5_000);
+    let reading = Reading::new(vec![osprey.clone()]);
+    let goes = |reading: &Reading, there: &str, now: i64| {
+        let lives = Lives::among(known(reading, now), there, false);
+        lives.use_for(&json!({"to": ["@16V6F4"]}), |_| None)
+    };
+    let built = || crate::link::built::taken("lives");
+    built();
+    assert!(!goes(&reading, "kestrel", NOW) && !goes(&reading, "kestrel", NOW + 4_999));
+    assert!(goes(&reading, "osprey", NOW), "where it lives, it goes");
+    assert_eq!(
+        built(),
+        1,
+        "a reading is built once, whichever far end asks"
+    );
+    assert!(
+        goes(&reading, "kestrel", NOW + 5_000),
+        "out of reach too long, its machine counts nowhere"
+    );
+    assert!(goes(&reading, "kestrel", NOW + 5_001));
+    assert_eq!(built(), 1, "and what is built then is kept in its turn");
+    assert!(
+        !goes(&reading, "kestrel", NOW),
+        "a clock gone back is judged as of then"
+    );
+    assert_eq!(built(), 1);
+    assert!(!goes(&Reading::new(vec![osprey]), "kestrel", NOW));
+    assert_eq!(
+        built(),
+        1,
+        "another reading of the same is built for itself"
+    );
 }
