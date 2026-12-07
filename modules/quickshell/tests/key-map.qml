@@ -10,8 +10,8 @@
 // over, as the launcher says it as Shortcuts opens, puts its program's
 // layers first, its own chord opening on the first of them, until the
 // launcher closes; a program's desktop entry holds its own layer, one run
-// in the terminal, as Neovim or btop is, by its entry rather than its
-// window; a terminal the portal runs in leads with the portal's layer,
+// in the terminal, as Neovim, btop or the portal is, by its entry rather
+// than its window; a terminal the portal runs in leads with the portal's layer,
 // and Shortcuts kept shut is drawn again over one; and a key that sends
 // its own modifiers, as the Copilot key does, is said as the one key. It
 // exits 0 once every case holds, and otherwise 1, saying which case didn't.
@@ -239,11 +239,14 @@ ShellRoot {
                 lead ? `${lead.name} ${lead.note}` : "nothing");
             expect("its chords searched first", String(map.all[0].key)
                 .startsWith("shortcut:neovim:"), map.all[0].key);
-            // A program's own layer, by its desktop entry: Neovim's and
-            // btop's, though their windows are the terminal's, a window's own
-            // by its app id, and the desktop's for one with none; Neovim's
-            // and btop's layer rows say whose they are.
-            for (const entry of [["nvim", "neovim"], ["btop", "btop"], ["kitty", "terminal"],
+            // A program's own layer, by its desktop entry: Neovim's,
+            // btop's and the portal's, though their windows are the
+            // terminal's, a window's own by its app id, and the desktop's
+            // for one with none; Neovim's, btop's and the portal's layer
+            // rows say whose they are. The portal's is read here over
+            // Neovim, so its row holds its keys with no portal open.
+            for (const entry of [["nvim", "neovim"], ["btop", "btop"], ["portal", "portal"],
+                ["kitty", "terminal"],
                 ["swayimg", "swayimg"], ["google-chrome", "chrome"], ["slack", "slack"],
                 ["virt-manager", "desktop"]])
                 expect(`${entry[0]}'s own layer`, map.ofProgram(entry[0]) === entry[1],
@@ -254,6 +257,15 @@ ShellRoot {
             const btopKeys = map.layerOf("btop");
             expect("btop holds its own keys", btopKeys !== null && btopKeys.layer === "btop",
                 btopKeys ? btopKeys.layer : "nothing");
+            // The portal's row holds what the portal's own file of keys
+            // groups them as (modules/portal/keys.toml), by its entry, with
+            // no title read: Neovim's window is the one in front here.
+            const portalKeys = map.layerOf("portal");
+            const portalHeld = portalKeys ? names(portalKeys.verbs()).join(", ") : "nothing";
+            expect("portal holds the portal's keys by its entry, in their groups",
+                portalKeys !== null && portalKeys.layer === "portal" && portalHeld
+                === "Cells, Moving, Scrolling, Searching, Selecting, Finder, Command Line",
+                portalHeld);
             over("kitty", "\u03C0 - core.nix");
             expect("over pi, Agents first", names(map.everything()).slice(0, 3).join(", ")
                 === "Agents, Terminal, Desktop", names(map.everything()).join(", "));

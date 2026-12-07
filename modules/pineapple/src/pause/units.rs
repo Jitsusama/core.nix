@@ -32,6 +32,37 @@ pub struct Shown {
     pub load: String,
 }
 
+/// Why agents' work couldn't be listed, in the words systemd or the run
+/// of it gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// systemd wouldn't name what runs.
+    Names(String),
+    /// systemd named what runs and wouldn't show it all.
+    Shown(String),
+}
+
+impl Unlisted {
+    /// Why, as it is told.
+    #[must_use]
+    pub fn why(&self) -> &str {
+        match self {
+            Self::Names(why) | Self::Shown(why) => why,
+        }
+    }
+
+    /// Whether systemd answered at all: one that named what runs did,
+    /// whatever came of the show, and one that gave the names no answer
+    /// didn't, so it would answer a hold no sooner.
+    #[must_use]
+    pub fn answered(&self) -> bool {
+        match self {
+            Self::Names(why) => !unanswered(why),
+            Self::Shown(_) => true,
+        }
+    }
+}
+
 /// The plan's timers running now, by name, so a resume starts only those.
 ///
 /// # Errors
@@ -63,8 +94,15 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 ///
 /// # Errors
 ///
-/// Why systemd couldn't list them.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, String> {
+/// Why systemd couldn't list them, and which ask failed. They are
+/// listed in two asks: the names of every running service and scope,
+/// agents' or not, and then one show of them all for their slices. A
+/// show that got no answer after names that did is told as the show's,
+/// since a systemd too slow to show them all isn't one that would
+/// answer nothing, and a caller holding a few names again is asking
+/// far less of it. Its words don't count the units named, which change
+/// from look to look and would each spend a line of the hour's.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -78,11 +116,19 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Strin
     );
     let units = runs
         .run(&plan.systemctl, &listed)
-        .map(|text| first_words(&text))?;
+        .map(|text| first_words(&text))
+        .map_err(Unlisted::Names)?;
     if units.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(show(plan, runs, &units)?
+    let shown = show(plan, runs, &units).map_err(|why| {
+        Unlisted::Shown(if unanswered(&why) {
+            format!("systemd named the running units, and showing them all got {why}")
+        } else {
+            why
+        })
+    })?;
+    Ok(shown
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)
@@ -107,45 +153,107 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
     runs.run(&plan.systemctl, &args).map(|text| shown(&text))
 }
 
-/// Freezes or thaws `units`, `verb` as systemd says it, and answers each
-/// that is still running and may not be as asked: one that ended
-/// meanwhile is as good as frozen or thawed, so it isn't a failure.
+/// Freezes or thaws `units`, `verb` as systemd says it, and answers
+/// those still running that may not be as asked, with why: what
+/// systemctl said of the first of them it named, since what it said
+/// first may be of another; what it said first where it named none of
+/// those asked; and where it named only others, that it said why of
+/// other work only and doesn't show this as asked.
+/// One that ended meanwhile is as good as frozen or thawed, so it isn't
+/// a failure; only one systemd shows as `inactive` or `failed` has
+/// ended, so one it shows reloading or stopping still runs, and so
+/// does one it says nothing of.
 ///
 /// After a freeze, systemd saying a unit is frozen isn't enough: it goes
 /// on saying so of work the jobs sorter thawed, whose freeze it may just
 /// have refused. The systemctl read and tried here, 262, freezes and
 /// thaws name by name, goes on past each it couldn't and says it by
 /// name, so such a unit is passed over only where what systemctl said
-/// names another and not it; where it names none, nothing says which
-/// froze. Where systemd gave no answer, or won't show the units, it
-/// isn't known which are left, so every one is; one that gave no answer
-/// isn't asked to show them, as it would answer that no sooner.
-pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) -> Vec<String> {
+/// names another and not it, by its whole name, so that one whose name
+/// ends another's isn't read as named with it; where it names none,
+/// nothing says which froze. Where systemd gave no answer, or won't
+/// show the units, it isn't known which are left, so every one is, and
+/// why says that it wouldn't show them where it wouldn't; one that gave
+/// no answer isn't asked to show them, as it would answer that no
+/// sooner.
+pub fn settle(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    verb: &str,
+    units: &[String],
+) -> Option<(Vec<String>, String)> {
     if units.is_empty() {
-        return Vec::new();
+        return None;
     }
-    let Err(why) = runs.run(&plan.systemctl, &user(&[verb], units)) else {
-        return Vec::new();
-    };
+    let why = runs.run(&plan.systemctl, &user(&[verb], units)).err()?;
     if unanswered(&why) {
-        return units.to_vec();
+        return Some((units.to_vec(), why));
     }
-    let Ok(now) = show(plan, runs, units) else {
-        return units.to_vec();
-    };
-    let freezes = verb == "freeze";
-    let unnamed = !units.iter().any(|unit| why.contains(unit.as_str()));
-    let left = |unit: &Shown| {
-        if freezes {
-            unit.freezer != "frozen" || unnamed || why.contains(&unit.id)
-        } else {
-            unit.freezer != "running"
+    let now = match show(plan, runs, units) {
+        Ok(now) => now,
+        Err(unshown) => {
+            let (why, unshown) = (first(&why), first(&unshown));
+            let why = format!("{why}, and systemd wouldn't show which are left: {unshown}");
+            return Some((units.to_vec(), why));
         }
     };
-    now.into_iter()
-        .filter(|unit| unit.active == "active" && left(unit))
-        .map(|unit| unit.id)
-        .collect()
+    let freezes = verb == "freeze";
+    let unnamed = !units.iter().any(|unit| says_of(&why, unit));
+    let left = |unit: &&String| {
+        let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
+            return true;
+        };
+        if ["inactive", "failed"].contains(&shown.active.as_str()) {
+            return false;
+        }
+        if freezes {
+            shown.freezer != "frozen" || unnamed || says_of(&why, unit)
+        } else {
+            shown.freezer != "running"
+        }
+    };
+    let left: Vec<String> = units.iter().filter(left).cloned().collect();
+    if left.is_empty() {
+        return None;
+    }
+    let of_one = |line: &&str| left.iter().any(|unit| says_of(line, unit));
+    let said = match why.lines().find(of_one) {
+        Some(line) => line.to_owned(),
+        None if unnamed => first(&why).to_owned(),
+        None => {
+            let asked = if freezes { "frozen" } else { "thawed" };
+            format!("systemd said why of other work only, and doesn't show this {asked}")
+        }
+    };
+    Some((left, said))
+}
+
+/// Whether what systemctl said, `why`, names `unit`: whole, with
+/// nothing a unit's name may hold before it or after it, so not as the
+/// start or the end of a longer name. The colon systemctl 262 sets
+/// after a name it couldn't freeze, or a full stop that ends what it
+/// said, may follow it, though a name may hold either, where no more
+/// of a name follows that.
+fn says_of(why: &str, unit: &str) -> bool {
+    let names = |character: char| {
+        character.is_ascii_alphanumeric() || [':', '-', '_', '.', '\\', '@'].contains(&character)
+    };
+    !unit.is_empty()
+        && why.match_indices(unit).any(|(at, _)| {
+            let before = why[..at].chars().next_back();
+            let mut after = why[at + unit.len()..].chars();
+            let ends = match after.next() {
+                None => true,
+                Some('.' | ':') => !after.next().is_some_and(names),
+                Some(next) => !names(next),
+            };
+            ends && !before.is_some_and(names)
+        })
+}
+
+/// The first line of what a run said.
+fn first(said: &str) -> &str {
+    said.lines().next().unwrap_or_default().trim()
 }
 
 /// Stops `timers`, and answers those still running with why where
@@ -155,7 +263,7 @@ pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) ->
 /// it no longer knows fails for them all, so those still running are
 /// asked stopped once more without it, and why is what that came to.
 /// Where systemd won't say which run, or gave the stop no answer and so
-/// isn't asked, every one is.
+/// isn't asked, every one is, and so is one it says nothing of.
 pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
     if unanswered(&why) {
@@ -164,11 +272,11 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
     let Ok(now) = show(plan, runs, timers) else {
         return Some((timers.to_vec(), why));
     };
-    let running: Vec<String> = now
-        .into_iter()
-        .filter(|unit| unit.active == "active")
-        .map(|unit| unit.id)
-        .collect();
+    let stopped = |timer: &&String| {
+        let shown = now.iter().find(|unit| unit.id == **timer);
+        shown.is_some_and(|unit| unit.active != "active")
+    };
+    let running: Vec<String> = timers.iter().filter(|one| !stopped(one)).cloned().collect();
     if running.is_empty() {
         return None;
     }
@@ -305,7 +413,61 @@ pub fn user(act: &[&str], names: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::user;
+    use super::{says_of, user};
+
+    #[test]
+    fn a_unit_is_named_only_whole_whatever_is_set_around_its_name() {
+        for (said, named) in [
+            (
+                "Failed to freeze unit a.scope: Device or resource busy",
+                true,
+            ),
+            ("Unit a.scope not found.", true),
+            ("Failed to add reference to unit a.scope.", true),
+            ("a.scope", true),
+            ("Failed to freeze 'a.scope'", true),
+            ("Failed to freeze (a.scope), b.scope", true),
+            ("Failed to freeze b.scope, a.scope, c.scope", true),
+            (
+                "Failed to freeze unit x-a.scope: busy\nFailed to freeze unit a.scope: busy",
+                true,
+            ),
+            ("Failed to freeze x-a.scope, a.scope", true),
+            (
+                "Failed to freeze unit x-a.scope: Device or resource busy",
+                false,
+            ),
+            (
+                "Failed to freeze unit a.scope.d: Device or resource busy",
+                false,
+            ),
+            (
+                "Failed to freeze unit a.scope:b: Device or resource busy",
+                false,
+            ),
+            ("Failed to freeze unit b@a.scope", false),
+            ("Failed to freeze unit x_a.scope", false),
+            ("Failed to freeze unit b:a.scope", false),
+            ("Failed to freeze unit b.a.scope", false),
+            ("Failed to freeze unit b\\a.scope", false),
+            ("Failed to freeze unit a.scope..", false),
+            ("Failed to freeze unit a.scope::", false),
+            ("Failed to freeze unit a.scopes", false),
+            ("Failed to freeze unit b.scope", false),
+        ] {
+            assert_eq!(
+                says_of(said, "a.scope"),
+                named,
+                "a unit is named where its whole name stands with nothing of a name \
+                 around it, a colon or a full stop that ends it apart: {said}"
+            );
+        }
+        assert!(
+            !says_of("Failed to freeze a.scope, b.scope", ""),
+            "and a unit with no name is named by nothing, though nothing of a name \
+             stands either side of a comma's blank"
+        );
+    }
 
     #[test]
     fn unit_names_follow_the_word_that_ends_systemctls_options() {

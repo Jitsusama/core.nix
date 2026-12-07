@@ -1,0 +1,337 @@
+//! The cases of a line as it is sent: its words cleaned, and what is
+//! kept of a read whose lines the mesh's folder wouldn't all take.
+
+use std::fs;
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::*;
+use crate::fan_out::owed::{OWED_FOR, UNSENT_AT_MOST, as_owed, to_keep};
+
+/// The words of each message laid in the mesh's `folder`.
+fn laid_in(folder: &Path) -> Vec<String> {
+    let files = fs::read_dir(folder).expect("the mesh's folder lists");
+    files
+        .map(|file| {
+            let text = fs::read_to_string(file.expect("a message").path()).expect("it reads");
+            let message: Value = serde_json::from_str(&text).expect("a message is JSON");
+            message["text"].as_str().unwrap_or_default().to_owned()
+        })
+        .collect()
+}
+
+/// A line to the hub saying `text`, owed since `since`.
+fn owed(text: &str, since: i64) -> Owed {
+    Owed {
+        since,
+        line: Line::new("HUBAAA", text.to_owned()),
+    }
+}
+
+/// The state before a read, holding `was` as owed, and as the read
+/// moved it.
+fn read(was: &[Owed]) -> (State, State) {
+    let before = State {
+        unsent: was.to_vec(),
+        ..State::default()
+    };
+    let moved = State {
+        many_asks: true,
+        ..before.clone()
+    };
+    (before, moved)
+}
+
+// A line's words are cleaned whatever record they came from: a control
+// character, a mark that breaks a line or turns text round, and one
+// that draws as nothing are each a space.
+#[test]
+fn a_lines_words_are_cleaned_of_what_a_record_could_hide_in_them() {
+    let marked = Line::new("HUBAAA", "a\u{1b}b\u{2028}c\u{202e}d\u{200b}e".to_owned());
+    assert_eq!(
+        marked.text, "a b c d e",
+        "a mark of a record's reached a line"
+    );
+    let plain = Line::new("HUBAAA", "3 rooms over: none to clean".to_owned());
+    assert_eq!(
+        plain.text, "3 rooms over: none to clean",
+        "words with nothing to clean were changed"
+    );
+}
+
+// What is kept of a read by which of its due lines went: as it moved
+// where one went or none was due, as it stood before where none went.
+// A line owed from an earlier read stays owed either way, and counts
+// for neither.
+#[test]
+fn a_read_is_kept_as_it_moved_unless_every_line_due_went_unsent() {
+    let old = owed("old", NOW - 600);
+    let due = [
+        Line::new("HUBAAA", "a".to_owned()),
+        Line::new("HUBAAA", "b".to_owned()),
+    ];
+    let kept_of = |count: usize, still: &[Owed], unsent: &[Line]| {
+        let (before, moved) = read(std::slice::from_ref(&old));
+        let went = (still.to_vec(), unsent.to_vec());
+        let state = to_keep(before, moved, count, went, NOW);
+        (state.many_asks, state.unsent)
+    };
+    let (none, again): (&[Owed], &[Owed]) = (&[], std::slice::from_ref(&old));
+    for (count, still, unsent, wanted, what) in [
+        (
+            2,
+            none,
+            &due[..1],
+            (true, vec![owed("a", NOW)]),
+            "one of two due went",
+        ),
+        (
+            0,
+            again,
+            &due[..0],
+            (true, vec![old.clone()]),
+            "none was due and the line owed went unsent again",
+        ),
+        (
+            2,
+            again,
+            &due[..],
+            (false, vec![old.clone()]),
+            "neither due went, nor the line owed",
+        ),
+        (
+            2,
+            none,
+            &due[..],
+            (false, Vec::new()),
+            "neither due went and the line owed did",
+        ),
+    ] {
+        assert_eq!(
+            kept_of(count, still, unsent),
+            wanted,
+            "a read wasn't kept rightly where {what}"
+        );
+    }
+}
+
+// Of more lines owed than are kept, the newest stay.
+#[test]
+fn of_more_lines_owed_than_are_kept_the_newest_stay() {
+    let (before, moved) = read(&[]);
+    let unsent: Vec<Line> = (0..=UNSENT_AT_MOST)
+        .map(|n| Line::new("HUBAAA", n.to_string()))
+        .collect();
+    let went = (vec![owed("old", NOW - 600)], unsent);
+    let state = to_keep(before, moved, UNSENT_AT_MOST + 2, went, NOW);
+    assert!(
+        state.unsent.len() == UNSENT_AT_MOST && state.unsent[0] == owed("1", NOW),
+        "the lines longest owed weren't the ones given up: {:?}",
+        state.unsent.first()
+    );
+}
+
+// A line owed goes at the next read that can send it, with that read's
+// own. One owed past its bound, or since a time yet to come or one
+// past counting from, is given up and never sent. A read none of
+// whose due lines the folder takes is kept as it stood, the line owed
+// still owed.
+#[test]
+fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
+    let home = tempfile::tempdir().expect("a folder for the mesh");
+    let mesh = Mesh {
+        root: home.path().to_owned(),
+    };
+    let was = [
+        owed("late", NOW - 600),
+        owed("stale", NOW - OWED_FOR),
+        owed("ahead", NOW + 60),
+    ];
+    assert!(
+        owed("nearly", NOW - OWED_FOR + 1).fresh(NOW)
+            && !was[1].fresh(NOW)
+            && !was[2].fresh(NOW)
+            && !owed("never", i64::MIN).fresh(NOW),
+        "a line owed inside its bound wasn't to be tried, or one outside it was"
+    );
+    // The reads are ten minutes apart: a line is tried at the third
+    // after its own, and not at the fourth.
+    assert!(
+        owed("third", NOW - 1800).fresh(NOW) && !owed("fourth", NOW - 2400).fresh(NOW),
+        "a line wasn't to be tried at the third read after its own, or was at the fourth"
+    );
+    let due = [Line::new("LEAD01", "new".to_owned())];
+    let (before, moved) = read(&was);
+    // No folder of the mesh's yet, so nothing goes.
+    let held = sends(&mesh, before, moved, &due, NOW);
+    assert!(
+        !held.many_asks && held.unsent == was[..1],
+        "a read no line of which went wasn't kept as it stood, the fresh line owed alone: \
+         {held:?}"
+    );
+    let folder = home.path().join("mesh-workflow/messages");
+    fs::create_dir_all(&folder).expect("the mesh's folder");
+    // The stale line is owed here again, with a folder that would
+    // take it.
+    let (_, moved) = read(&was[..2]);
+    let gone = sends(&mesh, held, moved, &due, NOW + 600);
+    let laid = fs::read_dir(&folder).expect("it lists").count();
+    assert!(
+        gone.many_asks && gone.unsent.is_empty() && laid == 2,
+        "a line owed didn't go with the read's own at the next read, or a stale one went: \
+         {gone:?}, {laid} laid"
+    );
+    // What is owed is kept with the state, and read back as it was.
+    let kept_at = home.path().join(KEPT);
+    let (owing, _) = read(&was);
+    assert!(
+        keep(&kept_at, &owing).is_ok()
+            && kept(&kept_at, false).is_ok_and(|state| state.unsent == was),
+        "the lines owed weren't read back as they were kept"
+    );
+}
+
+// The keeper is asked with the node's last words cleaned and cut: a
+// failure's words are another's, and can run to a screenful.
+#[test]
+fn the_keeper_is_asked_with_the_nodes_last_words_cleaned_and_cut() {
+    let asked = failing("no\u{1b}[2Jnode\u{2028}here");
+    assert!(
+        asked.ends_with("The last: no [2Jnode here") && !asked.contains(char::is_control),
+        "the node's words reached the keeper's question uncleaned: {asked:?}"
+    );
+    // Cut by its characters, with a mark that more followed; words
+    // that fit go whole and unmarked.
+    let long = failing(&"é".repeat(FAULT_AT_MOST + 40));
+    let cut = format!("The last: {}…", "é".repeat(FAULT_AT_MOST));
+    assert!(
+        long.ends_with(&cut),
+        "the node's words weren't cut to their bound and marked: {long:?}"
+    );
+    let whole = "é".repeat(FAULT_AT_MOST);
+    assert!(
+        failing(&whole).ends_with(&format!("The last: {whole}")),
+        "the node's words that fit were cut or marked"
+    );
+}
+
+// The third read of the node to fail running asks the keeper, in the
+// words cut for it. A question the mesh's folder won't take leaves
+// that failure uncounted, so the next read that fails asks again.
+#[test]
+fn the_third_failed_read_asks_the_keeper_and_asks_again_where_that_went_unsent() {
+    let home = tempfile::tempdir().expect("a folder for the mesh");
+    let mesh = Mesh {
+        root: home.path().to_owned(),
+    };
+    let kept_at = home.path().join(KEPT);
+    let asked = Asked::default();
+    let why = "n".repeat(FAULT_AT_MOST + 40);
+    let mut state = State {
+        failed: FAILED_RUNNING - 1,
+        ..State::default()
+    };
+    // No folder of the mesh's yet, so the question doesn't go.
+    let shut = unread(&asked, &mut state, &kept_at, &mesh, &why);
+    assert!(
+        shut.is_err() && state.failed == FAILED_RUNNING - 1,
+        "a failure whose question went unsent was counted, so none would follow: {}",
+        state.failed
+    );
+    let folder = home.path().join("mesh-workflow/messages");
+    fs::create_dir_all(&folder).expect("the mesh's folder");
+    let third = unread(&asked, &mut state, &kept_at, &mesh, &why);
+    let fourth = unread(&asked, &mut state, &kept_at, &mesh, &why);
+    let questions = laid_in(&folder);
+    let cut = format!("The last: {}…", "n".repeat(FAULT_AT_MOST));
+    assert!(
+        third.is_err() && fourth.is_err() && state.failed == FAILED_RUNNING + 1,
+        "the reads that failed weren't each counted once the question went: {}",
+        state.failed
+    );
+    assert!(
+        questions.len() == 1 && questions[0].ends_with(&cut),
+        "the keeper wasn't asked once, in the words cut for it: {questions:?}"
+    );
+    assert!(
+        kept(&kept_at, false).is_ok_and(|state| state.failed == FAILED_RUNNING + 1),
+        "the count of reads failed wasn't kept"
+    );
+}
+
+// A line kept as owed that is left out is said with whom it was for,
+// where that much reads, and with no more of another's words than a
+// note takes. One read back is cleaned as a new line is, and one for
+// nothing an address could be is left out.
+#[test]
+fn a_line_owed_left_out_is_said_with_whom_it_was_for() {
+    let bare = serde_json::json!({"to": "HUBAAA", "text": "bare"});
+    let note = as_owed(bare).expect_err("a bare line is no line owed");
+    assert!(
+        note.starts_with("a line kept as owed to HUBAAA is left out: "),
+        "a line left out wasn't said with whom it was for: {note}"
+    );
+    let long = "s".repeat(400);
+    let torn = serde_json::json!({"since": long, "line": {"to": long, "text": "t"}});
+    let note = as_owed(torn).expect_err("a time that is words is no time");
+    assert!(
+        note.chars().count() < 240 && !note.contains(&"s".repeat(81)),
+        "a note of a line left out ran on with another's words: {note}"
+    );
+    let nameless = as_owed(Value::from(7)).expect_err("a number is no line owed");
+    assert!(
+        nameless.contains("to a session that doesn't read"),
+        "a line that names no one wasn't said so: {nameless}"
+    );
+    let owing =
+        |to: &str| serde_json::json!({"since": NOW, "line": {"to": to, "text": "a\u{1b}b"}});
+    assert_eq!(
+        as_owed(owing("HUBAAA")),
+        Ok(owed("a b", NOW)),
+        "a line owed read back wasn't cleaned as a new line is"
+    );
+    for to in ["", "HUB AAA", "HUB\nAAA", "HÜBAAA"] {
+        let got = as_owed(owing(to));
+        assert!(
+            got.as_ref()
+                .is_err_and(|why| why.ends_with("that is no address")),
+            "a line owed to {to:?}, which is no address, was kept: {got:?}"
+        );
+    }
+}
+
+// A state kept with a line owed in an earlier form, a bare line, reads
+// with that line left out and the rest as kept: set aside whole, every
+// standing spell would be said again.
+#[test]
+fn a_line_owed_in_a_form_that_doesnt_read_is_left_out_and_the_state_kept() {
+    let folder = tempfile::tempdir().expect("a folder for the state");
+    let kept_at = folder.path().join(KEPT);
+    let mixed = format!(
+        "{{\"many_asks\": true, \"unsent\": [{{\"to\": \"HUBAAA\", \"text\": \"bare\"}}, 7, \
+         {{\"since\": {NOW}, \"line\": {{\"to\": \"HUBAAA\", \"text\": \"whole\"}}}}]}}"
+    );
+    for (text, wanted, what) in [
+        (
+            mixed.as_str(),
+            vec![owed("whole", NOW)],
+            "a bare line and a number among them",
+        ),
+        (
+            "{\"many_asks\": true, \"unsent\": \"none\"}",
+            Vec::new(),
+            "no list at all",
+        ),
+    ] {
+        fs::write(&kept_at, text).expect("a state kept");
+        let state = kept(&kept_at, false);
+        assert!(
+            state
+                .as_ref()
+                .is_ok_and(|state| state.many_asks && state.unsent == wanted),
+            "a state whose lines owed held {what} didn't read with the rest kept: {:?}",
+            state.ok()
+        );
+    }
+}

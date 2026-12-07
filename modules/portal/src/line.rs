@@ -8,8 +8,9 @@
 //! need him, where this one stands among them, and the chord that opens
 //! the next, while any does. Once the keys are the window's it is the
 //! one bar on the sunken shade: the mode at the left, as his editor
-//! names one, with how much is selected or which match the cursor is
-//! on and how far back the cell is scrolled, and at the right
+//! names one, with how far back the cell is scrolled, and at the
+//! right, muted and before all else there as his editor's line has
+//! them, how much is selected or which match the cursor is on, then
 //! how many others need him and how many are stuck. It says nothing
 //! the desktop says (docs/design.md, One Home for Each Fact).
 //!
@@ -17,12 +18,14 @@
 //! trace: the chord to Normal and how far back the cell is scrolled,
 //! then at rest the chord to the next, then the counts' words (their
 //! marks and numbers stay), then the stuck count. The count that needs
-//! him goes last of all, and the mode never: words in the counts'
-//! place, a note or a node gone silent, give way as the counts do, to
-//! their fewest words and then whole, and are never drawn over what's
-//! at their left. A note with no room even so leaves the line as it
-//! reads with none, and a note at rest has the line to itself: the one
-//! said there names the chord to Normal in its own words.
+//! him goes last of the counts, then which match or how much is
+//! selected, which outlasts them as it's what he asked for last, and
+//! the mode never: words in the counts' place, a note or a node gone
+//! silent, give way as the counts do, to their fewest words and then
+//! whole, and are never drawn over what's at their left. A note with
+//! no room even so leaves the line as it reads with none, and a note
+//! at rest has the line to itself: the one said there names the chord
+//! to Normal in its own words.
 //!
 //! Long because what gives way to what is tested here beside it, a
 //! width of window at a time.
@@ -194,36 +197,34 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             return spans;
         }
     }
-    let found = says.found.filter(|_| says.mode == Mode::Normal);
-    if let Some(Place { nth, of }) = found {
-        // Past the most that's counted the total says so, as his
-        // editor's line does: "3 of 1000+".
-        let more = if of > MOST { "+" } else { "" };
-        let words = format!(" {nth} of {of}{more}");
-        spans.push((words, Style::inked(theme.ink("text"))));
-    }
-    // While he selects the line says how much, and no match's place:
-    // his editor's says one or the other.
-    let picked = says
-        .picked
-        .filter(|_| matches!(says.mode, Mode::Selecting(_)));
-    if let Some(picked) = picked {
-        let words = format!(" {}", picked.said());
-        spans.push((words, Style::inked(theme.ink("text"))));
-    }
     if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
-        // A square of nothing parts it from the mode before it, and
-        // the line's separator from a place said before it.
-        let placed = found.is_some() || picked.is_some();
-        let parted = match (placed, spans.is_empty()) {
-            (true, _) => separator(theme),
-            (false, true) => String::new(),
-            (false, false) => " ".to_owned(),
-        };
+        // A square of nothing parts it from the mode before it.
+        let parted = if spans.is_empty() { "" } else { " " };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
     }
     spans
+}
+
+/// Where he is in what he's doing, which his editor's line says at its
+/// right, muted and before all else there: which match Normal's cursor
+/// is on of all a search found, "2 of 17", or while he selects how
+/// much, "3 lines". It's one or the other, as his editor's is, and
+/// nothing where the keys go elsewhere: the finder's list is another
+/// list than the one the search went through.
+fn placed(says: &Says, theme: &Theme) -> Option<Span> {
+    let words = match says.mode {
+        Mode::Normal => {
+            let Place { nth, of } = says.found?;
+            // Past the most that's counted the total says so, as his
+            // editor's line does: "3 of 1000+".
+            let more = if of > MOST { "+" } else { "" };
+            format!("{nth} of {of}{more}")
+        }
+        Mode::Selecting(_) => says.picked?.said(),
+        _ => return None,
+    };
+    Some((words, Style::inked(theme.ink("muted"))))
 }
 
 /// What the right side counts of one standing. With its words it counts
@@ -275,7 +276,24 @@ fn at_rest(says: &Says, theme: &Theme, needs: usize, given: Given) -> Vec<Span> 
     spans
 }
 
+/// The right side: where he is, then what's told of the cells, the
+/// line's separator between them where both are said.
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
+    let told = told(says, theme, given);
+    let Some(place) = placed(says, theme) else {
+        return told;
+    };
+    let mut spans = vec![place];
+    if !told.is_empty() {
+        spans.push((separator(theme), Style::inked(theme.ink("muted"))));
+        spans.extend(told);
+    }
+    spans
+}
+
+/// What the right side tells of the cells: the counts, or the words in
+/// their place, a note for the moment or a node gone silent.
+fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
     let bare = given.steps >= STEPS;
@@ -378,18 +396,18 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     let (left, right) = sides(given);
     let taken = spans_width(&left) + if left.is_empty() { 0 } else { GAP };
     let free = room.saturating_sub(taken);
-    let right = held_to(right, free);
+    let whole = held_to(right, free);
     // A command line's note may be the name of the cell Tab wrote on
     // it by its address: cut short it still says which cell that is,
     // where nothing would leave the address alone to choose by.
-    if right.is_empty()
+    if whole.is_empty()
         && free >= LEAST
         && let (Mode::Command(_), Some([said, ..])) = (says.mode, says.note)
     {
         let muted = Style::inked(theme.ink("muted"));
         return (left, vec![(cut(said, free), muted)]);
     }
-    if right.is_empty() && says.note.is_some() {
+    if whole.is_empty() && says.note.is_some() {
         // A note with no room to be said takes nothing's place: the
         // line says what it would with none.
         let unsaid = Says {
@@ -398,7 +416,13 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         return fitted(&unsaid, theme, room);
     }
-    (left, right)
+    if whole.is_empty() {
+        // Where he is outlasts the counts: it answers the key he
+        // pressed last, and the counts are said again once there's room.
+        let place = placed(says, theme).into_iter().collect();
+        return (left, held_to(place, free));
+    }
+    (left, whole)
 }
 
 /// The right side in the room the left leaves it: whole, or not at all,
@@ -855,10 +879,27 @@ mod tests {
             found: Some(Place { nth: 2, of: 17 }),
             ..standing_on(Standing::Quiet)
         };
-        assert_eq!(parted(&at(60, &says)).0, "NOR 2 of 17");
-        // How far back follows it, parted as the line parts things.
+        // It's at the right, before the counts, as his editor's line
+        // has it before its diagnostics, and the mode stands alone.
+        assert_eq!(
+            parted(&at(60, &says)),
+            ("NOR", "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck")
+        );
+        // How far back still follows the mode, a square from it.
         let back = Says { back: 40, ..says };
-        assert_eq!(parted(&at(60, &back)).0, "NOR 2 of 17 \u{b7} 40 lines back");
+        assert_eq!(
+            parted(&at(60, &back)),
+            (
+                "NOR 40 lines back",
+                "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck"
+            )
+        );
+        // With nothing told of the cells it stands alone, at the edge.
+        let alone = Says {
+            wanting: Some((0, 0)),
+            ..says
+        };
+        assert_eq!(at(20, &alone), format!(" NOR{}2 of 17", " ".repeat(8)));
         // Past the most that's counted the total says there are more.
         let many = Says {
             found: Some(Place {
@@ -867,7 +908,11 @@ mod tests {
             }),
             ..says
         };
-        assert_eq!(parted(&at(60, &many)).0, "NOR 3 of 1000+");
+        assert!(
+            parted(&at(60, &many)).1.starts_with("3 of 1000+ \u{b7} "),
+            "a total past the most counted: {:?}",
+            at(60, &many)
+        );
         // Only Normal says it: the finder's line is over another list.
         let under = Says {
             mode: Mode::Finder,
@@ -879,7 +924,81 @@ mod tests {
             mode: Mode::List,
             ..says
         };
-        assert_eq!(parted(&at(60, &list)).0, "NOR");
+        assert_eq!(
+            parted(&at(60, &list)),
+            ("NOR", "W 7 need you \u{b7} ! 2 stuck")
+        );
+    }
+
+    #[test]
+    fn where_he_is_is_said_muted_as_his_editor_s_line_says_it() {
+        let muted = Color::DarkGrey;
+        let theme = Theme::of(&[("muted", muted), ("text", Color::White)], &[]);
+        let inks = |says: &Says, words: &str| {
+            let mut frame = Frame::new(60, 1);
+            draw(&mut frame, 0, says, &theme);
+            let row = frame.row_text(0);
+            let from = row.find(words).expect("the words are on the line");
+            let from = u16::try_from(from).expect("a column of the line");
+            let wide = u16::try_from(words.len()).expect("a few words");
+            (from..from + wide)
+                .map(|column| frame.get(column, 0).style.ink)
+                .collect::<Vec<_>>()
+        };
+        let found = Says {
+            found: Some(Place { nth: 2, of: 17 }),
+            ..standing_on(Standing::Quiet)
+        };
+        assert_eq!(inks(&found, "2 of 17"), [muted; 7]);
+        // The counts after it keep the ink they're said in.
+        assert_eq!(inks(&found, "7 need you"), [Color::White; 10]);
+        let picked = Says {
+            mode: Mode::Selecting(Selects::Lines),
+            picked: Some(Picked::Lines(3)),
+            ..standing_on(Standing::Quiet)
+        };
+        assert_eq!(inks(&picked, "3 lines"), [muted; 7]);
+    }
+
+    #[test]
+    fn where_he_is_outlasts_the_counts_as_the_window_narrows() {
+        let says = Says {
+            back: 40,
+            found: Some(Place { nth: 2, of: 17 }),
+            ..standing_on(Standing::Moving)
+        };
+        let narrowing = [60, 45, 30, 22, 16, 10].map(|columns| at(columns, &says));
+        assert_eq!(
+            narrowing.each_ref().map(|line| parted(line)),
+            [
+                (
+                    "NOR 40 lines back",
+                    "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck"
+                ),
+                ("NOR", "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck"),
+                ("NOR", "2 of 17 \u{b7} W 7 \u{b7} ! 2"),
+                ("NOR", "2 of 17 \u{b7} W 7"),
+                ("NOR", "2 of 17"),
+                ("NOR", ""),
+            ]
+        );
+        // A note in the counts' place gives way before it too, and the
+        // line then reads as with no note.
+        let stray = ["x not here".to_owned(), "i types".to_owned()];
+        let noted = Says {
+            note: Some(&stray),
+            ..says
+        };
+        let narrowing = [50, 28, 22, 16].map(|columns| at(columns, &noted));
+        assert_eq!(
+            narrowing.each_ref().map(|line| parted(line)),
+            [
+                ("NOR", "2 of 17 \u{b7} x not here \u{b7} i types"),
+                ("NOR", "2 of 17 \u{b7} x not here"),
+                ("NOR", "2 of 17 \u{b7} W 7"),
+                ("NOR", "2 of 17"),
+            ]
+        );
     }
 
     #[test]
@@ -891,27 +1010,35 @@ mod tests {
             found: Some(Place { nth: 2, of: 17 }),
             ..standing_on(Standing::Quiet)
         };
-        assert_eq!(parted(&at(60, &says)).0, "V-L 3 lines");
+        assert_eq!(
+            parted(&at(60, &says)),
+            ("V-L", "3 lines \u{b7} W 7 need you \u{b7} ! 2 stuck")
+        );
         let letters = Says {
             mode: Mode::Selecting(Selects::Letters),
             picked: Some(Picked::Characters(5)),
             back: 40,
             ..says
         };
+        // How far back follows the mode, and after how much is selected
+        // the side is normal's: who needs him, and who is stuck.
         assert_eq!(
-            parted(&at(60, &letters)).0,
-            "VIS 5 characters \u{b7} 40 lines back"
+            parted(&at(60, &letters)),
+            (
+                "VIS 40 lines back",
+                "5 characters \u{b7} W 7 need you \u{b7} ! 2 stuck"
+            )
         );
-        // The other side is normal's: who needs him, and who is stuck.
-        assert_eq!(parted(&at(60, &letters)).1, parted(&at(60, &says)).1);
-        assert_eq!(parted(&at(60, &says)).1, "W 7 need you \u{b7} ! 2 stuck");
         // Normal says nothing of a selection it doesn't hold.
         let normal = Says {
             mode: Mode::Normal,
             found: None,
             ..says
         };
-        assert_eq!(parted(&at(60, &normal)).0, "NOR");
+        assert_eq!(
+            parted(&at(60, &normal)),
+            ("NOR", "W 7 need you \u{b7} ! 2 stuck")
+        );
     }
 
     #[test]
