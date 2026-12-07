@@ -95,11 +95,15 @@ pub fn help() -> Help {
                     "launcher find reviews",
                     "the rows typing reviews lists, the launcher left shut",
                 )
-                .argument("<word>...", "the words to type")
+                .argument(
+                    "<word>...",
+                    "the words to type; one starting with a hyphen goes after --",
+                )
                 .exit(Exit::NotFound, "the words found nothing")
+                .exit(Exit::Unavailable, "the desktop isn't answering")
                 .exit(
-                    Exit::Unavailable,
-                    "the desktop isn't answering, the launcher stayed open, or an answer hadn't come",
+                    Exit::TryAgain,
+                    "the launcher stayed open, or an answer hadn't come",
                 )
                 .exit(Exit::Bug, "the desktop answered oddly"),
         )

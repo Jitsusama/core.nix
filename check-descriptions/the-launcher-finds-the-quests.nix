@@ -1,6 +1,7 @@
 ''
   the launcher reads the open and ended quests the node serves, each with its own kind rather
-  than the node's, lists open ones driving first, finds finished ones and ids, opens pi on one
+  than the node's, lists open ones driving first, finds finished ones and ids, lets go of the
+  answer it found and the words it still asked when told its search rests, opens pi on one
   in the folder the harness names or goes to its session, offers the machines the node places on,
   each saying how it stands as Machines does, makes a quest's row told while it's open elsewhere
   ahead of the step back, after a frame, and one told while already there once its sources have

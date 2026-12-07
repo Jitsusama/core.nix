@@ -412,6 +412,8 @@ def test_a_walk_from_outside_the_launcher_reaches_no_entry(shell: Shell) -> None
     # What typing an entry's name finds with the launcher open is the entry; from outside, none.
     for typed in ["github", "bank card"]:
         found = json.loads(shell.as_account(f"{walk} found {shlex.quote(typed)}"))
+        # An open launcher is asked nothing, which would find no entry whatever it holds.
+        assert found.get("open") is not True, f"typing {typed} was asked of an open list: {found}"
         names = [row["name"] for row in found["rows"]]
         assert "GitHub" not in names, f"typing {typed} from outside found an entry: {found}"
         assert "Bank Card" not in names, f"typing {typed} from outside found an entry: {found}"

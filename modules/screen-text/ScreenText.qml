@@ -46,6 +46,8 @@ Provider {
     function findingStill(letters) {
         return Taken.searching(letters);
     }
+    // Said coming as Capture's, whose Recent its answer adds rows to.
+    findingFor: Words.of("capture").name
 
     // The launcher closing lets Taken's connection go, so none is held at
     // rest; the next search opens it again.

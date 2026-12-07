@@ -1384,8 +1384,10 @@ Scope {
     // no closing follows it to end their searches, so an answer taken for
     // its words would stand at the next opening for what's typed on from
     // them (ReadyRows.qml's ended). They're ended a moment after it last
-    // asked, long past the 150 ms it asks again in while an answer is
-    // coming, or as the launcher opens, whichever is first.
+    // asked, long past the 300 ms and a qs start it asks again in while
+    // an answer is coming, or as the launcher opens, whichever is first.
+    // One that fires between two asks of the same find costs that find a
+    // search asked again, never a wrong row.
     Timer {
         id: foundResting
 
@@ -2296,11 +2298,21 @@ Scope {
         const best = typedWords.length === 0 ? [] : gathering(letters);
         listsTook = took;
         // Asked as gathering asks, of two letters or more: the collections
-        // whose answer is still on its way, by name, so whoever asked can
-        // say what it waited on.
+        // whose answer is still on its way, so whoever asked can say what
+        // it waited on. Only those gathering asks here, and a source that
+        // is no collection, which one of them reads through, as Capture
+        // reads screen text: one found only in its own place, as Emoji,
+        // adds no row here, and its daemon answering late would hold a
+        // find of nothing until it gave up, then say more may be found.
+        // Each once, by the name the launcher shows it by (findingFor,
+        // else its title), its provider's only where it has neither.
+        const gathered = source => !source.collection
+            || source.collection.searched !== false || typeof source.gathers === "function";
         const coming = letters.replace(/\s+/g, "").length < 2 ? []
-            : sources.filter(source => source.findingStill?.(letters) === true)
-                .map(source => String(source.settings?.name ?? ""));
+            : Array.from(new Set(sources
+                .filter(source => gathered(source) && source.findingStill?.(letters) === true)
+                .map(source => String(source.findingFor || source.collection?.title
+                    || source.settings?.name || ""))));
         const { learned, latched, ordered } = orderedOf(found, best, letters, pickedOften);
         const made = ordered.map(f => Member.copied(f.choice, {
             byWord: f.byWord === true,

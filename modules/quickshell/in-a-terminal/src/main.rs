@@ -42,9 +42,11 @@
 //! coming. An option it doesn't take is refused, so a word starting with
 //! a hyphen goes after `--`. The launcher open, nothing is asked of it, since asking would
 //! search its list again under the cursor: it waits those seconds for it
-//! to shut, then exits 69. A collection that still hasn't answered by
-//! then is named on stderr beside what was found, or, nothing found, it
-//! exits 69 too, never as a miss. Finding nothing, it exits 66.
+//! to shut, then exits 75, not now. A collection that still hasn't
+//! answered by then is named on stderr beside what was found, or,
+//! nothing found, it exits 75 too, never as a miss: the desktop is there
+//! and the same words asked again may find rows, which 69 never says.
+//! Finding nothing, it exits 66.
 //!
 //! For the shell: `launcher completion zsh` writes zsh's completion, and
 //! `launcher names [step ...]` the rows a place holds as it offers them.
@@ -130,8 +132,11 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
             let shown = found(&qs(), &typed, words)?;
             // Said beside the rows, on stderr, so a list that may be short
             // never reads as whole and a script's stdout holds rows alone.
+            // Its names are the desktop's and its words are argv's, so
+            // nothing in it that moves a terminal's cursor is written.
             if let Some(said) = awaited(&shown, &typed, words) {
-                let _ = writeln!(io::stderr(), "{said}");
+                let plain: String = said.chars().filter(|one| !one.is_control()).collect();
+                let _ = writeln!(io::stderr(), "{plain}");
             }
             let out = if json {
                 format!(
@@ -180,7 +185,7 @@ fn found(qs: &str, typed: &str, words: &Words) -> Result<Value, Failure> {
     // Still open once it was waited for, the launcher was asked nothing,
     // which is no miss: the words may find rows once it's shut.
     if shown.get("open").and_then(Value::as_bool) == Some(true) {
-        return Err(Failure::new(Exit::Unavailable, words.launcher_open()));
+        return Err(Failure::new(Exit::TryAgain, words.launcher_open()));
     }
     // Only an answer listing rows says what was found: one this program
     // doesn't know, as a failure's or a newer desktop's word, read as no
@@ -193,7 +198,7 @@ fn found(qs: &str, typed: &str, words: &Words) -> Result<Value, Failure> {
     // miss either: its rows may be the ones the words find.
     if rows.is_empty() {
         return Err(match awaited(&shown, typed, words) {
-            Some(said) => Failure::new(Exit::Unavailable, said),
+            Some(said) => Failure::new(Exit::TryAgain, said),
             None => Failure::new(Exit::NotFound, words.unfound(typed)),
         });
     }
@@ -515,7 +520,7 @@ mod tests {
             "strangeFound": "an answer it doesn't know"}}));
         let open = found(&asking::stand_in::qs("found-open"), "reviews", &said)
             .expect_err("an open launcher was asked nothing");
-        assert_eq!(open.exit, Exit::Unavailable);
+        assert_eq!(open.exit, Exit::TryAgain);
         assert_eq!(open.what, "the launcher is open");
         for odd in ["failed", "strange"] {
             let strange = found(&asking::stand_in::qs(odd), "reviews", &said)
@@ -531,7 +536,7 @@ mod tests {
             "findAwaits": "{names} hadn't answered yet \u{b7} typing {words} may find more"}}));
         let awaiting = found(&asking::stand_in::qs("found-awaiting"), "tada", &said)
             .expect_err("nothing found with an answer still coming is no list");
-        assert_eq!(awaiting.exit, Exit::Unavailable);
+        assert_eq!(awaiting.exit, Exit::TryAgain);
         assert_eq!(
             awaiting.what,
             "Emoji, Quests hadn't answered yet \u{b7} typing tada may find more"

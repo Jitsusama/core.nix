@@ -207,6 +207,10 @@ Scope {
     function findingStill(letters) {
         return awaits(letters) === true || (searchedThrough?.asking ?? "") !== "";
     }
+    // The name a find says its answer is coming by, for a source that is
+    // no collection and so has no title: the collection its answer adds
+    // rows to, as the launcher names it. None, for a collection.
+    property string findingFor: ""
     // Lets go of what a search left it holding, as the launcher closing
     // does, for a search no closing follows: a terminal's `launcher find`
     // (Launcher.qml's foundResting). Nothing, for one that holds nothing

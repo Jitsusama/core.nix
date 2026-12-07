@@ -1030,6 +1030,22 @@ ShellRoot {
                 `${theQuests.tally.rows - root.counted} rows`);
             expect("counted again", theQuests.counted() === "3 open, 1 driving",
                 theQuests.counted());
+            // A terminal's find is followed by no closing, so the launcher
+            // tells each collection to let go itself (searchRests): the
+            // answer held goes, and one still asked is no longer awaited.
+            const held = theQuests.searchedThrough.searchState();
+            expect("the answer found is held until it's let go",
+                held.foundWords === "retune banner", JSON.stringify(held));
+            root.pending = null;
+            theQuests.search("banner");
+            expect("words asked afresh are still asked",
+                theQuests.searchedThrough.searchState().asking === "banner",
+                JSON.stringify(theQuests.searchedThrough.searchState()));
+            theQuests.searchRests();
+            const rested = theQuests.searchedThrough.searchState();
+            expect("told to rest, it lets go of what it found and what it asked",
+                rested.foundWords === null && rested.asking === ""
+                && rested.ended === held.ended + 1, JSON.stringify(rested));
             Qt.callLater(root.movedCases);
         } catch (error) {
             fail(error.message);

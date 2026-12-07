@@ -43,16 +43,20 @@ SIDE = "asked of you \u00b7 no cell has this"
 # A notice by a word nothing else here is named by, which only the notices daemon's search
 # finds once it's gone from the screen.
 NOTICE = "Pratincole"
+# The collection past notices are found in, as the launcher names it.
+NOTICES = "Notices"
 # Words the open list in a case isn't typed with, which find one review with it shut, so
 # an open launcher searched for a terminal would tell of a row.
 OTHER = "review tern"
 POLL = 0.1
-# How the terminal's launcher exits on words that find nothing, and on a launcher left open.
+# How the terminal's launcher exits on words that find nothing, and on a launcher left open
+# or an answer that hadn't come, each of which may find rows asked again.
 NOT_FOUND = 66
-UNAVAILABLE = 69
+TRY_AGAIN = 75
 # Longer than a daemon takes to answer a search, so an answer that would search an open list
-# again has come.
-ANSWERED = 0.5
+# again has come, and longer than the moment after a find in which its searches are let go
+# (Launcher.qml's foundResting), so a find that armed it over an open list has let them go.
+RESTED = 2.5
 
 
 # The shell, started once for the file's cases, and the launcher closed after each.
@@ -138,8 +142,12 @@ def search_of(shell: Shell, place: str) -> Json:
 
 
 def searches_ended(shell: Shell) -> int:
-    """Give how many times Emoji's search was ended, as each collection's is let go."""
-    return int(search_of(shell, "emoji")["ended"])
+    """Give how many times Quests' search was ended, as each collection's is let go.
+
+    Quests is one a find gathers from and a closing ends; no daemon serves it here, so the
+    count says only that it was told to let go, and tests/quests.qml sees what it held go.
+    """
+    return int(search_of(shell, "quests")["ended"])
 
 
 def test_typing_reviews_from_a_terminal_finds_each_review_caught(shell: Shell) -> None:
@@ -220,21 +228,34 @@ def test_what_was_picked_orders_what_a_terminal_is_told_before_any_opening(shell
 
 
 def test_a_collections_best_is_said_coming_until_its_daemon_answers(shell: Shell) -> None:
-    """A first ask says a notice's answer is coming, the next has it, and searches are let go.
+    """While its daemon hasn't answered a notice is said coming, then found, and searches rest.
 
     A collection a daemon searches answers its first ask with what stood before the answer,
     so a find that asked once listed no notice and said it had read everything; the launcher
-    in a terminal asks again only while it's told an answer is coming. No closing follows a
-    find, so each collection is told to let go of what it searched a moment after, or as the
-    launcher next opens, as a closing tells it: Emoji counts each time it's told.
+    in a terminal asks again only while it's told an answer is coming. With the notices
+    daemon held, every ask says it's the notices' answer that's coming and lists no notice,
+    and the real launcher, its few seconds spent, exits as on an answer that hadn't come,
+    never as on a miss. No closing follows a find, so each collection is told to let go of
+    what it searched a moment after, or as the launcher next opens, as a closing tells it.
     """
     with shell.told(f"shows card {NOTICE}"):
         shell.as_account(f"notify-send --expire-time=1000 {NOTICE} 'a notice to find'")
     shell.notices_gone()
-    first = found(shell, NOTICE.lower())
-    assert NOTICE in names(first) or (first["reading"] and first["awaits"]), (
-        f"asked once, a terminal was told neither the notice nor that it was coming: {first}"
-    )
+    with launcher_on_niri.notices_stopped():
+        held = found(shell, NOTICE.lower())
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+        # Another collection's first answer may still be on its way for a moment too.
+        while held["awaits"] != [NOTICES]:
+            assert NOTICES in held["awaits"], (
+                f"its daemon held, the notices' answer wasn't said coming: {held}"
+            )
+            assert time.monotonic() < deadline, f"more than the notices stayed awaited: {held}"
+            time.sleep(POLL)
+            held = found(shell, NOTICE.lower())
+        assert held["reading"], f"an answer awaited wasn't said still being read: {held}"
+        assert NOTICE not in names(held), f"a notice was found with its daemon held: {held}"
+        status, printed = launcher(shell, "find", NOTICE.lower())
+        assert status == TRY_AGAIN, f"its answer never coming, find exited {status}: {printed}"
     told = settled(shell, NOTICE.lower())
     assert NOTICE in names(told), f"the notices' answer came and it still isn't found: {told}"
     assert told["awaits"] == [], f"settled, a terminal was told an answer is coming: {told}"
@@ -260,7 +281,7 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
     A collection a daemon searches tells the launcher once its answer comes, whoever asked,
     and an open launcher then searched what's typed afresh, its selection back on the first
     row under Joel's Return. So an open launcher is asked nothing, and says it's open; the
-    real launcher waits a few seconds for it to shut, then exits as a desktop not answering.
+    real launcher waits a few seconds for it to shut, then exits as on a thing to ask again.
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
@@ -271,13 +292,14 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
     shell.down_to(max(TERN, GODWIT, key=rows.index))
     before = shell.showing()
     searches = launcher_on_niri.searched(shell)
+    ended = searches_ended(shell)
     told = found(shell, OTHER)
     assert told["open"] is True, f"an open launcher didn't say it's open: {told}"
     assert told["reading"] is True, f"an open launcher didn't say to ask again: {told}"
     assert told["rows"] == [], f"an open launcher was searched for a terminal: {told}"
     status, printed = launcher(shell, "find", *OTHER.split())
-    assert status == UNAVAILABLE, f"over an open launcher, find exited {status}: {printed}"
-    time.sleep(ANSWERED)
+    assert status == TRY_AGAIN, f"over an open launcher, find exited {status}: {printed}"
+    time.sleep(RESTED)
     after = shell.showing()
     assert after["rows"] == before["rows"], f"asking over an open list changed it: {after}"
     assert after["selected"]["name"] == before["selected"]["name"], (
@@ -285,6 +307,35 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
     )
     assert after["typed"] == "reviews", f"asking over an open list changed what's typed: {after}"
     assert launcher_on_niri.searched(shell) == searches, "asking searched the open list again"
+    assert searches_ended(shell) == ended, "asking let go of what the open list had searched"
+    shell.close_launcher()
+
+
+def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
+    """Asked between the chord and its first frame, the launcher says it's open and searches none.
+
+    Its card takes Joel's keys before it says it's open, so a find let through then would
+    gather, and the opening that follows would let go of the search his first letters had
+    just asked. Niri is held so no frame comes and the opening stands for the ask.
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+    with launcher_on_niri.niri_held():
+        shell.as_account(shell.ipc("toggle"))
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+        shown = shell.showing()
+        while not shown["opening"]:
+            assert not shown["open"], "the launcher opened with niri held, so nothing was opening"
+            assert time.monotonic() < deadline, f"the launcher never began opening: {shown}"
+            time.sleep(POLL)
+            shown = shell.showing()
+        told = found(shell, "reviews")
+        still = shell.showing()
+        assert still["opening"], f"it was opening no longer once the ask came: {still}"
+        assert not still["open"], f"it opened before the ask came: {still}"
+        assert told["open"] is True, f"a launcher still opening didn't say it's open: {told}"
+        assert told["rows"] == [], f"a launcher still opening was searched: {told}"
+    shell.launcher_ready()
     shell.close_launcher()
 
 
