@@ -252,7 +252,7 @@ fn bases_lock(stand_in: &StandIn) -> fs::File {
 }
 
 /// Whether `came` within the ten seconds a stand-in waits for its own.
-fn came_to_pass(came: impl Fn() -> bool) -> bool {
+pub(super) fn came_to_pass(came: impl Fn() -> bool) -> bool {
     (0..200).any(|_| {
         // Polls: any looks again each 50 ms.
         std::thread::sleep(Duration::from_millis(50));
