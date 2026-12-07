@@ -1472,7 +1472,7 @@ fn unsaid_of(machines: usize, unsaid: &[(&str, &[Lacks])]) -> Pack {
 // named every machine and what it lacked, one after the other, so 34
 // that lacked the same thing were one line of 2,634 characters with no
 // count. Those that lack the same are counted, three of them named,
-// and what makes a machine say its runs in hand is said once.
+// and each way runs in hand stay unsaid is said once.
 #[test]
 fn many_that_lack_the_same_are_counted_with_three_named() {
     use super::super::Lacks;
@@ -1512,8 +1512,7 @@ fn many_that_lack_the_same_are_counted_with_three_named() {
 // The same line: machines are counted together only where they lack
 // the very same things, the most of them first and those as many in
 // the order they were weighed; each thing lacked is said of them all,
-// and what makes a machine say its runs in hand only where one lacks
-// them.
+// and each way runs in hand stay unsaid only where one lacks them.
 #[test]
 fn machines_are_counted_by_what_they_lack_the_most_first() {
     use super::super::Lacks;
