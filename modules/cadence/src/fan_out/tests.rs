@@ -1,7 +1,7 @@
 //! The scene the signal's cases are read against: a lead, a hub under
 //! it, and sessions placed each way one can sit under a lead. The cases
-//! themselves are in tests/said.rs, tests/copied.rs, tests/queued.rs
-//! and tests/ran.rs.
+//! themselves are in tests/said.rs, tests/copied.rs, tests/queued.rs,
+//! tests/ran.rs and tests/held.rs.
 
 use std::collections::BTreeMap;
 
@@ -9,6 +9,7 @@ use super::led::{Session, led};
 use super::*;
 
 mod copied;
+mod held;
 mod queued;
 mod ran;
 mod said;
