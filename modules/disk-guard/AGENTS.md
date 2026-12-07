@@ -372,14 +372,28 @@ or launchd, and [`home.nix`][2] the account's.
   shape name no path at all. The journal is read for what was begun
   as its tail is, a byte that isn't UTF-8 costing its own line at
   most, as a line a power cut tore can end inside a character. The
-  status file tells such a path as the text alone, wherever it names
-  one: a thing cleared, a holder or a disk. The files the guard
+  status file tells such a path as the text alone where nothing
+  reads it back: a thing cleared, a disk, a frozen writer's disk. A
+  holder is read back, by `disk-guard status` to mark what's kept
+  and by the desktop to keep or clear it, so it tells its bytes too,
+  as `path_raw` beside `path`: read by the text alone it is another
+  folder's name, and a keep or a clear meant for it lands on a
+  sibling so named or on nothing. The command line takes such a
+  folder by its name wherever it reads a path; the shared argument
+  reader refuses an argument that isn't UTF-8, so the guard hands it
+  the kept form and reads it back where a path is meant, and any
+  other word so given is refused as it was. The files the guard
   reads again keep it exactly, as a NUL, which no path holds, then
   its bytes with each that isn't text, and each `%`, as `%` and two
   hex digits, and a path that is UTF-8 as it always was: its memory,
   what uses each source, its answers, the ledger, the keeps, an ask
   to clear and the survey kept for `plan` (`src/state/paths.rs`). A
-  guard from before reads such a key as a path that names nothing.
+  guard from before reads such a key as a path that names nothing,
+  so after a rollback to one a keep or a scratch folder's last open
+  made for such a folder protects it no longer, with no word. A
+  text opened by a NUL that the guard never wrote, as only a hand
+  could leave, is read as the path it spells, which names nothing,
+  rather than as the path another text keeps.
   The sizes and the marks' targets leave such a path out, which
   costs a walk. Serde refuses such a
   path: the journal's line panicked on it, stopping the guard at

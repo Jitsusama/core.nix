@@ -60,6 +60,7 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed: Option<LastPass>,
     /// The writers frozen now, for the desktop to offer to thaw.
+    #[serde(serialize_with = "crate::writers::told")]
     pub frozen: Vec<crate::writers::Frozen>,
     /// Who wrote most of the last minute's writes, while a disk is below
     /// healthy and one process did.

@@ -9,10 +9,15 @@
 //! is kept as a NUL, which no path holds, and then its bytes, each that
 //! isn't text, and each `%`, as `%` and two hex digits: it reads back to
 //! the byte, a person still reads most of it, and a guard from before
-//! this reads it as a path that names nothing. A file only told, as the
-//! status is, shows text alone ([`shown`]).
+//! this reads it as a path that names nothing, so what it protected
+//! there, a keep or a scratch folder's last open, protects nothing
+//! under that guard. A file only told, as the status is of its disks,
+//! shows text alone ([`shown`]). The status's holders are read back,
+//! by the command line to mark them and by the desktop to act on
+//! them, so each tells its bytes beside its text ([`told`]).
 
-use serde::{Deserialize, Deserializer, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fmt::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -43,14 +48,17 @@ pub fn text(path: &Path) -> String {
     kept
 }
 
-/// The path `text` keeps, as [`text`] wrote it. A `%` no two hex digits
-/// follow, as only a hand could leave, stands for itself.
-pub fn path(text: &str) -> PathBuf {
-    let Some(kept) = text.strip_prefix(ODD) else {
-        return PathBuf::from(text);
+/// The path `kept` keeps, as [`text`] wrote it. A text opened by a NUL
+/// that [`text`] never wrote, as only a hand could leave, is the path
+/// it spells, NUL and all, which names nothing: read as bytes it would
+/// be the path another text keeps, and of two keys of a map so read
+/// the later took the earlier's place with no word.
+pub fn path(kept: &str) -> PathBuf {
+    let Some(odd) = kept.strip_prefix(ODD) else {
+        return PathBuf::from(kept);
     };
-    let mut bytes = Vec::with_capacity(kept.len());
-    let mut left = kept.as_bytes();
+    let mut bytes = Vec::with_capacity(odd.len());
+    let mut left = odd.as_bytes();
     while let [first, rest @ ..] = left {
         let escaped = (*first == b'%')
             .then(|| rest.split_at_checked(2))
@@ -63,13 +71,58 @@ pub fn path(text: &str) -> PathBuf {
         bytes.push(byte);
         left = after;
     }
-    PathBuf::from(OsString::from_vec(bytes))
+    let read = PathBuf::from(OsString::from_vec(bytes));
+    if text(&read) == kept {
+        read
+    } else {
+        PathBuf::from(kept)
+    }
 }
 
-/// A path as text alone, with U+FFFD where it isn't UTF-8, for a file
-/// people and the desktop read and the guard never reads a path back from.
+/// A path as text alone, with U+FFFD where it isn't UTF-8, where a file
+/// people and the desktop read names a path nothing reads back from it.
 pub fn shown<S: Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(&path.to_string_lossy())
+}
+
+/// A path a file tells and is read back for, flattened into the record
+/// naming it: `path` its text, as [`shown`] tells it, and, only where it
+/// isn't UTF-8, `path_raw` its bytes beside it, as a journal's line
+/// holds them. Read back by the text alone it is another folder's name,
+/// a replacement character where the byte was.
+pub mod told {
+    use super::{Cow, Deserialize, Deserializer, OsStrExt, OsString, OsStringExt};
+    use super::{Path, PathBuf, Serialize, Serializer};
+
+    #[derive(Serialize)]
+    struct Told<'a> {
+        path: Cow<'a, str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        path_raw: Option<&'a [u8]>,
+    }
+
+    #[derive(Deserialize)]
+    struct Read {
+        path: String,
+        #[serde(default)]
+        path_raw: Option<Vec<u8>>,
+    }
+
+    pub fn serialize<S: Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
+        let told = Told {
+            path: path.to_string_lossy(),
+            path_raw: path.to_str().is_none().then(|| path.as_os_str().as_bytes()),
+        };
+        told.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<PathBuf, D::Error> {
+        let read = Read::deserialize(deserializer)?;
+        Ok(match read.path_raw {
+            Some(bytes) => PathBuf::from(OsString::from_vec(bytes)),
+            None => PathBuf::from(read.path),
+        })
+    }
 }
 
 /// One path, kept exactly.
