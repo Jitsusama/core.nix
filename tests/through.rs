@@ -458,6 +458,82 @@ fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_lea
     );
 }
 
+// Round council-20261207T064420250-000068 (F1, F9, F18, F20; F6,
+// F23): a signal sent to the plain command itself ended it where it
+// stood, so the terminal it held raw stayed raw and the SSH it ran
+// went on with nothing waiting on it. Whoever lends the command its
+// terminal ends it so: a provider's program, a shell closing, a
+// person's `kill`. The signal is the join's to take, and the command
+// ends as a shell says one a signal ended, 128 and the signal.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_room_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_as_found() {
+    use rustix::termios::{InputModes, LocalModes, tcgetattr};
+    use std::os::fd::AsFd as _;
+    use std::time::{Duration, Instant};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, _) = stood(dir.path(), SKIFF);
+    // An SSH that says which process it is and then waits, as a join
+    // a person is working in does.
+    let pid = dir.path().join("ssh-pid");
+    let ssh = format!("echo $$ > '{}'\nexec sleep 600\n", pid.display());
+    program(dir.path(), "ssh", &ssh);
+    let cooked = LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
+    let steered = InputModes::IXON | InputModes::ICRNL;
+    let kill = |signal: &str, process: &str| {
+        Command::new("kill")
+            .args([signal, process])
+            .stderr(Stdio::null())
+            .status()
+            .expect("kill runs")
+            .success()
+    };
+    for (signal, ends) in [("-TERM", 143), ("-HUP", 129), ("-INT", 130)] {
+        let _ = fs::remove_file(&pid);
+        let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
+        let kept = pts
+            .as_fd()
+            .try_clone_to_owned()
+            .expect("the terminal, kept open");
+        let mut room = mycelium(dir.path(), &socket);
+        room.args(["attach", "--on", "tern", "5e55aaaa", "--through-here"]);
+        let mut room = pty_process::blocking::Command::from(room)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn(pts)
+            .expect("mycelium runs");
+        let by = Instant::now() + Duration::from_secs(30);
+        let join = loop {
+            let said = fs::read_to_string(&pid).unwrap_or_default();
+            if said.ends_with('\n') {
+                break said.trim().to_owned();
+            }
+            assert!(Instant::now() < by, "the join never started");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(
+            kill(signal, &room.id().to_string()),
+            "the room is signalled"
+        );
+        let ended = room.wait().expect("it ends");
+        let left = tcgetattr(&kept).expect("its modes");
+        // Read before anything is asserted, and the join ended here
+        // where the room left it, so a failure leaves none behind.
+        let went_on = kill("-0", &join);
+        let _ = kill("-KILL", &join);
+        assert_eq!(
+            ended.code(),
+            Some(ends),
+            "{signal}: the room ends as a shell says a join that signal ended"
+        );
+        assert!(!went_on, "{signal}: the join was ended and waited for");
+        assert!(
+            left.local_modes.contains(cooked) && left.input_modes.contains(steered),
+            "{signal}: the terminal is left as it was found: {left:?}"
+        );
+    }
+}
+
 // Round council-20261207T055706156-000066 (F6, F9, F17): no maker is
 // looked for on the plain path because no key can say its word, and
 // nothing held that: a pinned key saying it, the maker's own among
@@ -601,6 +677,71 @@ fn a_room_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
             && said.ends_with(", so no session on tern is opened through this machine now\n"),
         "it says where it asked: {said}"
     );
+}
+
+// Round council-20261207T064420250-000068 (F2): a socket named with
+// no folder has none to look at, so nothing was judged and whatever
+// answered there was asked: it is in the folder the command stands
+// in, which any account may have made. And the refusal carried the
+// words of the other asker, a link's dialled end, of where a node
+// keeps its folders (F7).
+#[test]
+fn a_room_asked_plainly_at_a_socket_named_with_no_folder_judges_the_one_it_stands_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_, asked) = stood(dir.path(), SKIFF);
+    let run = dir.path().join("run");
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).expect("open to others");
+
+    let ran = mycelium(dir.path(), Path::new("node.sock"))
+        .current_dir(&run)
+        .args(["attach", "--on", "tern", "5e55aaaa", "--through-here"])
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+
+    assert_eq!(ran.status.code(), Some(1), "nothing is opened: {said}");
+    assert!(
+        said.ends_with(
+            ": . is open to others, so what answers there isn't asked, so no session on tern \
+             is opened through this machine now\n"
+        ),
+        "it says the folder it stands in, and only what that keeps back: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("what it was asked").len(),
+        0,
+        "what answers there is asked nothing"
+    );
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+}
+
+// Round council-20261207T064420250-000068 (F7, F22): a folder of
+// another account's was said to be open to others, which names no
+// cure a login can act on: its own runtime folder isn't the one
+// looked in. The filesystem's root is another account's wherever a
+// test runs as no administrator.
+#[test]
+fn a_room_asked_plainly_in_another_accounts_folder_says_whose_it_is() {
+    use std::os::unix::fs::MetadataExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (..) = stood(dir.path(), SKIFF);
+    let (owner, this) = (
+        fs::metadata("/").expect("the root").uid(),
+        rustix::process::geteuid().as_raw(),
+    );
+    if owner == this {
+        return;
+    }
+
+    let (code, said) = asked_plainly(dir.path(), Path::new("/none.sock"), "5e55aaaa");
+
+    assert_eq!(code, Some(1), "nothing is opened: {said}");
+    let whose = format!(
+        ": / is account {owner}'s and not this one's ({this}), so what answers there isn't \
+         asked, so no session on tern is opened through this machine now\n"
+    );
+    assert!(said.ends_with(&whose), "it says whose it is: {said}");
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
 }
 
 // Round council-20261207T055706156-000066 (F21): a room of a build

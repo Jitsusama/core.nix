@@ -4846,26 +4846,37 @@ fn bound_where_it_serves(socket: &Path, former: Option<&Path>) -> io::Result<nod
 /// Checks that the folder `socket` is in is this account's alone, as a
 /// node's is made, so what answers there is its node: a login naming no
 /// runtime folder looks in the temporary one, where any account could
-/// stand a socket of its own. A folder that isn't there has no node.
-fn its_accounts_alone(socket: &Path) -> io::Result<()> {
+/// stand a socket of its own. A folder that isn't there has no node,
+/// and a socket named with no folder is in the one the command
+/// stands in, which is judged as any other (round
+/// council-20261207T064420250-000068, F2). A folder of another
+/// account's is said as that, apart from one of this account's that
+/// others may open (F7, F22), and `asked` ends the refusal with what
+/// was to be asked there, for the caller that says it.
+fn its_accounts_alone(socket: &Path, asked: &str) -> io::Result<()> {
     use std::os::unix::fs::MetadataExt as _;
 
-    let Some(folder) = socket.parent() else {
-        return Ok(());
+    let folder = match socket.parent() {
+        None => return Ok(()),
+        Some(folder) if folder.as_os_str().is_empty() => Path::new("."),
+        Some(folder) => folder,
+    };
+    let this = rustix::process::geteuid().as_raw();
+    let refused = |why: &dyn std::fmt::Display| {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!(
+                "{} {why}, so what answers there isn't asked{asked}",
+                folder.display()
+            ),
+        ))
     };
     match std::fs::metadata(folder) {
-        Ok(found)
-            if found.uid() != rustix::process::geteuid().as_raw() || found.mode() & 0o077 != 0 =>
-        {
-            Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                format!(
-                    "{} is open to others, so what answers there isn't asked where this \
-                     machine's node keeps its folders",
-                    folder.display()
-                ),
-            ))
-        }
+        Ok(found) if found.uid() != this => refused(&format_args!(
+            "is account {}'s and not this one's ({this})",
+            found.uid()
+        )),
+        Ok(found) if found.mode() & 0o077 != 0 => refused(&"is open to others"),
         Ok(_) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
@@ -4901,7 +4912,7 @@ fn kept_by_node(
     let until = std::time::Instant::now() + within;
     let mut node = loop {
         // Looked at each time: a folder that wasn't there may be by now.
-        its_accounts_alone(socket)?;
+        its_accounts_alone(socket, " where this machine's node keeps its folders")?;
         let left = until.saturating_duration_since(std::time::Instant::now());
         match Client::connect_within(socket, left.max(every)) {
             Err(error) if unserved(&error) && left > every => std::thread::sleep(every),
@@ -5494,7 +5505,10 @@ fn said_to_join(
 /// ([`its_accounts_alone`]): a provider's program may start the
 /// command with no runtime folder named, and the one looked in then
 /// is the temporary one, where any account could stand a socket
-/// (round council-20261207T055706156-000066, F22). What isn't said
+/// (round council-20261207T055706156-000066, F22). The folder is
+/// looked at before the socket is connected to, so what is connected
+/// to is judged too, by the account it runs as ([`stands_of`]). What
+/// isn't said
 /// is said with the socket asked, since the login a program gives
 /// may look somewhere its node doesn't serve.
 fn attach_through_here(
@@ -5508,8 +5522,9 @@ fn attach_through_here(
             "{why}, so no session on {machine} is opened through this machine now"
         ))
     };
-    its_accounts_alone(socket).map_err(|error| unopened(&error))?;
-    let stands = stands(socket).map_err(|(what, why)| {
+    its_accounts_alone(socket, "").map_err(|error| unopened(&error))?;
+    let this = rustix::process::geteuid().as_raw();
+    let stands = stands_of(socket, Some(this)).map_err(|(what, why)| {
         unopened(&format_args!(
             "this machine's node, asked at {}, didn't say {what} ({why})",
             socket.display()
@@ -5591,24 +5606,64 @@ fn join_through(words: &[String]) -> io::Result<ExitCode> {
 
 /// Runs `words`, which this machine's node says join a session on
 /// another machine, for the terminal a plain command was given
-/// ([`attach_through_here`]), and ends as they do, or as 1 where a
-/// signal ended them. The terminal is held raw while they run, as a
-/// key's is ([`join_through`]), and put back as it was found once
-/// they end, however they end: where a key's terminal is one sshd
-/// made for its client and goes with it, this may be a person's own,
-/// or one a provider's program lends the command and keeps, and left
-/// raw it would hear no Ctrl+C after (round
+/// ([`attach_through_here`]), and ends as they do, or as a shell says
+/// a signal that ended them: 128 and the signal, as the end that asked
+/// says its own join's ([`rejoin`]). The terminal is held raw while
+/// they run, as a key's is ([`join_through`]), and put back as it was
+/// found once they end, however they end: where a key's terminal is
+/// one sshd made for its client and goes with it, this may be a
+/// person's own, or one a provider's program lends the command and
+/// keeps, and left raw it would hear no Ctrl+C after (round
 /// council-20261207T055706156-000066, F2, F16). So the words are run
 /// and waited on here, where a key's are become.
+///
+/// A terminate, a hangup or an interrupt sent to this command while
+/// they run is handed on to them and waited out, since this command
+/// ending on it would leave the terminal raw and the words running
+/// with nothing to end them (round
+/// council-20261207T064420250-000068, F1, F9, F18, F20): whoever
+/// lent the terminal ends the command so. They are listened for from
+/// before the terminal is touched. A kill can't be heard, so one
+/// leaves both as before.
 fn join_plainly(words: &[String]) -> io::Result<ExitCode> {
+    use std::os::unix::process::ExitStatusExt as _;
+    use tokio::signal::unix::{SignalKind, signal};
     let [program, arguments @ ..] = words else {
         return Err(io::Error::other("the node gave no words to join it by"));
     };
-    let raw = Raw::held()?;
-    let ended = std::process::Command::new(program).args(arguments).status();
-    raw.put_back();
+    let ended = runtime()?.block_on(async {
+        let mut terminate = signal(SignalKind::terminate())?;
+        let mut hangup = signal(SignalKind::hangup())?;
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        let raw = Raw::held()?;
+        let ended = async {
+            let mut join = tokio::process::Command::new(program)
+                .args(arguments)
+                .spawn()?;
+            loop {
+                let heard = tokio::select! {
+                    ended = join.wait() => break ended,
+                    _ = terminate.recv() => rustix::process::Signal::TERM,
+                    _ = hangup.recv() => rustix::process::Signal::HUP,
+                    _ = interrupt.recv() => rustix::process::Signal::INT,
+                };
+                // None once it was waited for, which the wait above
+                // says first; one that went in this moment is gone.
+                let running = join.id().and_then(|id| i32::try_from(id).ok());
+                if let Some(running) = running.and_then(rustix::process::Pid::from_raw) {
+                    let _ = rustix::process::kill_process(running, heard);
+                }
+            }
+        }
+        .await;
+        raw.put_back();
+        Ok::<_, io::Error>(ended)
+    })?;
     let ended = ended.map_err(|error| unrun(words, &error))?;
-    let code = ended.code().and_then(|code| u8::try_from(code).ok());
+    let code = ended
+        .code()
+        .or_else(|| ended.signal().map(|signal| 128 + signal))
+        .and_then(|code| u8::try_from(code).ok());
     Ok(ExitCode::from(code.unwrap_or(1)))
 }
 
@@ -8135,10 +8190,33 @@ struct Stands {
 /// say and why, a wait that ran out said as one rather than as the
 /// system names it.
 fn stands(socket: &Path) -> Result<Stands, (&'static str, String)> {
+    stands_of(socket, None)
+}
+
+/// As [`stands`], asking only what runs as `account` where one is
+/// given: the far end of each connection is judged by the account
+/// the system says it runs as ([`Client::answered_by`]), before it is
+/// asked anything. A folder judged by its path says nothing of what
+/// is connected to after: one that wasn't there as it was looked at
+/// may be another account's by then (round
+/// council-20261207T064420250-000068, F2, F13, F17, F21). An end the
+/// system says no account of is asked nothing either.
+fn stands_of(socket: &Path, account: Option<u32>) -> Result<Stands, (&'static str, String)> {
     let asks = |request: &Request| {
-        Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?
-            .ask(request)?
-            .map_err(io::Error::other)
+        let mut node = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?;
+        if let Some(account) = account {
+            let by = node.answered_by()?;
+            if by != account {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    format!(
+                        "what answers there runs as account {by} and not this one's \
+                         ({account}), so it isn't asked"
+                    ),
+                ));
+            }
+        }
+        node.ask(request)?.map_err(io::Error::other)
     };
     let why = |error: &io::Error| {
         if timed_out(error) {
